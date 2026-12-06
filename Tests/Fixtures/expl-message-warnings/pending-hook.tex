@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Pending~assignment~hook.}
+\def\hook{\typeout{BAREN-WARNING:hook}}
+\afterassignment\hook
+\msg_warning:nn{probe}{test}
+\typeout{BAREN-WARNING:continued}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

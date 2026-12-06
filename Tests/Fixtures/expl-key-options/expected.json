@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3packages/l3keys2e/l3keys2e.sty": "398d7473dc78453a2d4f0d97c33d6ec279e9e8bce71a6cb19dd54f35885a3b6c"
+    }
+  },
+  "cases": {
+    "class-and-local": {
+      "sourceFiles": {
+        "main.tex": "3bafa834d461d6e928bb673cb496f55f760607d4e5cb36cee95c4bea6933b6d7",
+        "probe.sty": "23d237ae4a09d83b5c134f63249ce93ccdd17545ec398a792a243eac0b86b0f8"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=class",
+        "NEXT-OPTIONS:scale=local",
+        "NEXT-OPTIONS:flag=enabled",
+        "NEXT-OPTIONS:processed",
+        "NEXT-OPTIONS:unknown-after-package=F"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": [
+        "scale"
+      ]
+    },
+    "package-only": {
+      "sourceFiles": {
+        "main.tex": "3bafa834d461d6e928bb673cb496f55f760607d4e5cb36cee95c4bea6933b6d7",
+        "probe.sty": "e1f467a80dc63e82a0449f5e769e636db15523f1eb932562a4ef01dbe33fc76f"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=local",
+        "NEXT-OPTIONS:flag=enabled",
+        "NEXT-OPTIONS:processed",
+        "NEXT-OPTIONS:unknown-after-package=F"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": [
+        "scale"
+      ]
+    },
+    "unknown-local": {
+      "sourceFiles": {
+        "main.tex": "ed2b96e9ef8e2399bbfd0ebcdc42bc135d69d9035f511a5cd5571d331f7f8785",
+        "probe.sty": "23d237ae4a09d83b5c134f63249ce93ccdd17545ec398a792a243eac0b86b0f8"
+      },
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package keyvalue Error: Unknown option 'missing' for package probe."
+      ],
+      "unusedGlobalOptions": []
+    },
+    "passed-and-raw": {
+      "sourceFiles": {
+        "main.tex": "66f1548b16635e74afde8d0c005af8ca970a891208be9d770a02cd3d7c386845",
+        "probe.sty": "52848a9fe8e62be75796fad4a97ba4d084f55c922bc661e30bfdb230a8c9cfbb"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=global",
+        "NEXT-OPTIONS:scale=passed",
+        "NEXT-OPTIONS:scale=before",
+        "NEXT-OPTIONS:scale=A,B",
+        "NEXT-OPTIONS:flag=enabled",
+        "NEXT-OPTIONS:processed"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": [
+        "scale"
+      ]
+    },
+    "existing-unknown": {
+      "sourceFiles": {
+        "main.tex": "00b16a8bd05628675d5f1b8e31aa926b8a23119a4a0f4eea5e4a75e91101c01f",
+        "probe.sty": "19191b1a5c6256f27bfc9c4fc4ec0de510b8e62a7ad1c3a33aa775afe7995f78"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=local",
+        "NEXT-OPTIONS:unknown=missing/local",
+        "NEXT-OPTIONS:processed",
+        "NEXT-OPTIONS:unknown-after-package=T"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": [
+        "missing"
+      ]
+    },
+    "class-options": {
+      "sourceFiles": {
+        "main.tex": "bab6a66e814e02239e763499e34a9b2ba8596ad17ed14364837440d817c8506b",
+        "probe.cls": "c9e304e4a4a454d15666f854e27078b57eb2b2160986edcab9a7e1ff3ef0c1cb"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=class",
+        "NEXT-OPTIONS:processed",
+        "NEXT-OPTIONS:unknown-after-class=F"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": [
+        "missing=unused"
+      ]
+    },
+    "class-unknown": {
+      "sourceFiles": {
+        "main.tex": "809b80c074c7d8369be86243478a3d25b908f8b26d63135ea5e6fcd600b43baf",
+        "probe.cls": "2bd9baef93c9bae6fb6d0dc3276006fdc8e54dddb788bcfa67fde30a4bf9e536"
+      },
+      "exit": 0,
+      "trace": [
+        "NEXT-OPTIONS:scale=class",
+        "NEXT-OPTIONS:unknown=missing/handled",
+        "NEXT-OPTIONS:processed",
+        "NEXT-OPTIONS:unknown-after-class=T"
+      ],
+      "errors": [],
+      "unusedGlobalOptions": []
+    }
+  }
+}

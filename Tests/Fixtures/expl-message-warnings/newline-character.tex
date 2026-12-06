@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Words~remain~separated;~newline=#1.}
+\newlinechar=32\relax
+\msg_warning:nnx{probe}{test}{\the\newlinechar}
+\edef\newlineafter{\the\newlinechar}
+\newlinechar=10\relax
+\typeout{BAREN-WARNING:restored=\newlineafter}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

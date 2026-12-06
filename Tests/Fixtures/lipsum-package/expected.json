@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "entry": {
+    "file": "lipsum-unmodified-package.tex",
+    "sha256": "2ae198fcdda5f256d8c2a369596d519edb4272774c91e637763c1810e71c2b9e"
+  },
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3kernel/expl3.sty": "1841b4d9b33cfd2826939618eb53739cd9360dbef9b7b0e51008e74a2815fa98",
+      "tex/latex/l3packages/xparse/xparse.sty": "5d83ee3681fb6be3ec03e459a861d7da3afec24dba9cdfcc5d6c8a80bc4e6f47",
+      "tex/latex/l3packages/l3keys2e/l3keys2e.sty": "398d7473dc78453a2d4f0d97c33d6ec279e9e8bce71a6cb19dd54f35885a3b6c",
+      "tex/latex/lipsum/lipsum.sty": "1ac9e7892621c020cfb22f081821b11625eb93c7c32fa47fd3e32a31c072c9d4",
+      "tex/latex/lipsum/lipsum.ltd.tex": "27c2623a2799a8b3c87ebc8b4c5e01e46286907eff3d5ffce66ad563949c7a98",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+      "tex/generic/hyphen/hyphen.tex": "2c18acdc04c1a066aeb1759905e7ca449f0616c314b5ed6aebe55b9d4a89b8d4"
+    }
+  },
+  "requiredRuntimeSources": [
+    "tex/latex/lipsum/lipsum.sty",
+    "tex/latex/l3packages/l3keys2e/l3keys2e.sty",
+    "tex/latex/lipsum/lipsum.ltd.tex"
+  ],
+  "referenceDocument": {
+    "pages": 1,
+    "glyphs": 741,
+    "rules": 0,
+    "physicalSHA256": "c7cf3bf80da41e51e68e910c04cc726a8059a3ee46e5f2c2997b0ea7984b4286",
+    "paragraphLetterCount": 700,
+    "paragraphLettersSHA256": "fe51c1d04b0dbc33303bdb263ec118ff067ff34f8882367301f8b845b848f8f8",
+    "paragraphBeginsCorrectly": true,
+    "paragraphEndsCorrectly": true
+  },
+  "unknownLatinWarning": true
+}

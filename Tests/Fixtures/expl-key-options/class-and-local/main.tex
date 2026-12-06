@@ -1,0 +1,6 @@
+\documentclass[scale=class]{article}
+\usepackage[scale=local,flag]{probe}
+\ExplSyntaxOn
+\typeout{NEXT-OPTIONS:unknown-after-package=\keys_if_exist:nnTF{probe}{unknown}{T}{F}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

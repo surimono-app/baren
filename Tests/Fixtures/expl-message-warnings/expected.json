@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "literal-arguments.tex": {
+      "sha256": "7674643f29c685e59420f64bba94f6b1a7ec95bebf8925e412899741f3dce47f",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Items [\\word ]/[\\undefined ]."
+      ]
+    },
+    "expanded-arguments.tex": {
+      "sha256": "c19d1dd3e768794d75c212fd6e87a609ae5d5f17d2ea567849c0aab0c9af9e95",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Items [expanded]/[5]."
+      ]
+    },
+    "protected-argument.tex": {
+      "sha256": "c8208434f9e96d20046c16e67c0fa2b02ffc6300b1e9579549d502b7d3ba0228",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Item [\\opaque ]."
+      ]
+    },
+    "four-arguments.tex": {
+      "sha256": "9b4815cff3daa9aacdeb441ac9d093677ead0152c746b4b0d70dbd8dc2464c99",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Items [A]/[B]/[C]/[D]."
+      ]
+    },
+    "protected-and-aliases.tex": {
+      "sha256": "e5dd9e5a4cee6b31776825fc9c650370af739c248c5aae302c0201f689ae1e9d",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:protected=\\msg_warning:nn {probe}{missing}",
+        "BAREN-WARNING:args=probe/test/[A]/[]/[]/[]"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    "unknown-message.tex": {
+      "sha256": "74b50a9f5f58b675be7367d2935c233ccd03ff09c893ccb63d30ea3f9feac0e8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'missing' for module 'probe'."
+      ],
+      "warnings": []
+    },
+    "lipsum-language-template.tex": {
+      "sha256": "a5d32ca522ef3e03b3c3ab5ed5d7561336c9fda734235c43a1a72337d437d05f",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Unknown language 'latin'. Hyphenation patterns for 'english' will be used instead."
+      ]
+    },
+    "independent-output.tex": {
+      "sha256": "144b22903d31605e0827edfef3b6bc8e18c610006c97876e13f96f0b569cc4aa",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Independent output."
+      ]
+    },
+    "pending-hook.tex": {
+      "sha256": "fe279478bdbc6718d4e0449aac6d86e89d6492b81a6b7cff0c09bbe6e5b07724",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:hook",
+        "BAREN-WARNING:continued"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Pending assignment hook."
+      ]
+    },
+    "newline-character.tex": {
+      "sha256": "5b9b54a30703a9a07b34633b42bdb2b81efe5afcec143e54ad4f7816bd73ce75",
+      "exit": 0,
+      "trace": [
+        "BAREN-WARNING:restored=32"
+      ],
+      "errors": [],
+      "warnings": [
+        "Package probe Warning: Words remain separated; newline=32."
+      ]
+    }
+  }
+}

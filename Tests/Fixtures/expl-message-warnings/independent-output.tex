@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Independent~output.}
+\let\savedtypeout\typeout
+\long\def\typeout#1{\undefined}
+\long\def\PackageWarning#1#2{\undefined}
+\msg_warning:nn{probe}{test}
+\let\typeout\savedtypeout
+\typeout{BAREN-WARNING:continued}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

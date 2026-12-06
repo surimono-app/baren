@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Items~[#1]/[#2]/[#3]/[#4].}\msg_warning:nnnnnn{probe}{test}{A}{B}{C}{D}\typeout{BAREN-WARNING:continued}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnnn{probe}{test}{Items~[#1]/[#2].}{}\def\word{expanded}\msg_error:nnnn{probe}{test}{\word}{\undefined}
+\ExplSyntaxOff
+\begin{document}A\end{document}

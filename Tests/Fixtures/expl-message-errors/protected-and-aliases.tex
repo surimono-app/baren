@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\stored{\msg_error:nn{probe}{missing}}
+\typeout{BAREN-MESSAGE:protected=\expandafter\detokenize\expandafter{\stored}}
+\let\savederror\msg_error:nnn
+\protected\long\def\msg_error:nnnnnn#1#2#3#4#5#6{\typeout{BAREN-MESSAGE:args=#1/#2/[#3]/[#4]/[#5]/[#6]}}
+\savederror{probe}{test}{A}
+\def\word{value}
+\msg_error:nnee{probe}{test}{\word}{\int_eval:n{2+3}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

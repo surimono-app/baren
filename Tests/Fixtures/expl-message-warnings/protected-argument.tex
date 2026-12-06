@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Item~[#1].}\protected\def\opaque{\undefined}\msg_warning:nnx{probe}{test}{\opaque}\typeout{BAREN-WARNING:continued}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

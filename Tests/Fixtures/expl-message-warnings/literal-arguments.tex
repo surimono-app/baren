@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Items~[#1]/[#2].}\def\word{expanded}\msg_warning:nnnn{probe}{test}{\word}{\undefined}\typeout{BAREN-WARNING:continued}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

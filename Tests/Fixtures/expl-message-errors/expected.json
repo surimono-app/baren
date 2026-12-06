@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "literal-arguments.tex": {
+      "sha256": "b397a612629c6299d0765aa87014492dd45f3be4f0edf1a3595b22d2ae09492a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: Items [\\word ]/[\\undefined ]."
+      ]
+    },
+    "expanded-arguments.tex": {
+      "sha256": "9a006ec309401f78cc38860c5022379dc381ef48f90c67416f2535dee9e7aca0",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: Items [expanded]/[5]."
+      ]
+    },
+    "protected-argument.tex": {
+      "sha256": "b34822597b71fd47e58976f8141a198e93ef1393d21f247f09cde3c2b8fc8bb7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: Item [\\opaque ]."
+      ]
+    },
+    "empty-arguments.tex": {
+      "sha256": "aad4ebf71067f43a4cfa4f1b42e8a2f4e2dd12e18f27c9ca061ea2cb98e8272f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: Items []/[]/[]/[]."
+      ]
+    },
+    "four-arguments.tex": {
+      "sha256": "2f8bd67fc3b6efbcb57210527ef9f540f30c845e691238efc52ac1d26a4119d7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: Items [A]/[B]/[C]/[D]."
+      ]
+    },
+    "unknown-message.tex": {
+      "sha256": "c662f46d6b4ea4b396f02ed2df0b2ae66c29558726d89ff06a09dddbcd12616a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'missing' for module 'probe'."
+      ]
+    },
+    "redefined-message.tex": {
+      "sha256": "5c3eb2db7ae11d50a506ba5e7f70ffcf0a35ae99c921169b2cb306fee341ecc8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package probe Error: New A."
+      ]
+    },
+    "protected-and-aliases.tex": {
+      "sha256": "1e74401b3cd785a31b49792884b46339a32492aefe73dded0376b73344b78bdd",
+      "exit": 0,
+      "trace": [
+        "BAREN-MESSAGE:protected=\\msg_error:nn {probe}{missing}",
+        "BAREN-MESSAGE:args=probe/test/[A]/[]/[]/[]",
+        "BAREN-MESSAGE:args=probe/test/[value]/[5]/[]/[]"
+      ],
+      "errors": []
+    },
+    "redirection.tex": {
+      "sha256": "b92faa6b71bb885a406f0781eae2392b5ad21194190b5ed01c8426873b23ef53",
+      "exit": 0,
+      "trace": [
+        "BAREN-MESSAGE:redirected"
+      ],
+      "errors": []
+    }
+  }
+}

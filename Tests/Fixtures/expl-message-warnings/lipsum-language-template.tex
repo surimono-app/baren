@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Unknown~language~'#1'.~Hyphenation~patterns~for~'\languagename'~will~be~used~instead.}
+\def\languagevalue{latin}
+\msg_warning:nnx{probe}{test}{\languagevalue}
+\typeout{BAREN-WARNING:continued}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

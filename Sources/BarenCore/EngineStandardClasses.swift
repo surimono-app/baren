@@ -392,6 +392,8 @@ extension EngineJob {
             explFileDefinitions,
             explKeyQueryDefinitions,
             explKeyPropertyDefinitions,
+            explMessageErrorDefinitions,
+            explWarningDefinitions,
             explNoValuePredicateDefinitions,
             explBoolLazyDefinitions,
             sockets,

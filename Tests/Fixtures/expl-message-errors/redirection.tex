@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{A.}
+\msg_redirect_name:nnn{probe}{test}{none}
+\msg_error:nn{probe}{test}
+\typeout{BAREN-MESSAGE:redirected}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

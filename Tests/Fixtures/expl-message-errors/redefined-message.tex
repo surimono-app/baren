@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Old~#1.}\msg_set:nnn{probe}{test}{New~#1.}\msg_error:nnn{probe}{test}{A}
+\ExplSyntaxOff
+\begin{document}A\end{document}

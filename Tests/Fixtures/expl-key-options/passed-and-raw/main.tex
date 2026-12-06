@@ -1,0 +1,5 @@
+\def\value{before}
+\PassOptionsToPackage{scale=passed}{probe}
+\documentclass[scale=global]{article}
+\usepackage[scale=\value,scale={A,B},flag]{probe}
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{Item~[#1].}\protected\def\opaque{\undefined}\msg_error:nne{probe}{test}{\opaque}
+\ExplSyntaxOff
+\begin{document}A\end{document}

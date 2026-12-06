@@ -200,6 +200,7 @@ extension EngineJob {
     \let\exp_after:wN\expandafter
     \let\exp:w\romannumeral
     \let\scan_stop:\relax
+    \long\def\prg_do_nothing:{}
     \long\def\exp_not:o#1{\unexpanded\expandafter{#1}}
 
     \let\str_case:nn\baren@strcase \let\str_case:nnF\baren@strcasef \let\str_case:nVF\baren@strcasevf

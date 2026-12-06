@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnnn{probe}{test}{Items~[#1]/[#2].}{}\def\word{expanded}\msg_error:nnee{probe}{test}{\word}{\int_eval:n{2+3}}
+\ExplSyntaxOff
+\begin{document}A\end{document}
