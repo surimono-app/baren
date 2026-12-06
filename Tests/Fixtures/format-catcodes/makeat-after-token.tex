@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}
+\def\grab#1{\ifx#1\relax\typeout{BAREN-CAT:RELAX}\else\typeout{BAREN-CAT:OTHER}\fi}
+\begin{document}
+\noindent\afterassignment\grab\makeatletter XYZ\par
+\noindent\afterassignment\grab\makeatother ABC\par
+\end{document}

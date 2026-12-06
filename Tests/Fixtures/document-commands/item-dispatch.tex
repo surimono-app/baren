@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+% A custom class may save the public dispatcher and supply its own labels.
+\let\saveditem\item
+\def\@itemlabel{Default}
+\def\@item[#1]{[#1]\@noitemargfalse}
+\makeatother
+\begin{document}
+\saveditem[Given]A.\saveditem B.
+\end{document}

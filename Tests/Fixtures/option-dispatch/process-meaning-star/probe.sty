@@ -1,0 +1,5 @@
+\ProvidesPackage{probe}
+\DeclareOption{a}{\typeout{DISPATCH:A}}
+\DeclareOption{b}{\typeout{DISPATCH:B}}
+\let\optstar=*
+\ProcessOptions\optstar

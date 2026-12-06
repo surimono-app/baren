@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}\begin{document}
+\savingvdiscards=1
+\setbox0=\vbox{\hbox{A}\penalty-10000\vskip3pt\nointerlineskip\hbox{B}\penalty-10000\vskip7pt\nointerlineskip\hbox{C}}
+\setbox1=\vsplit0 to10pt
+\setbox2=\vsplit0 to10pt
+
+\setbox4=\vsplit9 to10pt
+\setbox3=\vbox{\splitdiscards}\message{DISC-reset-on-void=\the\ht3}
+\box1\box2\box0
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\dimen0=1pt
+\def\observe{\typeout{BAREN-LENGTH:hook=\the\dimen0}}
+{\afterassignment\observe\setlength{\dimen0}{3pt}\typeout{BAREN-LENGTH:local=\the\dimen0}}
+\typeout{BAREN-LENGTH:outer=\the\dimen0}
+{\global\setlength{\dimen0}{4pt}}\typeout{BAREN-LENGTH:global=\the\dimen0}
+{\globaldefs=-1\global\addtolength{\dimen0}{2pt}\typeout{BAREN-LENGTH:negative-inner=\the\dimen0}}
+\typeout{BAREN-LENGTH:negative-outer=\the\dimen0}
+\begin{document}L\end{document}

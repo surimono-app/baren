@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\probe#1{\begingroup\fontsize{#1}{30pt}\selectfont\usefont{OT1}{cmss}{m}{sl}%
+\setbox0=\hbox{AV fi ffi fj ``sans''}\typeout{BAREN-FONT=\fontname\font;\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par\endgroup}
+\begin{document}
+\probe{5}\probe{6}\probe{7}\probe{8}\probe{9}\probe{10}\probe{10.95}\probe{12}\probe{14.4}\probe{17.28}\probe{20.74}\probe{24.88}
+\end{document}

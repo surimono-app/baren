@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Nnn\probe_value:{TF}{\prg_return_true:}
+{\globaldefs=-1\prg_gset_conditional:Nnn\probe_value:{TF}{\prg_return_false:}\typeout{BAREN-COND:negative-inner=\probe_value:TF{T}{F}}}
+\typeout{BAREN-COND:negative-outer=\probe_value:TF{T}{F}}
+{\globaldefs=1\prg_set_conditional:Nnn\probe_value:{TF}{\prg_return_false:}\globaldefs=0}
+\typeout{BAREN-COND:positive-outer=\probe_value:TF{T}{F}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

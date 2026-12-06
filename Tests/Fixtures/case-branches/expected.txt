@@ -1,0 +1,8 @@
+BAREN:C1=zero/one/two/other/other
+BAREN:C2=O
+BAREN:C3=E
+BAREN:C4=/end
+BAREN:C5=A
+BAREN:C6=S
+BAREN:C7=C
+BAREN:C8=T

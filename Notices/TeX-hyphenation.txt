@@ -1,0 +1,15 @@
+Sources/BarenParagraph/Resources/hyphen.tex
+Plain TeX American English hyphenation patterns and exceptions.
+Source: TeX Live, texmf-dist/tex/generic/hyphen/hyphen.tex.
+The original file is redistributed verbatim. Its header states:
+
+% The Plain TeX hyphenation tables [NOT TO BE CHANGED IN ANY WAY!]
+% Unlimited copying and redistribution of this file are permitted as long
+% as this file is not modified. Modifications are permitted, but only if
+% the resulting file is not named hyphen.tex.
+
+Sources/BarenParagraph/Resources/hyph-it.tex
+Italian hyphenation patterns, version 4.9 (2014-04-22), copyright
+2008–2011 Claudio Beccari. Distributed unchanged under the MIT license
+reproduced in the resource header.
+Source: https://github.com/hyphenation/tex-hyphen/blob/master/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-it.tex

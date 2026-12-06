@@ -1,0 +1,215 @@
+// LaTeX-derived definitions retain LPPL-1.3c-or-later; pLaTeX-derived definitions retain BSD-3-Clause.
+// See Notices/LaTeX-float-format.md and Notices/pLaTeX-footnotes.txt for provenance.
+// Footnote front ends of ltfloat.dtx and the pLaTeX format. The original
+// insertion remains explicit in the token stream for the page builder.
+public struct ColumnFootnote: Sendable {
+    let page: BarenPage
+    let height: Int64
+    let depth: Int64
+    let skip: TeXGlue
+    let limit: Int64
+    var singleBox = true
+    let writes: [Int]
+    let source: SourcePoint
+}
+
+struct FootnoteSeparator: Sendable {
+    var page = BarenPage(widthSP: 0, heightSP: 0)
+    var height: Int64 = 0
+    var skip: TeXGlue?
+}
+
+extension EngineJob {
+    func insertColumnFootnote(at point: SourcePoint) throws {
+        let index = try countIndex()
+        guard case let .characterConstant(assigned)? = getMeaning(controlToken("footins")), index == assigned,
+              !inRestrictedHorizontalBox, verticalBoxLevels.isEmpty else {
+            throw fail("Unsupported insertion class or nested insertion")
+        }
+        guard state.counts[index] == 1000 else { throw fail("A scaled footnote insertion is unsupported") }
+        tracksFootnoteShipouts = true
+        let note = try packVerticalBox(.insertion)
+        guard let layout = pageProbe else { throw fail("Missing footnote material") }
+        let writes = try note.writes.map { id in
+            guard let operation = io.storedWrites[id] else { throw fail("Missing stored footnote write") }
+            return try queueOperation(operation, stored: false)
+        }
+        // A single box has no interior vertical breakpoint. Longer notes can
+        // contain several lines, whose insertion may require a partial split.
+        let bodyBoxes = note.verticalList?.reduce(0) { count, node in
+            switch node {
+            case .box, .rule: return count + 1
+            default: return count
+            }
+        } ?? 0
+        let page = try layout.storedBoxPage(note, role: "footnote")
+        emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
+                                            skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0, singleBox: bodyBoxes <= 1, writes: writes, source: point)))
+    }
+
+    // LaTeX evaluates the rule only when assembling a column. A later
+    // redefinition therefore also applies to an earlier mark on that column.
+    func footnoteSeparator(columnWidth: Int64, marks: TeXMarkSnapshot) throws -> FootnoteSeparator {
+        let child = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+        child.inheritTeXState(from: self)
+        child.loader = loader
+        child.activeOutputMarks = marks
+        child.state.dimensions["columnwidth"] = columnWidth
+        try child.push([child.controlToken("footnoterule")])
+        var result = FootnoteSeparator()
+        if case let .characterConstant(index)? = child.getMeaning(child.controlToken("footins")) {
+            result.skip = child.glue(.numbered(index))
+        }
+        while let token = try child.nextExpanded() {
+            switch child.primitiveName(token) {
+            case "kern": result.height += try child.readDimension()
+            case "hrule":
+                guard case let .rule(width, height, depth, _) = try child.readHorizontalRule(at: token.point) else {
+                    throw child.fail("Invalid footnote rule")
+                }
+                let ruleWidth = width ?? columnWidth
+                if ruleWidth > 0, height + depth > 0 {
+                    result.page.rules.append(PageRule(xSP: 0, ySP: result.height, widthSP: ruleWidth, heightSP: height + depth))
+                }
+                result.height += height + depth
+            case "relax": break
+            default:
+                guard token.symbol.category == 10 else {
+                    throw child.fail("Unsupported material in footnote separator: " + token.symbol.notation)
+                }
+            }
+        }
+        try spend(child.steps)
+        return result
+    }
+
+    static let footnoteDefinitions = #"""
+    \def\@width{width}\def\@height{height}\def\@depth{depth}
+    \mathchardef\@MM=20000
+    \def\@finalstrut#1{\unskip\ifhmode\nobreak\else\vskip-\baselineskip\fi
+        \vrule\@width\z@\@height\z@\@depth\dp#1}
+
+    \DeclareRobustCommand{\ensuremath}{\ifmmode\expandafter\@firstofone\else\expandafter\@ensuredmath\fi}
+    \long\def\@ensuredmath#1{$\relax#1$}
+    \DeclareRobustCommand\mbox[1]{\leavevmode\hbox{#1}}
+    \def\unrestored@protected@xdef{\let\protect\@unexpandable@protect\xdef}
+    \def\@makefnmark{\hbox{\@textsuperscript{\normalfont\@thefnmark}}}
+    \DeclareRobustCommand*\textsuperscript[1]{%
+      \@textsuperscript{\selectfont#1}}
+    \def\@textsuperscript#1{%
+      {\m@th\ensuremath{^{\mbox{\fontsize\sf@size\sf@size#1}}}}}
+    \DeclareRobustCommand*\textsubscript[1]{%
+      \@textsubscript{\selectfont#1}}%
+    \def\@textsubscript#1{%
+      {\m@th\ensuremath{_{\mbox{\fontsize\sf@size\sf@size#1}}}}}
+    \def\fnsymbol#1{\expandafter\@fnsymbol\csname c@#1\endcsname}
+    \protected\def\TextOrMath#1#2{\ifmmode#2\else#1\fi}
+    \def\@fnsymbol#1{\ifcase#1\or\TextOrMath\textasteriskcentered*%
+      \or\TextOrMath\textdagger\dagger
+      \or\TextOrMath\textdaggerdbl\ddagger
+      \or\TextOrMath\textsection\mathsection
+      \or\TextOrMath\textparagraph\mathparagraph
+      \or\TextOrMath\textbardbl\|%
+      \or\TextOrMath{\textasteriskcentered\textasteriskcentered}{**}%
+      \or\TextOrMath{\textdagger\textdagger}{\dagger\dagger}%
+      \or\TextOrMath{\textdaggerdbl\textdaggerdbl}{\ddagger\ddagger}%
+      \else\@latex@error{Counter too large}\@ehc\fi}
+    \def\footnote{\@ifnextchar[\@xfootnote{\stepcounter\@mpfn
+         \protected@xdef\@thefnmark{\thempfn}%
+         \@footnotemark\@footnotetext}}
+    \def\@xfootnote[#1]{%
+       \begingroup
+         \csname c@\@mpfn\endcsname #1\relax
+         \unrestored@protected@xdef\@thefnmark{\thempfn}%
+       \endgroup
+       \@footnotemark\@footnotetext}
+    \long\def\@footnotetext#1{\insert\footins{%
+        \reset@font\footnotesize
+        \interlinepenalty\interfootnotelinepenalty
+        \splittopskip\footnotesep
+        \splitmaxdepth \dp\strutbox \floatingpenalty \@MM
+        \hsize\columnwidth \@parboxrestore
+        \def\@currentcounter{footnote}%
+        \protected@edef\@currentlabel{%
+           \csname p@footnote\endcsname\@thefnmark
+        }%
+        \color@begingroup
+          \@makefntext{%
+            \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+        \par
+        \color@endgroup}}%
+    \def\footnotemark{%
+       \@ifnextchar[\@xfootnotemark
+         {\stepcounter{footnote}%
+          \protected@xdef\@thefnmark{\thefootnote}%
+          \@footnotemark}}
+    \def\@xfootnotemark[#1]{%
+       \begingroup
+          \c@footnote #1\relax
+          \unrestored@protected@xdef\@thefnmark{\thefootnote}%
+       \endgroup
+       \@footnotemark}
+    \def\@footnotemark{%
+      \leavevmode
+      \ifhmode\edef\@x@sf{\the\spacefactor}\nobreak\fi
+      \@makefnmark
+      \ifhmode\spacefactor\@x@sf\fi
+      \relax}
+    \def\footnotetext{%
+         \@ifnextchar [\@xfootnotenext
+           {\protected@xdef\@thefnmark{\thempfn}%
+        \@footnotetext}}
+    \def\@xfootnotenext[#1]{%
+      \begingroup
+         \csname c@\@mpfn\endcsname #1\relax
+         \unrestored@protected@xdef\@thefnmark{\thempfn}%
+      \endgroup
+      \@footnotetext}
+    \def\@mpfn{footnote}
+    \def\thempfn{\thefootnote}
+
+    \long\def\baren@jp@makefnmark{%
+      \ifydir\hbox{}\hbox{\@textsuperscript{\normalfont\@thefnmark}}\hbox{}%
+      \else\hbox{\yoko\@textsuperscript{\normalfont\@thefnmark}}\fi}
+    \def\baren@jpfootnote{\inhibitglue
+         \@ifnextchar[\@xfootnote{\stepcounter\@mpfn
+         \protected@xdef\@thefnmark{\thempfn}%
+         \@footnotemark\@footnotetext}}
+    \def\baren@jpfootnotemark{\inhibitglue
+       \@ifnextchar[\@xfootnotemark
+         {\stepcounter{footnote}%
+          \protected@xdef\@thefnmark{\thefootnote}%
+          \@footnotemark}}
+    \def\baren@jpfootnotetext{%
+      \ifhmode\pltx@foot@penalty\lastpenalty\unpenalty\fi%
+      \@ifnextchar [\@xfootnotenext
+        {\protected@xdef\@thefnmark{\thempfn}%
+         \@footnotetext}}
+    \long\def\baren@jp@footnotetext#1{%
+      \ifydir\def\@tempa{\yoko}\else\def\@tempa{\tate}\fi
+      \insert\footins{\@tempa%
+        \reset@font\footnotesize
+        \interlinepenalty\interfootnotelinepenalty
+        \splittopskip\footnotesep
+        \splitmaxdepth \dp\strutbox \floatingpenalty \@MM
+        \hsize\columnwidth \@parboxrestore
+        \def\@currentcounter{footnote}%
+        \protected@edef\@currentlabel{%
+           \csname p@footnote\endcsname\@thefnmark
+        }%
+        \color@begingroup
+          \@makefntext{%
+            \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+        \par
+        \color@endgroup}\ifhmode\null\fi
+        \ifnum\pltx@foot@penalty=\z@\else
+          \penalty\pltx@foot@penalty
+          \pltx@foot@penalty\z@
+        \fi}
+    \def\baren@jp@footnotemark{\leavevmode
+      \ifhmode\edef\@x@sf{\the\spacefactor}\nobreak\fi
+      \ifydir\@makefnmark
+      \else\hbox to\z@{\hskip-.25zw\raise.9zh\@makefnmark\hss}\fi
+      \ifhmode\spacefactor\@x@sf\fi\relax}
+    """#
+}

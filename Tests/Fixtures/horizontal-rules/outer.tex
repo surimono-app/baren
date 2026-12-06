@@ -1,0 +1,17 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+% The rule probe fixes prevdepth explicitly; class-entry initialization is separate.
+\prevdepth=0pt
+\dimen0=\prevdepth\typeout{BAREN-PRE=\number\dimen0}
+\hrule height 0pt
+\dimen0=\prevdepth\typeout{BAREN-TOPZERO=\number\dimen0}
+\noindent Before.\par
+\dimen0=\prevdepth\typeout{BAREN-TEXT=\number\dimen0}
+\hrule width 80pt height 2pt depth 1pt
+\dimen0=\prevdepth\typeout{BAREN-RULE=\number\dimen0}
+\noindent After.\par
+\hrule height0pt
+\dimen0=\prevdepth\typeout{BAREN-ZERO=\number\dimen0}
+\noindent Last.\par
+\end{document}

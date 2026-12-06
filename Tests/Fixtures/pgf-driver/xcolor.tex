@@ -1,0 +1,14 @@
+\documentclass[letterpaper]{article}
+\usepackage{pgf}
+\pagestyle{empty}
+\begin{document}
+\makeatletter
+\noindent X\hbox{%
+  \pgfsys@beginpicture
+  \pgfsys@setlinewidth{2bp}%
+  {\color{red}%
+   \pgfsys@moveto{0bp}{0bp}\pgfsys@lineto{24bp}{0bp}\pgfsys@stroke}%
+  \pgfsys@moveto{0bp}{6bp}\pgfsys@lineto{24bp}{6bp}\pgfsys@stroke
+  \pgfsys@endpicture
+  \kern50bp}Y.
+\end{document}

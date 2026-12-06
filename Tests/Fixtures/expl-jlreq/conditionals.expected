@@ -1,0 +1,10 @@
+TEST-dim-ff=D
+TEST-dim-tf=C
+TEST-dim-ft=D
+TEST-dim-tt=B
+TEST-num-1=inner
+TEST-num-2=outer
+TEST-case-0=first
+TEST-case-1=second
+TEST-case-3=rest
+TEST-kernel-loops=3/-1.0pt

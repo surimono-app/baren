@@ -1,0 +1,1 @@
+\documentclass{article}\makeatletter\def\observe#1{\typeout{MARK:CONTINUATION=\string#1}#1}\AddToHook{package/probe/after}{\afterassignment\observe}\makeatother\usepackage[orphan]{probe}\begin{document}\noindent Option markers.\end{document}

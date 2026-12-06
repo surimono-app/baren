@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\let\saveduseoption\@use@ption
+\makeatother
+\begin{document}
+\makeatletter
+\def\CurrentOption{alpha}
+\def\@unusedoptionlist{alpha,beta}
+\def\ds@alpha{\typeout{RAW-CLASS:saved-body=\@unusedoptionlist}}
+\saveduseoption
+\makeatother
+Saved option handler.\end{document}

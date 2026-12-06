@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\DeclareFixedFont{\largerm}{OT1}{cmss}{m}{n}{17}
+\DeclareFixedFont{\largeital}{OT1}{cmss}{m}{sl}{17}
+\typeout{BAREN-DEF:\meaning\largerm;\meaning\largeital}
+\begin{document}
+\typeout{BAREN-OUTER:\fontname\font;\f@size;\the\baselineskip}
+\noindent A{\largerm fi AV\typeout{BAREN-FIXED:\fontname\font;\f@size;\the\baselineskip}}B\par
+\noindent{\largeital AV fi}\par
+\typeout{BAREN-RESTORE:\fontname\font;\f@size;\the\baselineskip}
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{SINGLE}{\begin{array}{|l|r|}a&b\\c&d\end{array}}
+\probe{DOUBLE}{\begin{array}{||c||c||}a&b\\c&d\end{array}}
+\probe{ATLEFT}{\begin{array}{@{}|c|@{}c@{}|}a&b\\c&d\end{array}}
+\probe{ATRIGHT}{\begin{array}{|@{}c@{}|c|@{\quad}}a&b\\c&d\end{array}}
+\probe{REPEAT}{\begin{array}{*{2}{|c}|}a&b\\c&d\end{array}}
+\probe{SHORT}{\begin{array}{|c|c|}a&b\\c\end{array}}
+\end{document}

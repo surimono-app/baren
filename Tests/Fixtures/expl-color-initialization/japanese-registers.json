@@ -1,0 +1,68 @@
+{
+  "referenceSources": {
+    "tex/platex/base/plcore.ltx": "3a78eed227f266866d5cb831079e570762ef2aa1983eb9b88328316ce5fc1a5b",
+    "tex/platex/base/platex.ltx": "14397a14cd7437c30719fed7a409f141fa48f9ae450d6343010d57e62a756ea9",
+    "tex/platex/config/platex.ini": "0d0c751cb48eca320a4ff8429b4b1a3137d20f8b0a8689fb2ed713613963a5f5",
+    "tex/uplatex/config/uplatex.ini": "573cf5e569800bfa8b8c09fec11e0251d04b3c69ed793205bcd211110ad16267"
+  },
+  "cases": {
+    "engine-registers.tex": "45e9aacf000f8868ca2132460ab2c977c5f1f38f1533c0eb6d36fdfc68eff128",
+    "register-scope.tex": "529d963dc7a755b2f12b16d7c53df3a5e6de06da5747a7c86ce6a1af0e3c124f"
+  },
+  "profiles": {
+    "platex": {
+      "engine-registers.tex": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MODEL=\\count118/0",
+          "BAREN-INTERNAL=\\count117/0",
+          "BAREN-LOCAL=7",
+          "BAREN-SECOND-LOCAL=12",
+          "BAREN-RESTORED=9/9",
+          "BAREN-INTERNAL-AFTER=0"
+        ],
+        "errors": []
+      },
+      "register-scope.tex": {
+        "exit": 0,
+        "trace": [
+          "BAREN-START=0",
+          "BAREN-LOCAL=7/7",
+          "BAREN-GLOBAL=9",
+          "BAREN-SECOND-LOCAL=12",
+          "BAREN-RESTORED=9/9",
+          "BAREN-REBOUND=4/9",
+          "BAREN-IDENTITY=\\count118/9"
+        ],
+        "errors": []
+      }
+    },
+    "uplatex": {
+      "engine-registers.tex": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MODEL=\\count118/0",
+          "BAREN-INTERNAL=\\count117/0",
+          "BAREN-LOCAL=7",
+          "BAREN-SECOND-LOCAL=12",
+          "BAREN-RESTORED=9/9",
+          "BAREN-INTERNAL-AFTER=0"
+        ],
+        "errors": []
+      },
+      "register-scope.tex": {
+        "exit": 0,
+        "trace": [
+          "BAREN-START=0",
+          "BAREN-LOCAL=7/7",
+          "BAREN-GLOBAL=9",
+          "BAREN-SECOND-LOCAL=12",
+          "BAREN-RESTORED=9/9",
+          "BAREN-REBOUND=4/9",
+          "BAREN-IDENTITY=\\count118/9"
+        ],
+        "errors": []
+      }
+    }
+  }
+}

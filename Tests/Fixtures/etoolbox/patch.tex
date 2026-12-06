@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newcommand{\word}[1]{Old #1}\patchcmd{\word}{Old}{New}{\def\status{Yes}}{\def\status{No}}
+\begin{document}
+\status. \word{word}.
+\end{document}

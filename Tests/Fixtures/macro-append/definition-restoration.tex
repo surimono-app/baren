@@ -1,0 +1,10 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{A}\append\result{B}\let\savedresult\result
+\def\same{AB}\ifx\same\result\typeout{BAREN-IFX|same}\else\typeout{BAREN-IFX|different}\fi
+\begingroup\append\result{C}\typeout{BAREN-CACHED-INNER|\meaning\result}\endgroup
+\append\result{D}\typeout{BAREN-CACHED-RESTORED|\meaning\result}
+\append\savedresult{E}\typeout{BAREN-CACHED-ALIAS|\meaning\savedresult}
+\def\result{##1}\append\result{F}\typeout{BAREN-NEW-DEF|\meaning\result}
+\edef\result{\unexpanded{#2}}\append\result{G}\typeout{BAREN-NEW-EDEF|\meaning\result}
+\begin{document}X\end{document}

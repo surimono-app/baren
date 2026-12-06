@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{VERTICAL}{\vdots}
+\probe{DIAGONAL}{\ddots}
+\probe{INLINE}{A\vdots B\ddots C}
+\probe{SCRIPT}{A_{x\vdots y}+B_{x\ddots y}}
+\probe{SCRIPTSCRIPT}{A_{B_{x\vdots y\ddots z}}}
+{\boldmath\probe{BOLD}{A\vdots B\ddots C}}
+\end{document}

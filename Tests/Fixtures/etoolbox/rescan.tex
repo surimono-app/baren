@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\def\inputtext{\def\result{One}}
+\begingroup
+\endlinechar=-1 \everyeof{\xdef\atend{\result}}
+\scantokens\expandafter{\inputtext}
+\endgroup
+\begin{document}
+\atend.
+\end{document}

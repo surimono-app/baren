@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "base-class": {
+      "files": {
+        "main.tex": "de9bbc783c2b33fa5b44b7a483ef09b5eac5ff9115391f42b74e2dc125a78c14",
+        "rawprobe.cls": "8d1f080c4e8fc26879bf3198099bf198b33efe981b1397226a4117d8b3d694ca"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:initial=relax",
+        "RAW-CLASS:inside=macro:->outer",
+        "RAW-CLASS:after=macro:->outer",
+        "RAW-CLASS:tokens=exact"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "empty": {
+      "files": {
+        "main.tex": "3d1d01339cf702c178db58d8be7c458a3f260ef22fdc64bc455b9a285cd660d1",
+        "rawprobe.cls": "82ee3d071a9f5c2d8fc11911b49de35b7f44f60e5deb1e52e66e2608d5d08f7c"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:initial=relax",
+        "RAW-CLASS:inside=macro:->",
+        "RAW-CLASS:after=macro:->",
+        "RAW-CLASS:tokens=exact"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "group-rejected": {
+      "files": {
+        "main.tex": "790418e694f298ce63d3a2b10cb05b3e94be77e77f3a1d69ed4eb6502c2f236e"
+      },
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Loading a class or package in a group."
+      ],
+      "expectedNativeDiagnostic": "Class and package loading requires the top-level preamble"
+    },
+    "omitted": {
+      "files": {
+        "main.tex": "f91128da7bce36eb81d907e285f368b4b2c0074028322ec968cbe9120d46424e",
+        "rawprobe.cls": "82ee3d071a9f5c2d8fc11911b49de35b7f44f60e5deb1e52e66e2608d5d08f7c"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:initial=relax",
+        "RAW-CLASS:inside=macro:->",
+        "RAW-CLASS:after=macro:->",
+        "RAW-CLASS:tokens=exact"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "spaces-braces": {
+      "files": {
+        "main.tex": "a63ecda0505a0041b609facb0a85bba33b72b672c1490df0b2f4342c12a97d02",
+        "rawprobe.cls": "82ee3d071a9f5c2d8fc11911b49de35b7f44f60e5deb1e52e66e2608d5d08f7c"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:initial=relax",
+        "RAW-CLASS:inside=macro:-> alpha, {beta gamma}, key={A, B}",
+        "RAW-CLASS:after=macro:-> alpha, {beta gamma}, key={A, B}",
+        "RAW-CLASS:tokens=exact"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "unexpanded": {
+      "files": {
+        "main.tex": "876ad2b419b692d3cf9252b18f8bc5591dd536604e3ab567bdd3c93d7d5bb1ee",
+        "rawprobe.cls": "82ee3d071a9f5c2d8fc11911b49de35b7f44f60e5deb1e52e66e2608d5d08f7c"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:initial=relax",
+        "RAW-CLASS:inside=macro:->\\rawoption",
+        "RAW-CLASS:expanded=final",
+        "RAW-CLASS:after=macro:->\\rawoption",
+        "RAW-CLASS:tokens=exact"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    }
+  },
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)"
+}

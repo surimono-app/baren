@@ -1,0 +1,11 @@
+\documentclass{article}
+\AtBeginDocument{%
+  \typeout{BAREN-BEGIN=before}%
+  \PassOptionsToPackage{chosen}{lateinner}%
+  \RequirePackage{lateouter}%
+  \typeout{BAREN-BEGIN=after}%
+}
+\AddToHook{begindocument/end}{\typeout{BAREN-END=done}}
+\begin{document}
+\lateword
+\end{document}

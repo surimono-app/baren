@@ -1,0 +1,13 @@
+\def\mode{\ifinner i\else o\fi\ifvmode v\fi\ifhmode h\fi\ifmmode m\fi}
+\def\report#1{\edef\seen{\mode}\typeout{BAREN:#1=\seen}}
+\typeout{BAREN:write=\mode}
+\report{outer-vertical}
+\setbox81=\hbox{\report{restricted-horizontal}}
+\setbox82=\vbox{\report{internal-vertical}X\report{internal-paragraph}}
+\noindent X\report{outer-horizontal}
+$x\report{inline-math}$
+$$x\report{display-math}$$
+$$x\report{outer-display}{x\report{display-group}}\report{after-group}
+\begingroup\report{simple-group}\endgroup
+\left.x\report{delimited}\right.\report{after-delimiter}
+\eqno 1\report{equation-number}$$

@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\chardef\strutbox=9\skipdef\normalbaselineskip=19\relax
+\fontsize{12}{15}\selectfont
+\typeout{BAREN-MOVED|\the\skip19|\number\ht9|\number\dp9}
+\endgroup
+\begingroup\z@=2pt\relax\fontsize{12}{15}\selectfont
+\typeout{BAREN-WIDTH|\number\wd\strutbox|\number\ht\strutbox|\number\dp\strutbox}
+\endgroup
+X\end{document}

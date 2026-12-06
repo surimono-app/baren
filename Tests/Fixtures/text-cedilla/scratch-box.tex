@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{WIDE}
+\typeout{BAREN-BEFORE=\number\wd0}
+\noindent\c{c}\typeout{BAREN-AFTER-C=\number\wd0}\par
+\setbox0=\hbox{WIDE}
+\noindent\c{C}\typeout{BAREN-AFTER-UPPER=\number\wd0}\par
+\setbox0=\hbox{WIDE}
+\noindent\c{g}\typeout{BAREN-AFTER-G=\number\wd0}\par
+\setbox0=\hbox{WIDE}
+\noindent\c{}\typeout{BAREN-AFTER-EMPTY=\number\wd0}\par
+\end{document}

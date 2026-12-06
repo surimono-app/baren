@@ -1,0 +1,168 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class StreamsAndReferencesTests: XCTestCase {
+    private func compile(_ source: String, files: [String: String] = [:], limit: Int = 5) throws -> CompilationOutput {
+        var inputs = files
+        inputs["main.tex"] = source
+        return try Baren.compileProject(entry: "main.tex", files: inputs, maxPasses: limit)
+    }
+    private func document(_ body: String) -> String {
+        #"\documentclass{baren}\newcounter{example}\begin{document}"# + body + #"\end{document}"#
+    }
+    private func text(_ output: CompilationOutput, _ page: Int) -> String {
+        output.document.pages[page].runs.filter { $0.role == "body" }.map(\.text).joined()
+    }
+
+    func testGeneratedFileCanBeReadInTheSameJob() throws {
+        let source = #"""
+        \newwrite\out \newread\in
+        \immediate\openout\out=\jobname-data.txt
+        \def\valueA{red}\immediate\write\out{\valueA}
+        \immediate\write\out{second line}\immediate\closeout\out
+        \openin\in=\jobname-data.txt \read\in to \first \readline\in to \second
+        \typeout{values:[\first][\second]}\closein\in
+        """#
+        let out = try compile(source)
+        XCTAssertEqual(out.auxiliary.files, ["main-data.txt":"red\nsecond line\n"])
+        XCTAssertEqual(out.document.messages, ["values:[red ][second line^^M]"])
+        XCTAssertEqual(out.auxiliary.passes, 1)
+    }
+
+    func testDeferredAndImmediateWritesUseTheCorrectExpansionTime() throws {
+        let body = #"""
+        \newwrite\out\immediate\openout\out=late.txt
+        \def\color{red}A\write\out{\thepage=\color}B
+        \immediate\write\out{now=\color}
+        \def\color{blue}\newpage
+        \def\color{green}C\write\out{\thepage=\color}D\closeout\out
+        """#
+        let out = try compile(document(body))
+        XCTAssertEqual(out.auxiliary.files["late.txt"], "now=red\n1=blue\n2=green\n")
+        XCTAssertTrue(text(out, 0).contains("AB"))
+        XCTAssertTrue(text(out, 1).contains("CD"))
+    }
+
+    func testFilenameExpansionQuotedInputAndReopening() throws {
+        let source = #"""
+        \def\part{side}\newwrite\out
+        \immediate\openout\out="a \part.txt" \immediate\write\out{old}
+        \immediate\openout\out="a \part.txt" \immediate\write\out{New}
+        \immediate\closeout\out \input "a \part.txt" \relax
+        """#
+        let out = try compile(source)
+        XCTAssertEqual(out.auxiliary.files, ["a side.txt":"New\n"])
+        XCTAssertTrue(text(out, 0).contains("New"))
+    }
+
+    func testReadTokenizesBalancedLinesAndReadlinePreservesLiteralCharacters() throws {
+        let source = #"""
+        \newread\in \openin\in=source.txt \read\in to \grouped
+        \typeout{group:[\grouped]}\begingroup\endlinechar=-1
+        \global\readline\in to \literal\endgroup\typeout{literal:[\literal]}
+        """#
+        let out = try compile(source, files:["source.txt":"left {One\nTwo} right\n\\unknown%content {#}\n"])
+        XCTAssertEqual(out.document.messages, ["group:[left {One Two} right ]", "literal:[\\unknown%content {#}]"])
+    }
+
+    func testLogOnlyStreamAndTerminalLineSeparator() throws {
+        let out = try compile(#"\newlinechar=46 \immediate\write16{A.B}\immediate\write-1{C.D}\message{E.F}"#)
+        XCTAssertEqual(out.document.messages, ["A\nB", "E\nF"])
+        XCTAssertEqual(out.auxiliary.logOnly, ["C\nD"])
+    }
+
+    func testMessageAndBothWriteDestinationsShareTheTranscriptLimit() throws {
+        for command in [#"\message{XY}"#, #"\typeout{XY}"#, #"\immediate\write-1{XY}"#, #"\immediate\write16{XY}"#] {
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": command]))
+            job.io.transcriptBytes = ProjectInputs.jobLimit - 2
+            XCTAssertThrowsError(try job.run("main.tex")) {
+                XCTAssertTrue(String(describing: $0).contains("Stream transcript limit exceeded"))
+            }
+            XCTAssertEqual(job.io.transcriptBytes, ProjectInputs.jobLimit - 2)
+        }
+    }
+
+    func testTwoWritersCannotSilentlyOverwriteEachOther() throws {
+        XCTAssertThrowsError(try compile(#"\immediate\openout0=same.txt \immediate\openout2=same.txt "#)) {
+            XCTAssertTrue(String(describing:$0).contains("same virtual file"))
+        }
+    }
+
+    func testOutOfScopeStreamPathsAndTerminalInputHaveLocations() throws {
+        for source in [#"\immediate\openout0=../outside "#, #"\openin0=/secret "#, #"\openin16=x "#,
+                       #"\read0 to \a"#, #"\immediate\write18{echo}"#] {
+            XCTAssertThrowsError(try compile(source)) { error in
+                XCTAssertTrue(String(describing:error).contains("main.tex:"), String(describing:error))
+            }
+        }
+    }
+
+    func testReferencesInMathUseThePreviousPassAndRenderUndefinedValues() throws {
+        let source = document(#"\noindent $\ref*{item}+\pageref{item}$\newpage\refstepcounter{example}\label{item}B"#)
+        let first = try compile(source, limit: 1)
+        XCTAssertEqual(first.auxiliary.unresolved, ["item"])
+        XCTAssertTrue(first.document.pages[0].runs.map(\.text).joined().contains("??+??"))
+        let settled = try compile(source)
+        XCTAssertTrue(settled.auxiliary.unresolved.isEmpty)
+        XCTAssertTrue(settled.document.pages[0].runs.map(\.text).joined().contains("1+2"))
+    }
+
+    func testFreshControlDataAndPageAreReadFromTheSecondPass() throws {
+        let body = #"A\ref{my_key}B\pageref{my_key}C\newpage\refstepcounter{example}\label{my_key}D"#
+        let first = try compile(document(body), limit:1)
+        XCTAssertEqual(first.auxiliary.status, .passLimit)
+        XCTAssertEqual(first.auxiliary.unresolved, ["my_key"])
+        XCTAssertTrue(text(first, 0).contains("A??B??C"))
+        let settled = try compile(document(body))
+        XCTAssertEqual(settled.auxiliary.status, .stable)
+        XCTAssertEqual(settled.auxiliary.passes, 2)
+        XCTAssertEqual(settled.auxiliary.unresolved, [])
+        XCTAssertTrue(text(settled, 0).contains("A1B2C"))
+        XCTAssertEqual(settled.auxiliary.files["main.aux"], "\\newlabel{my_key}{{1}{2}{}{example.1}{}}\n")
+        XCTAssertEqual(settled.document.pages[1].anchors.map(\.id), ["my_key"])
+        XCTAssertFalse(settled.document.messages.contains { $0.contains("Undefined reference") })
+    }
+
+    func testFormattedPageAndScopedCounterValue() throws {
+        let body = #"\pagenumbering{Roman}\refstepcounter{example}{\refstepcounter{example}\label{inner}}\label{outer}X\newpage Y\label{second}\ref{inner}\ref{outer}\pageref{second}"#
+        let out = try compile(document(body))
+        XCTAssertEqual(out.auxiliary.files["main.aux"], "\\newlabel{inner}{{2}{I}{}{example.2}{}}\n\\newlabel{outer}{{1}{I}{}{example.2}{}}\n\\newlabel{second}{{1}{II}{}{example.2}{}}\n")
+        XCTAssertTrue(text(out, 1).contains("Y21II"))
+    }
+
+    func testInitialAuxiliaryAcceptsFiveAndLegacyTwoFields() throws {
+        let source = #"\documentclass{baren}\nofiles\begin{document}A\ref{a}B\pageref{b}C\end{document}"#
+        let aux = "\\relax\n\\newlabel{a}{{X}{iii}}\n\\newlabel{b}{{Y}{II}{Title}{anchor}{extra}}\n"
+        let out = try compile(source, files:["main.aux":aux])
+        XCTAssertTrue(text(out, 0).contains("AXB IIC".replacingOccurrences(of:" ",with:"")))
+        XCTAssertEqual(out.auxiliary.passes, 1)
+        XCTAssertEqual(out.auxiliary.files, [:])
+    }
+
+    func testStaleAndUnresolvedLabelsDoNotSurviveRebuild() throws {
+        let out = try compile(document(#"A\ref{removed}B\ref{absent}C"#),
+                              files:["main.aux":"\\newlabel{removed}{{7}{1}}\n"])
+        XCTAssertEqual(out.auxiliary.passes, 2)
+        XCTAssertEqual(out.auxiliary.unresolved, ["absent","removed"])
+        XCTAssertTrue(text(out, 0).contains("A??B??C"))
+    }
+
+    func testDuplicateLabelsUseLastDefinitionAndOneDestination() throws {
+        let body = #"\refstepcounter{example}\label{x}A\newpage\refstepcounter{example}\label{x}B\ref{x}"#
+        let out = try compile(document(body))
+        XCTAssertTrue(text(out, 1).contains("B2"))
+        XCTAssertEqual(out.document.pages.flatMap(\.anchors).count, 1)
+        XCTAssertEqual(out.document.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testAlternatingAuxiliaryFileStopsWithCycleDiagnostic() throws {
+        let body = #"\makeatletter\ifcsname r@x\endcsname A\else\refstepcounter{example}\label{x}B\fi\ref{x}\makeatother"#
+        let out = try compile(document(body))
+        XCTAssertEqual(out.auxiliary.status, .cycle)
+        XCTAssertEqual(out.auxiliary.passes, 2)
+        XCTAssertTrue(out.document.messages.contains("Cross-reference cycle detected"))
+        XCTAssertThrowsError(try compile(document("X"), limit:0))
+        XCTAssertThrowsError(try compile(document("X"), limit:9))
+    }
+}

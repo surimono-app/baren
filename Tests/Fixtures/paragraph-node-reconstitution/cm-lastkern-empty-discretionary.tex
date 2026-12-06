@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{A\kern1pt\discretionary{}{}{}\edef\tail{\number\lastkern}\typeout{BAREN-EMPTY-DISC:\tail}B}
+\noindent\box0\par
+\setbox0=\hbox{A\kern1pt\-\edef\tail{\number\lastkern}\typeout{BAREN-SHORT-DISC:\tail}B}
+\noindent\box0\par
+\end{document}

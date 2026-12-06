@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\immediate\write16{BAREN-LANG-initial:\the\count19,\number\l@english,\number\l@italian,\number\l@nohyphenation}
+\def\expectednewlanguage{\e@alloc\language\chardef{\count19}\m@ne\@cclvi}
+\ifx\newlanguage\expectednewlanguage\immediate\write16{BAREN-LANG-macro:same}\else\immediate\write16{BAREN-LANG-macro:different}\fi
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

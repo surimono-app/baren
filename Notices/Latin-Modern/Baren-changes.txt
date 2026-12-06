@@ -1,0 +1,17 @@
+Latin Modern 2.005
+Copyright 2003-2021 B. Jackowski and J.M. Nowacki, on behalf of TeX Users Groups.
+
+BarenLatinModernDisplay.json contains BarenLM display fonts and vector paths
+derived from the original Type 1 outlines and TeX encoding vectors. They are
+maintained by the Baren contributors and are not fonts distributed by GUST.
+LatinModernPacked.swift stores the unmodified TFM bytes and a Baren index in Base64.
+The upstream TeX names in PageDocument identify the metrics used for layout.
+The original distribution also supplies lmodern.sty and font definition files.
+These demonstration inputs are not included in this source tree. The complete
+upstream distribution and original notices are linked below.
+
+Complete original distribution: https://ctan.org/pkg/lm
+Rebuild the derivatives using Tools/build_latin_modern.py.
+Input names and SHA-256: Notices/MANIFEST-BarenLatinModern.sha256
+Upstream manifest, readme and the LPPL text are included in the source archive.
+

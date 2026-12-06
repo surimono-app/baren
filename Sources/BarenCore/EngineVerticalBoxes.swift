@@ -1,0 +1,461 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+import BarenParagraph
+
+// A positioned box keeps its packed material identity. A downward shift
+// changes the painted baseline and the enclosing dimensions independently.
+public struct PositionedRegisterBox: Sendable {
+    let material: Int
+    let width, height, depth, shift: Int64
+    let writes: [Int: Int]
+    var boxNode = false
+    var lastboxShift: Int64 = 0
+}
+
+// A vbox retains its original list, independently of later wd/ht/dp edits.
+struct InternalVerticalMode {
+    let group: Int
+    var previousParagraphLines = 0
+    var paragraph = false
+    var lastSkip = TeXGlue()
+    var previousDepth: Int64 = -1000 * 65536
+    var packingNodes = false
+    var nodes: [PackedVerticalNode] = []
+}
+
+enum PackedVerticalNode {
+    case box(StoredHorizontalBox)
+    case rule(width: Int64?, height: Int64, depth: Int64, point: SourcePoint)
+    case glue(TeXGlue)
+    case kern(Int64)
+    case penalty(Int64)
+    case previousDepth(Int64)
+    case mark(TeXPageMark, SourcePoint)
+}
+
+extension EngineJob {
+    // The outer-page center event cannot describe an internal vertical list:
+    // it would change the page builder while the box is still being packed.
+    // Use the kernel's list macros here so topsep/partopsep, paragraph mode,
+    // everypar, end-of-list state and local assignments remain observable.
+    private func expandPackedCenter(_ name: String) throws {
+        if name == "center" {
+            try push([controlToken("trivlist"), controlToken("centering"),
+                      controlToken("item"), controlToken("relax")])
+        } else {
+            try push([controlToken("endtrivlist")])
+        }
+    }
+
+    func updateStrut(baseline: Int64) {
+        // TeX first rounds each decimal coefficient to 16.16, and then
+        // multiplies by the current baselineskip. Width-zero rules paint no ink.
+        let id = allocateBoxID()
+        let height = 45875 * baseline / 65536
+        let depth = 19661 * baseline / 65536
+        let box = StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
+                                      material: StoredHorizontalBox.compactStrutMaterial(boxID: id), writes: [],
+                                      strutRule: (height, depth), width: 0, height: height, depth: depth)
+        storeBox(box, in: 11, global: false)
+    }
+
+    private func positioned(_ box: StoredHorizontalBox, shift: Int64, stored: Bool) throws -> PositionedRegisterBox {
+        var writes: [Int: Int] = [:]
+        for id in box.writes {
+            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
+            writes[id] = try queueOperation(operation, stored: stored)
+        }
+        return PositionedRegisterBox(material: box.material, width: box.width, height: box.height,
+                                     depth: box.depth, shift: shift + box.contentOffset, writes: writes)
+    }
+
+    func boxOperand(_ token: TeXToken, hboxGroup: GroupKind = .hbox) throws -> StoredHorizontalBox? {
+        try checkRunningHeadToken(token)
+        switch primitiveName(token) {
+        case "box", "copy":
+            let index = try countIndex()
+            let box = state.boxes[index]
+            if primitiveName(token) == "box" { takeBox(index) }
+            return box
+        case "vsplit": return try splitVerticalRegister(at: token.point)
+        case "lastbox": return try takeLastBox(at: token.point)
+        case "vbox", "vtop": return try packVerticalBox(primitiveName(token) == "vtop" ? .vtop : .vbox)
+        case "hbox": return try captureHorizontalBox(kind: hboxGroup, at: token.point)
+        default: throw fail("Expected a stored box, copy, or vbox")
+        }
+    }
+
+    func appendShiftedBox(downward: Bool, at source: SourcePoint) throws {
+        let amount = try readDimension()
+        let token = try expandedOperand("shifted box")
+        if let box = try boxOperand(token) {
+            let shift = downward ? amount : -amount
+            knownBoxMaterials[box.material] = box
+            var part = try positioned(box, shift: shift, stored: storesBoxWrites)
+            part.boxNode = true
+            part.lastboxShift = shift
+            emit(.positionedRegisterBoxes([part], box.width,
+                        max(0, box.height - shift), max(0, box.depth + shift), source))
+        }
+    }
+
+    private func packedParagraph(_ first: TeXToken, boxDepth: Int,
+                                 trailingSpace: inout [(starred: Bool, glue: TeXGlue, point: SourcePoint)]) throws -> [StoredHorizontalBox] {
+        let outerHBoxes = horizontalBoxGroups.count
+        let level = verticalBoxLevels.count - 1
+        verticalBoxLevels[level].previousParagraphLines = 0
+        verticalBoxLevels[level].paragraph = true
+        defer { verticalBoxLevels[level].paragraph = false }
+        emit(.beginPackedParagraph(first.point))
+        try push([first])
+        while true {
+            let token = try take("paragraph in a vertical box")
+            if try expandOne(token) { continue }
+            let name = primitiveName(token)
+            if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" {
+                try push([token])
+                break
+            }
+            if horizontalBoxGroups.count == outerHBoxes {
+                if let name, name == "center" || name == "endcenter" {
+                    try expandPackedCenter(name)
+                    continue
+                }
+                if name == "par" { break }
+                if name == "vspace" {
+                    let starred = try takeStar()
+                    let spacing = try scanArgument(argument()) { try readGlue() }
+                    trailingSpace.append((starred, spacing, token.point))
+                    continue
+                }
+                if ["hrule", "vskip", "vfil", "vfill", "vss", "vfilneg", "unvbox", "unvcopy", "pagediscards", "splitdiscards", "addpenalty"].contains(name) {
+                    try push([token])
+                    break
+                }
+            }
+            if !trailingSpace.isEmpty && name != "relax" {
+                // For in-paragraph material keep the existing vspace path.
+                // A final adjustment instead belongs on the enclosing vlist.
+                for space in trailingSpace {
+                    emit(space.starred ? .nonDiscardableSpace(space.glue) : .addVerticalGlue(space.glue))
+                    emit(.addVerticalGlue(TeXGlue()))
+                }
+                trailingSpace.removeAll(keepingCapacity: true)
+            }
+            if let hook = state.tokenLists[12], !hook.isEmpty, try startEveryPar(before: token, hook: hook) { continue }
+            try execute(token)
+        }
+        let firstID = nextStoredBoxID
+        emit(.storePackedParagraph(firstID: firstID))
+        try advanceLayoutProbe()
+        guard let lines = pageProbe?.measuredParagraphLines else { throw fail("Missing packed paragraph") }
+        verticalBoxLevels[level].previousParagraphLines = lines.count
+        nextStoredBoxID += lines.count
+        try resetParagraphShape()
+        guard innerMathList != nil else { return lines }
+        return lines.map { original in
+            var line = original
+            line.mathDirection = true
+            return line
+        }
+    }
+
+    func readHorizontalRule(at point: SourcePoint) throws -> PackedVerticalNode {
+        var width: Int64?, height: Int64 = 26_214, depth: Int64 = 0
+        while true {
+            if try glueKeyword("width") { width = try readDimension() }
+            else if try glueKeyword("height") { height = try readDimension() }
+            else if try glueKeyword("depth") { depth = try readDimension() }
+            else { break }
+        }
+        return .rule(width: width, height: height, depth: depth, point: point)
+    }
+
+    func appendHorizontalRule(at point: SourcePoint) throws {
+        guard !inRestrictedHorizontalBox else {
+            throw EngineDiagnostic(point: point, reason: "A horizontal rule is not allowed in restricted horizontal mode")
+        }
+        // An outer \hrule ends a paragraph before scanning its dimensions.
+        // It suppresses interline glue on both sides, including a zero-height
+        // rule such as caption's vertical-list separator.
+        emit(.paragraph)
+        try advanceLayoutProbe()
+        let node = try readHorizontalRule(at: point)
+        if try captureExplicitOutput([node], at: point) {
+            _ = try buildExplicitOutput(at: point)
+            return
+        }
+        guard case let .rule(width, height, depth, _) = node else { return }
+        // A visible running-width rule takes the natural width of the final
+        // enclosing vbox, not the current hsize. Keep that boundary explicit.
+        guard width != nil || height + depth <= 0 else {
+            throw EngineDiagnostic(point: point, reason: "A running-width horizontal rule on the outer vertical list is unsupported")
+        }
+        emit(.setPreviousDepth(-1000 * 65536, point))
+        try appendStoredBox(horizontalRuleBox(width: width ?? 0, height: height, depth: depth, at: point), at: point)
+        emit(.setPreviousDepth(-1000 * 65536, point))
+    }
+
+    private func horizontalRuleBox(width: Int64, height: Int64, depth: Int64, at point: SourcePoint) -> StoredHorizontalBox {
+        let id = allocateBoxID()
+        emit(.beginBoxMeasurement(point))
+        emit(.inlineRule(width: width, height: height + depth, raise: -depth, point))
+        emit(.storeMeasuredBox(id))
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [], width: width, height: height, depth: depth)
+    }
+
+    private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
+        let index = try countIndex()
+        guard let box = state.boxes[index] else { return [] }
+        guard let contents = box.verticalList else { throw fail("Cannot unbox a horizontal box in a vertical list") }
+        if remove { takeBox(index) }
+        return contents
+    }
+
+    func expandVerticalBox(remove: Bool, at point: SourcePoint) throws {
+        guard !inRestrictedHorizontalBox else { throw fail("Cannot unbox a vertical box in restricted horizontal mode") }
+        let contents = try verticalContents(remove: remove)
+        emit(.paragraph)
+        try advanceLayoutProbe()
+        if try captureExplicitOutput(contents, at: point) { return }
+        let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+        for node in contents {
+            switch node {
+            case .box(let box):
+                // TeX splices the nodes, without synthesizing another baselineskip.
+                emit(.setPreviousDepth(-1000 * 65536, point))
+                try appendStoredBox(box, at: point)
+            case let .rule(width, height, depth, source):
+                guard let width else {
+                    throw EngineDiagnostic(point: source, reason: "A running-width horizontal rule on the outer vertical list is unsupported")
+                }
+                emit(.setPreviousDepth(-1000 * 65536, point))
+                try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source), at: point)
+            case .glue(let glue): emit(.addVerticalGlue(glue))
+            case .kern(let amount): emit(.verticalKern(amount))
+            case let .mark(mark, source): emit(.primitiveMark(mark, source))
+            case .penalty(let penalty): emit(.penalty(penalty, point))
+            case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
+            }
+        }
+        emit(.setPreviousDepth(outerDepth, point))
+    }
+
+    func packVerticalBox(_ kind: GroupKind) throws -> StoredHorizontalBox {
+        let requested = try scanBoxExtent()
+        let first = try expandedOperand("opening brace of vbox")
+        guard first.symbol.category == 1 || primitiveName(first) == "bgroup" else { throw fail("Expected opening brace of vbox") }
+        guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+        beginGroup(kind, semi: false)
+        // TeX starts an internal vertical list with normal_paragraph;
+        // an outer hanging indent or shape must not indent its first line.
+        try resetParagraphShape()
+        let boxDepth = saved.count
+        let level = verticalBoxLevels.count
+        verticalBoxLevels.append(InternalVerticalMode(group: boxDepth, packingNodes: true))
+        defer { verticalBoxLevels.removeLast() }
+        if kind != .insertion && kind != .output, let hook = state.tokenLists[Self.everyVBoxRegister] { try push(hook) }
+        func appendBox(_ child: StoredHorizontalBox) {
+            let previousDepth = verticalBoxLevels[level].previousDepth
+            if previousDepth > -1000 * 65536 {
+                let baseline = glue(.parameter("baselineskip"))
+                let gap = baseline.widthSP - previousDepth - child.height
+                let normal = TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
+                verticalBoxLevels[level].nodes.append(.glue(gap < state.dimensions["lineskiplimit", default: 0] ? glue(.parameter("lineskip")) : normal))
+            }
+            verticalBoxLevels[level].nodes.append(.box(child))
+            verticalBoxLevels[level].previousDepth = child.depth
+        }
+        while true {
+            if case .glue(let last) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
+            else { verticalBoxLevels[level].lastSkip = TeXGlue() }
+            let token = try expandedOperand("end of vbox")
+            let name = primitiveName(token) ?? ""
+            if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" { break }
+            try checkRunningHeadToken(token)
+            switch name {
+            case "center", "endcenter":
+                try expandPackedCenter(name)
+            case "null":
+                // The LaTeX kernel defines \null as an ordinary empty hbox.
+                try push([controlToken("hbox")] + braceKeyArgument([]))
+            case "box", "copy", "hbox", "vbox", "vtop", "vsplit", "lastbox":
+                if let child = try boxOperand(token, hboxGroup: .adjustedHBox) { appendBox(child) }
+            case "setbox":
+                try executeNestedBoxAssignment(token)
+            case "immediate":
+                // Immediate stream operations run while constructing the box;
+                // they neither add a node nor wait for the box to be shipped.
+                try execute(token)
+            case "halign":
+                for node in try horizontalAlignment(at: token.point) {
+                    if case .box(let row) = node { appendBox(row) }
+                    else if case .previousDepth(let depth) = node { verticalBoxLevels[level].previousDepth = depth }
+                    else {
+                        verticalBoxLevels[level].nodes.append(node)
+                        if case .rule = node { verticalBoxLevels[level].previousDepth = -1000 * 65536 }
+                    }
+                }
+            case "unvbox", "unvcopy":
+                verticalBoxLevels[level].nodes += try verticalContents(remove: name == "unvbox")
+            case "pagediscards", "splitdiscards":
+                verticalBoxLevels[level].nodes += try takeSavedVerticalDiscards(page: name == "pagediscards")
+            case "hrule":
+                verticalBoxLevels[level].nodes.append(try readHorizontalRule(at: token.point))
+                verticalBoxLevels[level].previousDepth = -1000 * 65536
+            case "kern": verticalBoxLevels[level].nodes.append(.kern(try readDimension()))
+            case "vspace":
+                let starred = try takeStar()
+                let spacing = try scanArgument(argument()) { try readGlue() }
+                // The starred form emits a zero-height rule and a no-break
+                // penalty, then restores the previous depth. Both forms end in
+                // zero glue, observable through the depth of a packed box.
+                if starred {
+                    verticalBoxLevels[level].nodes.append(.rule(width: nil, height: 0, depth: 0, point: token.point))
+                    verticalBoxLevels[level].nodes.append(.penalty(10_000))
+                }
+                verticalBoxLevels[level].nodes.append(.glue(spacing))
+                verticalBoxLevels[level].nodes.append(.glue(TeXGlue()))
+            case "unpenalty":
+                if case .penalty? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
+            case "unkern":
+                if case .kern? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
+            case "unskip":
+                if case .glue? = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].nodes.removeLast() }
+            case "addpenalty":
+                try push([controlToken("baren@inneraddpenalty")] + braceKeyArgument(try argument()))
+            case "baren@coalescevspace":
+                try push([controlToken("baren@inneraddvskip")] + braceKeyArgument(try argument()))
+            case "vskip": verticalBoxLevels[level].nodes.append(.glue(try readGlue()))
+            case "vfil", "vfill", "vss", "vfilneg":
+                let part = TeXGluePart(amountSP: name == "vfilneg" ? -65536 : 65536, order: name == "vfill" ? 2 : 1)
+                verticalBoxLevels[level].nodes.append(.glue(TeXGlue(stretch: part, shrink: name == "vss" ? part : .init())))
+            case "mark", "marks": verticalBoxLevels[level].nodes.append(.mark(try readMark(name), token.point))
+            case "penalty": verticalBoxLevels[level].nodes.append(.penalty(Int64(try integer())))
+            case "prevdepth": verticalBoxLevels[level].previousDepth = try scanDimension()
+            case "relax", "par": break
+            default:
+                let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
+                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "tabular", "baren@begintabular"].contains(name)
+                if isText {
+                    if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
+                    var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []
+                    for line in try packedParagraph(token, boxDepth: boxDepth, trailingSpace: &trailing) {
+                        if line.precedingPenalty != 0 { verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty)) }
+                        appendBox(line)
+                    }
+                    for space in trailing {
+                        if space.starred {
+                            verticalBoxLevels[level].nodes.append(.rule(width: nil, height: 0, depth: 0, point: space.point))
+                            verticalBoxLevels[level].nodes.append(.penalty(10_000))
+                        }
+                        verticalBoxLevels[level].nodes.append(.glue(space.glue))
+                        verticalBoxLevels[level].nodes.append(.glue(TeXGlue()))
+                    }
+                } else if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
+                    try execute(token)
+                } else {
+                    switch getMeaning(token) {
+                    case .countRegister?, .dimensionRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?, .japaneseFont?, .textFont?:
+                        try execute(token)
+                    default:
+                        if Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil ||
+                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "global", "long", "protected", "outer", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
+                             "baren@afterindenttrue", "baren@afterindentfalse",
+                             "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
+                             "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
+                             "fontencoding", "fontfamily", "fontseries", "fontshape",
+                             "baren@selectfontafterrequest", "baren@capturefixedtextfont", "baren@updatesize"].contains(name) {
+                            try execute(token)
+                        } else {
+                            throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
+                        }
+                    }
+                }
+            }
+            guard verticalBoxLevels[level].nodes.count <= 65536 else { throw fail("Vertical box material limit exceeded") }
+        }
+        let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
+        return try packVerticalNodes(verticalBoxLevels[level].nodes, to: requested, maxDepth: limit, at: first.point,
+                                     topAligned: kind == .vtop, closingGroup: true)
+    }
+
+    func packVerticalNodes(_ list: [PackedVerticalNode], to requested: HorizontalBoxWidth,
+                           maxDepth: Int64, at source: SourcePoint,
+                           topAligned: Bool = false, closingGroup: Bool = false) throws -> StoredHorizontalBox {
+        var total: Int64 = 0, width: Int64 = 0, depth: Int64 = 0
+        var elasticity = LineElasticity()
+        for node in list {
+            switch node {
+            case .box(let box):
+                total += box.height + box.depth
+                width = max(width, box.width)
+                depth = box.depth
+            case let .rule(ruleWidth, height, ruleDepth, _):
+                total += height + ruleDepth
+                width = max(width, ruleWidth ?? 0)
+                depth = ruleDepth
+            case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
+            case .kern(let amount): total += amount; depth = 0
+            case .penalty, .mark, .previousDepth: break
+            }
+        }
+        depth = min(depth, maxDepth)
+        let natural = total - depth
+        let packedHeight: Int64
+        switch requested {
+        case .natural: packedHeight = natural
+        case .to(let exact): packedHeight = exact
+        case .spread(let delta): packedHeight = natural + delta
+        }
+        guard (-1_073_741_823...1_073_741_823).contains(packedHeight) else { throw fail("Packed vertical box exceeds the TeX dimension range") }
+        let height: Int64
+        if topAligned {
+            // TeX's vtop reference point is the baseline of the first box
+            // or rule. Leading glue, kern or penalty sets the height to zero.
+            switch list.first {
+            case .box(let box)?: height = box.height
+            case .rule(_, let ruleHeight, _, _)?: height = ruleHeight
+            default: height = 0
+            }
+            depth += packedHeight - height
+        } else { height = packedHeight }
+        var adjustment = LineGlueAdjustment(shortfallSP: packedHeight - natural, elasticity: elasticity)
+        var y: Int64 = -height
+        var parts: [PositionedRegisterBox] = []
+        for node in list {
+            switch node {
+            case .box(let child):
+                y += child.height
+                parts.append(try positioned(child, shift: y, stored: true))
+                y += child.depth
+            case let .rule(ruleWidth, height, depth, point):
+                y += height
+                let rule = horizontalRuleBox(width: ruleWidth ?? width, height: height, depth: depth, at: point)
+                parts.append(try positioned(rule, shift: y, stored: true))
+                y += depth
+            case .glue(let glue): y += try adjustment.width(of: glue)
+            case .kern(let amount): y += amount
+            case .penalty, .mark, .previousDepth: break
+            }
+        }
+        if closingGroup { try endGroup(semi: false) }
+        let id = allocateBoxID()
+        if list.isEmpty {
+            // An empty vertical list is a real vbox (possibly to/spread),
+            // with its own identity and dimensions but no painted material.
+            // Share only the empty renderer list, never the TeX box itself.
+            try advanceLayoutProbe()
+            return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
+                                       material: StoredHorizontalBox.emptyVerticalMaterial, writes: [],
+                                       verticalList: [], packedHeight: height,
+                                       width: width, height: height, depth: depth)
+        }
+        emit(.beginBoxMeasurement(source))
+        emit(.positionedRegisterBoxes(parts, width, height, depth, source))
+        emit(.storeMeasuredBox(id))
+        try advanceLayoutProbe()
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: pageProbe?.measuredWrites ?? [], verticalList: list, packedHeight: height,
+                                   width: width, height: height, depth: depth)
+    }
+}

@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1C}\typeout{BAREN-BOX:\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{A\hbox{B\hskip2pt}\unskip}
+\probe{A\discretionary{}{}{\hbox{B\hskip2pt}}\unskip}
+\probe{A\discretionary{}{}{\hbox{B\hskip2pt}}\hskip3pt\unskip\unskip}
+\setbox0=\hbox{A\discretionary{}{}{\hbox{B\kern2pt}}}
+\setbox2=\hbox{\unhcopy0\edef\tail{\number\lastkern}\typeout{BAREN-COPYTAIL:\tail}%
+\setbox1=\lastbox\typeout{BAREN-COPYBOX:\number\wd1}C}
+\noindent\box2\par
+\end{document}

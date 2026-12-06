@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\def\@notdefinable{\typeout{BAREN-REJECT=\reserved@a}}
+\@ifdefinable\freshName{\def\freshName{fresh}}
+\@ifdefinable\freshName{\typeout{BAREN-WRONG=already-defined}}
+\@ifdefinable\endSomething{\typeout{BAREN-WRONG=end-prefix}}
+\@ifdefinable\relax{\typeout{BAREN-WRONG=relax}}
+\let\relaxedName\relax
+\@ifdefinable\relaxedName{\def\relaxedName{relaxed}}
+\csname createdName\endcsname
+\@ifdefinable\createdName{\def\createdName{created}}
+\@ifdefinable\e{\def\e{short}}
+\@ifdefinable\en{\def\en{two}}
+\typeout{BAREN-ACCEPT=\freshName/\relaxedName/\createdName/\e/\en}
+\begin{document}\noindent \freshName, \relaxedName, \createdName.\end{document}

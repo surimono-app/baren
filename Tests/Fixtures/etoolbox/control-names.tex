@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\csdef{word-one}{Left}\csappto{word-one}{Right}
+\begin{document}
+\csuse{word-one}. \ifcsdef{word-two}{Exists}{Absent}.
+\end{document}

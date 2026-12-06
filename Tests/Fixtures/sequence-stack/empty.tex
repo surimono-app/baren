@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N \l_probe_seq \tl_new:N \l_result_tl
+\tl_set:Nn \l_result_tl {unchanged}
+\seq_pop_left:NNTF \l_probe_seq \l_result_tl {\typeout{BAREN-SEQ:wrong}}{\typeout{BAREN-SEQ:false=\l_result_tl}}
+\seq_gpop:NNF \l_probe_seq \l_result_tl {\typeout{BAREN-SEQ:gfalse=\l_result_tl}}
+\seq_get_right:NNT \l_probe_seq \l_result_tl {\typeout{BAREN-SEQ:wrong}}
+\seq_get_left:NN \l_probe_seq \l_result_tl
+\def\expected{\q_no_value}
+\ifx\l_result_tl\expected\typeout{BAREN-SEQ:no-value}\else\typeout{BAREN-SEQ:wrong}\fi
+\seq_put_right:Nn \l_probe_seq {}
+\seq_pop_right:NNTF \l_probe_seq \l_result_tl {\typeout{BAREN-SEQ:empty-item}}{\typeout{BAREN-SEQ:wrong}}
+\ifx\l_result_tl\c_empty_tl\typeout{BAREN-SEQ:empty-tl}\fi
+\ExplSyntaxOff
+\begin{document}X\end{document}

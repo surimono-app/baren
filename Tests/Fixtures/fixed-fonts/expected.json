@@ -1,0 +1,146 @@
+{
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+    "ot1cmss.fd": "496718763c3728117d19be4ea5a28f60cbe3e36bf59c101411774923c6655fa9"
+  },
+  "cases": {
+    "afterassignment.tex": {
+      "sha256": "b3a7884fc9374b3d845b850e5af501b1cd83de664ce09e56fbcda678344df445",
+      "exit": 0,
+      "trace": [
+        "BAREN-HOOK:false;sentinel",
+        "BAREN-AFTER:true;sentinel"
+      ]
+    },
+    "basic.tex": {
+      "sha256": "f0738886dd0cd7ed2e067935efe96e72bedfdc727c87a3e946e51fbfd6210467",
+      "exit": 0,
+      "trace": [
+        "BAREN-DEF:select font cmss17;select font cmssi17",
+        "BAREN-OUTER:cmr10;10;12.0pt",
+        "BAREN-FIXED:cmss17;10;12.0pt",
+        "BAREN-RESTORE:cmr10;10;12.0pt"
+      ]
+    },
+    "capture-scope.tex": {
+      "sha256": "f4cf291ca0f429e2e19c5324d84fc8d2b99d6846ae86921198aed5c57170cca4",
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIAS:select font cmbx12;select font cmti10",
+        "BAREN-CAPTURE:cmbx12;9;13.0pt",
+        "BAREN-NFSS:cmr9;9;13.0pt"
+      ]
+    },
+    "expanded-fields.tex": {
+      "sha256": "fb146b3dc5f210b9b911d36dec4ff86e3d56e5f843014b0488bbe538a0cf4cf4",
+      "exit": 0,
+      "trace": [
+        "BAREN-FROZEN:select font cmssi12",
+        "BAREN-SECOND:select font cmbx9"
+      ]
+    },
+    "redefined-usefont.tex": {
+      "sha256": "42ad04a006830231b1c4dd69b2d8ce1e170d30670a95f49a92218c1b38379c81",
+      "exit": 0,
+      "trace": [
+        "BAREN-RESULT:select font cmbx12"
+      ]
+    },
+    "selectfont-hook.tex": {
+      "sha256": "9144eea3d4cd91b4962f1046a0a03277f1dc43361c5b3b910e87e24d74f27881",
+      "exit": 0,
+      "trace": [
+        "BAREN-SELECT:cmti12;12;12.0pt;false",
+        "BAREN-RESULT:select font cmti12"
+      ]
+    },
+    "selection-order.tex": {
+      "sha256": "b3b219edae6bbe3ef3fbf304b305de1e44ff8d6c4a64197a2a8652eea1bd5c11",
+      "exit": 0,
+      "trace": [
+        "BAREN-ORDER:cmr12;12;12.0pt;550500;235932",
+        "BAREN-UPDATED:15.0pt;688125;294915",
+        "BAREN-REPLACED:17.0pt;688125;294915"
+      ]
+    },
+    "negative/expanded-definition.tex": {
+      "sha256": "c227508388a7ea6e328d2874e34b04d422da8a4a0c03184eb7945e962749bb80",
+      "exit": 1,
+      "trace": []
+    },
+    "negative/nonzero-globaldefs.tex": {
+      "sha256": "5e2fdc8961769c8f37dc184acf7e9e0d9ad9984713d8c9c25433e6afcc5de4a7",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOCAL:undefined"
+      ]
+    },
+    "negative/unavailable-family.tex": {
+      "sha256": "3f157d50f5e1c66e58c31f493ed198eef126da600917ad667874db2ee0658bd9",
+      "exit": 0,
+      "trace": [
+        "BAREN-FALLBACK:select font cmr12"
+      ]
+    },
+    "continuation.tex": {
+      "sha256": "d99422cf38529066a28c6f837c5eeb0b6209657d2fdfd8b744d66ba01bfb9054",
+      "exit": 0,
+      "trace": [
+        "BAREN-CONT:\\fi"
+      ]
+    },
+    "negative/afterassignment-selectfont.tex": {
+      "sha256": "72d1f157e1cc17c4a2c6e523a0e915891d25d6d0a556bc41ffec10dcf90becac",
+      "exit": 0,
+      "trace": [
+        "BAREN-AFTER:cmr10;12;12.0pt",
+        "BAREN-END:cmr12;12;15.0pt"
+      ]
+    },
+    "nullfont-capture.tex": {
+      "sha256": "d8a6cc86a5010e022f20fe0d082a0d4ef03db08efda392a2c680ad9ba60d2c8c",
+      "exit": 0,
+      "trace": [
+        "BAREN-NULL:yes;select font nullfont",
+        "BAREN-PRIMITIVE:select font nullfont",
+        "BAREN-NOESCAPE:select font nullfont;select font nullfont"
+      ]
+    },
+    "scaled-baseline.tex": {
+      "sha256": "3a36f2c6993e89f111b9c8cf2ca54b3d17cbed891ab5bc5aecbed2b096fdb1a2",
+      "exit": 0,
+      "trace": [
+        "BAREN-SCALED|15.0299pt|689496|295503"
+      ]
+    },
+    "packed-vbox-selection.tex": {
+      "sha256": "b04d34351983d711974e2d2b258d19f7da6b62c79cf71d1420b918b7039097ff",
+      "exit": 0,
+      "trace": [
+        "BAREN-VBOX|before|cmr10|786432",
+        "BAREN-VBOX|inner|cmr12|983040|688125|294915",
+        "BAREN-VBOX|outer|cmr10|786432|1520435|152916"
+      ]
+    },
+    "packed-vbox-fixed.tex": {
+      "sha256": "546c24bcd447c74b2ffac7911c39c50531b52ff0a058e949c4e03af28d818f0a",
+      "exit": 0,
+      "trace": [
+        "BAREN-VBOX|inner|cmr10|select font cmss12",
+        "BAREN-VBOX|outer|cmr10|select font cmss12"
+      ]
+    },
+    "continuation-ligature-boundary.tex": {
+      "sha256": "be9cf81f59eeaa3fc473f0fc61b619c41f6280a3ca343135781370d7260b4fc6",
+      "exit": 0,
+      "trace": []
+    },
+    "capture-assignment-boundary.tex": {
+      "sha256": "43ec37014395766c8c57a14eb9d3419970ae3f817ba3ecaf2ff559cd4797ae90",
+      "exit": 0,
+      "trace": []
+    }
+  }
+}

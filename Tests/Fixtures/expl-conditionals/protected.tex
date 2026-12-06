@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newcount\probeCount
+\prg_new_protected_conditional:Npnn\probe_assign:n#1{T,F,TF}{\advance\probeCount by1\relax\ifnum#1=1~\prg_return_true:\else\prg_return_false:\fi}
+\edef\saved{\probe_assign:nTF{1}{yes}{no}}
+\def\expected{\probe_assign:nTF{1}{yes}{no}}
+\typeout{BAREN-COND:protected=\ifx\saved\expected yes\else no\fi/count=\number\probeCount}
+\probe_assign:nTF{1}{\typeout{BAREN-COND:branch=true}}{\typeout{BAREN-COND:bad}}
+\probe_assign:nT{0}{\typeout{BAREN-COND:bad}}
+\probe_assign:nF{0}{\typeout{BAREN-COND:branch=false}}
+\typeout{BAREN-COND:count=\number\probeCount}
+\prg_set_protected_conditional:Nnn\probe_assign:n{TF}{\prg_return_false:}
+\probe_assign:nTF{1}{\typeout{BAREN-COND:bad}}{\typeout{BAREN-COND:set-protected=false}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

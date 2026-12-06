@@ -1,0 +1,20 @@
+{
+  "upstream": "LaTeX Project, base 2021/04/29 v2.0v OT1 declarations and latex.ltx textcommaabove",
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "referenceFiles": {
+    "tex/latex/base/ot1enc.def": "e427d7b0c157cf29c4d9ee4d449cca10fd6292a12d4a765cda6acd37adc9617d",
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "scope": "Single-base and empty OT1 cedilla, including original comma-above composite for g; cmr/ptm regular, italic, bold",
+  "fixtureSHA256": {
+    "cmr.tex": "77730f785d61f179c83ea8c76a52ccd261b405776fe039e8cdbe1548c45186c3",
+    "descenders.tex": "cee3025b893da053284def845c3a62d083709fadd8596b6126e912026aac6722",
+    "global-scratch-accent.tex": "f1625a5a3352d1a28a67e175a204772109300f9ba3d2995edef0725b9ed9c735",
+    "italic-correction.tex": "8371f9290f5239118664503bebf611f5a92e94839d1ed256773a2d96ec9a78a6",
+    "scratch-box.tex": "794067e49be9c67cdfd4a5b891ceed846bbfce02496107278187194dd26c4e84",
+    "spacefactor.tex": "f94506f8da734d5a3d549568e9074c3bdc16e9735545773d0fa90b0b1e2ccefd",
+    "times.tex": "2165eeb8dec22bca9c5dda988d2509fcd3fbd00ceb0ac7fe10eb338e0d514987"
+  },
+  "regressionProvenance": "descenders.tex preserves the independent review probe; original j and Q depth are 111501 sp, recorded before the ooalign depth correction. Earlier cmr.tex and times.tex are unchanged.",
+  "globalScratchProbe": "Original combined globaldefs discovery is preserved in ../text-cedilla-unsupported/global-scratch.tex; x-height accent branch alone is supported."
+}

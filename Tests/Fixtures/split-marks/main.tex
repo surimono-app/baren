@@ -1,0 +1,19 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox1=\vbox{%
+  \mark{first}\hbox{A}\marks9{nine-a}\mark{mid}\penalty-10000
+  \mark{retained}\marks9{nine-b}\vskip 4pt
+  \hbox{B}\mark{tail}}
+\setbox2=\vsplit1 to 14pt
+\typeout{SPLIT-A=[\splitfirstmark|\splitbotmark]/[\splitfirstmarks9|\splitbotmarks9]}
+\setbox3=\vsplit1 to 14pt
+\typeout{SPLIT-B=[\splitfirstmark|\splitbotmark]/[\splitfirstmarks9|\splitbotmarks9]}
+\setbox4=\vsplit1 to 14pt
+\typeout{SPLIT-VOID=[\splitfirstmark|\splitbotmark]/[\splitfirstmarks9|\splitbotmarks9]}
+\unvbox2\newpage
+\typeout{SPLIT-1=[\topmark|\firstmark|\botmark]/[\firstmarks9]}
+\unvbox3\newpage
+\typeout{SPLIT-2=[\topmark|\firstmark|\botmark]/[\firstmarks9]}
+Done.
+\end{document}

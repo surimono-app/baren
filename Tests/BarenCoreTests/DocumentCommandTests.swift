@@ -1,0 +1,183 @@
+import XCTest
+@testable import BarenCore
+
+final class DocumentCommandTests: XCTestCase {
+    private func messages(_ program: String) throws -> [String] {
+        let input = #"\documentclass{baren}\begin{document}"# + program + #"\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": input]).messages
+    }
+
+    func testMixedSignatureAndNestedOptionalArgument() throws {
+        let result = try messages(#"""
+        \NewDocumentCommand\probe{s O{Default} m +m}{\typeout{A=\IfBooleanTF{#1}{yes}{no}/\detokenize{#2}/#3}}
+        \probe{M}{a\par b}\probe * [a[b]c]{N}{x}\probe[{a][b}]{O}{y}\probe[{{a}}]{P}{z}
+        """#)
+        XCTAssertEqual(result, ["A=no/Default/M", "A=yes/a[b]c/N", "A=no/a][b/O", "A=no/{a}/P"])
+    }
+
+    func testMissingOptionRestoresSpacesAndUsesLaterArgumentsForDefaults() throws {
+        let result = try messages(#"""
+        \NewDocumentCommand\widthtest{m O{D}}{(#1:#2)}
+        \setbox0=\hbox{\widthtest{A} B}\setbox1=\hbox{(A:D) B}
+        \ifdim\wd0=\wd1\message{space kept}\fi
+        \NewDocumentCommand\probe{O{#2} O{#3} m}{\message{#1/#2/#3}}
+        \probe{ok}\probe[one][two]{three}
+        """#)
+        XCTAssertEqual(result, ["space kept", "ok/ok/ok", "one/two/three"])
+    }
+
+    func testScopedDefinitionsProtectionAliasesAndProvide() throws {
+        let result = try messages(#"""
+        \NewDocumentCommand\probe{m}{\message{old#1}}
+        \let\saved\probe\edef\delayed{\probe{X}}
+        \ProvideDocumentCommand\probe{invalid}{ignored}
+        {\RenewDocumentCommand\probe{m}{\message{local#1}}\delayed}
+        \delayed\DeclareDocumentCommand\probe{m}{\message{new#1}}\saved{Y}
+        """#)
+        XCTAssertEqual(result, ["localX", "oldX", "newY"])
+    }
+
+    func testErrorConditions() {
+        for (source, error) in [
+            (#"\NewDocumentCommand\probe{+m m}{}\probe{a}{a\par b}"#, "Paragraph"),
+            (#"\NewDocumentCommand\probe{m +m}{}\probe{a\par b}{a}"#, "Paragraph"),
+            (#"\NewDocumentCommand\probe{Q}{}"#, "Unsupported"),
+            (#"\NewDocumentCommand\probe{m+}{}"#, "Missing"),
+            (#"\RenewDocumentCommand\missing{m}{}"#, "Undefined"),
+            (#"\NewDocumentCommand\probe{}{}\NewDocumentCommand\probe{}{}"#, "already"),
+            (#"\NewDocumentCommand\probe{O{x#2} O{#1}}{}\probe"#, "Circular"),
+            (#"\NewDocumentCommand\probe{O{#7}}{}"#, "Undefined parameter"),
+            (#"\IfBooleanTF{X}{}{}"#, "Boolean")
+        ] {
+            XCTAssertThrowsError(try messages(source)) {
+                XCTAssertTrue(String(describing: $0).contains(error), "\(source) -- \($0)")
+            }
+        }
+    }
+
+    func testExpandableConditionsCompareSpellingAndOnlyDereferenceFirstValue() throws {
+        let result = try messages(#"""
+        \newif\ifaccept\ExplSyntaxOn
+        \def\word{x}\tl_set:Nn\vword{\word}
+        \edef\a{\legacy_if:nT{accept}{X}\legacy_if:nF{accept}{A}\str_if_eq:VnTF\vword{\word}{T}{F}\str_if_eq:VnF\vword{x}{B}}
+        \accepttrue\newcount\sampleint\sampleint=43\relax
+        \edef\b{\legacy_if:nT{accept}{Y}\str_if_eq:VnT\sampleint{43}{N}\str_if_eq:nnF{\word}{x}{V}}
+        \typeout{\a/\b}\ExplSyntaxOff
+        """#)
+        XCTAssertEqual(result, ["ATB/YNV"])
+    }
+}
+
+extension DocumentCommandTests {
+    func testMetadataExpansionAndNamedVariantGenerationMatchKernel() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Fixtures/expandable-document-commands/metadata.tex"), encoding: .utf8)
+        XCTAssertEqual(try messages(source), [
+            "BAREN:metadata=\\BareWord ", "BAREN:blank=T/F/F/T/F",
+            "BAREN:string=abc\\bareword z/ABC", "BAREN:variant=<new>",
+            "BAREN:generated=[value/new]"
+        ])
+        XCTAssertThrowsError(try messages(#"\ExplSyntaxOn\use:x{#1}\ExplSyntaxOff"#))
+    }
+
+    func testAliasedOptionalSignatureSurvivesRenewal() throws {
+        let result = try messages(#"""
+        \NewDocumentCommand\probe{O{old} m}{ignored}\let\saved\probe
+        \RenewDocumentCommand\probe{m}{\message{captured=#1}}
+        \saved[opt]{tail}
+        """#)
+        XCTAssertEqual(result, ["captured=opt"])
+    }
+}
+
+extension DocumentCommandTests {
+    func testExpandableDocumentCommandsCaptureAtExpansionTime() throws {
+        let result = try messages(#"""
+        \def\word{old}
+        \NewExpandableDocumentCommand\probe{s O{fallback} m}{\IfBooleanTF{#1}{star}{plain}/#2/#3/\word}
+        \edef\captured{\probe*[given]{first}}\def\word{new}
+        \typeout{\captured}\typeout{\probe{second}}
+        \NewDocumentCommand\protectedprobe{m}{\typeout{old#1}}
+        \edef\delayed{\protectedprobe{X}}
+        \RenewDocumentCommand\protectedprobe{m}{\typeout{new#1}}\delayed
+        """#)
+        XCTAssertEqual(result, ["star/given/first/old", "plain/fallback/second/new", "newX"])
+    }
+
+    func testExpandableOptionalLookaheadAndDefaultDependencies() throws {
+        let result = try messages(#"""
+        \NewExpandableDocumentCommand\probe{s O{fallback} m}{\IfBooleanTF{#1}{T}{F}/#2/#3}
+        \typeout{\probe{*}[a[b]c]{tail}}\typeout{\probe{[}option]{tail}}
+        \NewExpandableDocumentCommand\defaults{O{#2} O{#3} m}{#1/#2/#3}
+        \edef\captured{\defaults{answer}}\typeout{\captured}
+        \NewExpandableDocumentCommand\none{}{zero}\typeout{\none}
+        """#)
+        XCTAssertEqual(result, ["T/a[b]c/tail", "F/option/tail", "answer/answer/answer", "zero"])
+    }
+
+    func testExpandableDeclarationScopeAndAliasSignature() throws {
+        let result = try messages(#"""
+        \NewExpandableDocumentCommand\probe{O{old} m}{#1/#2}\let\saved\probe
+        \ProvideExpandableDocumentCommand\probe{Q}{ignored}
+        {\RenewExpandableDocumentCommand\probe{m}{local#1}\typeout{\saved[opt]{tail}}}
+        \typeout{\probe{tail}}\DeclareExpandableDocumentCommand\probe{m}{new#1}\typeout{\saved{tail}}
+        \ProvideExpandableDocumentCommand\provided{m}{provided#1}\typeout{\provided{X}}
+        """#)
+        XCTAssertEqual(result, ["localopt{tail}", "old/tail", "newold{tail}", "providedX"])
+    }
+
+    func testDocumentCommandsReadCustomDelimitersAndBooleans() throws {
+        let result = try messages(#"""
+        \NewExpandableDocumentCommand\probe{t! d() D<>{D} m}{\IfBooleanTF{#1}{T}{F}/\IfNoValueTF{#2}{N}{#2}/#3/#4}
+        \typeout{\probe!(a(b)c)<x<y>z>{tail}}\typeout{\probe{tail}}
+        \NewExpandableDocumentCommand\required{r()R<>{fallback}}{#1/#2}
+        \typeout{\required(one(two))<three>}
+        \NewExpandableDocumentCommand\same{d||m}{\IfNoValueTF{#1}{N}{#1}/#2}\typeout{\same|one|{two}}
+        \NewDocumentCommand\robust{d()m}{\typeout{\IfNoValueTF{#1}{N}{#1}/#2}}\robust{(}
+        """#)
+        XCTAssertEqual(result, ["T/a(b)c/x<y>z/tail", "F/N/D/tail", "one(two)/three", "one/two", "N/("])
+    }
+
+    func testExpandableLongArgumentsAndLiteralDelimiterIdentity() throws {
+        let result = try messages(#"""
+        \NewExpandableDocumentCommand\probe{m +m}{\detokenize{#1}/\detokenize{#2}}
+        \typeout{\probe{a}{b\par c}}
+        \def\start{<}\def\stop{>}
+        \NewExpandableDocumentCommand\delimited{d\start\stop m}{\IfNoValueTF{#1}{N}{#1}/#2}
+        \typeout{\delimited\start A\start B\stop C\stop{D}}
+        \let\another\start\typeout{\delimited{\another}}
+        """#)
+        XCTAssertEqual(result, ["a/b\\par c", "A<B>C/D", "N/<"])
+    }
+
+    func testInvalidExpandableSignaturesAndMissingRequiredArguments() {
+        for (source, error) in [
+            (#"\NewExpandableDocumentCommand\probe{s}{}"#, "must end"),
+            (#"\NewExpandableDocumentCommand\probe{m o}{}"#, "must end"),
+            (#"\NewExpandableDocumentCommand\probe{+m m}{}"#, "short argument"),
+            (#"\NewExpandableDocumentCommand\probe{v}{}"#, "Unsupported"),
+            (#"\NewExpandableDocumentCommand\probe{d{ab})m}{}"#, "one token"),
+            (#"\NewExpandableDocumentCommand\probe{r()}{}\probe X"#, "Required"),
+            (#"\NewExpandableDocumentCommand\probe{m}{}\probe{a\par b}"#, "Paragraph"),
+            (#"\RenewExpandableDocumentCommand\missing{m}{}"#, "Undefined"),
+            (#"\NewExpandableDocumentCommand\probe{}{}\NewExpandableDocumentCommand\probe{}{}"#, "already")
+        ] {
+            XCTAssertThrowsError(try messages(source)) {
+                XCTAssertTrue(String(describing: $0).contains(error), "\(source) -- \($0)")
+            }
+        }
+    }
+}
+
+
+extension DocumentCommandTests {
+    func testExpandableCircularDefaultsReachTheKernelFixedPoint() throws {
+        let result = try messages(#"""
+        \NewExpandableDocumentCommand\cyclic{O{#2}O{#1}m}{\IfNoValueTF{#1}{missing}{#1}/\IfNoValueTF{#2}{missing}{#2}/#3}
+        \typeout{\cyclic{tail}}
+        \NewDocumentCommand\robust{O{#2}O{#1}}{\typeout{\IfNoValueTF{#1}{missing}{#1}/\IfNoValueTF{#2}{missing}{#2}}}
+        \robust
+        """#)
+        XCTAssertEqual(result, ["missing/missing/tail", "missing/missing"])
+    }
+}

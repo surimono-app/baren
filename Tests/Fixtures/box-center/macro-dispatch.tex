@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\begin{document}
+\makeatletter
+\let\savedtrivlist\trivlist\def\trivlist{\typeout{BAREN-TRIVLIST}\savedtrivlist}
+\let\saveditem\item\def\item{\typeout{BAREN-ITEM}\saveditem}
+\let\savedcenter\center\let\savedendcenter\endcenter
+\everypar{\typeout{BAREN-OUTER-PAR}}
+\noindent Before.\par
+\setbox\samplebox=\vbox{\hsize=80pt\savedcenter Centered.\savedendcenter}
+\typeout{BAREN-BOX=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}
+\noindent\copy\samplebox\par
+\noindent After.\par
+\makeatother\end{document}

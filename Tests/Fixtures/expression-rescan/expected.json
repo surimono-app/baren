@@ -1,0 +1,223 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "active-values.tex": {
+      "sha256": "3c2369e94abb25a4bd49797a9f8f2334ab3a45ec45cb7e03984bd7369420a60f",
+      "exit": 0,
+      "trace": [
+        "BAREN-ACTIVE|macro:->5",
+        "BAREN-TAIL|macro:->5T",
+        "BAREN-PROTECTED|macro:->5"
+      ],
+      "referenceErrors": []
+    },
+    "integer-operators.tex": {
+      "sha256": "bcdfe2a9803ab3645ad06c16f607ec2811d04f8c21aa7dcf351bd2ae0c220ba0",
+      "exit": 0,
+      "trace": [
+        "BAREN-PLUS|macro:->3",
+        "BAREN-TIMES|macro:->6",
+        "BAREN-DIVIDE|macro:->3",
+        "BAREN-REGISTER|macro:->5",
+        "BAREN-OCTAL|macro:->9"
+      ],
+      "referenceErrors": []
+    },
+    "integer-values.tex": {
+      "sha256": "f3f417d21ec13b9561d985501a1fe323abefcff4ce169404d033cd511985047a",
+      "exit": 0,
+      "trace": [
+        "BAREN-FIRST|macro:->3",
+        "BAREN-FACTOR|macro:->6",
+        "BAREN-TERM|macro:->5",
+        "BAREN-SIGN|macro:->-2",
+        "BAREN-THE|macro:->5",
+        "BAREN-NESTED|macro:->9",
+        "BAREN-NAMEUSE|macro:->2"
+      ],
+      "referenceErrors": []
+    },
+    "quantity-operators.tex": {
+      "sha256": "6da8c008ee1a35eb77615db2f1980fc2c3a93a562e4e33c73e6abb9067650705",
+      "exit": 0,
+      "trace": [
+        "BAREN-DIM-PLUS|macro:->3.0pt",
+        "BAREN-DIM-TIMES|macro:->6.0pt",
+        "BAREN-GLUE-PLUS|macro:->3.0pt plus 1.0pt",
+        "BAREN-DIM-REGISTER|macro:->5.0pt",
+        "BAREN-GLUE-REGISTER|macro:->5.0pt plus 1.0pt"
+      ],
+      "referenceErrors": []
+    },
+    "quantity-values.tex": {
+      "sha256": "43243770e8a46d68c26e24119abefa3513631b4013bee21e746d13e5ece4e384",
+      "exit": 0,
+      "trace": [
+        "BAREN-DIMENSION|macro:->3.0pt",
+        "BAREN-GLUE|macro:->3.0pt plus 1.0pt minus 0.5pt",
+        "BAREN-MU|macro:->3.0mu plus 1.0mu",
+        "BAREN-SCALE|macro:->6.0pt",
+        "BAREN-GROUP|macro:->6.0pt plus 2.0pt minus 1.0pt"
+      ],
+      "referenceErrors": []
+    },
+    "scantokens.tex": {
+      "sha256": "8ed6bfe0883b7afd103de4e6e2f7b72b78d22234290aac3313b032187262360d",
+      "exit": 0,
+      "trace": [
+        "BAREN-RESCANNED|macro:->2",
+        "BAREN-CHANGED|macro:->5"
+      ],
+      "referenceErrors": []
+    },
+    "negative/direct-integer.tex": {
+      "sha256": "711992b3dbbf2789d810c21957e9108efa3441512aedbf24c340ae5447352eac",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "negative/opening-parenthesis.tex": {
+      "sha256": "94fde42c025ca74197a3062cff5cc4c9edb2b689bfc79977051ad4a892f3afc5",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "negative/undefined.tex": {
+      "sha256": "f322d17567a78b3b563f6e500935c53e036b01685a0bbbe7838a815afe358a83",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "named-register-boundaries.tex": {
+      "sha256": "8c3a3e8b1bb75de8fba3fe11bb6f37b24d56f79478c44008fdb59894d6837612",
+      "exit": 0,
+      "trace": [
+        "BAREN-COUNT-STOP|macro:->23\\relax ",
+        "BAREN-UNDEFINED-STOP|macro:->23\\relax ",
+        "BAREN-DIM-STOP|macro:->2.0pt3pt\\relax ",
+        "BAREN-THE-STOP|macro:->2\\count 03\\relax "
+      ],
+      "referenceErrors": []
+    },
+    "direct-quantities.tex": {
+      "sha256": "661b95aeacb38c1a1adf0c34e7b8751fb7ab359f70025342bc43f8277f19d4a5",
+      "exit": 0,
+      "trace": [
+        "BAREN-DIRECT-DIM|2.0pt",
+        "BAREN-DIRECT-FRACTION|2.5pt",
+        "BAREN-DIRECT-SIGN|2.5pt",
+        "BAREN-DIRECT-ZERO|0.5pt",
+        "BAREN-DIRECT-OCTAL|10.0pt",
+        "BAREN-DIRECT-HEX|10.0pt",
+        "BAREN-DIRECT-CHAR|65.0pt",
+        "BAREN-DIRECT-INTERNAL|2.0pt",
+        "BAREN-DIRECT-UNIT|2.0pt",
+        "BAREN-DIRECT-GLUE-DOT|0.5pt",
+        "BAREN-ORDINARY-GLUE|2.0pt plus 1.0fil minus 0.5pt",
+        "BAREN-DIRECT-GLUE-WIDTH|2.0pt",
+        "BAREN-DIRECT-MU-DOT|0.5mu"
+      ],
+      "referenceErrors": []
+    },
+    "negative/direct-leading-point.tex": {
+      "sha256": "03280b4d7b63550225dcf39b2d6e63503c63be9dcd904da52b4ccf8a1ac585a2",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "negative/direct-internal-unit.tex": {
+      "sha256": "3bf62711f618553854d48885f044974993cf7c96bad7e13db39f4e4c3992d1af",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Illegal unit of measure (pt inserted)."
+      ]
+    },
+    "negative/direct-octal-fraction.tex": {
+      "sha256": "029c370147a957c3010e03302d6768b1c11f6cd7c0a69711bd66f007aaada329",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Illegal unit of measure (pt inserted)."
+      ]
+    },
+    "primitive-terminators.tex": {
+      "sha256": "b27377943d7a81052e7837031ee4712f4dc99eae19395c16343a76bcdb307290",
+      "exit": 0,
+      "trace": [
+        "BAREN-PRIMITIVE-0=macro:->1X",
+        "BAREN-PRIMITIVE-1=macro:->1X",
+        "BAREN-PRIMITIVE-2=macro:->1X",
+        "BAREN-PRIMITIVE-3=macro:->1X",
+        "BAREN-PRIMITIVE-4=macro:->1X",
+        "BAREN-PRIMITIVE-5=macro:->1X",
+        "BAREN-PRIMITIVE-6=macro:->1X",
+        "BAREN-PRIMITIVE-7=macro:->1X",
+        "BAREN-PRIMITIVE-8=macro:->1X",
+        "BAREN-PRIMITIVE-9=macro:->1X",
+        "BAREN-PRIMITIVE-10=macro:->1X",
+        "BAREN-PRIMITIVE-11=macro:->1X",
+        "BAREN-PRIMITIVE-12=macro:->1X",
+        "BAREN-MARK-ALIAS=macro:->1X",
+        "BAREN-DIM-ALIAS=macro:->1.0ptX",
+        "BAREN-GLUE-ALIAS=macro:->1.0ptX"
+      ],
+      "referenceErrors": []
+    },
+    "negative/oversized-box-integer.tex": {
+      "sha256": "be87446d0b4a99062e91d7e502108d7eebd27b7d5d5fc51f6464b375c4f43917",
+      "exit": 1,
+      "trace": [
+        "BAREN-WIDTH=-362807296"
+      ],
+      "referenceErrors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/oversized-box-unit.tex": {
+      "sha256": "5ef9946b54add95d4bd9d128bc787347cc506d0ebf3f383a114c5a68ba18a261",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Dimension too large."
+      ]
+    },
+    "negative/box-advance.tex": {
+      "sha256": "547116fb7eeaa4a1f9474466c5a2925f94ef1d0f0776d5d0fc3ceafb6de3f3ed",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! You can't use `\\wd' after \\advance."
+      ]
+    },
+    "negative/box-multiply.tex": {
+      "sha256": "ebbf0bf8248f685644ad3eb7535491708d6ded26f691e4d25ff2d9d9dcba69bb",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! You can't use `\\wd' after \\multiply."
+      ]
+    },
+    "negative/box-divide.tex": {
+      "sha256": "528cb388c336bdbfd687b9f7f34c83176415ff21a2c0a186c7ec0f00c52dc243",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! You can't use `\\wd' after \\divide."
+      ]
+    }
+  }
+}

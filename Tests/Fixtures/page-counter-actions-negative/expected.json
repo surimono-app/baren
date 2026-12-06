@@ -1,0 +1,12 @@
+{
+  "pending-hook": {
+    "sourceSHA256": "bc1a8151809488e2be30cb687cd9f2fb2052de10a5cc141168c6bf5bee213337",
+    "trace": [
+      "BAREN-AFTERASSIGN=1/14/2",
+      "BAREN-RESET=2/14/3",
+      "BAREN-BETWEEN=2",
+      "BAREN-RESET=3/14/3"
+    ],
+    "diagnostic": "Pending afterassignment during standard page output is unsupported"
+  }
+}

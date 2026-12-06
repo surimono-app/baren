@@ -1,0 +1,4 @@
+\ProvidesFile{probesmall.fd}[2024/04/01]
+\typeout{BAREN:reading-fd}
+\DeclareFontFamily{Probe}{small}{}
+\DeclareFontShape{Probe}{small}{m}{n}{<->cmr10}{\typeout{BAREN:from-fd}}

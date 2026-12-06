@@ -1,0 +1,5 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\begin{document}
+A\AddToHook{begindocument}{B}\UseHook{begindocument}C.
+\end{document}

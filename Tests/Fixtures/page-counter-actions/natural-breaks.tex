@@ -1,0 +1,9 @@
+\documentclass{article}
+\textheight=36pt\parskip=0pt\parindent=0pt
+\makeatletter\newcount\visits
+\g@addto@macro\cl@page{\global\advance\visits1\relax\typeout{BAREN-RESET=\thepage/\the\visits}}
+\makeatother
+\begin{document}
+Alpha\par Bravo\par Charlie\par Delta\par Echo\par Foxtrot\par Golf\par Hotel\par
+\clearpage\typeout{BAREN-AFTER=\thepage/\the\visits}
+\end{document}

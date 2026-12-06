@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\typeout{BAREN-QUOTED=\meaning\@qend/\meaning\@qrelax}
+\ifx\@ifdefinable\@@ifdefinable\typeout{BAREN-VALIDATOR=equal}\else\typeout{BAREN-VALIDATOR=different}\fi
+\let\originalError\@notdefinable
+\expandafter\def\expandafter\copiedError\expandafter{\@notdefinable}
+\ifx\originalError\copiedError\typeout{BAREN-ERROR-COPY=equal}\else\typeout{BAREN-ERROR-COPY=different}\fi
+\@ifdefinable\freshFormatCommand{\def\freshFormatCommand{Defined}}
+\typeout{BAREN-DEFINED=\freshFormatCommand}
+\begin{document}\noindent \freshFormatCommand.\end{document}

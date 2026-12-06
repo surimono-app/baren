@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\begin{document}
+\typeout{BOXES:\number\@tempboxa/\number\@outputbox/\number\@holdpg/\number\@leftcolumn/\number\@cclv/\number\@cclvi}
+\setbox\@outputbox\hbox{Out}\setbox\@holdpg\hbox{Hold}\setbox\@leftcolumn\hbox{Left}
+\noindent\box\@outputbox\box\@holdpg\box\@leftcolumn
+\end{document}

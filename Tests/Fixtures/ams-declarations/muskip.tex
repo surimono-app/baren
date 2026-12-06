@@ -1,0 +1,15 @@
+\documentclass{article}
+\newmuskip\myglue
+\muskipdef\alias=20
+\myglue=1.5mu plus 2mu minus 1fil
+\alias=\myglue
+\advance\alias by 2mu plus 1fill
+\begin{document}
+\pagestyle{empty}
+\typeout{BAREN-MU original=\the\myglue}
+\typeout{BAREN-MU alias=\the\muskip20}
+\alias=2mu\relax
+\noindent $A\mkern-\myglue B\mskip\alias C+D=E$\par
+{\medmuskip=1mu\thickmuskip=2mu \noindent $a+b=c$\par}
+\typeout{BAREN-MU restored=\the\medmuskip}
+\end{document}

@@ -1,0 +1,36 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "cases": {
+    "declarations": {
+      "sourceSHA256": "3940e4c8e0a78e4c57c18a662a034c760f78fb6e21c7a27ae5c344384b43b342",
+      "trace": [
+        "BAREN-MSG:missing",
+        "BAREN-MSG:exists",
+        "BAREN-MSG:Text A/B/C/D",
+        "BAREN-MSG:Help D",
+        "BAREN-MSG:"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "expansion": {
+      "sourceSHA256": "d88c577a12575bb496fa980ea0edbfb27b51d5cbc1f690c6c3099f086fdeecb7",
+      "trace": [
+        "BAREN-MSG:new",
+        "BAREN-MSG:old",
+        "BAREN-MSG:old",
+        "BAREN-MSG:expanded-name"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "scopes": {
+      "sourceSHA256": "80b90844b25acdef266403f56564c1a585f5db91e999a20581bdfc4d61e6d5f3",
+      "trace": [
+        "BAREN-MSG:Inner B",
+        "BAREN-MSG:Outer A",
+        "BAREN-MSG:inside",
+        "BAREN-MSG:outside"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    }
+  }
+}

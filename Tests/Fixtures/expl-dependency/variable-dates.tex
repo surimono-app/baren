@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\requiredDate{2025-01-18}
+\__kernel_dependency_version_check:Nn\requiredDate{variable.def}
+\typeout{BAREN-DEPEND:variable-accepted}
+\def\requiredDate{2024-01-01}
+\__kernel_dependency_version_check:Nn\requiredDate{changed.def}
+\typeout{BAREN-DEPEND:changed-accepted}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

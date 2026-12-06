@@ -1,0 +1,21 @@
+\newif\ifinnerflag
+\def\observe#1#2{%
+  \ifdim#1pt>0pt\ifinnerflag\def\result{B}\else\def\result{C}\fi
+  \else\def\result{D}\fi
+  \typeout{TEST-dim-#2=\result}}
+\innerflagfalse\observe{0}{ff}\observe{5}{tf}
+\innerflagtrue\observe{0}{ft}\observe{5}{tt}
+\def\numprobe#1{\ifnum1=#1\iftrue\def\result{inner}\else\def\result{wrong}\fi
+  \else\def\result{outer}\fi\typeout{TEST-num-#1=\result}}
+\numprobe1\numprobe2
+\def\caseprobe#1{\ifcase#1\iftrue\def\result{first}\else\def\result{wrong}\fi
+  \or\def\result{second}\else\def\result{rest}\fi\typeout{TEST-case-#1=\result}}
+\caseprobe0\caseprobe1\caseprobe3
+\makeatletter
+\newcount\testloop\testloop=0
+\@whilenum\testloop<3\do{\advance\testloop by 1}
+\newdimen\testdim\testdim=3pt
+\@whiledim\testdim>0pt\do{\advance\testdim by -1pt}
+\@whilenum\testloop<2\do{\errmessage{The false loop executed}}
+\typeout{TEST-kernel-loops=\the\testloop/\the\testdim}
+\makeatother

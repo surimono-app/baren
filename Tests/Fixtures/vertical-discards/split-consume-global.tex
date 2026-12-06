@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}\begin{document}
+\savingvdiscards=1
+\setbox0=\vbox{\hbox{A}\penalty-10000\vskip3pt\nointerlineskip\hbox{B}}
+\setbox1=\vsplit0 to10pt
+{\setbox2=\vbox{\splitdiscards}\message{DISC-in=\the\ht2}}
+\setbox2=\vbox{\splitdiscards}\message{DISC-out=\the\ht2}
+\box1\box0
+\end{document}

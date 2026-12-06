@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\Measure#1#2{\setbox0\hbox{#2}\typeout{BAREN:#1=\number\wd0,\number\ht0,\number\dp0}\noindent\box0\par}
+\begin{document}
+\Measure{ring-regular}{\r An \r AV \r AW}
+\Measure{ring-italic}{\itshape\r An \r AV \r AW}
+\Measure{ring-bold-italic}{\bfseries\itshape\r An \r AV \r AW}
+\Measure{dot-i}{f\.i f\.{\i} ff\.i}
+\Measure{dot-i-italic}{\itshape f\.i f\.{\i} ff\.i}
+\Measure{ring-boundaries}{\itshape\r A{}n \r A\relax n \r A\kern0pt n \r A\hskip0pt n}
+\Measure{ring-rules-fonts}{\itshape\r A\vrule width0pt height1pt n \r A{\upshape n} \r A{\itshape n}}
+\Measure{ordinary-accent}{\itshape\'An \`AV \^AW}
+\end{document}

@@ -1,0 +1,369 @@
+{
+  "reference": "pdfTeX -fmt=pdflatex -output-format=dvi",
+  "sources": {
+    "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+    "tex/latex/l3kernel/expl3.sty": "1841b4d9b33cfd2826939618eb53739cd9360dbef9b7b0e51008e74a2815fa98",
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+  },
+  "cases": {
+    "backend-definition.tex": {
+      "sha256": "45e8628c8004b16c6c9f74ee88d364e1cd64f9d6ad76756751b04ae3ad8bdba5",
+      "exit": 0,
+      "trace": [
+        "BAREN-SEPARATION=\\protected\\long macro:#1#2#3#4#5->\\exp_args:Ne \\__kernel_backend_first_shipout:n {\\__color_backend_separation_init_aux:nnnnnn {\\int_use:N \\g__color_model_int }{#1}{#2}{#3}{#4}{#5}}\\prop_gput:Nee \\g__color_backend_colorant_prop {/\\str_convert_pdfname:n {#1}}{<< /setcolorspace {} >> begin color\\int_use:N \\g__color_model_int  end}",
+        "BAREN-DEVICEN=\\long macro:#1->\\tl_if_blank:nF {#1}{ << /Colorants << \\__color_backend_devicen_colorants:w #1 \\q_recursion_tail  \\q_recursion_stop >> >>}",
+        "BAREN-MODEL-AFTER=0"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "e30313d28a5a715bff72d00e5be00427a7e924b4115edb966073f08cdde812fb"
+    },
+    "backend-fill.tex": {
+      "sha256": "818fd133eb9cdcee0878aed647b983ed1cebdedaefe8cd4a88e7eb92184c38cc",
+      "exit": 0,
+      "trace": [
+        "BAREN-BACKEND=dvips",
+        "BAREN-FILE=2024-05-08 L3 backend support: dvips",
+        "BAREN-MODEL-AFTER=0"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "94c8e8d02f50b5446384861766acf17aed4aad9937e8287304cebe87784c625f"
+    },
+    "backend-saved-special.tex": {
+      "sha256": "900e9510e3c145c70e365ddc5a529489ad425c6445f11a8bcd24b37fd59dadf7",
+      "exit": 0,
+      "trace": [
+        "BAREN-SAVED=\\special"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "afe7027f5ea6d5196bce25d630775e4212ef6e498746f3371710cbde7824bcff"
+    },
+    "initial-state.tex": {
+      "sha256": "7ff7e515d3ca345a8d1a858ac371aad52dc4baa0169a9ba7ddfc083f3566f40b",
+      "exit": 0,
+      "trace": [
+        "BAREN-ALLOCATION=195",
+        "BAREN-MODEL=\\count122/0",
+        "BAREN-INTERNAL=\\count121/0",
+        "BAREN-CURRENT={gray}{0}",
+        "BAREN-INTERNAL-TL=rgb/{rgb}{0.0 0.0 1.0}",
+        "BAREN-FALLBACK=cmyk/gray/rgb",
+        "BAREN-COLORANTS=Black/Blue/Cyan/Green/Magenta/None/Red/Yellow",
+        "BAREN-ALTERNATIVE=cmyk:1,0,0,0/rgb:0,1,0",
+        "BAREN-CIELAB-A=1.0985 1 0.3558",
+        "BAREN-CIELAB-D65=0.9504 1 1.0888",
+        "BAREN-CIELAB-RANGE=0 100 -128 127 -128 127",
+        "BAREN-STATE=empty/empty/false"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "14eae215863020e74982a6c3a4481298c7720b27581152a10287e0290c47ae30"
+    },
+    "redeclare-colorants.tex": {
+      "sha256": "f0d53063ffe0458858648ef445a2f60266267f820eefce1a706b9f78eb00bda0",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\g__color_colorants_prop already defined."
+      ],
+      "category": "reject"
+    },
+    "redeclare-model.tex": {
+      "sha256": "a385f45b5850a3d2cd4fe3a4456ea307bcc22327c68441b9edafa81f33dc0042",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\g__color_model_int already defined."
+      ],
+      "category": "reject"
+    },
+    "register-scope.tex": {
+      "sha256": "529d963dc7a755b2f12b16d7c53df3a5e6de06da5747a7c86ce6a1af0e3c124f",
+      "exit": 0,
+      "trace": [
+        "BAREN-START=0",
+        "BAREN-LOCAL=7/7",
+        "BAREN-GLOBAL=9",
+        "BAREN-SECOND-LOCAL=12",
+        "BAREN-RESTORED=9/9",
+        "BAREN-REBOUND=4/9",
+        "BAREN-IDENTITY=\\count122/9"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "14d81c311479620054439800dd66699b8640270d0b720f3e8d95027c0808a113"
+    },
+    "unsupported-header.tex": {
+      "sha256": "f7ed0510170d541e0eb9e18f48782ce1b529f8fe20ec4b1c093c2dabe1912a40",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "2a50c278bc273da05e68741f60cecfb42f0c5d24ecc2fdbdd34fb4bd523275d4"
+    },
+    "unsupported-stroke.tex": {
+      "sha256": "17ed36686dbde1ea02100fc58fdf1546bdd46db10e08adca4e581725716f79dc",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "f8385a33765a041dbb161c1ac99c1a63ab2b2a09b970399c01d7ea3d69310465"
+    },
+    "engine-registers.tex": {
+      "sha256": "45e9aacf000f8868ca2132460ab2c977c5f1f38f1533c0eb6d36fdfc68eff128",
+      "exit": 0,
+      "trace": [
+        "BAREN-MODEL=\\count122/0",
+        "BAREN-INTERNAL=\\count121/0",
+        "BAREN-LOCAL=7",
+        "BAREN-SECOND-LOCAL=12",
+        "BAREN-RESTORED=9/9",
+        "BAREN-INTERNAL-AFTER=0"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "e280ebc82271bd285eaad57fa89d57fa1351dcd35009356543f59350980aa211"
+    },
+    "named-unexpanded-definition.tex": {
+      "sha256": "307b38f3f6eb0946fb0f360e43372026bc7bfb9c1a56a591d9698315e0909af3",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED=after/R/G/B",
+        "BAREN-DELIMITED=[VALUE]",
+        "BAREN-PROTECTED=macro:->\\baren_protected:n {Q}",
+        "BAREN-SET-LOCAL=local/X",
+        "BAREN-SET-RESTORED=first/X",
+        "BAREN-GSET=global/X",
+        "BAREN-LIVE-CALL=yes",
+        "BAREN-LIVE-BASE=replaced/X"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "b42d3d21786d1af9fc38054b6c2c1d0b24ffbd6bd6cd50890e5fd5f50eaf7f3c"
+    },
+    "redeclare-named.tex": {
+      "sha256": "f242f0460448f7703226ad3db33e4096ac6ac5eb07786f651f254afa7c2cc3ca",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\baren_redeclared:n already defined."
+      ],
+      "category": "reject"
+    },
+    "file-input-stop.tex": {
+      "sha256": "fa41a2e9c68abf08279344934007c912b42e007459b2b74dac524362e6dd716e",
+      "exit": 0,
+      "trace": [
+        "BAREN-STOP-MEANING=\\protected\\long macro:->\\tex_endinput:D ",
+        "BAREN-STOP-PROTECTED=macro:->\\file_input_stop: ",
+        "BAREN-CHILD=before",
+        "BAREN-SAME-LINE=kept",
+        "BAREN-RETURNED=first",
+        "BAREN-MACRO-TAIL=kept",
+        "BAREN-CHILD-TAIL=kept",
+        "BAREN-RETURNED=second"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "9b03ef8fdd45428c3abdda3162ac71ac1dc65f77e5f7613295b1ad763da2b1cf"
+    },
+    "file-input-stop-pending.tex": {
+      "sha256": "2bd3b91c60a5d802aee6d61442249c4d74f3abb91c72b202e42d7955f8a5df4b",
+      "exit": 0,
+      "trace": [
+        "BAREN-PENDING-CHILD=before",
+        "BAREN-PENDING=0/1",
+        "BAREN-BEFORE-ASSIGNMENT=0",
+        "BAREN-AFTER-ASSIGNMENT=13"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "cb490d7c104e65da6886f2a773ff24a9edb04e34f43e15c70dd154153f170faf"
+    },
+    "file-input-eof-pending.tex": {
+      "sha256": "0daf0faf25eb629c057e5c121ed0a9ee0fe53745e2d47148c2c4d1ff9e32ae57",
+      "exit": 0,
+      "trace": [
+        "BAREN-PENDING-CHILD=before",
+        "BAREN-PENDING=0/1",
+        "BAREN-BEFORE-ASSIGNMENT=0",
+        "BAREN-AFTER-ASSIGNMENT=13"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "cb490d7c104e65da6886f2a773ff24a9edb04e34f43e15c70dd154153f170faf"
+    },
+    "file-input-primitive-pending.tex": {
+      "sha256": "2f020daafe7ce6fcef432480009193f187bee1844898168a6a37fb4bd14d0148",
+      "exit": 0,
+      "trace": [
+        "BAREN-PENDING-CHILD=before",
+        "BAREN-BEFORE-ASSIGNMENT=0",
+        "BAREN-PENDING=13/1",
+        "BAREN-AFTER-ASSIGNMENT=13"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "433b225d9ed9c675b41e57dcb8c57498e4bfb796192fbc2aaa4b7142418c4108"
+    },
+    "file-input-stop-consumed.tex": {
+      "sha256": "e3b5416d1465752b89472d75c6a7a0b6f37325c714aef0dba1c44c77e95f3ba1",
+      "exit": 0,
+      "trace": [
+        "BAREN-PENDING-CHILD=before",
+        "BAREN-PENDING=7/1",
+        "BAREN-RETURNED=7"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "a068784aa97b068f69b518ede15e4c0cc8a93260e2827203c826dac7f28a0fd3"
+    },
+    "firstpage-empty.tex": {
+      "sha256": "78d695608173666710490fb8b5886846667756f758686ba246ceaded636564cc",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "468eafade7ae05e927b88fdab146a9ea2a4d36a2b1f608e350cc946b534b0ee7"
+    },
+    "firstpage-late-registration.tex": {
+      "sha256": "38ce963d313f008049081b5c65fdd36500c06c6e2ebf684c01e771572d2d8cfc",
+      "exit": 0,
+      "trace": [
+        "BAREN-BEFORE-LATE=2",
+        "BAREN-AFTER-LATE=2"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "594773017fbbdb9dc87bffb44b13aa62bf625d61cf3da234334dfe6ea969727c"
+    },
+    "unsupported-firstpage-renumbered.tex": {
+      "sha256": "801ca549bf2b63bdf0807158b95aec867c7b30a6288f6d8002f31c9c2869097f",
+      "exit": 0,
+      "trace": [
+        "BAREN-FIRSTPAGE=permanent"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "73c51707d33d041a00e70afaad40533857805dd15f8931b897660a0164522597"
+    },
+    "unsupported-firstpage-next.tex": {
+      "sha256": "a4ddf8e097090c203916948b20d07dc00cb2da51926947dfc72e538bec623b80",
+      "exit": 0,
+      "trace": [
+        "BAREN-FIRSTPAGE=next"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "a848a870a6cf808fa3521420c951e6f5069a29465b13c21ffbb4be4626bdbf85"
+    },
+    "variant-v-values.tex": {
+      "sha256": "0a969163403feb5b5f18d9fde31ead28c34a517db857ee06af96e0b815cc3d22",
+      "exit": 0,
+      "trace": [
+        "BAREN-TOKENS=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-NAME=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-LOCAL=LOCAL",
+        "BAREN-AFTER=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-REGISTERS=37/2.5pt/3.0pt plus 1.0fil minus 2.0pt",
+        "BAREN-TOKS=X\\baren_expand: {Y}",
+        "BAREN-PROTECTED-VALUE=PROTECTED-VALUE",
+        "BAREN-LIVE=changed:37"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "a70b55849fc974f8ee0f295cfd881a1886c9556f520bfaaa40fe4c9c34a936a7",
+      "classificationReason": "Candidate unit test exposed unavailable predefined l_tmpa_int. Original input, trace, and DVI hash remain unchanged; variant-v-declared-values.tex separately fixes original behavior using explicitly declared registers."
+    },
+    "variant-v-scope.tex": {
+      "sha256": "5397c96da9d23f00c878608fe11096cc752f3e0d2e0accd696a4b7d38ccc9198",
+      "exit": 0,
+      "trace": [
+        "BAREN-PROTECTED=macro:->\\baren_store:Nv {l_tmpa_tl}",
+        "BAREN-STORED=TOKEN\\textbf {VALUE}",
+        "BAREN-NAMED-TARGET=TOKEN\\textbf {VALUE}",
+        "BAREN-PARTIAL=TOKEN\\textbf {VALUE}/\\textit {last}",
+        "BAREN-CLIST=one/two,three"
+      ],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "b6ad754c19873dd083d807795d2512c7d076b4077e476a681d2fbe0173097d0e"
+    },
+    "variant-v-undefined.tex": {
+      "sha256": "9b26e67dff3200a5cd38edebb35a8c34347a8f7768e3db0febb9b60094ace34d",
+      "exit": 1,
+      "trace": [
+        "BAREN-BEFORE=no"
+      ],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "category": "reject"
+    },
+    "variant-v-declared-values.tex": {
+      "sha256": "4a7f2092a402da9f40045faff1dce57ed8e1795363e61f4d9752ff64b11e8d88",
+      "exit": 0,
+      "trace": [
+        "BAREN-TOKENS=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-NAME=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-LOCAL=LOCAL",
+        "BAREN-AFTER=A\\baren_expand: \\baren_protected: {B}",
+        "BAREN-REGISTERS=37/2.5pt/3.0pt plus 1.0fil minus 2.0pt",
+        "BAREN-TOKS=X\\baren_expand: {Y}",
+        "BAREN-PROTECTED-VALUE=PROTECTED-VALUE",
+        "BAREN-LIVE=changed:37"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "a70b55849fc974f8ee0f295cfd881a1886c9556f520bfaaa40fe4c9c34a936a7"
+    },
+    "input-expanded-name.tex": {
+      "sha256": "592936efd83b0e65085bbafe5c993353a59cd678e06608caa5501f54fe5e07be",
+      "exit": 0,
+      "trace": [
+        "BEFORE=0",
+        "CHECK=13",
+        "AFTER=13"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "ba6e398e84e7ab9a6be64406b891562d5fb09def49917cde8fc87300cf514b33"
+    },
+    "scratch-token-list-initialization.tex": {
+      "sha256": "1978bbb67319007f56e16d53745277622b85f20db3caf5e10dbb417f2fcad0de",
+      "exit": 0,
+      "trace": [
+        "BAREN-SCRATCH-A=macro:->",
+        "BAREN-SCRATCH-B=macro:->",
+        "BAREN-EMPTY=macro:->"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "51fee11fd9c86cb107f2cb3f11ef13c3410118b2928441366a7d4ec4d169570e"
+    },
+    "variant-v-declared-scope.tex": {
+      "sha256": "b3529ac6c2e67b1077d28820e949c4d81898518219ec63fdebe2a9b60a193ab0",
+      "exit": 0,
+      "trace": [
+        "BAREN-PROTECTED=macro:->\\baren_store:Nv {l_tmpa_tl}",
+        "BAREN-STORED=TOKEN\\textbf {VALUE}",
+        "BAREN-NAMED-TARGET=TOKEN\\textbf {VALUE}",
+        "BAREN-PARTIAL=TOKEN\\textbf {VALUE}/\\textit {last}"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "b6ad754c19873dd083d807795d2512c7d076b4077e476a681d2fbe0173097d0e"
+    }
+  },
+  "supportSources": {
+    "input-stop-child.tex": "3693d87ec966c67f6de2ba9d74724c9d7b49197a8091492bfce6b22ba2a59fde",
+    "input-stop-expanded-child.tex": "7171b4ec335e30a6b637c0f29b531867d53af19347fdb652cfd2982ced13aab7",
+    "input-stop-pending-child.tex": "69142d5bb146958a38d57b5287d0e709c6471b3efe68f3fba3f790cecf8c6926",
+    "input-eof-pending-child.tex": "7afd0ef72ad72ecf0bd57dd7c4922b5e34176677d2711423fe2270b6bc7988f5",
+    "input-stop-consumed-child.tex": "8a1dd50b99823c496ca8a122192401d17c69fdef73cadd4be05a5c9abc17db70",
+    "child.tex": "70f1a8da57d8a95eb2ee26ce33a6ee33b6bfd692bdc3dd44ee1683efaac8812f"
+  }
+}

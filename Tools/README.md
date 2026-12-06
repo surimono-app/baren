@@ -1,0 +1,49 @@
+# Developer tools
+
+These tools support the native library, the WebAssembly host, independent reference comparisons, and regeneration of bundled resources. They are optional for a native `swift build`.
+
+## Runtime and output
+
+| Tool | Purpose and requirements |
+| --- | --- |
+| `build_wasm.sh` | Build the WASI command with Swift 6.4.3 and its matching WebAssembly SDK. |
+| `run_wasm.cjs` | Run a portable project through `Web/wasi-host.js` in Node.js. Pass the compiled module path explicitly. |
+| `prerender.mjs` | Convert Baren-generated HTML to static HTML/SVG. Requires Node.js. |
+| `render_pages.py` | Render page JSON using the bundled HTML template and font resources. Requires Python 3. |
+| `dvi_import.py` | Independently read the supported classic DVI profile with TeX font metrics. |
+| `classic_dvi.py` | Run a local `dvips` and `ps2pdf` print path for Baren's bounded DVI output. |
+| `serve_playground.py` | Provide a loopback server for caller-supplied HTML and optional trusted TeX reference compilation. Its `reference_runtime` helper also serves the reference tests. |
+
+The source tree does not include a generated playground HTML file. To use the loopback server, provide your own compatible HTML with `--html`. Reference compilation is opt-in and requires a local TeX Live installation. It runs a separate TeX executable and is not part of Baren's runtime compiler.
+
+## Independent comparisons
+
+`paragraph_indent_reference.py`, `font_layout_reference.py`, and `display_glue_reference.py` compile the corresponding bundled inputs with local `pdftex` and decode its DVI independently. Swift tests use these helpers when their prerequisites are available. The reference engine's integer scaled-point positions are not computed by Baren's layout implementation.
+
+Run the self-contained tool tests from the repository root:
+
+```sh
+python3 -m unittest discover -s Tools
+node --test Tools/test_prerender.mjs Web/test_wasi.cjs
+```
+
+`Web/test_wasi.cjs` includes a real-module test that is skipped when the WebAssembly module is absent. The other host tests cover byte-oriented input/output, bounds, and clock behavior without compiling a module.
+
+## Resource generators
+
+Resource files are checked in so that ordinary builds do not need a font toolchain or network access. Generators consume separately supplied upstream files. Read the relevant notice and the script's arguments before regenerating assets; keep its source hashes and font naming requirements intact.
+
+| Generator | Resource family |
+| --- | --- |
+| `build_metrics.py` | Baren's small ASCII metrics derived from Computer Modern Unicode. |
+| `build_cm_glyph_assets.py` | Computer Modern and AMS outline display assets. |
+| `build_companion_assets.py`, `build_companion_dvi_headers.py` | EC Text Companion metrics, display glyphs, and DVI headers. |
+| `build_ec_text.py` | EC T1 text metrics and display glyphs. |
+| `build_latin_modern.py` | Latin Modern metrics and renamed display fonts. |
+| `build_psnfss_times.py` | PSNFSS Times display assets and optional locally prepared outlines. |
+| `build_japanese_display.py` | Renamed Harano Aji subsets for horizontal Japanese text. |
+| `build_ptex_metrics.py`, `build_jlreq_metrics.py`, `build_uptex_tables.py` | Japanese font measurements and character tables. |
+| `build_utf8_input_format.py` | LaTeX UTF-8 input definitions with pinned source hashes. |
+| `generate_unicode_case_tables.py` | Unicode 16.0.0 case data for the implemented expl3 behavior. |
+
+`companion_display.py` and `cork_encoding.py` are shared implementation helpers. Font regeneration uses tools such as FontTools with Brotli support for WOFF2, METAFONT, and TeX utilities depending on the resource family; each generator specifies the actual inputs it needs. The complete original EC distribution in `Notices/EC` and `Sources/BarenCore/Resources` is a redistribution requirement, not a build cache.

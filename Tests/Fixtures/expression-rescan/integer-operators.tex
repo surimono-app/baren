@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\addition{+}\def\multiplication{*}\def\division{/}\count20=2
+\edef\result{\the\numexpr1\noexpand\addition2\relax}\typeout{BAREN-PLUS|\meaning\result}
+\edef\result{\the\numexpr2\noexpand\multiplication3\relax}\typeout{BAREN-TIMES|\meaning\result}
+\edef\result{\the\numexpr6\noexpand\division2\relax}\typeout{BAREN-DIVIDE|\meaning\result}
+\edef\result{\the\numexpr\count20\noexpand\addition3\relax}\typeout{BAREN-REGISTER|\meaning\result}
+\edef\result{\the\numexpr'7\noexpand\addition2\relax}\typeout{BAREN-OCTAL|\meaning\result}
+\begin{document}X\end{document}

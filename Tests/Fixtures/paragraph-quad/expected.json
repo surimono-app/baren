@@ -1,0 +1,13 @@
+{
+  "glue-inspection": {
+    "sourceSHA256": "94a703847867a46c6fdae87b0f5532ce7250d6c9868d4b4bd5a951c479b5a237",
+    "trace": [
+      "BAREN-GLUE:10.00002pt",
+      "BAREN-BOX:955736"
+    ]
+  },
+  "saved-boxes": {
+    "sourceSHA256": "032726ed461d3168913a995708de88fd7dd5bba1a0d0a8fff0b743ffd4b08841",
+    "trace": []
+  }
+}

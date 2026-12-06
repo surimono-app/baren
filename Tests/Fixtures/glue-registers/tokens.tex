@@ -1,0 +1,28 @@
+\typeout{BAREN:PRE=\the\count12/\the\count15}
+\documentclass{glueprobe}
+\begin{document}
+\makeatletter
+\def\word{OLD}\toks301={\word}\let\TH\the
+\typeout{BAREN:WRITE=<\the\toks301>}
+\edef\frozen{\TH\toks301}
+\def\word{NEW}
+\typeout{BAREN:CALL=\frozen}
+\edef\again{\frozen}
+\def\word{LAST}
+\typeout{BAREN:TWICE=\again/\frozen}
+\toksdef\mine=301 \toks302=\mine \mine={A{B}}
+\typeout{BAREN:BRACES=\the\mine}
+\typeout{BAREN:COPY=<\the\toks302>}
+{\toksdef\mine=302 \global\mine={global}}\typeout{BAREN:SCOPE=\the\mine/\the\toks302}
+\newtoks\saved \saved=\mine
+\ifx\saved\mine\typeout{BAREN:bad}\else\typeout{BAREN:DISTINCT=yes}\fi
+\toksdef\alias=301 \ifx\alias\mine\typeout{BAREN:ALIAS=yes}\fi
+\mine={#1}\edef\hash{\the\mine}
+\toks302=\expandafter{\hash}\typeout{BAREN:HASH=\the\toks302}
+\mine={\futureword}\edef\late{\the\mine}
+\def\futureword{DEFINED}\typeout{BAREN:LATE=\late}
+\mine={\word}\edef\normal{\expandafter\the\mine}
+\def\word{NEWER}\typeout{BAREN:EXPANDAFTER=\normal}
+\toks302={}\typeout{BAREN:EMPTY=<\the\toks302>}
+Text.
+\end{document}

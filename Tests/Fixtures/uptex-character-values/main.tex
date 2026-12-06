@@ -1,0 +1,12 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6
+\immediate\write16{BAREN CAT-DEFAULT \number\kcatcode`日/\number\kcatcode`あ/\number\kcatcode`ア/\number\kcatcode`가/\number\kcatcode`。}
+\immediate\write16{BAREN CODEPOINT \number`日/\number`あ/\number`ア/\number`가/\number`。}
+{\kcatcode`日=18 \immediate\write16{BAREN CAT-LOCAL \number\kcatcode`日/\number\kcatcode`本/\number\kcatcode`あ}}
+\immediate\write16{BAREN CAT-RESTORED \number\kcatcode`日/\number\kcatcode`本/\number\kcatcode`あ}
+{\global\kcatcode`ア=18 \immediate\write16{BAREN CAT-GLOBAL-IN \number\kcatcode`ア/\number\kcatcode`カ/\number\kcatcode`あ}}
+\immediate\write16{BAREN CAT-GLOBAL-OUT \number\kcatcode`ア/\number\kcatcode`カ/\number\kcatcode`あ}
+\immediate\write16{BAREN KANSUJI \kansuji0/\kansuji17/\kansuji203}
+{\kansujichar1=`壱 \immediate\write16{BAREN NUM-LOCAL \number\kansujichar1/\kansuji101}}
+\immediate\write16{BAREN NUM-RESTORED \number\kansujichar1/\kansuji101}
+\immediate\write16{BAREN KUTEN-JIS-UCS \number\kuten"265C/\number\jis"467C/\number\ucs"65E5}
+\end

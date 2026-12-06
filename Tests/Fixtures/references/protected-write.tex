@@ -1,0 +1,9 @@
+\documentclass{minimal}
+\newwrite\result
+\makeatletter\def\record#1{\protected@write\result{\def\color{#1}}{\color: page=\thepage; \protect\word}}
+\def\word{original}
+\begin{document}
+\immediate\openout\result=colors.txt
+\noindent A\record{blue}B\newpage
+\noindent C\record{green}D\closeout\result
+\end{document}

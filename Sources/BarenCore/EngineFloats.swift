@@ -1,0 +1,134 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+// Float-related definitions are also described in Notices/LaTeX-float-format.md.
+public struct FloatColumnLimits: Sendable {
+    let topCount, bottomCount, totalCount: Int64
+    let topLimit, bottomLimit, floatPageMinimum: Int64
+    var topRatio: Int64 = 0
+    var bottomRatio: Int64 = 0
+    var floatPageRatio: Int64 = 0
+
+    func forColumn(height: Int64) -> Self {
+        Self(topCount: topCount, bottomCount: bottomCount, totalCount: totalCount,
+             topLimit: height * topRatio / 65536, bottomLimit: height * bottomRatio / 65536,
+             floatPageMinimum: height * floatPageRatio / 65536, topRatio: topRatio, bottomRatio: bottomRatio,
+             floatPageRatio: floatPageRatio)
+    }
+}
+
+public struct FloatPlacement: Sendable {
+    let type: Int64
+    let spanning: Bool
+    let options: String
+    let topGlue, separationGlue, bottomGlue: TeXGlue
+    let floatSep, textSep, inTextSep: TeXGlue
+    let nextColumn: FloatColumnLimits
+    let minimumText: Int64
+    let minimumTextRatio: Int64
+}
+
+extension EngineJob {
+    static let floatDefinitions = #"""
+    \def\@floatplacement{\global\@topnum\c@topnumber
+      \global\@toproom\topfraction\@colht
+      \global\@botnum\c@bottomnumber
+      \global\@botroom\bottomfraction\@colht
+      \global\@colnum\c@totalnumber
+      \@fpmin\floatpagefraction\@colht}
+    \def\@dblfloatplacement{\global\@dbltopnum\c@dbltopnumber
+      \global\@dbltoproom\dbltopfraction\@colht
+      \@textmin\@colht\advance\@textmin-\@dbltoproom
+      \@fpmin\dblfloatpagefraction\textheight
+      \@fptop\@dblfptop\@fpsep\@dblfpsep\@fpbot\@dblfpbot
+      \def\f@depth{1sp}}
+    \def\@float#1{\baren@float{#1}}
+    \def\@dblfloat{\if@twocolumn\expandafter\baren@spanningfloat\else\expandafter\@float\fi}
+    \def\end@float{\par\endgroup\baren@endfloat}
+    \let\end@dblfloat\end@float
+    \def\caption{\baren@checkcaption\refstepcounter\@captype\@dblarg{\@caption\@captype}}
+    \long\def\@caption#1[#2]#3{\par
+      \addcontentsline{\csname ext@#1\endcsname}{#1}{\protect\numberline{\csname the#1\endcsname}{\ignorespaces #2}}%
+      \begingroup\@parboxrestore\if@minipage\@setminipage\fi\normalsize
+      \@makecaption{\csname fnum@#1\endcsname}{\ignorespaces #3}\par\endgroup}
+    \protected\def\nobreakspace{\leavevmode\nobreak\ }
+    \protected\def~{\nobreakspace}
+    \def\@minipagetrue{\global\let\if@minipage\iftrue}
+    \def\@minipagefalse{\global\let\if@minipage\iffalse}
+    \@minipagefalse
+    \def\@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
+    \def\@parboxrestore{\let\par\@@par\let\if@nobreak\iffalse\let\if@noskipsec\iffalse
+      \parindent=0pt\parskip=0pt\everypar{}\linewidth\hsize
+      \@totalleftmargin=0pt\leftskip=0pt\rightskip=0pt\parfillskip=0pt plus 1fil
+      \lineskip\normallineskip\lineskiplimit\normallineskiplimit\baselineskip\normalbaselineskip
+      \tolerance=9999 \emergencystretch=3em\hfuzz=.5pt\vfuzz\hfuzz}
+    \def\@floatboxreset{\normalfont\normalsize\@setminipage}
+    """#
+
+    func floatFraction(_ name: String, base: String = "textheight") throws -> Int64 {
+        try scanArgument([controlToken(name), controlToken(base)]) { try readDimension() }
+    }
+
+    func floatColumnLimits() throws -> FloatColumnLimits {
+        try FloatColumnLimits(topCount: Int64(state.counts[firstFloatCountRegister] ?? 2),
+            bottomCount: Int64(state.counts[firstFloatCountRegister + 1] ?? 1), totalCount: Int64(state.counts[firstFloatCountRegister + 2] ?? 3),
+            topLimit: floatFraction("topfraction"), bottomLimit: floatFraction("bottomfraction"),
+            floatPageMinimum: floatFraction("floatpagefraction"),
+            topRatio: floatFraction("topfraction", base: "p@"), bottomRatio: floatFraction("bottomfraction", base: "p@"),
+            floatPageRatio: floatFraction("floatpagefraction", base: "p@"))
+    }
+
+    var firstFloatCountRegister: Int { engineProfile.isJapanese ? 181 : 185 }
+
+    func spanningFloatLimits() throws -> FloatColumnLimits {
+        try FloatColumnLimits(topCount: Int64(state.counts[firstFloatCountRegister + 3] ?? 2), bottomCount: 0, totalCount: 0,
+            topLimit: floatFraction("dbltopfraction"), bottomLimit: 0, floatPageMinimum: floatFraction("dblfloatpagefraction"))
+    }
+
+    func markSpanningSettingsChanged(global: Bool) {
+        spanningSettingsDirty = true
+        if !global && !saved.isEmpty { localSpanningSettings.insert(saved.count) }
+    }
+
+    func openFloat(at point: SourcePoint, spanning: Bool = false) throws {
+        guard document else { throw fail("Float before document body") }
+        guard currentFloat == nil, horizontalBoxGroups.isEmpty, measuredGroups.isEmpty else {
+            throw fail("A float requires outer paragraph mode")
+        }
+        let typeTokens = try argument()
+        let kind = try textValue(typeTokens)
+        let specified = try option()
+        var placementTokens = try expandList(specified ?? (spanning ? symbolList("tp", point) : []))
+        if placementTokens.isEmpty || (placementTokens.count == 1 && placementTokens[0].symbol.literal == "!") {
+            placementTokens += try expandList([controlToken("fps@" + kind)])
+        }
+        var options = ""
+        for token in placementTokens where token.symbol.category != 10 {
+            guard let letter = token.symbol.literal, ["h", "t", "b", "p", "!"].contains(letter) else {
+                throw fail("Invalid float placement token " + token.symbol.notation)
+            }
+            options += letter
+        }
+        func glue(_ index: Int) -> TeXGlue { state.glues[.numbered(index)] ?? TeXGlue() }
+        let type = try scanArgument([controlToken("ftype@" + kind)]) { try integer() }
+        guard type > 0, type.nonzeroBitCount == 1, type <= 1 << 25 else {
+            throw fail("Float type must be a single positive bit in a TeX count")
+        }
+        observesFloatQueues = true
+        let normalLimits = try floatColumnLimits()
+        let limits = try spanning ? spanningFloatLimits() : normalLimits
+        if spanning { emit(.spanningFloatLimits(limits)) }
+        let topRegister = spanning ? 46 : 43
+        let placement = try FloatPlacement(type: Int64(type), spanning: spanning, options: options,
+            topGlue: glue(topRegister), separationGlue: glue(topRegister + 1), bottomGlue: glue(topRegister + 2),
+            floatSep: glue(spanning ? 41 : 38), textSep: glue(spanning ? 42 : 39),
+            inTextSep: glue(40), nextColumn: limits, minimumText: floatFraction("textfraction"),
+            minimumTextRatio: floatFraction("textfraction", base: "p@"))
+        currentFloat = kind
+        // The class can compare the original macro body with \ifx.
+        setTokenMacro("@captype", typeTokens)
+        emit(.beginFloat(placement, point))
+        try push([controlToken("begingroup"), controlToken("hsize"), controlToken(spanning ? "textwidth" : "columnwidth"),
+                  controlToken("@parboxrestore"), controlToken("@floatboxreset")])
+    }
+
+}

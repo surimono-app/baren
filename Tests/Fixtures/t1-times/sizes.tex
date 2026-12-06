@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\fontsize{#1}{30}\selectfont\setbox0=\hbox{AV ffi ``Times''}%
+\typeout{BAREN-#1: \fontname\font; \number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{8}\probe{9}\probe{10}\probe{10.95}\probe{13.7}\probe{24.88}
+\end{document}

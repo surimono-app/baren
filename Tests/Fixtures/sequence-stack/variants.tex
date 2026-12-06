@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N \l_probe_seq \tl_new:N \l_result_tl
+\def\value{first}
+\seq_gpush:Nx \l_probe_seq {\value}
+\def\value{second}
+\seq_push:NV \l_probe_seq \value
+\seq_put_left:cn {l_probe_seq}{third}
+\seq_pop:cNTF {l_probe_seq}\l_result_tl {\typeout{BAREN-SEQ:one=\l_result_tl}}{\typeout{BAREN-SEQ:wrong}}
+\seq_gpop:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:two=\l_result_tl}
+\seq_get:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:three=\l_result_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

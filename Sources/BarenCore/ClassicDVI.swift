@@ -1,0 +1,318 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+extension PageDocument {
+    /// DVI v2 shipout of positioned, encoded CM/TS1 glyphs and rules.
+    /// A driver operation with no equivalent in this writer is a diagnostic.
+    public func classicDVI() throws -> Data {
+        var writer = ClassicDVIWriter()
+        return try writer.encode(self)
+    }
+}
+
+private struct ClassicDVIWriter {
+    struct Font: Hashable {
+        let name: String
+        let size: Int64
+    }
+
+    var data = Data()
+    var fonts: [Font] = []
+    var fontIDs: [Font: UInt8] = [:]
+    var ink = 0
+    var selected: UInt8?
+    var x: Int64 = 0
+    var y: Int64 = 0
+    var maxWidth: Int64 = 0
+    var maxHeight: Int64 = 0
+    let oneInchSP: Int64 = 4_736_287
+    let units: [UInt8] = [1, 131, 146, 192, 28, 59, 0, 0, 0, 0, 3, 232]
+
+    func error(_ message: String) -> BarenError { BarenError("Classic DVI: " + message) }
+
+    mutating func word(_ value: Int64) throws {
+        guard let signed = Int32(exactly: value) else { throw error("32-bit DVI operand out of range") }
+        uint32(UInt32(bitPattern: signed))
+    }
+
+    mutating func uint32(_ value: UInt32) {
+        for shift in [24, 16, 8, 0] { data.append(UInt8(truncatingIfNeeded: value >> shift)) }
+    }
+
+    mutating func special(_ string: String) throws {
+        let bytes = Array(string.utf8)
+        data.append(242)
+        try word(Int64(bytes.count))
+        data.append(contentsOf: bytes)
+    }
+
+    mutating func define(_ font: Font, id: UInt8) throws {
+        guard font.size > 0 else { throw error("unsupported TeX font or size: " + font.name) }
+        let checksum: UInt32, designSize: Int64
+        if let metrics = try MathFont.catalog.get()[font.name] ?? StockTextFace.catalog.get()[font.name]?.metrics ?? PSNFSSTimesFace(rawValue: font.name)?.metrics() {
+            checksum = metrics.checksum
+            designSize = metrics.designSizeSP
+        } else if let header = TextCompanion.dviHeaders[font.name] {
+            checksum = header.checksum
+            designSize = header.designSizeSP
+        } else { throw error("unsupported TeX font or size: " + font.name) }
+        data.append(contentsOf: [243, id])
+        uint32(checksum)
+        try word(font.size)
+        try word(designSize)
+        data.append(contentsOf: [0, UInt8(font.name.utf8.count)])
+        data.append(contentsOf: font.name.utf8)
+    }
+
+    mutating func select(_ font: Font) throws {
+        let id: UInt8
+        if let registered = fontIDs[font] { id = registered }
+        else {
+            guard let next = UInt8(exactly: fonts.count) else { throw error("more than 256 font sizes") }
+            id = next
+            try define(font, id: id)
+            fontIDs[font] = id
+            fonts.append(font)
+        }
+        if selected != id {
+            data.append(contentsOf: [235, id])
+            selected = id
+        }
+    }
+
+    mutating func move(_ newX: Int64, _ newY: Int64) throws {
+        guard Int32(exactly: newX) != nil, Int32(exactly: newY) != nil else { throw error("coordinate out of range") }
+        if newX != x { data.append(146); try word(newX - x); x = newX }
+        if newY != y { data.append(160); try word(newY - y); y = newY }
+    }
+
+    mutating func setInk(_ rgb: Int?) throws {
+        let next = rgb ?? 0
+        guard (0...0xffffff).contains(next) else { throw error("invalid RGB color") }
+        if next == ink { return }
+        let channels = [16, 8, 0].map { String(Double((next >> $0) & 255) / 255) }
+        try special("color rgb " + channels.joined(separator: " "))
+        ink = next
+    }
+
+    mutating func run(_ glyph: GlyphRun) throws {
+        guard glyph.japaneseFont == nil,
+              let font = glyph.texFont, let slot = glyph.texSlot else {
+            throw error("expected an encoded Computer Modern glyph")
+        }
+        try setInk(glyph.fillRGB)
+        try select(Font(name: font, size: glyph.sizeSP))
+        try move(glyph.xSP, glyph.ySP)
+        // dvips performs device-space rounding differently for relative moves
+        // and ordinary character advancement. Preserve the DVI text run when
+        // the next Page IR position really follows this font's natural width.
+        let advance: Int64?
+        if let metrics = try MathFont.catalog.get()[font] ?? StockTextFace.catalog.get()[font]?.metrics ?? PSNFSSTimesFace(rawValue: font)?.metrics() {
+            advance = metrics.width(of: slot, at: glyph.sizeSP)
+        } else {
+            advance = try TextCompanion.physicalWidth(of: slot, in: font, at: glyph.sizeSP)
+        }
+        guard let width = advance else { throw error("missing TFM width for encoded slot in " + font) }
+        if slot < 128 { data.append(slot) }
+        else { data.append(contentsOf: [128, slot]) }
+        x += width
+    }
+
+    mutating func rule(_ rule: PageRule) throws {
+        try setInk(rule.fillRGB)
+        guard rule.widthSP >= 0, rule.heightSP >= 0,
+              let y = Int32(exactly: rule.ySP), let h = Int32(exactly: rule.heightSP) else {
+            throw error("invalid rule rectangle")
+        }
+        try move(rule.xSP, Int64(y) + Int64(h))
+        data.append(137)
+        try word(rule.heightSP)
+        try word(rule.widthSP)
+    }
+
+    func paperDimension(_ value: Int64) -> String {
+        // Five decimal places distinguish every TeX scaled point. The upper
+        // bound on sheet dimensions has already been checked before calling.
+        let fraction = (value % 65536 * 100_000 + 32768) / 65536
+        let digits = String(fraction)
+        return String(value / 65536) + "." + String(repeating: "0", count: 5 - digits.count) + digits + "pt"
+    }
+
+    // pdfmark view coordinates use PDF's default user space, not dvips'
+    // current device transform. Keep the conversion deterministic in Wasm.
+    func pdfCoordinate(_ value: Int64) throws -> String {
+        guard Int32(exactly: value) != nil else { throw error("navigation coordinate out of range") }
+        let denominator: Int64 = 65_536 * 7_227
+        let scaled = (abs(value) * 7_200 * 100_000 + denominator / 2) / denominator
+        let digits = String(scaled % 100_000)
+        return (value < 0 ? "-" : "") + String(scaled / 100_000) + "."
+            + String(repeating: "0", count: 5 - digits.count) + digits
+    }
+
+    // PDF strings are byte strings. Hex encoding keeps parentheses, backslashes,
+    // UTF-8 and PostScript syntax in names/URLs entirely outside executable code.
+    func pdfString(_ string: String) throws -> String {
+        let bytes = Array(string.utf8)
+        guard !bytes.isEmpty, bytes.count <= 65_535 else { throw error("invalid navigation string length") }
+        let digits = Array("0123456789abcdef".utf8)
+        var encoded: [UInt8] = [60]
+        encoded.reserveCapacity(bytes.count * 2 + 2)
+        for byte in bytes { encoded.append(digits[Int(byte >> 4)]); encoded.append(digits[Int(byte & 15)]) }
+        encoded.append(62)
+        return String(decoding: encoded, as: UTF8.self)
+    }
+
+    mutating func destination(_ anchor: PageAnchor, height: Int64) throws {
+        guard Int32(exactly: anchor.ySP) != nil else { throw error("navigation coordinate out of range") }
+        try special("ps: [ /Dest " + pdfString(anchor.id) + " /View [/XYZ "
+                    + pdfCoordinate(anchor.xSP) + " " + pdfCoordinate(height - anchor.ySP)
+                    + " null] /DEST pdfmark")
+    }
+
+    struct LinkRectangle {
+        let target: String
+        let baseline: Int64
+        let source: SourcePoint?
+        let maximumGap: Int64
+        var left, top, right, bottom: Int64
+    }
+
+    func linkRectangle(_ glyph: GlyphRun) throws -> LinkRectangle? {
+        guard let target = glyph.link else { return nil }
+        guard let name = glyph.texFont, let slot = glyph.texSlot,
+              Int32(exactly: glyph.xSP) != nil, Int32(exactly: glyph.ySP) != nil else {
+            throw error("invalid linked glyph")
+        }
+        let width: Int64, height: Int64, depth: Int64
+        if let metrics = try MathFont.catalog.get()[name] ?? StockTextFace.catalog.get()[name]?.metrics,
+           let w = metrics.width(of: slot, at: glyph.sizeSP),
+           let h = metrics.height(of: slot, at: glyph.sizeSP),
+           let d = metrics.depth(of: slot, at: glyph.sizeSP) {
+            (width, height, depth) = (w, h, d)
+        } else if let dimensions = try TextCompanion.physicalDimensions(of: slot, in: name, at: glyph.sizeSP) {
+            (width, height, depth) = dimensions
+        } else { throw error("missing linked glyph metrics in " + name) }
+        guard width >= 0, Int32(exactly: width) != nil,
+              Int32(exactly: height) != nil, Int32(exactly: depth) != nil else {
+            throw error("invalid linked glyph dimensions")
+        }
+        return LinkRectangle(target: target, baseline: glyph.ySP, source: glyph.source,
+                             maximumGap: glyph.sizeSP, left: glyph.xSP,
+                             top: glyph.ySP - height, right: glyph.xSP + width, bottom: glyph.ySP + depth)
+    }
+
+    mutating func annotation(_ rectangle: LinkRectangle, height: Int64) throws {
+        let action: String
+        if rectangle.target.hasPrefix("#") {
+            action = "/Dest " + (try pdfString(String(rectangle.target.dropFirst())))
+        } else {
+            action = "/Action << /Subtype /URI /URI " + (try pdfString(rectangle.target)) + " >>"
+        }
+        let coordinates = try [rectangle.left, height - rectangle.bottom, rectangle.right, height - rectangle.top]
+            .map { try pdfCoordinate($0) }.joined(separator: " ")
+        // /Rect is interpreted under the current matrix; restore default point
+        // coordinates for this annotation only, without changing text placement.
+        try special("ps: gsave initmatrix [ /Rect [" + coordinates + "] /Border [0 0 0] "
+                    + action + " /Subtype /Link /ANN pdfmark grestore")
+    }
+
+    mutating func navigation(_ page: BarenPage, height: Int64) throws {
+        for anchor in page.anchors { try destination(anchor, height: height) }
+        var pending: LinkRectangle?
+        for glyph in page.runs {
+            let rectangle = try linkRectangle(glyph)
+            if var previous = pending, let rectangle,
+               previous.target == rectangle.target, previous.baseline == rectangle.baseline,
+               // Repeated macro calls can share a definition SourcePoint.
+               // Bound joining to one em so unrelated large gaps remain
+               // unlinked. Very stretched words may use separate annotations.
+               rectangle.left - previous.right <= min(previous.maximumGap, rectangle.maximumGap),
+               (previous.source != nil ? previous.source == rectangle.source
+                : rectangle.source == nil && rectangle.left <= previous.right),
+               rectangle.left >= previous.left {
+                previous.top = min(previous.top, rectangle.top)
+                previous.right = max(previous.right, rectangle.right)
+                previous.bottom = max(previous.bottom, rectangle.bottom)
+                pending = previous
+            } else {
+                if let pending { try annotation(pending, height: height) }
+                pending = rectangle
+            }
+        }
+        if let pending { try annotation(pending, height: height) }
+    }
+
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64) throws {
+        let width = page.mediaWidthSP ?? page.widthSP
+        let height = page.mediaHeightSP ?? page.heightSP
+        guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
+              page.paths?.isEmpty != false else {
+            throw error("unsupported paper or vector path")
+        }
+        maxWidth = max(width, maxWidth)
+        maxHeight = max(height, maxHeight)
+        data.append(139)
+        try word(Int64(number))
+        data.append(contentsOf: repeatElement(UInt8(0), count: 36))
+        try word(previous)
+        x = oneInchSP
+        y = oneInchSP
+        selected = nil
+        // Convert sp to ordinary TeX points for dvips' papersize parser.
+        try special("papersize=" + paperDimension(width) + "," + paperDimension(height))
+        try navigation(page, height: height)
+        if let order = page.paintOrder {
+            var runs = Set<Int>(), rules = Set<Int>()
+            for step in order {
+                switch step.kind {
+                case "run" where page.runs.indices.contains(step.index) && runs.insert(step.index).inserted:
+                    try run(page.runs[step.index])
+                case "rule" where page.rules.indices.contains(step.index) && rules.insert(step.index).inserted:
+                    try rule(page.rules[step.index])
+                default: throw error("unsupported or invalid paint operation: " + step.kind)
+                }
+            }
+            guard runs.count == page.runs.count, rules.count == page.rules.count else { throw error("incomplete paint order") }
+        } else {
+            for item in page.rules { try rule(item) }
+            for item in page.runs { try run(item) }
+        }
+        try setInk(nil)
+        data.append(140)
+    }
+
+    mutating func encode(_ document: PageDocument) throws -> Data {
+        guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
+        var destinations = Set<String>()
+        for page in document.pages {
+            for anchor in page.anchors {
+                guard destinations.insert(anchor.id).inserted else { throw error("duplicate navigation destination: " + anchor.id) }
+            }
+        }
+        data.append(contentsOf: [247, 2])
+        data.append(contentsOf: units)
+        data.append(0)
+        var previous: Int64 = -1
+        for (index, item) in document.pages.enumerated() {
+            let start = Int64(data.count)
+            try page(item, number: index + 1, previous: previous)
+            previous = start
+        }
+        let post = Int64(data.count)
+        data.append(248)
+        try word(previous)
+        data.append(contentsOf: units)
+        try word(maxHeight)
+        try word(maxWidth)
+        data.append(contentsOf: [0, 0, UInt8(document.pages.count >> 8), UInt8(truncatingIfNeeded: document.pages.count)])
+        for (index, font) in fonts.enumerated().reversed() { try define(font, id: UInt8(index)) }
+        data.append(249)
+        try word(post)
+        data.append(contentsOf: [2, 223, 223, 223, 223])
+        while data.count % 4 != 0 { data.append(223) }
+        return data
+    }
+}

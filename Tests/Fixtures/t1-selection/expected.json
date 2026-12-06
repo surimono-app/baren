@@ -1,0 +1,19 @@
+{
+  "logicalPages": {
+    "multipage": [
+      "A​BAB​CD​ȷj̃jıĭi",
+      "E​FEFȷj̃jG​HGHȷj̃j"
+    ],
+    "edge-cases": [
+      "A​BAB​C​​D​ȷj̃jıĭi",
+      "E​FEFȷj̃jG​HGHȷj̃j",
+      "​"
+    ],
+    "isolated-lines": [
+      "A​BAB​C​​D​E",
+      "​​"
+    ]
+  },
+  "basis": "0.29 Page IR; Unicode is preserved verbatim. Original DVI fixes physical slots, positions and advances separately.",
+  "additional031Basis": "isolated-lines uses released 0.30.0 Page IR, fixed before display experiments; original DVI separately fixes its physical slots, positions and advances."
+}

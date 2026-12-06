@@ -1,0 +1,14 @@
+TEST-seq=[\word ]
+TEST-seq=[{A}]
+TEST-seq=[\alias ]
+TEST-seq=[##1]
+TEST-seq=[]
+TEST-pop-empty=yes
+TEST-pop-hash=[macro:->##1]
+TEST-pop-missing=yes
+TEST-a=[macro:->\word ]
+TEST-prop-missing=yes
+TEST-b=[macro:->{v}]
+TEST-missing-keeps=[macro:->{v}]
+TEST-blank=yes
+TEST-clear=yes

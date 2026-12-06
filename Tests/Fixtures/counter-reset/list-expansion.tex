@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\newcounter{p}\newcounter{x}\newcounter{y}
+\def\piece{\@elt{x}}\def\cl@p{\piece}
+\def\@elt#1{saved-#1}
+{\@addtoreset{y}{p}}
+\typeout{BAREN-LIST=\meaning\cl@p}
+\typeout{BAREN-ELT=\@elt{ok}}
+\def\piece{invalid}
+\setcounter{x}{3}\setcounter{y}{4}\stepcounter{p}
+\typeout{BAREN-RESET=\arabic{p}/\arabic{x}/\arabic{y}}
+\begin{document}\noindent Expanded reset: \arabic{p}, \arabic{x}, \arabic{y}.\end{document}

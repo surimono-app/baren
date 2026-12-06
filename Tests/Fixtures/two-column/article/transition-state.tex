@@ -1,0 +1,9 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\def\whereami{\if@twocolumn T\else O\fi/\if@firstcolumn L\else R\fi/\thepage/\the\col@number}
+\makeatother
+\begin{document}
+Start \whereami.\newpage Right \whereami.\onecolumn
+After \whereami.\newpage Still \whereami.\twocolumn
+Again \whereami.\onecolumn End \whereami.
+\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Nnn\probe_yes:{TF}{\prg_return_true:}
+\prg_new_conditional:Nnn\probe_no:{TF}{\prg_return_false:}
+\prg_new_eq_conditional:NNn\probe_choice:\probe_yes:{TF}
+{\prg_set_eq_conditional:NNn\probe_choice:\probe_no:{TF}\typeout{BAREN-HELPER:local=\probe_choice:TF{T}{F}}}
+\typeout{BAREN-HELPER:restored=\probe_choice:TF{T}{F}}
+{\prg_gset_eq_conditional:NNn\probe_choice:\probe_no:{TF}}
+\typeout{BAREN-HELPER:global=\probe_choice:TF{T}{F}}
+{\globaldefs=-1\prg_gset_eq_conditional:NNn\probe_choice:\probe_yes:{TF}}
+\typeout{BAREN-HELPER:negative=\probe_choice:TF{T}{F}}
+\ExplSyntaxOff
+\begin{document}Y\end{document}

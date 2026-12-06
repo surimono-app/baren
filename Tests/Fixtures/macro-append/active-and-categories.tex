@@ -1,0 +1,14 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def~{ACTIVE}\def\result{~}
+\append\result{~}\typeout{BAREN-ACTIVE|\meaning\result}
+\begingroup\catcode`\#=12
+\append\result{#1}\typeout{BAREN-OTHER-HASH|\meaning\result}
+\endgroup
+\begingroup\catcode`\!=6
+\append\result{!1}\typeout{BAREN-OTHER-PARAMETER|\meaning\result}
+\def\mixed{!#}\append\mixed{X}\append\mixed{Y}
+\typeout{BAREN-MIXED-PARAMETERS|\meaning\mixed}
+\endgroup
+\def~{A}\append~{B}\typeout{BAREN-ACTIVE-TARGET|\meaning~}
+\begin{document}X\end{document}

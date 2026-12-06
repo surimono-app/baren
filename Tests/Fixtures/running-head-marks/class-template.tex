@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\ps@journal{\ps@empty\def\@oddhead{\hbox{}\normalfont\leftmark\hfil\thepage}}
+\makeatother\pagestyle{journal}
+\begin{document}
+\markboth{LEFT\hskip1em MARK}{RIGHT}
+\noindent A.\newpage\markboth{NEXT\kern2pt MARK}{}B.
+\end{document}

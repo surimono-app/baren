@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{headings}\def\sentinel{OLD}
+\protected\def\changing{\gdef\sentinel{NEW}H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\typeout{BAREN-DEFINITION=\sentinel}
+B.\end{document}

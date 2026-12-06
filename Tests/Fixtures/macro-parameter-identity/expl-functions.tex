@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup\catcode`\!=6
+\cs_new:Npn\baren_marker:n!1{#1}
+\prg_new_conditional:Npnn\baren_positive:n!1{p,TF}
+ {\ifnum#1>0\relax\prg_return_true:\else\prg_return_false:\fi}
+\typeout{BAREN-FUNCTION=\meaning\baren_marker:n}
+\typeout{BAREN-CONDITIONAL=\meaning\baren_positive:nTF}
+\typeout{BAREN-PREDICATE=\meaning\baren_positive_p:n}
+\typeout{BAREN-VALUES=\baren_marker:n{A}/\baren_positive:nTF{1}{Y}{N}/\baren_positive:nTF{0}{Y}{N}}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Conditional parameter identity.\end{document}

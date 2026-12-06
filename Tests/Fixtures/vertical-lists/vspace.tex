@@ -1,0 +1,9 @@
+\documentclass{article}
+\begin{document}
+\pagestyle{empty}
+\setbox0=\vbox{\hbox{ga}\vspace{2pt}\hbox{Ab}\vspace*{3pt}\hbox{gy}}
+\typeout{BAREN-VSP=\number\wd0/\number\ht0/\number\dp0}
+\setbox2=\vbox to40pt{\hbox{g}\vspace{1pt plus1fil}\hbox{Z}\vspace*{2pt}}
+\typeout{BAREN-STRETCH=\number\wd2/\number\ht2/\number\dp2}
+\noindent X\copy0\quad\copy2Y.
+\end{document}

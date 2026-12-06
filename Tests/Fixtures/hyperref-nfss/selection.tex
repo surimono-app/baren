@@ -1,0 +1,16 @@
+\makeatletter
+\DeclareFontEncoding{Xx}{\typeout{BAREN:setup-Xx}}{}
+\DeclareFontEncodingDefaults{\typeout{BAREN:default-update}}{}
+\def\size@update{\typeout{BAREN:size-update}\let\size@update\relax}
+\selectfont
+\typeout{BAREN:first=\f@encoding/\cf@encoding}
+\def\size@update{\typeout{BAREN:size-same}\let\size@update\relax}
+\selectfont
+\begingroup
+  \fontencoding{Xx}\enc@update
+  \fontencoding{OT1}
+  \def\size@update{\typeout{BAREN:size-back=\cf@encoding}\let\size@update\relax}
+  \selectfont
+  \typeout{BAREN:back=\f@encoding/\cf@encoding}
+\endgroup
+\typeout{BAREN:group=\f@encoding/\cf@encoding}

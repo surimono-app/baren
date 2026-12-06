@@ -1,0 +1,14 @@
+TEST-cases=[yes+T][fallback]
+TEST-glue-orders=different
+TEST-glue-expr=same
+TEST-tl=[macro:->\two {\one }##1]/empty
+TEST-int=[xiv]/yes
+TEST-novalue=[macro:->-NoValue-]
+TEST-choices=[yes][][right][1]
+TEST-variable=[macro:-> alpha]/Q
+TEST-variable=[macro:->x,y]/Q
+TEST-variable=[macro:->]/Q
+TEST-variable=[macro:->]/Q
+TEST-last=macro:->
+TEST-token-equal=different-names
+TEST-token-hash=equal

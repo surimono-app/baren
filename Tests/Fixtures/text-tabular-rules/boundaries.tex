@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{SINGLE}{\begin{tabular}{|l|r|}a&b\\c&d\end{tabular}}
+\probe{DOUBLE}{\begin{tabular}{||c||c||}a&b\\c&d\end{tabular}}
+\probe{ATLEFT}{\begin{tabular}{@{}|c|@{}c@{}|}a&b\\c&d\end{tabular}}
+\probe{ATRIGHT}{\begin{tabular}{|@{}c@{}|c|@{\quad}}a&b\\c&d\end{tabular}}
+\probe{REPEAT}{\begin{tabular}{*{2}{|c}|}a&b\\c&d\end{tabular}}
+\probe{SHORT}{\begin{tabular}{|c|c|}a&b\\c\end{tabular}}
+\probe{TRUNCATED}{\begin{tabular}{|c|c|c|}a&b\\c\end{tabular}}
+\end{document}

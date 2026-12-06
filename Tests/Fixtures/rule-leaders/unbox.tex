@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\proofbox
+\begin{document}
+\setbox\proofbox=\hbox to100pt{A\leaders\vrule height2pt depth1pt\hfill B}
+\noindent\hbox to80pt{\unhcopy\proofbox}\par
+\noindent\hbox to120pt{\unhbox\proofbox}\par
+\setbox\proofbox=\hbox{A\leaders\hbox{\vrule height20pt depth3pt width2pt}\hskip10pt\unskip B}
+\typeout{BAREN-TILE-REMOVED:\number\wd\proofbox/\number\ht\proofbox/\number\dp\proofbox}
+\noindent\box\proofbox\par
+\end{document}

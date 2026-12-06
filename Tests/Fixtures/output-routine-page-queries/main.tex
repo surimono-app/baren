@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\saveout\saveout=\output
+\output{\global\setbox7=\box255}
+\begin{document}\vsize=40pt\topskip=10pt\maxdepth=2pt
+\setbox0=\vbox{\hbox{A}}\unvbox0\penalty0
+\edef\Read{\number\pagegoal/\number\pagetotal}\typeout{SEM-PENDING=\Read}
+\penalty-10000\output=\saveout
+\noindent\box7\end{document}

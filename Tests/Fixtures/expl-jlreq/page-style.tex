@@ -1,0 +1,22 @@
+\ExplSyntaxOn
+\def\one{A}\def\two{\one}
+\typeout{TEST-cases=[\str_case_e:nnTF{\two}{{X}{x}{\one}{yes}{\neverexpand}{late}}{+T}{+F}][\str_case_e:nnF{B}{{\two}{x}}{fallback}]}
+\bool_new:N\result
+\bool_set:Nn\result{\skip_if_eq_p:nn{1pt~plus~2fil}{1pt~plus~2fill}}
+\typeout{TEST-glue-orders=\bool_if:NTF\result{same}{different}}
+\bool_set:Nn\result{\skip_if_eq_p:nn{1pt~plus~2pt~minus~3pt}{2pt~plus~4pt~minus~6pt / 2}}
+\typeout{TEST-glue-expr=\bool_if:NTF\result{same}{different}}
+\tl_set:Nn\sample{{\one}#1}\tl_set:Nx\copy{\exp_not:o{\sample}}
+\tl_clear:N\sample \tl_put_left:Nn\copy{\two}
+\typeout{TEST-tl=[\meaning\copy]/\tl_if_empty:NTF\sample{empty}{wrong}}
+\typeout{TEST-int=[\int_to_roman:n{7+7}]/\int_compare:nNnTF{2+3}>{3}{yes}{no}}
+\typeout{TEST-novalue=[\meaning\c_novalue_tl]}
+\prg_new_conditional:Nnn\my_choice:nn{p,T,F,TF}{\ifnum#1<#2~\prg_return_true:\else\prg_return_false:\fi}
+\typeout{TEST-choices=[\my_choice:nnTF{1}{2}{yes}{no}][\my_choice:nnT{4}{2}{incorrect}][\my_choice:nnF{4}{2}{right}][\number\my_choice_p:nn{1}{3}]}
+\def\mylist{~alpha, {x,y},,{}}
+\clist_map_variable:cNn{mylist}\myitem{\def\nested#1{#1}\typeout{TEST-variable=[\meaning\myitem]/\nested{Q}}}
+\typeout{TEST-last=\meaning\myitem}
+\tl_set:Nn\branchA{X}\let\branchB\branchA
+\tl_if_eq:nnTF{\branchA}{\branchB}{\typeout{TEST-token-equal=wrong}}{\typeout{TEST-token-equal=different-names}}
+\tl_if_eq:nnT{#1}{#1}{\typeout{TEST-token-hash=equal}}
+\ExplSyntaxOff

@@ -1,0 +1,19 @@
+{
+  "modes": {
+    "sourceSHA256": "4b9723e16e5da1f76e734dfd840946aceddcc3f7cd14fa2032a51d5d1b71420e",
+    "trace": [
+      "BAREN-INITIAL=3",
+      "BAREN-BATCH=0",
+      "BAREN-AFTER-GROUP=0",
+      "BAREN-NONSTOP=1",
+      "BAREN-SCROLL=2",
+      "BAREN-ALIAS=1",
+      "BAREN-AFTER-ASSIGNMENT=2",
+      "BAREN-AFTER=0",
+      "BAREN-AFTER=3",
+      "BAREN-VBOX=1",
+      "BAREN-AFTER-BOX=1",
+      "BAREN-AFTER-MATH=2"
+    ]
+  }
+}

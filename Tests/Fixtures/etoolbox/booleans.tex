@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newbool{test}\booltrue{test}
+\begin{document}
+\ifbool{test}{True}{False}. \ifboolexpr{bool {test} and not test {\ifblank{X}}}{Yes}{No}.
+\end{document}

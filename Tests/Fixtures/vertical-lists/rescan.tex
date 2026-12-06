@@ -1,0 +1,24 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\setrescan\tl_set_rescan:Nnn
+\let\globalrescan\tl_gset_rescan:Nnn
+\ExplSyntaxOff
+\begin{document}
+\def\expected{a:b}
+\setrescan\result{}{a:b}
+\ifx\expected\result\typeout{BAREN-RESCAN-default=PASS}\fi
+{\catcode`\:=11
+ \global\def\letter{a:b}}
+{\globalrescan\result{\catcode`\:=11 }{a:b}}
+\ifx\letter\result\typeout{BAREN-RESCAN-global=PASS}\fi
+\def\before{outer}
+{\setrescan\before{}{inner}\typeout{BAREN-RESCAN-inner=\before}}
+\typeout{BAREN-RESCAN-outer=\before}
+\def\spaces{ a b }
+\setrescan\result{}{ a b }
+\ifx\spaces\result\typeout{BAREN-RESCAN-spaces=PASS}\fi
+\setrescan\result{\catcode`\!=14 }{a'!discarded}
+\typeout{BAREN-RESCAN-comment=\meaning\result}
+\setrescan\result{\catcode`\!=0 }{A!}
+\typeout{BAREN-RESCAN-escape=\meaning\result}
+X\end{document}

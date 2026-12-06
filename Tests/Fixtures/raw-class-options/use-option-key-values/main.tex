@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\@unusedoptionlist{keep,alpha,beta,last}
+\def\CurrentOption{alpha=value=tail}
+\expandafter\def\csname ds@alpha=value=tail\endcsname{\typeout{RAW-CLASS:handler=alpha-value,unused=\@unusedoptionlist}}
+\@use@ption
+\def\CurrentOption{beta}
+\def\ds@beta{\typeout{RAW-CLASS:handler=beta,unused=\@unusedoptionlist}}
+\@use@ption
+\typeout{RAW-CLASS:current=\CurrentOption}
+\let\@unusedoptionlist\@empty
+\makeatother
+\begin{document}Option handler.\end{document}

@@ -1,0 +1,161 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-kernel-math.md for original sources, changes, and maintenance.
+extension EngineJob {
+    // Names and 15-bit codes from the standard LaTeX CM math setup. Keeping
+    // robust macros as actual token lists lets packages inspect their meaning
+    // and save or redefine the original commands with the usual TeX operations.
+    static let formatMathDefinitions: String = {
+        let hexadecimal = Array("0123456789ABCDEF").map(String.init).joined(separator: #"\or "#)
+        var lines = [fontSubstitutionDefinitions, fontEncodingDefinitions, textCompositeDefinitions, declaredTextFontDefinitions, #"\def\hexnumber@#1{\ifcase\number#1 "# + hexadecimal + #"\fi}"#]
+        lines.append(##"\chardef\%=37 \chardef\&=38 \chardef\#=35"##)
+        lines.append(#"\count13=9 \def\newmuskip{\baren@allocate{13}\muskipdef{0}}"#)
+        lines += [#"\countdef\interdisplaylinepenalty=139 \interdisplaylinepenalty=100 \chardef\sixt@@n=16"#,
+                  #"\def\newhelp#1#2{\newtoks#1#1\expandafter{\csname#2\endcsname}}"#,
+                  #"\def\equation{$$\refstepcounter{equation}}\def\endequation{\eqno\hbox{\@eqnnum}$$\@ignoretrue}"#,
+                  #"\def\@eqnnum{{\normalfont\normalcolor(\theequation)}}"#,
+                  #"\let\default@T\@empty \let\default@M\@empty"#,
+                  #"\def\DeclareFontEncodingDefaults#1#2{\ifx\relax#1\else\gdef\default@T{#1}\fi\ifx\relax#2\else\gdef\default@M{#2}\fi}"#]
+        lines += [#"\newif\if@eqnsw \@eqnswtrue \def\nonumber{\global\@eqnswfalse}"#]
+        // Class files replace these opening and closing macros. The starred
+        // environment resolves the current definitions when it executes.
+        lines.append(#"""
+        \countdef\@eqcnt=141 \countdef\@eqpen=142
+        \def\eqnarray{%
+           \stepcounter{equation}%
+           \def\@currentlabel{\p@equation\theequation}%
+           \def\@currentcounter{equation}%
+           \global\@eqnswtrue
+           \m@th
+           \global\@eqcnt\z@
+           \tabskip\@centering
+           \let\\\@eqncr
+           $$\everycr{}\halign to\displaywidth\bgroup
+               \hskip\@centering$\displaystyle\tabskip\z@skip{##}$\@eqnsel
+              &\global\@eqcnt\@ne\hskip \tw@\arraycolsep \hfil${##}$\hfil
+              &\global\@eqcnt\tw@ \hskip \tw@\arraycolsep
+                 $\displaystyle{##}$\hfil\tabskip\@centering
+              &\global\@eqcnt\thr@@ \hb@xt@\z@\bgroup\hss##\egroup
+                 \tabskip\z@skip
+              \cr
+        }
+        \def\endeqnarray{%
+              \@@eqncr
+              \egroup
+              \global\advance\c@equation\m@ne
+           $$\@ignoretrue
+        }
+        \let\@eqnsel=\relax
+        \def\nonumber{\global\@eqnswfalse}
+        \protected\def\@eqncr{%
+           {\ifnum0=`}\fi
+           \@ifstar{%
+              \global\@eqpen\@M\@yeqncr
+           }{%
+              \global\@eqpen\interdisplaylinepenalty \@yeqncr
+           }%
+        }
+        \def\@yeqncr{\@testopt\@xeqncr\z@skip}
+        \def\@xeqncr[#1]{%
+           \ifnum0=`{\fi}%
+           \@@eqncr
+           \noalign{\penalty\@eqpen\vskip\jot\@vspace@calcify{#1}}%
+        }
+        \def\@@eqncr{\let\reserved@a\relax
+            \ifcase\@eqcnt \def\reserved@a{& & &}\or \def\reserved@a{& &}%
+             \or \def\reserved@a{&}\else
+               \let\reserved@a\@empty
+               \@latex@error{Too many columns in eqnarray environment}\@ehc\fi
+             \reserved@a \if@eqnsw\@eqnnum\stepcounter{equation}\fi
+             \global\@eqnswtrue\global\@eqcnt\z@\cr}
+        \let\@seqncr=\@eqncr
+        \@namedef{eqnarray*}{\protected\def\@eqncr{\nonumber\@seqncr}\eqnarray}
+        \@namedef{endeqnarray*}{\nonumber\endeqnarray}
+        """#)
+        for (name, index) in mathFamilies.sorted(by: { $0.value < $1.value }) {
+            lines.append("\\chardef\\sym" + name + "=" + String(index) + "\\relax")
+        }
+        lines += [#"\def\math@version{normal}"#,
+                  #"\DeclareRobustCommand\boldmath{\mathversion{bold}}"#,
+                  #"\DeclareRobustCommand\unboldmath{\mathversion{normal}}"#]
+        lines += [#"\DeclareSymbolFontAlphabet{\mathrm}{operators}"#,
+                  #"\DeclareSymbolFontAlphabet{\mathnormal}{letters}"#,
+                  #"\DeclareSymbolFontAlphabet{\mathcal}{symbols}"#,
+                  #"\DeclareMathAlphabet{\mathbf}{OT1}{cmr}{bx}{n}"#,
+                  #"\DeclareMathAlphabet{\mathit}{OT1}{cmr}{m}{it}"#,
+                  #"\DeclareMathAlphabet{\mathsf}{OT1}{cmss}{m}{n}"#,
+                  #"\DeclareMathAlphabet{\mathtt}{OT1}{cmtt}{m}{n}"#,
+                  #"\SetMathAlphabet{\mathit}{bold}{OT1}{cmr}{bx}{it}"#,
+                  #"\SetMathAlphabet{\mathsf}{bold}{OT1}{cmss}{bx}{n}"#]
+        lines.append(#"\count18=3 \let\mathgroup\fam"#)
+        lines.append(#"\long\def\loop#1\repeat{\def\iterate{#1\relax\expandafter\iterate\fi}\iterate\let\iterate\relax}\let\repeat=\fi"#)
+        lines.append(#"""
+        \def\check@mathfonts{%
+          \ifx\glb@currsize\f@size\else
+            \glb@settings\init@restore@glb@settings
+          \fi
+          \let\curr@math@size\f@size
+          \def\init@restore@glb@settings{\aftergroup\restglb@settings}}
+        \let\init@restore@glb@settings\relax
+        \def\restglb@settings{\begingroup
+          \let\f@size\curr@math@size
+          \ifx\glb@currsize\f@size\else\glb@settings\fi\endgroup}
+        """#)
+        lines.append(#"\chardef\strutbox=11 \let\frozen@everymath\everymath \let\frozen@everydisplay\everydisplay"#)
+        lines.append(#"\def\operator@font{\mathgroup\symoperators}\def\m@th{\mathsurround\z@}"#)
+        for name in ["sin","arcsin","sinh","cos","arccos","cosh","tan","arctan","tanh","cot","coth","sec","csc","log","lg","ln","exp","ker","dim","hom","arg","deg"] {
+            lines.append("\\DeclareRobustCommand\\" + name + "{\\mathop{\\operator@font " + name + "}\\nolimits}")
+        }
+        lines += [#"\def\mathpalette#1#2{\mathchoice{#1\displaystyle{#2}}{#1\textstyle{#2}}{#1\scriptstyle{#2}}{#1\scriptscriptstyle{#2}}}"#,
+                  #"\def\mathsm@sh#1#2{\setbox\z@\hbox{$\m@th#1{#2}$}{}\finsm@sh}"#,
+                  #"\def\makesm@sh#1{\setbox\z@\hbox{\color@begingroup#1\color@endgroup}\ifvmode\leavevmode\fi\finsm@sh}"#,
+                  #"\def\finsm@sh{\ht\z@\z@ \dp\z@\z@ \box\z@}"#]
+        lines += [#"\def\@ignoretrue{\global\let\if@ignore\iftrue}\def\@ignorefalse{\global\let\if@ignore\iffalse}\@ignorefalse"#,
+                  #"\let\ignorespacesafterend\@ignoretrue"#]
+        lines.append(#"\let\@@italiccorr=\/"#)
+        lines.append(#"\def\theHequation{\arabic{equation}}"#)
+        for (name, symbol) in MathSymbol.named.sorted(by: { $0.key < $1.key }) {
+            lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
+        }
+        for (name, op) in LargeMathOperator.named.sorted(by: { $0.key < $1.key }) where name != "int" && name != "oint" {
+            lines.append("\\mathchardef\\" + name + "=" + String(0x1300 + Int(op.slot)) + "\\relax")
+        }
+        for (name, accent) in MathAccent.named.sorted(by: { $0.key < $1.key }) {
+            let code = (accent.family == 0 ? 0x7000 : 0) + accent.family * 256 + Int(accent.slot)
+            let digits = String(code, radix: 16, uppercase: true)
+            lines.append("\\DeclareRobustCommand\\" + name + "{\\mathaccent \"" + String(repeating: "0", count: 4-digits.count) + digits + "\\relax}")
+        }
+        let commands: [(String, String)] = [
+            ("joinrel", #"\mathrel{\mkern-3mu}"#), ("relbar", #"\mathrel{\smash-}"#),
+            ("Relbar", #"\mathrel{=}"#), ("mapsto", #"\mapstochar\rightarrow"#),
+            ("longmapsto", #"\mapstochar\longrightarrow"#), ("iff", #"\;\Longleftrightarrow\;"#),
+            ("doteq", #"\mathrel{\mathop{\kern0pt=}\limits^{\textstyle.}}"#),
+            ("mathellipsis", #"\mathinner{\ldotp\ldotp\ldotp}"#),
+            ("cdots", #"\mathinner{\cdotp\cdotp\cdotp}"#),
+            ("vdots", #"\vbox{\baselineskip4\p@ \lineskiplimit\z@ \kern6\p@\hbox{.}\hbox{.}\hbox{.}}"#),
+            ("ddots", #"\mathinner{\mkern1mu\raise7\p@\vbox{\kern7\p@\hbox{.}}\mkern2mu\raise4\p@\hbox{.}\mkern2mu\raise\p@\hbox{.}\mkern1mu}"#),
+        ]
+        for (name, body) in commands { lines.append("\\DeclareRobustCommand\\" + name + "{" + body + "}") }
+        lines.append(#"\DeclareRobustCommand\dots{\ifmmode\mathellipsis\else\textellipsis\fi}\let\ldots\dots"#)
+        for (name, a, b) in [("longrightarrow","relbar","rightarrow"), ("Longrightarrow","Relbar","Rightarrow"),
+                             ("longleftarrow","leftarrow","relbar"), ("Longleftarrow","Leftarrow","Relbar"),
+                             ("longleftrightarrow","leftarrow","rightarrow"), ("Longleftrightarrow","Leftarrow","Rightarrow"),
+                             ("hookleftarrow","leftarrow","rhook"), ("hookrightarrow","lhook","rightarrow")] {
+            lines.append("\\DeclareRobustCommand\\" + name + "{\\" + a + "\\joinrel\\" + b + "}")
+        }
+        // Both over-arrow commands use the same two-row alignment and
+        // select the rule filler by direction.
+        for direction in ["left", "right"] {
+            lines.append(#"\DeclareRobustCommand\over"# + direction + #"arrow[1]{\vbox{\m@th\ialign{##\crcr\"# + direction
+                         + #"arrowfill\crcr\noalign{\kern-\p@\nointerlineskip}$\hfil\displaystyle{#1}\hfil$\crcr}}}"#)
+        }
+        lines += [#"\DeclareRobustCommand*\cases[1]{\left\{\,\vcenter{\normalbaselines\m@th\ialign{$##\hfil$&\quad{##}\hfil\crcr#1\crcr}}\right.}"#,
+                  #"\DeclareRobustCommand*\matrix[1]{\null\,\vcenter{\normalbaselines\m@th\ialign{\hfil$##$\hfil&&\quad\hfil$##$\hfil\crcr\mathstrut\crcr\noalign{\kern-\baselineskip}#1\crcr\mathstrut\crcr\noalign{\kern-\baselineskip}}}\,}"#,
+                  #"\DeclareRobustCommand*\pmatrix[1]{\left(\matrix{#1}\right)}"#]
+        lines += [#"\def\@lign{\tabskip\z@skip\everycr{}}"#, #"\def\int{\intop\nolimits}"#, #"\def\oint{\ointop\nolimits}"#]
+        lines += [#"\def\active@math@prime{^\bgroup\prim@s}{\catcode39=13 \global\let'\active@math@prime}"#,
+                  #"\def\prim@s{\prime\futurelet\@let@token\pr@m@s}"#,
+                  #"\def\pr@m@s{\ifx'\@let@token\expandafter\pr@@@s\else\ifx^\@let@token\expandafter\expandafter\expandafter\pr@@@t\else\egroup\fi\fi}"#,
+                  #"\def\pr@@@s#1{\prim@s}\def\pr@@@t#1#2{#2\egroup}"#]
+        return lines.joined(separator: "\n")
+    }()
+}

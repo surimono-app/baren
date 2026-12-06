@@ -1,0 +1,37 @@
+import XCTest
+@testable import BarenCore
+
+final class HookOrderingTests: XCTestCase {
+    func run(_ preamble: String, _ body: String) throws -> [String] {
+        let source = #"\documentclass{baren}"# + preamble + #"\begin{document}"# + body + #" X\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": source]).messages
+    }
+
+    let labels = #"""
+    \NewHook{h}\AddToHook{h}[A]{\typeout{A}}
+    \AddToHook{h}[B]{\typeout{B}}\AddToHook{h}[C]{\typeout{C}}
+    """#
+
+    func testLocalRuleOverridesDefaultAndClearRestoresDefault() throws {
+        let hooks = labels + #"""
+        \DeclareDefaultHookRule{C}{before}{A}
+        \DeclareHookRule{h}{A}{before}{C}
+        """#
+        XCTAssertEqual(try run(hooks, #"\UseHook{h}\ClearHookRule{h}{A}{C}\UseHook{h}"#),
+                       ["A", "B", "C", "B", "C", "A"])
+    }
+
+    func testVoidKeepsTheOtherContributorsAndMissingLabelsHaveNoEffect() throws {
+        let hooks = labels + #"""
+        \DeclareHookRule{h}{C}{voids}{B}
+        \DeclareHookRule{h}{missing}{voids}{A}
+        """#
+        XCTAssertEqual(try run(hooks, #"\UseHook{h}"#), ["A", "C"])
+    }
+
+    func testConflictingRulesReportTheHookAndDoNotSilentlyDropCode() {
+        let cycle = labels + #"\DeclareHookRule{h}{A}{<}{B}\DeclareHookRule{h}{B}{<}{C}\DeclareHookRule{h}{C}{<}{A}"#
+        XCTAssertThrowsError(try run(cycle, #"\UseHook{h}"#)) { XCTAssertTrue(String(describing: $0).contains("Cyclic")) }
+        XCTAssertThrowsError(try run(labels + #"\DeclareHookRule{h}{A}{incompatible-error}{B}"#, #"\UseHook{h}"#))
+    }
+}

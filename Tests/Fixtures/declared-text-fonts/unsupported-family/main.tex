@@ -1,0 +1,6 @@
+\documentclass{article}
+\DeclareTextFontCommand{\mysfi}{\usefont{OT1}{cmss}{m}{sl}}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{a\mysfi{f}b}\typeout{BAREN-FAMILY=\number\wd0/\number\ht0/\number\dp0}\box0
+\end{document}

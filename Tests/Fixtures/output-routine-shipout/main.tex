@@ -1,0 +1,19 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newtoks\standard\standard=\output
+% Keep the captured output box inside both comparison classes' page areas.
+\deadcycles=0\maxdeadcycles=5\vsize=100pt
+\output{\global\setbox2=\box255}
+\setbox0=\vbox{\hbox{First}\penalty-12000}\unvbox0\penalty0
+\typeout{SHIP:FIRST=\the\deadcycles}
+\output=\standard
+\noindent\box2\write16{SHIP:WRITE=\the\deadcycles/\the\outputpenalty}\par\newpage
+\typeout{SHIP:AFTER=\thepage/\the\deadcycles/\the\outputpenalty}
+\output{\global\setbox2=\box255}
+\setbox0=\vbox{\hbox{Second}\penalty-12000}\unvbox0\penalty0
+\typeout{SHIP:SECOND=\the\deadcycles}
+\output=\standard
+\noindent\box2\par\newpage
+\deadcycles=7\typeout{SHIP:ASSIGNED=\the\deadcycles}\deadcycles=0
+\end{document}

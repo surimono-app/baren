@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newcount\baren_stop_probe
+\baren_stop_probe=0\relax
+\def\baren_pending_marker:{\typeout{BAREN-PENDING=\the\baren_stop_probe/\the\currentgrouplevel}}
+\input{input-eof-pending-child.tex}
+\immediate\write16{BAREN-BEFORE-ASSIGNMENT=\the\baren_stop_probe}
+\baren_stop_probe=13\relax
+\typeout{BAREN-AFTER-ASSIGNMENT=\the\baren_stop_probe}
+\ExplSyntaxOff
+\begin{document}Pending input assignment.\end{document}

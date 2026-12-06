@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+
+\def\cl@page{\relax}
+\begin{document}
+Alpha\write16{BAREN-WRITE=\ifhmode h\else non-h\fi/\thepage}\clearpage
+Bravo\newpage Charlie\end{document}

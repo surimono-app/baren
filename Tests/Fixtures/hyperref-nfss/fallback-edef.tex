@@ -1,0 +1,14 @@
+\makeatletter
+\DeclareTextCommand\Demo{OT1}[1]{OT(#1)}
+\DeclareTextCommandDefault\Demo[1]{DEFAULT(#1)}
+\fontencoding{T1}\enc@update
+\edef\One{\Demo{one}}\typeout{BAREN:ONE=\One}
+\DeclareTextCommandDefault\Demo[1]{NEW(#1)}
+\edef\Two{\Demo{two}}\typeout{BAREN:TWO=\Two}
+{\DeclareTextCommand\Demo{T1}[1]{LOCAL(#1)}
+ \edef\Three{\Demo{three}}\typeout{BAREN:THREE=\Three}}
+\edef\Four{\Demo{four}}\typeout{BAREN:FOUR=\Four}
+\protected@edef\Moving{\Demo{moving}}
+\typeout{BAREN:MOVING=\meaning\Moving}
+\fontencoding{OT1}\enc@update
+\edef\Five{\Demo{five}}\typeout{BAREN:FIVE=\Five}

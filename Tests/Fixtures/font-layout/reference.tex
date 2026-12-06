@@ -1,0 +1,17 @@
+% Primitive reference for the fixed face in this Baren edition.
+\catcode123=1 \catcode125=2
+\font\ten=barenroman at 10pt
+\font\fifteen=barenroman at 15pt
+\font\seven=barenroman at 7.5pt
+\font\thirty=barenroman at 30pt
+\font\twenty=barenroman at 20pt
+\setbox0=\vbox{\ten\baselineskip=13pt\lineskip=1pt\lineskiplimit=0pt
+  \hbox{A{\fifteen B }C}%
+  {\fifteen\baselineskip=20pt\hbox{P}}%
+  \hbox{Z}%
+  \hbox{{\seven A}g}%
+  \hbox{\thirty H}%
+  \hbox{\twenty Q}%
+}
+\shipout\box0
+\end

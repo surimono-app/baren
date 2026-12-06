@@ -1,0 +1,6 @@
+\def\filepart{side}
+\begin{filecontents}[noheader]{a \filepart.tex}
+\def\content{Expanded filename}
+\end{filecontents}
+\documentclass{article}
+\begin{document}\noindent\input{a side.tex}\content.\end{document}

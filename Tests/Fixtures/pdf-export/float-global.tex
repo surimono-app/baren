@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}
+First.\par
+\begin{figure}[ht]
+\global\pdfpagewidth=250pt
+\rule{20pt}{5pt}
+\end{figure}
+\typeout{OUTSIDE=\the\pdfpagewidth}
+Second.\newpage
+Third.
+\end{document}

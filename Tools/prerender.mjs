@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+/** Materialize Baren's SVG pages and @page rules without a browser or network. */
+import {readFile, writeFile, mkdtemp, rm, rename, stat} from "node:fs/promises";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import vm from "node:vm";
+
+const resources = new URL("../Sources/BarenCore/Resources/", import.meta.url);
+const nsSVG = "http://www.w3.org/2000/svg";
+
+function escapeText(text) {
+  return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function escapeAttribute(text) {
+  return escapeText(text).replaceAll('"', "&quot;");
+}
+
+// These are the node-construction operations used by the shared renderer. No
+// navigation, networking, layout engine, or input-supplied program is involved.
+class Element {
+  constructor(tag, namespace = null) {
+    this.tag = tag;
+    this.namespace = namespace;
+    this.attrs = new Map();
+    this.dataset = {};
+    this.style = {};
+    this.children = [];
+    this.textContent = "";
+  }
+
+  append(child) {
+    if (child.tag === null) this.children.push(...child.children);
+    else this.children.push(child);
+  }
+
+  replaceChildren(fragment) {
+    this.children.length = 0;
+    this.append(fragment);
+  }
+
+  setAttribute(key, value) {
+    this.attrs.set(key, String(value));
+  }
+
+  setAttributeNS(_namespace, key, value) {
+    this.setAttribute(key, value);
+  }
+
+  serialize() {
+    const attrs = new Map(this.attrs);
+    if (this.id) attrs.set("id", this.id);
+    if (this.className) attrs.set("class", this.className);
+    if (this.tag === "svg" && this.namespace === nsSVG) {
+      attrs.set("xmlns", nsSVG);
+      attrs.set("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    }
+    if (this.style.cssText) attrs.set("style", this.style.cssText);
+    for (const [key, value] of Object.entries(this.dataset)) {
+      attrs.set("data-" + key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase()), value);
+    }
+    const attributes = Array.from(attrs, ([key, value]) => ' ' + key + '="' + escapeAttribute(value) + '"').join("");
+    const content = escapeText(this.textContent) + this.children.map(child => child.serialize()).join("");
+    return "<" + this.tag + attributes + ">" + content + "</" + this.tag + ">";
+  }
+}
+
+export async function prerenderHTML(inputHTML, options = {}) {
+  // Only the PageDocument is read from the input. Its \u003c escapes, made by
+  // both the Swift and Python exporters, keep embedded '</script>' in JSON data.
+  const data = /<script\s+type="application\/json"\s+id="baren-document"(?:\s+data-bitmap-origin="([^"]*)")?>([\s\S]*?)<\/script>/i.exec(inputHTML);
+  if (!data) throw new Error('Expected Baren HTML containing the "baren-document" JSON block');
+  const pageDocument = JSON.parse(data[2]);
+  const bitmapOrigin = options.bitmapOrigin ?? data[1] ?? "metafont";
+  const faces = new Set(pageDocument.pages.flatMap(page => page.runs.map(run => run.fontFace)));
+  const [renderer, baseTemplate, font, slantedFont, boldFont, license] = await Promise.all([
+    readFile(new URL("render.js", resources), "utf8"),
+    readFile(new URL("page.html", resources), "utf8"),
+    readFile(new URL("cmunrm.otf", resources)),
+    faces.has("slanted") ? readFile(new URL("cmunsl.ttf", resources)) : null,
+    faces.has("bold") ? readFile(new URL("cmunbx.ttf", resources)) : null,
+    readFile(new URL("CMU-Fonts-OFL.txt", resources), "utf8"),
+  ]);
+
+  const physicalFonts = new Set(pageDocument.pages.flatMap(page => page.runs).map(run => run.texFont).filter(Boolean));
+  if (faces.has("smallCaps")) physicalFonts.add("cmcsc10");
+  if (faces.has("italic")) physicalFonts.add("cmti10");
+  const needsECOriginal = [...physicalFonts].some(name => /^(?:ec|tc)/.test(name));
+  const ecOriginal = needsECOriginal ? await readFile(new URL("EC-Original.zip", resources)) : null;
+  const fontArchives = ecOriginal ? '<details class="screen-only"><summary>Font sources</summary><p>' +
+    '<a download="EC-Original.zip" href="data:application/zip;base64,' + ecOriginal.toString("base64") + '">' +
+    'Original EC font distribution and license (ZIP)</a></p></details>' : '';
+  const cm = {};
+  let notices = license;
+  for (const [file, notice, accepts] of [
+    ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|(?:rm-)?lm)/.test(name)],
+    ["BarenCompanionDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("tc")],
+    ["BarenECDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("ec")],
+    ["BarenPSNFSSTimesDisplay.json", "BarenPSNFSSTimes-License.txt", name => name.startsWith("ptm")],
+    ["BarenLatinModernDisplay.json", "BarenLatinModern-License.txt", name => /^(?:rm-)?lm/.test(name)],
+  ]) {
+    const requested = [...physicalFonts].filter(accepts);
+    if (!requested.length) continue;
+    const catalog = JSON.parse(await readFile(new URL(file, resources), "utf8"));
+    for (const name of requested) cm[name] = catalog[name];
+    notices += "\n" + await readFile(new URL(notice, resources), "utf8");
+  }
+  let template = baseTemplate;
+  const japanese = new Set(pageDocument.pages.flatMap(page => page.runs).map(run => run.japaneseFont).filter(Boolean));
+  for (const [names, family, marker] of [
+    [["jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h", "ujlreq", "ujlreq-jidori"], "BarenJPMincho", "__BAREN_JP_FONT__"],
+    [["jisg", "goth5", "goth6", "goth7", "goth8", "goth9", "goth10", "upjisg-h", "ujlreqg", "ujlreqg-jidori"], "BarenJPGothic", "__BAREN_JP_GOTHIC__"],
+  ]) {
+    if (names.some(name => japanese.has(name))) {
+      const bytes = await readFile(new URL(family + ".woff2", resources));
+      template = template.replace(marker, () => bytes.toString("base64"));
+    } else {
+      template = template.split("\n").filter(line => !line.includes(marker)).join("\n");
+    }
+  }
+  if (japanese.size > 0) notices += "\n" + await readFile(new URL("HaranoAji-OFL.txt", resources), "utf8");
+  const container = new Element("main");
+  container.id = "pages";
+  const document = {
+    head: new Element("head"),
+    documentElement: new Element("html"),
+    createElement: tag => new Element(tag),
+    createElementNS: (namespace, tag) => new Element(tag, namespace),
+    createDocumentFragment: () => new Element(null),
+    getElementById: id => id === "pages" ? container : null,
+  };
+  const context = vm.createContext({document, window: {BarenCM:cm}});
+  new vm.Script(renderer, {filename: "BarenCore/Resources/render.js"}).runInContext(context);
+  context.window.BarenRenderer.draw(pageDocument, container, {bitmapOrigin});
+  const paper = document.head.children.find(element => element.id === "baren-paper-style");
+  if (!paper || document.documentElement.dataset.barenStatus !== "ready") {
+    throw new Error("Renderer did not finish drawing the paper");
+  }
+
+  // Substitute only into the trusted packaged template. Replacer functions
+  // preserve text containing JavaScript replacement sequences such as '$&'.
+  return template.split("\n").filter(line =>
+    (boldFont || !line.includes("__BAREN_BOLD_FONT_DATA__")) &&
+    (slantedFont || !line.includes("__BAREN_SLANTED_FONT_DATA__"))).join("\n")
+    .replace("__BAREN_SLANTED_FONT_DATA__", () => slantedFont.toString("base64"))
+    .replace("__BAREN_BOLD_FONT_DATA__", () => boldFont.toString("base64"))
+    .replace("__BAREN_FONT_DATA__", () => font.toString("base64"))
+    .replace("__BAREN_FONT_LICENSE__", () => notices.replaceAll("--", "- -"))
+    .replace("__BAREN_FONT_ARCHIVES__", () => fontArchives)
+    .replace('</head>', () => paper.serialize() + '</head>')
+    .replace('<html lang="en">', '<html lang="en" data-baren-status="ready">')
+    .replace('<main id="pages"></main>', () => container.serialize())
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, "")
+    .replace(/<script type="application\/json" id="baren-document">__BAREN_PAGE_JSON__<\/script>/, "")
+    .replace("<script>window.BarenCM=__BAREN_CM_DISPLAY__;</script>", "")
+    .replace("<script>__BAREN_RENDERER__</script>", "");
+}
+
+async function main(args) {
+  if (![3, 5].includes(args.length) || args[1] !== "-o" ||
+      (args.length === 5 && args[3] !== "--bitmap-origin")) {
+    throw new Error("Usage: node Tools/prerender.mjs INPUT.html -o OUTPUT.html [--bitmap-origin metafont|dvipdfmx]");
+  }
+  const [source, , target] = args;
+  const existing = await stat(target).catch(err => {
+    if (err.code !== "ENOENT") throw err;
+    return null;
+  });
+  const input = await stat(source);
+  if (existing && existing.ino === input.ino && existing.dev === input.dev) {
+    throw new Error("Input and output refer to the same file");
+  }
+  const result = await prerenderHTML(await readFile(source, "utf8"), {bitmapOrigin: args[4]});
+  const temporary = await mkdtemp(path.join(path.dirname(path.resolve(target)), ".baren-static-"));
+  try {
+    const filename = path.join(temporary, "output.html");
+    await writeFile(filename, result, "utf8");
+    await rename(filename, target);
+  } finally {
+    await rm(temporary, {recursive: true, force: true});
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main(process.argv.slice(2)).catch(err => {
+    console.error("baren-prerender: " + err.message);
+    process.exitCode = 1;
+  });
+}

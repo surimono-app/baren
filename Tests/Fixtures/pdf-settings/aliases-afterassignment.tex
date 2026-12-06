@@ -1,0 +1,11 @@
+\documentclass{article}
+\let\saved\pdfcompresslevel\let\savedold\pdfoptionpdfminorversion
+\def\observed{\typeout{BAREN-AFTER=\number\saved,\number\savedold}}
+\afterassignment\observed\global\saved=4
+\afterassignment\observed\advance\saved by 2
+\savedold=6\let\pdfminorversion\relax
+\typeout{BAREN-SAVED=\the\savedold,\the\pdfoptionpdfminorversion}
+\let\pdfcompresslevel\relax\saved=7
+\typeout{BAREN-REDEFINED=\the\saved/\meaning\pdfcompresslevel}
+\ifpdfprimitive\pdfoptionpdfminorversion\typeout{BAREN-OLD-STILL-PRIMITIVE=yes}\fi
+\begin{document}Saved settings.\end{document}

@@ -1,0 +1,5 @@
+\ProvidesPackage{probe}[2024/11/01 independent option hook probe]
+\DeclareOption{unused}{}
+\def\observe#1{\ifx#1\protected@edef\typeout{DISPATCH:NEXT-PROTECTED-EDEF}\else\typeout{DISPATCH:NEXT-OTHER}\fi#1}
+\afterassignment\observe\ProcessOptions
+\typeout{DISPATCH:AFTER-PROCESS}

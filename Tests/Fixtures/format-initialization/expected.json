@@ -1,0 +1,124 @@
+{
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "definition-branches.tex": {
+      "sha256": "89fe679631e744e607fa35034655fbb6f19f92c27749c669bd2a435bb53f93cc",
+      "trace": [
+        "BAREN-REJECT=freshName",
+        "BAREN-REJECT=endSomething",
+        "BAREN-REJECT=relax",
+        "BAREN-ACCEPT=fresh/relaxed/created/short/two"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "definition-hooks.tex": {
+      "sha256": "906d15ec381de047ccaa9c315d2eb912c788958414c6a53cdf781b33494b0b25",
+      "trace": [
+        "BAREN-ASSIGNED=assignedName",
+        "BAREN-NAME=assignedName/ass",
+        "BAREN-ESCAPED-REJECT=endEscape"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "definition-scope.tex": {
+      "sha256": "07dd52fb9cc09f5f23505b7cddf90ca9d234690848efe78df70ff50851ce14bf",
+      "trace": [
+        "BAREN-LOCAL-ERROR=freshLocal",
+        "BAREN-REPLACEMENT=used",
+        "BAREN-LOCAL=local",
+        "BAREN-RESERVED=outer-a/outer-b",
+        "BAREN-LEAK=no",
+        "BAREN-OUTER-ERROR=relax"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "definition-snapshots.tex": {
+      "sha256": "8137e48b1fdb3ca83c0fb6d0ea6c3a5e6ee962d056a1c9ba12e9aa8f5907841b",
+      "trace": [
+        "BAREN-QUOTED=macro:->end/macro:->relax",
+        "BAREN-VALIDATOR=equal",
+        "BAREN-ERROR-COPY=equal",
+        "BAREN-DEFINED=Defined"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "error-payload.tex": {
+      "sha256": "a1257d230451782128aee2c1e6b7d4314acccf8dba12b55d77c139e0aa3d8c6c",
+      "trace": [
+        "BAREN-HELP=original",
+        "BAREN-MESSAGE=original"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "package-restore.tex": {
+      "sha256": "421f00ddc69ba02d1953836f615bdbdc025726ed0e7024c5e226e9d08c37709b",
+      "trace": [
+        "BAREN-PACKAGE-REJECT=relax",
+        "BAREN-PACKAGE-RESTORE=equal"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "renew-validator.tex": {
+      "sha256": "13fa67e405e30b6dba737d16672f5ed33bee31e73112ff9977d5e0545a700dfe",
+      "trace": [
+        "BAREN-RENEW-RESTORED=yes",
+        "BAREN-RENEW=renewed",
+        "BAREN-RENEW-REJECT=existingName"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "restorecr.tex": {
+      "sha256": "c0a52c6f217c7562e1f310d3181d9be779631f53add09151f5a106c8cb085b1c",
+      "trace": [
+        "BAREN-RESTORECR-BODY=original",
+        "BAREN-RESTORECR-BEFORE=12",
+        "BAREN-RESTORECR-AFTER-ASSIGNMENT=5",
+        "BAREN-RESTORECR-INNER=5",
+        "BAREN-RESTORECR-OUTER=12",
+        "BAREN-RESTORECR-ALIAS=5",
+        "BAREN-RESTORECR-REPLACED=yes",
+        "BAREN-RESTORECR-RESTORED=5"
+      ],
+      "baselineStatus": "baren_failed"
+    }
+  },
+  "support": {
+    "format-probe.sty": "25a5c6aaa1add2b24bf23f94d83f5228b56530a162ba1ae3541f66f0f146c57b"
+  },
+  "negative": {
+    "already-defined.tex": {
+      "sha256": "a1fa8e3dd68c139c3e6887ac663b75abdab504dcd073fbddb2338f6808a75add",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Command \\alreadyUsed already defined.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "reserved-end.tex": {
+      "sha256": "6a6df32f4a9aa9488d1493d3f215508346f55aa5c5a88782c96517649e4c9b39",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Command \\endReserved already defined.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "reserved-relax.tex": {
+      "sha256": "29e43589b096164cedb8c21a77a3d64a51fa689b942ada6153f470a04bfb5255",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Command \\relax already defined.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "saved-error.tex": {
+      "sha256": "1802cc278e5be5b1159233d7d2141be2485b5eb757b94ee79c5432badca9c357",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Command \\savedName already defined.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    }
+  }
+}

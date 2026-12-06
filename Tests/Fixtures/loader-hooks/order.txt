@@ -1,0 +1,14 @@
+BAREN:begin-class-first
+BAREN:begin-class-last
+BAREN:begin-package
+BAREN:outer-before
+BAREN:inner
+BAREN:outer-after
+BAREN:second
+BAREN:end-class-first
+BAREN:end-class-last
+BAREN:end-package
+BAREN:end-A
+BAREN:end-inner
+BAREN:end-B
+BAREN:end-second

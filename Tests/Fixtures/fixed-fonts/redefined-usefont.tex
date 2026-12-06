@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\let\originalusefont\usefont
+\def\usefont#1#2#3#4{\originalusefont{#1}{#2}{#3}{#4}\fontfamily{cmr}\fontseries{bx}\fontshape{n}\selectfont}
+\DeclareFixedFont\fixed{OT1}{cmss}{m}{n}{12}
+\typeout{BAREN-RESULT:\meaning\fixed}
+\begin{document}\noindent{\fixed AV}\par\end{document}

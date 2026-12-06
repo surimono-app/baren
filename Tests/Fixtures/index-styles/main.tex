@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{makeidx}
+\makeatletter
+\renewenvironment{theindex}{\clearpage\section*{Index}\parindent=0pt\let\item\@idxitem}{\par}
+\makeatother
+\makeindex
+\begin{document}
+\pagenumbering{roman}
+First page of the preface.\index{preface|(}
+\newpage
+Second page of the preface.\index{preface|)}\index{Godel@G\"odel}
+\clearpage
+\pagenumbering{arabic}
+First chapter.\index{typesetting|(textbf}\index{format!paper size}
+\newpage
+A second page.\index{format!paper size}\index{format!margins}
+\newpage
+A third page.\index{typesetting|)}\index{format!paper size}
+\newpage
+Cross-reference.\index{layout|see{format}}
+\printindex
+\end{document}

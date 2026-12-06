@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\saveout\saveout=\output
+\output{\global\setbox7=\vbox{\unvbox255}}
+\begin{document}
+\setbox0=\vbox{\hbox{A}\penalty-12000}\unvbox0
+\setbox2=\hbox{\kern3pt
+  \edef\Read{\the\lastskip/\number\lastkern}\typeout{MODES:INNER=\Read}}
+\penalty0\noindent\kern4pt
+\edef\Read{\the\lastskip/\number\lastkern}\typeout{MODES:HORIZONTAL=\Read}
+\output=\saveout\box7\end{document}

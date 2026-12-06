@@ -1,0 +1,6 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-DEPTH=\the\maxdepth/\the\pagetotal/\thepage}}
+\begin{document}
+Alpha\par\maxdepth=0pt\relax\newpage
+Bravo\end{document}

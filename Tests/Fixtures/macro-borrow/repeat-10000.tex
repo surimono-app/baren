@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\unit{\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax\relax}
+\newcount\iteration\iteration=0
+\loop\unit\advance\iteration by1\relax\ifnum\iteration<10000\relax\repeat
+\typeout{BAREN-ITERATIONS=\the\iteration}
+\makeatother\begin{document}Repeated immutable body.\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\typeout{BAREN-DEFAULTS=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfmajorversion,\the\pdfminorversion,\the\pdfgentounicode}
+\typeout{BAREN-MEANING=\meaning\pdfcompresslevel/\meaning\pdfobjcompresslevel/\meaning\pdfmajorversion/\meaning\pdfminorversion/\meaning\pdfgentounicode}
+\typeout{BAREN-OLD-MEANING=\meaning\pdfoptionpdfminorversion}
+\ifx\pdfoptionpdfminorversion\pdfminorversion\typeout{BAREN-OLD-SAME=yes}\fi
+\ifpdfprimitive\pdfoptionpdfminorversion\typeout{BAREN-OLD-PRIMITIVE=yes}\fi
+\ifpdfprimitive\pdfminorversion\typeout{BAREN-PRIMITIVE=yes}\fi
+\let\saved\pdfcompresslevel
+\ifpdfprimitive\saved\typeout{BAREN-SAVED-PRIMITIVE=yes}\else\typeout{BAREN-SAVED-PRIMITIVE=no}\fi
+\begin{document}PDF settings in DVI mode.\end{document}

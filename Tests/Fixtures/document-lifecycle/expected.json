@@ -1,0 +1,176 @@
+{
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "direct-end.tex": {
+      "sha256": "7fd290a29dfc40612a5f9ec5bd27f3132e4c3173a9f3a80b8ddc5fce3725a816",
+      "trace": [
+        "BAREN-DIRECT-END=main"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "direct-entry.tex": {
+      "sha256": "0ef7ec8af09fbb212d0138df9480dc84aac9898cccba58bd450c47e783833892",
+      "trace": [
+        "BAREN-DIRECT=before",
+        "BAREN-DIRECT=main"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "end-wrapper-order.tex": {
+      "sha256": "f95821ae66e2715106556196255417e48ba13e2bf2a0487e94a55608125b6080",
+      "trace": [
+        "BAREN-ENV-END=outer",
+        "BAREN-WRAP-END=outer",
+        "BAREN-END-MAIN=outer",
+        "BAREN-SHIP=outer",
+        "BAREN-END-PAGES=outer",
+        "BAREN-END-AUX=aux",
+        "BAREN-END-INFO=aux",
+        "BAREN-END-LAST=outer"
+      ],
+      "baselineStatus": "observations_differ",
+      "baselineObservations": [
+        "BAREN-ENV-END=outer",
+        "BAREN-END-MAIN=outer",
+        "BAREN-SHIP=outer",
+        "BAREN-END-PAGES=outer",
+        "BAREN-END-AUX=aux",
+        "BAREN-END-INFO=aux",
+        "BAREN-END-LAST=outer"
+      ]
+    },
+    "package-wrapper.tex": {
+      "sha256": "199335fff31fd5a7c545b606900007219d2cc36ae05f6c38a76d9c3db03fae38",
+      "trace": [
+        "BAREN-PACKAGE=before-entry",
+        "BAREN-PACKAGE=begin-hook",
+        "BAREN-PACKAGE=after-entry",
+        "BAREN-PACKAGE=before-end",
+        "BAREN-PACKAGE=end-hook"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "saved-entry.tex": {
+      "sha256": "963a490fe396679e3d12d9d841e184c16f5c16ef7b065401eb8a04a71b51e29e",
+      "trace": [
+        "BAREN-REPLACEMENT=before",
+        "BAREN-SAVED-HOOK=once",
+        "BAREN-REPLACEMENT=after"
+      ],
+      "baselineStatus": "observations_differ",
+      "baselineObservations": [
+        "BAREN-SAVED-HOOK=once"
+      ]
+    },
+    "wrapper-material.tex": {
+      "sha256": "8ec93ad361fd884a9a84be7972938ce85a648761c2f989d5abf6ae7571f4b70d",
+      "trace": [
+        "BAREN-PREPEND=executed"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "wrapper-order.tex": {
+      "sha256": "c3922a92ccd93fffb371d764feb9034be5af9b4386127035b3241e8db7891688",
+      "trace": [
+        "BAREN-ENV-BEFORE=1",
+        "BAREN-ENV-BEGIN=1",
+        "BAREN-WRAP-BEFORE=1",
+        "BAREN-BEGIN-BEFORE=1",
+        "BAREN-BEGIN-MAIN=1",
+        "BAREN-BEGIN-END=1",
+        "BAREN-WRAP-AFTER=1",
+        "BAREN-APPENDED=1",
+        "BAREN-BODY=1"
+      ],
+      "baselineStatus": "observations_differ",
+      "baselineObservations": [
+        "BAREN-ENV-BEFORE=1",
+        "BAREN-ENV-BEGIN=1",
+        "BAREN-BEGIN-BEFORE=1",
+        "BAREN-BEGIN-MAIN=1",
+        "BAREN-BEGIN-END=1",
+        "BAREN-BODY=1"
+      ]
+    },
+    "hook-replacement.tex": {
+      "sha256": "4136108c3ac1f34d01c0ed011fb1b860348a2620ff23f0ba3907dc96c4d96a2c",
+      "trace": [
+        "BAREN-HOOK=defines-entry",
+        "BAREN-HOOK=wrap-before",
+        "BAREN-HOOK=begin-main",
+        "BAREN-HOOK=wrap-after"
+      ],
+      "baselineStatus": "observations_differ",
+      "baselineObservations": [
+        "BAREN-HOOK=defines-entry",
+        "BAREN-HOOK=begin-main"
+      ]
+    },
+    "entry-ignorespaces.tex": {
+      "sha256": "73150bf591759c303d45b3df5def59d4cfbdde75b1c400b2f3714f7797e370c8",
+      "trace": [],
+      "baselineStatus": "different",
+      "baselineObservations": []
+    },
+    "appended-tail-spaces.tex": {
+      "sha256": "609a21b92277577a90b7876f6ff25f852a759dcf4c9815f898b4fba465f9555a",
+      "trace": [],
+      "baselineStatus": "baren_failed"
+    },
+    "entry-argument.tex": {
+      "sha256": "05cdb1860a77db4395d458be9f7992c4842cc544478fd451fe8dbeb78308e71c",
+      "trace": [
+        "BAREN-ENTRY-ARGUMENT=Argument"
+      ],
+      "baselineStatus": "different",
+      "baselineObservations": []
+    }
+  },
+  "support": {
+    "lifecycle-probe.sty": "a9a18784e6e3db137dd9497b228ee35eb062c98034f1b3609b3ce45cd40b237c"
+  },
+  "negative": {
+    "end-nested-environment.tex": {
+      "sha256": "36d5eb682648ae883a04a8d91a5b5afe7c55135f53e4dca28ee92389c13e1201",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: \\begin{probeenv} on input line 1 ended by \\end{document}.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "end-replaced-empty.tex": {
+      "sha256": "0555edd3a40bcc5e8598a97a5862facc8f62dd7cff7f92144a93b53f969a87a4",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Extra \\endgroup.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "entry-replaced-empty.tex": {
+      "sha256": "9458d4745fda2044609e91d1495030eeebaa4edd92b1f0eff7bdf36dbe1fbd10",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Missing \\begin{document}.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "entry-twice.tex": {
+      "sha256": "4c48a2c01c449332565f4d18f04c39a6251ef0f2b6d3f4938159613e1b87835c",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Can be used only in preamble.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    },
+    "entry-undefined.tex": {
+      "sha256": "4fc52b20e326cf00dec96412ab9ffa8e6ab43014f8489d4b61e0250f48b4341d",
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Environment document undefined.",
+        "!  ==> Fatal error occurred, no output PDF file produced!"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+\documentclass{minimal}
+\newcommand\word{initial}
+\makeatletter\begin{document}
+\def\@currentlabel{\protect\word}\label{a}
+\renewcommand\word{later}X \ref{a}.
+\end{document}

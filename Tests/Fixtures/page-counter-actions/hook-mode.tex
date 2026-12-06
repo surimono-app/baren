@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+
+\def\cl@page{\ifvmode\typeout{BAREN-V}\else\typeout{BAREN-NON-V}\fi
+\ifinner\typeout{BAREN-INNER}\else\typeout{BAREN-NON-INNER}\fi
+\typeout{BAREN-RESET=\the\prevgraf/\thepage}}
+\begin{document}Alpha\newpage
+Bravo\end{document}

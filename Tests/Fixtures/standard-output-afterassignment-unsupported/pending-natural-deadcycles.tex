@@ -1,0 +1,9 @@
+\documentclass{article}\makeatletter
+\textheight=25pt\relax
+\def\afterhook{\typeout{BAREN-ENTRY=\thepage/\the\deadcycles/\the\outputpenalty/\the\pagetotal}}
+\def\cl@page{\typeout{BAREN-OUT=\thepage/\the\deadcycles}}
+\begin{document}\maxdeadcycles=2\relax
+Alpha\par\afterassignment\afterhook
+Alpha\par Alpha\par Alpha\par Alpha\par
+\typeout{BAREN-RETURN=\thepage/\the\deadcycles}
+Alpha\end{document}

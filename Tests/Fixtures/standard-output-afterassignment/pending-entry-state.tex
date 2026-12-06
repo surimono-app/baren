@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\def\afterhook{%
+\typeout{BAREN-ENTRY=\thepage/\the\currentgrouptype/\the\currentgrouplevel}%
+\typeout{BAREN-DIMS=\the\maxdepth/\the\pagetotal/\the\outputpenalty/\the\deadcycles}%
+\typeout{BAREN-MODE=\ifhmode H\else V\fi/\ifinner I\else O\fi}%
+\def\localresult{inner}\gdef\globalresult{done}}
+\def\localresult{outer}\def\globalresult{before}
+\begin{document}
+Alpha\par\maxdepth=0pt\relax\afterassignment\afterhook\newpage
+\typeout{BAREN-RETURN=\localresult/\globalresult/\the\maxdepth}
+Bravo\end{document}

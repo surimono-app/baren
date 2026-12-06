@@ -1,0 +1,60 @@
+import XCTest
+@testable import BarenCore
+
+final class MathDeclarationsTests: XCTestCase {
+    private func compile(preamble: String = "", _ body: String) throws -> PageDocument {
+        let source = #"\documentclass{baren}"# + preamble + #"\begin{document}"# + body + #"\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+    }
+
+    func testMathAndDelimiterTablesRespectGroupsAndAfterassignment() throws {
+        let doc = try compile(preamble: #"\DeclareMathSymbol{\alternate}{\mathord}{letters}{"00}"#,
+            #"\typeout{BEFORE=\meaning\alternate/\the\mathcode`A}\def\done{\message{AFTER}}{\afterassignment\done\mathcode`!="2202\relax\delcode`?=\delcode`( A$x!\alternate\left?x\right)$}\message{END=\the\delcode`?}"#)
+        XCTAssertTrue(doc.messages.contains(#"BEFORE=\mathchar"100/28993"#))
+        XCTAssertTrue(doc.messages.contains("AFTER"))
+        XCTAssertTrue(doc.messages.contains("END=-1"))
+        let math = doc.pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(math.map(\.texSlot), [120, 2, 0, 40, 120, 41])
+        XCTAssertEqual(math[2].text, "Γ")
+    }
+
+    func testExplicitVariableMathCharUsesCurrentFamily() throws {
+        let doc = try compile(#"$ {\fam=0 \mathchar"7141} + {\fam=1 \mathchar"7042}$"#)
+        let letters = doc.pages[0].runs.filter { $0.texSlot == 65 || $0.texSlot == 66 }
+        XCTAssertEqual(letters.map(\.texFont), ["cmr10", "cmmi10"])
+        let grouped = try compile(#"\mathchardef\testmath="7141 $\fam=0 \testmath {\fam=1 \testmath} \testmath \mathchar"7141$."#)
+        XCTAssertEqual(grouped.pages[0].runs.filter { $0.texSlot == 65 }.map(\.texFont),
+                       ["cmr10", "cmmi10", "cmr10", "cmr10"])
+    }
+
+    func testCaseConversionsPreserveUnexpandedCommandsAndActiveCategory() throws {
+        let doc = try compile(#"\def\keep{q}{\catcode`!=13 \catcode`?=13 \def?{X}\uccode`!=`?\uppercase{a!\keep}}\message{CODE=\the\uccode`!}"#)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "AXq")
+        XCTAssertTrue(doc.messages.contains("CODE=0"))
+    }
+
+    func testHashBraceDelimiterRestoresTheActualOpeningToken() throws {
+        let doc = try compile(#"\def\with#1#{[#1]}\def\next#{*}\message{A=\with alpha{one}/\next{two}}"# + "A")
+        XCTAssertTrue(doc.messages.contains("A=[alpha]{one}/*{two}"))
+    }
+
+    func testRepeatHasTheMeaningOfFiWhenSkippingLoopBodies() throws {
+        let doc = try compile(#"\iffalse\loop\ifnum3>2 z\repeat\else\count0=0\loop\advance\count0 by 1 \ifnum\count0<3 x\repeat\fi A\message{N=\number\count0}"#)
+        XCTAssertTrue(doc.messages.contains("N=3"))
+    }
+
+    func testMuRegisterIdentityAndArithmeticStaySeparateFromPhysicalGlue() throws {
+        let doc = try compile(#"\muskipdef\A=22 \skipdef\B=22 \A=2.5mu plus 1fil minus 2mu \advance\A by1mu \B=9pt \message{G=\the\A/\the\B}A$1\mkern-\A 2$"#)
+        XCTAssertTrue(doc.messages.contains("G=3.5mu plus 1.0fil minus 2.0mu/9.0pt"))
+        XCTAssertThrowsError(try compile(#"\skip0=\thinmuskip A"#))
+        XCTAssertThrowsError(try compile(#"\muskip0=1pt A"#))
+    }
+
+    func testInvalidValuesAndDuplicateControlSequencesHaveDiagnostics() {
+        for source in [#"\mathcode`A=32769"#, #"\delcode`?=16777216"#, #"\uccode256=0"#,
+                       #"\DeclareMathSymbol{\foo}{\mathord}{unknown}{0}"#,
+                       #"\def\foo{abc}\DeclareMathSymbol{\foo}{\mathord}{letters}{1}"#] {
+            XCTAssertThrowsError(try compile(preamble: source, "A"), source)
+        }
+    }
+}

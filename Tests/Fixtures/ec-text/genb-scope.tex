@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\DeclareFontShape{T1}{cmr}{b}{n}{<->genb*ecrm}{}
+\pagestyle{empty}
+\begin{document}
+\noindent A{\fontseries{b}\fontsize{10.959}{14}\selectfont AV fi
+\typeout{BAREN-GENB=\fontname\font}}B\par
+\DeclareFontShape{T1}{cmr}{m}{n}{<->ecrm0900}{}
+\noindent\selectfont AV\typeout{BAREN-REDECLARE=\fontname\font}\par
+\end{document}

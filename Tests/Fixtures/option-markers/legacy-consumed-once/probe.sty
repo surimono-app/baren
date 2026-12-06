@@ -1,0 +1,3 @@
+\ProvidesPackage{probe}
+\def\Observe#1{\ifcsname unprocessedoptions-\@currname.\@currext\endcsname\expandafter\ifx\csname unprocessedoptions-\@currname.\@currext\endcsname\relax\typeout{MARK:#1:\@currname.\@currext=relax}\else\expandafter\ifx\csname unprocessedoptions-\@currname.\@currext\endcsname\@@unprocessedoptions\typeout{MARK:#1:\@currname.\@currext=default}\else\typeout{MARK:#1:\@currname.\@currext=custom}\fi\fi\else\typeout{MARK:#1:\@currname.\@currext=undefined}\fi}
+\AtEndOfPackage{\let\@unprocessedoptions\relax}

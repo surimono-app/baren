@@ -1,0 +1,10 @@
+\documentclass{article}\begin{document}
+\everypar{\typeout{BAREN:cedilla-c}}\c{c}Z\par
+\everypar{\typeout{BAREN:cedilla-C}}\c{C}Z\par
+\everypar{\typeout{BAREN:cedilla-g}}\c{g}Z\par
+\everypar{\typeout{BAREN:cedilla-empty}}\c{}Z\par
+\fontencoding{T1}\selectfont
+\everypar{\typeout{BAREN:t1-fallback}}\'{!}Z\par
+\everypar{\typeout{BAREN:t1-composite}}\'{a}Z\par
+\everypar{\typeout{BAREN:ordinary}}X\par
+\end{document}

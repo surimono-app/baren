@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{NEQ}{a\neq b}
+\probe{NE}{a\ne b}
+\probe{DIRECT}{a\not=b}
+\probe{DISPLAY}{\displaystyle a\neq b}
+\probe{SCRIPT}{x_{a\neq b}}
+\probe{SCRIPTSCRIPT}{x_{y_{a\neq b}}}
+\probe{RELATIONS}{a\not\equiv b\not\subset c\not\in D}
+\probe{GROUP}{a{\neq}b}
+\probe{NEGATED}{\not=\quad\not\not=}
+{\boldmath\probe{BOLD}{a\neq b}}
+\end{document}

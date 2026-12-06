@@ -1,0 +1,14 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\def\outsideinner{\typeout{BAREN-OUTSIDE=\the\currentgrouptype/\the\currentgrouplevel}}
+\g@addto@macro\cl@page{\aftergroup\outsideinner%
+ \if@firstcolumn\typeout{BAREN-COLUMNSTATE=first}\else\typeout{BAREN-COLUMNSTATE=second}\fi
+ \typeout{BAREN-SNAPSHOT=\thepage/\the\currentgrouptype/\the\currentgrouplevel/\topmark/\firstmark/\botmark}%
+ \typeout{BAREN-HEIGHT=\number\textheight/\number\vsize}%
+}
+\makeatother
+\begin{document}
+\noindent Alpha\mark{left}\newpage
+\noindent Bravo\mark{right}\newpage
+\noindent Charlie
+\end{document}

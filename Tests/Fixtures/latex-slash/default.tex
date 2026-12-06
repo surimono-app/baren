@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\typeout{BAREN-MEANING=\meaning\slash}
+\let\savedSlash\slash
+\begin{document}
+\begingroup\hsize=72pt\rightskip=0pt plus1fil
+\noindent red\slash green\slash blue\slash yellow\slash black\slash white.\par
+\endgroup
+\noindent A\exhyphenpenalty=137\savedSlash\edef\savedPenalty{\the\lastpenalty}\typeout{BAREN-PENALTY=\savedPenalty}B
+\exhyphenpenalty=23\slash\edef\savedPenalty{\the\lastpenalty}\typeout{BAREN-CHANGED=\savedPenalty}C.\par
+\end{document}

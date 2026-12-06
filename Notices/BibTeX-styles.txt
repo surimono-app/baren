@@ -1,0 +1,12 @@
+BibTeX standard reference styles
+
+Reference comparisons used unmodified BibTeX standard styles plain.bst,
+alpha.bst, and unsrt.bst from TeX Live, version 0.99b, 8-Dec-2010.
+Copyright (C) 1984, 1985, 1988, 2010 Howard Trickey and Oren Patashnik.
+The original files carry permission for unlimited copying and redistribution
+of the unmodified file and the naming requirement for changes.
+
+Those style files are supplied by a separately installed TeX distribution,
+not by this source tree. The Swift BST interpreter in BarenCore is a separate
+implementation. Original standard styles are available from CTAN:
+https://ctan.org/pkg/bibtex

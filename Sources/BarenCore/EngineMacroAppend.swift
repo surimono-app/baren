@@ -1,0 +1,186 @@
+extension EngineJob {
+    private static let unexpandedAppendBody: [TeXSymbol] = [
+        .control("edef"), .character("#", 6), .character("1", 12), .character("{", 1),
+        .control("unexpanded"), .control("expandafter"), .character("{", 1),
+        .character("#", 6), .character("1", 12), .character("#", 6), .character("2", 12),
+        .character("}", 2), .character("}", 2)
+    ]
+
+    // This is an execution optimization, not an expandable primitive. Calling
+    // this from expandOne would incorrectly perform assignments inside an edef.
+    // Neither the macro name nor the source filename determines eligibility.
+    func executeUnexpandedMacroAppend(_ token: TeXToken) throws -> Bool {
+        guard !token.protected, !token.frozenRelax,
+              !globalNext, !longNext, !protectedNext, !outerNext,
+              state.globalDefinitions == 0, afterAssignmentToken == nil,
+              !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
+              case .macro(let macro)? = getMeaning(token),
+              macro.prefix.isEmpty, macro.delimiters.count == 2,
+              macro.delimiters.allSatisfy(\.isEmpty), macro.optionalFirst == nil,
+              macro.documentArguments == nil, !macro.isOuter, !macro.isProtected,
+              macro.body.count == Self.unexpandedAppendBody.count,
+              zip(macro.body, Self.unexpandedAppendBody).allSatisfy({ actual, expected in
+                  actual.symbol == expected && !actual.protected && !actual.frozenRelax
+              }),
+              ["edef", "unexpanded", "expandafter"].allSatisfy({
+                  isOriginalPrimitive(controlToken($0))
+              }) else { return false }
+
+        let arguments: [[TeXToken]]
+        do {
+            restrictedScanDepth += 1
+            defer { restrictedScanDepth -= 1 }
+            arguments = try [argument(allowParagraph: macro.isLong), argument(allowParagraph: macro.isLong)]
+        } catch let error as InterruptedMacroArgument {
+            try push([error.paragraph])
+            try recover(error.diagnostic)
+            return true
+        }
+        func interpretOriginalBody() throws -> Bool {
+            try push(replacingParameters(in: macro.body, arguments: arguments))
+            return true
+        }
+
+        // Parameterized, undefined, primitive and non-single-token targets keep
+        // their normal expansion/scanning behavior, including their diagnostics.
+        guard arguments[0].count == 1, let target = arguments[0].first,
+              // The ordinary macro replacement has seven preceding tokens
+              // when #2 is inserted, even if the target's own body is empty.
+              arguments[1].count <= 250_000 - 7,
+              !target.protected, !target.frozenRelax,
+              case .macro(let original)? = getMeaning(target),
+              original.prefix.isEmpty, original.delimiters.isEmpty,
+              original.optionalFirst == nil, original.documentArguments == nil,
+              !original.isOuter else { return try interpretOriginalBody() }
+
+        var body: [TeXToken]
+        let oldCount: Int
+        if let count = original.appendUnexpandedTokenCount {
+            // The existing body is already validated and encoded. Array's
+            // contiguous copy avoids expanding and scanning it token by token.
+            body = original.body
+            oldCount = count
+        } else {
+            // A normal definition can use two different catcode-6 characters
+            // for a literal parameter. Expansion keeps the second; unexpanded
+            // then duplicates that token. Normalize once, never assume ##.
+            body = []
+            body.reserveCapacity(original.body.count)
+            var index = 0, decodedCount = 0
+            while index < original.body.count {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                let value = original.body[index]
+                index += 1
+                if value.symbol.category == 6 {
+                    guard index < original.body.count,
+                          original.body[index].symbol.category == 6 else {
+                        return try interpretOriginalBody()
+                    }
+                    let literal = original.body[index]
+                    index += 1
+                    body.append(literal)
+                    body.append(literal)
+                } else {
+                    body.append(value)
+                }
+                decodedCount += 1
+            }
+            try spend(original.body.count)
+            oldCount = decodedCount
+        }
+
+        let payload = arguments[1]
+        // generalText's balanced-group limit and edef's encoded-body limit
+        // remain distinct when literal parameter characters are present.
+        guard oldCount + payload.count < 250_000 else { return try interpretOriginalBody() }
+        try JobDeadline.check()
+        body.reserveCapacity(min(250_000, body.count + payload.count * 2))
+        for (index, value) in payload.enumerated() {
+            if index.isMultiple(of: 1024) { try JobDeadline.check() }
+            if value.symbol.category == 6 { body.append(value) }
+            body.append(value)
+            guard body.count <= 250_000 else { return try interpretOriginalBody() }
+        }
+        // Copying still consumes resources. Keep the existing cumulative token
+        // allocation cap; lower only the scans which no longer take place.
+        allocated += body.count
+        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try spend(payload.count + 1)
+        try JobDeadline.check()
+
+        textGroupBoundary()
+        var result = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+        result.appendUnexpandedTokenCount = oldCount + payload.count
+        assign(target.symbol, .macro(result), global: false)
+        point = macro.body[macro.body.count - 1].point
+        try finishAssignment()
+        return true
+    }
+
+    // While scanning an expanded definition, the common sequence
+    // \unexpanded\expandafter{\stored} copies one argument-free macro without
+    // expanding its contents. Avoid putting that entire body back through raw;
+    // subsequent tokens (the expanded tail) still use the normal edef scanner.
+    // Only a complete, already-tokenized pattern is eligible. Real input,
+    // aliases/redefinitions, argument-taking macros and observable scanners
+    // keep their ordinary path, with no speculative input consumption.
+    func transferUnexpandedMacroBody(to result: inout [TeXToken]) throws -> Bool {
+        guard !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
+              expansionDepth < 62, frames.count < 510,
+              let frame = frames.last, frame.reader == nil,
+              frame.cursor <= frame.tokens.count - 4 else { return false }
+        let start = frame.cursor
+        let expandAfter = frame.tokens[start]
+        let opening = frame.tokens[start + 1]
+        let target = frame.tokens[start + 2]
+        let closing = frame.tokens[start + 3]
+        guard expandAfter.symbol == .control("expandafter"), isOriginalPrimitive(expandAfter),
+              !expandAfter.protected, !expandAfter.frozenRelax,
+              opening.symbol.category == 1, closing.symbol.category == 2,
+              !opening.protected, !opening.frozenRelax, !closing.protected, !closing.frozenRelax,
+              !target.protected, !target.frozenRelax,
+              case .macro(let macro)? = getMeaning(target),
+              macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              macro.optionalFirst == nil, macro.documentArguments == nil,
+              !macro.isOuter else { return false }
+
+        try JobDeadline.check()
+        // Parameter pairs are decoded by macro expansion, then quoted by
+        // unexpanded when inserted into a macro definition. Mixed catcode-6
+        // spellings therefore retain the second marker, exactly as normal.
+        var encoded: [TeXToken] = []
+        encoded.reserveCapacity(macro.body.count)
+        var index = 0, decodedCount = 0, balance = 0
+        while index < macro.body.count {
+            if index.isMultiple(of: 1024) { try JobDeadline.check() }
+            var token = macro.body[index]
+            index += 1
+            if token.symbol.category == 6 {
+                guard index < macro.body.count, macro.body[index].symbol.category == 6 else { return false }
+                token = macro.body[index]
+                index += 1
+                encoded.append(token)
+            }
+            if token.symbol.category == 1 { balance += 1 }
+            if token.symbol.category == 2 { balance -= 1 }
+            guard balance >= 0, token.symbol != .loaderBoundary else { return false }
+            encoded.append(token)
+            decodedCount += 1
+        }
+        // An unbalanced expansion may close the general text early. Leave that
+        // grammar and both its limits/diagnostics to the existing scanner.
+        guard balance == 0, decodedCount < 250_000 else { return false }
+        point = target.point
+        // The old path allocates the expanded macro body and a one-token input
+        // containing the delayed opening brace. Keep that cumulative budget.
+        allocated += decodedCount + 1
+        guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+        try spend(4)
+        try JobDeadline.check()
+        frame.cursor += 4
+        point = closing.point
+        guard result.count + encoded.count <= 250_000 else { throw fail("Expanded token list is too large") }
+        result.append(contentsOf: encoded)
+        return true
+    }
+}

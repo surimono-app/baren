@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\let\allocatealias\newlanguage
+\newlanguage\firstlanguage
+\allocatealias\secondlanguage
+\immediate\write16{BAREN-LANG-allocated:\number\firstlanguage,\number\secondlanguage,\the\count19,\the\allocationnumber}
+\immediate\write16{BAREN-LANG-meaning:\meaning\firstlanguage}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

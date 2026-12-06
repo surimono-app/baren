@@ -1,0 +1,20 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N \l_probe_seq
+\tl_new:N \l_result_tl
+\seq_put_right:Nn \l_probe_seq {middle}
+\seq_put_left:Nn \l_probe_seq {left}
+\seq_put_right:Nn \l_probe_seq {right}
+\seq_get_left:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:get-left=\l_result_tl}
+\seq_get_right:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:get-right=\l_result_tl}
+\seq_pop_left:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:pop-left=\l_result_tl}
+\seq_pop_right:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:pop-right=\l_result_tl}
+\seq_pop:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:pop=\l_result_tl}
+\seq_if_empty:NTF \l_probe_seq {\typeout{BAREN-SEQ:empty}}{\typeout{BAREN-SEQ:wrong}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

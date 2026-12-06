@@ -1,0 +1,12 @@
+\documentclass{article}
+\textheight=36pt\textwidth=110pt\parskip=0pt\parindent=0pt
+\makeatletter
+\newcount\visits\def\stateword{A}
+\pagestyle{headings}\def\rightmark{\stateword}
+\g@addto@macro\cl@page{\global\advance\visits1\relax\xdef\stateword{\the\visits}\typeout{BAREN-RESET=\thepage/\stateword}}
+
+\makeatother
+\begin{document}
+Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel. 
+\par\typeout{BAREN-AFTER=\thepage/\stateword}
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\changepointer{\count19=253\relax}
+\afterassignment\changepointer\newlanguage\changedlanguage
+\immediate\write16{BAREN-LANG-mutated:\number\changedlanguage,\the\count19,\the\allocationnumber}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

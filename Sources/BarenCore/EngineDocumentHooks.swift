@@ -1,0 +1,455 @@
+// LaTeX's one-shot document hooks group code by the file that registered
+// it. Unlabelled document code runs after all class and package contributions.
+enum DocumentHookKind { case begin, end }
+
+struct DocumentHook {
+    enum Phase { case pending, running, completed }
+    struct Contribution {
+        let tokens: [TeXToken]
+        let usesArguments: Bool
+    }
+
+    var phase = Phase.pending
+    var declaredReversed: Bool?
+    var argumentCount: Int?
+    private(set) var names: [String] = []
+    private var fromFile: [String: [Contribution]] = [:]
+    private var fromDocument: [Contribution] = []
+    var nextContributions: [Contribution] = []
+
+    init(reversed: Bool? = nil, argumentCount: Int? = nil) {
+        self.declaredReversed = reversed
+        self.argumentCount = argumentCount
+    }
+
+    mutating func add(_ tokens: [TeXToken], file: String?, usesArguments: Bool = false) {
+        let contribution = Contribution(tokens: tokens, usesArguments: usesArguments)
+        if let file {
+            if fromFile[file] == nil { names.append(file) }
+            fromFile[file, default: []].append(contribution)
+        } else {
+            fromDocument.append(contribution)
+        }
+    }
+
+    var hasContributions: Bool { !names.isEmpty || !fromDocument.isEmpty }
+
+    // A removal changes the code pool, not the hook's declaration or one-time
+    // state. The wildcard also removes next-use code, as the LaTeX kernel does.
+    mutating func remove(label: String) -> Bool {
+        if label == "*" {
+            names.removeAll()
+            fromFile.removeAll()
+            fromDocument.removeAll()
+            nextContributions.removeAll()
+            return true
+        }
+        if label == "top-level" {
+            fromDocument.removeAll()
+            return true
+        }
+        guard fromFile.removeValue(forKey: label) != nil else { return false }
+        names.removeAll { $0 == label }
+        return true
+    }
+
+    func contributions(labels: [String], reversed: Bool) -> [Contribution] {
+        let ordered = labels.flatMap { fromFile[$0] ?? [] }
+        return reversed ? fromDocument + ordered : ordered + fromDocument
+    }
+
+    mutating func start() {
+        self = DocumentHook()
+        phase = .running
+    }
+}
+
+extension EngineJob {
+    func normalizedHookName(_ name: String) -> String {
+        var value = name[...]
+        while value.first == " " { value.removeFirst() }
+        while value.last == " " { value.removeLast() }
+        if value == "." { return loader.stack.last?.basename ?? "top-level" }
+        if value.hasPrefix("./") { return (loader.stack.last?.basename ?? "top-level") + "/" + value.dropFirst(2) }
+        return String(value)
+    }
+
+    func hookNameArgument(normalized: Bool = true) throws -> String {
+        try hookNameText(argument(), normalized: normalized)
+    }
+
+    func hookNameText(_ tokens: [TeXToken], normalized: Bool = true) throws -> String {
+        var name = ""
+        for token in try expandList(tokens) {
+            guard let literal = token.symbol.literal else { throw fail("Invalid token in hook name: " + token.symbol.notation) }
+            name += literal
+        }
+        let value = normalized ? normalizedHookName(name) : name
+        guard !normalized || !value.isEmpty else { throw fail("Hook name cannot be empty") }
+        return value
+    }
+
+    // geometry can run its real PDF page-size callback even while the rest of
+    // the format uses DVI macros. Preserve every explicit driver selection.
+    func selectGeometryOutputDriver() {
+        if usesPDFTeXFormatPaper, loader.loaded["geometry.sty"] != nil,
+           sameMeaning(controlToken("Gm@driver"), controlToken("@empty")),
+           let driver = getMeaning(controlToken("Gm@pdftex")) {
+            assign(.control("Gm@driver"), driver, global: false)
+        }
+    }
+
+    // The graphics driver also computes stock in a begin-document callback.
+    // Our DVI-format macros select dvips.def by default. Its conditional stock
+    // calculation corresponds to the one in pdftex.def at normal magnification.
+    func applyPDFStockDriver(_ material: [TeXToken], at source: SourcePoint) throws -> Bool {
+        let driver = source.file.split(separator: "/").last
+        guard usesPDFTeXFormatPaper, document, beginningDocument,
+              driver == "geometry.sty" || driver == "dvips.def" else { return false }
+        let paper = try readDVIPaper(material, expected: nil, allowLandscape: driver == "geometry.sty")
+        if driver == "dvips.def" {
+            // An author who explicitly selected dvips asked for DVI specials;
+            // pdfTeX ignores that stock declaration when writing a physical PDF.
+            let requested = (loader.loaded["graphics.sty"] ?? []).union(loader.globalOptions.map(\.key))
+            if !requested.isDisjoint(with: ["dvips", "xdvi", "oztex"]) { return true }
+        }
+        if driver == "dvips.def", let width = paper?.width, let height = paper?.height {
+            try setDimension("pdfpagewidth", width, global: false)
+            try setDimension("pdfpageheight", height, global: false)
+        }
+        return true
+    }
+
+    func validateFirstPageDVI(width: Int64, height: Int64) throws {
+        let material = firstPageDVIMaterial
+        firstPageDVIMaterial.removeAll()
+        let useIndependentStock = (usesPDFTeXFormatPaper && readerPageFrame == nil) || engineProfile == .dvi
+        firstPageDVIPaper = try readDVIPaper(material, expected: useIndependentStock ? nil : (width, height))
+    }
+
+    private func readDVIPaper(_ material: [TeXToken], expected: (width: Int64, height: Int64)?,
+                              allowLandscape: Bool = false) throws -> PDFMediaRegisters? {
+        var selected: PDFMediaRegisters?
+        try scanArgument(material) {
+            let outerGroups = saved.count, outerConditions = conditions.count
+            while let token = try nextExpanded() {
+                if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
+                // dvips.def selects stock or paper dimensions inside a group.
+                // Only balanced groups and the metadata special may execute here.
+                if primitiveName(token) == "begingroup" {
+                    guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+                    beginGroup(.semiSimple, semi: true)
+                    continue
+                }
+                if primitiveName(token) == "endgroup" {
+                    guard saved.count > outerGroups else { throw fail("Unexpected DVI end group") }
+                    state = saved.removeLast()
+                    groups.removeLast()
+                    continue
+                }
+                guard primitiveName(token) == "special" else {
+                    throw EngineDiagnostic(point: token.point, reason: "Unsupported first-page DVI material")
+                }
+                let declaration = try textArg()
+                if allowLandscape && declaration == "! /landplus90 true store" {
+                    // geometry's dvips landscape switch rotates PostScript coordinates.
+                    // In PDF/SVG coordinates the paper dimensions already include this rotation.
+                    continue
+                }
+                guard let paper = try dviPaperSpecial(declaration, at: token.point) else {
+                    throw EngineDiagnostic(point: token.point, reason: "Unsupported first-page DVI special: " + declaration)
+                }
+                let w = paper.widthSP, h = paper.heightSP
+                if let expected {
+                    let fromManuscript = manuscriptPaperBeforeReaderFrame.map { $0.width == w && $0.height == h } ?? false
+                    guard (w == expected.width && h == expected.height) || fromManuscript else {
+                        throw EngineDiagnostic(point: token.point, reason: "DVI papersize differs from the first page's physical sheet")
+                    }
+                }
+                selected = PDFMediaRegisters(width: w, height: h)
+            }
+            guard saved.count == outerGroups, conditions.count == outerConditions else {
+                throw fail("Unbalanced first-page DVI material")
+            }
+        }
+        return selected
+    }
+
+    func addToNamedHook(usesArguments: Bool) throws {
+        let hook = try hookNameArgument()
+        let requested = try option().map { try hookNameText($0) }
+        let label: String?
+        if let requested { label = requested == "top-level" ? nil : requested }
+        else { label = loader.stack.last?.basename }
+        let code = try argument()
+        try addHookCode(hook, label: label, code: code, usesArguments: usesArguments)
+    }
+
+    func addExplHookCode(usesArguments: Bool) throws {
+        let hook = try hookNameArgument()
+        let label = try hookNameArgument()
+        let code = try argument()
+        try addHookCode(hook, label: label == "top-level" ? nil : label,
+                        code: code, usesArguments: usesArguments)
+    }
+
+    private func addHookCode(_ hook: String, label: String?, code: [TeXToken], usesArguments: Bool) throws {
+        guard label != nil || loader.stack.isEmpty else {
+            throw fail("LaTeX Error: A class or package cannot use the top-level hook label")
+        }
+        if usesArguments {
+            if let count = namedHooks[hook]?.argumentCount {
+                guard count > 0 else { throw fail("LaTeX Error: Hook '" + hook + "' has no arguments") }
+                try validateBody(code, parameters: count)
+            }
+            guard hook != "begindocument", hook != "enddocument", namedHooks[hook]?.phase != .completed else {
+                throw fail("LaTeX Error: Hook '" + hook + "' cannot supply arguments")
+            }
+        }
+        switch hook {
+        case "begindocument": try registerDocumentHook(.begin, tokens: code, file: label)
+        case "enddocument": try registerDocumentHook(.end, tokens: code, file: label)
+        default:
+            if namedHooks[hook]?.phase == .completed { try push(code) }
+            else { namedHooks[hook, default: DocumentHook()].add(code, file: label, usesArguments: usesArguments) }
+        }
+    }
+
+    func removeHookCode(expl: Bool) throws {
+        let hook = try hookNameArgument()
+        let label: String
+        if expl { label = try hookNameArgument() }
+        else { label = try option().map { try hookNameText($0) } ?? loader.stack.last?.basename ?? "top-level" }
+        let removed: Bool
+        switch hook {
+        case "begindocument": removed = documentHooks[.begin, default: DocumentHook()].remove(label: label)
+        case "enddocument": removed = documentHooks[.end, default: DocumentHook()].remove(label: label)
+        default: removed = namedHooks[hook]?.remove(label: label) ?? false
+        }
+        // Document hooks keep next-use code separately from their permanent
+        // contributions. Removing every label must clear both stores.
+        if label == "*", hook == "begindocument" || hook == "enddocument" {
+            namedHooks[hook]?.nextContributions.removeAll()
+        }
+        if !removed {
+            messages.append("LaTeX hooks Warning: Cannot remove label '" + label + "' from hook '" + hook + "'")
+        }
+    }
+
+    private func isUsableHook(_ hook: String) -> Bool {
+        if namedHooks[hook]?.declaredReversed != nil || namedHooks[hook]?.phase == .completed { return true }
+        if ["begindocument", "begindocument/before", "begindocument/end", "enddocument",
+            "enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end"].contains(hook) { return true }
+        if ["rmfamily", "sffamily", "ttfamily", "normalfont"].contains(hook) { return true }
+        let parts = hook.split(separator: "/", omittingEmptySubsequences: false)
+        guard let family = parts.first else { return false }
+        if parts.count == 2 {
+            if ["class", "package", "file"].contains(family) { return ["before", "after"].contains(parts[1]) }
+            if family == "include" { return ["before", "end", "after", "excluded"].contains(parts[1]) }
+            return false
+        }
+        guard parts.count >= 3 else { return false }
+        switch family {
+        case "class", "package", "file", "cmd": return ["before", "after"].contains(parts[2])
+        case "env": return ["before", "begin", "end", "after"].contains(parts[2])
+        case "include": return ["before", "end", "after", "excluded"].contains(parts[2])
+        default: return false
+        }
+    }
+
+    func addToNextNamedHook(usesArguments: Bool) throws {
+        let hook = try hookNameArgument()
+        let code = try argument()
+        if usesArguments && (hook == "begindocument" || hook == "enddocument") {
+            throw fail("LaTeX Error: Hook '" + hook + "' has no arguments")
+        }
+        if usesArguments, let count = namedHooks[hook]?.argumentCount {
+            guard count > 0 else { throw fail("LaTeX Error: Hook '" + hook + "' has no arguments") }
+            try validateBody(code, parameters: count)
+        }
+        namedHooks[hook, default: DocumentHook()].nextContributions.append(.init(tokens: code, usesArguments: usesArguments))
+    }
+
+    func clearNextNamedHook() throws {
+        let hook = try hookNameArgument()
+        namedHooks[hook]?.nextContributions.removeAll()
+    }
+
+    private func nextHookInvocation(_ hook: String, arguments: [[TeXToken]]) -> [TeXToken] {
+        [controlToken("baren@usenexthook")] + braceKeyArgument(symbolList(hook, point))
+            + braceKeyArgument(symbolList(String(arguments.count), point)) + arguments.flatMap(braceKeyArgument)
+    }
+
+    func useNextNamedHook() throws {
+        let hook = try textArg()
+        let count = try hookArgumentCount(argument())
+        let arguments = try (0..<count).map { _ in try argument() }
+        guard let registered = namedHooks[hook] else { return }
+        // Merely storing next code does not declare an arbitrary hook. It
+        // remains available when NewHook later makes that hook usable.
+        guard isUsableHook(hook) else { return }
+        if isPackingRunningHead && !registered.nextContributions.isEmpty {
+            throw fail("An effectful hook inside a running head is unsupported: " + hook)
+        }
+        if !registered.nextContributions.isEmpty && state.globalDefinitions != 0 {
+            throw fail("Nonzero globaldefs is unsupported while consuming next-use hook code")
+        }
+        namedHooks[hook]?.nextContributions.removeAll()
+        var tokens: [TeXToken] = []
+        for contribution in registered.nextContributions {
+            let code = contribution.usesArguments
+                ? try replacingParameters(in: contribution.tokens, arguments: arguments) : contribution.tokens
+            guard tokens.count + code.count <= 250_000 else { throw fail("Next hook invocation is too large") }
+            tokens += code
+        }
+        try push(tokens)
+    }
+
+    func hookArgumentCount(_ tokens: [TeXToken]) throws -> Int {
+        let count = try scanArgument(tokens) { try integerExpression(deferBranchAt: nil) }
+        guard (0...9).contains(count) else { throw fail("A hook accepts between zero and nine arguments") }
+        return count
+    }
+
+    func declareNamedHook(reversed: Bool, withArguments: Bool) throws {
+        let hook = try hookNameArgument()
+        let count = withArguments ? try hookArgumentCount(argument()) : 0
+        let parts = hook.split(separator: "/")
+        let builtInInclude = parts.count == 2 && parts[0] == "include" && ["before", "end", "after", "excluded"].contains(parts[1])
+        guard namedHooks[hook]?.declaredReversed == nil, !builtInInclude else {
+            throw fail("LaTeX Error: Hook '" + hook + "' has already been declared")
+        }
+        var pending = namedHooks[hook] ?? DocumentHook()
+        for entry in pending.contributions(labels: pending.names, reversed: false) + pending.nextContributions where entry.usesArguments {
+            try validateBody(entry.tokens, parameters: count)
+        }
+        pending.declaredReversed = reversed
+        pending.argumentCount = count
+        namedHooks[hook] = pending
+    }
+
+    private func registeredContributions(_ hook: String, once: Bool) throws -> [DocumentHook.Contribution] {
+        guard let registered = namedHooks[hook], once || isUsableHook(hook) else { return [] }
+        func ordered(_ reversed: Bool) throws -> [DocumentHook.Contribution] {
+            let labels = try orderedLabels(registered.names, for: hook, reversed: reversed)
+            return registered.contributions(labels: labels, reversed: reversed)
+        }
+        if let reversed = registered.declaredReversed { return try ordered(reversed) }
+        let parts = hook.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.first == "include", parts.count >= 3 {
+            // LaTeX's generic hook parser tests the third path component.
+            // A subdirectory in an include name can therefore make the hook
+            // require an explicit declaration before any stored code runs.
+            switch parts[2] {
+            case "before", "excluded": return try ordered(false)
+            case "end", "after": return try ordered(true)
+            default: return []
+            }
+        }
+        let reversed = parts.last == "after" && ["class", "package", "env", "file", "include", "cmd"].contains(parts.first ?? "")
+            || parts.first == "include" && parts.last == "end"
+        return try ordered(reversed)
+    }
+
+    func hookInvocation(_ name: String, once: Bool = false) -> [TeXToken] {
+        [controlToken(once ? "UseOneTimeHook" : "UseHook")] + braceKeyArgument(symbolList(name, point))
+    }
+
+    func useNamedHookOnce(_ hook: String) throws { try useNamedHook(hook, once: true) }
+
+    func useNamedHook(_ hook: String, fallbackCount: [TeXToken]? = nil, once: Bool = false) throws {
+        if once && namedHooks[hook]?.phase == .completed { return }
+        // A declared hook itself reads its arguments. LaTeX uses the count
+        // supplied at the call site to discard arguments for a missing hook.
+        let count = try namedHooks[hook]?.argumentCount ?? fallbackCount.map(hookArgumentCount) ?? 0
+        let arguments = try (0..<count).map { _ in try argument() }
+        var tokens: [TeXToken] = []
+        if !once && (hook == "begindocument" || hook == "enddocument") {
+            let kind: DocumentHookKind = hook == "begindocument" ? .begin : .end
+            if let registered = documentHooks[kind], registered.phase == .pending { tokens = try orderedDocumentTokens(registered, name: hook) }
+        } else if fallbackCount == nil || namedHooks[hook]?.argumentCount != nil {
+            for contribution in try registeredContributions(hook, once: once) {
+                let code = contribution.usesArguments
+                    ? try replacingParameters(in: contribution.tokens, arguments: arguments) : contribution.tokens
+                guard tokens.count + code.count <= 250_000 else { throw fail("Hook invocation is too large") }
+                tokens += code
+            }
+        }
+        if isPackingRunningHead && (once || !tokens.isEmpty) {
+            throw fail("An effectful hook inside a running head is unsupported: " + hook)
+        }
+        if once {
+            var finished = DocumentHook(reversed: namedHooks[hook]?.declaredReversed,
+                                        argumentCount: namedHooks[hook]?.argumentCount)
+            finished.phase = .completed
+            finished.nextContributions = namedHooks[hook]?.nextContributions ?? []
+            namedHooks[hook] = finished
+        }
+        // Resolve the next-code queue after permanent code has run. Permanent
+        // contributions may add or clear it for this very invocation.
+        tokens += nextHookInvocation(hook, arguments: arguments)
+        try push(tokens)
+    }
+
+    func registerDocumentHook(_ kind: DocumentHookKind) throws {
+        if kind == .begin && documentHooks[kind]?.phase == .completed {
+            throw fail("AtBeginDocument can be used only in the preamble")
+        }
+        try registerDocumentHook(kind, tokens: argument(), file: loader.stack.last?.basename)
+    }
+
+    private func registerDocumentHook(_ kind: DocumentHookKind, tokens: [TeXToken], file: String?) throws {
+        switch documentHooks[kind, default: DocumentHook()].phase {
+        case .pending:
+            documentHooks[kind, default: DocumentHook()].add(tokens, file: file)
+        case .running, .completed:
+            try push(tokens)
+        }
+    }
+
+    var hasNamedEndHook: Bool {
+        ["enddocument/afterlastpage", "enddocument/afteraux", "enddocument/info", "enddocument/end"].contains { namedHooks[$0] != nil }
+    }
+
+    private func orderedDocumentTokens(_ registered: DocumentHook, name: String) throws -> [TeXToken] {
+        let labels = try orderedLabels(registered.names, for: name, reversed: false)
+        return registered.contributions(labels: labels, reversed: false).flatMap(\.tokens)
+    }
+
+    func startDocumentHook(_ kind: DocumentHookKind) throws {
+        guard documentHooks[kind, default: DocumentHook()].phase == .pending else {
+            throw fail("Recursive document hook")
+        }
+        var tokens = try orderedDocumentTokens(documentHooks[kind, default: DocumentHook()],
+                                               name: kind == .begin ? "begindocument" : "enddocument")
+        tokens += nextHookInvocation(kind == .begin ? "begindocument" : "enddocument", arguments: [])
+        documentHooks[kind, default: DocumentHook()].start()
+        if kind == .end && (!tokens.isEmpty || hasPendingRunIn) {
+            // LaTeX runs its end hook before the clearpage that finishes any
+            // run-in title still waiting for its first body paragraph.
+            tokens += [controlToken("if@noskipsec"), controlToken("leavevmode"),
+                       controlToken("global"), controlToken("@noskipsecfalse"), controlToken("fi")]
+        }
+        if kind == .end && (!tokens.isEmpty || hasNamedEndHook) { tokens.append(controlToken("baren@endcheck")) }
+        if tokens.isEmpty {
+            if kind == .end { finishDocumentHook(kind); return }
+            guard frames.count < 512 else { throw fail("Document hook nesting limit exceeded") }
+            frames.append(TeXFrame([]))
+        } else {
+            try push(tokens)
+            frames.last?.endsOptionBody = true
+        }
+        frames.last?.completesDocumentHook = kind
+    }
+
+    func finishDocumentHook(_ kind: DocumentHookKind) {
+        documentHooks[kind, default: DocumentHook()].phase = .completed
+        if kind == .begin {
+            for symbol in preambleOnly { assign(symbol, .alias(.control("baren@notpreamble")), global: true) }
+            preambleOnly.removeAll()
+        } else {
+            document = false
+            done = true
+        }
+    }
+}

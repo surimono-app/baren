@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\proofbox
+\begin{document}
+\setbox\proofbox=\hbox to100pt{A\leaders\vrule\hfill B}
+\ht\proofbox=12pt\dp\proofbox=4pt
+\typeout{BAREN-EDITED:\number\wd\proofbox/\number\ht\proofbox/\number\dp\proofbox}
+\noindent\copy\proofbox\par
+\noindent\hbox{C\copy\proofbox D}\par
+\end{document}

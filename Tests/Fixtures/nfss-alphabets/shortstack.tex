@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\probe#1#2{\setbox4=\hbox{#2}\typeout{STACK-#1=\number\wd4/\number\ht4/\number\dp4}\noindent A\box4 B\par}
+\begin{document}
+\probe{one}{\shortstack{One}}
+\probe{left}{\shortstack[l]{A\\BBBB}}
+\probe{center}{\shortstack{A\\BBBB}}
+\probe{right}{\shortstack[r]{A\\BBBB}}
+\probe{spacing}{\shortstack[l]{A\\*[4pt]   BBBB}}
+\probe{math}{$a+\shortstack{A\\BB}$}
+\end{document}

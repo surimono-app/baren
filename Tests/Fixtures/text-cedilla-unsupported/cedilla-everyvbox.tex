@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\everyvbox{\kern1pt}
+\setbox1=\hbox{\c{c}}\typeout{BAREN-c/\number\wd1/\number\ht1/\number\dp1}\noindent\box1\par
+\setbox1=\hbox{\c{C}}\typeout{BAREN-C/\number\wd1/\number\ht1/\number\dp1}\noindent\box1\par
+\setbox1=\hbox{\c{g}}\typeout{BAREN-g/\number\wd1/\number\ht1/\number\dp1}\noindent\box1\par
+\setbox1=\hbox{\c{}}\typeout{BAREN-empty/\number\wd1/\number\ht1/\number\dp1}\noindent\box1\par
+\everyvbox{}
+\end{document}

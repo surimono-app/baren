@@ -1,0 +1,15 @@
+\documentclass{article}
+\begin{document}
+First.\par
+\begin{figure}[ht]
+\pdfpageheight=199pt
+\global\pdfpagewidth=250pt
+\typeout{INSIDESP=\number\pdfpagewidth,\number\pdfpageheight}
+\rule{20pt}{5pt}
+\end{figure}
+\typeout{OUTSIDE=\the\pdfpagewidth}
+\typeout{OUTSIDESP=\number\pdfpagewidth,\number\pdfpageheight}
+\noindent\the\pdfpagewidth\par
+Second.\newpage
+Third.
+\end{document}

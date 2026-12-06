@@ -1,0 +1,10 @@
+\ProvidesClass{sample}\LoadClass{article}
+\ExplSyntaxOn
+\def\word{Old}
+\edef\once{\tl_trim_spaces:n{~\word~}}
+\edef\nested{\tl_trim_spaces:n{~{~A~}~}}
+\def\word{New}
+\typeout{CHECK:ONCE=[\once]}
+\typeout{CHECK:GROUP=[\expandafter\detokenize\expandafter{\nested}]}
+\typeout{CHECK:BLANK=[\tl_trim_spaces:n{~~}]}
+\ExplSyntaxOff

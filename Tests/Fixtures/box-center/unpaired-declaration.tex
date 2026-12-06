@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox
+\begin{document}
+\noindent Before.\par
+\setbox\samplebox=\vbox{\hsize=120pt\hbox{Heading.}%
+\vskip0.4in minus0.1in\center{June 2019}\vskip0.2in}
+\typeout{BAREN-DECLARATION=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}
+\noindent\copy\samplebox\par
+After.\par\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-BOX: \fontname\font; \number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{``quote'' `single' --- -- <x> [x] !` ?`}
+\probe{\char34\char39\char60\char62\char92\char94\char95\char96\char123\char124\char125\char126}
+\probe{A{\fontencoding{OT1}\selectfont ``quote'' --- <>}B}
+\probe{office efficient fi fl ff ffi ffl}
+\end{document}

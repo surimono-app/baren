@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1#2{\begingroup\fontsize{#1}{20}\usefont{U}{eur}{#2}{n}%
+\setbox0=\hbox{AV xyz 0129}%
+\typeout{BAREN-NFSS=\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par\endgroup}
+\probe{5}{m}\probe{6}{m}\probe{7.9}{m}\probe{8}{m}\probe{10}{m}\probe{13.7}{m}
+\probe{5}{b}\probe{7}{b}\probe{10}{b}
+\end{document}

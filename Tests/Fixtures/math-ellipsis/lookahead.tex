@@ -1,0 +1,18 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\def\inspect{\futurelet\next\inspectnext}
+\def\inspectnext{\ifx\next$\typeout{BAREN-LOOK=DOLLAR}\else\typeout{BAREN-LOOK=OTHER}\fi}
+\probe{COLUMNS}{\begin{array}{cc}a\inspect&b\\{c\inspect}&d\end{array}}
+\probe{ROWS}{\begin{array}{c}a\inspect\cr b\inspect\\c\end{array}}
+\probe{NESTED}{\begin{array}{cc}a&\begin{array}{cc}x\inspect&y\\z&w\end{array}\\c\inspect&d\end{array}}
+\def\ending{a\inspect}
+\probe{MACRO}{\begin{array}{cc}\ending&b\end{array}}
+\let\tabalias=&
+\probe{ALIAS}{\begin{array}{cc}a\inspect\tabalias b\end{array}}
+\def\inspectarg#1{\typeout{BAREN-ARG=\meaning#1}}
+\def\inspectend#1{\inspectarg{#1}#1}
+\probe{ARGUMENT}{\begin{array}{cc}a\inspectend\tabalias b\end{array}}
+\probe{BRACED}{\begin{array}{cc}a\inspectarg{\tabalias}&b\end{array}}
+\end{document}

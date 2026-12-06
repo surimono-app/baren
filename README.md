@@ -1,0 +1,137 @@
+# Baren
+
+Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles supported manuscripts into positioned page data and self-contained HTML, with a command-line interface, a Swift library, and a WebAssembly command target.
+
+**This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
+
+## Build and try it
+
+The verified development toolchain is Swift 6.4.3 on Linux. Native compilation uses Swift Package Manager and has no remote Swift package dependencies. The examples that are separate Swift packages require Swift 6.0 or later. macOS application integration and Apple WebKit printing are not covered by the Linux checks.
+
+```sh
+swift build --build-system native -c release --product baren
+swift test --build-system native
+
+.build/release/baren build Examples/minimal/main.tex -o baren-out
+```
+
+Open `baren-out/index.html` in a browser. The output directory also contains `pages.json`; the active generation is available through `baren-out/current`. Baren updates its own output directories only after all requested outputs have succeeded.
+
+The bundled `baren` class is useful for small, self-contained examples. To use a class or package from an installed TeX distribution, pass its `texmf-dist` directory:
+
+```sh
+.build/release/baren check Examples/reader-layout/article.tex \
+  --texmf /usr/share/texlive/texmf-dist --font-profile computer-modern
+```
+
+Baren reads those class and package files as inputs to its own compiler. It does not invoke a TeX executable to compile them. Support for a package still depends on the operations it uses.
+
+## Reader layout
+
+A host application can continue to expose paper size, font scaling, and four independent margins. Pass a `ReaderPageLayout` through the library or use `--reader-layout` with the CLI:
+
+```sh
+.build/release/baren build Examples/minimal/main.tex \
+  --reader-layout Examples/reader-layout/a6.json -o reader-output
+```
+
+```json
+{
+  "paperWidthMM": 105,
+  "paperHeightMM": 148,
+  "marginsMM": { "top": 15, "right": 12.5, "bottom": 15, "left": 12.5 },
+  "textScalePercent": 137
+}
+```
+
+Paper dimensions and margins use millimeters; fractional margins are retained. Text scale is a whole percentage from 80 through 200. The compiler recomposes lines and pages at the requested scale and available text area, then updates page references through its normal compilation passes. This is not just a zoom of already composed pages.
+
+Omit the layout to retain the manuscript's own geometry and magnification. The host supplies one resolved logical page before booklet or N-up imposition. A fixed reader layout rejects manuscripts that change paper size during the document. Margins must leave a positive text area. The optional `compactHandout` setting shortens chapter spacing and reserves edge clearance and folio space for small handout pages.
+
+The [reader session example](Examples/reader-session-sdk/README.md) demonstrates immutable requests, document-scoped caching, cancellation, and rejecting obsolete preview results. It is an integration example, not an installed application plugin.
+
+## Use the Swift library
+
+Add Baren as a local Swift package dependency and use the `BarenCore` product:
+
+```swift
+import BarenCore
+import Foundation
+
+let source = #"\documentclass{baren}\begin{document}Hello from Baren.\end{document}"#
+let layout = ReaderPageLayout(
+    paperWidthMM: 105,
+    paperHeightMM: 148,
+    marginsMM: .init(top: 15, right: 12, bottom: 15, left: 12),
+    textScalePercent: 125
+)
+let output = try Baren.withTimeLimit(milliseconds: 30_000) {
+    try Baren.compileProject(
+        entry: "main.tex", files: ["main.tex": source], readerLayout: layout
+    )
+}
+let html = try Baren.html(output.document)
+let pages = try Baren.json(output.document)
+```
+
+`BarenCore` provides the compiler, page representation, HTML renderer, auxiliary outputs, and layout options. `BarenParagraph` provides paragraph breaking and hyphenation. The [standalone SDK example](Examples/sdk-client/README.md) exercises the public API from a separate package.
+
+## Command-line features
+
+Run `.build/release/baren --help` for the complete syntax.
+
+| Command | Purpose |
+| --- | --- |
+| `build` | Compile supported input and write HTML and page JSON; optionally print PDF or emit supported classic DVI. |
+| `check` | Compile without publishing an output directory. |
+| `diagnose` | Inspect expansion and report the first unsupported or invalid operation. |
+| `project` | Export the resolved virtual project as JSON for another Baren host. |
+| `bibtex` / `index` | Generate supported bibliography or index output. |
+| `bench` | Measure repeated native compilation. |
+| `engines` | List available engine profiles. |
+| `inspect-xdv` / `write-xdv` | Inspect or write the implemented XeTeX v7 XDV record format. |
+| `shape-text` | Shape an OpenType run using the optional HarfBuzz bridge. |
+
+The `standard`, `dvi`, `ptex`, and `uptex` profiles cover different input and output rules. Listing a LaTeX engine name does not imply a complete implementation of that engine. Use `baren engines` to inspect available profiles. XDV inspection and writing are separate from full XeLaTeX document compilation.
+
+The optional `--emit pdf` route prints the generated HTML through Linux WebKitGTK. It requires Python 3, PyGObject, WebKitGTK introspection bindings, `pypdf` 3.17 or later, and a display server; a headless setup can use `xvfb-run`. These components are not required for HTML or page JSON output. The `shape-text` helper requires Python 3 and a locally installed HarfBuzz library. Browser and printer output can differ, so validate the rendering path you intend to ship.
+
+## WebAssembly
+
+The source tree includes a WASI Preview 1 command target and a small host implementation. Install the Swift 6.4.3 WebAssembly SDK, then run:
+
+```sh
+bash Tools/build_wasm.sh
+.build/release/baren project Examples/minimal/main.tex > project.json
+node Tools/run_wasm.cjs project.json .build/browser/baren.wasm
+```
+
+The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_PATH` can select the SDK installation directory. A WebAssembly binary is not required for native builds and is not included in the source tree. Keep the [runtime license notices](Notices/Wasm/Sources.md) with any distributed WebAssembly executable.
+
+## Tests and resource generation
+
+```sh
+swift test --build-system native
+python3 -m unittest discover -s Tools
+node --test Tools/test_prerender.mjs Web/test_wasi.cjs
+swift test --build-system native --package-path Examples/reader-session-sdk -j 1
+```
+
+Most Swift tests use bundled fixtures. Some independent reference comparisons require an installed TeX Live tree and `pdftex`; those tests skip when their stated prerequisites are absent. The WASI host test also skips its real-compiler case until a module is supplied. A skipped reference comparison is not a compatibility pass.
+
+On memory-constrained build hosts, start with `-j 1`. Swift 6.4.3 can also reduce compiler memory with the following optional test invocation:
+
+```sh
+swift test --build-system native -j 1 -Xswiftc -gnone \
+  -Xswiftc -disable-batch-mode -Xswiftc -no-emit-module-separately
+```
+
+The [Tools guide](Tools/README.md) describes the included generators and comparison helpers. Generated font and Unicode resources are already included; rebuilding them is optional and requires the specified upstream inputs. Preserve fixed reference expectations when changing the compiler. Add a small reproducer and compare against the relevant upstream behavior for new compatibility work.
+
+Japanese and other multilingual text in fixtures is intentional test input. Original third-party legal texts are retained in their original language.
+
+## License
+
+Unless otherwise noted, original Baren code is licensed under the [MIT License](LICENSE). Ported LaTeX definitions, font software, Unicode data, and other third-party components retain their respective licenses. The MIT license does not replace those notices.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the `Notices` directory before redistributing source, compiled executables, embedded fonts, or generated documents. In particular, the complete EC original distribution is deliberately retained as an archive and embedded in HTML outputs that use the corresponding fonts.

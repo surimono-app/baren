@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{headings}
+\def\early{OLD}\protected\def\later{OLD}
+\begin{document}
+\markright{EARLY \early; LATE \later}
+\def\early{NEW}\protected\def\later{NEW}
+\noindent A.\newpage B.
+\end{document}

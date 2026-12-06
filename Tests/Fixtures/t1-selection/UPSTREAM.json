@@ -1,0 +1,16 @@
+{
+  "t1enc.def": "8f5323ae4a7f93dd5b16faa04d941c40d2c4498f0c43096ce676cac0bcc91352",
+  "ec.enc": "bd865bb53fe3c2f479efa8e3d92e1027db5e64a1d7c0ced7884d6c9ee65c0b48",
+  "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "scope": "Display-only T1 selection regression; physical glyph positions are fixed against original DVI before any compiler change.",
+  "sources": {
+    "t1enc.def": "https://github.com/latex3/latex2e/blob/main/base/ltoutenc.dtx",
+    "ec.enc": "https://www.tug.org/texlive/"
+  },
+  "fixtureSHA256": {
+    "edge-cases.tex": "8214d552e1dc7445c034e44603a59da2f129eafa76090692a865a64fabbc0d16",
+    "multipage.tex": "52f6dc0f2baac836d1dc2f45d71c2d8dc728634233a7330f03534cb1238dd220",
+    "isolated-lines.tex": "e30ff65423c77911a221aecbdd69647fa4f1316ac4c49fbec945be33a702c3bc"
+  },
+  "additional031": "isolated-lines fixes zero-width-only lines on a visible page and a page with two wordmarks before display experiments; expected Page IR comes from released 0.30.0."
+}

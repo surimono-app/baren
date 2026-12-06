@@ -1,0 +1,16 @@
+\documentclass{declared}
+\usepackage{numbered,leadingv,emptyversion}
+\input{declaredfile.ltx}
+\makeatletter
+\typeout{BAREN-CLASS=\csname ver@declared.cls\endcsname}
+\typeout{BAREN-PACKAGE=\csname ver@numbered.sty\endcsname}
+\typeout{BAREN-LEADING-V=\csname ver@leadingv.sty\endcsname}
+\typeout{BAREN-EMPTY=\csname ver@emptyversion.sty\endcsname}
+\typeout{BAREN-FILE=\csname ver@declaredfile.ltx\endcsname}
+\typeout{BAREN-CALLER-CATCODES=\the\catcode`\_,\the\catcode`\:,\the\catcode`\ }
+\edef\protecteddeclaration{\ProvidesExplPackage}
+\typeout{BAREN-PROTECTED=\meaning\protecteddeclaration}
+\makeatother
+\begin{document}
+\providedtext
+\end{document}

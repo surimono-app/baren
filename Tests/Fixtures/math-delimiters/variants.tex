@@ -1,0 +1,117 @@
+% Additional cases exercise semantic nesting, style changes, fixed and
+% extensible recipes, invisible delimiters, and a painted zero-depth rule.
+\sample{empty-radical}{\sqrt{}}
+\sample{double-radical}{\sqrt{\sqrt{x}}}
+\sample{nested-root}{\sqrt[2+3]{\sqrt{x}}}
+\sample{subscript-root}{x_{\sqrt{z}}}
+\sample{superscript-root}{x^{\sqrt[3]{y}}}
+\sample{fraction-root}{\sqrt{\frac{1}{2}}}
+\sample{root-fraction}{\frac{\sqrt{x}}{\sqrt{y}}}
+\sample{fenced-fraction}{\left[\frac{1}{2}\right]}
+\sample{nested-fences}{\left(\left[\sqrt{x}\right]\right)}
+\sample{null-left}{\left.x\right\rceil}
+\sample{null-right}{\left\lfloor x\right.}
+\sample{double-bars}{\left\Vert x\large\right\Vert}
+\sample{script-fences}{\scriptstyle\left(x\right)}
+\sample{scriptscript-fences}{\scriptscriptstyle\left\{x\right\}}
+\sample{text-radical}{\textstyle\sqrt{x}}
+\sample{italic-subscript}{\sqrt{f_i}}
+\sample{italic-both-scripts}{\sqrt{f_i^2}}
+\sample{degree-italic}{\sqrt[f]{y}}
+\sample{grouped-degree}{\root{2+3}\of{x}}
+\sample{between-atoms}{x\left(y\right)z}
+\sample{positive-rule}{\left[\vrule width1pt height7pt depth3pt\right]}
+\sample{numeric-sign}{\radical"270370{z}}
+\sample{numeric-fence}{\left\delimiter"4266308 x\right\delimiter"5267309 }
+\sample{braced-italic-subscript}{\sqrt{{f}_i}}
+\sample{double-braced-italic-subscript}{\sqrt{{{f}}_i}}
+\sample{bar-alias}{\left\|x\large\right\|}
+\sample{bars}{\left|x\medium\right|}
+\sample{slash}{\left/ x\medium\right\backslash}
+\sample{angle}{\left\langle x\large\right\rangle}
+{\delimiterfactor=1200 \delimitershortfall=1pt
+\sample{tight-shortfall}{\left(x\medium\right)}
+\advance\delimiterfactor by -1199 \delimitershortfall=60pt
+\sample{loose-shortfall}{\left(x\medium\right)}}
+\sample{restored-sizing}{\left(x\medium\right)}
+\sample{atop-parens}{1\atopwithdelims()2}
+\sample{over-brackets}{x\overwithdelims[]y}
+\sample{above-braces}{a\abovewithdelims\{\}1.25pt b}
+\sample{above-null}{\scriptstyle a\abovewithdelims.\rceil0sp b}
+\sample{stacked-withdelims}{\sqrt{1\atopwithdelims()\left[x\right]}}
+\sample{display-sum}{\sum_{i=1}^{n}x}
+\sample{inline-sum}{\textstyle\sum_{i=1}^{n}x}
+\sample{script-sum}{\scriptstyle x\sum_{j}^{n}y}
+\sample{sum-without-limits}{\sum\nolimits_{i=1}^{n}}
+\sample{force-stacked}{\textstyle\sum\limits_{i=1}^{n}}
+\sample{integral-side}{\int_0^1 x}
+\sample{integral-limits}{\int\limits_0^1 x}
+\sample{contour-integral}{\oint^{n}_{i}}
+\sample{upper-only}{\prod^{n}}
+\sample{lower-only}{\coprod_{i}}
+\sample{big-sets}{\bigcup\bigcap\biguplus\bigsqcup}
+\sample{big-logic}{\bigvee\bigwedge}
+\sample{big-circles}{\bigotimes\bigoplus\bigodot}
+\sample{operator-in-radical}{\sqrt{\sum_1^2x}}
+\sample{operator-between-fences}{\left[\sum_{1}^{2}\right]}
+\sample{accent-letter}{\hat{x}}
+\sample{accent-italic}{\hat{f}}
+\sample{accent-group}{\widehat{xyz}}
+\sample{accent-large}{\widetilde{x+y+z}}
+\sample{accent-acute-grave}{\acute{x}\grave{y}}
+\sample{accent-dots}{\dot{x}\ddot{y}}
+\sample{accent-breve-check}{\breve{x}\check{y}}
+\sample{accent-bar-ring}{\bar{x}\mathring{y}}
+\sample{accent-vector}{\vec{v}}
+\sample{accent-limits}{\hat{f}_i^2}
+\sample{accent-list-script}{\widehat{xy}^{2}}
+\sample{accent-nested}{\hat{\bar{x}}}
+\sample{accent-radical}{\sqrt{\vec{x}+\hat{y}}}
+\sample{accent-script}{\scriptstyle\widetilde{xy}}
+\sample{numeric-accent}{\mathaccent"705E x}
+\sample{infinite-sum}{\sum_{i=1}^{\infty}\frac{1}{i^2}}
+\sample{greek-integral}{\int_{-\infty}^{\infty}\alpha^2+\beta}
+\sample{greek-variant}{\Gamma\Delta\Psi\phi\varphi\epsilon\varepsilon}
+\sample{math-relations}{\alpha\leq\beta\in\Gamma}
+\sample{math-operators}{\alpha\times\beta\div\delta}
+\sample{math-arrows}{x\rightarrow y\to z}
+\sample{math-code}{\mathchar"010B+\mathchar"0231}
+\sample{math-code-op}{\mathchar"1350_{k=1}^{n}}
+{\mathchardef\mybeta="010C
+\sample{math-code-alias}{\hat{\mybeta}+\mybeta}}
+\sample{inline-symbols}{x:y<z;z>1?}
+\sample{bounded-root}{\sqrt{\partial x+\nabla y}}
+{\delimiterfactor=0 \delimitershortfall=0sp
+\sample{paren-before-step}{\left(x\vrule width0sp height491519sp depth0sp\right)}
+\sample{paren-at-step}{\left(x\vrule width0sp height491520sp depth0sp\right)}
+\sample{paren-after-step}{\left(x\vrule width0sp height491521sp depth0sp\right)}}
+\sample{math-quad}{x\quad y\qquad z}
+\sample{script-quad}{\scriptstyle x\quad y\qquad z}
+\sample{math-explicit-gap}{a\kern1.25pt+\hskip-2pt b}
+\sample{math-mu-gap}{x\mkern1.5mu y\mkern-2.5mu z}
+\sample{three-math-spaces}{x\,y\:z\;1\!2}
+\sample{script-mu-gap}{\scriptstyle x\,y\mkern-2.5mu z}
+\sample{math-natural-glue}{x\mskip2mu plus1mu minus1mu y}
+\sample{fixed-fences}{\langle x\rangle+\{y\}}
+\sample{fixed-bars}{\Vert x\Vert+\vert y\vert}
+\sample{math-kern-positive}{dY}
+\sample{math-kern-negative}{dZ+dj+df}
+\sample{math-kern-script}{\scriptstyle df+dY}
+\sample{math-kern-right-script}{df_i}
+\sample{math-kern-left-script}{d_i f}
+\sample{math-kern-group}{d{f}+{d}f}
+\sample{math-kern-style}{d\textstyle f}
+{\fontsize{5pt}{14pt}\selectfont
+\sample{size-five}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{6pt}{14pt}\selectfont
+\sample{size-six}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{7pt}{14pt}\selectfont
+\sample{size-seven}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{8pt}{14pt}\selectfont
+\sample{size-eight}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{9pt}{14pt}\selectfont
+\sample{size-nine}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{10.95pt}{14pt}\selectfont
+\sample{size-eleven}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }
+{\fontsize{12pt}{14pt}\selectfont
+\sample{size-twelve}{\sqrt[3]{\hat{f}_i^2}+\left(\frac{x}{y}\right)} }

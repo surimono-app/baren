@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\hbox to100pt{A\leaders\vrule\hfill B}\global\setbox1=\lastbox}
+\ht1=20pt\dp1=5pt
+\typeout{BAREN-LASTBOX:\number\wd1/\number\ht1/\number\dp1}
+\noindent\copy1\par
+\noindent\hbox to80pt{\unhbox1}\par
+\end{document}

@@ -1,0 +1,76 @@
+extension EngineJob {
+    // INITEX primitive spellings appearing in the implemented profile. A format
+    // command implemented by the host, such as documentclass, has no original
+    // TeX primitive identity. Register aliases do not acquire that identity.
+    private static let primitiveSpellings = Set("""
+        above abovedisplayshortskip abovedisplayskip abovewithdelims adjdemerits advance
+        afterassignment aftergroup atop atopwithdelims baselineskip begingroup
+        belowdisplayshortskip belowdisplayskip binoppenalty box boxmaxdepth brokenpenalty catcode
+        char chardef closein closeout clubpenalty copy count countdef cr crcr csname
+        currentgrouplevel currentgrouptype currentifbranch currentiflevel currentiftype day def delcode delimiter
+        delimiterfactor delimitershortfall detokenize dimen dimendef dimexpr discretionary
+        displayindent displaylimits displaystyle displaywidowpenalty displaywidth divide
+        doublehyphendemerits dp eTeXrevision eTeXversion edef else emergencystretch end endcsname
+        endgroup endinput endlinechar eqno errmessage escapechar everycr everydisplay everyeof everyhbox
+        everymath everypar everyvbox exhyphenpenalty expandafter expanded fam fi finalhyphendemerits floatingpenalty font
+        fontdimen fontname futurelet gdef global globaldefs glueexpr glueshrink glueshrinkorder gluestretch
+        gluestretchorder gluetomu halign hangafter hangindent hbadness hbox hfil hfill hfilneg
+        hfuzz hoffset holdinginserts hrule hsize hskip hss ht hyphenation hyphenchar hyphenpenalty if ifcase ifcat
+        ifcsname ifdefined ifdim ifeof iffalse iffontchar ifhbox ifhmode ifincsname ifinner ifmmode
+        ifnum ifodd ifpdfprimitive iftrue ifvbox ifvmode ifvoid ifx ignorespaces immediate indent
+        input inputlineno insert interlinepenalty jobname kern language lastbox lastkern lastskip lccode leaders
+        left lefthyphenmin leftskip leqno let limits linepenalty lineskip lineskiplimit long
+        looseness lower lowercase mag mark marks topmark firstmark botmark splitfirstmark splitbotmark
+        topmarks firstmarks botmarks splitfirstmarks splitbotmarks mathaccent mathbin mathchar mathchardef mathchoice
+        mathclose mathcode mathinner mathop mathopen mathord mathpunct mathrel mathsurround
+        maxdepth meaning medmuskip message mkern month mskip muexpr multiply muskip muskipdef
+        mutoglue newlinechar noalign noexpand noindent nolimits nulldelimiterspace nullfont number
+        numexpr omit openin openout or outer output over overfullrule overline overwithdelims par
+        parfillskip parindent parshape parshapedimen parshapeindent parshapelength parskip
+        outputpenalty maxdeadcycles deadcycles lastpenalty pagegoal pagetotal pdfcreationdate pdfoutput pdfpageheight pdfpagewidth penalty postdisplaypenalty predisplaypenalty pretolerance
+        prevdepth prevgraf protected radical raise read readline relax relpenalty right righthyphenmin
+        rightskip romannumeral savingvdiscards pagediscards splitdiscards scantokens scriptfont scriptscriptfont scriptscriptstyle scriptspace
+        scriptstyle setbox sfcode skewchar skip skipdef spacefactor spaceskip span special splitmaxdepth splittopskip string
+        tabskip textfont textstyle the thickmuskip thinmuskip time toks toksdef tolerance topskip tracinglostchars
+        uccode uchyph underline unexpanded unhbox unhcopy unless unkern unpenalty unskip unvbox unvcopy uppercase
+        vbadness vbox vfil vfill vfilneg vfuzz voffset vrule vsize vskip vsplit vss vtop wd widowpenalty
+        write xdef xspaceskip year
+        """.split(whereSeparator: { $0.isWhitespace }).map(String.init)).union([" ", "/", "-"]).union(pdfAbsoluteConditionCodes.keys)
+        .union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
+
+    func isOriginalPrimitive(_ token: TeXToken) -> Bool {
+        guard let name = token.symbol.name,
+              Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name),
+              isDefined(token.symbol) else { return false }
+        switch getMeaning(token) {
+        case nil: return true
+        case .alias(let symbol)?:
+            if symbol == token.symbol { return true }
+            guard engineProfile.usesPDFTeXPrimitives,
+                  let original = PDFTeXIntegerParameters.aliases[name] else { return false }
+            return symbol == .control(original)
+        default: return false
+        }
+    }
+
+    // TeX expands commands while it is still collecting a character run.
+    // An executed assignment or other noncharacter primitive ends that run
+    // before its operands are scanned; char/chardef remain character input.
+    func endsTextRunWhenExecuted(_ token: TeXToken) -> Bool {
+        let name: String?
+        switch getMeaning(token) {
+        case .textFont?, .japaneseFont?, .mathCharacterConstant?, .dimensionRegister?,
+             .countRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?: return true
+        case .characterConstant?, .japaneseCharacterConstant?: return false
+        case .alias(let original)?: name = original.name
+        case .macro?, .undefined?: return token.protected
+        case nil: name = token.symbol.name
+        }
+        guard let name, name != "char", name != "kchar" else { return false }
+        return Self.primitiveSpellings.contains(name) || engineProfile.hasJapanesePrimitive(name)
+            || state.dimensions[name] != nil || isIntegerParameter(name)
+            || Self.glueParameterNames.contains(name)
+            || ["fontencoding", "fontfamily", "fontseries", "fontshape", "fontsize", "selectfont",
+                "baren@selectfontafterrequest", "baren@capturefixedtextfont", "typeout"].contains(name)
+    }
+}

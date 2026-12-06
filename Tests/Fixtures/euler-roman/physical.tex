@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\font\eufive=eurm5\font\euseven=eurm7\font\euten=eurm10
+\font\bfive=eurb5\font\bseven=eurb7\font\bten=eurb10
+\font\euscaled=eurm10 at 13.7pt
+\def\probe#1{\begingroup#1\setbox0=\hbox{AV xyz 0129}%
+\typeout{BAREN-EULER=\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par\endgroup}
+\begin{document}
+\probe\eufive\probe\euseven\probe\euten
+\probe\bfive\probe\bseven\probe\bten\probe\euscaled
+\end{document}

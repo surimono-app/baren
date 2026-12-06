@@ -1,0 +1,137 @@
+{
+  "page-prefix": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-page=5.0pt,0.0pt",
+      "DISC-page=12.16669pt,0.0pt"
+    ],
+    "sourceSHA256": "0990c47fbf3bfdcdeaf10ab29584395b686b599e685ad32eed59a54113ad9840"
+  },
+  "scope": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-init=0",
+      "DISC-local=1",
+      "DISC-restore=0",
+      "DISC-global=-3",
+      "DISC-hook=1"
+    ],
+    "sourceSHA256": "b043fd064ea9b6f8e4da3c0750568bcf1445bbcba1dbbd83774902ec0db098d5"
+  },
+  "split-consume-global": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-in=3.0pt",
+      "DISC-out=0.0pt"
+    ],
+    "sourceSHA256": "1eaf16cf14635e102dc17619252660262ac2ea94d4555a778a7740c7d69b9a13"
+  },
+  "split-disabled": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-off=0.0pt",
+      "DISC-negative=0.0pt"
+    ],
+    "sourceSHA256": "cbc10aae64de30a63ef43363c2034605c03d49a428085c2671d056759f8208ec"
+  },
+  "split-mark": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-mark-gap=3.0pt",
+      "DISC-mark=retained"
+    ],
+    "sourceSHA256": "d6e91b02ee97f38cc3c951a499976d4b93a13235eea690d7fa8f703eb858b3d7"
+  },
+  "split-order": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-tail=17",
+      "DISC-kern=2.0pt",
+      "DISC-glue=3.0pt",
+      "DISC-break=-10000",
+      "DISC-size=0.0pt,0.0pt,0.0pt",
+      "DISC-second=0.0pt,0.0pt"
+    ],
+    "sourceSHA256": "d004cac1b2603ac5836a5e16661f2f33a3811a240e7d8f6c647b88646c4dd96e"
+  },
+  "split-reinsert": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-box=8.0pt,6.0pt,0.0pt",
+      "DISC-empty=0.0pt"
+    ],
+    "sourceSHA256": "5cbe50abe5841d1ee7a238e8d864e132e847e58ad87d88929f61f9521fac1fe5"
+  },
+  "split-replace": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-latest=7.0pt",
+      "DISC-void=0.0pt"
+    ],
+    "sourceSHA256": "43c137407e0df3d72737eaed374d9cb9f29611139d546a00199307ddab5e2ab5"
+  },
+  "page-double-take": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-page=5.0pt,0.0pt",
+      "DISC-again=0.0pt,0.0pt",
+      "DISC-page=12.16669pt,0.0pt",
+      "DISC-again=0.0pt,0.0pt"
+    ],
+    "sourceSHA256": "335efe610d9ba4debf051480f184a2da124514ef5d2fa712d4cf00e6510c1d0a"
+  },
+  "page-auto-clear": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-second-page=12.16669pt,0.0pt"
+    ],
+    "sourceSHA256": "1db1c3d5001a6b120513aa0c9d0043bc45511a112459cbbee87c52a8be8369e9"
+  },
+  "page-reinsert": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-reinsert=37.16669pt,0.0pt"
+    ],
+    "sourceSHA256": "a6eda236d512bc9b0a018fd8cfd0c7f0d48041746a96c9ae889e00426e3c07f4"
+  },
+  "split-void-clear": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-reset-on-void=0.0pt"
+    ],
+    "sourceSHA256": "1c014d395772b6d0884cd853f05559f72cd652c2f933e759c2215ff0fe19ff70"
+  },
+  "parameter-hooks": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-hook-value=2",
+      "DISC-forced-global=3",
+      "DISC-forced-local=-4",
+      "DISC-after-local=3",
+      "DISC-hook-value=5",
+      "DISC-alias-gap=3.0pt"
+    ],
+    "sourceSHA256": "77dd973d1d93fab4547d56600ccc6bdbccdd88ab521e04064b5e2f4e55945607"
+  },
+  "page-assignment-timing": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-assignment=3.0pt"
+    ],
+    "sourceSHA256": "ef8d5866c32d8ba79f69ba93eaaccc9e80f1ec91743f9e7f9ade86ecf79b8949"
+  },
+  "page-standard-transition": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-transition=0.0pt"
+    ],
+    "sourceSHA256": "2a77d0cbfb9c0caf74dec85d77b0417dae290228d6228d292b5df27b3782ef8c"
+  },
+  "page-switch-without-output": {
+    "exitCode": 0,
+    "traces": [
+      "DISC-transition=3.0pt"
+    ],
+    "sourceSHA256": "c64355fecb18e271a66462aa6c984b824ea1fe55e06e91eddf426ddc4d79bc95"
+  }
+}

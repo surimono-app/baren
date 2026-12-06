@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{everyhook}
+\begin{document}
+\noindent
+\PushPreHook{hbox}{P}\PushPostHook{hbox}{Q}
+\everyhbox{X}\setbox0=\hbox{A}
+\PopPreHook{hbox}\PopPostHook{hbox}\everyhbox{}
+\box0.
+\PushPreHook{vbox}{\kern3pt}\setbox1=\vbox{\hbox{B}}
+\PopPreHook{vbox}\box1.
+\end{document}

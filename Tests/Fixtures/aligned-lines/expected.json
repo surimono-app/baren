@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "directions.tex": {
+      "sha256": "1972d7dd7016ae960d69b1b61c3a9a5d053b779b5160ce7f45b75807231be68f",
+      "exit": 0,
+      "trace": []
+    },
+    "dispatch-reuse.tex": {
+      "sha256": "0ce8d5c8b82a0ac493da723f6c7d7f8b7c212a25f0e6839092ef905dca9ab100",
+      "exit": 0,
+      "trace": [
+        "BAREN-LINE",
+        "BAREN-SAVED=5242880/455111/0",
+        "BAREN-LINE"
+      ]
+    },
+    "hooks.tex": {
+      "sha256": "a4e1f6df623dfeb275d3e0da9b8a53658f55ec2f3efd2291918562e0be5c7397",
+      "exit": 0,
+      "trace": [
+        "BAREN-AFTERASSIGNMENT",
+        "BAREN-EVERYHBOX:inside",
+        "BAREN-EVERYHBOX:inside",
+        "BAREN-EVERYHBOX:inside",
+        "BAREN-OUTSIDE:before",
+        "BAREN-HOOKS=5242880/2020692/0",
+        "BAREN-BEFORE-INNER:before",
+        "BAREN-AFTERASSIGNMENT",
+        "BAREN-AFTER-INNER:inside",
+        "BAREN-END:before"
+      ]
+    },
+    "local-width.tex": {
+      "sha256": "f199c15801bb26030a7e67790f749fbf57e3e74ea33d5e7678319eb156112308",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOCAL=6553600/2027975/0",
+        "BAREN-BODY=5242880/1241543/0",
+        "BAREN-OUTSIDE-WIDTH=7864320"
+      ]
+    },
+    "packed.tex": {
+      "sha256": "e6e49173ca32207f31ceee7491e8787b6ef4e834f303f4f51f71183d5d507ea1",
+      "exit": 0,
+      "trace": [
+        "BAREN-BOX=5898240/2027975/127431"
+      ]
+    },
+    "stretch-shrink.tex": {
+      "sha256": "f6009387c4f826d8ce69d0dabe5438e726e218defa297eb7c1fe6a4110c541c2",
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK=786432/2027975/0",
+        "BAREN-STRETCH=7864320/1234260/0"
+      ]
+    }
+  }
+}

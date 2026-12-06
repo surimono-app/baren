@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn {probe}{name}{Outer~#1}
+\begingroup
+\msg_set:nnnn {probe}{name}{Inner~#2}{Help}
+\typeout{BAREN-MSG:\use:c{msg~text~>~probe/name}{A}{B}{}{}}
+\endgroup
+\typeout{BAREN-MSG:\use:c{msg~text~>~probe/name}{A}{B}{}{}}
+\begingroup\msg_set:nnn {probe}{local}{Only~here}
+\msg_if_exist:nnT {probe}{local}{\typeout{BAREN-MSG:inside}}\endgroup
+\msg_if_exist:nnF {probe}{local}{\typeout{BAREN-MSG:outside}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

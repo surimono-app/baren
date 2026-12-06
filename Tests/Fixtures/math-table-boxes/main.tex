@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newbox\specimen
+\def\measure#1{\typeout{BAREN-BOX #1=\number\wd\specimen/\number\ht\specimen/\number\dp\specimen}\noindent L\copy\specimen R\par}
+\setbox\specimen=\hbox{\begin{tabular}[t]{@{}lc@{}}A&$x_1^2$\\BB&$\frac{a}{b}$\end{tabular}}
+\measure{tabular}
+\setbox\specimen=\hbox{$\left(\begin{array}{cr}a&b^2\\x_1&\frac{1}{2}\end{array}\right)$}
+\measure{matrix}
+\setbox\specimen=\vbox{\def\columnend{&}\halign{\hbox{[\itshape #]}&\hfil$\displaystyle{#}$\cr
+  AV\columnend x+1\cr G&\frac{1}{2}\cr}}
+\measure{primitive}
+\end{document}

@@ -1,0 +1,16 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1\edef\tail{\number\lastkern/\number\lastpenalty/\the\lastskip}%
+\typeout{BAREN-TAIL:\tail}B}\typeout{BAREN-BOX:\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{A\kern1pt\discretionary{}{}{}}
+\probe{A\kern1pt\discretionary{X}{Y}{}}
+\probe{A\kern1pt\discretionary{}{}{\kern2pt}}
+\probe{A\kern1pt\discretionary{}{}{X}}
+\probe{A\penalty37\discretionary{}{}{}\unpenalty}
+\probe{A\hskip2pt\discretionary{}{}{}\unskip}
+\probe{A\kern1pt\discretionary{}{}{}\penalty37\unpenalty}
+\probe{A\kern1pt\discretionary{}{}{}\hskip2pt\unskip}
+\setbox0=\hbox{A\kern1pt\discretionary{}{}{}}
+\probe{\unhcopy0}
+\probe{\unhbox0}
+\end{document}

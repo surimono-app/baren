@@ -1,0 +1,25 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) (preloaded format=pdflatex)
+entering extended mode
+(./main.tex
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-01-18>
+(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2024/06/29 v1.4n Standard LaTeX document class
+(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo))
+(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)
+No file main.aux.
+SPACING:NORMAL=1758548/127431
+SPACING:ONCE=1023087/127431
+SPACING:OFF=1598346/127431
+SPACING:GROUP=2333807/127431
+SPACING:RESTORED=2333807/127431
+SPACING:NESTED=3069268/127431
+SPACING:OUTER=20.0pt/2.0pt/1.0pt
+
+[1
+
+pdfTeX warning: /usr/bin/pdftex (file pdftex.map): cannot open font map file
+] (./main.aux) ) </usr/share/texlive/texmf-dist/fonts/pk/ljfour/public/cm/dpi60
+0/cmr10.pk>
+Output written on main.pdf (1 page, 2508 bytes).
+Transcript written on main.log.

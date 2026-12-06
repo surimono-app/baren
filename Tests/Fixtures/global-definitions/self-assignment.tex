@@ -1,0 +1,11 @@
+\typeout{BAREN:START=\the\globaldefs}
+{\globaldefs=1 \globaldefs=2 \typeout{BAREN:SELF-POS-IN=\the\globaldefs}}
+\typeout{BAREN:SELF-POS-OUT=\the\globaldefs}
+\globaldefs=0
+{\globaldefs=-1 \global\globaldefs=3 \typeout{BAREN:SELF-NEG-IN=\the\globaldefs}}
+\typeout{BAREN:SELF-NEG-OUT=\the\globaldefs}
+{\globaldefs=-1 \global\globaldefs=0 \gdef\escaped{yes}}
+\typeout{BAREN:RESET=\the\globaldefs/\escaped}
+{\globaldefs=1 \advance\globaldefs by -1 \def\localafter{yes}}
+\typeout{BAREN:ARITH=\the\globaldefs}
+\ifdefined\localafter\typeout{BAREN:LOCAL=leaked}\else\typeout{BAREN:LOCAL=absent}\fi

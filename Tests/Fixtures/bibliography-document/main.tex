@@ -1,0 +1,17 @@
+\documentclass{article}
+% The project defines its own one-column bibliography layout.
+\makeatletter
+\renewenvironment{thebibliography}[1]{%
+  \section*{\refname}\def\@listctr{enumiv}\setcounter{enumiv}{0}%
+  \def\item{\@ifnextchar[{\project@named}{\project@number}}%
+}{\par}
+\def\project@number{\refstepcounter{enumiv}\par\noindent[\theenumiv]\quad}
+\def\project@named[#1]{\par\noindent\hbox{#1}\quad}
+\makeatother
+\bibliographystyle{plain}
+\begin{document}
+First \cite{lamport}. Compare \cite[p.~8]{knuth, lamport}.
+\newpage
+Again \cite{lamport}.\nocite{*}
+\bibliography{library}
+\end{document}

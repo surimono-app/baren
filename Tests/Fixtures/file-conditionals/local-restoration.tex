@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+\def\cb#1{outer:#1}{\IfFileExists{exists.cfg}{\def\cb##1{local:##1}}{}\typeout{BAREN-FILE:\cb{E}}}\typeout{BAREN-FILE:\cb{F}}
+\begin{document}X\end{document}

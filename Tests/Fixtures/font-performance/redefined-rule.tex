@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\let\originalrule\vrule
+\def\vrule{\typeout{BAREN-RULE}\originalrule}
+\fontsize{12}{15}\selectfont
+\typeout{BAREN-STRUT|\number\wd\strutbox|\number\ht\strutbox|\number\dp\strutbox}
+\let\vrule\originalrule
+X\end{document}

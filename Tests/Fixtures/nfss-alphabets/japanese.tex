@@ -1,0 +1,18 @@
+\documentclass{jsarticle}
+\pagestyle{empty}
+\makeatletter
+\newcommand\probe[1]{%
+  \typeout{FONT-#1=\f@encoding/\f@family/\f@series/\f@shape;\k@encoding/\k@family/\k@series/\k@shape}%
+  \setbox0=\hbox{A日}\typeout{BOX-#1=\number\wd0/\number\ht0/\number\dp0}%
+  \noindent\box0\par}
+\begin{document}
+\probe{baseline}
+{\usefont{\kanjiencodingdefault}{\gtdefault}{m}{n}\probe{kanji}%
+ {\usefont{OT1}{cmss}{bx}{n}\probe{both}}\probe{restore-roman}}
+\probe{restore-kanji}
+{\useroman{OT1}{cmss}{bx}{n}\usekanji{\ct@encoding}{mc}{m}{n}\probe{tate-encoding}%
+ \fontsize{7}{9}\selectfont\probe{small}}
+\setbox0=\hbox{A\usefont{OT1}{cmr}{m}{n}    B}%
+\typeout{BOX-trailing-spaces=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par
+\@tempcntb=2 \typeout{COUNTER-braced=\@alph{\@tempcntb}/\@Alph{26}/\@alph12}
+\end{document}

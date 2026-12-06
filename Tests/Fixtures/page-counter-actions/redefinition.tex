@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter\newcount\visits
+\def\action{\global\advance\visits1\relax\typeout{BAREN-FIRST=\thepage/\the\visits}}
+\g@addto@macro\cl@page{\action}
+\makeatother
+\begin{document}
+\noindent Alpha\newpage
+\def\action{\global\advance\visits10\relax\typeout{BAREN-SECOND=\thepage/\the\visits}}
+\noindent Bravo\newpage
+\typeout{BAREN-AFTER=\thepage/\the\visits}
+\noindent Charlie
+\end{document}

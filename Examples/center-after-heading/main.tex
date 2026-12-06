@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\newcounter{sec}
+\def\s{\@startsection{sec}{1}{0pt}{-2pt}{4pt}{\bfseries}}
+\makeatother
+\begin{document}
+\baselineskip=12pt \parskip=0pt \parindent=0pt
+\s*{A}
+\begin{center}B\end{center}
+C\par
+\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\def\observe{\typeout{BAREN-ASSIGN|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}}
+\AddToHookNext{selectfont}{\afterassignment\observe}
+\fontsize{12}{15}\selectfont
+\typeout{BAREN-DONE|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+\everyhbox{\typeout{BAREN-HBOX|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}}
+\fontsize{10}{12}\selectfont
+\everyhbox{}
+\typeout{BAREN-FINAL|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+X\end{document}

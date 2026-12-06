@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\setbox2=\vbox{%
+  \DeclareFixedFont\frozen{OT1}{cmss}{m}{n}{12}%
+  \typeout{BAREN-VBOX|inner|\fontname\font|\meaning\frozen}%
+  \hbox{N}}
+\typeout{BAREN-VBOX|outer|\fontname\font|\meaning\frozen}
+\noindent\copy2{\frozen X}
+\end{document}

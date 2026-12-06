@@ -1,0 +1,9 @@
+\documentclass{article}
+\pdfcompresslevel=-8\pdfobjcompresslevel=99\pdfmajorversion=-2\pdfminorversion=99\pdfgentounicode=-7
+\typeout{BAREN-UNCLIPPED=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfmajorversion,\the\pdfminorversion,\the\pdfgentounicode}
+\advance\pdfcompresslevel by 3\multiply\pdfobjcompresslevel by -2\divide\pdfobjcompresslevel by 4
+\pdfminorversion=\numexpr\pdfcompresslevel+\pdfobjcompresslevel+60\relax
+\typeout{BAREN-ARITHMETIC=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfminorversion}
+\pdfcompresslevel=2147483647\pdfgentounicode=-2147483647
+\typeout{BAREN-LIMIT=\the\pdfcompresslevel,\the\pdfgentounicode}
+\begin{document}Unclipped DVI parameters.\end{document}

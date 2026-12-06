@@ -1,0 +1,10 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\left{LEFT}\def\right{RIGHT}\def\result{\left}
+\append\result{\right{nested}#1##2}
+\typeout{BAREN-LITERALS|\meaning\result}
+\def\empty{}\append\empty{}\typeout{BAREN-EMPTY|\meaning\empty}
+\append\empty{X}\typeout{BAREN-FILLED|\meaning\empty}
+\protected\long\def\flagged{A}\append\flagged{B}
+\typeout{BAREN-FLAGS|\meaning\flagged}
+\begin{document}X\end{document}

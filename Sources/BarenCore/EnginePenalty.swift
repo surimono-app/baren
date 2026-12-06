@@ -1,0 +1,87 @@
+// Values installed by the reference LaTeX2e format. A primitive parameter
+// has its own identity; it does not consume an index in TeX's count register pool.
+public struct PagePenalties: Equatable, Sendable {
+    public var hyphen: Int64 = 50
+    public var explicitHyphen: Int64 = 50
+    public var interline: Int64 = 0
+    public var club: Int64 = 150
+    public var widow: Int64 = 150
+    public var displayWidow: Int64 = 50
+    public var floating: Int64 = 0
+    public var broken: Int64 = 100
+    public var beforeDisplay: Int64 = 10_000
+    public var afterDisplay: Int64 = 0
+
+    public init() {}
+
+    static let parameters: [String: WritableKeyPath<PagePenalties, Int64>] = [
+        "hyphenpenalty": \.hyphen, "exhyphenpenalty": \.explicitHyphen, "interlinepenalty": \.interline, "clubpenalty": \.club,
+        "widowpenalty": \.widow, "displaywidowpenalty": \.displayWidow,
+        "floatingpenalty": \.floating, "brokenpenalty": \.broken, "predisplaypenalty": \.beforeDisplay,
+        "postdisplaypenalty": \.afterDisplay
+    ]
+}
+
+extension EngineJob {
+    func isIntegerParameter(_ name: String) -> Bool {
+        (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil)) || name == "globaldefs" || EngineClock.keys[name] != nil || ["savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles"].contains(name) || name == "tracinglostchars" || name == "delimiterfactor" || PagePenalties.parameters[name] != nil || ParagraphParameters.integers[name] != nil
+    }
+
+    func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
+        guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
+        if name == "pdfoutput" {
+            guard value == 0 else { throw fail("Only DVI-mode TeX macro execution is supported") }
+            return
+        }
+        if let key = PDFTeXIntegerParameters.parameters[name] {
+            state.pdfIntegerParameters[keyPath: key] = value
+            if global { for i in saved.indices { saved[i].pdfIntegerParameters[keyPath: key] = value } }
+        } else if name == "globaldefs" {
+            state.globalDefinitions = value
+            if global { for i in saved.indices { saved[i].globalDefinitions = value } }
+        } else if let key = EngineClock.keys[name] {
+            state.clock[keyPath: key] = value
+            if global { for i in saved.indices { saved[i].clock[keyPath: key] = value } }
+        } else if name == "deadcycles" {
+            try synchronizeOutputParameters()
+            // This is a page-builder counter, not an eqtb parameter: even an
+            // unprefixed assignment survives an ordinary group.
+            explicitOutput.deadCycles = value
+        } else if name == "outputpenalty" {
+            try synchronizeOutputParameters()
+            state.outputPenalty = value
+            if global { for i in saved.indices { saved[i].outputPenalty = value } }
+        } else if name == "maxdeadcycles" {
+            state.maxDeadCycles = value
+            if global { for i in saved.indices { saved[i].maxDeadCycles = value } }
+        } else if name == "savingvdiscards" {
+            state.savingVDiscards = value
+            if global { for i in saved.indices { saved[i].savingVDiscards = value } }
+        } else if name == "holdinginserts" {
+            state.holdingInserts = value
+            if global { for i in saved.indices { saved[i].holdingInserts = value } }
+            emit(.outputParameter(.holdingInserts(value), global: global))
+        } else if name == "tracinglostchars" {
+            state.tracingLostChars = value
+            if global { for i in saved.indices { saved[i].tracingLostChars = value } }
+        } else if name == "delimiterfactor" {
+            state.delimiterFactor = value
+            if global { for i in saved.indices { saved[i].delimiterFactor = value } }
+        } else if let key = PagePenalties.parameters[name] {
+            state.pagePenalties[keyPath: key] = value
+            if global { for i in saved.indices { saved[i].pagePenalties[keyPath: key] = value } }
+            emit(.pagePenalties(state.pagePenalties))
+        } else if let key = ParagraphParameters.integers[name] {
+            state.paragraph[keyPath: key] = value
+            let activates = ParagraphParameters.horizontalParameters.contains(name)
+            if activates { state.paragraph.usesLineSettings = true }
+            if global {
+                for i in saved.indices {
+                    saved[i].paragraph[keyPath: key] = value
+                    if activates { saved[i].paragraph.usesLineSettings = true }
+                }
+            }
+            emit(.paragraphParameters(state.paragraph))
+        } else { throw fail("Unknown integer parameter " + name) }
+    }
+}

@@ -1,0 +1,9 @@
+\tolerance=1000 \hsize=100pt \baselineskip=12pt \everypar={old}
+{\globaldefs=1 \tolerance=2000 \hsize=120pt \baselineskip=14pt \everypar={new}
+ \uccode97=66 \lccode65=98 \sfcode65=2000 \mathcode65=1234 \delcode65=12345
+ \long\protected\def\longprobe#1{#1}}
+\typeout{BAREN:PARAMS=\the\tolerance/\the\hsize/\the\baselineskip/\the\everypar}
+\typeout{BAREN:CODES=\the\uccode97/\the\lccode65/\the\sfcode65/\the\mathcode65/\the\delcode65}
+\typeout{BAREN:PREFIX=\meaning\longprobe}
+{\globaldefs=-1 \global\long\protected\def\longprobe#1{different}}
+\typeout{BAREN:PREFIX-OUT=\meaning\longprobe}

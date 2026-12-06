@@ -1,0 +1,19 @@
+\documentclass{fieldnote}
+\begin{document}
+\section{Field notes}
+Every page records a series of decisions about where a line should end.
+Move one margin and the same words find new neighbours.
+\par
+\def\edition{A}\edef\frozen{\edition}\def\edition{B}
+Expanded at definition: \frozen. Expanded at use: \edition.
+\par
+\href{#method}{Continue to the method on page two.}
+\newpage
+\label{method}
+\section{Method}
+The class reads a package from this directory.
+A single \markword{definition} changes the running head on both pages.
+\par
+\[ x_i^2 = \frac{a+b}{c} \]
+\href{https://example.org/}{External link specimen.}
+\end{document}

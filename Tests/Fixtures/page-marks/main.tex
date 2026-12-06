@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\putmark\mark
+\def\trace#1{\typeout{MARK-#1=[\topmark|\firstmark|\botmark]/[\topmarks7|\firstmarks7|\botmarks7]}}
+\trace{initial}
+\begin{document}
+\def\value{first}\putmark{A-\value}\def\value{new}
+First line.\marks7{seven}\mark{B-\value}\par
+\trace{pending}\newpage\trace{one}
+Second page has no marks.\newpage\trace{two}
+Third page.\mark{}\marks7{last}\newpage\trace{three}
+Fourth page.\write16{MARK-WRITE=[\topmark|\firstmark|\botmark]/[\firstmarks7]}\mark{four}
+\end{document}

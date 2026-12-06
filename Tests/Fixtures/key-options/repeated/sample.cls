@@ -1,0 +1,2 @@
+\ProvidesClass{sample}
+\LoadClass{article}

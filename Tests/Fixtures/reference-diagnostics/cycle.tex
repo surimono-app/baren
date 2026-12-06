@@ -1,0 +1,7 @@
+\documentclass{minimal}
+\newcounter{sample}
+\makeatletter
+\begin{document}
+\ifcsname r@x\endcsname\noindent A\else\refstepcounter{sample}\noindent B\label{x}\fi
+\ref{x}\par
+\end{document}

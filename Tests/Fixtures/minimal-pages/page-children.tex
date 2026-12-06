@@ -1,0 +1,19 @@
+\documentclass{minimal}
+\newcounter{sidebar}[page]
+\newcounter{itemx}[sidebar]
+\setlength{\textheight}{25pt}
+\setlength{\parskip}{0pt}
+\setlength{\footskip}{24pt}
+\begin{document}
+\setcounter{sidebar}{2}\setcounter{itemx}{4}
+\noindent Alpha\par
+\noindent Bravo\par
+\noindent Charlie\par
+\typeout{BAREN-PAGE AUTO=\thepage/\thesidebar/\theitemx}
+\thispagestyle{plain}
+\setcounter{itemx}{7}
+\noindent\typeout{BAREN-PAGE ENTER=\thepage/\thesidebar/\theitemx}Delta\par
+\clearpage
+\typeout{BAREN-PAGE CLEAR=\thepage/\thesidebar/\theitemx}
+\noindent Echo\par
+\end{document}

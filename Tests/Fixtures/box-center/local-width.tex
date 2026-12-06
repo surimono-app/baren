@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\setbox\samplebox=\vbox{\hsize=120pt\begin{center}Wide.\par{\hsize=55pt Narrow text.\par}Wide again.\end{center}}
+\report{WIDTH}\noindent\copy\samplebox\par
+\end{document}

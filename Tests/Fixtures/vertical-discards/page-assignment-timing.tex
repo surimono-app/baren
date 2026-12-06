@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\newbox\savedpages\setbox\savedpages=\vbox{}
+\savingvdiscards=0\vsize=40pt
+\output{\setbox2=\vbox{\pagediscards}\message{DISC-assignment=\the\ht2}\global\setbox\savedpages=\vbox{\unvbox\savedpages\unvbox255}}
+\vskip3pt
+\savingvdiscards=1
+\setbox0=\vbox{\hbox{A}}
+\unvbox0\penalty-10000
+\output=\savedoutput\vsize=\textheight\unvbox\savedpages
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\begin{document}
+Alpha\par\maxdepth=0pt\relax\newpage
+\typeout{BAREN-RIGHT=\the\maxdepth/\the\@maxdepth/\thepage}
+Alpha\newpage
+\typeout{BAREN-NEXT=\the\maxdepth/\the\@maxdepth/\thepage}
+Bravo\end{document}

@@ -1,0 +1,721 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+public struct SourcePoint: Codable, Equatable, Sendable {
+    public var file: String
+    public var line: Int
+    public var column: Int
+
+    public init(file: String, line: Int, column: Int) {
+        self.file = file
+        self.line = line
+        self.column = column
+    }
+}
+
+public enum EngineEvent: Sendable {
+    case japaneseParagraphSettings(JapaneseSpacing)
+    case japaneseSpacingParameters(JapaneseSpacingParameters)
+    case japaneseCodeChange(JapaneseCodeChange)
+    case packCurrentJapaneseBox
+    case prepareJapaneseBox(JapaneseSpacing)
+    case inhibitJapaneseGlue(SourcePoint)
+    case japaneseGlyph(Unicode.Scalar, JapaneseFontSelection, SourcePoint)
+    case categorizedJapaneseGlyph(Unicode.Scalar, JapaneseFontSelection, Int, SourcePoint)
+    case text(String, SourcePoint)
+    case literalSpace(SourcePoint)
+    case nullSpace(control: Bool, SourcePoint)
+    case missingCharacter(Unicode.Scalar, SourcePoint)
+    case ot1Text(OT1TextAccent, SourcePoint)
+    case encodedText(StockTextEncoding, slot: UInt8, text: String, SourcePoint)
+    case paragraph
+    case textLineBreak(starred: Bool, extra: TeXGlue?, SourcePoint)
+    case indent(Bool, SourcePoint)
+    case classDocument
+    case raggedBottom(Bool)
+    case setSpaceFactor(Int, SourcePoint)
+    case setPreviousDepth(Int64, SourcePoint)
+    case verticalKern(Int64)
+    case spaceFactorCodes([UInt32: Int])
+    case controlSpace(SourcePoint)
+    case italicCorrection(SourcePoint)
+    case fontCommandItalicCorrection(SourcePoint)
+    case unpackHorizontalBox(Int, writes: [Int: Int], SourcePoint)
+    case removeParagraphIndent
+    case takeLastHorizontalBox(Int, SourcePoint)
+    case removeLastGlue(SourcePoint)
+    case removeLastPenalty(SourcePoint)
+    case normalFontSize(Int64)
+    case textFontParameter(String, Int64, Int, Int64)
+    case fontHyphenation(BarenFontFace, allowed: Bool)
+    case normalRunningFont(BarenFontFace)
+    case slantedRunningFont(BarenFontFace)
+    case textAreaTopOffset(Int64)
+    case columnMargins(odd: Int64, even: Int64)
+    case columnWidth(Int64?)
+    case beginColumnHeading(SourcePoint)
+    case endColumnHeading
+    case columnSeparatorRule(Int64)
+    case hyphenationExceptions([String: [Int]])
+    case languageHyphenationExceptions(Int, [String: [Int]])
+    case discretionaryHyphen(SourcePoint)
+    case beginDiscretionaryList(upTeX: Bool, SourcePoint)
+    case discretionary(DiscretionaryLists, SourcePoint)
+    case pagePenalties(PagePenalties)
+    case paragraphParameters(ParagraphParameters)
+    case penalty(Int64, SourcePoint)
+    case floatGlue(Int, TeXGlue)
+    case floatColumnLimits(FloatColumnLimits)
+    case spanningFloatLimits(FloatColumnLimits)
+    case beginFloat(FloatPlacement, SourcePoint)
+    case endFloat
+    case flushFloats
+    case pageBreak
+    case colorSpecial(DVIColorSpecial, SourcePoint)
+    case pgfSpecial(PGFSpecial, SourcePoint)
+    case dviPaperSpecial(DVIPaperSpecial, SourcePoint)
+    case pageStyleInk(Int)
+    case deferredIO(Int)
+    case inlineAnchor(String, SourcePoint)
+    case pageNumber(Int64, localDepth: Int?)
+    case pageNumberFormat(PageNumberFormat?)
+    case pageStyle(PageStyle)
+    case thisPageStyle(PageStyle)
+    case leadingFootnote(BarenPage, height: Int64, depth: Int64, TeXGlue, SourcePoint)
+    case columnFootnote(ColumnFootnote)
+    case classRunningHead(Int, once: Bool)
+    case onceHeadError(String)
+    case restorePageCounter(depth: Int)
+    case addVerticalGlue(TeXGlue)
+    case nonDiscardableSpace(TeXGlue)
+    case clearToOddPage
+    case clearToOddPageWithEmptyVerso
+    case outputParameter(OutputParameterAssignment, global: Bool)
+    case runningHeadError(String?)
+    case outerFolioPrefix(String?, once: Bool)
+    case plainFooterSize(Int64?, once: Bool)
+    case plainRunningFont(BarenFontFace?, once: Bool)
+    case plainFolioError(String?, once: Bool)
+    case runningHeadingGeometry(headSeparation: Int64, twoSided: Bool)
+    case primitiveMark(TeXPageMark, SourcePoint)
+    case runningMark(left: String?, right: String, SourcePoint)
+    case formattedRunningMark(left: RunningHeadText?, right: RunningHeadText, SourcePoint)
+    case afterHeading(indent: Bool)
+    case changeFollowingIndent(Bool)
+    case chapterHeading(Bool)
+    case runInHeading(Bool)
+    case emptyBox(SourcePoint)
+    case centered(Bool)
+    case beginCenter(top: TeXGlue, extra: TeXGlue)
+    case endCenter
+    case beginTabular(padding: Int64, height: Int64, depth: Int64, SourcePoint)
+    case beginTextTabular(TextTabularFormat, SourcePoint)
+    case tabularCellBreak(SourcePoint)
+    case tabularRowBreak(Int64?, SourcePoint)
+    case tabularInterrow([TabularInterrowNode], SourcePoint)
+    case endTabular(SourcePoint)
+    case verticalGlue(String, TeXGlue)
+    case dimension(String, Int64)
+    case pdfMedia(axis: PDFMediaAxis, value: Int64?, global: Bool)
+    case fontFace(BarenFontFace)
+    case fontSelection(sizeSP: Int64, baselineSP: Int64)
+    case header(String)
+    case link(String, String, SourcePoint)
+    case beginSection(SectionLayout)
+    case endSection
+    case horizontalGap(Int64, SourcePoint)
+    case horizontalKern(Int64, SourcePoint)
+    case horizontalGlue(TeXGlue, SourcePoint)
+    case leaveVerticalMode(SourcePoint)
+    case beginHorizontalBox(HorizontalBoxWidth, leader: Bool, SourcePoint)
+    case alignmentGlueSetting(target: Int64, natural: Int64, skips: [TeXGlue])
+    case endHorizontalBox(TeXGlue?)
+    case beginBoxMeasurement(SourcePoint)
+    case endBoxMeasurement
+    case storeMeasuredBox(Int)
+    case beginPackedParagraph(SourcePoint)
+    case storePackedParagraph(firstID: Int)
+    case positionedRegisterBoxes([PositionedRegisterBox], Int64, Int64, Int64, SourcePoint)
+    case appendStoredBox(id: Int, width: Int64, height: Int64, depth: Int64, writes: [Int: Int], SourcePoint)
+    case coalescingVerticalGlue(TeXGlue)
+    case addParagraphPenalty(Int64)
+    case heading(String, SourcePoint)
+    case anchor(String, SourcePoint)
+    case textBoundary
+    case verticalRule(width: Int64, height: Int64?, depth: Int64?, SourcePoint)
+    case horizontalRuleLeader(height: Int64?, depth: Int64?, glue: TeXGlue, SourcePoint)
+    case inlineRule(width: Int64, height: Int64, raise: Int64, SourcePoint)
+    case inlineMath(String, SourcePoint, MathParameters)
+    case beginDisplayMath(implicitParagraph: Bool, verticalBracketWidthSP: Int64?, SourcePoint)
+    case beginDisplayAlignment(DisplaySkips, indent: Int64, SourcePoint)
+    case startDisplayAlignmentRows(DisplaySkips, indent: Int64, SourcePoint)
+    case endDisplayAlignment(DisplaySkips, SourcePoint)
+    case configuredDisplayMath(String, SourcePoint, DisplaySkips?, MathParameters)
+    case displayMath(String, SourcePoint)
+    case spacedDisplayMath(String, SourcePoint, DisplaySkips)
+}
+
+public struct EngineResult: Sendable {
+    public var events: [EngineEvent]
+    public var inputs: [String]
+    public var messages: [String]
+    // The public event replay uses the expansions captured at each original shipout.
+    var packedRunningHeads: [Int: BarenPage] = [:]
+    var packedColumnTopGlues: [TeXGlue] = []
+    var packedFootnoteSeparators: [FootnoteSeparator] = []
+}
+
+public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {
+    public let point: SourcePoint
+    public let reason: String
+    /// File token being read when expansion failed. The primary point still
+    /// identifies the offending token, which can originate in a macro body.
+    public var inputPoint: SourcePoint? { inputStack.first }
+    /// Active file and pseudo-file positions, from the innermost reader out.
+    public let inputStack: [SourcePoint]
+
+    init(point: SourcePoint, reason: String, inputStack: [SourcePoint] = []) {
+        self.point = point
+        self.reason = reason
+        self.inputStack = inputStack
+    }
+
+    public var description: String {
+        var message = "\(point.file):\(point.line):\(point.column): \(reason)"
+        var previous = point
+        for input in inputStack {
+            if previous.file != input.file || previous.line != input.line {
+                message += "\n  while reading \(input.file):\(input.line):\(input.column)"
+            }
+            previous = input
+        }
+        return message
+    }
+}
+
+enum TeXSymbol: Equatable, Hashable, Sendable {
+    case loaderBoundary
+    case control(String)
+    case active(Unicode.Scalar)
+    case character(Unicode.Scalar, Int)
+
+    var name: String? {
+        if case .control(let name) = self { return name }
+        return nil
+    }
+
+    // The format's implicit braces have character meanings even though an
+    // argument scanner still sees a control sequence token.
+    var formatCharacterMeaning: TeXSymbol {
+        switch self {
+        case .control("bgroup"): return .character("{", 1)
+        case .control("egroup"): return .character("}", 2)
+        default: return self
+        }
+    }
+    var category: Int? {
+        if case .character(_, let category) = self { return category }
+        return nil
+    }
+
+    var literal: String? {
+        if case .character(let c, _) = self { return String(c) }
+        return nil
+    }
+
+    var otherCharacter: String? { category == 12 ? literal : nil }
+
+    var notation: String {
+        switch self {
+        case .loaderBoundary: return "<loader boundary>"
+        case .control(let name): return "\\" + name
+        case .active(let c), .character(let c, _): return String(c)
+        }
+    }
+}
+
+struct TeXToken: Sendable {
+    var symbol: TeXSymbol
+    var point: SourcePoint
+    var protected = false
+    var frozenRelax = false
+    // In standard text a raw UTF-8 scalar can stand for several ordinary
+    // input bytes. A ^^ reduction or a byte already separated by the lexer
+    // is a single byte, even when it has the same Unicode.Scalar value.
+    enum Spelling: Sendable { case single, utf8Scalar, utf8ControlName }
+    var spelling: Spelling = .single
+}
+
+/// Trim only the edges, retaining a single substring and avoiding a dependency
+/// on the full Foundation / ICU framework in the browser compiler.
+func trimTeXWhitespace(_ text: Substring, includeNewlines: Bool) -> String {
+    func matches(_ char: Character) -> Bool {
+        char.unicodeScalars.allSatisfy { scalar in
+            includeNewlines ? scalar.properties.isWhitespace
+                : scalar == "\t" || scalar.properties.generalCategory == .spaceSeparator
+        }
+    }
+    var slice = text
+    while let first = slice.first, matches(first) { slice.removeFirst() }
+    while let last = slice.last, matches(last) { slice.removeLast() }
+    return String(slice)
+}
+
+func baseCategory(_ c: Unicode.Scalar) -> Int {
+    switch c {
+    case "\\": return 0
+    case "{": return 1
+    case "}": return 2
+    case "$": return 3
+    case "&": return 4
+    case "\r": return 5
+    case "#": return 6
+    case "^": return 7
+    case "_": return 8
+    case "\0": return 9
+    case " ", "\t": return 10
+    case "~": return 13
+    case "%": return 14
+    case "\u{7f}": return 15
+    case "A"..."Z", "a"..."z": return 11
+    default: return 12
+    }
+}
+
+/// The current category is read for every input character. Common scalar
+/// values use a copy-on-write table shared by group snapshots. Other Unicode
+/// characters retain their ordinary category until an assignment changes it.
+struct TeXCategories {
+    private static let defaults: [UInt8] = (0..<256).map { UInt8(baseCategory(Unicode.Scalar($0)!)) }
+    private var bytes = Self.defaults
+    private var others: [Unicode.Scalar: UInt8] = [:]
+    private var changedHighBytes = 0
+    private var assignedHighBytes = Set<Unicode.Scalar>()
+
+    // An external LaTeX class uses the format's UTF-8 byte regime. Keep
+    // defaults separate from explicit user assignments: malformed physical
+    // octets must still report their original source position.
+    private(set) var latexUTF8Input = false
+
+    mutating func enableLaTeXUTF8Input() {
+        latexUTF8Input = true
+        for value in 128..<256 where !assignedHighBytes.contains(Unicode.Scalar(value)!) {
+            if bytes[value] == 12 { changedHighBytes += 1 }
+            bytes[value] = 13
+        }
+    }
+
+    func acceptsPhysicalOctet(_ scalar: Unicode.Scalar) -> Bool {
+        !profile.isJapanese && assignedHighBytes.contains(scalar)
+    }
+
+    func needsSeparateBytes(_ scalar: Unicode.Scalar) -> Bool {
+        changedHighBytes > 0 && scalar.utf8.contains { bytes[Int($0)] != 12 }
+    }
+
+    var profile: BarenEngineProfile = .standard
+    var japaneseGroups: [Int: Int] = [:]
+
+    func japaneseCategory(_ value: Int) -> Int {
+        if profile == .pTeX {
+            return pTeXCategory(PTeXCharacters.internalCode(value))
+        }
+        let block = UpTeXCharacters.block(value)
+        return japaneseGroups[block.group] ?? block.initial
+    }
+
+    func pTeXCategory(_ internalCode: Int) -> Int {
+        let row = internalCode >> 8
+        return japaneseGroups[row] ?? PTeXCharacters.initialCategory(row)
+    }
+
+    static func isControlLetter(category: Int) -> Bool {
+        category == 11 || category == 16 || category == 17 || category == 19
+    }
+
+    func isControlLetter(_ scalar: Unicode.Scalar) -> Bool {
+        let japanese = profile.isJapanese && scalar.value >= 128 ? japaneseCategory(Int(scalar.value)) : 15
+        return Self.isControlLetter(category: japanese >= 16 ? japanese : self[scalar])
+    }
+
+    subscript(_ scalar: Unicode.Scalar) -> Int {
+        get {
+            if scalar.value < 256 { return Int(bytes[Int(scalar.value)]) }
+            return Int(others[scalar] ?? 12)
+        }
+        set {
+            if scalar.value < 256 {
+                let index = Int(scalar.value)
+                if index >= 128 {
+                    assignedHighBytes.insert(scalar)
+                    if bytes[index] != 12 { changedHighBytes -= 1 }
+                    if newValue != 12 { changedHighBytes += 1 }
+                }
+                bytes[index] = UInt8(newValue)
+            }
+            else { others[scalar] = UInt8(newValue) }
+        }
+    }
+}
+
+// Reads one token at a time. Class and macro code may change the category of
+// an unread character. Stored token lists retain their original categories.
+final class TeXReader {
+    let file: String
+    private let input: [Unicode.Scalar]
+    private let literalLineFeeds: Set<Int>
+    private let octetPositions: Set<Int>
+    private let physicalOctets: Bool
+    let terminalLine: Bool
+    private var index = 0
+    private var line: Int
+    private var column = 1
+    private var endLine: Int?
+    var forceEOF: Bool { endLine != nil }
+
+    // At a failed read, TeX has already advanced to the next line. Tokens
+    // installed by everyeof see that line until the file is popped.
+    var nextPhysicalLine: Int { line }
+    private var lastTokenLine = 1
+    private var lastTokenColumn = 1
+    var lastInputPoint: SourcePoint { SourcePoint(file: file, line: lastTokenLine, column: lastTokenColumn) }
+    func endAfterCurrentLine() { endLine = lastTokenLine }
+    private enum State { case newLine, midLine, afterJapanese, skipBlanks }
+    private var state = State.newLine
+
+    // A real file has CR, LF or CRLF line endings. In a pseudo-file only
+    // newlinechar separates lines. A CR or LF inside such a line keeps its
+    // own character code and is tokenized under the current catcodes.
+    init(file: String, text: String, firstLine: Int = 1, pseudoSeparator: Int? = nil, octets: Set<Int> = [], physicalOctets: Bool = false, terminalLine: Bool = false) {
+        self.line = firstLine
+        self.lastTokenLine = firstLine
+        self.file = file
+        var chars: [Unicode.Scalar] = []
+        var literalLF = Set<Int>()
+        var bytePositions = Set<Int>()
+        var afterCR = false
+        var unterminated = false
+        for (offset, scalar) in text.unicodeScalars.enumerated() {
+            let boundary: Bool
+            if let pseudoSeparator {
+                // A high Unicode scalar that was not spelled as one byte
+                // cannot match an eight-bit separator by its code point.
+                boundary = Int(scalar.value) == pseudoSeparator && (scalar.value < 128 || octets.contains(offset))
+            } else {
+                if scalar == "\n", afterCR { afterCR = false; continue }
+                afterCR = scalar == "\r"
+                boundary = afterCR || scalar == "\n"
+            }
+            unterminated = !boundary
+            if boundary {
+                while chars.last == " " { chars.removeLast() }
+                chars.append("\n")
+            } else {
+                if scalar == "\n" { literalLF.insert(chars.count) }
+                if scalar.value >= 128, octets.contains(offset) { bytePositions.insert(chars.count) }
+                chars.append(scalar)
+            }
+        }
+        if unterminated {
+            while chars.last == " " { chars.removeLast() }
+            if !terminalLine { chars.append("\n") }
+        }
+        self.terminalLine = terminalLine
+        self.physicalOctets = physicalOctets
+        self.input = chars
+        self.literalLineFeeds = literalLF
+        self.octetPositions = bytePositions
+    }
+
+    private func isLineBoundary(_ i: Int) -> Bool {
+        input[i] == "\n" && !literalLineFeeds.contains(i)
+    }
+
+    // A reduced spelling can be discovered while scanning the previous control
+    // word. Keep that reduction until its own token is consumed, retaining its
+    // physical span for diagnostics and subsequent category changes.
+    // A category-15 non-ASCII input character re-enters the eight-bit scanner
+    // as its original UTF-8 bytes. All bytes share the physical source column.
+    private var encodedBytes: [UInt8] = []
+    private var byteIndex = 0
+    private var reduced: (scalar: Unicode.Scalar, end: Int)?
+
+    private var endLineScalar: Unicode.Scalar? = "\r"
+    private var configuredLine = 0
+    private func physical(_ i: Int) -> Unicode.Scalar {
+        isLineBoundary(i) ? (endLineScalar ?? "\0") : input[i]
+    }
+
+    private func hexDigit(_ value: UInt32) -> UInt32? {
+        switch value {
+        case 48...57: return value - 48
+        case 97...102: return value - 87
+        default: return nil
+        }
+    }
+
+    private func peek(_ categories: TeXCategories) throws -> (Unicode.Scalar, Int) {
+        if !encodedBytes.isEmpty {
+            let scalar = Unicode.Scalar(encodedBytes[byteIndex])
+            return (scalar, categories[scalar])
+        }
+        if reduced == nil, input[index].value >= 128, !octetPositions.contains(index) {
+            let scalar = input[index]
+            if categories.profile == .pTeX {
+                let internalCode = PTeXCharacters.internalCode(Int(scalar.value))
+                let canonical = PTeXCharacters.convert(internalCode, using: "toucs")
+                guard let unicode = Unicode.Scalar(canonical) else {
+                    throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                          reason: "pTeX input is outside the supported JIS X 0208 repertoire: U+" + String(scalar.value, radix: 16, uppercase: true))
+                }
+                let category = categories.pTeXCategory(internalCode)
+                if category >= 16 { return (unicode, category) }
+                encodedBytes = [UInt8(internalCode >> 8), UInt8(internalCode & 255)]
+                byteIndex = 0
+                let first = Unicode.Scalar(encodedBytes[0])
+                return (first, categories[first])
+            }
+            if categories.profile == .upTeX {
+                let category = categories.japaneseCategory(Int(scalar.value))
+                if category >= 16 { return (scalar, category) }
+            }
+            if categories.profile.isJapanese || categories.needsSeparateBytes(scalar) {
+                encodedBytes = Array(scalar.utf8)
+                byteIndex = 0
+                let first = Unicode.Scalar(encodedBytes[0])
+                return (first, categories[first])
+            }
+        }
+        if isLineBoundary(index), endLineScalar == nil, reduced == nil { return ("\0", 9) }
+        var scalar = reduced?.scalar ?? physical(index)
+        var category = categories[scalar]
+        guard category == 7 else { return (scalar, category) }
+        var end = reduced?.end ?? index + 1
+        while end + 1 < input.count, !isLineBoundary(end - 1),
+              input[end] == scalar, category == 7 {
+            let value = physical(end + 1).value
+            guard value < 128 else { break }
+            if let high = hexDigit(value), end + 2 < input.count,
+               let low = hexDigit(physical(end + 2).value) {
+                scalar = Unicode.Scalar(high * 16 + low)!
+                end += 3
+            } else {
+                scalar = Unicode.Scalar(value ^ 64)!
+                end += 2
+            }
+            reduced = (scalar, end)
+            category = categories[scalar]
+        }
+        return (scalar, category)
+    }
+
+    // Only check an octet when a token actually consumes it. A control-word
+    // lookahead or discarded comment may encounter a byte before it has a meaning.
+    private func checkPhysicalOctet(_ categories: TeXCategories) throws {
+        if physicalOctets, octetPositions.contains(index), !categories.acceptsPhysicalOctet(input[index]) {
+            let byte = String(input[index].value, radix: 16, uppercase: true)
+            throw EngineDiagnostic(point: SourcePoint(file: file, line: line, column: column),
+                                   reason: "Input byte 0x" + byte + " is not valid UTF-8 and has no assigned TeX category")
+        }
+    }
+
+    private func advance() {
+        if !encodedBytes.isEmpty {
+            byteIndex += 1
+            if byteIndex < encodedBytes.count { return }
+            encodedBytes.removeAll(keepingCapacity: true)
+        }
+        let end = reduced?.end ?? index + 1
+        if isLineBoundary(end - 1) { line += 1; column = 1 }
+        else { column += end - index }
+        index = end
+        reduced = nil
+    }
+
+    // The main execution loop can append adjacent, ordinary ASCII tokens to
+    // the same source line in one operation. Stop before anything which the
+    // usual scanner must translate, expand, skip, or diagnose.
+    func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
+                          limit: Int) -> (count: Int, last: SourcePoint)? {
+        guard line == point.line, reduced == nil, encodedBytes.isEmpty, limit > 0 else { return nil }
+        let start = index
+        let stop = start + min(input.count - start, limit)
+        while index < stop {
+            let scalar = input[index]
+            if scalar.value < 32 || scalar.value > 126 { break }
+            let cat = categories[scalar]
+            if cat == 11 || cat == 12 {
+                if scalar == " " { break } // The space character is a glyph under these catcodes.
+                state = .midLine
+            } else if scalar == " ", cat == 10, state == .midLine {
+                state = .skipBlanks
+            } else { break }
+            index += 1
+        }
+        guard index != start else { return nil }
+        let count = index - start
+        column += count
+        output.unicodeScalars.append(contentsOf: input[start..<index])
+        return (count, SourcePoint(file: file, line: line, column: column - 1))
+    }
+
+    private func discardRest(of physicalLine: Int) {
+        while index < input.count, line == physicalLine { advance() }
+    }
+
+    // Most control words in class and package files consist of ASCII letters.
+    // Read a span under the current catcodes; peek handles the following token,
+    // including ^^ reductions and upTeX control-word continuations.
+    private func asciiControlWordPrefix(_ categories: TeXCategories) -> String? {
+        guard reduced == nil, encodedBytes.isEmpty else { return nil }
+        let start = index
+        var end = start
+        while end < input.count {
+            let scalar = input[end]
+            guard scalar.value < 128, !isLineBoundary(end), categories[scalar] == 11 else { break }
+            end += 1
+        }
+        guard end > start else { return nil }
+        column += end - start
+        index = end
+        return String(unsafeUninitializedCapacity: end - start) { buffer in
+            for i in start..<end { buffer[i - start] = UInt8(input[i].value) }
+            return end - start
+        }
+    }
+
+    func next(categories: TeXCategories = TeXCategories(), endLineCharacter: Int = 13) throws -> TeXToken? {
+        while index < input.count {
+            if let endLine, line > endLine { return nil }
+            if configuredLine != line {
+                configuredLine = line
+                endLineScalar = (0...255).contains(endLineCharacter) ? Unicode.Scalar(endLineCharacter) : nil
+            }
+            if column == 1 && encodedBytes.isEmpty { state = terminalLine ? .midLine : .newLine }
+            lastTokenLine = line
+            lastTokenColumn = column
+            let point = SourcePoint(file: file, line: line, column: column)
+            let (c, category) = try peek(categories)
+            try checkPhysicalOctet(categories)
+            let sourceUTF8 = !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+            advance()
+            switch category {
+            case 0:
+                guard index < input.count else {
+                    throw EngineDiagnostic(point: point, reason: "Incomplete control sequence")
+                }
+                let firstCategory: Int
+                var utf8Control = false
+                var name: String
+                if line == point.line, let prefix = asciiControlWordPrefix(categories) {
+                    firstCategory = 11
+                    name = prefix
+                } else {
+                    let first = try peek(categories)
+                    try checkPhysicalOctet(categories)
+                    utf8Control = !categories.profile.isJapanese && input[index].value >= 128 && reduced == nil && encodedBytes.isEmpty && !octetPositions.contains(index)
+                    advance()
+                    firstCategory = first.1
+                    name = String(first.0)
+                }
+                if TeXCategories.isControlLetter(category: firstCategory) {
+                    while index < input.count, line == point.line {
+                        let (next, nextCategory) = try peek(categories)
+                        guard TeXCategories.isControlLetter(category: nextCategory) else { break }
+                        try checkPhysicalOctet(categories)
+                        name.unicodeScalars.append(next)
+                        advance()
+                    }
+                    state = .skipBlanks
+                } else if firstCategory == 10 {
+                    state = .skipBlanks
+                } else { state = .midLine }
+                return TeXToken(symbol: .control(name), point: point, spelling: utf8Control ? .utf8Scalar : .single)
+            case 5:
+                discardRest(of: point.line)
+                let previous = state
+                state = .newLine
+                if previous == .newLine { return TeXToken(symbol: .control("par"), point: point) }
+                if previous == .midLine { return TeXToken(symbol: .character(" ", 10), point: point) }
+            case 9: continue
+            case 10:
+                if state == .midLine || state == .afterJapanese {
+                    state = .skipBlanks
+                    return TeXToken(symbol: .character(" ", 10), point: point)
+                }
+            case 14:
+                discardRest(of: point.line)
+                state = .newLine
+            case 15: throw EngineDiagnostic(point: point, reason: "Invalid input character")
+            case 1, 2:
+                // In upTeX, braces after a Japanese character preserve its
+                // end-of-line state. A literal space still produces a token.
+                if state != .afterJapanese { state = .midLine }
+                return TeXToken(symbol: .character(c, category), point: point, spelling: sourceUTF8 ? .utf8Scalar : .single)
+            case 16...19:
+                // upTeX's Hangul category (19) uses the ordinary endline
+                // space, even when the assigned character is a CJK ideograph.
+                state = category == 19 ? .midLine : .afterJapanese
+                return TeXToken(symbol: .character(c, category), point: point, spelling: sourceUTF8 ? .utf8Scalar : .single)
+            case 13:
+                state = .midLine
+                return TeXToken(symbol: .active(c), point: point, spelling: sourceUTF8 ? .utf8Scalar : .single)
+            default:
+                state = .midLine
+                return TeXToken(symbol: .character(c, category), point: point, spelling: sourceUTF8 ? .utf8Scalar : .single)
+            }
+        }
+        return nil
+    }
+}
+
+final class TeXFrame {
+    var reader: TeXReader?
+    var tokens: [TeXToken]
+    var cursor = 0
+
+    func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
+                          limit: Int) -> (count: Int, last: SourcePoint)? {
+        if let reader {
+            return reader.appendLiteralRun(to: &output, after: point, categories: categories, limit: limit)
+        }
+        guard limit > 0 else { return nil }
+        let start = cursor
+        let stop = start + min(tokens.count - start, limit)
+        while cursor < stop {
+            let token = tokens[cursor]
+            guard !token.frozenRelax, case .character(let scalar, let category) = token.symbol,
+                  (10...12).contains(category), scalar.value < 128,
+                  !(scalar == " " && category != 10),
+                  token.point.line == point.line, token.point.file == point.file else { break }
+            output.unicodeScalars.append(scalar)
+            cursor += 1
+        }
+        return cursor == start ? nil : (cursor - start, tokens[cursor - 1].point)
+    }
+    /// Only a plain, exhausted token list has no return action. Loaders, hooks
+    /// and display boundaries must still unwind through raw().
+    var canFinishBeforeExpansion: Bool {
+        reader == nil && cursor == tokens.count && optionExecution == nil &&
+            !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
+    }
+    var optionExecution: LaTeXOptionExecution?
+    var startsAlignmentEntry = false
+    var displayDelimiterSite: SourcePoint?
+    var completesDocumentHook: DocumentHookKind?
+    var endsOptionBody = false
+    var endsLoader = false
+    // Braced LaTeX input restores file-hook variables when its reader returns.
+    // The corresponding assignment sequence is not modeled yet.
+    var requiresInputReturnAssignments = false
+    var emittedLoaderBoundary = false
+    var emittedEOF = false
+    var restoreAt: Int?
+    init(_ tokens: [TeXToken]) { self.tokens = tokens }
+    init(_ reader: TeXReader, restoreAt: Int?) {
+        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []
+    }
+}

@@ -1,0 +1,18 @@
+\documentclass[10pt,nomath,noamsfonts]{amsart}
+\makeatletter
+\typeout{TEMPBOX=\number\@tempboxa}
+\makeatother
+\begin{document}
+\setbox0=\hbox{A}
+\setbox1=\copy0
+{\wd0=25pt \typeout{BOXA=\the\wd0}}
+\typeout{BOXB=\the\wd0/\the\wd1}
+{\setbox0=\copy0 \wd0=15pt \typeout{BOXC=\the\wd0}}
+\typeout{BOXD=\the\wd0}
+{\setbox0=\copy0 \setbox2=\box0}
+\typeout{BOXE=\the\wd0}
+\def\marker{a}\def\go{\def\marker{b}}
+\afterassignment\go\setbox4=\hbox{\typeout{INNER=\marker}}
+\typeout{OUTER=\marker}
+\setbox5=\hbox{\write16{COPIED AT \thepage}X}
+\noindent\copy5\copy5\box5\end{document}

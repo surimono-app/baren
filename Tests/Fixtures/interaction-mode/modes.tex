@@ -1,0 +1,23 @@
+\documentclass{article}
+\errorstopmode
+\typeout{BAREN-INITIAL=\the\interactionmode}
+{\batchmode\typeout{BAREN-BATCH=\the\interactionmode}}
+\typeout{BAREN-AFTER-GROUP=\the\interactionmode}
+\nonstopmode\typeout{BAREN-NONSTOP=\the\interactionmode}
+\scrollmode\typeout{BAREN-SCROLL=\the\interactionmode}
+\let\modealias\interactionmode
+\modealias=\numexpr3-2\relax
+\typeout{BAREN-ALIAS=\the\modealias}
+{\interactionmode=2 }
+\typeout{BAREN-AFTER-ASSIGNMENT=\the\interactionmode}
+\def\aftermark{\typeout{BAREN-AFTER=\the\interactionmode}}
+\afterassignment\aftermark\global\batchmode
+\afterassignment\aftermark\global\interactionmode=3
+\begin{document}
+\setbox0=\vbox{\nonstopmode\typeout{BAREN-VBOX=\the\interactionmode}}
+\typeout{BAREN-AFTER-BOX=\the\interactionmode}
+$x\scrollmode+1$
+\typeout{BAREN-AFTER-MATH=\the\interactionmode}
+\errorstopmode
+Interaction state survives groups.
+\end{document}

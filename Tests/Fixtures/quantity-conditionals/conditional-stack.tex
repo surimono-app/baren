@@ -1,0 +1,31 @@
+% The predicates inside \typeout see write-expansion mode.
+\def\trace{\the\currentiflevel/\the\currentiftype/\the\currentifbranch}
+\let\inverse\unless \let\odd\ifodd \let\finish\fi
+\let\check\ifdefined \let\inspect\ifincsname
+\def\namepart{\inspect in\else out\fi}
+\def\prefixin{inside}\def\prefixout{outside}
+\typeout{BAREN:top=\trace}
+\iftrue\typeout{BAREN:true=\trace}\fi
+\unless\iffalse\typeout{BAREN:inverted=\trace}\fi
+\unless\iftrue\else\typeout{BAREN:inverted-else=\trace}\fi
+\ifcase 1 \or\typeout{BAREN:selected=\trace}\fi
+\ifcase -1 \or\undefined\else\typeout{BAREN:case-default=\trace}\fi
+\ifnum\currentifbranch=0 \typeout{BAREN:scanning=\trace}\fi
+\ifnum\currentiftype=3 \ifodd\currentiflevel
+   \undefined\else\typeout{BAREN:nested=\trace}\fi
+   \typeout{BAREN:outer-again=\trace}\fi
+\inverse\odd 3 \else\typeout{BAREN:alias=\trace}\finish
+\iffalse\unless\odd 4 \ifvbox 10 \undefined\else\undefined\fi
+   \else\undefined\fi\check\undefined\undefined\fi
+   \ifincsname\undefined\fi\else\typeout{BAREN:skip=\trace}\fi
+\typeout{BAREN:cs=\namepart/\csname prefix\namepart\endcsname}
+\ifcsname prefix\namepart\endcsname\typeout{BAREN:ifcsname=\trace}\fi
+\typeout{BAREN:empty=\ifvoid81 Y\else N\fi/\ifhbox81 Y\else N\fi/\ifvbox81 Y\else N\fi}
+\setbox81=\hbox{}\setbox82=\vbox{}
+\typeout{BAREN:hbox=\ifvoid81 Y\else N\fi/\ifhbox81 Y\else N\fi/\ifvbox81 Y\else N\fi}
+\typeout{BAREN:vbox=\ifvoid82 Y\else N\fi/\ifhbox82 Y\else N\fi/\ifvbox82 Y\else N\fi}
+{\setbox81=\vbox{}\typeout{BAREN:local=\ifvbox81\trace\else no\fi}}
+\typeout{BAREN:restore=\ifhbox81\trace\else no\fi}
+\typeout{BAREN:font=\iffontchar\font65 Y\else N\fi/\iffontchar\font200 Y\else N\fi}
+\typeout{BAREN:null=\iffontchar\nullfont0 Y\else\trace\fi}
+\typeout{BAREN:after=\trace}

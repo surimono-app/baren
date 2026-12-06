@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\family{cmss}\def\series{m}\def\shape{sl}\def\size{12}
+\DeclareFixedFont{\frozen}{OT1}{\family}{\series}{\shape}{\size}
+\def\family{cmr}\def\series{bx}\def\shape{n}\def\size{9}
+\typeout{BAREN-FROZEN:\meaning\frozen}
+\DeclareFixedFont\second{OT1}{\family}{\series}{\shape}{\size}
+\typeout{BAREN-SECOND:\meaning\second}
+\begin{document}\noindent{\frozen AV fi} {\second AV fi}\par\end{document}

@@ -1,0 +1,90 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// Keep original bytes when a physical TeX file cannot be represented as UTF-8.
+/// The lexer decides whether those bytes are actually read under the current catcodes.
+enum TeXInputFile: Sendable {
+    case text(String)
+    case bytes(Data)
+    // Foundation may consume a UTF-8 BOM while decoding. Keep that physical
+    // spelling for dependency identity and limits without changing TeX input.
+    case decodedUTF8(String, Data)
+
+    init(data: Data) {
+        // A mapped Data can change when another writer updates its file, even
+        // though this value is let-bound. Own the bytes before observing them.
+        let owned = data.withUnsafeBytes { buffer -> Data in
+            guard let address = buffer.baseAddress else { return Data() }
+            return Data(bytes: address, count: buffer.count)
+        }
+        if let value = String(data: owned, encoding: .utf8) {
+            self = value.utf8.elementsEqual(owned) ? .text(value) : .decodedUTF8(value, owned)
+        } else { self = .bytes(owned) }
+    }
+
+    var byteCount: Int {
+        switch self {
+        case .text(let text): return text.utf8.count
+        case .bytes(let bytes), .decodedUTF8(_, let bytes): return bytes.count
+        }
+    }
+
+    // Cache identity also includes the decoding mode. A String can retain a
+    // leading U+FEFF which Foundation consumes when decoding the same bytes.
+    // Ordinary UTF-8 Data is already normalized to .text by init(data:).
+    func sameBytes(as other: Self) -> Bool {
+        switch (self, other) {
+        case let (.text(left), .text(right)): return left.utf8.elementsEqual(right.utf8)
+        case let (.bytes(left), .bytes(right)),
+             let (.decodedUTF8(_, left), .decodedUTF8(_, right)): return left == right
+        default: return false
+        }
+    }
+
+    func utf8Text(path: String) throws -> String {
+        switch self {
+        case .text(let value), .decodedUTF8(let value, _): return value
+        case .bytes: throw BarenError("Input is not valid UTF-8: " + path)
+        }
+    }
+
+    /// Valid sequences keep the usual Unicode behavior, including Unicode in a
+    /// file with erroneous bytes in a comment. Only malformed octets are marked.
+    func forTeX() -> (text: String, rawOctets: Set<Int>) {
+        switch self {
+        case .text(let text), .decodedUTF8(let text, _): return (text, [])
+        case .bytes(let bytes):
+            var parser = Unicode.UTF8.ForwardParser(), iterator = bytes.makeIterator()
+            var scalars = String.UnicodeScalarView(), raw = Set<Int>()
+            var byteIndex = bytes.startIndex, offset = 0
+            while true {
+                switch parser.parseScalar(from: &iterator) {
+                case .valid(let encoded):
+                    scalars.append(Unicode.UTF8.decode(encoded))
+                    byteIndex += encoded.count
+                    offset += 1
+                case .error(let count):
+                    for byte in bytes[byteIndex..<(byteIndex + count)] {
+                        raw.insert(offset)
+                        scalars.append(Unicode.Scalar(byte))
+                        offset += 1
+                    }
+                    byteIndex += count
+                case .emptyInput:
+                    return (String(scalars), raw)
+                }
+            }
+        }
+    }
+}
+
+struct ResolvedInput {
+    let path: String
+    let file: TeXInputFile
+    let origin: String
+    var isDistribution = false
+    var text: String { get throws { try file.utf8Text(path: path) } }
+}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}
+A$\hbox{\begin{picture}(25,20)
+\put(0,0){\special{color push rgb 1 0 0}\framebox(20,15){B}\special{color pop}}
+\end{picture}}$C\end{document}

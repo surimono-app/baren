@@ -1,0 +1,14 @@
+\def\probe#1{\immediate\write16{BAREN![#1]!END}}
+\def\threecounts#1#2#3{\probe{codes=\number`#1/\number`#2/\number`#3}}
+\def\par{\probe{empty=\the\inputlineno}}
+\everyeof{\probe{eof=\the\inputlineno}}
+\newlinechar=124 \scantokens{\probe{a=\the\inputlineno}|}
+\scantokens{||}
+\scantokens{}
+{\catcode13=12 \catcode10=12 \endlinechar=-1 \newlinechar=124 %
+\scantokens{\threecounts X^^0d^^0a\probe{one=\the\inputlineno}|\probe{two=\the\inputlineno}}}
+{\catcode13=12 \endlinechar=-1 \newlinechar=13 %
+\scantokens{\probe{cr1=\the\inputlineno}^^0d\probe{cr2=\the\inputlineno}}}
+{\catcode13=12 \catcode10=12 \endlinechar=-1 \newlinechar=-1 %
+\scantokens{\threecounts A^^0a^^0d\probe{unsplit=\the\inputlineno}}}
+\everyeof{}

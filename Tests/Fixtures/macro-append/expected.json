@@ -1,0 +1,175 @@
+{
+  "reference": "pdfTeX 1.40.26 / LaTeX2e 2024-11-01 patch level 2",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "active-and-categories.tex": {
+      "sha256": "c0f39fe81429990afd72ac404125d41031f16ec0fbe8a97d299f9a067cf563da",
+      "exit": 0,
+      "trace": [
+        "BAREN-ACTIVE|macro:->~~",
+        "BAREN-OTHER-HASH|macro:->~~#1",
+        "BAREN-OTHER-PARAMETER|macro:->~~!!1",
+        "BAREN-MIXED-PARAMETERS|macro:->##XY",
+        "BAREN-ACTIVE-TARGET|macro:->AB"
+      ],
+      "referenceErrors": []
+    },
+    "definition-restoration.tex": {
+      "sha256": "0067a6ca0225b5d16f6a1d8279ba1d50cf0bcc20c1aeb040e3886bfab0dc9e00",
+      "exit": 0,
+      "trace": [
+        "BAREN-IFX|same",
+        "BAREN-CACHED-INNER|macro:->ABC",
+        "BAREN-CACHED-RESTORED|macro:->ABD",
+        "BAREN-CACHED-ALIAS|macro:->ABE",
+        "BAREN-NEW-DEF|macro:->##1F",
+        "BAREN-NEW-EDEF|macro:->##2G"
+      ],
+      "referenceErrors": []
+    },
+    "expanded-contexts.tex": {
+      "sha256": "92c172173dec764c05cd34bfbc52fd4673f6636292f77e38ce2a55b28e46c6aa",
+      "exit": 0,
+      "trace": [
+        "BAREN-EDEF-CONTEXT|macro:->\\edef A{AB}",
+        "BAREN-NO-ASSIGNMENT|macro:->A",
+        "BAREN-IN-BOX|macro:->A|382295",
+        "BAREN-AFTER-BOX|macro:->A"
+      ],
+      "referenceErrors": []
+    },
+    "literal-parameters.tex": {
+      "sha256": "e078f6e9225084a01382b33b749bd93801cd3e5fb7e4140069a7e57a84e87056",
+      "exit": 0,
+      "trace": [
+        "BAREN-LITERALS|macro:->\\left \\right {nested}##1####2",
+        "BAREN-EMPTY|macro:->",
+        "BAREN-FILLED|macro:->X",
+        "BAREN-FLAGS|macro:->AB"
+      ],
+      "referenceErrors": []
+    },
+    "negative/empty-target.tex": {
+      "sha256": "5009e360eaff476457be043198b7d82d44748b8bd5b02b44ed44dd17942b00d0",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/outer-argument.tex": {
+      "sha256": "1886bcf3b1ce620f3ff9e5d8281160d991610263b87a8ff42aba510ec4edbb03",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning use of \\append."
+      ]
+    },
+    "negative/outer-existing-body.tex": {
+      "sha256": "95644cac4a18a709a09b0b2f7aa575ed3cb6b5c6ec0bdd0d10ebe85d332e325b",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning text of \\unexpanded."
+      ]
+    },
+    "negative/redefined-expandafter.tex": {
+      "sha256": "6c8bd26bcfd4969043b6695274bf161738101b95ebaef0ed3c5305c6194d040c",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing { inserted."
+      ]
+    },
+    "negative/undefined-target.tex": {
+      "sha256": "b08c06115b23c833047c5c46cfa41bea8d57d81e4dcf4ecff70a2c9851def177",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "redefined-controls.tex": {
+      "sha256": "b8813a7dec39ffc4cd9f459acd5e2bdee844c9d0535648603c12baa2b370ed94",
+      "exit": 0,
+      "trace": [
+        "BAREN-EDEF|macro:->REPLACED",
+        "BAREN-UNEXPANDED|macro:->{LEFTRIGHT}",
+        "BAREN-CHANGED",
+        "BAREN-BODY|macro:->AB"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-100.tex": {
+      "sha256": "2c77c4833c35f26ad29ac01843f52d6a15b1a1083f4ae2035755e9059a511aa0",
+      "exit": 0,
+      "trace": [
+        "BAREN-APPEND|100|100"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-1000.tex": {
+      "sha256": "e6de8cccd32454d88c100b145ddd98c91d42b4f3906b55df46ef615b73581a40",
+      "exit": 0,
+      "trace": [
+        "BAREN-APPEND|1000|1000"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-200.tex": {
+      "sha256": "326131daefea4be8bcaac3b2d4a2c55d423f675a2ba79603fdd2e316bf398533",
+      "exit": 0,
+      "trace": [
+        "BAREN-APPEND|200|200"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-400.tex": {
+      "sha256": "4b86c6f1e46af6db327bd11291e9b35e25fe27299362cde3cecde0c12f58531d",
+      "exit": 0,
+      "trace": [
+        "BAREN-APPEND|400|400"
+      ],
+      "referenceErrors": []
+    },
+    "scope-and-observers.tex": {
+      "sha256": "58a53b13907212e5ff190ee1260a5d0842825963f936460c92800d8c125a1b5c",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOCAL|macro:->AB",
+        "BAREN-RESTORED|macro:->A",
+        "BAREN-PREFIX|macro:->AC",
+        "BAREN-ALIAS|macro:->A",
+        "BAREN-GLOBALDEFS|macro:->ACD",
+        "BAREN-NEGATIVE-GLOBALDEFS|macro:->ACD",
+        "BAREN-ASSIGNMENT|macro:->ACDF",
+        "BAREN-LONG|\\long macro:->ACDFG",
+        "BAREN-PROTECTED|\\protected macro:->ACDFGH"
+      ],
+      "referenceErrors": []
+    },
+    "target-arguments.tex": {
+      "sha256": "5a5160d8434f448dc36d3dd61fcdcdaece770819e381ff097b2dffe5dd616028",
+      "exit": 0,
+      "trace": [
+        "BAREN-PARAMETER-TARGET|macro:->[B]C",
+        "BAREN-DELIMITED-TARGET|macro:->(DEF)G"
+      ],
+      "referenceErrors": []
+    },
+    "preserved-undefined.tex": {
+      "sha256": "d9ed868bf1ba1604f8f393d26f1b70108ccffdc3411ed9f7c1e6b735897f46d1",
+      "exit": 0,
+      "trace": [
+        "BAREN-UNEXPANDED-UNDEFINED|macro:->\\missing ",
+        "BAREN-NOEXPAND-UNDEFINED|macro:->\\missing ",
+        "BAREN-PROTECTED-EXPANDAFTER|macro:->\\relax \\missing "
+      ],
+      "referenceErrors": []
+    }
+  }
+}

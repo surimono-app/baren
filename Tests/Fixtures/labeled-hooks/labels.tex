@@ -1,0 +1,21 @@
+\documentclass{article}
+\ExplSyntaxOn
+\hook_new:n {example}
+\hook_gput_code:nnn {example}{first}{\typeout{BAREN-HOOK:first}}
+{\hook_gput_code:nnn {example}{second}{\typeout{BAREN-HOOK:second}}}
+\hook_gput_code:nnn {example}{first}{\typeout{BAREN-HOOK:first-again}}
+\hook_gput_code:nnn {example}{top-level}{\typeout{BAREN-HOOK:document}}
+\hook_use:n {example}
+\hook_gremove_code:nn {example}{first}
+\hook_use:n {example}
+\hook_gput_code:nnn {example}{first}{\typeout{BAREN-HOOK:readded}}
+\hook_use:n {example}
+\hook_gremove_code:nn {example}{top-level}
+\hook_use:n {example}
+\hook_gput_next_code:nn {example}{\typeout{BAREN-HOOK:removed-next}}
+\hook_gremove_code:nn {example}{*}
+\hook_use:n {example}
+\hook_gput_code:nnn {example}{fresh}{\typeout{BAREN-HOOK:fresh}}
+\hook_use:n {example}
+\ExplSyntaxOff
+\begin{document}ABC\end{document}

@@ -1,0 +1,1451 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+public enum TeXEngine {
+    public static func evaluate(entry: String, files: [String: String], engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
+        let job = EngineJob(project: try ProjectInputs(files: files), engineProfile: engineProfile)
+        return try job.run(entry)
+    }
+
+    #if !os(WASI)
+    public static func evaluate(entry: String, root: URL, engineProfile: BarenEngineProfile = .standard) throws -> EngineResult {
+        let job = EngineJob(project: .directory(root.standardizedFileURL.resolvingSymlinksInPath()), engineProfile: engineProfile)
+        return try job.run(entry)
+    }
+    #endif
+}
+
+struct TeXMacro {
+    var prefix: [TeXToken]
+    // Delimiter following each numbered argument. An empty delimiter takes a
+    // single non-space token or one balanced group.
+    var delimiters: [[TeXToken]]
+    var body: [TeXToken] {
+        didSet { appendUnexpandedTokenCount = nil }
+    }
+    var optionalFirst: [TeXToken]?
+    var isLong = false
+    var isProtected = false
+    var isOuter = false
+    var documentArguments: [DocumentArgument]?
+    // TeX match tokens retain the character used to declare each parameter.
+    // An empty array denotes the usual all-# spelling without allocating it.
+    var parameterMarkers: [TeXSymbol] = []
+    // Set only by the ordinary-execution append lowering. A value means that
+    // literal parameter pairs are already in the form produced by unexpanded.
+    // This cache is not part of TeX meaning and follows value/group copies.
+    var appendUnexpandedTokenCount: Int?
+}
+
+enum TeXMeaning {
+    case textFont(FontInstance)
+    case japaneseFont(JapaneseFontSelection)
+    case characterConstant(Int)
+    case mathCharacterConstant(Int)
+    case japaneseCharacterConstant(Int)
+    case dimensionRegister(Int)
+    case countRegister(Int)
+    case skipRegister(Int)
+    case muSkipRegister(Int)
+    case tokenRegister(Int)
+    case macro(TeXMacro)
+    case alias(TeXSymbol)
+    case undefined
+}
+
+struct TeXState {
+    var boxes: [Int: StoredHorizontalBox] = [:]
+    var counts: [Int: Int64] = [:]
+    var definitions: [TeXSymbol: TeXMeaning] = [:]
+    var explSyntax: ([Int], Int)?
+    var classOnlyKeys: Set<String> = []
+    var keysPassedToPackages: Set<String> = []
+    var formatKeys: [String: [String: FormatKey]] = [:]
+    var loadKeysByDeclarationModule: [String: Set<String>] = [:]
+    var categories = TeXCategories()
+    var japaneseHorizontalFont: JapaneseFontSelection?
+    var japaneseVerticalFont: JapaneseFontSelection?
+    var autoMixedSpacing = false
+    var japaneseLatinSpacingCodes: [Int: Int] = [:]
+    var japaneseSpacingCodes: [Int: Int] = [:]
+    var autoJapaneseSpacing = false
+    var japaneseBreakCodes: [Int: JapaneseBreakPenalty] = [:]
+    var japaneseWidowPenalty = 0
+    var japaneseDigits = UpTeXCharacters.digits
+    var clock = EngineClock()
+    var pdfCreationTime: PDFCreationTime?
+    var explicitPDFMedia = PDFMediaRegisters()
+    var pdfIntegerParameters = PDFTeXIntegerParameters()
+    var magnification: Int64 = 1000
+    var globalDefinitions: Int64 = 0
+    var tracingLostChars: Int64 = 2
+    var delimiterFactor: Int64 = MathParameters.standard.delimiterFactor
+    var font = FontRequest()
+    var pageFormat: PageNumberFormat? = .arabic
+    var pagePenalties = PagePenalties()
+    var paragraph = ParagraphParameters()
+    var uppercaseCodes: [Int: Int] = [:]
+    var japaneseMathFamily = -1
+    var mathFamily = -1
+    var mathVersion = "normal"
+    var mathCodes: [Int: Int] = [:]
+    var delCodes: [Int: Int] = [:]
+    var spaceFactorCodes: [UInt32: Int] = [:]
+    var indentAfterHeading = true
+    var raggedBottom = false
+    var pageStyle: PageStyle = .empty
+    var classHeadID: Int?
+    var plainFolio: PlainFolio = .normal
+    var unsupportedHead: String?
+    var customOutputAt: SourcePoint?
+    var holdingInserts: Int64 = 0
+    var savingVDiscards: Int64 = 0
+    var outputPenalty: Int64 = 0
+    var maxDeadCycles: Int64 = 100
+    var endLineCharacter = 13
+    var newLineCharacter = 10
+    var escapeCharacter = 92
+    var interactionMode = 3
+    var numberedDimensions: [Int: Int64] = [:]
+    var dimensions: [String: Int64] = [:]
+    var tokenLists: [Int: [TeXToken]] = [:]
+    var glues: [GlueRegister: TeXGlue] = [:]
+}
+
+final class EngineJob {
+    var interaction: ExpansionInteraction?
+    let project: ProjectInputs
+    let io = TeXFileState()
+    var refs = ReferenceState()
+    var latinFamilySetupTokens: [String: [TeXToken]] = [:]
+    var latinFontAdjustments: Set<String> = []
+    var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
+    var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
+    var latinFamilySetups: [String: NFSSFamilySetup] = [:]
+    var declaredMathSizes: [Int64: NFSSMathSizes] = [:]
+    var fontShapeSpecifications: [String: String] = [:]
+    var loadingFontFamilies: Set<String> = []
+    var normalRunningSize: Int64 = 655360
+    var normalRunningFrenchSpacing = false
+    var lastRecordedMathSizes: NFSSMathSizes?
+    var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
+    var symbolFaces = EngineJob.defaultSymbolFaces
+    var boldSymbolFaces = [0: "OT1/cmr/bx/n", 1: "OML/cmm/b/it", 2: "OMS/cmsy/b/n", 3: "OMX/cmex/m/n"]
+    var alphabetFaces: [String: [String: String]] = [:]
+    var alphabetFamilies: [String: Int] = [:]
+    var alphabetCommands: Set<String> = []
+    var classHeadPrograms: [([TeXToken], [TeXToken])] = []
+    var renderedDocument: PageDocument?
+    var point = SourcePoint(file: "<input>", line: 1, column: 1)
+    var state = TeXState()
+    var emittedJapaneseParameters: JapaneseSpacingParameters?
+    var localJapaneseCodes: [Int: Set<JapaneseCodeIndex>] = [:]
+    var saved: [TeXState] = []
+    // e-TeX's group type is observable in a macro. Some kernel helpers
+    // finish their temporary boxes with a synthetic endgroup token, so keep
+    // the terminator separate from the type reported to the document.
+    enum GroupKind: Int {
+        case simple = 1, hbox = 2, adjustedHBox = 3, vbox = 4, vtop = 5, alignment = 6, noAlign = 7
+        case output = 8, math = 9, discretionary = 10, insertion = 11, vcenter = 12, mathChoice = 13, semiSimple = 14, mathShift = 15, mathLeft = 16
+    }
+    var groups: [(kind: GroupKind, semi: Bool)] = []
+
+    func beginGroup(_ kind: GroupKind, semi: Bool) {
+        saved.append(state)
+        groups.append((kind, semi))
+    }
+    var didFinishContents = false
+    var beginningDocument = false
+    var documentInitializationStarted = false
+    var frames: [TeXFrame] = []
+    var events: [EngineEvent] = []
+    var messages: [String] = []
+    var splitMarks = TeXMarkSnapshot()
+    // Discard lists belong to the job, not to the save stack. Taking either
+    // list consumes it even when the command runs inside a local group.
+    var splitDiscardList: [PackedVerticalNode] = []
+    var pageDiscardList: [PackedVerticalNode] = []
+    var activeOutputMarks: TeXMarkSnapshot?
+    private var missingFontWarnings = 0
+    private var nullFontEvents = 0
+    var inputs: [String] = []
+    var environmentStack: [(name: String, depth: Int)] = []
+    var loader = LaTeXLoader()
+    var keyContexts: [FormatKeyContext] = []
+    var restrictedScanDepth = 0
+    var outerNext = false
+    // Monotonic for this job. Once an outer meaning has existed, restored or
+    // aliased definitions still take the usual check.
+    private(set) var hasDefinedOuterMacro = false
+    var protectedNext = false
+    var afterGroupTokens: [Int: [TeXToken]] = [:]
+    var afterAssignmentToken: TeXToken?
+    var longNext = false
+    var seenInputs: Set<String> = []
+    enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
+    struct ConditionalFrame {
+        let type: Int
+        var branch = Branch.scanning
+    }
+    var conditions: [ConditionalFrame] = []
+    var csNameDepth = 0
+    var globalNext = false
+    // A packed running head shares the current meanings, but has no parent
+    // output-routine save stack to which persistent effects can be committed.
+    var isPackingRunningHead = false
+    var preamble = false
+    var preambleOnly: [TeXSymbol] = []
+    var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
+    var namedHooks = ["label": DocumentHook(reversed: false, argumentCount: 1),
+                      "selectfont": DocumentHook(reversed: false, argumentCount: 0)]
+    var firstPageDVIMaterial: [TeXToken] = []
+    var firstPageDVIPaper: PDFMediaRegisters?
+    var documentHooks: [DocumentHookKind: DocumentHook] = [:]
+    var document = false
+    var currentFloat: String?
+    var localFloatGlue: [Int: Set<Int>] = [:]
+    var done = false
+    var steps = 0
+    var cancellationCheckAt = 1024
+    var allocated = 0
+    var sourceBytes = 0
+    var outputBytes = 0
+    var pending = ""
+    var pendingPoint: SourcePoint?
+    var expansionDepth = 0
+    var inWriteExpansion = false
+    var inMathMode = false
+    var mathLastKernSP: Int64 = 0
+    var mathLastSkip: ScannedMathGlue?
+    // A boxed sublist temporarily leaves math mode but inherits the surrounding
+    // upTeX math direction. Nil identifies a list outside every formula.
+    var innerMathList: Bool?
+    var storedBoxGroups: [Int: (register: Int, global: Bool)] = [:]
+    var verticalBoxLevels: [InternalVerticalMode] = []
+    var inRestrictedHorizontalBox: Bool {
+        let vertical = verticalBoxLevels.last?.group ?? 0
+        return horizontalBoxGroups.keys.contains { $0 > vertical } || measuredGroups.keys.contains { $0 > vertical }
+            || groups.dropFirst(vertical).contains { $0.kind == .discretionary }
+    }
+    var scanningInternalVerticalList: Bool {
+        verticalBoxLevels.last?.paragraph == false && !inRestrictedHorizontalBox
+    }
+    var storesBoxWrites: Bool { !verticalBoxLevels.isEmpty || !storedBoxGroups.isEmpty }
+    var nextStoredBoxID = 0
+    var knownBoxMaterials: [Int: StoredHorizontalBox] = [:]
+    var measuredGroups: [Int: BoxMeasurement] = [:]
+    var fixedMagnification: Int64?
+    var quantityExpressionDepth = 0
+    var dimensionBranchDepth: Int?
+    var integerScanDepth = 0
+    var pageProfileActive = false
+    var tracksColumnTopGlue = false
+    var primitiveAlignmentEntry: PrimitiveAlignmentEntry?
+    var tabularCellDepth: Int?
+    var tabularCellHasMaterial = false
+    var horizontalBoxGroups: [Int: Bool] = [:]
+    var readerPageFrame: ReaderPageFrame?
+    var appliedReaderPageFrame = false
+    var manuscriptPaperBeforeReaderFrame: (width: Int64, height: Int64)?
+    var usesColumnGeometry = false
+    var tracksColumnShipouts = false
+    var spanningSettingsDirty = false
+    var localSpanningSettings: Set<Int> = []
+    var lastColumnShipout = 0
+    var explicitGeometry: Set<String> = []
+    var tracksFootnoteShipouts = false
+    var observesFloatQueues = false
+    var lastFloatQueues = FloatQueueOccupancy()
+    var pageProbe: ParagraphLayout?
+    var explicitOutput = ExplicitOutputState()
+    // Read-only state while the detached layout builder delivers a page.
+    // Output expansion must never create another builder for the same job.
+    var standardOutputDimensions: StandardOutputDimensions?
+    var pageProbeIndex = 0
+    var localPageUpdates: Set<Int> = []
+    var counterChildren: [String: Set<String>] = [:]
+    var pageChildRegisters: Set<Int> = []
+    var isApplyingPageCounterActions = false
+
+    static let layoutDefaults: [String: Int64] = [
+        "paperwidth": 360, "paperheight": 220, "textwidth": 300, "textheight": 155,
+        "leftmargin": 25, "topmargin": 45, "baselineskip": 13, "parskip": 4, "lineskip": 1, "lineskiplimit": 0, "parindent": 0, "fontsize": 10, "footskip": 0, "maxdepth": 4, "topskip": 10
+    ]
+
+    // Every job starts from the same immutable format tables. Swift's value
+    // semantics isolate assignments and group restoration after the first write.
+    static let initialState: TeXState = EngineJob(project: .memory([:]), bootstrap: true).state
+
+    let engineProfile: BarenEngineProfile
+    var jobPDFTime = PDFCreationTime.start()
+    var fontParameters: [FontInstance: [Int: Int64]] = [:]
+    let fontProfile: BarenFontProfile
+
+    init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) {
+        self.engineProfile = engineProfile
+        self.fontProfile = fontProfile
+        self.project = project
+        if !bootstrap {
+            state = Self.initialState
+            state.categories.profile = engineProfile
+            return
+        }
+        state.dimensions = Self.layoutDefaults.mapValues { $0 * 65_536 }
+        state.dimensions["emergencystretch"] = 0
+        state.dimensions["hangindent"] = 0
+        state.dimensions["p@"] = 65_536
+        state.dimensions["z@"] = 0
+        state.dimensions["overfullrule"] = 0
+        state.dimensions["splitmaxdepth"] = 1_073_741_823
+        state.dimensions["boxmaxdepth"] = 1_073_741_823
+        state.dimensions["nulldelimiterspace"] = MathParameters.standard.nullDelimiterSpaceSP
+        state.dimensions["delimitershortfall"] = MathParameters.standard.delimiterShortfallSP
+        state.dimensions["scriptspace"] = MathParameters.standard.scriptSpaceSP
+        state.dimensions["mathsurround"] = 0
+        installFormatRegisters()
+        state.definitions[.control("l@english")] = .characterConstant(0)
+        state.definitions[.control("l@italian")] = .characterConstant(1)
+        state.dimensions["hoffset"] = 0
+        state.dimensions["voffset"] = 0
+        state.dimensions["hsize"] = 0
+        state.dimensions["vsize"] = 1000 * 65536
+        for name in ["CurrentOption", "@currname", "@currext", "@currnamestack"] { setTokenMacro(name, []) }
+    }
+
+    // A bounded token-list scan cannot consume its caller's next token, but
+    // TeX still exposes the caller's input line to quantities and diagnostics.
+    var suspendedInputs: [[TeXFrame]] = []
+    private var lastFilePosition: SourcePoint?
+
+    private func inputPosition(_ frame: TeXFrame) -> SourcePoint? {
+        guard let reader = frame.reader else { return nil }
+        if frame.emittedEOF {
+            return SourcePoint(file: reader.file, line: reader.nextPhysicalLine, column: 1)
+        }
+        return reader.lastInputPoint
+    }
+
+    var inputLineNumber: Int {
+        for frame in frames.reversed() {
+            if let current = inputPosition(frame) { return current.line }
+        }
+        for stack in suspendedInputs.reversed() {
+            for frame in stack.reversed() {
+                if let current = inputPosition(frame) { return current.line }
+            }
+        }
+        return lastFilePosition?.line ?? 0
+    }
+
+    private func inputLocations() -> [SourcePoint] {
+        var locations = frames.reversed().compactMap(inputPosition)
+        for stack in suspendedInputs.reversed() {
+            locations += stack.reversed().compactMap(inputPosition)
+        }
+        if locations.isEmpty, let lastFilePosition { locations.append(lastFilePosition) }
+        return locations
+    }
+
+    func fail(_ message: String, at origin: SourcePoint? = nil) -> EngineDiagnostic {
+        EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputLocations())
+    }
+    // Large macro packages execute while their definitions are read. Credit
+    // distinct source bytes only, so re-input of one file cannot buy more steps.
+    private var uniqueSourceBytes = 0
+    private var stepLimit = 2_000_000
+    private static let outputLimit = 4_194_304
+
+    // Copy the semantic scan cache together with the definitions it describes.
+    // A child must not enable shortcuts that would omit a saved outer meaning.
+    func inheritTeXState(from parent: EngineJob) {
+        state = parent.state
+        hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
+    }
+
+    func spend(_ n: Int = 1) throws {
+        steps += n
+        if steps >= stepLimit { throw fail("TeX execution limit exceeded") }
+        if steps >= cancellationCheckAt {
+            try JobDeadline.check()
+            cancellationCheckAt = steps + 1024
+        }
+    }
+    func push(_ tokens: [TeXToken]) throws {
+        try installTokenFrame(tokens, newlyAllocated: tokens.count)
+    }
+
+    private func installTokenFrame(_ tokens: [TeXToken], newlyAllocated: Int) throws {
+        if tokens.isEmpty { return }
+        // TeX releases a consumed macro replacement before installing the next
+        // one. A loop with a tail call needs no additional return frame.
+        while frames.last?.canFinishBeforeExpansion == true { frames.removeLast() }
+        allocated += newlyAllocated
+        guard allocated <= 5_000_000, frames.count < 512 else { throw fail("TeX expansion limit exceeded") }
+        frames.append(TeXFrame(tokens))
+    }
+
+    func raw(stopAtLoaderEnd: Bool = false) throws -> TeXToken? {
+        while let top = frames.last {
+            try spend()
+            if let reader = top.reader {
+                if let token = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
+                    point = token.point
+                    if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(token, entry: entry) { continue }
+                    return try checkOuter(token)
+                }
+                if !reader.terminalLine && !top.emittedEOF && !reader.forceEOF {
+                    top.emittedEOF = true
+                    if let tokens = state.tokenLists[Self.everyEOFRegister], !tokens.isEmpty {
+                        try push(tokens)
+                        continue
+                    }
+                }
+                if top.requiresInputReturnAssignments, afterAssignmentToken != nil {
+                    throw fail("Pending afterassignment at a LaTeX input return boundary is unsupported")
+                }
+                if top.endsLoader {
+                    if stopAtLoaderEnd { return nil }
+                    if !top.emittedLoaderBoundary {
+                        top.emittedLoaderBoundary = true
+                        return TeXToken(symbol: .loaderBoundary, point: point)
+                    }
+                    if let file = loader.stack.last, !file.startedEndHook {
+                        // The upstream file-hook machinery performs assignments
+                        // before this modeled tail. Do not delay a pending hook
+                        // to the first marker assignment and change its input.
+                        guard afterAssignmentToken == nil else {
+                            throw fail("Pending afterassignment at a file completion boundary is unsupported")
+                        }
+                        file.startedEndHook = true
+                        try push([controlToken("baren@finishloadedfile")])
+                        frames.last?.endsOptionBody = true
+                        continue
+                    }
+                    // The surrounding upstream file-loader performs further
+                    // assignments after the after-hooks. A pending callback
+                    // must not leak into the caller's next unrelated assignment.
+                    guard afterAssignmentToken == nil else {
+                        throw fail("Pending afterassignment at a file completion boundary is unsupported")
+                    }
+                    try finishLoadedFile()
+                }
+                lastFilePosition = inputPosition(top)
+                if let old = top.restoreAt { state.categories["@"] = old }
+            } else if let execution = top.optionExecution {
+                if try advanceOption(execution) { continue }
+            } else if top.cursor < top.tokens.count {
+                let token = top.tokens[top.cursor]; top.cursor += 1
+                point = token.point
+                if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(token, entry: entry) { continue }
+                return try checkOuter(token)
+            }
+            if top.endsOptionBody {
+                top.endsOptionBody = false
+                return TeXToken(symbol: .loaderBoundary, point: point)
+            }
+            frames.removeLast()
+            if top.startsAlignmentEntry, let entry = primitiveAlignmentEntry {
+                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
+            }
+            if let kind = top.completesDocumentHook {
+                finishDocumentHook(kind)
+                if done { return nil }
+            }
+        }
+        return nil
+    }
+    func checkOuter(_ token: TeXToken) throws -> TeXToken {
+        if hasDefinedOuterMacro, restrictedScanDepth > 0, !token.protected, case .macro(let macro)? = getMeaning(token), macro.isOuter {
+            throw fail("Forbidden outer control sequence while scanning: " + token.symbol.notation)
+        }
+        return token
+    }
+    func take(_ what: String) throws -> TeXToken {
+        guard let token = try raw() else { throw fail("Unexpected end of input while reading " + what) }
+        if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
+        return token
+    }
+    func nonspace(_ what: String) throws -> TeXToken {
+        var t = try take(what)
+        while t.symbol.category == 10 { t = try take(what) }
+        return t
+    }
+    func expect(_ token: TeXToken, _ cat: Int, _ name: String) throws {
+        guard token.symbol.category == cat else { throw fail("Expected " + name) }
+    }
+    private func checkArgumentParagraph(_ token: TeXToken, allowed: Bool) throws {
+        if !allowed && token.symbol == .control("par") {
+            let diagnostic = fail("Paragraph ended before a non-long macro argument was complete")
+            if interaction != nil { throw InterruptedMacroArgument(diagnostic: diagnostic, paragraph: token) }
+            throw diagnostic
+        }
+    }
+
+    func groupBody(allowParagraph: Bool = true) throws -> [TeXToken] {
+        let oldDepth = restrictedScanDepth
+        restrictedScanDepth = oldDepth + 1
+        defer { restrictedScanDepth = oldDepth }
+        var depth = 1, list: [TeXToken] = []
+        while true {
+            let t = try take("balanced group")
+            try checkArgumentParagraph(t, allowed: allowParagraph)
+            switch t.symbol.category {
+            case 1: depth += 1
+            case 2: depth -= 1
+            default: break
+            }
+            if depth == 0 { return list }
+            list.append(t)
+            guard list.count < 250_000 else { throw fail("TeX group is too large") }
+        }
+    }
+    // Both an alphabetic constant and an unbraced macro parameter consume
+    // one input token. A compact ordinary UTF-8 spelling may have 2–4.
+    func singleInputToken(_ token: TeXToken) throws -> TeXToken {
+        guard let parts = splitInputSpelling(token) else { return token }
+        try push(parts.tail)
+        return parts.head
+    }
+
+    private func splitInputSpelling(_ token: TeXToken) -> (head: TeXToken, tail: [TeXToken])? {
+        guard engineProfile.usesPDFTeXPrimitives, token.spelling == .utf8Scalar else { return nil }
+        let scalar: Unicode.Scalar
+        let control: Bool
+        switch token.symbol {
+        case .control(let name) where name.unicodeScalars.count == 1:
+            scalar = name.unicodeScalars.first!
+            control = true
+        case .character(let value, _), .active(let value):
+            scalar = value
+            control = false
+        default: return nil
+        }
+        let bytes = scalar.utf8
+        let first = Unicode.Scalar(bytes.first!)
+        var head = token
+        head.symbol = control ? .control(String(first)) : .character(first, 12)
+        head.spelling = .single
+        let tail = bytes.dropFirst().map { TeXToken(symbol: .character(Unicode.Scalar($0), 12), point: token.point) }
+        return (head, tail)
+    }
+
+    func argument(allowParagraph: Bool = true) throws -> [TeXToken] {
+        restrictedScanDepth += 1
+        defer { restrictedScanDepth -= 1 }
+        var first = try nonspace("argument")
+        if let entry = primitiveAlignmentEntry, entry.replaysTerminator,
+           try switchAlignmentTemplate(first, entry: entry, startingArgument: true) {
+            first = try nonspace("argument")
+        }
+        try checkArgumentParagraph(first, allowed: allowParagraph)
+        if first.symbol.category == 1 { return try groupBody(allowParagraph: allowParagraph) }
+        if first.symbol.category == 2 { throw fail("Unexpected end of group while scanning argument") }
+        return [try singleInputToken(first)]
+    }
+    func option() throws -> [TeXToken]? {
+        restrictedScanDepth += 1
+        defer { restrictedScanDepth -= 1 }
+        var t = try raw(stopAtLoaderEnd: true)
+        while t?.symbol.category == 10 { t = try raw(stopAtLoaderEnd: true) }
+        guard let first = t else { return nil }
+        guard first.symbol.literal == "[" else { try push([first]); return nil }
+        var list: [TeXToken] = [], depth = 0
+        while true {
+            let next = try take("optional argument")
+            if depth == 0 && next.symbol.literal == "]" { return list }
+            if next.symbol.category == 1 { depth += 1 }
+            if next.symbol.category == 2 { depth -= 1 }
+            guard depth >= 0 else { throw fail("Unbalanced optional argument") }
+            list.append(next)
+        }
+    }
+
+    func readFile(_ name: String, makeAtLetter: Bool = false) throws {
+        let input: ResolvedInput
+        do {
+            guard let file = try virtualSource(name) else { throw BarenError("Cannot read input: " + name) }
+            input = file
+        }
+        catch let error as BarenError { throw fail(error.description) }
+        let path = input.path
+        guard !frames.contains(where: { $0.reader?.file == path }) else { throw fail("Recursive input: " + path) }
+        guard frames.count < 512 else { throw fail("Input stack limit exceeded") }
+        let byteCount = input.file.byteCount
+        sourceBytes += byteCount
+        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        if seenInputs.insert(path).inserted {
+            inputs.append(path)
+            uniqueSourceBytes += byteCount
+            stepLimit = 2_000_000 + min(6_000_000, max(0, uniqueSourceBytes - 262_144) * 4)
+        }
+        let previous = makeAtLetter ? state.categories["@"] : nil
+        if makeAtLetter { state.categories["@"] = 11 }
+        // Opening an empty real file installs one empty line. An empty
+        // scantokens input reaches everyeof immediately without this line.
+        let source = input.file.forTeX()
+        let reader = TeXReader(file: path, text: source.text.isEmpty ? "\n" : source.text,
+                               octets: source.rawOctets, physicalOctets: !source.rawOctets.isEmpty)
+        frames.append(TeXFrame(reader, restoreAt: previous))
+    }
+
+    func run(_ entry: String) throws -> EngineResult {
+        do { return try runDocument(entry) }
+        catch let error as EngineDiagnostic where error.inputStack.isEmpty {
+            throw fail(error.reason, at: error.point)
+        }
+    }
+
+    private func runDocument(_ entry: String) throws -> EngineResult {
+        try JobDeadline.check()
+        io.entry = try ProjectInputs.relativePath(entry)
+        try installKernelConditionals()
+        try JobDeadline.check()
+        try readFile(entry)
+        while !done, let token = try raw() {
+            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+               try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
+            // These three catcodes cannot expand or denote an assignment.
+            // Frozen relax and prefixed tokens retain their normal semantics.
+            if case let .character(scalar, category) = token.symbol, (10...12).contains(category),
+               !token.frozenRelax, !globalNext, !longNext, !protectedNext, !outerNext {
+                if CorkText.slot(for: scalar) != nil {
+                    throw fail("Private-use input is not a T1 character slot", at: token.point)
+                }
+                if category != 10, token.spelling == .single, scalar.value <= 255,
+                   !(33...126).contains(scalar.value),
+                   try writeCorkSlot(Int(scalar.value), at: token.point) { continue }
+                if scalar == " " && category != 10 {
+                    try writeLiteralSpace(at: token.point)
+                    continue
+                }
+                if scalar.value > 127, try queueUnicodeTextCommand(scalar, category: category, at: token.point) { continue }
+                try writeScalar(scalar, at: token.point)
+                // Regular tokens on one physical line have the same output
+                // provenance. Leave cancellation, step and output limits to
+                // the ordinary path at their exact source position.
+                // A skipped space in vertical mode must not consume the
+                // character which starts a paragraph and triggers everypar.
+                if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
+                    let limit = min(cancellationCheckAt - steps - 1, stepLimit - steps - 1,
+                                    Self.outputLimit - outputBytes)
+                    if let run = frame.appendLiteralRun(to: &pending, after: token.point,
+                                                         categories: state.categories, limit: limit) {
+                        steps += run.count
+                        outputBytes += run.count
+                        point = run.last
+                    }
+                }
+                continue
+            }
+            if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
+            if try executeUnexpandedMacroAppend(token) { continue }
+            if try expandOne(token) { continue }
+            try execute(token)
+        }
+        guard !explicitOutput.hasPending else { throw fail("Unprocessed custom output material at end of document") }
+        guard saved.isEmpty else { throw fail("Unclosed group") }
+        guard conditions.isEmpty else { throw fail("Unclosed conditional") }
+        guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Incomplete assignment prefix") }
+        guard !document else { throw fail("Missing end of document") }
+        guard !preamble else { throw fail("Missing begin of document") }
+        flushText()
+        if state.magnification != 1000 || (fixedMagnification ?? 1000) != 1000 {
+            let shipsMaterial = events.contains { event in
+                switch event {
+                case .text(let text, _): return text.contains { !$0.isWhitespace }
+                case .literalSpace, .encodedText, .ot1Text, .link, .heading, .header, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .configuredDisplayMath, .displayMath, .spacedDisplayMath, .emptyBox,
+                     .chapterHeading, .nonDiscardableSpace, .beginTabular, .beginHorizontalBox: return true
+                default: return false
+                }
+            }
+            if shipsMaterial {
+                _ = try effectiveMagnification()
+                throw fail("Non-default physical page magnification is not supported by the renderer")
+            }
+        }
+        var result = EngineResult(events: events, inputs: inputs, messages: messages)
+        if pageProfileActive || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty {
+            try synchronizeFileIO()
+            guard var builder = pageProbe else { throw fail("Missing pending output page builder") }
+            pageProbe = nil
+            let document = try builder.build(result, fromEvent: pageProbeIndex)
+            result.packedRunningHeads = builder.packedRunningHeads
+            result.packedColumnTopGlues = builder.packedColumnTopGlues
+            result.packedFootnoteSeparators = builder.packedFootnoteSeparators
+            try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
+            if let first = document.pages.first, !firstPageDVIMaterial.isEmpty {
+                try validateFirstPageDVI(width: first.widthSP, height: first.heightSP)
+            }
+            // Writes shipped on the final page append to the diagnostic stream.
+            let warnings = Array(document.messages.dropFirst(result.messages.count))
+            result.messages = messages
+            renderedDocument = PageDocument(version: document.version, units: document.units, producer: document.producer,
+                                            pages: document.pages, inputs: inputs, messages: messages + warnings)
+        }
+        if !didFinishContents { try finishContents() }
+        return result
+    }
+
+    func flushText() {
+        if let p = pendingPoint, !pending.isEmpty { events.append(.text(pending, p)) }
+        pending = ""; pendingPoint = nil
+    }
+    func emit(_ event: EngineEvent) { flushText(); events.append(event) }
+    func write(_ text: String, at p: SourcePoint) throws {
+        if text.contains(where: { !$0.isWhitespace }) { try prepareExplicitOutputText(at: p) }
+        if preamble && measuredGroups.isEmpty && !storesBoxWrites {
+            if text.unicodeScalars.allSatisfy({ $0.properties.isWhitespace }) { return }
+            throw fail("Text before begin of document")
+        }
+        if state.font.isNull {
+            for c in text.unicodeScalars { try nullCharacter(c, at: p, space: c == " ") }
+            return
+        }
+        try prepareOutput(bytes: text.utf8.count, at: p)
+        pending.append(text)
+    }
+    func writeScalar(_ scalar: Unicode.Scalar, at p: SourcePoint) throws {
+        if !scalar.properties.isWhitespace { try prepareExplicitOutputText(at: p) }
+        if preamble && measuredGroups.isEmpty && !storesBoxWrites {
+            if scalar.properties.isWhitespace { return }
+            throw fail("Text before begin of document")
+        }
+        if state.font.isNull { try nullCharacter(scalar, at: p, space: scalar == " "); return }
+        try prepareOutput(bytes: scalar.utf8.count, at: p)
+        pending.unicodeScalars.append(scalar)
+    }
+    // A character token for slot 32 (or a chardef for 32) is a glyph.
+    // Its font width and nonbreakable position survive into the page builder.
+    func writeLiteralSpace(at point: SourcePoint) throws {
+        if preamble && measuredGroups.isEmpty && !storesBoxWrites { throw fail("Text before begin of document") }
+        if state.font.isNull { try nullCharacter(" ", at: point, space: false); return }
+        try prepareOutput(bytes: 1, at: point)
+        emit(.literalSpace(point))
+    }
+
+    func nullCharacter(_ scalar: Unicode.Scalar, at point: SourcePoint, space: Bool) throws {
+        nullFontEvents += 1
+        guard nullFontEvents <= 250_000 else { throw fail("Too much nullfont material", at: point) }
+        if space { emit(.nullSpace(control: false, point)); return }
+        let warning = "Missing character U+" + String(scalar.value, radix: 16, uppercase: true) + " in font nullfont"
+        if state.tracingLostChars >= 3 { throw fail(warning, at: point) }
+        if state.tracingLostChars > 0 && missingFontWarnings <= 1000 {
+            messages.append(missingFontWarnings == 1000 ? "Further nullfont warnings suppressed" : warning)
+            missingFontWarnings += 1
+        }
+        emit(.missingCharacter(scalar, point))
+    }
+
+    func writeEncodedSymbol(_ symbol: EncodedTextSymbol, at point: SourcePoint) throws {
+        guard !state.font.isNull else { throw fail("Encoded symbol font selection from nullfont is unsupported", at: point) }
+        if preamble && measuredGroups.isEmpty && !storesBoxWrites { throw fail("Text before begin of document") }
+        try prepareOutput(bytes: symbol.text.utf8.count, at: point)
+        emit(.encodedText(symbol.encoding, slot: symbol.slot, text: symbol.text, point))
+    }
+
+    func prepareOutput(bytes: Int, at p: SourcePoint) throws {
+        outputBytes += bytes
+        guard outputBytes <= Self.outputLimit else { throw fail("Text output limit exceeded") }
+        if pendingPoint?.file != p.file || pendingPoint?.line != p.line { flushText(); pendingPoint = p }
+    }
+    func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
+                applyingGlobalDefinitions: Bool = true) {
+        let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
+        if tracksColumnShipouts, target == .control("dbltopfraction") || target == .control("dblfloatpagefraction") {
+            markSpanningSettingsChanged(global: global)
+        }
+        if target == .control("@texttop"), case .macro = value { tracksColumnTopGlue = true }
+        if case .macro(let macro) = value, macro.isOuter { hasDefinedOuterMacro = true }
+        state.definitions[target] = value
+        if global { for i in saved.indices { saved[i].definitions[target] = value } }
+        if pageProfileActive && (target == .control("thepage") || target == .control("c@page") || target == .control("the")) {
+            Self.updateDefinedPageFormat(in: &state, changed: target)
+            if global { for i in saved.indices { Self.updateDefinedPageFormat(in: &saved[i], changed: target) } }
+            emit(.pageNumberFormat(state.pageFormat))
+        }
+    }
+    func symbolList(_ value: String, _ p: SourcePoint, rawUTF8: Bool = false) -> [TeXToken] {
+        value.unicodeScalars.map { scalar in
+            let category: Int
+            if engineProfile == .pTeX, scalar.value >= 128, !rawUTF8,
+               PTeXCharacters.internalCode(Int(scalar.value)) >= 0 {
+                // pTeX keeps a Japanese token in the string produced by
+                // meaning/string. jsclasses reads the EUC code back from it.
+                category = state.categories.japaneseCategory(Int(scalar.value))
+            } else { category = scalar == " " ? 10 : 12 }
+            return TeXToken(symbol: .character(scalar, category), point: p,
+                            spelling: rawUTF8 && scalar.value >= 128 ? .utf8Scalar : .single)
+        }
+    }
+    func spelledCharacters(_ value: String, of token: TeXToken, at point: SourcePoint) -> [TeXToken] {
+        var result = symbolList(value, point, rawUTF8: token.spelling != .single)
+        // An escape character is a TeX byte, including a non-ASCII escapechar.
+        if token.symbol.name != nil, (0...255).contains(state.escapeCharacter), !result.isEmpty {
+            result[0].spelling = .single
+        }
+        return result
+    }
+    func expandList(_ tokens: [TeXToken], use: ExpandedListUse = .ordinary) throws -> [TeXToken] {
+        guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
+        expansionDepth += 1
+        let outerPoint = point
+        suspendedInputs.append(frames)
+        let oldDepth = restrictedScanDepth
+        if use != .ordinary { restrictedScanDepth += 1 }
+        defer { restrictedScanDepth = oldDepth }
+        frames = []
+        defer { frames = suspendedInputs.removeLast(); point = outerPoint; expansionDepth -= 1 }
+        try push(tokens)
+        return try expandedListBody(use: use, balanced: false)
+    }
+
+    // In an edef the end of the replacement text is determined as TeX
+    // expands its input. An expansion may supply a brace to a nested scanner.
+    func expandedListBody(use: ExpandedListUse, balanced: Bool) throws -> [TeXToken] {
+        var nesting = balanced ? 1 : 0
+        var result: [TeXToken] = []
+        while var t = try raw() {
+            if t.symbol == .loaderBoundary { throw fail("Incomplete expanded token list at loader boundary") }
+            if !t.protected, primitiveName(t) == "baren@capturefixedtextfont"
+                || (primitiveName(t) == "DeclareFixedFont" && !(engineProfile.isJapanese && pageProfileActive)) {
+                throw fail("Fixed font capture in an expanded token list is unsupported")
+            }
+            if use != .ordinary && !t.protected, let command = primitiveName(t),
+               command == "the" || command == "unexpanded" {
+                if use == .macroReplacement, command == "unexpanded",
+                   try transferUnexpandedMacroBody(to: &result) { continue }
+                let list = try command == "the" ? theTokens(at: t.point) : generalText()
+                for token in list {
+                    // Macro bodies encode a literal parameter character as two
+                    // markers. \\the inserts it verbatim, even before a digit.
+                    if use == .macroReplacement && token.symbol.category == 6 { result.append(token) }
+                    result.append(token)
+                }
+                guard result.count <= 250_000 else { throw fail("Expanded token list is too large") }
+                continue
+            }
+            if use == .caseConversion, let end = caseMathEnd(for: t) {
+                // The text layer leaves math unexpanded and unchanged. A
+                // matching delimiter inside a braced math group is ordinary
+                // content, as in the upstream token-list scanner.
+                result.append(t)
+                var mathDepth = 0
+                while let next = try raw() {
+                    if next.symbol == .loaderBoundary { throw fail("Incomplete case-conversion math at loader boundary") }
+                    result.append(next)
+                    if mathDepth == 0 && sameMeaning(next, end) { break }
+                    if next.symbol.category == 1 { mathDepth += 1 }
+                    if next.symbol.category == 2 { mathDepth -= 1 }
+                    guard result.count <= 250_000 else { throw fail("Expanded token list is too large") }
+                }
+                continue
+            }
+            if use == .caseConversion && excludesCaseArgument(t) {
+                result.append(t)
+                // LaTeX's exclusion list protects the first braced argument.
+                // A star or optional prefix is retained for the casing pass.
+                while true {
+                    let next = try take("braced argument of case-excluded command")
+                    if next.symbol.category == 1 {
+                        result += braceKeyArgument(try groupBody())
+                        break
+                    }
+                    guard next.symbol.category != 2 else { throw fail("Missing braced argument of case-excluded command") }
+                    result.append(next)
+                    guard result.count <= 250_000 else { throw fail("Expanded token list is too large") }
+                }
+                guard result.count <= 250_000 else { throw fail("Expanded token list is too large") }
+                continue
+            }
+            if use == .caseConversion && preservesCaseCommand(t) {
+                // The inner case command determines the mapping inside its own argument.
+            } else if use != .ordinary, case .macro(let macro)? = getMeaning(t), macro.isProtected {
+                // An e-TeX protected control survives an expanded replacement or write.
+            } else if try expandOne(t) { continue }
+            if !t.protected && !isDefined(t.symbol) { throw fail("Undefined control sequence " + t.symbol.notation) }
+            if balanced {
+                if t.symbol.category == 1 { nesting += 1 }
+                if t.symbol.category == 2 {
+                    nesting -= 1
+                    if nesting == 0 { return result }
+                }
+            }
+            t.protected = false
+            result.append(t)
+            guard result.count <= 250_000 else { throw fail("Expanded token list is too large") }
+        }
+        if balanced { throw fail("Unexpected end of input while reading expanded replacement text") }
+        return result
+    }
+    func scanText(_ tokens: [TeXToken], filename: Bool = false, consume: (String, Bool) -> Void) throws {
+        let parsed = try expandList(tokens)
+        for t in parsed {
+            if let x = t.symbol.literal, let cat = t.symbol.category, ([10,11,12].contains(cat) || cat >= 16 || (filename && x == "_" && cat == 8)) { consume(x, false) }
+            else if case .control(let name) = t.symbol, ["%", "#", "$", "_", "&", "{", "}", " "].contains(name) { consume(name, name == " ") }
+            else if t.symbol.category != 1 && t.symbol.category != 2 { throw fail("Expected text, found " + t.symbol.notation) }
+        }
+    }
+    func textValue(_ tokens: [TeXToken]) throws -> String {
+        var result = ""
+        try scanText(tokens) { text, _ in result += text }
+        return result
+    }
+    func runningHeadArgument() throws -> RunningHeadText {
+        var result = RunningHeadText()
+        var separator = 0
+        try scanText(argument()) { character, control in
+            result.text += character
+            if character == " " {
+                if control { result.controlSpaces.insert(separator) }
+                separator += 1
+            }
+        }
+        return result
+    }
+
+    func textArg() throws -> String { try textValue(argument()) }
+
+    /// Package and input filenames accept a literal subscript character. In
+    /// ordinary document text the same token keeps its mathematical meaning.
+    func filenameArgument() throws -> String { try filenameText(argument()) }
+
+    func filenameText(_ tokens: [TeXToken]) throws -> String {
+        var result = ""
+        try scanText(tokens, filename: true) { text, _ in result += text }
+        return result
+    }
+
+    func macroCall(_ m: TeXMacro) throws {
+        restrictedScanDepth += 1
+        defer { restrictedScanDepth -= 1 }
+        if let specification = m.documentArguments {
+            let values = try readDocumentArguments(specification, expandable: !m.isProtected)
+            try push(replacingParameters(in: m.body, arguments: values))
+            return
+        }
+        for t in m.prefix {
+            guard try take("macro prefix").symbol == t.symbol else { throw fail("Macro prefix does not match") }
+        }
+        var args: [[TeXToken]] = []
+        for (i, delim) in m.delimiters.enumerated() {
+            if i == 0, let fallback = m.optionalFirst {
+                let value = try option() ?? fallback
+                if !m.isLong {
+                    for token in value { try checkArgumentParagraph(token, allowed: false) }
+                }
+                args.append(value)
+            } else if delim.isEmpty {
+                args.append(try argument(allowParagraph: m.isLong))
+            } else {
+                args.append(try delimitedArgument(delim, allowParagraph: m.isLong))
+            }
+        }
+        if args.isEmpty, m.delimiters.isEmpty {
+            // An argument-free body with no parameter markers is already the
+            // exact replacement list. Share its immutable Array storage with
+            // the input frame instead of constructing the same list again.
+            // Swift value semantics preserve active frames, let aliases and
+            // group snapshots when a meaning is subsequently redefined.
+            try JobDeadline.check()
+            if !m.body.contains(where: { $0.symbol.category == 6 }) {
+                // No new token array was allocated. The frame and execution
+                // limits remain in force; actual substitutions and literal
+                // parameter decoding still use the charged copy below.
+                try installTokenFrame(m.body, newlyAllocated: 0)
+                return
+            }
+        }
+        try push(replacingParameters(in: m.body, arguments: args))
+    }
+
+    private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
+        // A failed partial match keeps its tokens in the argument. A suffix of
+        // that partial match may already start the next delimiter (e.g. aabab).
+        try spend(delimiter.count)
+        var fallback = [Int](repeating: 0, count: delimiter.count)
+        var matched = 0
+        for i in 1..<delimiter.count {
+            let symbol = delimiter[i].symbol
+            while matched > 0 && delimiter[matched].symbol != symbol { matched = fallback[matched - 1] }
+            if delimiter[matched].symbol == symbol { matched += 1 }
+            fallback[i] = matched
+        }
+        matched = 0
+        var found: [TeXToken] = []
+        var depth = 0
+        var groups = 0
+        while true {
+            let token = try take("delimited macro argument")
+            guard found.count < 250_000 else { throw fail("Runaway delimited macro argument") }
+            found.append(token)
+            if depth == 0 {
+                while matched > 0 && token.symbol != delimiter[matched].symbol { matched = fallback[matched - 1] }
+                if token.symbol == delimiter[matched].symbol {
+                    matched += 1
+                    if matched == delimiter.count {
+                        found.removeLast(matched)
+                        break
+                    }
+                    continue
+                }
+            }
+            // TeX treats a paragraph token already matched against a delimiter
+            // as ordinary argument material if a later token breaks that match.
+            try checkArgumentParagraph(token, allowed: allowParagraph)
+            if token.symbol.category == 1 {
+                if depth == 0 { groups += 1 }
+                depth += 1
+            } else if token.symbol.category == 2 {
+                guard depth > 0 else { throw fail("Runaway delimited macro argument") }
+                depth -= 1
+            }
+        }
+        if groups == 1 && found.first?.symbol.category == 1 && found.last?.symbol.category == 2 {
+            return Array(found.dropFirst().dropLast())
+        }
+        return found
+    }
+
+    func replacingParameters(in body: [TeXToken], arguments args: [[TeXToken]]) throws -> [TeXToken] {
+        var result: [TeXToken] = [], i = 0
+        while i < body.count {
+            let t = body[i]; i += 1
+            if t.symbol.category == 6 {
+                guard i < body.count else { throw fail("Trailing parameter marker") }
+                let key = body[i]; i += 1
+                if key.symbol.category == 6 { result.append(key); continue }
+                guard let s = key.symbol.literal, let n = Int(s), n > 0 && n <= args.count else {
+                    throw fail("Invalid parameter in macro body")
+                }
+                guard result.count + args[n-1].count <= 250_000 else { throw fail("Macro invocation is too large") }
+                result.append(contentsOf: args[n-1])
+            } else { result.append(t) }
+        }
+        return result
+    }
+    func getMeaning(_ t: TeXToken) -> TeXMeaning? {
+        if t.frozenRelax { return .alias(.control("relax")) }
+        if case .character = t.symbol { return nil }
+        return state.definitions[t.symbol]
+    }
+
+    func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil) throws -> Bool {
+        if t.protected || t.frozenRelax { return false }
+        if case .character = t.symbol { return false }
+        guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
+        expansionDepth += 1
+        defer { expansionDepth -= 1 }
+        if let meaning = getMeaning(t) {
+            switch meaning {
+            case .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
+            case .macro(let m):
+                do {
+                    try macroCall(m)
+                } catch let error as InterruptedMacroArgument {
+                    // TeX abandons the incomplete call and rereads its par.
+                    // An inserted recovery line runs before that reread.
+                    try push([error.paragraph])
+                    try recover(error.diagnostic)
+                    return true
+                }
+                if t.symbol == .control("["), !m.body.isEmpty { frames.last?.displayDelimiterSite = t.point }
+                return true
+            case .undefined:
+                try recover(fail("Undefined control sequence " + t.symbol.notation))
+                return true
+            case .alias(let original):
+                return try expandPrimitive(original, at: t.point, deferBranchAt: depth, input: t.symbol)
+            }
+        }
+        if try expandPrimitive(t.symbol, at: t.point, deferBranchAt: depth) { return true }
+        if interaction != nil, t.symbol != .loaderBoundary, !isDefined(t.symbol) {
+            try recover(fail("Undefined control sequence " + t.symbol.notation))
+            return true
+        }
+        return false
+    }
+    func expandPrimitive(_ symbol: TeXSymbol, at p: SourcePoint, deferBranchAt depth: Int?, input: TeXSymbol? = nil) throws -> Bool {
+        guard let name = symbol.name else { return false }
+        // A conditional can be waiting for a number while an inner \number
+        // or \the expands. Leave its delimiter on the input until that
+        // conditional has installed its branch, including through \let aliases.
+        if (conditions.last?.branch == .scanning || depth == conditions.count), ["fi","else","or"].contains(name) {
+            // TeX inserts a frozen relax when a branch delimiter is expanded
+            // before its condition has finished scanning the operands.
+            try push([TeXToken(symbol: .control("relax"), point: p, frozenRelax: true), TeXToken(symbol: input ?? symbol, point: p)])
+            return true
+        }
+        if let type = conditionalCode(name) {
+            try evaluateCondition(name, type: type, depth: depth)
+            return true
+        }
+        switch name {
+        case "DeclareFixedFont" where !(engineProfile.isJapanese && pageProfileActive):
+            try expandFixedTextFontDeclaration()
+            return true
+        case "jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji":
+            guard engineProfile.isJapanese else { return false }
+            try expandJapanese(name, at: p, depth: depth)
+            return true
+        case "fontname":
+            let token = try expandedOperand("current font")
+            if primitiveName(token) == "nullfont" { try push(symbolList("nullfont", p)); return true }
+            if let register = primitiveName(token), ["textfont", "scriptfont", "scriptscriptfont"].contains(register) {
+                var description = "nullfont"
+                if let physical = try selectedMathFamily(register, depth: depth) {
+                    description = physical.name
+                    if physical.size != physical.metrics.designSizeSP { description += " at " + printScaled(physical.size) }
+                }
+                try push(symbolList(description, p))
+                return true
+            }
+            if case .textFont(let font)? = getMeaning(token) {
+                try push(symbolList(try physicalFontDescription(font), p))
+                return true
+            }
+            if engineProfile.isJapanese {
+                if case .japaneseFont(let font)? = getMeaning(token) {
+                    try push(symbolList(japaneseFontDescription(font), p))
+                    return true
+                }
+                let selector = primitiveName(token)
+                if selector == "jfont" || selector == "tfont" {
+                    let font = selector == "jfont" ? state.japaneseHorizontalFont : state.japaneseVerticalFont
+                    try push(symbolList(font.map(japaneseFontDescription) ?? "nullfont", p))
+                    return true
+                }
+            }
+            guard primitiveName(token) == "font" else { throw fail("Fontname requires the selected text font") }
+            try push(symbolList(try selectedFontName(), p))
+            return true
+        case "baren@trimspaces":
+            let tokens = try argument()
+            // The result of tl_trim_spaces:n stays unexpanded in an edef.
+            let trimmed = tokens.drop(while: { $0.symbol == .character(" ", 10) })
+            let last = trimmed.lastIndex(where: { $0.symbol != .character(" ", 10) })
+            let result = last.map { Array(trimmed[...$0]) } ?? []
+            try push([controlToken("unexpanded")] + braceKeyArgument(result))
+            return true
+        case "baren@strcase", "baren@strcasef", "baren@strcasevf":
+            try stringCase(variable: name == "baren@strcasevf", fallback: name != "baren@strcase")
+            return true
+        case "baren@strlowercase", "baren@struppercase", "baren@strcasefold":
+            try expandStringCase(name == "baren@struppercase" ? .upper : name == "baren@strcasefold" ? .fold : .lower, at: p)
+            return true
+        case "baren@textcaseaux":
+            let mode = try spellTokens(expandList(argument()))
+            let options = try argument()
+            guard options.allSatisfy({ $0.symbol.category == 10 }) else {
+                throw fail("Locale options in text case conversion are unsupported")
+            }
+            guard ["upper", "lower", "uppercase", "lowercase"].contains(mode) else {
+                throw fail("Unsupported text case conversion: " + mode)
+            }
+            let tokens = try expandList(argument(), use: .caseConversion)
+            try push(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
+            return true
+        case "tabular", "endtabular":
+            // Classes may prepend or append to these public kernel macros. A
+            // direct call must keep its original source site for table errors.
+            let command = name == "tabular" ? "baren@begintabular" : "baren@endtabular"
+            try push([TeXToken(symbol: .control(command), point: p)])
+            return true
+        case "baren@propitem", "baren@propin":
+            try lookupProperty(chooseBranch: name == "baren@propin")
+            return true
+        case "baren@streq", "baren@streqv":
+            try selectStringBranch(variable: name == "baren@streqv")
+            return true
+        case "baren@boolexpr", "baren@dimcompare":
+            let matches = try name == "baren@boolexpr" ? explBoolean() : explDimensionComparison()
+            try push([controlToken(matches ? "@firstoftwo" : "@secondoftwo")])
+            return true
+        case "expanded":
+            let result = try expandList(generalText(deferBranchAt: depth), use: .expandedText)
+            try push(result)
+            return true
+        case "IfBlankTF":
+            let tokens = try argument()
+            let name = tokens.allSatisfy { $0.symbol.category == 10 } ? "@firstoftwo" : "@secondoftwo"
+            try push([controlToken(name)])
+            return true
+        case "baren@novalue":
+            let missing = try argument().map(\.symbol) == Self.noValueSymbols
+            try push([controlToken(missing ? "@firstoftwo" : "@secondoftwo")])
+            return true
+        case "baren@documentbool":
+            let arg = try argument()
+            guard arg.count == 1 else { throw fail("Expected a document command Boolean") }
+            if sameMeaning(arg[0], controlToken("c_true_bool")) { try push([controlToken("@firstoftwo")]) }
+            else if sameMeaning(arg[0], controlToken("c_false_bool")) { try push([controlToken("@secondoftwo")]) }
+            else { throw fail("Expected a document command Boolean") }
+            return true
+        case "baren@expNV":
+            let callback = try nonspace("expl3 callback")
+            let variable = try nonspace("expl3 variable")
+            let value = try explVariableValue(variable)
+            try push([callback] + braceKeyArgument(value))
+            return true
+        case "baren@expnnv":
+            let callback = try nonspace("expl3 callback")
+            let first = try argument(), second = try argument()
+            let variable = controlToken(try textArg())
+            let value = try explVariableValue(variable)
+            try push([callback] + braceKeyArgument(first) + braceKeyArgument(second) + braceKeyArgument(value))
+            return true
+        case "scantokens":
+            try scanPseudoInput(deferBranchAt: depth); return true
+        case "pdfcreationdate":
+            guard let date = state.pdfCreationTime?.pdfString else {
+                throw fail("PDF creation date is outside the supported calendar range")
+            }
+            if case let .recording(_, dependencies) = project { dependencies.readPDFTime = true }
+            try push(symbolList(date, p))
+            return true
+        case "detokenize":
+            var characters: [TeXToken] = []
+            try spellTokens(generalText(deferBranchAt: depth)) { part, spelling in
+                for c in part.unicodeScalars {
+                    characters.append(TeXToken(symbol: .character(c, c == " " ? 10 : 12), point: p,
+                                               spelling: c.value >= 128 && spelling != .single ? .utf8Scalar : .single))
+                }
+            }
+            try push(characters)
+            return true
+        case "unexpanded":
+            try push(generalText(deferBranchAt: depth)); return true
+        case "ptexrevision" where engineProfile == .pTeX, "uptexrevision" where engineProfile == .pTeX:
+            try push(symbolList(name == "ptexrevision" ? ".1" : ".30", p)); return true
+        case "eTeXrevision":
+            try push(symbolList(".6", p)); return true
+        case "jobname":
+            try push(symbolList(String(io.auxPath.dropLast(4)), p,
+                                rawUTF8: engineProfile.usesPDFTeXPrimitives)); return true
+        case "noexpand":
+            let oldDepth = restrictedScanDepth
+            restrictedScanDepth = 0
+            defer { restrictedScanDepth = oldDepth }
+            var t = try take("noexpand operand")
+            t.protected = true; try push([t]); return true
+        case "expandafter":
+            let first = try take("expandafter first operand"), next = try take("expandafter second operand")
+            guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
+            expansionDepth += 1
+            defer { expansionDepth -= 1 }
+            if try !expandOne(next, deferBranchAt: depth) {
+                if !next.protected, !next.frozenRelax, !isDefined(next.symbol) {
+                    try recover(fail("Undefined control sequence " + next.symbol.notation, at: next.point))
+                } else { try push([next]) }
+            }
+            try push([first]); return true
+        case "meaning":
+            let oldDepth = restrictedScanDepth
+            restrictedScanDepth = 0
+            defer { restrictedScanDepth = oldDepth }
+            let original = try take("meaning operand")
+            try push(symbolList(meaning(of: original), p)); return true
+        case "romannumeral":
+            let roman = try PageNumberFormat.lowerRoman.label(Int64(integer(deferBranchAt: depth)))
+            try push(symbolList(roman, p)); return true
+        case "string":
+            let token = try take("string operand")
+            let spelling: String
+            switch token.symbol {
+            case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
+            case .active(let c), .character(let c, _): spelling = String(c)
+            case .control(let name):
+                let prefix = (0...255).contains(state.escapeCharacter)
+                    ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+                // TeX prints the null control sequence as \csname\endcsname.
+                spelling = name.isEmpty ? prefix + "csname" + prefix + "endcsname" : prefix + name
+            }
+            try push(spelledCharacters(spelling, of: token, at: p)); return true
+        case "csname":
+            let key = try scanControlName(deferBranchAt: depth)
+            if !isDefined(key.symbol) { assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false) }
+            try push([key]); return true
+        case "MakeUppercase", "MakeLowercase":
+            let tokens = try expandList(argument(), use: .caseConversion)
+            try push(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
+        case "unless":
+            let token = try take("conditional after unless")
+            guard let test = primitiveName(token), test != "ifcase", let type = conditionalCode(test) else {
+                throw fail("Expected a conditional other than ifcase after unless")
+            }
+            try evaluateCondition(test, type: -type, depth: depth)
+            return true
+        case "or":
+            guard conditions.last?.branch == .caseBranch else { throw fail("Unexpected or") }
+            try skipBranch(stopAtElse: false); return true
+        case "else":
+            guard let active = conditions.last?.branch, active != .elseBranch else { throw fail("Unexpected else") }
+            try skipBranch(stopAtElse: false); return true
+        case "fi":
+            guard conditions.popLast() != nil else { throw fail("Unexpected fi") }
+            return true
+        case "arabic", "roman", "Roman", "alph", "Alph", "@arabic", "@roman", "@Roman", "@alph", "@Alph":
+            try expandCounterRepresentation(name,at:p,depth:depth); return true
+        case "value":
+            let target = TeXSymbol.control("c@" + (try textArg()))
+            if !isDefined(target) { assign(target,.alias(.control("relax")),global:false, applyingGlobalDefinitions: false) }
+            try push([TeXToken(symbol:target,point:p)]); return true
+        case "baren@unexposedfloatlist":
+            throw fail("Box registers of a pending float list are unsupported: " + (try textArg()))
+        case "topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark",
+             "topmarks", "firstmarks", "botmarks", "splitfirstmarks", "splitbotmarks":
+            try push(readMarkValue(name, deferBranchAt: depth))
+            return true
+        case "number":
+            try push(symbolList(String(try integer(deferBranchAt: depth)),p))
+            return true
+        case "the":
+            try push(theTokens(at: p, deferBranchAt: depth))
+            return true
+        default: return false
+        }
+    }
+    func scanControlName(deferBranchAt depth: Int?) throws -> TeXToken {
+        csNameDepth += 1
+        defer { csNameDepth -= 1 }
+        let origin = point
+        var name = ""
+        var multibyte = false
+        while true {
+            let token = try take("endcsname")
+            if primitiveName(token) == "endcsname" {
+                return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
+            }
+            if try expandOne(token, deferBranchAt: depth) { continue }
+            guard let character = token.symbol.literal else { throw fail("Invalid csname token") }
+            if token.spelling == .utf8Scalar { multibyte = true }
+            name += character
+        }
+    }
+    // Scanning a number, a dimension or a character may open another
+    // conditional before this one has chosen a branch (TeX's save_cond_ptr).
+    func beginCondition(type: Int) throws -> Int {
+        guard conditions.count < 512 else { throw fail("Conditional nesting limit exceeded") }
+        let level = conditions.count
+        conditions.append(ConditionalFrame(type: type))
+        return level
+    }
+
+    func skipBranch(stopAtElse: Bool, branchesToSkip: Int64 = 0, owner: Int? = nil) throws {
+        if let owner {
+            while conditions.count > owner + 1 { try skipBranch(stopAtElse: false) }
+        }
+        restrictedScanDepth += 1
+        defer { restrictedScanDepth -= 1 }
+        let branchOrigin = point
+        var remaining = branchesToSkip
+        var nesting = 0
+        while true {
+            let t = try take("end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line))
+            if let name = primitiveName(t), conditionalCode(name) != nil {
+                nesting += 1
+                continue
+            }
+            switch primitiveName(t) {
+            case "or" where nesting == 0 && remaining > 0:
+                remaining -= 1
+                if remaining == 0 { return }
+            case "fi":
+                if nesting == 0 { conditions.removeLast(); return }
+                nesting -= 1
+            case "else" where nesting == 0 && stopAtElse:
+                conditions[conditions.count-1].branch = .elseBranch; return
+            default: break
+            }
+        }
+    }
+    func isDefined(_ s: TeXSymbol) -> Bool {
+        if let m = state.definitions[s] {
+            if case .undefined = m { return false }
+            return true
+        }
+        // The lightweight implicit section command is supplied by the Baren
+        // document profile. A standard external class defines its own command.
+        if s == .control("section"), pageProfileActive, loader.loaded["baren.cls"] == nil { return false }
+        if let n = s.name { return engineProfile.hasJapanesePrimitive(n) || isBuiltin(n) || Self.glueParameterNames.contains(n) || isIntegerParameter(n) || state.dimensions[n] != nil }
+        return s.literal != nil
+    }
+    func sameMeaning(_ a: TeXToken, _ b: TeXToken) -> Bool {
+        if !isDefined(a.symbol) && !isDefined(b.symbol) { return true }
+        return sameMeaning(getMeaning(a), getMeaning(b), leftSymbol: a.symbol, rightSymbol: b.symbol)
+    }
+
+    // Keep \ifx and checks against a frozen format definition on the same
+    // comparison, including macro flags, parameter delimiters and token kinds.
+    func sameMeaning(_ left: TeXMeaning?, _ right: TeXMeaning?,
+                     leftSymbol: TeXSymbol, rightSymbol: TeXSymbol) -> Bool {
+        if case .textFont(let x)? = left {
+            if case .textFont(let y)? = right { return x == y }; return false
+        }
+        if case .textFont? = right { return false }
+        if case .japaneseFont(let x)? = left {
+            if case .japaneseFont(let y)? = right { return x == y }; return false
+        }
+        if case .japaneseFont? = right { return false }
+        if case .tokenRegister(let x)? = left {
+            if case .tokenRegister(let y)? = right { return x == y }
+            return false
+        }
+        if case .tokenRegister? = right { return false }
+        if case .muSkipRegister(let x)? = left {
+            if case .muSkipRegister(let y)? = right { return x == y }
+            return false
+        }
+        if case .muSkipRegister? = right { return false }
+        if case .skipRegister(let x)? = left {
+            if case .skipRegister(let y)? = right { return x == y }
+            return false
+        }
+        if case .skipRegister? = right { return false }
+        if case .mathCharacterConstant(let x)? = left {
+            if case .mathCharacterConstant(let y)? = right { return x == y }; return false
+        }
+        if case .mathCharacterConstant? = right { return false }
+        if case .japaneseCharacterConstant(let x)? = left {
+            if case .japaneseCharacterConstant(let y)? = right { return x == y }; return false
+        }
+        if case .japaneseCharacterConstant? = right { return false }
+        if case .characterConstant(let x)? = left {
+            if case .characterConstant(let y)? = right { return x == y }; return false
+        }
+        if case .characterConstant? = right { return false }
+        if case .dimensionRegister(let x)? = left {
+            if case .dimensionRegister(let y)? = right { return x == y }; return false
+        }
+        if case .dimensionRegister? = right { return false }
+        if case .countRegister(let x)? = left {
+            if case .countRegister(let y)? = right { return x == y }; return false
+        }
+        if case .countRegister? = right { return false }
+        if case .macro(let x)? = left, case .macro(let y)? = right {
+            func symbols(_ tokens: [TeXToken]) -> [TeXSymbol] {
+                var result: [TeXSymbol] = []
+                for token in tokens {
+                    if let parts = splitInputSpelling(token) {
+                        result.append(parts.head.symbol)
+                        result.append(contentsOf: parts.tail.map(\.symbol))
+                    } else { result.append(token.symbol) }
+                }
+                return result
+            }
+            return x.isLong == y.isLong && x.isOuter == y.isOuter && x.isProtected == y.isProtected && symbols(x.prefix) == symbols(y.prefix) && symbols(macroBodyForMeaning(x.body)) == symbols(macroBodyForMeaning(y.body))
+                && x.parameterMarkers == y.parameterMarkers
+                && x.delimiters.map(symbols) == y.delimiters.map(symbols)
+                && x.optionalFirst.map(symbols) == y.optionalFirst.map(symbols)
+                && x.documentArguments == y.documentArguments
+        }
+        if case .macro(_)? = left { return false }
+        if case .macro(_)? = right { return false }
+        func original(_ m: TeXMeaning?, _ symbol: TeXSymbol) -> TeXSymbol {
+            if case .alias(let original)? = m { return original }; return symbol
+        }
+        return original(left,leftSymbol).formatCharacterMeaning == original(right,rightSymbol).formatCharacterMeaning
+    }
+}

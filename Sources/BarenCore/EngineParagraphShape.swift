@@ -1,0 +1,110 @@
+import BarenParagraph
+
+/// Parameters captured and restored as a group when TeX enters or leaves a scope.
+public struct ParagraphParameters: Sendable, Equatable {
+    var binaryOperatorPenalty: Int64 = 700
+    var relationPenalty: Int64 = 500
+    var horizontalBadness: Int64 = 1000
+    var verticalBadness: Int64 = 1000
+    var lowercaseCodes: [Int: Int] = [:]
+    var language: Int64 = 0
+    var leftHyphenMinimum: Int64 = 2
+    var rightHyphenMinimum: Int64 = 3
+    var uppercaseHyphenation: Int64 = 1
+    var languageID: Int { (1...255).contains(language) ? Int(language) : 0 }
+    var lineSettings = LineBreakSettings()
+    var usesLineSettings = false
+    var paragraphMeasureSP: Int64?
+    var space = TeXGlue()
+    var sentenceSpace = TeXGlue()
+    static let horizontalParameters: Set<String> = [
+        "pretolerance", "tolerance", "hangafter", "looseness", "linepenalty", "adjdemerits", "doublehyphendemerits", "finalhyphendemerits"
+    ]
+
+    static let integers: [String: WritableKeyPath<Self, Int64>] = [
+        "hbadness": \.horizontalBadness, "vbadness": \.verticalBadness,
+        "binoppenalty": \.binaryOperatorPenalty, "relpenalty": \.relationPenalty,
+        "language": \.language, "lefthyphenmin": \.leftHyphenMinimum, "righthyphenmin": \.rightHyphenMinimum,
+        "uchyph": \.uppercaseHyphenation,
+        "pretolerance": \.lineSettings.pretolerance, "tolerance": \.lineSettings.tolerance,
+        "hangafter": \.lineSettings.hangAfter, "looseness": \.lineSettings.looseness, "linepenalty": \.lineSettings.linePenalty, "adjdemerits": \.lineSettings.adjacentDemerits,
+        "doublehyphendemerits": \.lineSettings.doubleHyphenDemerits, "finalhyphendemerits": \.lineSettings.finalHyphenDemerits
+    ]
+}
+
+extension EngineJob {
+    /// Insert the format's everypar tokens after entering horizontal mode and
+    /// before the character or command that triggered the transition.
+    func startEveryPar(before token: TeXToken, hook: [TeXToken]) throws -> Bool {
+        guard (document || !verticalBoxLevels.isEmpty), !inMathMode, !inRestrictedHorizontalBox else { return false }
+        let name = primitiveName(token)
+        let explicit = name == "indent" || name == "noindent" || name == "leavevmode"
+        let category = token.symbol.category
+        let character: Bool
+        switch getMeaning(token) {
+        case .characterConstant?: character = true
+        case .alias(let original)?:
+            character = [3, 11, 12].contains(original.category) || (16...19).contains(original.category ?? -1)
+        default: character = category == 11 || category == 12 || category == 3 || (16...19).contains(category ?? -1)
+        }
+        let companion = fontProfile == .computerModern && name.map { EncodedTextSymbol.named[$0] != nil || EncodedTextSymbol.composites.contains($0) } == true
+        guard explicit || character || companion || ["char", "rule", "vrule", "discretionary", "-", "hskip", "hfil", "hfill", "hss", "hfilneg", " ", "(", "href", "hyperlink"].contains(name) else { return false }
+        if pageProbeIndex == events.count, pageProbe?.currentSpaceFactor != nil { return false }
+        try advanceLayoutProbe()
+        guard pageProbe?.currentSpaceFactor == nil else { return false }
+        // The pinned LaTeX format's hidden everypar program first assigns
+        // its indent box, before the user-visible everypar register. This
+        // adapter omits that box operation; do not postpone a pending token
+        // until an unrelated assignment in the next output routine.
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment at standard paragraph entry is unsupported")
+        }
+        if name == "indent" || name == "noindent" { emit(.indent(name == "indent", token.point)) }
+        else if state.dimensions["parindent"] == 0 {
+            // A zero-width indent box is still present when everypar starts.
+            // An explicit noindent above leaves the list empty for the hook.
+            emit(.indent(true, token.point))
+        } else { emit(.leaveVerticalMode(token.point)) }
+        try push(explicit ? hook : hook + [token])
+        return true
+    }
+
+    func assignParagraphShape(global: Bool) throws {
+        try scanOptionalEquals()
+        let count = try integer()
+        guard count <= 8192 else { throw fail("Paragraph shape exceeds 8192 lines") }
+        var shape: [LineMeasure] = []
+        for _ in 0..<max(0, count) {
+            shape.append(try LineMeasure(indentSP: readDimension(), widthSP: readDimension()))
+        }
+        state.paragraph.lineSettings.shape = shape
+        state.paragraph.usesLineSettings = true
+        if global {
+            for i in saved.indices {
+                saved[i].paragraph.lineSettings.shape = shape
+                saved[i].paragraph.usesLineSettings = true
+            }
+        }
+        emit(.paragraphParameters(state.paragraph))
+    }
+
+    func resetParagraphShape() throws {
+        let settings = state.paragraph.lineSettings
+        guard settings.looseness != 0 || settings.hangAfter != 1 || settings.hangingIndentSP != 0 || !settings.shape.isEmpty else { return }
+        state.paragraph.lineSettings.looseness = 0
+        state.paragraph.lineSettings.hangAfter = 1
+        state.paragraph.lineSettings.hangingIndentSP = 0
+        state.paragraph.lineSettings.shape = []
+        state.dimensions["hangindent"] = 0
+        emit(.paragraphParameters(state.paragraph))
+    }
+
+    func paragraphShapeDimension(_ name: String, deferBranchAt depth: Int? = nil) throws -> Int64 {
+        let raw = try integer(deferBranchAt: depth)
+        let shape = state.paragraph.lineSettings.shape
+        guard raw > 0, !shape.isEmpty else { return 0 }
+        let index = name == "parshapedimen" ? (raw/2 + raw%2) : raw
+        let row = shape[min(index, shape.count)-1]
+        return name == "parshapeindent" || (name == "parshapedimen" && !raw.isMultiple(of: 2)) ? row.indentSP : row.widthSP
+    }
+}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox\newbox\copybox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\hsize=100pt\leftline{Left.}\centerline{Center.}\rightline{Right.}
+\noindent After.\par
+\end{document}

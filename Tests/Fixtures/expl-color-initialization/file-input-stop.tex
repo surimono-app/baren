@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-STOP-MEANING=\meaning\file_input_stop:}
+\edef\baren_stop_saved:{\file_input_stop:}
+\typeout{BAREN-STOP-PROTECTED=\meaning\baren_stop_saved:}
+\input{input-stop-child.tex}
+\typeout{BAREN-RETURNED=first}
+\begingroup
+  \cs_set_protected:Npn\endinput{\errmessage{Public~endinput~was~used}}
+  \input{input-stop-expanded-child.tex}
+  \typeout{BAREN-RETURNED=second}
+\endgroup
+\ExplSyntaxOff
+\begin{document}File input resumes.\end{document}

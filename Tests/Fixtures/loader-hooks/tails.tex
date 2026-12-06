@@ -1,0 +1,5 @@
+\documentclass{hookprobe}\makeatletter
+\AtEndOfPackage{\typeout{BAREN:ignored-top}}
+\usepackage{tails}
+\typeout{BAREN:after=\@currname.\@currext}
+\begin{document}X\end{document}

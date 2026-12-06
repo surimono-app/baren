@@ -1,0 +1,11 @@
+\documentclass[uplatex,twocolumn]{jlreq}
+\makeatletter
+\def\colmark{\if@firstcolumn 1\else 2\fi}
+\def\report#1{\typeout{BAREN-page#1=\thepage}\typeout{BAREN-column#1=\colmark}}
+\makeatother
+\begin{document}
+\report{A}最初\newpage
+\report{B}右段\newpage
+\report{C}次項\clearpage
+\report{D}終端
+\end{document}

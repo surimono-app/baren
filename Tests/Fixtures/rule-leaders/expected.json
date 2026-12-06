@@ -1,0 +1,66 @@
+{
+  "rebox": {
+    "sourceSHA256": "6f94d8683d62fa5ee156d63ff372e49354bb37d7ee15a245c9cce2c99dea2599",
+    "trace": [
+      "BAREN-EDITED:6553600/786432/262144"
+    ]
+  },
+  "tails": {
+    "sourceSHA256": "fcf7374231f0348f25b35d67ef174daaf350df12cc92f3af4f04e3d5637619a8",
+    "trace": [
+      "BAREN-LAST:12.0pt",
+      "BAREN-REMOVED:955736/447828/0"
+    ]
+  },
+  "boxes": {
+    "sourceSHA256": "9e5592e0827160d7f9dd3f57b866f99d26b90eb2df13ddb936041e6d8815e882",
+    "trace": [
+      "BAREN-DEFAULT:6553600/447828/0",
+      "BAREN-EXPLICIT:6553600/447828/65536"
+    ]
+  },
+  "unbox": {
+    "sourceSHA256": "dae878f03940755741d5caddad24d8b7aef2b3a482a364a9c4156c4eb7d95588",
+    "trace": [
+      "BAREN-TILE-REMOVED:955736/447828/0"
+    ]
+  },
+  "colored-table": {
+    "sourceSHA256": "1dbcc53b201401f53a8c9f5566a50bdf82b3a65ea9091bbe01432468d2897324",
+    "trace": []
+  },
+  "alignment-extents": {
+    "sourceSHA256": "9d6a66f40f8dfdb4eeeb5845a3f6ad1d29557ccb93cc91121bda43cb80bd5a05",
+    "trace": []
+  },
+  "lastbox": {
+    "sourceSHA256": "a71bee71ff6fdbfcf34c4e819d8cbdbd95ea176baadc102112b020a778218f5b",
+    "trace": [
+      "BAREN-LASTBOX:6553600/1310720/327680"
+    ]
+  },
+  "lastbox-nested": {
+    "sourceSHA256": "99a50c5ea9ff3c99480645b40f0a3b5357b9062c2aec87033e135c5427069869",
+    "trace": [
+      "BAREN-TILE-LASTBOX:6553600/1310720/327680",
+      "BAREN-COPY-LASTBOX:6553600/983040/131072",
+      "BAREN-NESTED-LASTBOX:6553600/1310720/327680",
+      "BAREN-RAISED-LASTBOX:6553600/786432/262144"
+    ]
+  },
+  "table-tail": {
+    "sourceSHA256": "e8f13f6a7111d26d61aa57785ae0440afdce7478be3314caf8427bfd9ad3abb1",
+    "trace": [
+      "BAREN-TABLEBASE:950272/622592",
+      "BAREN-TABLETAIL:950272/622592"
+    ]
+  },
+  "extent-prefix": {
+    "sourceSHA256": "9d831d34d25a76aa765d938796cb4def4589cf4f06946b0de45db691a6d0c40a",
+    "trace": [
+      "BAREN-LEADER-RAW:491521/3276800/262144",
+      "BAREN-LEADER-TILE:491521/447828/0",
+      "BAREN-LEADER-DIRECT:491521/447828/0"
+    ]
+  }
+}

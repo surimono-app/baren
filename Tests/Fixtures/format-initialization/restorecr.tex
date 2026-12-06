@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\def\expectedRestore{\catcode`\^^M5 }
+\ifx\restorecr\expectedRestore\typeout{BAREN-RESTORECR-BODY=original}\else\typeout{BAREN-RESTORECR-BODY=different}\fi
+\let\savedRestore\restorecr
+\def\afterRestore{\typeout{BAREN-RESTORECR-AFTER-ASSIGNMENT=\the\catcode13}}
+\begingroup\catcode13=12 \typeout{BAREN-RESTORECR-BEFORE=\the\catcode13}\begingroup\afterassignment\afterRestore\savedRestore\typeout{BAREN-RESTORECR-INNER=\the\catcode13}\endgroup\typeout{BAREN-RESTORECR-OUTER=\the\catcode13}\restorecr\endgroup
+\begingroup\def\restorecr{\typeout{BAREN-RESTORECR-REPLACED=yes}}\catcode13=13 \savedRestore\typeout{BAREN-RESTORECR-ALIAS=\the\catcode13}\restorecr\endgroup
+\typeout{BAREN-RESTORECR-RESTORED=\the\catcode13}
+\makeatother
+\begin{document}\noindent Restored endline category.\end{document}

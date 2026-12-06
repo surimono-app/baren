@@ -1,0 +1,25 @@
+\def\source{A}
+\def\lazy{\source}
+\edef\frozen{\source}
+{\def\source{B}
+ \gdef\globallazy{\source}
+ \xdef\globalfrozen{\source}
+ \edef\localfrozen{\source}
+ \typeout{BAREN:within=\lazy/\frozen/\globallazy/\globalfrozen/\localfrozen}}
+\typeout{BAREN:outside=\lazy/\frozen/\globallazy/\globalfrozen}
+\def\source{C}\typeout{BAREN:redefined=\lazy/\frozen/\globallazy/\globalfrozen}
+\def\mk#1{\edef\result##1{##1:#1:\source}}
+\mk{X}\def\source{D}\typeout{BAREN:nested=\result{Y}}
+\protected\def\prot{P}
+\edef\held{\prot/\noexpand\source/\unexpanded{\source}/\source}
+\def\source{E}\def\prot{Q}\typeout{BAREN:hold=\held}
+\count0=12 \toks0={\source}
+{\count0=34 \xdef\vals{\the\count0/\the\toks0}}
+\def\source{F}\typeout{BAREN:the=\vals/\the\count0}
+\begingroup\def\source{G}\global\edef\globaledef{\source}\endgroup
+\typeout{BAREN:prefix=\globaledef}
+\def\nest#1{\def\once##1{#1##1}}
+\nest{Hi}\typeout{BAREN:double=\once!}
+\long\def\id#1{#1}
+\edef\withpar{\noexpand\id{a\noexpand\par b}}
+\typeout{BAREN:par=\meaning\withpar}

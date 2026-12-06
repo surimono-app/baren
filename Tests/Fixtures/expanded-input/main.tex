@@ -1,0 +1,17 @@
+\de^^66\word{OK}
+^^5cimmediate\write16{BAREN-ESCAPE=\wo^^72d}
+\immediate\write16{BAREN-HEX=^^41^^42^^63^^!}
+\immediate\write16{BAREN-CHAIN=^^5e^41}
+^^25\unknown
+\immediate\write16{BAREN-EOL=last}^^0d\unknown
+\catcode`\!=7
+\immediate\write16{BAREN-ALT=!!61}
+{\catcode`\^=12 \immediate\write16{BAREN-LITERAL=^^61}}
+\immediate\write16{BAREN-RESTORED=^^61}
+\immediate\write16{BAREN-CR=\the\catcode13}
+\immediate\write16{BAREN-LF=\the\catcode10}
+{\catcode13=9 %
+\immediate\write16{BAREN-NEWLINE=a
+  b}}
+\def^^5c^^0d{EOL}
+\immediate\write16{BAREN-CTRL=\ifx^^5c^^0d\ equal\else distinct\fi}

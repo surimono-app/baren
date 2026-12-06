@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{headings}\newcount\headhits
+\protected\def\ticking{{\globaldefs=1\advance\headhits1 H}}
+\begin{document}\markright{\ticking}\noindent A.\newpage
+\typeout{BAREN-HITS=\the\headhits}
+B.\end{document}

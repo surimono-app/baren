@@ -1,0 +1,2 @@
+\ProvidesPackage{probe}[2024/11/01 option dispatcher probe]
+{\DeclareOption{unused}{}\ifx\@fileswith@pti@ns\@@fileswith@pti@ns\typeout{DISPATCH:NORMAL}\else\ifx\@fileswith@pti@ns\@badrequireerror\typeout{DISPATCH:BLOCKED}\else\typeout{DISPATCH:OTHER}\fi\fi}\ifx\@fileswith@pti@ns\@@fileswith@pti@ns\typeout{DISPATCH:NORMAL}\else\ifx\@fileswith@pti@ns\@badrequireerror\typeout{DISPATCH:BLOCKED}\else\typeout{DISPATCH:OTHER}\fi\fi\RequirePackage{dep}\ProcessOptions

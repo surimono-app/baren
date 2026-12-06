@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox\newbox\copybox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\hsize=120pt
+\setbox\samplebox=\vbox{\hsize=100pt\centerline{Wide.}{\hsize=45pt\rightline{Narrow.}}\leftline{Wide.}}
+\report{LOCAL}\noindent\copy\samplebox\par
+\setbox\samplebox=\vbox{\hsize=80pt\centerline{\hsize=20pt Body.}\centerline{Next.}}
+\report{BODY}\noindent\copy\samplebox\par
+\typeout{BAREN-OUTSIDE-WIDTH=\number\hsize}
+\end{document}

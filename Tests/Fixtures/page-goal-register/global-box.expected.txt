@@ -1,0 +1,2 @@
+GOAL:A=20.0pt
+GOAL:B=550.0pt/550.0pt

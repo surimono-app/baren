@@ -1,0 +1,11 @@
+\documentclass{article}
+\newenvironment{named}[2][Left]{\begingroup\def\saved{#2}\textbf{#1} }{\saved\endgroup}
+\begin{document}
+\section[Short]{Alpha}\label{intro}First paragraph.
+\subsection{Beta}Second.
+\section*{Loose}Third.
+\paragraph{Inline}Rest.
+\newpage
+\section{Gamma}See \ref{intro}.
+\begin{named}[Word]{End}Inside \end{named}.
+\end{document}

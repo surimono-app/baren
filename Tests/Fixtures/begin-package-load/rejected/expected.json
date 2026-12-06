@@ -1,0 +1,22 @@
+{
+  "body": {
+    "sourceSHA256": "bd77a146965455900835a44a0857cda42a7c18b56fb86b98b70f17140345d05c",
+    "referenceDiagnostic": "! LaTeX Error: Can be used only in preamble.",
+    "nativeDiagnostic": "Class and package loading requires the top-level preamble"
+  },
+  "end-hook": {
+    "sourceSHA256": "346a56345d52a55664b13ce2783ef326607f1a7a2058c1ff58a2407268fb0490",
+    "referenceDiagnostic": "! LaTeX Error: Can be used only in preamble.",
+    "nativeDiagnostic": "Class and package loading requires the top-level preamble"
+  },
+  "group": {
+    "sourceSHA256": "72a098be3a74eb7298ccd225a831414f83011dc57aaa6a0da65f6ed3a7b4ec18",
+    "referenceDiagnostic": "! LaTeX Error: Loading a class or package in a group.",
+    "nativeDiagnostic": "Class and package loading requires the top-level preamble"
+  },
+  "second-class": {
+    "sourceSHA256": "eb56d030c94a7eb9236b7d0e7aebf13f3a4608b672d4d1216f5983ec51716f20",
+    "referenceDiagnostic": "! LaTeX Error: Two \\documentclass or \\documentstyle commands.",
+    "nativeDiagnostic": "Duplicate documentclass"
+  }
+}

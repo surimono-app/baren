@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+\IfFileExists{exists.cfg}{\def\cb##1{found:##1}}{\errmessage{unexpected absent}}\typeout{BAREN-FILE:\cb{A}}
+\begin{document}X\end{document}

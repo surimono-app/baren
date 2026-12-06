@@ -1,0 +1,10 @@
+\documentclass{article}\makeatletter
+\newcount\groupkind\newcount\prevlines\newdimen\prev
+\def\afterhook{\global\groupkind=\currentgrouptype\relax
+\global\prevlines=\prevgraf\relax\global\prev=\prevdepth\relax
+\ifinner\def\innerflag{inner}\else\def\innerflag{outer}\fi
+\ifhmode\def\modeflag{horizontal}\else\def\modeflag{vertical}\fi
+\typeout{BAREN-ENTRY=\the\groupkind/\the\prevlines/\the\prev/\innerflag/\modeflag}}
+\begin{document}
+Alpha\afterassignment\afterhook\newpage
+Bravo\end{document}

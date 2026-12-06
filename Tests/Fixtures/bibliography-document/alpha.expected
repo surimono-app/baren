@@ -1,0 +1,13 @@
+\begin{thebibliography}{Lam94}
+
+\bibitem[Knu84]{knuth}
+Donald Knuth.
+\newblock {\em The TeXbook}.
+\newblock Addison-Wesley, 1984.
+
+\bibitem[Lam94]{lamport}
+Leslie Lamport.
+\newblock {\em A Document Preparation System}.
+\newblock Addison-Wesley, 1994.
+
+\end{thebibliography}

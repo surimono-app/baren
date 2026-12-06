@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\DeclareFixedFont\oldfont{OT1}{cmr}{m}{n}{10}
+\AddToHook{selectfont}[fixed-test]{\typeout{BAREN-SELECT:\fontname\font;\f@size;\the\baselineskip;\ifmath@fonts true\else false\fi}}
+\DeclareFixedFont\newfont{OT1}{cmr}{m}{it}{12}
+\RemoveFromHook{selectfont}[fixed-test]
+\typeout{BAREN-RESULT:\meaning\newfont}
+\begin{document}\noindent{\newfont AV}\par\end{document}

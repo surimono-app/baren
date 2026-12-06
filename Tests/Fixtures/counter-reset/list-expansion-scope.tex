@@ -1,0 +1,29 @@
+\documentclass{article}
+\makeatletter
+\newcounter{parent}\newcounter{child}
+\def\cl@parent{\csname resetSide\endcsname\@elt{child}}
+\def\@elt#1{saved-#1}
+\def\theHchild{before}
+\edef\resetOuterLevel{\number\currentgrouplevel}
+\edef\resetOuterType{\number\currentgrouptype}
+\def\afterResetLet{%
+  \typeout{BAREN-LET-GROUP=\number\numexpr\currentgrouplevel-\resetOuterLevel\relax/\number\currentgrouptype}%
+  \def\resetLocal{local}%
+  \aftergroup\afterResetCloseA
+  \afterassignment\afterResetXdef}
+\def\afterResetXdef{%
+  \typeout{BAREN-XDEF-GROUP=\number\numexpr\currentgrouplevel-\resetOuterLevel\relax/\number\currentgrouptype}%
+  \aftergroup\afterResetCloseB}
+\def\afterResetCloseA{%
+  \typeout{BAREN-CLOSE-A=\number\numexpr\currentgrouplevel-\resetOuterLevel\relax}%
+  \ifnum\currentgrouptype=\resetOuterType\typeout{BAREN-CLOSE-TYPE=restored}\fi
+  \typeout{BAREN-ANCHOR-BEFORE=\theHchild}}
+\def\afterResetCloseB{\typeout{BAREN-CLOSE-B=done}}
+\afterassignment\afterResetLet
+\@addtoreset{child}{parent}
+\ifdefined\resetSide\typeout{BAREN-SIDE=leaked}\else\typeout{BAREN-SIDE=local}\fi
+\ifdefined\resetLocal\typeout{BAREN-CALLBACK=leaked}\else\typeout{BAREN-CALLBACK=local}\fi
+\typeout{BAREN-LIST=\meaning\cl@parent}
+\typeout{BAREN-ELT=\@elt{ok}}
+\typeout{BAREN-ANCHOR-AFTER=\theHchild}
+\begin{document}\noindent Scoped reset.\end{document}

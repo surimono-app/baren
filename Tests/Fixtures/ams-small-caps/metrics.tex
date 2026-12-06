@@ -1,0 +1,16 @@
+\documentclass[10pt,nomath,noamsfonts]{amsart}
+\makeatletter
+\newcommand\metrics[2]{%
+  \setbox0=\hbox{#1\xdef\selectedfont{\fontname\font}#2}%
+  \typeout{BAREN-CAPS <\selectedfont> [#2] \number\wd0/\number\ht0/\number\dp0}}
+\makeatother
+\begin{document}
+\metrics{\normalfont}{Mixed Case}
+\metrics{\normalfont\scshape}{Mixed Case}
+\metrics{\normalfont\scshape}{MIXED CASE}
+\metrics{\normalfont\scshape}{mixed case}
+\metrics{\normalfont\small\scshape}{Mixed Case}
+\metrics{\normalfont\large\scshape}{Mixed Case}
+\section{Mixed Case}
+An ordinary paragraph follows the section heading.
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\def\entries{}
+\def\register#1{\edef\entries{\unexpanded\expandafter{\entries}\noexpand\do{#1}}}
+\def\value{A}\register{\value}\def\value{B}\register{\value}
+\typeout{BAREN-REGISTRY|\meaning\entries}
+\def\do#1{\typeout{BAREN-VALUE|#1}}\entries
+\begin{document}X\end{document}

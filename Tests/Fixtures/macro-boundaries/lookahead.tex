@@ -1,0 +1,21 @@
+\def\origin{A}\let\snapshot=\origin\def\origin{B}
+\typeout{BAREN:snapshot=\snapshot/\origin}
+\let\absent\undefinedsource\def\undefinedsource{now}
+\typeout{BAREN:undefined=\ifdefined\absent BAD\else yes\fi}
+\let\countalias\count \countalias0=27 \typeout{BAREN:register=\the\count0}
+\def\nextprobe#1{\typeout{BAREN:peek=\meaning\peek/\string#1}}
+\futurelet\peek\nextprobe Z
+\def\origin{before}\def\redefine{\def\origin{after}\typeout{BAREN:held=\peek/\origin}\consume}
+\def\consume#1{\typeout{BAREN:live=#1}}
+\futurelet\peek\redefine\origin
+{\global\futurelet\witness\nextprobe Q}
+\typeout{BAREN:global=\meaning\witness}
+{\catcode61 11 \let\letterEq =\relax
+ \typeout{BAREN:letter-equals=\meaning\letterEq}}
+{\catcode61 13 \def={active}\let\activeEq =\relax
+ \typeout{BAREN:active[\activeEq]}}
+\def\bind#1#2{\let\captured=#1#2}
+\bind{ }{ }
+\typeout{BAREN:space=[\meaning\captured]}
+\def\record{\typeout{BAREN:after=\meaning\peek}}
+\afterassignment\record\futurelet\peek\nextprobe T

@@ -1,0 +1,8 @@
+\documentclass[journal]{IEEEtran}
+\pagestyle{empty}
+\begin{document}
+\def\trace#1{\edef\savedlines{\number\prevgraf}\typeout{G:#1=\savedlines}}
+\trace{EMPTY}\noindent First.\trace{ACTIVE}\par\trace{LINE}
+\setbox0=\vbox{\hsize=30pt\noindent Two text lines here.\par\trace{INNER}}\trace{OUTER}
+\noindent Last.\trace{NEW}\par\trace{END}\typeout{G:WRITE=\number\prevgraf}
+\end{document}

@@ -1,0 +1,9 @@
+\makeatletter
+\selectfont
+\fontencoding{T1}\enc@update\fontencoding{OT1}
+\AddToHook{selectfont}{\typeout{BAREN:hook=\cf@encoding}}
+\AddToHookNext{selectfont}{\typeout{BAREN:next=\cf@encoding}}
+\def\size@update{\typeout{BAREN:size=\cf@encoding}\let\size@update\relax}
+\selectfont
+\typeout{BAREN:after=\cf@encoding}
+\selectfont

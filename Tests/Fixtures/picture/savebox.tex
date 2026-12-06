@@ -1,0 +1,6 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\newsavebox{\shape}\savebox{\shape}(45,22)[tr]{A}
+\newsavebox{\textshape}\savebox{\textshape}[30pt][l]{B}
+\begin{document}C\usebox{\shape}D\usebox{\textshape}E\usebox{\shape}F\end{document}

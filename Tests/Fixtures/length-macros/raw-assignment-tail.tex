@@ -1,0 +1,7 @@
+\documentclass{article}
+\newlength\probeLength
+\def\afterValue{\typeout{BAREN-LENGTH:tail=\the\probeLength}}
+\setlength{\probeLength}{8pt\afterValue}
+\addtolength{\probeLength}{2pt\afterValue}
+\typeout{BAREN-LENGTH:final=\the\probeLength}
+\begin{document}L\end{document}

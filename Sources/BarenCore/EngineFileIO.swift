@@ -1,0 +1,288 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// Files created by TeX belong to one compilation. The CLI publishes their
+/// final contents in its own output generation, never in the source directory.
+final class TeXFileState {
+    struct Reader {
+        let path: String
+        let lines: [Substring]
+        let lineOctets: [Int: Set<Int>]
+        var index = 0
+    }
+    enum Operation {
+        case open(Int, String)
+        case close(Int)
+        case write(Int, [TeXToken])
+        case label(Int, String, ReferenceState.PendingLabel)
+        case contents(ContentsRecord)
+    }
+    struct Deferred {
+        let operation: Operation
+        let point: SourcePoint
+    }
+    var entry = ""
+    var captureInputs = false
+    var onEvent: (@Sendable (CompilationEvent) -> Void)?
+    var captured: [String: TeXInputFile] = [:]
+    var origins: [String: String] = [:]
+    var distributionFiles: Set<String> = []
+    var readers: [Int: Reader] = [:]
+    var writers: [Int: String] = [:]
+    var files: [String: String] = [:]
+    var inherited: [String: String] = [:]
+    var byteCount = 0
+    var logOnly: [String] = []
+    var transcriptBytes = 0
+    var storedWrites: [Int: Deferred] = [:]
+    var nextID = 0
+    var pending: [Int: Deferred] = [:]
+    var shippingPage: Int64?
+    var auxPath: String {
+        let name = entry.split(separator: "/").last.map(String.init) ?? "texput"
+        let stem = name.lastIndex(of: ".").map { String(name[..<$0]) } ?? name
+        return stem + ".aux"
+    }
+}
+
+extension EngineJob {
+    func virtualSource(_ name: String) throws -> ResolvedInput? {
+        let path = try ProjectInputs.relativePath(name)
+        if let text = io.files[path] ?? io.inherited[path] { return ResolvedInput(path: path, file: .text(text), origin: path) }
+        let input = try project.readIfPresent(name)
+        if io.captureInputs, let input {
+            io.captured[path] = input.file
+            io.origins[path] = input.origin
+            if input.isDistribution { io.distributionFiles.insert(path) }
+            else { io.distributionFiles.remove(path) }
+        }
+        guard let input else { return nil }
+        if engineProfile == .pTeX {
+            let decoded = try PTeXSourceEncoding.decode(input.file, path: input.path)
+            return ResolvedInput(path: input.path, file: decoded, origin: input.origin, isDistribution: input.isDistribution)
+        }
+        return input
+    }
+
+    func virtualInput(_ name: String) throws -> (path: String, text: String)? {
+        guard let input = try virtualSource(name) else { return nil }
+        return (input.path, try input.text)
+    }
+
+    func synchronizeFileIO() throws {
+        if io.shippingPage == nil { try advanceLayoutProbe() }
+    }
+
+    func applyShippedIO(_ nodes: [(id: Int, page: Int64, marks: TeXMarkSnapshot)]) throws {
+        guard !nodes.isEmpty else { return }
+        let oldPoint = point
+        let oldMarks = activeOutputMarks
+        defer { io.shippingPage = nil; point = oldPoint; activeOutputMarks = oldMarks }
+        for node in nodes {
+            guard let saved = io.pending.removeValue(forKey: node.id) else { throw fail("Unknown deferred stream operation") }
+            point = saved.point
+            io.shippingPage = node.page
+            activeOutputMarks = node.marks
+            try performFileOperation(saved.operation)
+        }
+    }
+
+    func fileOperation(_ operation: TeXFileState.Operation, immediate: Bool, at source: SourcePoint) throws {
+        try checkRunningHeadIO(at: source)
+        if immediate { try performFileOperation(operation); return }
+        let id = try queueOperation(.init(operation: operation, point: source), stored: storesBoxWrites)
+        emit(.deferredIO(id))
+    }
+
+    func queueOperation(_ operation: TeXFileState.Deferred, stored: Bool) throws -> Int {
+        guard io.nextID < 65_536 else { throw fail("Deferred stream operation limit exceeded") }
+        let id = io.nextID
+        io.nextID += 1
+        if stored { io.storedWrites[id] = operation }
+        else { io.pending[id] = operation }
+        return id
+    }
+
+    func appendOutput(_ text: String, to name: String) throws {
+        let count = text.utf8.count
+        guard io.files[name] != nil || io.files.count < 256 else { throw fail("Virtual output file count exceeds 256") }
+        guard (io.files[name]?.utf8.count ?? 0) + count <= ProjectInputs.fileLimit,
+              io.byteCount + count <= ProjectInputs.jobLimit else { throw fail("Virtual output limit exceeded: " + name) }
+        io.files[name, default: ""].append(text)
+        io.byteCount += count
+        if let notify = io.onEvent { notify(.wroteVirtualFile(name)); try JobDeadline.check() }
+    }
+
+    func transcriptLine(_ text: String) -> String {
+        var lines = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if Int(scalar.value) == state.newLineCharacter && scalar.value < 256 {
+                lines.append("\n")
+            } else if scalar.value < 32 || scalar.value == 127 {
+                // TeX prints nonprinting ASCII using its double-caret spelling.
+                lines.append("^")
+                lines.append("^")
+                lines.append(Unicode.Scalar(scalar.value ^ 64)!)
+            } else {
+                lines.append(scalar)
+            }
+        }
+        return String(lines)
+    }
+
+    func recordTranscript(_ value: String, logOnly: Bool = false) throws {
+        let bytes = value.utf8.count + 1
+        guard bytes <= ProjectInputs.jobLimit - io.transcriptBytes else { throw fail("Stream transcript limit exceeded") }
+        io.transcriptBytes += bytes
+        if logOnly { io.logOnly.append(value) } else { messages.append(value) }
+    }
+
+    func performFileOperation(_ operation: TeXFileState.Operation) throws {
+        let previousWriteMode = inWriteExpansion
+        inWriteExpansion = true
+        defer { inWriteExpansion = previousWriteMode }
+        switch operation {
+        case let .open(number, path):
+            guard !io.writers.contains(where: { $0.key != number && $0.value == path }) else {
+                throw fail("Two output streams cannot hold the same virtual file: " + path)
+            }
+            guard io.files[path] != nil || io.files.count < 256 else { throw fail("Virtual output file count exceeds 256") }
+            if let ext = path.split(separator: ".").last.map(String.init),
+               path == listFilename(ext), ext != "aux",
+               case .characterConstant(let stream)? = state.definitions[.control("tf@" + ext)], stream == number {
+                refs.initialLists[path] = try virtualInput(path)?.text ?? ""
+            }
+            io.byteCount -= io.files[path]?.utf8.count ?? 0
+            io.files[path] = ""
+            io.writers[number] = path
+        case let .close(number):
+            io.writers.removeValue(forKey: number)
+        case let .write(number, tokens):
+            let protect = TeXSymbol.control("protect")
+            let old = state.definitions[protect]
+            if io.shippingPage != nil && pageProfileActive { state.definitions[protect] = .alias(.control("noexpand")) }
+            defer { state.definitions[protect] = old }
+            let text = try diagnosticText(tokens: tokens, typeout: false)
+            let value = transcriptLine(text)
+            if let path = io.writers[number] { try appendOutput(value + "\n", to: path) }
+            else { try recordTranscript(value, logOnly: number < 0) }
+        case let .contents(record): try writeContents(record)
+        case let .label(stream, key, record):
+            let protect = TeXSymbol.control("protect")
+            let oldProtect = state.definitions[protect]
+            defer { state.definitions[protect] = oldProtect }
+            state.definitions[protect] = .alias(.control("noexpand"))
+            let label = try diagnosticText(tokens: record.value, typeout: false)
+            let page = try diagnosticText(tokens: [controlToken("thepage")], typeout: false)
+            let rest = try [record.title, record.target, record.extra].map { try diagnosticText(tokens: $0, typeout: false) }
+            let fields = ([label, page] + rest).map { "{" + $0 + "}" }.joined()
+            try writeAuxRecord("\\newlabel{" + key + "}{" + fields + "}", to: stream)
+        }
+    }
+
+    func streamNumber() throws -> Int {
+        let n = try integer()
+        guard (0...15).contains(n) else { throw fail("File stream number outside 0...15") }
+        return n
+    }
+
+    func streamPath(defaultExtension ext: String, preserveCurrentDirectory: Bool = false) throws -> String {
+        try scanOptionalEquals()
+        let path = try fileArgument()
+        guard !path.isEmpty else { throw fail("Empty stream filename") }
+        let last = path.split(separator: "/").last ?? ""
+        let full = !ext.isEmpty && !last.contains(".") ? path + "." + ext : path
+        do {
+            let relative = try ProjectInputs.relativePath(full)
+            return preserveCurrentDirectory && full.hasPrefix("./") ? "./" + relative : relative
+        }
+        catch let error as BarenError { throw fail(error.description) }
+    }
+
+    func outputCommand(_ name: String, immediate: Bool, at source: SourcePoint) throws {
+        try checkRunningHeadIO(at: source)
+        let operation: TeXFileState.Operation
+        switch name {
+        case "openout":
+            operation = try .open(streamNumber(), streamPath(defaultExtension: "tex"))
+        case "closeout":
+            operation = try .close(streamNumber())
+        case "write":
+            let number = try integer()
+            guard number != 18 else { throw fail("Shell write stream is unavailable") }
+            let opening = try expandedOperand("opening brace of write")
+            try expect(opening, 1, "opening brace of write")
+            operation = try .write(number, groupBody())
+        default: throw fail("Expected openout, write or closeout")
+        }
+        try fileOperation(operation, immediate: immediate, at: source)
+    }
+
+    func openInputStream() throws {
+        let number = try streamNumber()
+        let path = try streamPath(defaultExtension: "tex", preserveCurrentDirectory: true)
+        guard let input = try virtualSource(path) else { io.readers.removeValue(forKey: number); return }
+        sourceBytes += input.file.byteCount
+        guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
+        if seenInputs.insert(input.path).inserted { inputs.append(input.path) }
+        func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }
+        let source = input.file.forTeX()
+        var lines = source.text.split(omittingEmptySubsequences: false, whereSeparator: endOfLine)
+        if source.text.isEmpty { lines = [] }
+        else if let last = source.text.last, endOfLine(last) { lines.removeLast() }
+        var lineOctets: [Int: Set<Int>] = [:]
+        if !source.rawOctets.isEmpty {
+            var line = 0, column = 0, afterCR = false
+            for (offset, scalar) in source.text.unicodeScalars.enumerated() {
+                if source.rawOctets.contains(offset) { lineOctets[line, default: []].insert(column) }
+                if scalar == "\r" || scalar == "\n" {
+                    if scalar == "\r" || !afterCR { line += 1 }
+                    column = 0
+                } else { column += 1 }
+                afterCR = scalar == "\r"
+            }
+        }
+        io.readers[number] = .init(path: input.path, lines: lines, lineOctets: lineOctets)
+    }
+
+    func readStream(lineMode: Bool, global: Bool) throws {
+        let number = try integer()
+        guard try glueKeyword("to") else { throw fail("Expected to after input stream number") }
+        let target = try definitionTarget(nonspace("read target"))
+        guard var reader = io.readers[number] else { throw fail("Interactive terminal input is unavailable for closed stream") }
+        var body: [TeXToken] = [], depth = 0
+        repeat {
+            let eof = reader.index >= reader.lines.count
+            var raw = eof ? Substring() : reader.lines[reader.index]
+            let line = reader.index + 1
+            let octets = reader.lineOctets[reader.index] ?? []
+            while raw.last == " " { raw = raw.dropLast() }
+            if eof { io.readers.removeValue(forKey: number) }
+            else { reader.index += 1; io.readers[number] = reader }
+            let position = SourcePoint(file: reader.path, line: line, column: 1)
+            if lineMode {
+                body = symbolList(String(raw), position, rawUTF8: !engineProfile.isJapanese)
+                for offset in octets { body[offset].spelling = .single }
+                if (0...255).contains(state.endLineCharacter), let end = Unicode.Scalar(state.endLineCharacter) {
+                    body.append(TeXToken(symbol: .character(end, end == " " ? 10 : 12), point: position))
+                }
+            } else {
+                let lexer = TeXReader(file: reader.path, text: String(raw) + "\n", firstLine: line,
+                                      octets: octets, physicalOctets: !octets.isEmpty)
+                while let token = try lexer.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
+                    if token.symbol.category == 1 { depth += 1 }
+                    if token.symbol.category == 2 { depth -= 1 }
+                    if depth < 0 { depth = 0; break }
+                    if token.symbol.category == 6 { body.append(token) }
+                    body.append(token)
+                    guard body.count <= 250_000 else { throw fail("Read token list exceeds limit") }
+                }
+            }
+            if eof && depth > 0 { throw fail("Unbalanced input at end of read stream") }
+        } while depth > 0
+        assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)), global: global)
+    }
+}

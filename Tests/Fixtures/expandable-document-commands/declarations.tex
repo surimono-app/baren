@@ -1,0 +1,22 @@
+\NewExpandableDocumentCommand\ScopeSample{m}{old#1}
+\let\SavedSample\ScopeSample
+\edef\BeforeSample{\ScopeSample{X}}
+\ProvideExpandableDocumentCommand\ScopeSample{invalid}{ignored}
+{\RenewExpandableDocumentCommand\ScopeSample{m}{local#1}
+ \typeout{BAREN:local=\SavedSample{Y}/\ScopeSample{Z}}}
+\typeout{BAREN:outside=\BeforeSample/\ScopeSample{X}}
+\DeclareExpandableDocumentCommand\ScopeSample{m}{new#1}
+\typeout{BAREN:alias=\SavedSample{Y}}
+\ProvideExpandableDocumentCommand\NewSample{m}{provided#1}
+\typeout{BAREN:provided=\NewSample{Z}}
+\let\RelaxSample\relax
+\NewExpandableDocumentCommand\RelaxSample{m}{relaxed#1}
+\typeout{BAREN:relax=\RelaxSample{Q}}
+\NewExpandableDocumentCommand\OptionalSample{O{old} m}{#1/#2}
+\let\SavedOptional\OptionalSample
+\RenewExpandableDocumentCommand\OptionalSample{m}{<#1>}
+\typeout{BAREN:oldsig=\SavedOptional[opt]{tail}}
+\NewExpandableDocumentCommand\MixedLong{m +m}{\detokenize{#1}/\detokenize{#2}}
+\typeout{BAREN:long=\MixedLong{short}{one\par two}}
+\NewExpandableDocumentCommand\NineSample{mmmmmmmmm}{#9/#8/#7/#6/#5/#4/#3/#2/#1}
+\typeout{BAREN:nine=\NineSample123456789}

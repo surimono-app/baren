@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{headings}
+\protected\def\changing{\newlabel{headprobe}{{42}{1}}H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\pagestyle{empty}\typeout{BAREN-LABEL=\csname r@headprobe\endcsname}B.\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\g@addto@macro{\document}{\noindent Appended title.\par}
+\edef\document{\unexpanded{\typeout{BAREN-PREPEND=executed}}\unexpanded\expandafter{\document}}
+\begin{document}\noindent Body.\end{document}

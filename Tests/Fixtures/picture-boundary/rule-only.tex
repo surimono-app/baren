@@ -1,0 +1,5 @@
+\documentclass{article}\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}\newsavebox{\proofbox}\sbox{\proofbox}{\vrule width7pt height7pt depth0pt}\typeout{BOX:\number\wd\proofbox,\number\ht\proofbox,\number\dp\proofbox}\def\usebox#1{\leavevmode\copy#1\relax}
+\begin{document}
+The proof marker is saved before the document begins and copied here:
+\usebox{\proofbox}\quad\usebox{\proofbox}\quad\usebox{\proofbox}
+\end{document}

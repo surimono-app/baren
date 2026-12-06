@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\def\probe#1#2{\setbox0=\hbox{#2}\typeout{BAREN-#1:\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\begin{document}
+\probe{EXPAND}{''\ifdim\lastkern=0pt A\else B\fi}
+\probe{KERN}{''\kern\lastkern A}
+\probe{PENALTY}{''\penalty0A}
+\probe{EMPTYGROUP}{''{}A}
+\probe{UNSKIP}{''\unskip A}
+\probe{LITERAL}{''\char39 A}
+\probe{SAMEFONT}{''\selectfont A}
+\probe{MACRO}{''\def\x{A}\x}
+\probe{AFTERGROUP}{{''\aftergroup A}}
+\probe{DISCRETIONARY}{''\discretionary{a}{b}{c}A}
+\end{document}

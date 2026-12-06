@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\hook_new_with_args:nn {values}{2}
+\hook_gput_code_with_args:nnn {values}{first}{\def\Value##1{##1/#1/#2}\typeout{BAREN-HOOK:\Value{x}}}
+\hook_gput_code:nnn {values}{second}{\typeout{BAREN-HOOK:constant}}
+\hook_use:nnw {values}{2}{A}{B}
+\hook_gremove_code:nn {values}{first}
+\hook_use:nnw {values}{2}{C}{D}
+\hook_new_reversed:n {reverse}
+\hook_gput_code:nnn {reverse}{alpha}{\typeout{BAREN-HOOK:alpha}}
+\hook_gput_code:nnn {reverse}{beta}{\typeout{BAREN-HOOK:beta}}
+\hook_gput_code:nnn {reverse}{top-level}{\typeout{BAREN-HOOK:top}}
+\hook_use:n {reverse}
+\hook_gremove_code:nn {reverse}{beta}
+\hook_use:n {reverse}
+\ExplSyntaxOff
+\begin{document}ABC\end{document}

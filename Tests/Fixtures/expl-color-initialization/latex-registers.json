@@ -1,0 +1,18 @@
+{
+  "reference": "pdfTeX -fmt=latex -progname=latex",
+  "sources": {
+    "tex/latex/tex-ini-files/latex.ini": "94bbf5e223ce9fc5b75f10cc7505063e95cb0d918e4e38a861449e69442eb86e",
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+  },
+  "case": "engine-registers.tex",
+  "sourceSHA256": "45e9aacf000f8868ca2132460ab2c977c5f1f38f1533c0eb6d36fdfc68eff128",
+  "trace": [
+    "BAREN-MODEL=\\count122/0",
+    "BAREN-INTERNAL=\\count121/0",
+    "BAREN-LOCAL=7",
+    "BAREN-SECOND-LOCAL=12",
+    "BAREN-RESTORED=9/9",
+    "BAREN-INTERNAL-AFTER=0"
+  ]
+}

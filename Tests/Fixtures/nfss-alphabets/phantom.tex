@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\probe#1#2{\setbox4=\hbox{#2}\typeout{PROBE-#1=\number\wd4/\number\ht4/\number\dp4}\noindent A\box4 B\par}
+\begin{document}
+\probe{textH}{\hphantom{Ag}}\probe{textV}{\vphantom{Ag}}\probe{textBoth}{\phantom{Ag}}
+\probe{mathH}{$\hphantom{a^2}$}\probe{mathV}{$\vphantom{a^2}$}\probe{mathBoth}{$\phantom{a^2}$}
+\probe{scripts}{$a_{\phantom{x^2}}$}\probe{mixed}{\hphantom{\vphantom{A}g}}
+\probe{smash-text}{\smash{Ag}}\probe{smash-math}{$a+\smash{b^2}$}
+\end{document}

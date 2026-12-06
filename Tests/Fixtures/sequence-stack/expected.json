@@ -1,0 +1,58 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "cases": {
+    "empty": {
+      "sourceSHA256": "b15086c6c8bf29f432e8dce8f088812af3a97b0a54a095237cc6821a82438ce1",
+      "trace": [
+        "BAREN-SEQ:false=unchanged",
+        "BAREN-SEQ:gfalse=unchanged",
+        "BAREN-SEQ:no-value",
+        "BAREN-SEQ:empty-item",
+        "BAREN-SEQ:empty-tl"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "order": {
+      "sourceSHA256": "9ae155b51d1a6a070969553a1d18fecc2c297d32bb76d39ff395785ee74a9280",
+      "trace": [
+        "BAREN-SEQ:get-left=left",
+        "BAREN-SEQ:get-right=right",
+        "BAREN-SEQ:pop-left=left",
+        "BAREN-SEQ:pop-right=right",
+        "BAREN-SEQ:pop=middle",
+        "BAREN-SEQ:empty"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "preservation": {
+      "sourceSHA256": "e155ce3d97f0f07121cf1def1b3ec81d53b083efc108e1335ff67ce1bcdff0b4",
+      "trace": [
+        "BAREN-SEQ:parameter-preserved",
+        "BAREN-SEQ:tokens={a,b}new",
+        "BAREN-SEQ:self=a"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "scopes": {
+      "sourceSHA256": "85e8711d0713ad62db750c8d05ef9daa58461b2f6e18cd8218cc725f93b62dfc",
+      "trace": [
+        "BAREN-SEQ:inner=first",
+        "BAREN-SEQ:restored=outer",
+        "BAREN-SEQ:source=second",
+        "BAREN-SEQ:local=local",
+        "BAREN-SEQ:after=second",
+        "BAREN-SEQ:pushed=global"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "variants": {
+      "sourceSHA256": "6f013f504dbdce823a4ea0082899fd3952b6ded168e24733f2d765101e284db6",
+      "trace": [
+        "BAREN-SEQ:one=third",
+        "BAREN-SEQ:two=second",
+        "BAREN-SEQ:three=first"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    }
+  }
+}

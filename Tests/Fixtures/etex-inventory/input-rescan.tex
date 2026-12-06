@@ -1,0 +1,9 @@
+\count0=0
+\everyeof{\advance\count0 by1 }
+\endlinechar=-1
+\openin2=record.dat \readline2 to\record \closein2
+\expandafter\scantokens\expandafter{\record}
+\typeout{BAREN:rescan=\recordvalue/\the\count0}
+\scantokens{}
+\typeout{BAREN:empty=\the\count0}
+\everyeof{}

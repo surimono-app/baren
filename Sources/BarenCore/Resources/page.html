@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baren · Typeset document</title><style>
+@font-face{font-family:BarenJPMincho;src:url(data:font/woff2;base64,__BAREN_JP_FONT__) format("woff2");font-display:block}
+@font-face{font-family:BarenJPGothic;src:url(data:font/woff2;base64,__BAREN_JP_GOTHIC__) format("woff2");font-display:block}
+@font-face{font-family:BarenRoman;font-style:oblique;src:url(data:font/ttf;base64,__BAREN_SLANTED_FONT_DATA__) format("truetype");font-display:block}
+@font-face{font-family:BarenRoman;font-weight:700;src:url(data:font/ttf;base64,__BAREN_BOLD_FONT_DATA__) format("truetype");font-display:block}
+@font-face { font-family: BarenRoman; src:url(data:font/otf;base64,__BAREN_FONT_DATA__) format("opentype"); font-display:block }
+*{box-sizing:border-box}html,body{margin:0;background:#deded5}body{color:#202c28;font-family:system-ui,sans-serif}
+#pages{margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
+.page{background:white;box-shadow:0 2px 9px #24352a28;flex:none;overflow:hidden;position:relative}
+.page svg{display:block;width:100%;height:100%;overflow:hidden}.page text{font-family:BarenRoman,serif;font-kerning:none;font-variant-ligatures:none}
+.page text::selection{background:#acd2c7}
+#notice{margin:1rem;font:14px system-ui} @media print{html,body,#pages{margin:0!important;padding:0!important;background:#fff;display:block}.page{break-inside:avoid;break-after:page;page-break-after:always;box-shadow:none;margin:0!important;transform:none!important}.page:last-child{break-after:auto;page-break-after:auto}.screen-only{display:none!important}}
+.page{--baren-paper-ink:#17251e;--baren-link-ink:#185a59;color:var(--baren-paper-ink)}.page a{color:var(--baren-link-ink)}
+@media print{.page{--baren-paper-ink:#000;--baren-link-ink:#000}}
+</style></head><body><main id="pages"></main><noscript>JavaScript is required to display this document.</noscript>
+<!-- Embedded font license
+__BAREN_FONT_LICENSE__
+-->
+__BAREN_FONT_ARCHIVES__
+<script type="application/json" id="baren-document">__BAREN_PAGE_JSON__</script>
+<script>window.BarenCM=__BAREN_CM_DISPLAY__;</script>
+<script>__BAREN_RENDERER__</script></body></html>

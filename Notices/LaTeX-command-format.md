@@ -1,0 +1,64 @@
+# LaTeX command and format definitions
+
+Baren ports selected command and format definitions from LaTeX base and l3kernel. The LaTeX base copyright statement is Copyright (C) 1993–2025 The LaTeX Project and any individual authors listed elsewhere in the original file. The LaTeX3 definitions are copyright The LaTeX Project. **Definitions ported from these works retain the LaTeX Project Public License 1.3c or later.** Baren's MIT license does not replace their license.
+
+Baren maintains the modified definitions and is the contact for changes and bug reports. They are embedded under Baren-specific Swift filenames, with host primitives connected to Baren's compiler and layout implementation. These are not replacement files distributed under the original LaTeX filenames.
+
+## Complete original sources
+
+- LaTeX2e 2024-11-01 patch level 2: [referenced source release](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2/base) and [complete distribution](https://ctan.org/pkg/latex-base).
+- l3kernel 2025-01-18: [referenced source release](https://github.com/latex3/latex3/tree/2025-01-18/l3kernel) and [complete distribution](https://ctan.org/pkg/l3kernel).
+- [LPPL 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/) and [retained license text](LPPL-1.3c.tex).
+
+The original backend used as a test input is separately documented in [LaTeX3/README.md](LaTeX3/README.md), with its complete original source snapshot.
+
+## LaTeX base ports and adaptations
+
+The following mappings identify the source and scope of the ported definitions. A file can also contain independent Baren code; the LPPL statement applies to its LaTeX-derived portions.
+
+| Baren implementation | Original definitions and adaptation |
+| --- | --- |
+| `EngineKernelCommands.swift` | `ltdefns.dtx` command-definition helpers; `ltlist.dtx` item labels, list state, and counters; `ltfssbas.dtx` unit stripping and emphasis defaults; `ltcntrl.dtx` numeric and dimension loops; `ltboxes.dtx` paragraph boxes, raised boxes, frames, and minipages; `ltplain.dtx` null boxes and interline suppression; `ltmath.dtx`, `ltlogos.dtx`, and `ltspace.dtx` spacing and logos. Definitions are embedded as format token lists and call the corresponding Baren operations. |
+| `EngineFloatRegisters.swift`, `EngineLanguageAllocation.swift` | `ltalloc.dtx` extended register allocation. The port preserves the original assignment sequence and allocation limits, embedded as Swift raw strings. |
+| `EngineConditionals.swift` | `ltpage.dtx` standard page styles; `ltsect.dtx` author separation; `ltlist.dtx` list state; `ltthm.dtx` theorem counters; `lterror.dtx` and `ltfiles.dtx` warnings, notices, and `typeout`; `ltplain.dtx` slash; `ltdefns.dtx` protected command conversion. |
+| `EngineConditionals.swift` document metadata | `ltmeta.dtx` pre-activation `IfDocumentMetadataTF`. Original copyright for this portion is Copyright (C) 2021–2025 Frank Mittelbach, The LaTeX Project. |
+| `EngineCenter.swift`, `TextTabular.swift` | `lttab.dtx` standard column templates, boxes, and rules, connected to Swift layout; `ltmiscen.dtx` centered line breaking. |
+| `MathLayout.swift`, `MathCM.swift` | `fontmath.ltx` standard mathematical sizes and the corresponding `ltfssbas.dtx`, `ltfsstrc.dtx`, and font-definition declarations. |
+| `EngineIndex.swift` | `ltidxglo.dtx` and `ltspace.dtx` index input and margin behavior. |
+| `EngineBibliography.swift` | `ltbibl.dtx` citation and bibliography commands. |
+| `EngineNFSSUpdate.swift` and NFSS font-size integration | `ltfsstrc.dtx` definitions of `set@fontsize` and one-time `size@update`, connected to Baren's font-selection state; `ltfssbas.dtx` size-change warnings in mathematics. |
+| `CorkText.swift` | `t1enc.def`, generated from `ltoutenc.dtx`, supplies the T1 text declarations. The separately derived EC encoding-vector data retains the EC terms. |
+| `EngineDeclaredTextFonts.swift` | `ltfntcmd.dtx` definition of `DeclareTextFontCommand`, adapted to Baren's font and italic-correction operations. |
+| `EngineFontEncoding.swift` | `ltfssbas.dtx` definition of `@@enc@update` and `ltoutenc.dtx` definition of `@current@cmd`, embedded in Baren's encoding state. |
+| `EngineNFSSFormat.swift` | `ltfssbas.dtx` font-substitution definitions and `ltoutenc.dtx` composite-character declarations. |
+| `EngineFixedFonts.swift` | `ltfssbas.dtx` definition of `DeclareFixedFont`, adapted to captured Baren font-selection state. |
+| `OT1TextAccent.swift` and font commands | `ot1enc.def`, generated from `ltoutenc.dtx`, supplies character slots and composite rules. Baren combines them using the selected TFM width, height, x-height, and slant. `ltfntcmd.dtx` supplies the surrounding italic-correction behavior for emphasis, italic, and slanted text. |
+| `EngineStandardClasses.swift` | `ltcntrl.dtx`, `ltdefns.dtx`, `ltfssbas.dtx`, `lttab.dtx`, and `lttagging.dtx` token iteration, string search, definition checks, table rules, and untagged-format socket definitions; `ltboxes.dtx` line-alignment macros. |
+| `EngineStockVerbatim.swift` | `ltplain.dtx` and `ltmiscen.dtx` category-code changes, delimiters, line and space behavior, and verbatim environments. Baren selects a language without patterns to disable hyphenation and allocates the visible-space helper box on first use. |
+| `EngineIncludes.swift` and file/release handling | `ltfiles.dtx`, `ltclass.dtx`, and the UNIX definitions in `ltstart.dtx` for checkpoints, filename parsing, and the preamble file list; `ltvers.dtx` for release-date branches. |
+| `EngineFileContents.swift` | `ltclass.dtx` filecontents definitions, adapted to Baren's job-local virtual filesystem. |
+| `EngineOutputRoutine.swift` | `ltoutput.dtx` standard output definitions and initial float-page conditions. |
+| `EngineFloats.swift` | `ltfloat.dtx` float-placement definitions and author-footnote struts; see also [LaTeX-float-format.md](LaTeX-float-format.md). |
+| `EngineSockets.swift` and hook, socket, option, and accent interfaces | `lthooks.dtx`, `ltsockets.dtx`, `ltclass.dtx`, and `ltoutenc.dtx`. Ported socket and reference-counter macros retain the LPPL; Baren supplies Swift ordering and scope handling. Option handlers include the original `ds@...` and `default@ds` definitions. |
+| `EngineCounters.swift` | Counter registration, reset-list expansion, and page-counter registration are compared with `ltcounts.dtx` and `ltdefns.dtx`. |
+| `EngineVerticalBoxes.swift` | Centering inside a saved vertical box follows `ltmiscen.dtx` and invokes the list operations derived from `ltlist.dtx`. |
+| `EngineRunningMarks.swift` | `ltpage.dtx` paired running marks, `markboth`, `markright`, `leftmark`, `rightmark`, and helpers. The port uses Baren's classic class-0 pair; it does not add the modern kernel's independent extra mark classes. |
+| `EnginePicture.swift` | `ltpictur.dtx` and `ltboxes.dtx`, adapted for coordinates and rectangular boxes. Unsupported curves report diagnostics. |
+
+The unchanged `vline` macro from the referenced `latex.ltx` is also supplied for the original colortbl wrapper; it scans `arrayrulewidth` when invoked. Ported file-existence branches follow `ltfiles.dtx`. Baren's own dvips color interpretation supplies sRGB values to its SVG and PDF output paths.
+
+## LaTeX3 ports and adaptations
+
+`EngineExplSyntax.swift` implements expl3 lexical-mode switching and embeds expansion helpers derived from `l3basics.dtx` and `l3expan.dtx`. Its dimension assignment and comparison definitions derive from `l3skip.dtx`; local and global rescanning follows `l3tl.dtx` category-code behavior.
+
+The format definitions in `EngineExplSyntax.swift` and `EngineExplVariants.swift` include string operations, expansion, conditionals, token lists, comma lists, sequences, and property lists derived from `l3str.dtx`, `l3expan.dtx`, `l3basics.dtx`, `l3prg.dtx`, `l3tl.dtx`, `l3clist.dtx`, `l3seq.dtx`, and `l3prop.dtx`. `EngineExplSequences.swift` and `EngineExplProperties.swift` read and write the corresponding token representations.
+
+Package and format date comparisons, key forwarding, declaration-time initial values, and inverted booleans follow `l3file.dtx` and `l3keys.dtx`. String-variable existence checks follow `l3str.dtx`. `ProvidesExplPackage`, `ProvidesExplClass`, `ProvidesExplFile`, and helpers derive from `expl3.dtx`.
+
+The output-route selection and dependency-date checks in `EngineExplSyntax.swift` and `EngineExplBackend.swift` follow `l3sys.dtx` and `l3file.dtx`. `Npe`, `Npx`, `cpe`, and `cpx` function definitions are compared with `l3basics.dtx`. Baren's default dependency-mismatch diagnostic is adapted to avoid invoking an external command.
+
+All definitions ported from these LaTeX3 sources retain LPPL 1.3c or later. Baren maintains the adaptations.
+
+## pLaTeX-derived portions
+
+The `reDeclareMathAlphabet` definition and helpers in `EngineJapaneseClass.swift` derive from the Japanese TeX Development Community's `plcore.ltx`, generated from `plcore.dtx`. Baren selects Japanese and Latin mathematical families separately through `jfam` and `fam`. Japanese encodings and fixed-font selection also refer to `plcore.ltx`. These portions retain the upstream pLaTeX terms described in [pLaTeX-footnotes.txt](pLaTeX-footnotes.txt), rather than being relicensed under MIT or the LaTeX3 notice above.

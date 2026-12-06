@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-BOUNDARY=\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{``''}\probe{'' x}\probe{''\char65}\probe{''{A}}\probe{{''}A}
+\probe{''\kern1pt A}\probe{''{\itshape A}B}\probe{\hbox{''}A}
+\probe{''\hskip1pt A}\probe{''\relax A}
+\setbox0=\hbox{''\edef\tail{\number\lastkern}\typeout{BAREN-TAIL=\tail}}
+\end{document}

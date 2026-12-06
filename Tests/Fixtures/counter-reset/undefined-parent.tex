@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\newcounter{x}
+{\@addtoreset{x}{z}}
+\typeout{BAREN-LIST=\meaning\cl@z}
+\ifcsname c@z\endcsname\typeout{BAREN-PARENT=defined}\else\typeout{BAREN-PARENT=absent}\fi
+\setcounter{x}{3}\stepcounter{x}
+\begin{document}\noindent Undefined parent: \arabic{x}.\end{document}

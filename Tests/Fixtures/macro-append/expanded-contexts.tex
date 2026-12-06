@@ -1,0 +1,10 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{A}
+\edef\stored{\append\result{B}}
+\typeout{BAREN-EDEF-CONTEXT|\meaning\stored}
+\typeout{BAREN-NO-ASSIGNMENT|\meaning\result}
+\begingroup\setbox0=\hbox{f\append\result{C}i}
+\typeout{BAREN-IN-BOX|\meaning\result|\number\wd0}\endgroup
+\typeout{BAREN-AFTER-BOX|\meaning\result}
+\begin{document}f\append\result{D}i\end{document}

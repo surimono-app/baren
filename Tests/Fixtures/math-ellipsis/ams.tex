@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{BIN}{a+\dots+b}
+\probe{COMMA}{a,\dots,b}
+\probe{REL}{a=\dots=b}
+\probe{MULT}{ab\dotsm yz}
+\probe{INT}{\int\dotsi\int f}
+\probe{CLOSE}{(a+\dots)}
+\probe{LOWCLOSE}{(a,\dots)}
+\probe{EXPLICIT}{a\dotsc b\dotsb c\dotsm d\dots i}
+\probe{MATRIX}{\begin{pmatrix} a&\cdots&b\\\vdots&\ddots&\vdots\\c&\ldots&d\end{pmatrix}}
+\probe{SCRIPTS}{x_{a+\dots+b}+x_{y_{a,\dots,b}}}
+\end{document}

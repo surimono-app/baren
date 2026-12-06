@@ -1,0 +1,15 @@
+\documentclass{article}
+% Use TeX Live's original Computer Modern map without a generated system map.
+\pdfmapfile{=cm.map}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\usepackage{makeidx}
+\makeindex
+\begin{document}
+Reference witness: Section~\ref{sec:rounds}.
+Citation witness: \cite{baren-record}.
+\include{chapter}
+\bibliographystyle{plain}
+\bibliography{sources}
+\printindex
+\end{document}

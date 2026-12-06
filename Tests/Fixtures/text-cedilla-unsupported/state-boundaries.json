@@ -1,0 +1,35 @@
+{
+  "reference": "pdfTeX 1.40.26 / TeX Live 2025 dev, unchanged OT1 declarations",
+  "cases": [
+    {
+      "source": "cedilla-afterassignment.tex",
+      "sha256": "3ebc2937944d52329d1d815f4732cf7cf047a272253df609c4a5d5de4d96adf8",
+      "referenceTrace": [
+        "BAREN-OOALIGN-SCRATCH=0",
+        "BAREN-ACCENT-SCRATCH=356807",
+        "BAREN-PAPER-SP=40258437,52099153"
+      ],
+      "diagnosticContains": "pending afterassignment",
+      "reason": "The original inserts callback material into an internal hbox; the compact glyph representation does not preserve it."
+    },
+    {
+      "source": "cedilla-everyvbox.tex",
+      "sha256": "42f4a6086aeb8ee100a428ec677979419bc3f190fcbca19866d2ee4166266d09",
+      "referenceTrace": [
+        "BAREN-c/291271/282168/111501",
+        "BAREN-C/473316/0/624865",
+        "BAREN-g/327681/0/618038",
+        "BAREN-empty/0/0/177037",
+        "BAREN-PAPER-SP=40258437,52099153"
+      ],
+      "diagnosticContains": "nonempty everyvbox",
+      "reason": "Original ooalign and g create a vtop that executes everyvbox; their glyph shortcut does not preserve it."
+    },
+    {
+      "source": "everypar-accent.tex",
+      "sha256": "3c7a3f60750e23fce8c8628dfcd5fcc5b544914d9af1ddb12340e68a97fe8c31",
+      "diagnosticContains": "nonempty everypar",
+      "reason": "Original starts everypar on all seven paragraphs. The compact accent route must not silently omit five of those hooks. Explicit paragraph start and restricted boxes remain supported."
+    }
+  ]
+}

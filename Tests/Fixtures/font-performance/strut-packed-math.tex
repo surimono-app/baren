@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}\makeatletter
+\setbox0=\vbox{\hsize30pt\noindent\copy\strutbox{\Large\copy\strutbox}\par}
+\setbox1=\vbox{\unvcopy0}
+\typeout{BAREN-PACKED-STRUT|\number\wd1|\number\ht1|\number\dp1}
+\copy1
+\setbox2=\copy\strutbox\wd2=3pt\ht2=1pt\dp2=2pt
+$\copy2$X\end{document}

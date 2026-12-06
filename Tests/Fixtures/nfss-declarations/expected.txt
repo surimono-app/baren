@@ -1,0 +1,11 @@
+BAREN:init=OT1/cmr/m/n
+BAREN:family-ok
+BAREN:shape-ok
+BAREN:series=N/N
+BAREN:reading-fd
+BAREN:file=Y/Probe/small
+BAREN:restored=OT1/cmr
+BAREN:from-fd
+BAREN:default-a
+BAREN:ot1-D/b
+BAREN:ot1-X/c

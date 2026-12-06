@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{makeidx}
+% Use a one-column index. The stock article index switches to two columns.
+\makeatletter
+\renewenvironment{theindex}{\clearpage\section*{Index}\parindent=0pt\let\item\@idxitem}{\par}
+\makeatother
+\makeindex
+\makeindex
+\begin{document}
+First\index{zed} word.\index{Word!first}
+\newpage
+A \index{alpha} marker \index{gamma@{\itshape Gamma}|textbf} here.
+\newpage
+Last\index{alpha} page\index{sort@A"!B}.
+\printindex
+\end{document}

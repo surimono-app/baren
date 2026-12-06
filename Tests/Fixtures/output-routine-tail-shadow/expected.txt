@@ -1,0 +1,3 @@
+RESULT:A=3.0pt
+RESULT:B=0.0pt
+RESULT:C=0.0pt

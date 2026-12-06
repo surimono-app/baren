@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\begin{document}
+\maxdepth=0pt\relax
+Alpha\newpage
+Alpha\end{document}

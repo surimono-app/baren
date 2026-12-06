@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{headings}\let\savednofiles\nofiles
+\protected\def\changing{\savednofiles H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\makeatletter\typeout{BAREN-FILES=\if@filesw YES\else NO\fi}\makeatother
+\pagestyle{empty}B.\end{document}

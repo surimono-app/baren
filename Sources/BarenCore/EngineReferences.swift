@@ -1,0 +1,110 @@
+// Labels keep their counter value at the label's input position. Their page is
+// known only once the containing line ships. A later job reads the resulting
+// TeX source with the same tokenizer and macro expander as any other input.
+struct ReferenceState {
+    struct PendingLabel {
+        let value, title, target, extra: [TeXToken]
+    }
+    struct Fields {
+        let value: [TeXToken]
+        let page: [TeXToken]
+    }
+    var loaded: [String: Fields] = [:]
+    var emitted: Set<String> = []
+    var unresolved: Set<String> = []
+    var initialLists: [String: String] = [:]
+    var replayingAuxiliary = false
+    var used = false
+    var writeEnabled = true
+    var initialAux: String?
+    var initialPartAux: [String: String] = [:]
+}
+
+extension EngineJob {
+    func beginReferences() throws {
+        if refs.writeEnabled { io.writers[1] = io.auxPath }
+        if let input = try virtualInput(io.auxPath) {
+            refs.initialAux = input.text
+            try readFile(io.auxPath, makeAtLetter: true)
+        }
+    }
+
+    func referenceKey() throws -> String {
+        let tokens = try expandList(argument())
+        var key = ""
+        for token in tokens {
+            guard case let .character(scalar, _) = token.symbol,
+                  scalar.properties.isAlphabetic || scalar.properties.numericType != nil ||
+                  ":._-/+@".unicodeScalars.contains(scalar) else {
+                throw fail("Unsupported character in reference key")
+            }
+            key.unicodeScalars.append(scalar)
+        }
+        guard !key.isEmpty, key.utf8.count <= 1024 else { throw fail("Invalid reference key length") }
+        return key
+    }
+
+    func defineLabel(at source: SourcePoint) throws {
+        let key = try referenceKey()
+        // The raw TeX profile exposes only the earlier named destination.
+        guard document else { emit(.anchor(key, source)); return }
+        if refs.emitted.insert(key).inserted { emit(.inlineAnchor(key, source)) }
+        else { messages.append("Label '" + key + "' multiply defined") }
+        // A vertical label inserts a write/anchor after the heading. The
+        // kernel's closing space hook restores the no-break penalty even with
+        // auxiliary-file writes disabled. Horizontal labels keep their glue.
+        if sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) || hasPendingRunIn {
+            try push([controlToken("ifvmode"), controlToken("nobreak"), controlToken("fi")])
+        }
+        guard refs.writeEnabled else { return }
+        func capture(_ name: String) throws -> [TeXToken] {
+            try expandList([controlToken(name)], use: .diagnostic)
+        }
+        let protect = TeXSymbol.control("protect")
+        let oldProtect = state.definitions[protect]
+        state.definitions[protect] = state.definitions[.control("@unexpandable@protect")]
+        defer { state.definitions[protect] = oldProtect }
+        let record = try ReferenceState.PendingLabel(value: capture("@currentlabel"), title: capture("@currentlabelname"),
+                                                     target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"))
+        try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source)
+    }
+
+    func readLabel() throws {
+        let key = try referenceKey()
+        let body = try argument()
+        // LaTeX also uses this record to store raw class data such as the
+        // measured AMS contents indent. Only grouped fields name a reference.
+        setTokenMacro("r@" + key, body, global: true)
+        guard body.first(where: { $0.symbol.category != 10 })?.symbol.category == 1 else {
+            refs.loaded.removeValue(forKey: key)
+            return
+        }
+        let pair = try scanArgument(body) { () -> ReferenceState.Fields? in
+            let value = try argument()
+            var token = try raw()
+            while token?.symbol.category == 10 { token = try raw() }
+            let page = token?.symbol.category == 1 ? try groupBody() : nil
+            // The complete payload remains available to class macros through
+            // r@key. Reading a label never expands its extra fields.
+            while try raw() != nil {}
+            return page.map { ReferenceState.Fields(value: value, page: $0) }
+        }
+        refs.loaded[key] = pair
+    }
+
+    func typesetReference(page: Bool) throws {
+        _ = try takeStar()   // The kernel's starred and unstarred readers share their label fields.
+        let key = try referenceKey()
+        refs.used = true
+        if let fields = refs.loaded[key] {
+            var tokens = page ? fields.page : fields.value
+            // The kernel ends a resolved reference with an empty hbox. In
+            // math it is an ordinary atom, including when followed by a script.
+            if inMathMode { tokens += [controlToken("hbox")] + braceKeyArgument([]) }
+            try push(tokens)
+        } else {
+            if refs.unresolved.insert(key).inserted { messages.append("Undefined reference '" + key + "'") }
+            try push([controlToken("baren@undefinedref")])
+        }
+    }
+}

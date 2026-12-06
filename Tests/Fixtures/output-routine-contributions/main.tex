@@ -1,0 +1,16 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\savedoutput \savedoutput=\output
+\newbox\captured
+\output{%
+ \typeout{CONTRIB:BOX=\number\wd255/\number\ht255/\number\dp255}%
+ \typeout{CONTRIB:PAGE=\number\pagegoal/\number\pagetotal}%
+ \typeout{CONTRIB:MARKS=[\topmark]/[\firstmark]/[\botmark]}%
+ \global\setbox\captured\box255
+}
+\begin{document}\deadcycles=0
+\vsize=40pt \topskip=10pt \maxdepth=2pt
+\setbox0\vbox{\hbox{One}}\setbox1\vbox{\hbox{Tail}}
+\unvbox0\kern3pt\mark{middle}\vfil\unvbox1\penalty-12003
+\output=\savedoutput
+\noindent\box\captured
+\end{document}

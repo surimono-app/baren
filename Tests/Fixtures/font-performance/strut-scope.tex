@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\setbox0\copy\strutbox
+\typeout{BAREN-OLD|\number\ht0|\number\dp0}
+{\fontsize{12}{15}\selectfont
+ \setbox1\copy\strutbox\ht\strutbox=1pt\relax
+ \typeout{BAREN-INNER|\number\ht1|\number\dp1|\number\ht\strutbox}
+ \setbox2\box\strutbox}
+\typeout{BAREN-OUTER|\number\ht\strutbox|\number\dp\strutbox}
+\setbox3\hbox{\unhcopy\strutbox X}
+\typeout{BAREN-UNPACK|\number\wd3|\number\ht3|\number\dp3}
+\noindent\copy0\copy3\par
+X\end{document}

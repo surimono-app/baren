@@ -1,0 +1,20 @@
+\documentclass{article}
+\begin{document}
+\makeatletter\ExplSyntaxOn
+\def\snapshot#1{\typeout{BAREN-TABLE~#1=\the\g__tbl_row_int/\the\g__tbl_col_int/\g__tbl_span_tl/\g__tbl_table_cols_tl}}
+\snapshot{outer}
+\begingroup
+\tbl_save_outer_table_cols:
+\def\@preamble{a{b&c}&d&e}
+\tbl_count_table_cols:
+\tbl_init_cell_data_for_table:\tbl_update_cell_data_for_next_row:\tbl_init_cell_data_for_row:
+\tbl_update_multicolumn_cell_data:n{2}\snapshot{span}
+\tbl_update_cell_data:\snapshot{after}
+\begingroup
+\tbl_save_outer_table_cols:\def\@preamble{x&y}\tbl_count_table_cols:\tbl_init_cell_data_for_table:
+\tbl_update_cell_data_for_next_row:\tbl_init_cell_data_for_row:\snapshot{inner}
+\tbl_restore_outer_cell_data:\endgroup\snapshot{restored}
+\tbl_restore_outer_cell_data:\endgroup\snapshot{outer-again}
+\ExplSyntaxOff\makeatother
+Table state.
+\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{T\'{e} T\char233 V\"{a} \'{A}V \'{A}\char86 f\.{i} f\i f\char25}
+\probe{\AE V \OE V \TH A \ss A \'{e}'' \'{e}\char39\char39}
+\probe{A{\fontencoding{OT1}\selectfont \'e \ae}V}
+\probe{École française, Straße, Łódź, Þingvellir.}
+\end{document}

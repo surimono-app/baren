@@ -1,0 +1,7 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}\setlength{\unitlength}{3pt}
+A\begin{picture}(70pt,40pt)(2pt,-3pt)
+\put(4pt,5pt){\framebox(20pt,15pt){B}}
+\put(8,10){C}\end{picture}D\end{document}

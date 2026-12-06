@@ -1,0 +1,5 @@
+\makeatletter\def\observed{old}\newcount\namedcount\namedcount=1
+{\globaldefs=-1 \g@addto@macro\observed{new}\setcounter{page}{17}}
+\typeout{BAREN:HELPER-NEG=\observed/\the\count0}
+{\globaldefs=1 \newcommand\created{yes}\namedcount=5}
+\typeout{BAREN:HELPER-POS=\created/\the\namedcount}

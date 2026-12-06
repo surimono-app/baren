@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\let\savedDocument\document
+\AddToHook{env/document/before}{\typeout{BAREN-WRONG=env-before}}
+\AddToHook{env/document/begin}{\typeout{BAREN-WRONG=env-begin}}
+\AddToHook{begindocument/before}{\typeout{BAREN-DIRECT=before}}
+\AtBeginDocument{\typeout{BAREN-DIRECT=main}}
+\savedDocument
+\noindent Direct saved entry.\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{headings}\NewHook{headprobe}
+\protected\def\registering{\AddToHook{headprobe}{Q}H}
+\begin{document}\markright{\registering}\noindent A.\newpage
+\UseHook{headprobe}B.\end{document}

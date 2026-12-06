@@ -1,0 +1,12 @@
+\documentclass{article}
+\NewDocumentCommand\demo{O{old} m}{ignored}
+\let\saved\demo
+\RenewDocumentCommand\demo{m}{[#1]}
+\NewDocumentCommand\reverse{m}{old}\let\savedreverse\reverse
+\RenewDocumentCommand\reverse{O{new} m}{[#1/#2]}
+\NewDocumentCommand\same{O{old} m}{old}\let\savedsame\same
+\RenewDocumentCommand\same{O{new} m}{[#1/#2]}
+\begin{document}
+\saved[opt]{Tail}.\saved{End}.
+\savedreverse{A}{B}END.\savedsame{A}END.
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatother\let\letteralias\makeatletter\let\otheralias\makeatother
+{\letteralias\typeout{BAREN-CAT:outer=\the\catcode`\@}
+ {\otheralias\typeout{BAREN-CAT:inner=\the\catcode`\@}}
+ \typeout{BAREN-CAT:restore-inner=\the\catcode`\@}}
+\typeout{BAREN-CAT:restore-outer=\the\catcode`\@}
+{\global\letteralias}\typeout{BAREN-CAT:alias-global=\the\catcode`\@}
+\makeatother
+\begin{document}Z\end{document}

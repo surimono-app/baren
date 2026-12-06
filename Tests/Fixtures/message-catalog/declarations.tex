@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_if_exist:nnTF {probe}{missing}{\typeout{BAREN-MSG:wrong}}{\typeout{BAREN-MSG:missing}}
+\begingroup\msg_new:nnnn {probe}{name}{Text~#1/#2/#3/#4}{Help~#4}\endgroup
+\msg_if_exist:nnT {probe}{name}{\typeout{BAREN-MSG:exists}}
+\typeout{BAREN-MSG:\use:c{msg~text~>~probe/name}{A}{B}{C}{D}}
+\typeout{BAREN-MSG:\use:c{msg~extra~text~>~probe/name}{A}{B}{C}{D}}
+\msg_new:nnn {probe}{short}{Simple}
+\typeout{BAREN-MSG:\use:c{msg~extra~text~>~probe/short}{}{}{}{}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

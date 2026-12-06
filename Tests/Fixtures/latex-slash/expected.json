@@ -1,0 +1,19 @@
+{
+  "default": {
+    "sourceSHA256": "6dd34d6ca2e5b8cf95538649ae596460661e725cd789f3e53172b0f821d4276e",
+    "baselineStatus": "baren_failed",
+    "trace": [
+      "BAREN-MEANING=macro:->\\protect \\slash  ",
+      "BAREN-PENALTY=137",
+      "BAREN-CHANGED=23"
+    ]
+  },
+  "redefinition": {
+    "sourceSHA256": "a8a56795c7dd7e1328f377bcd0ad0884838e0464a6beebd6ca509f2efb1d7c78",
+    "baselineStatus": "baren_failed",
+    "trace": [
+      "BAREN-ORIGINAL=macro:->\\protect \\slash  ",
+      "BAREN-REDEFINED=\\long macro:#1->#1\\hspace {-0.45em}/"
+    ]
+  }
+}

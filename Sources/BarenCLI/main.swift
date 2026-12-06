@@ -1,0 +1,358 @@
+import Foundation
+import Dispatch
+import BarenCore
+#if os(Linux)
+import Glibc
+#else
+import Darwin
+#endif
+
+private let version = "0.35.0-prototype"
+let help = """
+Baren \(version) · experimental Swift typesetter
+  baren build FILE.tex [-o DIRECTORY] [--max-passes 1...8] [--emit html,json,pdf,dvi] [--texmf DIRECTORY]
+  baren diagnose FILE.tex [--engine-profile standard|dvi|ptex|uptex] [--texmf DIRECTORY]
+  baren check FILE.tex [--max-passes 1...8] [--texmf DIRECTORY]
+  baren bibtex FILE.aux [--texmf DIR]    Write the generated .bbl to standard output
+  baren index FILE.idx [--index-style STYLE.ist]  Write the generated .ind to standard output
+  baren bench FILE.tex [--iterations N] [--texmf DIRECTORY] [--font-profile bundled|computer-modern]
+  baren project FILE.tex [--font-profile bundled|computer-modern] [--texmf DIRECTORY] [--max-passes 1...8] > project.json
+  build, check and project accept --timeout-ms MILLISECONDS for the complete compilation.
+  build, check, project, bench and diagnose accept --latex-engine NAME or --engine-profile standard|dvi|ptex|uptex.
+  The available engine names are latex, pdflatex, uplatex, platex, xelatex and lualatex. See baren engines for availability.
+  Use --font-profile bundled|computer-modern to select the Latin font profile.
+  build, check and project accept --bibtex to generate the bibliography between passes.
+  build, check and project accept --makeindex to regenerate the basic index between passes.
+  --index-style STYLE.ist enables automatic indexing using the selected style.
+  build, check and project accept --reader-layout FILE.json (resolved sheet, margins and reading scale).
+  build accepts --ps2pk35-catalog FILE for locally prepared Nimbus Times outlines.
+  build accepts --bitmap-origin metafont|dvipdfmx for the EC/TS1 display baseline (default metafont).
+  baren inspect-xdv FILE.xdv                Inspect the native glyph records in XeTeX v7 XDV
+  baren shape-text FONT TEXT [--direction ltr|rtl] [--feature liga=0]  Position one OpenType run
+  baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv  Write positioned native glyphs to XeTeX v7 XDV
+  baren engines                              List LaTeX engines and their available profiles as JSON
+  baren --version
+HTML and page JSON are always written. Add pdf to use the Linux WebKitGTK print
+bridge. DISPLAY is required (e.g. xvfb-run -a baren build ... --emit pdf).
+Use --latex-engine latex --font-profile computer-modern --emit dvi for current/document.dvi.
+Existing output produced by Baren is updated via a generation symlink.
+"""
+
+func failure(_ message: String) -> BarenError { BarenError(message) }
+
+func printPDF(html: URL, to pdf: URL) throws {
+    guard let script = Bundle.module.url(forResource: "webkit_pdf", withExtension: "py") else {
+        throw failure("The packaged WebKit print bridge is missing")
+    }
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["BAREN_PYTHON"] ?? "/usr/bin/python3")
+    process.arguments = [script.path, html.path, pdf.path]
+    try process.run()
+    process.waitUntilExit()
+    guard process.terminationStatus == 0 else { throw failure("WebKit print failed; the previous build is still available") }
+}
+
+func writeBuild(_ compiled: CompilationOutput, to output: URL, pdf: Bool, dvi: Bool, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws {
+    let doc = compiled.document
+    let fm = FileManager.default
+    let links = ["index.html", "pages.json", "document.pdf"]
+    // The generation path also works with directories created by 0.21.
+    let parent = output.deletingLastPathComponent()
+    try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+    let project = output.lastPathComponent
+    guard !project.isEmpty, project != "." && project != ".." else { throw failure("Invalid output path") }
+    let temporary = parent.appendingPathComponent(".baren-stage-" + UUID().uuidString)
+    try fm.createDirectory(at: temporary, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: temporary) }
+    let generation = UUID().uuidString
+    let genRoot = temporary.appendingPathComponent(".baren-generations")
+    let stage = genRoot.appendingPathComponent(generation)
+    try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+    let html = stage.appendingPathComponent("index.html")
+    try Baren.json(doc).write(to: stage.appendingPathComponent("pages.json"))
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+    try encoder.encode(compiled.auxiliary).write(to: stage.appendingPathComponent("auxiliary.json"))
+    try Data(try Baren.html(doc, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin).utf8).write(to: html)
+    if dvi { try doc.classicDVI().write(to: stage.appendingPathComponent("document.dvi")) }
+    if pdf { try printPDF(html: html, to: stage.appendingPathComponent("document.pdf")) }
+
+    let marker = ".baren-output-v1"
+    let target = ".baren-generations/" + generation
+    try Data("Baren build directory v1\n".utf8).write(to: temporary.appendingPathComponent(marker))
+    for name in links {
+        try fm.createSymbolicLink(atPath: temporary.appendingPathComponent(name).path, withDestinationPath: "current/" + name)
+    }
+    try fm.createSymbolicLink(atPath: temporary.appendingPathComponent("current").path, withDestinationPath: target)
+    // The initial directory only becomes visible once every artifact is ready.
+    if !fm.fileExists(atPath: output.path) && rename(temporary.path, output.path) == 0 { return }
+    let info = try fm.attributesOfItem(atPath: output.path)
+    let generationInfo = try? fm.attributesOfItem(atPath: output.appendingPathComponent(".baren-generations").path)
+    guard info[.type] as? FileAttributeType == .typeDirectory,
+          (try? String(contentsOf: output.appendingPathComponent(marker), encoding: .utf8)) == "Baren build directory v1\n",
+          generationInfo?[.type] as? FileAttributeType == .typeDirectory,
+          links.allSatisfy({ (try? fm.destinationOfSymbolicLink(atPath: output.appendingPathComponent($0).path)) == "current/" + $0 })
+    else { throw failure("Output directory already exists and is not managed by Baren: " + output.path) }
+
+    let destination = output.appendingPathComponent(target)
+    try fm.moveItem(at: stage, to: destination)
+    let next = output.appendingPathComponent(".next-" + generation)
+    do {
+        try fm.createSymbolicLink(atPath: next.path, withDestinationPath: target)
+        guard rename(next.path, output.appendingPathComponent("current").path) == 0 else {
+            throw failure("Could not publish the new build")
+        }
+    } catch {
+        try? fm.removeItem(at: next)
+        try? fm.removeItem(at: destination)
+        throw error
+    }
+}
+
+func benchmark(_ input: URL, options: ArraySlice<String>) throws {
+    var engine = EngineOptions()
+    var count = 15, profile: BarenFontProfile = .bundled
+    var texmf: URL?
+    var arguments = options.makeIterator()
+    while let flag = arguments.next() {
+        guard let value = arguments.next() else { throw failure("Missing value for " + flag) }
+        switch flag {
+        case "--iterations":
+            guard let n = Int(value), (1...1000).contains(n) else { throw failure("Expected --iterations 1...1000") }
+            count = n
+        case "--engine-profile", "--latex-engine":
+            try engine.set(flag, value: value)
+        case "--font-profile":
+            guard let selected = BarenFontProfile(rawValue: value) else { throw failure("Expected bundled or computer-modern") }
+            profile = selected
+        case "--texmf": texmf = URL(fileURLWithPath: value)
+        default: throw failure("Unknown benchmark option: " + flag)
+        }
+    }
+    let engineProfile = try engine.resolve()
+    let root = input.deletingLastPathComponent()
+    var engineTimes: [UInt64] = [], layout: [UInt64] = [], total: [UInt64] = []
+    var lastEvents = 0, pages = 0
+    var expected: Data?
+    var firstWork: CompilationWork?
+    var identicalWork = true
+    for i in 0..<(count + 3) {
+        let result = try Baren.measureJob(entry: input.lastPathComponent, root: root, texmf: texmf, fontProfile: profile, engineProfile: engineProfile)
+        if let firstWork { identicalWork = identicalWork && firstWork == result.work }
+        else { firstWork = result.work }
+        let bytes = try Baren.json(result.document)
+        if let expected, expected != bytes { throw failure("Output changed between benchmark runs") }
+        expected = bytes
+        lastEvents = result.events
+        pages = result.document.pages.count
+        if i >= 3 {
+            engineTimes.append(result.engineNS); layout.append(result.layoutNS)
+            total.append(result.engineNS + result.layoutNS)
+        }
+    }
+    func quantiles(_ samples: [UInt64]) -> [String: Double] {
+        let sorted = samples.sorted()
+        func value(_ p: Double) -> Double {
+            Double(sorted[Int(ceil(p * Double(sorted.count))) - 1]) / 1_000_000
+        }
+        return ["p50": value(0.50), "p95": value(0.95)]
+    }
+    guard let work = firstWork else { throw failure("No benchmark samples") }
+    let report: [String: Any] = [
+        "operationCounts": ["passes": work.passes, "executionSteps": work.executionSteps,
+                            "pushedTokens": work.pushedTokens, "sourceBytesRead": work.sourceBytesRead,
+                            "budgetedTextBytes": work.budgetedTextBytes],
+        "operationCountsIdentical": identicalWork,
+        "profile": "warm-process-fresh-tex-job", "unit": "ms", "warmups": 3, "samples": count,
+        "events": lastEvents, "pages": pages, "outputIdentical": true,
+        "engine": quantiles(engineTimes), "layoutIncludingTFM": quantiles(layout), "total": quantiles(total)
+    ]
+    let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+    print(String(decoding: data, as: UTF8.self))
+}
+
+private func inputData(at path: String, limit: Int) throws -> Data {
+    let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+    defer { try? handle.close() }
+    var bytes = Data()
+    while bytes.count <= limit {
+        guard let chunk = try handle.read(upToCount: min(65_536, limit + 1 - bytes.count)), !chunk.isEmpty else { break }
+        bytes.append(chunk)
+    }
+    return bytes
+}
+
+private func indexText(at path: String, limit: Int) throws -> String {
+    let bytes = try inputData(at: path, limit: limit)
+    guard bytes.count <= limit, let text = String(data: bytes, encoding: .utf8) else {
+        throw failure("Expected UTF-8 input of at most " + String(limit) + " bytes: " + path)
+    }
+    return text
+}
+
+func run(_ args: [String]) throws {
+    if args.first == "diagnose" {
+        let status = try diagnose(Array(args.dropFirst()))
+        if status != 0 { exit(status) }
+        return
+    }
+    guard let cmd = args.first else { print(help); return }
+    if ["--help","-h","help"].contains(cmd) { print(help); return }
+    if cmd == "--version" { print("Baren \(version)"); return }
+    if cmd == "inspect-xdv" {
+        guard args.count == 2 else { throw failure("Usage: baren inspect-xdv FILE.xdv") }
+        let data = try inputData(at: args[1], limit: XDVInspection.maximumBytes)
+        let result = try XDVInspection.inspect(data)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+        FileHandle.standardOutput.write(try encoder.encode(result))
+        return
+    }
+    if cmd == "shape-text" {
+        guard let helper = Bundle.module.url(forResource: "harfbuzz_shape", withExtension: "py") else {
+            throw failure("The packaged HarfBuzz bridge is missing")
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["BAREN_PYTHON"] ?? "/usr/bin/python3")
+        process.arguments = [helper.path] + Array(args.dropFirst())
+        try process.run()
+        process.waitUntilExit()
+        if process.terminationStatus != 0 { exit(process.terminationStatus) }
+        return
+    }
+    if cmd == "write-xdv" {
+        guard args.count == 4, args[2] == "-o" else { throw failure("Usage: baren write-xdv PAGE-RECORDS.json -o OUTPUT.xdv") }
+        let limit = 4 * XDVInspection.maximumBytes
+        let data = try inputData(at: args[1], limit: limit)
+        guard data.count <= limit else { throw failure("XDV page JSON exceeds 64 MiB") }
+        let document = try JSONDecoder().decode(XDVInspection.self, from: data)
+        let binary = try document.encodedXDV()
+        try binary.write(to: URL(fileURLWithPath: args[3]), options: .atomic)
+        return
+    }
+    if cmd == "engines" {
+        guard args.count == 1 else { throw failure("Usage: baren engines") }
+        let rows: [[String: Any]] = LaTeXEngine.allCases.map { engine in
+            ["latexEngine": engine.rawValue, "engineProfile": engine.engineProfile?.rawValue as Any? ?? NSNull()]
+        }
+        let output = try JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
+        print(String(decoding: output, as: UTF8.self))
+        return
+    }
+    if cmd == "bibtex" {
+        guard args.count == 2 || (args.count == 4 && args[2] == "--texmf") else { throw failure("Expected baren bibtex FILE.aux [--texmf DIR]") }
+        let file = URL(fileURLWithPath: args[1]).standardizedFileURL
+        let tree = args.count == 4 ? URL(fileURLWithPath: args[3]) : nil
+        let result = try BarenBibTeX.generate(entry: file.lastPathComponent, root: file.deletingLastPathComponent(), texmf: tree)
+        for line in result.messages + result.warnings { FileHandle.standardError.write(Data(("BibTeX: " + line + "\n").utf8)) }
+        try FileHandle.standardOutput.write(contentsOf: Data(result.bibliography.utf8))
+        return
+    }
+    if cmd == "index" {
+        guard args.count == 2 || (args.count == 4 && args[2] == "--index-style") else {
+            throw failure("Expected baren index FILE.idx [--index-style STYLE.ist]")
+        }
+        let source = try indexText(at: args[1], limit: 1_048_576)
+        let style = args.count == 4 ? try indexText(at: args[3], limit: 65_536) : nil
+        let index = try BackOfBookIndex.generate(source, style: style)
+        try FileHandle.standardOutput.write(contentsOf: Data(index.utf8))
+        return
+    }
+    guard ["build","check","bench","project"].contains(cmd), args.count >= 2 else { throw failure(help) }
+    let input = URL(fileURLWithPath: args[1]).standardizedFileURL
+    if cmd == "bench" { try benchmark(input, options: args.dropFirst(2)); return }
+    var output = URL(fileURLWithPath: "baren-out").standardizedFileURL
+    var texmf: URL?
+    var engine = EngineOptions()
+    var fontProfile: BarenFontProfile = .bundled
+    var readerLayout: ReaderPageLayout?
+    var indexStyle: String?
+    var timeoutMilliseconds: Int?
+    var psnfssTimes: PSNFSSTimesPrintCatalog?
+    var bitmapOrigin: BarenBitmapOrigin?
+    var wantPDF = false, wantDVI = false, generateBibliography = false, generateIndex = false, maxPasses = 5
+    var i = 2
+    while i < args.count {
+        if args[i] == "--bibtex" { generateBibliography = true; i += 1; continue }
+        if args[i] == "--makeindex" { generateIndex = true; i += 1; continue }
+        guard i+1 < args.count else { throw failure(help) }
+        if args[i] == "--max-passes", let n = Int(args[i+1]), (1...8).contains(n) {
+            maxPasses = n; i += 2; continue
+        }
+        if args[i] == "--timeout-ms" {
+            guard timeoutMilliseconds == nil, let value = Int(args[i+1]), value > 0 else {
+                throw failure("Expected one positive --timeout-ms value")
+            }
+            timeoutMilliseconds = value
+            i += 2; continue
+        }
+        if args[i] == "--engine-profile" || args[i] == "--latex-engine" {
+            try engine.set(args[i], value: args[i + 1])
+            i += 2; continue
+        }
+        if args[i] == "--font-profile" {
+            guard let profile = BarenFontProfile(rawValue: args[i+1]) else { throw failure("Expected bundled or computer-modern") }
+            fontProfile = profile; i += 2; continue
+        }
+        if args[i] == "--index-style" {
+            indexStyle = try indexText(at: args[i + 1], limit: 65_536)
+            i += 2; continue
+        }
+        if args[i] == "--reader-layout" {
+            let data = try Data(contentsOf: URL(fileURLWithPath: args[i + 1]))
+            readerLayout = try JSONDecoder().decode(ReaderPageLayout.self, from: data)
+            i += 2; continue
+        }
+        if args[i] == "--texmf" { texmf = URL(fileURLWithPath: args[i+1]); i += 2; continue }
+        guard cmd == "build" else { throw failure(help) }
+        if args[i] == "-o" || args[i] == "--output" { output = URL(fileURLWithPath: args[i+1]).standardizedFileURL }
+        else if args[i] == "--bitmap-origin" {
+            guard bitmapOrigin == nil, let value = BarenBitmapOrigin(rawValue: args[i+1]) else {
+                throw failure("Expected one --bitmap-origin metafont or dvipdfmx")
+            }
+            bitmapOrigin = value
+        }
+        else if args[i] == "--ps2pk35-catalog" {
+            guard psnfssTimes == nil else { throw failure("Supply a single --ps2pk35-catalog") }
+            let data = try Data(contentsOf: URL(fileURLWithPath: args[i+1]), options: .mappedIfSafe)
+            psnfssTimes = try PSNFSSTimesPrintCatalog(data: data)
+        } else if args[i] == "--emit" {
+            let names = Set(args[i+1].split(separator: ",").map(String.init))
+            guard !names.isEmpty, names.isSubset(of: ["pdf","html","json","dvi"]) else { throw failure("Supported outputs: html,json,pdf,dvi") }
+            wantPDF = names.contains("pdf")
+            wantDVI = names.contains("dvi")
+        } else { throw failure("Unknown option: " + args[i]) }
+        i += 2
+    }
+    let engineProfile = try engine.resolve()
+    if wantDVI && (engineProfile != .dvi || fontProfile != .computerModern) {
+        throw failure("DVI output requires --latex-engine latex --font-profile computer-modern")
+    }
+    if cmd == "project" {
+        var portable = try Baren.withTimeLimit(milliseconds: timeoutMilliseconds) {
+            try Baren.portableProject(entry: input.lastPathComponent, root: input.deletingLastPathComponent(), texmf: texmf, maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
+        }
+        portable.latexEngine = engine.latexEngine
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        FileHandle.standardOutput.write(try encoder.encode(portable))
+        return
+    }
+    let compiled = try Baren.withTimeLimit(milliseconds: timeoutMilliseconds) {
+        try Baren.compileProject(entry: input.lastPathComponent, root: input.deletingLastPathComponent(), maxPasses: maxPasses, texmf: texmf, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
+    }
+    let doc = compiled.document
+    for msg in doc.messages { FileHandle.standardError.write(Data((msg + "\n").utf8)) }
+    if cmd == "build" {
+        try writeBuild(compiled, to: output, pdf: wantPDF, dvi: wantDVI, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin ?? .metafont)
+        print(output.appendingPathComponent("index.html").path)
+    }
+    print("\(doc.pages.count) page(s), \(doc.inputs.count) input(s)")
+}
+
+do {
+    try run(Array(CommandLine.arguments.dropFirst()))
+} catch {
+    FileHandle.standardError.write(Data(("baren: " + String(describing: error) + "\n").utf8))
+    exit(1)
+}

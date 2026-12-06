@@ -1,0 +1,26 @@
+\documentclass{article}
+\makeatletter
+\newwrite\warningcapture
+\immediate\openout\warningcapture=warnings.txt
+\begingroup
+\let\@unused\warningcapture
+\def\on@line{ ON-LINE}
+\def\MessageBreak{RESTORED-MESSAGE-BREAK}
+\let\savedWarning\PackageWarning
+\let\savedNoLine\PackageWarningNoLine
+\let\savedGeneric\GenericWarning
+\PackageWarning{outer}{Before\MessageBreak newline}
+\typeout{BAREN-MESSAGE-BREAK:\MessageBreak}
+\begingroup
+\def\GenericWarning#1#2{\typeout{BAREN-CUSTOM:\detokenize{#2}}}
+\savedWarning{inner}{Changed destination}
+\savedNoLine{inner}{Changed destination without line}
+\endgroup
+\savedWarning{outer}{After\MessageBreak newline}
+\savedGeneric{PREFIX: }{Saved generic\MessageBreak newline}
+\endgroup
+\immediate\closeout\warningcapture
+\makeatother
+\begin{document}
+Warning aliases respect local changes.
+\end{document}

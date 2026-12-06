@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\existingName{old}
+\@rc@ifdefinable\existingName{\def\existingName{renewed}}
+\ifx\@ifdefinable\@@ifdefinable\typeout{BAREN-RENEW-RESTORED=yes}\else\typeout{BAREN-RENEW-RESTORED=no}\fi
+\typeout{BAREN-RENEW=\existingName}
+\def\@notdefinable{\typeout{BAREN-RENEW-REJECT=\reserved@a}}
+\@ifdefinable\existingName{\typeout{BAREN-WRONG=renew}}
+\begin{document}\noindent \existingName.\end{document}

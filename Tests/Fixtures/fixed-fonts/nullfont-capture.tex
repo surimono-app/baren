@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\usefont#1#2#3#4{\nullfont}
+\DeclareFixedFont\fixed{OT1}{cmr}{bx}{n}{12}
+\typeout{BAREN-NULL:\ifx\fixed\nullfont yes\else no\fi;\meaning\fixed}
+\typeout{BAREN-PRIMITIVE:\meaning\nullfont}
+{\escapechar=-1\typeout{BAREN-NOESCAPE:\meaning\nullfont;\meaning\fixed}}
+\begin{document}\noindent AV\par\end{document}

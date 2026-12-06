@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{\AE{} \DH{} \DJ{} \L{} \NG{} \OE{} \O{} \SS{}}
+\probe{\TH{} \ae{} \dh{} \dj{} \guillemetleft{} \guillemetright{} \guillemotleft{} \guillemotright{}}
+\probe{\guilsinglleft{} \guilsinglright{} \i{} \j{} \ij{} \IJ{} \l{} \ng{}}
+\probe{\oe{} \o{} \quotedblbase{} \quotesinglbase{} \ss{} \textasciicircum{} \textasciitilde{} \textbackslash{}}
+\probe{\textbar{} \textcompwordmark{} \textdollar{} \textemdash{} \textendash{} \textexclamdown{} \textgreater{} \textless{}}
+\probe{\textquestiondown{} \textquotedblleft{} \textquotedblright{} \textquotedbl{} \textquoteleft{} \textquoteright{} \textsection{} \textsterling{}}
+\probe{\textunderscore{} \textvisiblespace{} \th{} \textbraceleft{} \textbraceright{}}
+\end{document}

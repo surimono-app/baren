@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-FLOAT-OUTPUT=\thepage/\the\outputpenalty/\the\deadcycles/\the\maxdepth}}
+\makeatother
+\begin{document}
+\maxdeadcycles=100
+\begin{figure}[p]\centering Float only.\end{figure}
+\maxdepth=12pt\clearpage
+\typeout{BAREN-FLOAT-RETURN=\thepage/\the\outputpenalty/\the\deadcycles/\the\maxdepth}
+Body.
+\end{document}

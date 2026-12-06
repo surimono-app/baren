@@ -1,0 +1,18 @@
+\ExplSyntaxOn
+\seq_new:N\myseq \def\word{W}\let\alias\word
+\seq_put_right:Nn\myseq{\word}\seq_put_right:Nn\myseq{{A}}\seq_put_right:Nn\myseq{\alias}
+\seq_put_right:Nn\myseq{{A}}\seq_put_right:Nn\myseq{#1}\seq_put_right:Nn\myseq{}
+\seq_put_right:Nn\myseq{\word}\seq_remove_duplicates:N\myseq
+\seq_map_inline:Nn\myseq{\typeout{TEST-seq=[\detokenize{#1}]}}
+\seq_pop_right:NN\myseq\result\typeout{TEST-pop-empty=\tl_if_empty:NTF\result{yes}{no}}
+\seq_pop_right:NN\myseq\result\typeout{TEST-pop-hash=[\meaning\result]}
+{\seq_clear:N\myseq\seq_pop_right:NN\myseq\result\typeout{TEST-pop-missing=\ifx\result\q_no_value yes\else no\fi}}
+\prop_new:N\myprop\prop_put_from_keyval:Nn\myprop{ a={x,y}, b={ {v} }, a={\word},{}={},,}
+\prop_get:NnN\myprop{a}\result \typeout{TEST-a=[\meaning\result]}
+\prop_get:NnN\myprop{absent}\result \typeout{TEST-prop-missing=\ifx\result\q_no_value yes\else no\fi}
+\def\result{unchanged}\def\which{b}
+\prop_get:NoNF\myprop\which\result{\def\result{wrong}}\typeout{TEST-b=[\meaning\result]}
+\prop_get:NnNF\myprop{absent}\result{\typeout{TEST-missing-keeps=[\meaning\result]}}
+\typeout{TEST-blank=\prop_if_in:NnTF\myprop{}{yes}{no}}
+\prop_gclear:N\myprop\typeout{TEST-clear=\prop_if_empty:NTF\myprop{yes}{no}}
+\ExplSyntaxOff

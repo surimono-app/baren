@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\usepackage{pgf}
+\pagestyle{empty}
+\begin{document}
+\makeatletter
+\noindent X\hbox{%
+  \pgfsys@beginpicture
+  \pgfsys@beginscope
+  \pgfsys@transformcm{1.125}{0}{0}{1.125}{1bp}{-1bp}%
+  \pgfsys@setlinewidth{1bp}%
+  \pgfsys@color@rgb{1}{0}{0}%
+  \pgfsys@moveto{0bp}{0bp}\pgfsys@lineto{24bp}{0bp}\pgfsys@stroke
+  \pgfsys@beginscope
+  \pgfsys@transformcm{1}{0}{0}{1}{27bp}{0bp}%
+  \pgfsys@rect{0bp}{0bp}{10bp}{8bp}\pgfsys@clipnext\pgfsys@discardpath
+  \pgfsys@color@rgb{0}{0}{1}%
+  \pgfsys@moveto{-2bp}{-2bp}\pgfsys@curveto{4bp}{16bp}{7bp}{16bp}{12bp}{-2bp}%
+  \pgfsys@closepath\pgfsys@fill
+  \pgfsys@endscope
+  \pgfsys@moveto{40bp}{0bp}\pgfsys@lineto{48bp}{0bp}\pgfsys@stroke
+  \pgfsys@endscope
+  \pgfsys@endpicture
+  \kern50bp}Y.
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\allocationnumber=77
+{\globaldefs=-1
+ \newlanguage\locallanguage
+ \immediate\write16{BAREN-LANG-inner:\number\locallanguage,\the\count19,\the\allocationnumber}}
+\immediate\write16{BAREN-LANG-outer:\the\count19,\the\allocationnumber,\ifdefined\locallanguage yes\else no\fi}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

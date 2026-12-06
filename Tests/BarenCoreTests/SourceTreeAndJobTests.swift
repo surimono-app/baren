@@ -1,0 +1,148 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class SourceTreeAndJobTests: XCTestCase {
+    private func withTree(_ block: (URL, URL) throws -> Void) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let project = root.appendingPathComponent("project"), tree = root.appendingPathComponent("dist")
+        let fm = FileManager.default
+        try fm.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let installed = ["tex/latex/toolkit/preset.sty":"\\typeout{latex}",
+                         "tex/latex-dev/toolkit/preset.sty":"\\typeout{development}",
+                         "tex/generic/toolkit/preset.sty":"\\typeout{generic}"]
+        for (filename, text) in installed {
+            let url = tree.appendingPathComponent(filename)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to:url)
+        }
+        try Data(#"\documentclass{baren}\usepackage{preset}\begin{document}Text\end{document}"#.utf8)
+            .write(to: project.appendingPathComponent("paper.tex"))
+        try block(project, tree)
+    }
+
+    func testExplicitSourceTreePrecedenceAndPortableProject() throws {
+        try withTree { project, tree in
+            let build = try Baren.compileProject(entry:"paper.tex", root:project, texmf:tree)
+            XCTAssertEqual(build.document.messages, ["latex"])
+            XCTAssertEqual(build.document.inputs, ["paper.tex","preset.sty"])
+            let packed = try Baren.portableProject(entry:"paper.tex", root:project, texmf:tree)
+            XCTAssertEqual(packed.origins["preset.sty"], "texmf-dist/tex/latex/toolkit/preset.sty")
+            let other = try Baren.compile(entry:packed.entry, files:packed.files)
+            XCTAssertEqual(try Baren.json(build.document), try Baren.json(other))
+            try Data(#"\typeout{local}"#.utf8).write(to:project.appendingPathComponent("preset.sty"))
+            let local = try Baren.compileProject(entry:"paper.tex", root:project, texmf:tree)
+            XCTAssertEqual(local.document.messages, ["local"])
+            XCTAssertEqual(try Baren.portableProject(entry:"paper.tex",root:project,texmf:tree).origins["preset.sty"], "preset.sty")
+        }
+    }
+
+    func testJournalSubstyleIsResolvedAndPackedWithItsOrigin() throws {
+        try withTree { project, tree in
+            let path = "tex/latex/toolkit/aps4-2.rtx"
+            try Data(#"\typeout{journal-style}"#.utf8).write(to: tree.appendingPathComponent(path))
+            try Data(#"\documentclass{baren}\input{aps4-2.rtx}\begin{document}A\end{document}"#.utf8)
+                .write(to: project.appendingPathComponent("paper.tex"))
+            let packed = try Baren.portableProject(entry: "paper.tex", root: project, texmf: tree)
+            XCTAssertEqual(packed.origins["aps4-2.rtx"], "texmf-dist/" + path)
+            XCTAssertEqual(try Baren.compile(entry: packed.entry, files: packed.files).messages, ["journal-style"])
+        }
+    }
+
+    func testAmbiguousSourcesAndEscapingLinksAreRejected() throws {
+        try withTree { project, tree in
+            let folder = tree.appendingPathComponent("tex/latex/second")
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            let duplicate = folder.appendingPathComponent("preset.sty")
+            try Data("duplicate".utf8).write(to:duplicate)
+            XCTAssertThrowsError(try Baren.compileProject(entry:"paper.tex",root:project,texmf:tree)) {
+                XCTAssertTrue(String(describing:$0).contains("Ambiguous TeX distribution source"))
+            }
+            try FileManager.default.removeItem(at:duplicate)
+            let original = tree.appendingPathComponent("tex/latex/toolkit/preset.sty")
+            try FileManager.default.removeItem(at:original)
+            try FileManager.default.createSymbolicLink(at:original,withDestinationURL:project.appendingPathComponent("paper.tex"))
+            XCTAssertThrowsError(try Baren.compileProject(entry:"paper.tex",root:project,texmf:tree)) {
+                XCTAssertTrue(String(describing:$0).contains("outside project"))
+            }
+        }
+    }
+
+    func testDirectoryNamesAndSymlinksInDistributionIndex() throws {
+        try withTree { _, tree in
+            let fm = FileManager.default
+            let base = tree.appendingPathComponent("tex/latex")
+            let nested = base.appendingPathComponent("日本語/文書")
+            let hidden = base.appendingPathComponent(".private")
+            for directory in [nested, hidden] {
+                try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+                try Data("one".utf8).write(to: directory.appendingPathComponent("sample.cls"))
+            }
+            try fm.createSymbolicLink(at: base.appendingPathComponent("alias"), withDestinationURL: nested)
+            let indexed = try TeXSourceTree(root: tree)
+            XCTAssertEqual(indexed.paths["sample.cls"], ["tex/latex/日本語/文書/sample.cls"])
+            XCTAssertEqual(try indexed.read("sample.cls")?.text, "one")
+        }
+    }
+
+    func testBibliographyStylesUseTheirOwnDistributionTree() throws {
+        try withTree { project, tree in
+            let style = "journal.bst"
+            for (path, contents) in [("tex/latex/publisher/", "unrelated TeX input"),
+                                     ("bibtex/bst/publisher/", "publisher style")] {
+                let area = tree.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: area, withIntermediateDirectories: true)
+                try Data(contents.utf8).write(to: area.appendingPathComponent(style))
+            }
+            let sources = try ProjectInputs.sources(root: project, texmf: tree)
+            XCTAssertEqual(try sources.readIfPresent(style)?.origin, "texmf-dist/bibtex/bst/publisher/journal.bst")
+            try Data("local style".utf8).write(to: project.appendingPathComponent(style))
+            XCTAssertEqual(try sources.read(style).text, "local style")
+        }
+    }
+
+    func testSameNamedDocumentsHaveIndependentConcurrentStreams() async throws {
+        let results = try await withThrowingTaskGroup(of: (Int, String).self) { group in
+            for index in 1...24 {
+                group.addTask {
+                    let source = #"\newwrite\out\immediate\openout\out=same.txt \immediate\write\out{"# + String(index) + #"}\immediate\closeout\out"#
+                    let compiled = try Baren.compileProject(entry:"main.tex",files:["main.tex":source])
+                    return (index, compiled.auxiliary.files["same.txt"] ?? "")
+                }
+            }
+            var results: [Int: String] = [:]
+            for try await (index, text) in group { results[index] = text }
+            return results
+        }
+        XCTAssertEqual(results.count, 24)
+        for (index, text) in results { XCTAssertEqual(text, String(index) + "\n") }
+    }
+
+    func testCancellingOneJobDoesNotChangeAnotherOrItsRetry() async throws {
+        let ready = AsyncStream<Void>.makeStream()
+        let resume = DispatchSemaphore(value: 0)
+        let cancelled = Task.detached {
+            let source = #"\immediate\openout0=same.txt \immediate\write0{partial}\def\longwork{\relax\longwork}\longwork"#
+            return try Baren.compileProject(entry:"main.tex",files:["main.tex":source]) { event in
+                if case .wroteVirtualFile("same.txt") = event {
+                    ready.continuation.yield(())
+                    ready.continuation.finish()
+                    resume.wait()
+                }
+            }
+        }
+        for await _ in ready.stream { break }
+        let source = #"\immediate\openout0=same.txt \immediate\write0{complete}\immediate\closeout0 Ok"#
+        let other = Task.detached { try Baren.compileProject(entry:"main.tex",files:["main.tex":source]) }
+        cancelled.cancel()
+        resume.signal()
+        do { _ = try await cancelled.value; XCTFail("Cancelled job completed") }
+        catch is CancellationError { }
+        let completed = try await other.value
+        let retry = try Baren.compileProject(entry:"main.tex",files:["main.tex":source])
+        XCTAssertEqual(completed.auxiliary.files, ["same.txt":"complete\n"])
+        XCTAssertEqual(completed.auxiliary.files, retry.auxiliary.files)
+        XCTAssertEqual(try Baren.json(completed.document), try Baren.json(retry.document))
+    }
+}

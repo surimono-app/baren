@@ -1,0 +1,22 @@
+\documentclass{article}
+\makeatletter
+\DeclareFontEncoding{Xx}{}{}
+\DeclareFontFamily{Xx}{cmr}{}
+\DeclareFontShape{Xx}{cmr}{m}{n}{<->cmr10}{}
+\DeclareFontSubstitution{Xx}{cmr}{m}{n}
+\DeclareTextCommand\'{Xx}[1]{#1X}
+\DeclareUnicodeCharacter{2603}{fi}
+\DeclareUnicodeCharacter{1F642}{OK}
+\def\Probe#1#2{\setbox0\hbox{#2}\typeout{BAREN:#1=\number\wd0,\number\ht0,\number\dp0}\noindent\box0\par}
+\edef\Saved{é}
+\typeout{BAREN:INPUT=\inputencodingname}
+\typeout{BAREN:CATCODES=\the\catcode195,\the\catcode169}
+\begin{document}
+\Probe{ot1}{é}
+{\fontencoding{Xx}\enc@update\Probe{declared-encoding}{é}}
+\Probe{restored-ot1}{é}
+\Probe{saved}{\Saved}
+\Probe{declared}{☃ 🙂}
+\Probe{ligatures}{fi ﬁ ffi ﬃ ff ﬀ fl ﬂ ffl ﬄ st ﬅ ﬆ}
+\Probe{bold-italic}{\textbf{\textit{é É à Ä}}}
+\end{document}

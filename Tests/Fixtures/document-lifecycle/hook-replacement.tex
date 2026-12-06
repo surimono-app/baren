@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\let\savedDocument\document
+\let\document\UNDEFINED
+\AddToHook{env/document/before}{\typeout{BAREN-HOOK=defines-entry}\let\document\savedDocument}
+\AddToHook{env/document/begin}{\let\hookDocument\document\def\document{\typeout{BAREN-HOOK=wrap-before}\hookDocument\typeout{BAREN-HOOK=wrap-after}}}
+\AtBeginDocument{\typeout{BAREN-HOOK=begin-main}}
+\begin{document}\noindent Hooks may replace the entry macro.\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn\__file_mismatched_dependency_error:nn#1#2
+  {\typeout{BAREN-DEPEND:callback-level=\the\currentiflevel}}
+\typeout{BAREN-DEPEND:before-level=\the\currentiflevel}
+\__kernel_dependency_version_check:nn{2099-01-01}{future.def}
+\iftrue
+ \__kernel_dependency_version_check:nn{2099-01-01}{nested.def}
+\fi
+\typeout{BAREN-DEPEND:after-level=\the\currentiflevel}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}\begin{document}
+\newbox\whole\newbox\first\newbox\second
+\splittopskip=10pt\splitmaxdepth=1pt
+\setbox\whole=\vbox{\baselineskip=0pt\lineskip=0pt\lineskiplimit=0pt
+\hbox{gyp}\kern2pt\vskip2pt plus2pt\hbox{Beta}\vskip4pt\hbox{Gamma}}
+{\setbox\first=\vsplit\whole to 10pt\typeout{BAREN-LOCAL=\the\ht\first/\the\dp\first}\box\first}
+\typeout{BAREN-REST=\the\ht\whole/\the\dp\whole}
+\setbox\second=\vsplit\whole to 40pt\box\second
+\ifvoid\whole\typeout{BAREN-VOID=YES}\else\typeout{BAREN-VOID=NO}\fi
+\end{document}

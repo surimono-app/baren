@@ -1,0 +1,15 @@
+\NewExpandableDocumentCommand\DelimitedSample{t! d() D<>{default} m}{\IfBooleanTF{#1}{T}{F}/\IfNoValueTF{#2}{missing}{#2}/#3/#4}
+\typeout{BAREN:delimited=\DelimitedSample!(one(two)three)<four<five>six>{tail}}
+\typeout{BAREN:absent=\DelimitedSample{tail}}
+\typeout{BAREN:groupdelim=\DelimitedSample{!}{(}a(b)c)<q>{tail}}
+\typeout{BAREN:groupvalues=\DelimitedSample({a)(b})<{{c}}>{tail}}
+\NewExpandableDocumentCommand\RequiredSample{r() R<>{fallback}}{#1/#2}
+\typeout{BAREN:required=\RequiredSample(left(right))<last>}
+\NewExpandableDocumentCommand\SameDelimiter{d||m}{\IfNoValueTF{#1}{missing}{#1}/#2}
+\typeout{BAREN:same=\SameDelimiter|a|{b}}
+\typeout{BAREN:samemissing=\SameDelimiter{b}}
+\def\start{<}\def\stop{>}
+\NewExpandableDocumentCommand\ControlDelimiter{d\start\stop m}{\IfNoValueTF{#1}{missing}{#1}/#2}
+\typeout{BAREN:control=\ControlDelimiter\start first\start nested\stop last\stop{tail}}
+\NewDocumentCommand\RobustSample{d()m}{\typeout{BAREN:robust=\IfNoValueTF{#1}{missing}{#1}/#2}}
+\RobustSample{(}

@@ -1,0 +1,7 @@
+\documentclass{minimal}
+\newcounter{example}
+\begin{document}
+\noindent A\ref{target_key}B\pageref{target_key}C\par
+\newpage
+\refstepcounter{example}\noindent D\label{target_key}E\theexample F\par
+\end{document}

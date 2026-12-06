@@ -1,0 +1,35 @@
+\makeatletter
+\def\peek#1{\ifx\next#1yes\else no\fi}
+\def\C#1{\typeout{BAREN:look=\peek X}}
+\futurelet\next\C X
+{\def\ex{\typeout{BAREN:meaning}}\global\futurelet\next\relax\ex}\next
+\def\take#1{\typeout{BAREN:consumed=\string#1}}
+\@ifnextchar*{\typeout{BAREN:star}\take}{\typeout{BAREN:no-star}}  *
+\newcommand\letter[2][Z]{\typeout{BAREN:letter=#1/#2}}
+\letter{A}\letter[B]{C}\csname\string\letter\endcsname[D]{E}
+\edef\letter{\noexpand\@dblarg\expandafter\noexpand\csname\string\letter\endcsname}
+\letter{F}\letter[G]{H}
+\title{Gold}\author{Jane}\date{Today}\typeout{BAREN:meta=\@title/\@author/\@date}
+\newbox\fboxr\typeout{BAREN:newbox=\the\fboxr/\the\allocationnumber}
+\def\alloc{\newinsert\oneins\typeout{BAREN:ins=\the\oneins/\the\count20/\the\float@count}}
+\alloc\alloc\alloc\alloc\alloc\alloc\alloc\alloc
+\makeatletter
+\def\yes{YES}\def\no{NO}
+\def\t#1{\if#1\yes\else\no\fi}
+\def\c#1{\ifcat#1\yes\else\no\fi}
+\def\letter{a}\let\ali=a \def\bb{b}\chardef\aa=97 
+\typeout{BAREN:letters=\t{a\letter}/\c{a\bb}/\t{\ali a}/\c{\ali\letter}}
+\typeout{BAREN:other=\t{a\string a}/\c{a\string a}/\t{\aa a}/\c{\aa a}}
+\typeout{BAREN:nonchars=\t{\aa\relax}/\c{\relax\penalty}}
+\typeout{BAREN:noex=\t{\noexpand\letter\noexpand\bb}/\c{\noexpand\letter\relax}}
+{\catcode`\!=13 \def!{x}\typeout{BAREN:active=\t{\noexpand!\string!}/\c{\noexpand!\string!}/\t{!x}/\c{\noexpand!\relax}}}
+\typeout{BAREN:roman=\romannumeral 499/\romannumeral0./\romannumeral-2.}
+\let\cond\ifcat\typeout{BAREN:skip=\iffalse\cond abBAD\fi\else GOOD\fi}
+\makeatletter
+\def\foo#1/#2;{#2\relax:#1/##}
+\long\protected\def\ll{ab}\outer\protected\long\def\zz{X}\chardef\cc=12 \mathchardef\mm="225
+\def\sh#1{\typeout{BAREN:\meaning#1.}}
+\sh\foo\sh\ll\sh\relax\sh a\sh !\sh\cc\sh\mm\sh\count@\sh\everymath\sh\@tempdima\sh\space\sh\missing
+\def\literal#1#2{\typeout{BAREN:pair=\meaning#1/\meaning#2}}\literal##\literal^_\literal$&
+\begingroup\escapechar=-1 \sh\foo\sh\relax\sh\cc\endgroup
+\typeout{BAREN:zz=\expandafter\meaning\csname zz\endcsname}

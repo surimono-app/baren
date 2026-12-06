@@ -1,0 +1,11 @@
+BAREN:file
+BAREN:in-end=tails.sty
+BAREN:after-registration
+BAREN:old-tail=tails.sty
+BAREN:after=.
+BAREN:begin-class-first
+BAREN:begin-class-last
+BAREN:begin-package
+BAREN:end-class-first
+BAREN:end-class-last
+BAREN:end-package

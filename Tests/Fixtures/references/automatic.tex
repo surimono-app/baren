@@ -1,0 +1,10 @@
+\documentclass{minimal}
+\setlength{\textheight}{25pt}
+\newcounter{sample}
+\begin{document}
+\refstepcounter{sample}\noindent A\label{a}\par
+\refstepcounter{sample}\noindent B\label{b}\par
+\refstepcounter{sample}\noindent C\label{c}\par
+\refstepcounter{sample}\noindent D\label{d}\par
+\noindent E\pageref{a}\pageref{b}\pageref{c}\pageref{d}F\par
+\end{document}

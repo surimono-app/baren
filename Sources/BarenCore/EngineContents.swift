@@ -1,0 +1,111 @@
+// A contents list is populated only when the document opens it. The aux record
+// and the list use different spellings for the kernel's protected line ending.
+struct ContentsRecord {
+    let stream: Int
+    let ext: String
+    let level: String?
+    let tokens: [TeXToken]
+}
+
+extension EngineJob {
+    func listExtension() throws -> String {
+        let ext = try textArg()
+        guard !ext.isEmpty, ext.utf8.count <= 32, ext.utf8.allSatisfy({
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0)
+        }), ext != "aux" else { throw fail("Unsupported contents-list extension") }
+        return ext
+    }
+
+    func listFilename(_ ext: String) -> String { String(io.auxPath.dropLast(3)) + ext }
+
+    func captureContents(line: Bool, at source: SourcePoint) throws {
+        let ext = try listExtension()
+        let level = line ? try referenceKey() : nil
+        let argument = try argument()
+        if sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {
+            try push([controlToken("ifvmode"), controlToken("nobreak"), controlToken("fi")])
+        }
+        guard refs.writeEnabled else { return }
+        let protect = TeXSymbol.control("protect"), page = TeXSymbol.control("thepage")
+        let oldProtect = state.definitions[protect], oldPage = state.definitions[page]
+        defer { state.definitions[protect] = oldProtect; state.definitions[page] = oldPage }
+        state.definitions[protect] = state.definitions[.control("@unexpandable@protect")]
+        state.definitions[page] = .alias(.control("relax"))
+        let tokens = try expandList(argument, use: .diagnostic)
+        try fileOperation(.contents(ContentsRecord(stream: try auxiliaryStream(), ext: ext, level: level, tokens: tokens)), immediate: false, at: source)
+    }
+
+    func writeContents(_ record: ContentsRecord) throws {
+        let protect = TeXSymbol.control("protect")
+        let oldProtect = state.definitions[protect]
+        defer { state.definitions[protect] = oldProtect }
+        state.definitions[protect] = .alias(.control("noexpand"))
+        let payload = try diagnosticText(tokens: record.tokens, typeout: false)
+        let auxLine: String
+        if let level = record.level {
+            let page = try diagnosticText(tokens: [controlToken("thepage")], typeout: false)
+            let line = "\\contentsline {" + level + "}{" + payload + "}{" + page + "}{}"
+            auxLine = line + "\\protected@file@percent "
+        } else {
+            auxLine = payload
+        }
+        try writeAuxRecord("\\@writefile{" + record.ext + "}{" + auxLine + "}", to: record.stream)
+    }
+
+    func startContents() throws {
+        let name = listFilename(try listExtension())
+        guard refs.initialLists[name] == nil else { throw fail("Contents list opened twice: " + name) }
+        let input = try virtualInput(name)
+        refs.initialLists[name] = input?.text ?? ""
+        if input != nil { try readFile(name, makeAtLetter: true) }
+    }
+
+    func routeListRecord() throws {
+        let name = listFilename(try listExtension())
+        var body = try argument()
+        guard refs.writeEnabled, refs.initialLists[name] != nil else { return }
+        var suffix = "\n"
+        var depth = 0
+        if let mark = body.firstIndex(where: { token in
+            if token.symbol.category == 1 { depth += 1 }
+            if token.symbol.category == 2 { depth -= 1 }
+            return depth == 0 && token.symbol == .control("protected@file@percent")
+        }) {
+            body.removeSubrange(mark...)
+            suffix = "%\n"
+        }
+        // The LaTeX kernel inserts the argument with \the\toks. Existing
+        // control tokens are printed and will expand when the list is read.
+        try appendOutput(spellTokens(body) + suffix, to: name)
+    }
+
+    func finishContents() throws {
+        guard refs.writeEnabled, !refs.initialLists.isEmpty else { return }
+        for name in refs.initialLists.keys { try appendOutput("", to: name) }
+        guard let aux = io.files[io.auxPath], !aux.isEmpty else { return }
+        // The real end-of-document list pass executes the aux source, including
+        // records written through a user-supplied output stream or macro.
+        let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+        replay.inheritTeXState(from: self)
+        replay.state.categories["@"] = 11
+        replay.io.entry = io.entry
+        replay.io.inherited = io.inherited.merging(io.files) { _, current in current }
+        replay.refs.initialLists = refs.initialLists
+        replay.refs.replayingAuxiliary = true
+        replay.frames = [TeXFrame(TeXReader(file: io.auxPath, text: aux), restoreAt: nil)]
+        while let token = try replay.raw() {
+            if token.symbol.category == 10 { continue }
+            if try replay.expandOne(token) { continue }
+            if replay.primitiveName(token) == "newlabel" {
+                _ = try replay.argument(); _ = try replay.argument()
+            } else { try replay.execute(token) }
+            guard !replay.done, replay.events.isEmpty, replay.pending.isEmpty, replay.io.pending.isEmpty else {
+                throw replay.fail("Unsupported typesetting or deferred output during auxiliary replay")
+            }
+        }
+        guard replay.saved.isEmpty, replay.conditions.isEmpty else { throw replay.fail("Unbalanced auxiliary replay") }
+        for name in refs.initialLists.keys {
+            if let text = replay.io.files[name] { try appendOutput(text, to: name) }
+        }
+    }
+}

@@ -1,0 +1,31 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \baren_take:n #1 { \tl_to_str:n {#1} }
+\cs_generate_variant:Nn \baren_take:n {v}
+\cs_new:Npn \baren_expand: {EXPANDED}
+\cs_new_protected:Npn \baren_protected: {PROTECTED}
+\tl_set:Nn \l_tmpa_tl { A\baren_expand: \baren_protected: {B} }
+\typeout{BAREN-TOKENS=\baren_take:v{l_tmpa_tl}}
+\cs_new:Npn \baren_name: {l_tmpa_tl}
+\typeout{BAREN-NAME=\baren_take:v{\baren_name:}}
+\group_begin:
+\tl_set:Nn \l_tmpa_tl {LOCAL}
+\typeout{BAREN-LOCAL=\baren_take:v{l_tmpa_tl}}
+\group_end:
+\typeout{BAREN-AFTER=\baren_take:v{l_tmpa_tl}}
+\int_new:N \l_baren_value_int
+\dim_new:N \l_baren_value_dim
+\skip_new:N \l_baren_value_skip
+\int_set:Nn \l_baren_value_int {37}
+\dim_set:Nn \l_baren_value_dim {2.5pt}
+\skip_set:Nn \l_baren_value_skip {3pt plus 1fil minus 2pt}
+\typeout{BAREN-REGISTERS=\baren_take:v{l_baren_value_int}/\baren_take:v{l_baren_value_dim}/\baren_take:v{l_baren_value_skip}}
+\newtoks\barenToks
+\barenToks={X\baren_expand: {Y}}
+\typeout{BAREN-TOKS=\baren_take:v{barenToks}}
+\cs_new_protected:Npn \baren_protected_tl {PROTECTED-VALUE}
+\typeout{BAREN-PROTECTED-VALUE=\baren_take:v{baren_protected_tl}}
+\cs_set:Npn \baren_take:n #1 {changed:\tl_to_str:n{#1}}
+\typeout{BAREN-LIVE=\baren_take:v{l_baren_value_int}}
+\ExplSyntaxOff
+\begin{document}Named variable values.\end{document}

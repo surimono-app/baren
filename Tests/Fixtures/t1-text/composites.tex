@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{\.{i} \.{\i} \u{A} \k{A} \'{C} \v{C} \v{D} \v{E}}
+\probe{\k{E} \u{G} \'{L} \v{L} \'{N} \v{N} \H{O} \'{R}}
+\probe{\v{R} \'{S} \v{S} \c{S} \v{T} \c{T} \H{U} \r{U}}
+\probe{\"{Y} \'{Z} \v{Z} \.{Z} \.{I} \u{a} \k{a} \'{c}}
+\probe{\v{c} \v{d} \v{e} \k{e} \u{g} \'{l} \v{l} \'{n}}
+\probe{\v{n} \H{o} \'{r} \v{r} \'{s} \v{s} \c{s} \v{t}}
+\probe{\c{t} \H{u} \r{u} \"{y} \'{z} \v{z} \.{z} \`{A}}
+\probe{\'{A} \^{A} \~{A} \"{A} \r{A} \c{C} \`{E} \'{E}}
+\probe{\^{E} \"{E} \`{I} \'{I} \^{I} \"{I} \~{N} \`{O}}
+\probe{\'{O} \^{O} \~{O} \"{O} \`{U} \'{U} \^{U} \"{U}}
+\probe{\'{Y} \`{a} \'{a} \^{a} \~{a} \"{a} \r{a} \c{c}}
+\probe{\`{e} \'{e} \^{e} \"{e} \`{i} \`{\i} \'{i} \'{\i}}
+\probe{\^{i} \^{\i} \"{i} \"{\i} \~{n} \`{o} \'{o} \^{o}}
+\probe{\~{o} \"{o} \`{u} \'{u} \^{u} \"{u} \'{y}}
+\end{document}

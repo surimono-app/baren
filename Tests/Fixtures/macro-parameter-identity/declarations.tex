@@ -1,0 +1,16 @@
+\documentclass{article}
+\begingroup
+  \catcode`\!=6
+  \gdef\a#1{#1}
+  \gdef\b!1{!1}
+  \gdef\c!1{#1}
+  \gdef\d#1{!1}
+\endgroup
+\typeout{BAREN-A=\meaning\a}
+\typeout{BAREN-B=\meaning\b}
+\typeout{BAREN-C=\meaning\c}
+\typeout{BAREN-D=\meaning\d}
+\ifx\a\b\typeout{BAREN-AB=yes}\else\typeout{BAREN-AB=no}\fi
+\ifx\b\c\typeout{BAREN-BC=yes}\else\typeout{BAREN-BC=no}\fi
+\ifx\a\d\typeout{BAREN-AD=yes}\else\typeout{BAREN-AD=no}\fi
+\begin{document}Parameter declaration spellings.\end{document}

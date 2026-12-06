@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox\newbox\copybox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\setbox\samplebox=\vbox{\hsize=12pt\leftline{Wide words.}\centerline{Wide words.}\rightline{Wide words.}}
+\report{SHRINK}\noindent\copy\samplebox\par
+\setbox\samplebox=\vbox{\hsize=120pt\centerline{A\hfil B}\centerline{C\hfill D}}
+\report{STRETCH}\noindent\copy\samplebox\par
+\end{document}

@@ -1,0 +1,23 @@
+\documentclass{article}
+\DeclareMathSymbol{\alternateGamma}{\mathord}{letters}{"00}
+\DeclareMathSymbol{!}{\mathrel}{symbols}{"21}
+\makeatletter
+\typeout{BAREN-MATH defaults=\the\mathcode`A/\the\delcode`(/\meaning\Gamma}
+\typeout{BAREN-MATH assigned=\the\mathcode`!/\meaning\alternateGamma}
+\makeatother
+\begin{document}
+\pagestyle{empty}
+\noindent $A!\alternateGamma+B$\par
+\begingroup
+\mathcode`!="2202 \delcode`?=\delcode`(
+\noindent $a!b\left?{1\over2}\right)$\par
+\global\mathcode`?="2206
+\endgroup
+\typeout{BAREN-MATH restored=\the\mathcode`!/\the\mathcode`?/\the\delcode`?}
+\noindent $A!B?C$.
+\noindent $ {\fam=0 A\mathchar"7141} + {\fam=1 \mathchar"7042}$.\par
+\mathchardef\testmath="7141 \noindent $\fam=0 \testmath {\fam=1 \testmath} \testmath \mathchar"7141$.\par
+\noindent $x' + \fam=0 A' + B'' + C'^2$.\par
+{\catcode33=13 \gdef!{\mathchar"2200\relax}}\mathcode33="8000
+\noindent $\fam=0 A!B$.
+\end{document}

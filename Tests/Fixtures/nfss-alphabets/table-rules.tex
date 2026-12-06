@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\probe#1#2{\setbox4=\hbox{#2}\typeout{TABLE-#1=\number\wd4/\number\ht4/\number\dp4}\noindent A\box4 B\par}
+\begin{document}
+\def\sample{\hline A&B\\\hline XX&g\\\hline}
+\probe{top}{\begin{tabular}[t]{lr}\sample\end{tabular}}
+\probe{center}{\begin{tabular}{lr}\sample\end{tabular}}
+\probe{bottom}{\begin{tabular}[b]{lr}\sample\end{tabular}}
+\probe{double}{\begin{tabular}{c}A\\\hline\hline B\end{tabular}}
+\probe{spacing}{\begin{tabular}{c}Ag\\[2pt]\noalign{\kern3pt}B\\[-1pt]\hline\end{tabular}}
+\probe{empty}{\begin{tabular}{cc}\hline\end{tabular}}
+\probe{explicit}{\begin{tabular}[t]{l}\noalign{\hrule width 70pt height 2pt depth 1pt}\hline A\\\hline\end{tabular}}
+\end{document}

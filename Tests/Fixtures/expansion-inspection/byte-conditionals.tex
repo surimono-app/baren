@@ -1,0 +1,44 @@
+\catcode94=7
+\def\measure#1{\ifx#1\relax\else\immediate\write16{BAREN:CODE=\number`#1!}\expandafter\measure\fi}
+\immediate\write16{BAREN:CASE=ascii-letters}
+\edef\result{\ifcat ABT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=ascii-categories}
+\edef\result{\ifcat A1T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=ascii-other}
+\edef\result{\ifcat 12T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=raw-e-acute}
+\edef\result{\ifcat éAT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=caret-e-acute}
+\edef\result{\ifcat ^^c3^^a9AT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=raw-water}
+\edef\result{\ifcat 水AT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=caret-water}
+\edef\result{\ifcat ^^e6^^b0^^b4AT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=single-eight-bit}
+\edef\result{\ifcat ^^e9AT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=active-continuation}
+{\catcode169=13 \def^^a9{Z}
+\edef\result{\ifcat éAT\else F\fi}\expandafter\measure\result\relax
+}
+\def\rawlatin{é}\def\encodedlatin{^^c3^^a9}
+\def\rawwater{水}\def\encodedwater{^^e6^^b0^^b4}
+\def\rawsmile{😀}\def\encodedsmile{^^f0^^9f^^98^^80}
+\immediate\write16{BAREN:CASE=raw-4byte}
+\edef\result{\ifcat 😀AT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=if-raw}
+\edef\result{\if éAT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=ifx-raw}
+\edef\result{\ifx éAT\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=ifdefined-raw}
+\edef\result{\ifdefined 水T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=defined-4byte}
+\edef\result{\ifdefined 😀T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=macro-latin}
+\edef\result{\ifx\rawlatin\encodedlatin T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=macro-water}
+\edef\result{\ifx\rawwater\encodedwater T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=macro-smile}
+\edef\result{\ifx\rawsmile\encodedsmile T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:CASE=expanded-both}
+\edef\result{\ifcat\rawwater\encodedwater T\else F\fi}\expandafter\measure\result\relax
+\immediate\write16{BAREN:DONE}

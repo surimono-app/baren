@@ -1,0 +1,14 @@
+% A different input language, still using standard MakeIndex syntax.
+keyword "\\bookentry"
+arg_open '['
+arg_close ']'
+level '>'
+actual '='
+encap ':'
+quote '&'
+escape '~'
+range_open '<'
+range_close '+'
+page_precedence "RrnaA"
+page_compositor "/"
+headings_flag 1

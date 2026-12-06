@@ -1,0 +1,12 @@
+\documentclass[a4paper]{article}
+\pagestyle{empty}
+\begin{document}
+\chardef\raw=36\relax
+\let\cash\textdollar
+\noindent {\itshape \raw\$\cash}{\bfseries\cash}
+{\renewcommand{\textdollar}{X}\textdollar\$}\textdollar
+A.\textdegree{} Next f\textdegree i.\par
+\setbox0=\hbox{\itshape\$}
+\typeout{TS1-BOX=\number\wd0/\number\ht0/\number\dp0}
+\noindent\copy0\copy0\box0 Z.\par
+\end{document}

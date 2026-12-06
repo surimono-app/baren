@@ -1,0 +1,34 @@
+\documentclass{article}
+\makeatletter
+\newwrite\warningcapture
+\immediate\openout\warningcapture=warnings.txt
+\begingroup
+\let\@unused\warningcapture
+\PackageWarning{probe}{Default source line}
+\def\on@line{ ON-LINE}
+\PackageWarning{probe}{Line one\MessageBreak line two}
+\PackageWarningNoLine{probe}{Without line}
+\ClassWarning{specimen}{Class line}
+\ClassWarningNoLine{specimen}{Class without line}
+\@latex@warning{Kernel line}
+\@latex@warning@no@line{Kernel without line}
+\PackageWarning{caption}{Caption text.^^JSee the documentation\@gobbletwo}
+\def\MT@warning{\PackageWarning{microtype}}
+\def\MT@warning@nl#1{\MT@warning{#1\@gobble}}
+\MT@warning@nl{Microtype text}
+\DeclareRobustCommand\sampleprotected{NOT-EXPANDED}
+\PackageWarning{probe}{Protected \sampleprotected}
+\GenericWarning{MORE: }{Generic\MessageBreak continuation}
+\PackageNote{probe}{Package note}
+\PackageNoteNoLine{probe}{Package note without line}
+\ClassNote{specimen}{Class note}
+\ClassNoteNoLine{specimen}{Class note without line}
+\@latex@note{Kernel note}
+\@latex@note@no@line{Kernel note without line}
+\endgroup
+\immediate\closeout\warningcapture
+\typeout{BAREN-WARNING-DONE}
+\makeatother
+\begin{document}
+Warnings preserve the following paragraph.
+\end{document}

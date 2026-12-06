@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{headings}
+\ExplSyntaxOn
+\cs_new:Npn \head_function:n #1 {#1}
+\cs_new_protected:Npn \changing {\cs_generate_variant:Nn\head_function:n{V}H}
+\ExplSyntaxOff
+\begin{document}\markright{\changing}\noindent A.\newpage\pagestyle{empty}
+\ExplSyntaxOn\typeout{BAREN-VARIANT=\cs_if_exist:NTF\head_function:V{YES}{NO}}\ExplSyntaxOff
+B.\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result#1{[#1]}
+\append\result{BC}\typeout{BAREN-PARAMETER-TARGET|\meaning\result}
+\def\delimited#1!{(#1)}
+\append\delimited{DEF!G}\typeout{BAREN-DELIMITED-TARGET|\meaning\delimited}
+\begin{document}X\end{document}

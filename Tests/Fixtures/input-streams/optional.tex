@@ -1,0 +1,6 @@
+\NewDocumentCommand\probe{o m}{\immediate\write16{BAREN![#2/\IfNoValueTF{#1}{missing}{present}/\detokenize{#1}]!END}}
+\probe{absent}\probe[]{empty}\probe[-NoValue-]{text}\probe[{[q]}]{nest}
+\ExplSyntaxOn
+\immediate\write16{BAREN![const/\IfNoValueTF{\c_novalue_tl}{yes}{no}]!END}
+\exp_args:NV \IfNoValueTF \c_novalue_tl {\typeout{BAREN![expanded/yes]!END}}{\typeout{wrong}}
+\ExplSyntaxOff

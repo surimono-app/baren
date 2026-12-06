@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\ps@headings{\let\@oddfoot\@empty\def\@oddhead{\hbox{}\rightmark\hfil\thepage}}
+\makeatother
+\pagestyle{headings}\newcount\headhits
+\def\effect{\global\advance\headhits1 }
+\protected\def\changing{\aftergroup\effect H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\typeout{BAREN-AFTERGROUP|\the\headhits}B.\end{document}

@@ -1,0 +1,18 @@
+\ExplSyntaxOn
+\typeout{BAREN-ALLOCATION=\the\count10}
+\ExplSyntaxOff
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-MODEL=\meaning\g__color_model_int/\int_use:N\g__color_model_int}
+\typeout{BAREN-INTERNAL=\meaning\l__color_internal_int/\int_use:N\l__color_internal_int}
+\typeout{BAREN-CURRENT=\l__color_current_tl}
+\typeout{BAREN-INTERNAL-TL=\l__color_internal_tl/\l__color_named_tl}
+\typeout{BAREN-FALLBACK=\c__color_fallback_cmyk_tl/\c__color_fallback_gray_tl/\c__color_fallback_rgb_tl}
+\typeout{BAREN-COLORANTS=\prop_item:Nn\g__color_colorants_prop{black}/\prop_item:Nn\g__color_colorants_prop{blue}/\prop_item:Nn\g__color_colorants_prop{cyan}/\prop_item:Nn\g__color_colorants_prop{green}/\prop_item:Nn\g__color_colorants_prop{magenta}/\prop_item:Nn\g__color_colorants_prop{none}/\prop_item:Nn\g__color_colorants_prop{red}/\prop_item:Nn\g__color_colorants_prop{yellow}}
+\typeout{BAREN-ALTERNATIVE=\prop_item:Nn\g__color_alternative_model_prop{cyan}:\prop_item:Nn\g__color_alternative_values_prop{cyan}/\prop_item:Nn\g__color_alternative_model_prop{green}:\prop_item:Nn\g__color_alternative_values_prop{green}}
+\typeout{BAREN-CIELAB-A=\c__color_model_whitepoint_CIELAB_a_tl}
+\typeout{BAREN-CIELAB-D65=\csname c__color_model_whitepoint_CIELAB_d65_tl\endcsname}
+\typeout{BAREN-CIELAB-RANGE=\c__color_model_range_CIELAB_tl}
+\typeout{BAREN-STATE=\prop_if_empty:NTF\l__color_internal_prop{empty}{bad}/\seq_if_empty:NTF\g__color_math_seq{empty}{bad}/\bool_if:NTF\l__color_ignore_error_bool{bad}{false}}
+\ExplSyntaxOff
+\begin{document}Color state.\end{document}

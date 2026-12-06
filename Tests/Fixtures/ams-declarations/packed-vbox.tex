@@ -1,0 +1,12 @@
+\documentclass{article}
+\begin{document}
+\pagestyle{empty}
+\setbox0=\hbox{A}\setbox2=\hbox{gj}
+\setbox4=\vbox{\kern1pt\copy0\kern3pt\copy2}
+\typeout{BAREN-BOX packed=\the\wd4/\the\ht4/\the\dp4}
+\typeout{BAREN-BOX strut=\the\wd\strutbox/\the\ht\strutbox/\the\dp\strutbox}
+\noindent X\lower2pt\copy4 Y\raise1pt\box2 Z\par
+\setbox6=\hbox{\lower.5\normallineskiplimit\vbox{\kern-\normallineskiplimit\copy\strutbox}}
+\typeout{BAREN-BOX reset=\the\wd6/\the\ht6/\the\dp6}
+\noindent End.
+\end{document}

@@ -1,0 +1,121 @@
+{
+  "mid-page-maxdepth": {
+    "sourceSHA256": "dcb933de52b31ed28a915d56e490e7c0cfc6d3dc1829f0961260d7a20f97ad05",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-DEPTH=5.0pt/11.94444pt/2",
+      "BAREN-DEPTH=5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-before-page": {
+    "sourceSHA256": "58478cdbc99019123e682cdb84a145e76a704425ee95349439f7f0e342236d20",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/5.0pt/11.94444pt/2",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-begin-hooks": {
+    "sourceSHA256": "30fc56ac37cd92ab5f0e180ad52b93f1a57ddded60cdc3091022fab1532a4654",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-BEGIN=9.0pt/3.0pt",
+      "BAREN-OUT=3.0pt/3.0pt/11.94444pt/2",
+      "BAREN-OUT=3.0pt/3.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-local-group": {
+    "sourceSHA256": "43a4cc9f4042b421411e60a7b0ac8b5b61cd4bccc601fd825c4dc796db27717f",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/5.0pt/11.94444pt/2",
+      "BAREN-INNER=5.0pt/5.0pt",
+      "BAREN-OUTER=5.0pt/5.0pt",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-two-columns": {
+    "sourceSHA256": "adde36b90fdfd69749160932bfc3f857a27e27c445666660b22f284148ff70d7",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-RIGHT=5.0pt/5.0pt/1",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/2",
+      "BAREN-NEXT=5.0pt/5.0pt/2",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-saved-register": {
+    "sourceSHA256": "bd6aeb9d33466263d1a6dd64e3f16689a379dd212b334b6b26d6d3997ea98326",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=2.0pt/2.0pt/11.94444pt/2",
+      "BAREN-INNER=2.0pt/2.0pt",
+      "BAREN-OUTER=2.0pt/5.0pt",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-prevdepth": {
+    "sourceSHA256": "dc589a6ab2ce2645da797130383f763146d66cc9ee23d2db41b4e55eb9a526da",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/5.0pt/11.94444pt/2",
+      "BAREN-OUT=5.0pt/5.0pt/8.94444pt/3",
+      "BAREN-OUT=5.0pt/5.0pt/11.94444pt/4",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/5"
+    ]
+  },
+  "maxdepth-natural": {
+    "sourceSHA256": "95a1d217f3a59df63714d6bf6331003e62a927e2daf49ba67a9bd551c1606751",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/5.0pt/34.0pt/2",
+      "BAREN-AFTER=5.0pt/5.0pt",
+      "BAREN-OUT=5.0pt/5.0pt/34.0pt/3",
+      "BAREN-OUT=5.0pt/5.0pt/22.0pt/4"
+    ]
+  },
+  "clearpage-deadcycles": {
+    "sourceSHA256": "88b7c8249a14e56f07f98c0767121c16a91f4d19d13e83e0999cde37ba929dfb",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=2/0",
+      "BAREN-CLEAR=2/1/-10001",
+      "BAREN-EMPTY=1/-10001",
+      "BAREN-OUT=3/0",
+      "BAREN-NEW=3/0/-10000",
+      "BAREN-OUT=4/0"
+    ]
+  },
+  "maxdepth-footnote-float": {
+    "sourceSHA256": "aefa13b7b1ce67c0212b14d8c8cdac414098a19931202aaa664886daa9612fd9",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/11.94444pt/2",
+      "BAREN-OUT=5.0pt/10.0pt/3"
+    ]
+  },
+  "maxdepth-footnote": {
+    "sourceSHA256": "8725615cc1b01008e31d87c820be99c8a7dd71e881e29f0449e8f174117a4f75",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-OUT=5.0pt/11.94444pt/2",
+      "BAREN-OUT=5.0pt/10.0pt/3"
+    ]
+  },
+  "output-float-deadcycles": {
+    "sourceSHA256": "1dd6cd2eb1e53315dfc9b34a53e915ea6a17890a819c9bcad3db74815ff2cea4",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-FLOAT-OUTPUT=2/-10001/0/12.0pt",
+      "BAREN-FLOAT-RETURN=2/-10001/0/12.0pt",
+      "BAREN-FLOAT-OUTPUT=3/-10000/0/5.0pt"
+    ]
+  },
+  "output-float-vsize": {
+    "sourceSHA256": "2beb7a80589f9637a6837dd9191e3f2d1378ca93034bf728dc54166fbef9b6d8",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-FLOAT-VSIZE=550.0pt/550.0pt"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\raggedbottom
+\makeatletter
+\def\@texttop{\ifodd\c@page\vskip6pt plus .00006fil\else\vskip2pt\fi}
+\makeatother
+\begin{document}
+\noindent Odd first line.\par\noindent Second line.\par\pagebreak
+\noindent Even page.\par\pagebreak
+\noindent Odd again.\par
+\end{document}

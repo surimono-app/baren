@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\setbox\samplebox=\vbox{\hsize=100pt\center First.\par Second paragraph.\par Third.\endcenter}
+\report{PARAGRAPHS}\noindent\copy\samplebox\par
+\end{document}

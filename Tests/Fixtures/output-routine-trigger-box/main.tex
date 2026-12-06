@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newtoks\standard\standard=\output
+\newcount\calls
+% Keep the captured material at its natural height to isolate output timing.
+\output{\global\advance\calls1\global\setbox2=\vbox{\unvbox255}}
+\vsize=100pt
+\setbox0=\vbox{\hbox{A}\penalty-12000}
+\unvbox0
+\hbox{\typeout{BOXTRIGGER:INSIDE=\the\calls}B\write16{BOXTRIGGER:WRITE=written}}\typeout{BOXTRIGGER:BOX=\the\calls}
+
+
+\output=\standard
+\noindent\box2
+\end{document}

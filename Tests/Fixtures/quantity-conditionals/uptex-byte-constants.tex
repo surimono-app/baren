@@ -1,0 +1,19 @@
+\catcode94=7
+\def\two#1\stop{\typeout{BAREN:\label=\the\count900/\number`#1!}}
+\def\three#1#2\stop{\typeout{BAREN:\label=\the\count900/\number`#1/\number`#2!}}
+\typeout{BAREN:cjk=\number`水!}
+\typeout{BAREN:emoji=\number`😀!}
+\typeout{BAREN:reduced=\number`^^e9/\number`\^^e9/\number`^^ff!}
+\def\label{latin}\afterassignment\two\count900=`é\stop
+{\kcatcode`水=15 \def\label{changed}\afterassignment\three\count900=`水\stop}
+\typeout{BAREN:restored=\number`水!}
+\def\capture#1\finish{\typeout{BAREN:pseudo-line=\number\inputlineno}}
+\newlinechar=230 \scantokens{\capture A水B\finish}
+\newlinechar=176 \scantokens{\capture A水B\finish}
+\newlinechar=180 \scantokens{\capture A水B\finish}
+\newlinechar=27700 \scantokens{\capture A水B\finish}
+\newlinechar=233 \scantokens{\capture AéB\finish}
+\newlinechar=233 \scantokens{\capture A^^e9B\finish}
+\newlinechar=195 \scantokens{\capture AéB\finish}
+\newlinechar=240 \scantokens{\capture A😀B\finish}
+\newlinechar=230 \scantokens{\capture 水水水\finish}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\begingroup\catcode`\!=6\catcode`\?=6
+\gdef\factory!1{\def\inner??1{!1??1}}
+\gdef\literal!1{!1#!??}\gdef\same!1{#1!!!!}
+\endgroup
+\typeout{BAREN-FACTORY=\meaning\factory}\typeout{BAREN-LITERAL=\meaning\literal}\typeout{BAREN-SAME=\meaning\same}
+\factory{A}\typeout{BAREN-INNER=\meaning\inner}\typeout{BAREN-EXPAND=\inner{B}}
+\ifx\literal\same\typeout{BAREN-EQUAL=yes}\else\typeout{BAREN-EQUAL=no}\fi
+\begin{document}\inner{C}.\end{document}

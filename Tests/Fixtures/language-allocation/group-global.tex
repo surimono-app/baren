@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\allocationnumber=77
+{\newlanguage\grouplanguage
+ \immediate\write16{BAREN-LANG-inner:\number\grouplanguage,\the\count19,\the\allocationnumber}}
+\immediate\write16{BAREN-LANG-outer:\number\grouplanguage,\the\count19,\the\allocationnumber}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

@@ -1,0 +1,6 @@
+\ProvidesPackage{probeopts}[2024/01/01 Option-order probe]
+\DeclareOption{local}{\typeout{BAREN:PKG-\CurrentOption}}
+\DeclareOption{shared}{\typeout{BAREN:PKG-\CurrentOption}}
+\DeclareOption*{\typeout{BAREN:PKG-OTHER-\CurrentOption}}
+\ProcessOptions*
+\typeout{BAREN:PKG-END[\CurrentOption]}

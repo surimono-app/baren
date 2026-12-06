@@ -1,0 +1,17 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\savedoutput\savedoutput=\output
+\newtoks\captureoutput
+\begin{document}
+\newbox\savedpages\setbox\savedpages=\vbox{}
+\savingvdiscards=1
+\captureoutput={\setbox2=\vbox{\pagediscards}\message{DISC-transition=\the\ht2}\global\setbox\savedpages=\vbox{\unvbox\savedpages\unvbox255}}
+\output\expandafter{\the\captureoutput}
+\vskip3pt\penalty0
+\output=\savedoutput
+X\newpage
+\output\expandafter{\the\captureoutput}
+\setbox0=\vbox{\hbox{A}}
+\unvbox0\penalty-10000
+\output=\savedoutput\unvbox\savedpages
+\end{document}

@@ -1,0 +1,521 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+#if !os(WASI)
+import BarenHTMLAssets
+import Dispatch
+#endif
+
+public struct GlyphRun: Codable, Sendable {
+    public let text: String
+    public let xSP: Int64
+    public let ySP: Int64
+    public let sizeSP: Int64
+    public let advanceSP: Int64
+    public let role: String
+    public let link: String?
+    public let source: SourcePoint?
+    /// Origins of the individual characters relative to xSP, for the fixed
+    /// printable-ASCII face. Single-character runs need only xSP.
+    /// Absent in legacy Page IR and for the regular face.
+    public internal(set) var fontFace: BarenFontFace? = nil
+    public internal(set) var glyphOffsetsSP: [Int64]? = nil
+    /// Original TeX font and encoding slot. A run may carry one shaped glyph
+    /// for multiple Unicode letters, or no text for a repeated delimiter part.
+    public internal(set) var texFont: String? = nil
+    public internal(set) var texSlot: UInt8? = nil
+    /// JFM origin and advance refer to DVI coordinates. The VF movement
+    /// locates the physical outline relative to that origin.
+    public internal(set) var japaneseFont: String? = nil
+    public internal(set) var inkOffsetSP: Int64? = nil
+    /// Present when an EUC pTeX job uses a JIS-coded VF, which scales the
+    /// physical Japanese face independently of the selected JFM size.
+    public internal(set) var japaneseDVICharacter: Int? = nil
+    public internal(set) var outlineSizeSP: Int64? = nil
+    /// Packed sRGB as 0xRRGGBB. Absent when the document uses default ink.
+    public internal(set) var fillRGB: Int? = nil
+}
+
+public struct PageRule: Codable, Sendable {
+    public let xSP, ySP, widthSP, heightSP: Int64
+    public internal(set) var fillRGB: Int? = nil
+    // A zero-size driver node follows the same box placement, vertical glue,
+    // float and page-break translations as a rule. Resolve it before export.
+    var pgf: PGFSpecial? = nil
+    var dviPaper: DVIPaperSpecial? = nil
+    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB }
+}
+
+public struct PageAnchor: Codable, Sendable {
+    public let id: String
+    public let xSP, ySP: Int64
+}
+
+public struct PaintStep: Codable, Sendable, Equatable {
+    public let kind: String
+    public let index: Int
+
+    func rebased(runs: Int, rules: Int) -> Self {
+        switch kind {
+        case "run": return PaintStep(kind: kind, index: index + runs)
+        case "rule": return PaintStep(kind: kind, index: index + rules)
+        default: return self
+        }
+    }
+}
+
+public struct BarenPage: Codable, Sendable {
+    /// Logical paper used by the TeX class to position and break material.
+    public let widthSP, heightSP: Int64
+    /// Physical output extents when they differ from the corresponding logical extent.
+    /// Legacy documents omit these fields. All positions use the same top-left origin.
+    public internal(set) var mediaWidthSP: Int64? = nil
+    public internal(set) var mediaHeightSP: Int64? = nil
+    public internal(set) var runs: [GlyphRun] = []
+    public internal(set) var rules: [PageRule] = []
+    public internal(set) var anchors: [PageAnchor] = []
+    public internal(set) var paintOrder: [PaintStep]? = nil
+    public internal(set) var paths: [PagePath]? = nil
+}
+
+extension BarenPage {
+    mutating func trackPaintOrder() {
+        guard paintOrder == nil else { return }
+        paintOrder = rules.indices.map { PaintStep(kind: "rule", index: $0) }
+                   + runs.indices.map { PaintStep(kind: "run", index: $0) }
+    }
+
+    mutating func appendRun(_ run: GlyphRun) {
+        paintOrder?.append(PaintStep(kind: "run", index: runs.count))
+        runs.append(run)
+    }
+
+    mutating func prependRuns(_ head: [GlyphRun], ink: Int? = nil) {
+        if ink != nil { trackPaintOrder() }
+        if let order = paintOrder {
+            var prefix = head.indices.map { PaintStep(kind: "run", index: $0) }
+            if let ink { prefix = [DVIColorSpecial.push(ink).paintStep] + prefix + [DVIColorSpecial.pop.paintStep] }
+            paintOrder = prefix + order.map { $0.rebased(runs: head.count, rules: 0) }
+        }
+        runs.insert(contentsOf: head, at: 0)
+    }
+}
+
+public struct PageDocument: Codable, Sendable {
+    public let version: Int
+    public let units: String
+    public let producer: String
+    public let pages: [BarenPage]
+    public let inputs: [String]
+    public let messages: [String]
+}
+
+public struct BarenError: Error, CustomStringConvertible, Sendable {
+    public let description: String
+    public init(_ message: String) { self.description = message }
+}
+
+/// Only files written by this job are exposed. Paths are relative virtual keys.
+public struct AuxiliaryOutput: Codable, Sendable {
+    public enum Status: String, Codable, Sendable { case singlePass, stable, passLimit, cycle }
+    public let passes: Int
+    public let status: Status
+    public let files: [String: String]
+    public let unresolved: [String]
+    public let logOnly: [String]?
+    public let toolSteps: [AuxiliaryToolStep]?
+    /// Names that still differed at the terminating pass, for a cycle or pass limit.
+    public let unstableFiles: [String]?
+    public let cycleLength: Int?
+}
+
+/// Synchronous notifications from one job. A write is provisional until the
+/// compile call returns successfully. The callback may cancel the owning Task.
+public enum CompilationEvent: Sendable {
+    case startedPass(Int)
+    case wroteVirtualFile(String)
+}
+
+public struct PortableProject: Codable, Sendable {
+    public let entry: String
+    public let files: [String: String]
+    public let origins: [String: String]
+    /// Inputs collected from the read-only TeX distribution. An explicit ./
+    /// lookup excludes these names. Omitted in older, project-only requests.
+    public var distributionFiles: [String]? = nil
+    /// Original bytes for input files that are not valid UTF-8. Keys are disjoint from files.
+    public var byteFiles: [String: Data]? = nil
+    public var fontProfile: BarenFontProfile? = nil
+    public var engineProfile: BarenEngineProfile? = nil
+    public var latexEngine: LaTeXEngine? = nil
+    public var readerLayout: ReaderPageLayout? = nil
+    public var generateBibliography: Bool? = nil
+    public var generateIndex: Bool? = nil
+    public var indexStyle: String? = nil
+    public var maxPasses: Int? = nil
+}
+
+public struct CompilationOutput: Sendable {
+    public let document: PageDocument
+    public let auxiliary: AuxiliaryOutput
+}
+
+/// Counters already maintained by the interpreter for its resource limits.
+/// Totals include every pass of the measured job.
+package struct CompilationWork: Equatable {
+    package var passes = 0
+    package var executionSteps = 0
+    package var pushedTokens = 0
+    package var sourceBytesRead = 0
+    package var budgetedTextBytes = 0
+}
+
+public enum Baren {
+    /// Typeset a complete virtual project without touching the host filesystem.
+    public static func compile(entry: String, files: [String: String], fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) throws -> PageDocument {
+        try compile(entry: entry, files: files, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: nil)
+    }
+
+    public static func compile(entry: String, files: [String: String], fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout?) throws -> PageDocument {
+        try compileProject(entry: entry, files: files, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout).document
+    }
+
+    public static func compileProject(entry: String, files: [String: String], maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard,
+                                      onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> CompilationOutput {
+        try compileProject(entry: entry, files: files, maxPasses: maxPasses, fontProfile: fontProfile,
+                           engineProfile: engineProfile, readerLayout: nil, onEvent: onEvent)
+    }
+
+    public static func compileProject(entry: String, files: [String: String], maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout?, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+                                      onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> CompilationOutput {
+        try compileProject(entry: entry, project: ProjectInputs(files: files), maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle, onEvent: onEvent).output
+    }
+
+    /// Compile mixed-encoding input without transcoding it on the host.
+    public static func compileProject(entry: String, files: [String: String], byteFiles: [String: Data], origins: [String: String] = [:],
+                                      distributionFiles: [String] = [],
+                                      maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
+                                      engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil,
+                                      generateBibliography: Bool = false, generateIndex: Bool = false,
+                                      indexStyle: String? = nil) throws -> CompilationOutput {
+        try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles),
+                           maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile,
+                           readerLayout: readerLayout, generateBibliography: generateBibliography,
+                           generateIndex: generateIndex, indexStyle: indexStyle).output
+    }
+
+    struct MeasuredOutput {
+        let output: CompilationOutput
+        let engineNS: UInt64, layoutNS: UInt64
+        let events: Int
+        let work: CompilationWork
+        let portable: PortableProject?
+    }
+
+    static func compileProject(entry: String, project: ProjectInputs, maxPasses: Int, captureInputs: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+                                       onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> MeasuredOutput {
+        let style = try (generateIndex || indexStyle != nil) ? MakeIndexStyle(indexStyle) : nil
+        guard (1...8).contains(maxPasses) else { throw BarenError("Pass limit must be between 1 and 8") }
+        let frame = try readerLayout.map(ReaderPageFrame.init)
+        var previous: [String: String] = [:]
+        var files: [String: TeXInputFile] = [:], origins: [String: String] = [:]
+        var distributionFiles: Set<String> = []
+        var seenAux: [[String: Data]: Int] = [:]
+        var tools = AuxiliaryToolState()
+        var engineNS: UInt64 = 0, layoutNS: UInt64 = 0, events = 0
+        var work = CompilationWork()
+        let pdfTime = PDFCreationTime.start()
+        for pass in 1...maxPasses {
+            try JobDeadline.check()
+            let job = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+            job.jobPDFTime = pdfTime
+            job.readerPageFrame = frame
+            job.io.inherited = previous
+            job.io.captureInputs = captureInputs
+            job.io.onEvent = onEvent
+            onEvent?(.startedPass(pass))
+            #if !os(WASI)
+            let start = DispatchTime.now().uptimeNanoseconds
+            #endif
+            let result = try job.run(entry)
+            if frame != nil && !job.appliedReaderPageFrame {
+                throw BarenError("Reader layout requires a LaTeX document environment")
+            }
+            #if !os(WASI)
+            let expanded = DispatchTime.now().uptimeNanoseconds
+            #endif
+            var document = try layout(result, job: job)
+            #if !os(WASI)
+            let finished = DispatchTime.now().uptimeNanoseconds
+            engineNS += expanded - start
+            layoutNS += finished - expanded
+            #endif
+            events += result.events.count
+            work.passes += 1
+            work.executionSteps += job.steps
+            work.pushedTokens += job.allocated
+            work.sourceBytesRead += job.sourceBytes
+            work.budgetedTextBytes += job.outputBytes
+            var initial = job.refs.initialLists
+            initial.merge(job.refs.initialPartAux) { _, value in value }
+            initial[job.io.auxPath] = job.refs.initialAux ?? ""
+            var written = Dictionary(uniqueKeysWithValues: initial.keys.map { ($0, job.io.files[$0] ?? "") })
+            var toolWarnings = try job.runAuxiliaryTools(state: &tools, pass: pass, indexStyle: style,
+                                                        bibtex: generateBibliography, initial: &initial, written: &written)
+            if captureInputs {
+                files.merge(job.io.captured) { _, new in new }
+                origins.merge(job.io.origins) { _, new in new }
+                for name in job.io.captured.keys {
+                    if job.io.distributionFiles.contains(name) { distributionFiles.insert(name) }
+                    else { distributionFiles.remove(name) }
+                }
+                guard files.count <= 256, files.values.reduce(0, { $0 + $1.byteCount }) <= ProjectInputs.jobLimit else {
+                    throw BarenError("Portable project exceeds the virtual project limit")
+                }
+            }
+            let status: AuxiliaryOutput.Status
+            var unstableFiles: [String]?, cycleLength: Int?
+            if (tools.outputs.isEmpty && !job.refs.used && job.refs.initialLists.isEmpty) || !job.refs.writeEnabled {
+                status = .singlePass
+            } else {
+                let before = initial.mapValues { Data($0.utf8) }
+                let after = written.mapValues { Data($0.utf8) }
+                if before == after { status = .stable }
+                else if let earlier = seenAux[after] { status = .cycle; cycleLength = pass - earlier }
+                else if pass == maxPasses { status = .passLimit }
+                else {
+                    seenAux[before] = pass - 1
+                    previous = try retainedVirtualFiles(previous, merging: job.io.files)
+                    for name in tools.published { written.removeValue(forKey: name) }
+                    previous = try retainedVirtualFiles(previous, merging: written)
+                    continue
+                }
+                if status != .stable { unstableFiles = Set(before.keys).union(after.keys).filter { before[$0] != after[$0] }.sorted() }
+            }
+            if status == .cycle || status == .passLimit {
+                let warning = status == .cycle ? "Cross-reference cycle detected" : "Cross-references did not stabilize by pass " + String(pass)
+                toolWarnings.append(warning)
+            }
+            if !toolWarnings.isEmpty {
+                document = PageDocument(version: document.version, units: document.units, producer: document.producer,
+                                        pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings)
+            }
+            document = try job.resolveOutputMedia(document)
+            if let frame { document = try frame.physicalDocument(document) }
+            let auxiliary = AuxiliaryOutput(passes: pass, status: status, files: try retainedVirtualFiles(previous, merging: job.io.files), unresolved: job.refs.unresolved.sorted(),
+                                            logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
+                                            toolSteps: tools.steps.isEmpty ? nil : tools.steps, unstableFiles: unstableFiles, cycleLength: cycleLength)
+            var portable: PortableProject? = nil
+            if captureInputs {
+                var unicode: [String: String] = [:], bytes: [String: Data] = [:]
+                for (name, source) in files {
+                    switch source {
+                    case .text(let text): unicode[name] = text
+                    case .bytes(let data), .decodedUTF8(_, let data): bytes[name] = data
+                    }
+                }
+                portable = PortableProject(entry: entry, files: unicode, origins: origins,
+                    distributionFiles: distributionFiles.isEmpty ? nil : distributionFiles.sorted(),
+                    byteFiles: bytes.isEmpty ? nil : bytes, fontProfile: fontProfile == .bundled ? nil : fontProfile,
+                    engineProfile: engineProfile == .standard ? nil : engineProfile, readerLayout: readerLayout,
+                    generateBibliography: generateBibliography ? true : nil,
+                    generateIndex: (generateIndex || indexStyle != nil) ? true : nil, indexStyle: indexStyle,
+                    maxPasses: maxPasses == 5 ? nil : maxPasses)
+            }
+            return MeasuredOutput(output: CompilationOutput(document: document, auxiliary: auxiliary),
+                                  engineNS: engineNS, layoutNS: layoutNS, events: events, work: work, portable: portable)
+        }
+        throw BarenError("Invalid pass limit")
+    }
+
+    // A filecontents environment leaves an existing file untouched on later
+    // passes. Retain those files just as TeX retains them on disk, without
+    // reopening the current pass's streams or appending to old .aux contents.
+    private static func retainedVirtualFiles(_ previous: [String: String], merging current: [String: String]) throws -> [String: String] {
+        let files = previous.merging(current) { _, new in new }
+        guard files.count <= 256, files.values.reduce(0, { $0 + $1.utf8.count }) <= ProjectInputs.jobLimit else {
+            throw BarenError("Accumulated virtual output exceeds the job limit")
+        }
+        return files
+    }
+
+    private static func layout(_ result: EngineResult, job: EngineJob) throws -> PageDocument {
+        if let document = job.renderedDocument { return document }
+        if var layout = job.pageProbe {
+            // Transfer the live builder to avoid a second pass over rendered
+            // pages or copy-on-write duplication of its page storage.
+            job.pageProbe = nil
+            return try layout.build(result, fromEvent: job.pageProbeIndex)
+        }
+        var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true)
+        return try layout.build(result)
+    }
+
+    #if !os(WASI)
+    public static func compile(entry: String, root: URL) throws -> PageDocument {
+        try compile(entry: entry, root: root, readerLayout: nil)
+    }
+
+    public static func compile(entry: String, root: URL, readerLayout: ReaderPageLayout?) throws -> PageDocument {
+        try compileProject(entry: entry, root: root, readerLayout: readerLayout).document
+    }
+
+    public static func compileProject(entry: String, root: URL, maxPasses: Int = 5, texmf: URL? = nil, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard,
+                                      onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> CompilationOutput {
+        try compileProject(entry: entry, root: root, maxPasses: maxPasses, texmf: texmf, fontProfile: fontProfile,
+                           engineProfile: engineProfile, readerLayout: nil, onEvent: onEvent)
+    }
+
+    public static func compileProject(entry: String, root: URL, maxPasses: Int = 5, texmf: URL? = nil, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout?, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil,
+                                      onEvent: (@Sendable (CompilationEvent) -> Void)? = nil) throws -> CompilationOutput {
+        let project = try ProjectInputs.sources(root: root, texmf: texmf, engineProfile: engineProfile)
+        return try compileProject(entry: entry, project: project, maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle, onEvent: onEvent).output
+    }
+
+    public static func portableProject(entry: String, root: URL, texmf: URL? = nil, maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) throws -> PortableProject {
+        try portableProject(entry: entry, root: root, texmf: texmf, maxPasses: maxPasses, fontProfile: fontProfile,
+                            engineProfile: engineProfile, readerLayout: nil)
+    }
+
+    public static func portableProject(entry: String, root: URL, texmf: URL? = nil, maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout?, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil) throws -> PortableProject {
+        let project = try ProjectInputs.sources(root: root, texmf: texmf, engineProfile: engineProfile)
+        let measured = try compileProject(entry: entry, project: project, maxPasses: maxPasses, captureInputs: true, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
+        guard let portable = measured.portable else { throw BarenError("Project inputs were not captured") }
+        return portable
+    }
+
+    public static func compileMeasured(entry: String, root: URL) throws -> (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int) {
+        let result = try measureJob(entry: entry, root: root)
+        return (result.document, result.engineNS, result.layoutNS, result.events)
+    }
+
+    package static func measureJob(entry: String, root: URL, texmf: URL? = nil, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) throws ->
+        (document: PageDocument, engineNS: UInt64, layoutNS: UInt64, events: Int, work: CompilationWork) {
+        let project = try ProjectInputs.sources(root: root, texmf: texmf, engineProfile: engineProfile)
+        let measured = try compileProject(entry: entry, project: project, maxPasses: 5, fontProfile: fontProfile, engineProfile: engineProfile)
+        return (measured.output.document, measured.engineNS, measured.layoutNS, measured.events, measured.work)
+    }
+
+    #endif
+
+    public static func json(_ document: PageDocument) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(document)
+    }
+
+    #if !os(WASI)
+    static func resource(_ name: String, _ ext: String) throws -> Data {
+        if name == "barenroman", ext == "tfm" { return Data(PackageResources.barenroman_tfm) }
+        guard let url = BarenHTMLAssets.url(forResource: name, withExtension: ext) else {
+            throw BarenError("Missing bundled resource: " + name + "." + ext)
+        }
+        return try Data(contentsOf: url)
+    }
+
+    public static func html(_ document: PageDocument) throws -> String {
+        try html(document, psnfssTimes: nil)
+    }
+
+    /// Choose a bitmap origin for both the displayed SVG and its printed PDF.
+    /// The document's logical positions and compilation cache remain unchanged.
+    public static func html(_ document: PageDocument, bitmapOrigin: BarenBitmapOrigin) throws -> String {
+        try html(document, psnfssTimes: nil, bitmapOrigin: bitmapOrigin)
+    }
+
+    /// Export with optional, locally prepared ps2pk35 outlines. The TeX metrics
+    /// and source text come from the same page document in both cases.
+    public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?) throws -> String {
+        try html(document, psnfssTimes: psnfssTimes, bitmapOrigin: .metafont)
+    }
+
+    public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws -> String {
+        var template = String(decoding: try resource("page", "html"), as: UTF8.self)
+        if bitmapOrigin != .metafont {
+            template = template.replacingOccurrences(
+                of: "<script type=\"application/json\" id=\"baren-document\">",
+                with: "<script type=\"application/json\" id=\"baren-document\" data-bitmap-origin=\"" + bitmapOrigin.rawValue + "\">")
+        }
+        let usedFaces = Set(document.pages.lazy.flatMap { $0.runs.compactMap(\.fontFace) })
+        for (face, file, marker) in [(BarenFontFace.bold, "cmunbx", "__BAREN_BOLD_FONT_DATA__"),
+                                      (.slanted, "cmunsl", "__BAREN_SLANTED_FONT_DATA__")] {
+            if usedFaces.contains(face) {
+                template = template.replacingOccurrences(of: marker, with: try resource(file, "ttf").base64EncodedString())
+            } else {
+                template = template.components(separatedBy: "\n").filter { !$0.contains(marker) }.joined(separator: "\n")
+            }
+        }
+        let japaneseFonts = Set(document.pages.flatMap { $0.runs.compactMap(\.japaneseFont) })
+        for (metrics, file, marker) in [(["jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h", "ujlreq", "ujlreq-jidori"], "BarenJPMincho", "__BAREN_JP_FONT__"),
+                                       (["jisg", "goth5", "goth6", "goth7", "goth8", "goth9", "goth10", "upjisg-h", "ujlreqg", "ujlreqg-jidori"], "BarenJPGothic", "__BAREN_JP_GOTHIC__")] {
+            if !japaneseFonts.isDisjoint(with: metrics) {
+                template = template.replacingOccurrences(of: marker, with: try resource(file, "woff2").base64EncodedString())
+            } else {
+                template = template.components(separatedBy: "\n").filter { !$0.contains(marker) }.joined(separator: "\n")
+            }
+        }
+        var cmNames = Set(document.pages.flatMap { $0.runs.compactMap(\.texFont) })
+        if usedFaces.contains(.smallCaps) { cmNames.insert("cmcsc10") }
+        if usedFaces.contains(.italic) { cmNames.insert("cmti10") }
+        let needsECOriginal = cmNames.contains { $0.hasPrefix("ec") || $0.hasPrefix("tc") }
+        let fontArchives: String
+        if needsECOriginal {
+            let archive = try resource("EC-Original", "zip").base64EncodedString()
+            fontArchives = "<details class=\"screen-only\"><summary>Font sources</summary><p><a download=\"EC-Original.zip\" href=\"data:application/zip;base64," + archive + "\">Original EC font distribution and license (ZIP)</a></p></details>"
+        } else { fontArchives = "" }
+        template = template.replacingOccurrences(of: "__BAREN_FONT_ARCHIVES__", with: fontArchives)
+        var cm = "{}"
+        var notice = String(decoding: try resource("CMU-Fonts-OFL", "txt"), as: UTF8.self)
+        if document.pages.contains(where: { $0.runs.contains { $0.japaneseFont != nil } }) {
+            notice += "\n\n" + String(decoding: try resource("HaranoAji-OFL", "txt"), as: UTF8.self)
+        }
+        if !cmNames.isEmpty {
+            var used: [String: Any] = [:]
+            func catalog(_ font: String) -> String {
+                if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
+                if font.hasPrefix("lm") || font.hasPrefix("rm-lm") { return "BarenLatinModernDisplay" }
+                if font.hasPrefix("ec") { return "BarenECDisplay" }
+                return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
+            }
+            let groups = Dictionary(grouping: cmNames, by: catalog)
+            for (database, license) in [("cm-display", "AMS-Fonts-OFL"),
+                                        ("BarenCompanionDisplay", "EC-Fonts-License"),
+                                        ("BarenECDisplay", "EC-Fonts-License"),
+                                        ("BarenLatinModernDisplay", "BarenLatinModern-License"),
+                                        ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License")] {
+                guard let names = groups[database] else { continue }
+                let data = try resource(database, "json")
+                guard let all = try JSONSerialization.jsonObject(with: data) as? [String:Any] else {
+                    throw BarenError("Malformed bundled glyph data: " + database)
+                }
+                if database == "BarenPSNFSSTimesDisplay", let psnfssTimes {
+                    for name in names {
+                        guard let original = all[name] as? [String: Any] else {
+                            throw BarenError("Missing PSNFSS Times display face: " + name)
+                        }
+                        used[name] = try psnfssTimes.displayFace(name, original: original)
+                    }
+                    notice += "\n\n" + psnfssTimes.notice
+                } else {
+                    for name in names { used[name] = all[name] }
+                    notice += "\n\n" + String(decoding: try resource(license, "txt"), as: UTF8.self)
+                }
+            }
+            guard used.count == cmNames.count else { throw BarenError("Unknown TeX display font in page document") }
+            let bytes = try JSONSerialization.data(withJSONObject: used, options: [.sortedKeys, .withoutEscapingSlashes])
+            cm = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        }
+        let script = String(decoding: try resource("render", "js"), as: UTF8.self)
+        let json = String(decoding: try self.json(document), as: UTF8.self)
+        // Insert inert JSON last. TeX never becomes JavaScript or HTML markup.
+        return template
+            .replacingOccurrences(of: "__BAREN_FONT_DATA__", with: try resource("cmunrm", "otf").base64EncodedString())
+            .replacingOccurrences(of: "__BAREN_FONT_LICENSE__", with: notice.replacingOccurrences(of: "--", with: "- -"))
+            .replacingOccurrences(of: "__BAREN_CM_DISPLAY__", with: cm)
+            .replacingOccurrences(of: "__BAREN_RENDERER__", with: script)
+            .replacingOccurrences(of: "__BAREN_PAGE_JSON__", with: json.replacingOccurrences(of: "<", with: "\\u003c"))
+    }
+    #endif
+}

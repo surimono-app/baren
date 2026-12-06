@@ -1,0 +1,37 @@
+\makeatletter
+\newif\ifbarenflag
+\typeout{BAREN:A=\ifbarenflag T\else F\fi}
+{\barenflagtrue\let\snapshot\ifbarenflag\barenflagfalse
+ \typeout{BAREN:B=\snapshot T\else F\fi}}%
+\typeout{BAREN:C=\ifbarenflag T\else F\fi}
+{\global\barenflagtrue}%
+\typeout{BAREN:D=\ifbarenflag T\else F\fi}
+\edef\frozen{\ifbarenflag T\else F\fi}%
+\barenflagfalse
+\typeout{BAREN:E=\frozen}
+\let\bogusconditional\iftrue
+\iffalse\ifcsname absent\endcsname\else\fi\bogusconditional\else\fi\else
+\typeout{BAREN:F=outer}\fi
+\def\namepart{baren}%
+\typeout{BAREN:G=\@ifundefined{\namepart missing}{missing}{defined}/\ifcsname barenmissing\endcsname T\else F\fi}
+\expandafter\let\csname barenmarker\endcsname\relax
+\typeout{BAREN:H=\@ifundefined{barenmarker}{missing}{defined}/\ifcsname barenmarker\endcsname T\else F\fi}
+\def\barenmarker{live}%
+\typeout{BAREN:I=\@ifundefined{barenmarker}{missing}{defined}/\@ifundefined{ifbarenflag}{missing}{defined}}
+\let\barenundef\barenneverseen
+{\expandafter\ifx\csname barenundef\endcsname\relax
+  \typeout{BAREN:J=\ifcsname barenundef\endcsname T\else F\fi}\fi}%
+\typeout{BAREN:K=\ifcsname barenundef\endcsname T\else F\fi}
+\let\readcat\catcode
+\typeout{BAREN:L=\the\readcat`\{/\number\catcode64/\ifnum\catcode64=11 Y\else N\fi}
+{\readcat64=12 \typeout{BAREN:M=\the\catcode64}}
+\typeout{BAREN:N=\the\catcode64}
+{\escapechar=33 \typeout{BAREN:O=\string\HELLO/\string~/\the\escapechar}%
+ \newif\ifnested \nestedtrue
+ \typeout{BAREN:P=\ifnested Y\else N\fi/\the\escapechar}}%
+\typeout{BAREN:Q=\ifdefined\ifnested T\else F\fi}
+\let\endname\endcsname
+\typeout{BAREN:R=\ifcsname ifbarenflag\endname Y\else N\fi}
+\typeout{BAREN:S=\@ifundefined{barenmarker}{ignored\par argument}{OK}%
+/\@ifundefined{absent}{OK}{ignored\par argument}}%
+\makeatother

@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter
+\def\body{\typeout{BAREN-HEAD=A}\def\body{\typeout{BAREN-NEW=B}}\typeout{BAREN-TAIL=C}}
+\let\alias\body
+\body\alias\body
+\begingroup
+  \def\body{\typeout{BAREN-LOCAL=D}}
+  \global\let\escaped\body
+  \body
+\endgroup
+\body\escaped
+\protected\def\protectedbody{\typeout{BAREN-PROTECTED-RUN=E}}
+\edef\held{\protectedbody}
+\typeout{BAREN-PROTECTED=\meaning\held}
+\held
+\def\after{\typeout{BAREN-AFTER=\the\count255}}
+\def\assignment{\afterassignment\after\count255=7\relax\typeout{BAREN-ASSIGNMENT-TAIL=F}}
+\assignment
+\makeatother
+\begin{document}Borrowed body snapshots.\end{document}

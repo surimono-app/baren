@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\ExplSyntaxOn
+\def\baren_value:n#1{Original~#1}
+\edef\baren_saved:{\exp_not:o{\baren_value:n{A}}}
+\edef\afterOn{\the\catcode32/\the\catcode58/\the\catcode95/\the\catcode126/\the\endlinechar}
+\ExplSyntaxOn
+\let\savedText\baren_saved:
+\ExplSyntaxOff
+\edef\afterOff{\the\catcode32/\the\catcode58/\the\catcode95/\the\catcode126/\the\endlinechar}
+\begin{document}
+\savedText. \afterOn. \afterOff.
+\end{document}

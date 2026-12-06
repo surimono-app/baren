@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\def\Measure#1#2{\setbox0\hbox{#2}\typeout{BAREN:#1=\number\wd0,\number\ht0,\number\dp0}\noindent\box0\par}
+\begin{document}
+\Measure{normal}{Painlevé Gödel naïve Ångström fi ﬁ ffi ﬃ}
+\Measure{bold}{\bfseries Painlevé Gödel naïve Ångström fi ﬁ ffi ﬃ}
+\Measure{italic}{\itshape Painlevé Gödel naïve Ångström fi ﬁ ffi ﬃ}
+\Measure{small}{\small ÀÁÂÃÄÅàáâãäå ÈÉÊËèéêë ÌÍÎÏìíîï}
+\Measure{slanted}{\slshape ÒÓÔÕÖòóôõö ÙÚÛÜùúûü Ññ ýÿ Āā Čč}
+\Measure{symbols}{Ææ Œœ Øø ß ı ŷ Ŵ ŵ Ŷ Ÿ}
+\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\DeclareTextFontCommand\myup{\upshape}
+\pagestyle{empty}
+\begin{document}
+\noindent{\itshape f\penalty0\myup{x}f}\par
+\setbox1=\hbox{\penalty0}
+\noindent{\itshape f\penalty0\unhbox1\unpenalty\myup{x}f}\par
+\end{document}

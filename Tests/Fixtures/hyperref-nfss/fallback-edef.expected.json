@@ -1,0 +1,8 @@
+[
+  "BAREN:ONE=\\global \\let \\T1\\Demo DEFAULT()\\T1\\Demo {one}",
+  "BAREN:TWO=\\global \\let \\T1\\Demo NEW()\\T1\\Demo {two}",
+  "BAREN:THREE=LOCAL(three)",
+  "BAREN:FOUR=\\global \\let \\T1\\Demo NEW()\\T1\\Demo {four}",
+  "BAREN:MOVING=macro:->\\Demo {moving}",
+  "BAREN:FIVE=OT(five)"
+]

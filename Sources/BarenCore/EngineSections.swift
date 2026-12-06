@@ -1,0 +1,128 @@
+// The class supplies the counter, level, margins, vertical glue and font
+// commands. Title tokens execute with the requested font and normal TeX
+// grouping, so user macros, links and labels keep their ordinary meanings.
+public struct SectionLayout: Sendable {
+    public let indent: Int64
+    public let before: TeXGlue
+    public let after: TeXGlue
+    public let penalty: Int64
+    public let indentNext: Bool
+    public let point: SourcePoint
+}
+
+extension EngineJob {
+    func startSection(at source: SourcePoint, finishPending: Bool = true) throws {
+        guard document else { throw fail("Section before document body") }
+        // A second heading starts a paragraph to typeset the pending run-in
+        // heading before it assigns a new counter, mark, or everypar hook.
+        if finishPending && hasPendingRunIn {
+            try push([controlToken("leavevmode"), controlToken("par"),
+                      TeXToken(symbol: .control("baren@startsection"), point: source)])
+            return
+        }
+        // The kernel discards the preceding heading’s everypar before another
+        // heading starts. Likewise, installing the new hook must follow the
+        // class-provided mark and contents writes, so they see the old state.
+        if sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {
+            state.tokenLists[12] = []
+        }
+        let nameTokens = try argument()
+        let levelTokens = try argument()
+        let indentTokens = try argument()
+        let beforeTokens = try argument()
+        let before = try scanArgument(beforeTokens) { try readGlue() }
+        let afterTokens = try argument()
+        let after = try scanArgument(afterTokens) { try readGlue() }
+        let style = try argument()
+        let starred = try takeStar()
+        let short = starred ? nil : try option()
+        let title = try argument()
+        let negative = before.widthSP < 0
+        state.indentAfterHeading = !negative
+        assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
+        let spacing = negative ? TeXGlue(widthSP: -before.widthSP,
+            stretch: .init(amountSP: -before.stretch.amountSP, order: before.stretch.order),
+            shrink: .init(amountSP: -before.shrink.amountSP, order: before.shrink.order)) : before
+        let penalty = try scanArgument([controlToken("@secpenalty")]) { Int64(try integer()) }
+        let open = TeXToken(symbol: .character("{",1), point: source)
+        let close = TeXToken(symbol: .character("}",2), point: source)
+        if after.widthSP > 0 {
+            let indent = try plainDimension(indentTokens)
+            emit(.beginSection(SectionLayout(indent: indent, before: spacing, after: after,
+                 penalty: penalty, indentNext: !negative, point: source)))
+        } else {
+            emit(.paragraph)
+            if !sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {
+                emit(.addParagraphPenalty(penalty))
+                emit(.coalescingVerticalGlue(spacing))
+            }
+        }
+        // A class may replace the stock section compositor, including its
+        // punctuation, mark and contents writes. Preserve its original arguments.
+        let compositor = controlToken(starred ? "@ssect" : "@sect")
+        if isDefined(compositor.symbol) {
+            let args = (starred ? [] : [nameTokens, levelTokens]) + [indentTokens, beforeTokens, afterTokens, style]
+            var call = [compositor] + args.flatMap { [open] + $0 + [close] }
+            if !starred {
+                call += symbolList("[", source) + (short ?? ([open] + title + [close])) + symbolList("]", source)
+            }
+            call += [open] + title + [close]
+            if after.widthSP > 0 { call.append(controlToken("baren@endsection")) }
+            try push(call)
+            return
+        }
+        let name = try textValue(nameTokens)
+        let level = try scanArgument(levelTokens) { try integer() }
+        let depth = try scanArgument([try counterToken("secnumdepth")]) { try integer() }
+        let numbered = !starred && level <= depth
+        let counter = counterArgument(name)
+        var actions = numbered ? [controlToken("refstepcounter")] + counter : []
+        if numbered {
+            // Freeze the displayed counter before the title, mark or contents
+            // command has a chance to change it. Its font is selected at use.
+            actions += [controlToken("protected@edef"), controlToken("@svsec"), open,
+                        controlToken("@seccntformat")] + counter + [controlToken("relax"), close]
+        }
+        var heading: [TeXToken] = []
+        if after.widthSP > 0 {
+            heading = [controlToken("begingroup")] + style
+                + [open, controlToken("@hangfrom"), open, controlToken("hskip")]
+                + indentTokens + [controlToken("relax")]
+            if numbered { heading.append(controlToken("@svsec")) }
+            heading += [close, controlToken("interlinepenalty"), controlToken("@M")]
+            heading += title + [controlToken("baren@endsection"), close, controlToken("endgroup")]
+        } else {
+            // Capture the section number at the declaration. The title, mark
+            // and contents write execute when the next outer paragraph starts.
+            heading = style
+                + [open, controlToken("hskip")] + indentTokens + [controlToken("relax")]
+            if numbered { heading.append(controlToken("@svsec")) }
+            heading += title + [close]
+        }
+        if !starred {
+            let entry = short ?? title
+            let mark = controlToken(name + "mark")
+            if isDefined(mark.symbol) { heading += [mark, open] + entry + [close] }
+            heading += [controlToken("addcontentsline")] + counterArgument("toc") + counter + [open]
+            let numberLine = [controlToken("protect"), controlToken("numberline"), open, controlToken("the" + name), close]
+            if after.widthSP <= 0 {
+                // The kernel tests secnumdepth again when writing a run-in
+                // entry. It may have changed since the title was declared.
+                heading += [controlToken("ifnum")] + symbolList(String(level) + ">", source)
+                heading += [try counterToken("secnumdepth"), controlToken("else")] + numberLine + [controlToken("fi")]
+            } else if numbered {
+                heading += numberLine
+            }
+            heading += entry + [close]
+        }
+        if after.widthSP > 0 {
+            // The class writes its heading mark and contents entry before @xsect
+            // adds the no-break penalty and the glue above the following body.
+            actions += heading + [controlToken("@xsect"), open] + afterTokens + [close]
+        } else {
+            setTokenMacro("@svsechd", heading)
+            actions += [controlToken("@xsect"), open] + afterTokens + [close]
+        }
+        try push(actions)
+    }
+}

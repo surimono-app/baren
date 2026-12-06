@@ -1,0 +1,14 @@
+\documentclass{article}
+\def\entries{##1}\def\value{A}
+\edef\entries{\unexpanded\expandafter{\entries}\value}
+\typeout{BAREN-HASH|\meaning\entries}
+\begingroup
+\catcode`\!=6
+\def\mixed{#!}
+\edef\mixed{\unexpanded\expandafter{\mixed}B}
+\typeout{BAREN-MIXED|\meaning\mixed}
+\endgroup
+\def\entries{A}
+\edef\function#1{\unexpanded\expandafter{\entries}#1}
+\typeout{BAREN-PARAMETERIZED|\meaning\function}
+\begin{document}\function{B}\end{document}

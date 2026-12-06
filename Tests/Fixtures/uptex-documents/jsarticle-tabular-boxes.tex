@@ -1,0 +1,13 @@
+\documentclass[uplatex,a5paper]{jsarticle}
+\begin{document}
+\newbox\tabbox
+\def\trial#1{\setbox\tabbox=\hbox{#1}\typeout{BAREN-DIMS \number\wd\tabbox,\number\ht\tabbox,\number\dp\tabbox}\noindent L\copy\tabbox R\par}
+\trial{\begin{tabular}[t]{c}X\\VWX\\YZ\end{tabular}}
+\trial{\begin{tabular}[b]{l}X\\VWX\\YZ\end{tabular}}
+\trial{\begin{tabular}{r}X\\VWX\\YZ\end{tabular}}
+\trial{\begin{tabular}[t]{c}X\\[4pt]Y\\[-2pt]Z\\\end{tabular}}
+\trial{\begin{tabular}[b]{c}X\\[-2pt]\end{tabular}}
+\trial{\begin{tabular}[t]{c}\end{tabular}}
+\trial{\begin{tabular}[b]{cl}X&Y\\P&\end{tabular}}
+\trial{\begin{tabular}[b]{lll}X&X\\YY\end{tabular}}
+\end{document}

@@ -1,0 +1,4 @@
+\documentclass{hookprobe}
+\AtBeginDocument{\typeout{BAREN:outer-before}\AtBeginDocument{\typeout{BAREN:inner}}\typeout{BAREN:outer-after}}
+\AtBeginDocument{\typeout{BAREN:second}}\AtEndDocument{\typeout{BAREN:end-A}\AtEndDocument{\typeout{BAREN:end-inner}}\typeout{BAREN:end-B}}
+\AtEndDocument{\typeout{BAREN:end-second}}\begin{document}\end{document}

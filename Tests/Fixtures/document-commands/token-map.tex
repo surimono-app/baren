@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set:Nn \sample_map:nn {\tl_map_inline:nn{#1}{[#2/##1]}}
+\cs_generate_variant:Nn\sample_map:nn{,V,}\cs_generate_variant:Nn\sample_map:nn{Vn}
+\tl_set:Nn \l_sample_tl { A{BC}{}\samplevalue }
+\def\samplevalue{D}
+\def\samplemap{\sample_map:Vn\l_sample_tl{X}}
+\ExplSyntaxOff
+\begin{document}\samplemap.\end{document}

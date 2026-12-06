@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newcommand{\items}{}\listadd{\items}{One}\listadd{\items}{Two}\newcommand{\showitem}[1]{[#1]}
+\begin{document}
+\forlistloop{\showitem}{\items}. \ifinlist{Two}{\items}{Yes}{No}.
+\end{document}

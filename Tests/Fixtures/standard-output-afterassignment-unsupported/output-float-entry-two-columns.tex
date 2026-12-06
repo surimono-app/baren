@@ -1,0 +1,11 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\def\entrycallback{\typeout{BAREN-ENTRY=\thepage/\the\outputpenalty/\the\deadcycles/\the\maxdepth}\def\cl@page{\typeout{BAREN-FLOAT-LOCAL=\thepage/\the\outputpenalty/\the\deadcycles/\the\maxdepth}}}
+\makeatother
+\begin{document}
+\begin{figure}[p]Float only.\end{figure}
+\maxdepth=12pt
+\afterassignment\entrycallback\clearpage
+\typeout{BAREN-FLOAT-RETURN=\thepage/\the\outputpenalty/\the\deadcycles/\the\maxdepth}
+Body.
+\end{document}

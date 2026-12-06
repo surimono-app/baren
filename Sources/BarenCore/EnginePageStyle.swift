@@ -1,0 +1,505 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+public enum PageStyle: String, Sendable {
+    case empty, plain, headings
+}
+
+enum PlainFolio: Equatable {
+    case normal
+    case selected(Int64, BarenFontFace)
+    case outer(String)
+    case unsupported(String)
+}
+
+public enum PageNumberFormat: String, Sendable {
+    case arabic, lowerRoman = "roman", upperRoman = "Roman"
+    case lowerAlpha = "alph", upperAlpha = "Alph", gobble
+
+    func label(_ number: Int64) throws -> String {
+        switch self {
+        case .arabic: return String(number)
+        case .gobble: return ""
+        case .lowerAlpha, .upperAlpha:
+            if number == 0 { return "" }
+            guard (1...26).contains(number) else { throw BarenError("Alphabetic page counter outside 1...26") }
+            return String(Unicode.Scalar(UInt8(number + (self == .lowerAlpha ? 96 : 64))))
+        case .lowerRoman, .upperRoman:
+            guard number > 0 else { return "" }
+            // Restrict output before allocating a string for an arbitrary count register.
+            guard number < 4_096_000 else { throw BarenError("Roman page label exceeds the output limit") }
+            let values: [(Int64, String)] = [(1000,"m"),(900,"cm"),(500,"d"),(400,"cd"),
+                (100,"c"),(90,"xc"),(50,"l"),(40,"xl"),(10,"x"),(9,"ix"),(5,"v"),(4,"iv"),(1,"i")]
+            var remaining = number
+            var result = ""
+            for (value, text) in values {
+                result += String(repeating: text, count: Int(remaining / value))
+                remaining %= value
+            }
+            return self == .upperRoman ? result.uppercased() : result
+        }
+    }
+}
+
+extension EngineJob {
+    func beginPageProfile() {
+        pageProfileActive = true
+        assign(.control("c@page"), .countRegister(0), global: true)
+        if getMeaning(controlToken("cl@page")) == nil { setTokenMacro("cl@page", [], global: true) }
+        installNumberFormat(.arabic)
+    }
+
+    static let columnOriginRegisters: Set<String> = [
+        "oddsidemargin", "evensidemargin", "hoffset", "voffset", "topmargin", "headheight", "headsep"
+    ]
+
+    // Raw LaTeX side/top registers are offsets from the DVI origin. Recompute
+    // the physical text area after e.g. a newgeometry or restoregeometry page break.
+    func emitColumnOrigin() {
+        // DVI positions the driver origin at one physical inch, rounded to the nearest sp.
+        let inch: Int64 = 4_736_287
+        let odd = inch + state.dimensions["oddsidemargin", default: 0] + state.dimensions["hoffset", default: 0]
+        let twoSided = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        let even = twoSided ? inch + state.dimensions["evensidemargin", default: 0] + state.dimensions["hoffset", default: 0] : odd
+        let first = glue(.parameter("topskip")).widthSP
+        let top = inch + state.dimensions["voffset", default: 0] + state.dimensions["topmargin", default: 0]
+            + state.dimensions["headheight", default: 0] + state.dimensions["headsep", default: 0]
+        emit(.runningHeadingGeometry(headSeparation: state.dimensions["headsep", default: 0], twoSided: twoSided))
+        emit(.columnMargins(odd: odd, even: even))
+        emit(.textAreaTopOffset(first))
+        emit(.dimension("topmargin", top + first))
+    }
+
+    // Page media belong to the output driver. External classes start on US
+    // Letter with TeX's one-inch origin and ten-point first baseline. A class
+    // inheriting the built-in Baren class requests its smaller demonstration
+    // canvas. In both cases explicit document or class assignments prevail.
+    func applyPageGeometry() {
+        let needsDefaultMedia = pageProfileActive && loader.loaded["baren.cls"] == nil
+            && !explicitGeometry.contains("paperwidth") && !explicitGeometry.contains("paperheight")
+        // A class can choose raw TeX column geometry without choosing the
+        // physical medium. Apply the driver's default before either origin
+        // path so that a full-size text area is never measured on the demo page.
+        if needsDefaultMedia {
+            for (key, value) in [("paperwidth", texDimension("8.5in")!), ("paperheight", texDimension("11in")!)] {
+                if state.dimensions[key] != value {
+                    state.dimensions[key] = value
+                    emit(.dimension(key, value))
+                }
+            }
+        }
+        // Some classes set the TeX page registers directly during initialization.
+        if loader.loaded["baren.cls"] == nil, explicitGeometry.isSuperset(of: ["oddsidemargin","evensidemargin","textwidth","textheight"]) {
+            usesColumnGeometry = true
+        }
+        if usesColumnGeometry {
+            // At begin-document LaTeX derives the column width again from
+            // the final preamble text width and separation.
+            let width = columnMeasure(textWidth: state.dimensions["textwidth", default: 0], two: inTwoColumns)
+            for name in ["columnwidth", "hsize", "linewidth"] { state.dimensions[name] = width }
+            emit(.columnWidth(inTwoColumns ? width : nil))
+            let height = state.dimensions["textheight", default: 0]
+            for name in ["@colht", "@colroom", "vsize"] { state.dimensions[name] = height }
+            if inTwoColumns {
+                tracksColumnShipouts = true
+                state.paragraph.usesLineSettings = true
+                state.paragraph.paragraphMeasureSP = width
+                emit(.paragraphParameters(state.paragraph))
+            }
+            emitColumnOrigin()
+            if !explicitGeometry.contains("parskip") {
+                storeGlue(.parameter("parskip"), TeXGlue(widthSP: 0, stretch: .init(amountSP: 65536)), global: true)
+            }
+            return
+        }
+        for name in ["leftmargin","topmargin"] where explicitGeometry.contains(name) {
+            if let value = state.dimensions[name] { emit(.dimension(name, value)) }
+        }
+        guard needsDefaultMedia else { return }
+        let first = glue(.parameter("topskip")).widthSP
+        emit(.textAreaTopOffset(first))
+        let inch = texDimension("1in")!
+        let geometry: [(String, Int64)] = [
+            ("leftmargin",inch), ("topmargin",inch + first), ("parskip",0)
+        ]
+        for (key, standardValue) in geometry where !explicitGeometry.contains(key) {
+            let value = standardValue
+            if state.dimensions[key] != value {
+                state.dimensions[key] = value
+                emit(.dimension(key, value))
+            }
+        }
+    }
+
+    func updateOutputColumnDimensions(_ captured: (height: Int64, room: Int64)? = nil) {
+        guard let dimensions = captured ?? pageProbe?.outputColumnDimensions else { return }
+        for (name, value) in [("@colht", dimensions.height), ("@colroom", dimensions.room), ("vsize", dimensions.room)] {
+            state.dimensions[name] = value
+            for index in saved.indices { saved[index].dimensions[name] = value }
+        }
+    }
+
+    // The kernel saves maxdepth after begindocument, before the /end hook.
+    // Each @makecol restores this register globally, including a left column
+    // which is held until the right column reaches physical shipout.
+    func snapshotStandardOutputMaximumDepth() {
+        guard pageProfileActive else { return }
+        let value = state.dimensions["maxdepth", default: 0]
+        state.dimensions["@maxdepth"] = value
+        for index in saved.indices { saved[index].dimensions["@maxdepth"] = value }
+    }
+
+    func restoreStandardOutputMaximumDepth() -> Int64 {
+        let value = state.dimensions["@maxdepth", default: 0]
+        state.dimensions["maxdepth"] = value
+        for index in saved.indices { saved[index].dimensions["maxdepth"] = value }
+        return value
+    }
+
+    // The output routine expands the active class hook after choosing a
+    // column break. Only glue contributes to its supported vertical list.
+    func columnTopGlue(page: Int64, marks: TeXMarkSnapshot) throws -> TeXGlue {
+        let token = controlToken("@texttop")
+        if primitiveName(token) == "relax" { return TeXGlue() }
+        let child = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
+        child.inheritTeXState(from: self)
+        child.state.counts[0] = page
+        child.io.shippingPage = page
+        child.activeOutputMarks = marks
+        try child.push([token])
+        var result = TeXGlue()
+        while let item = try child.nextExpanded() {
+            if item.symbol.category == 10 || child.primitiveName(item) == "relax" { continue }
+            guard child.primitiveName(item) == "vskip" else {
+                throw child.fail("Unsupported material in @texttop: " + item.symbol.notation)
+            }
+            guard let combined = try result.adding(child.readGlue()) else { throw child.fail("Column top glue overflow") }
+            result = combined
+        }
+        try spend(child.steps)
+        return result
+    }
+
+    func currentPage() throws -> Int64 {
+        if let shipped = io.shippingPage { return shipped }
+        try advancePageProbe()
+        return pageProbe!.pageNumber
+    }
+
+    func advancePageProbe() throws {
+        guard pageProfileActive else { throw fail("Page counter requires a document class") }
+        try advanceLayoutProbe()
+    }
+
+    func advanceLayoutProbe() throws {
+        // Writes and reset actions see the output snapshot. The layout is
+        // detached during delivery; rebuilding it here would consume the
+        // suspended event twice and could discard a following page.
+        if standardOutputDimensions != nil || isApplyingPageCounterActions { return }
+        if spanningSettingsDirty, tracksColumnShipouts {
+            spanningSettingsDirty = false
+            emit(.spanningFloatLimits(try spanningFloatLimits()))
+        }
+        if pageProbe == nil {
+            pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true)
+            var entryScope: StandardOutputEntryScope?
+            pageProbe?.beginStandardOutput = { [weak self] entry in
+                guard let self else { throw BarenError("Page output outside its document") }
+                guard entryScope == nil else {
+                    throw self.fail("Nested standard output during entry actions is unsupported")
+                }
+                entryScope = try self.beginStandardOutputEntry(entry)
+            }
+            pageProbe?.endStandardOutput = { [weak self] in
+                guard let self else { throw BarenError("Page output outside its document") }
+                if let scope = entryScope {
+                    entryScope = nil
+                    try self.finishStandardOutputEntry(scope)
+                }
+            }
+            pageProbe?.abortStandardOutput = { [weak self] in
+                if let self, let scope = entryScope {
+                    entryScope = nil
+                    self.discardStandardOutputEntry(scope)
+                }
+            }
+            pageProbe?.applyPhysicalOutput = { [weak self] transitions in
+                guard let self else { throw BarenError("Page output outside its document") }
+                try self.applyStandardOutputTransitions(transitions)
+            }
+            pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] in
+                guard let self else { throw BarenError("Page output outside its document") }
+                return self.restoreStandardOutputMaximumDepth()
+            }
+            pageProbe?.makeFootnoteSeparator = { [weak self] width, marks in
+                guard let self else { throw BarenError("Footnote outside its document") }
+                return try self.footnoteSeparator(columnWidth: width, marks: marks)
+            }
+            pageProbe?.makeColumnTopGlue = { [weak self] number, marks in
+                guard let self, self.tracksColumnTopGlue else { return TeXGlue() }
+                return try self.columnTopGlue(page: number, marks: marks)
+            }
+            pageProbe?.packClassHead = { [weak self] id, even, number, width, marks in
+                guard let self else { throw BarenError("Running head outside its document") }
+                return try self.packClassRunningHead(id: id, even: even, page: number, width: width, marks: marks)
+            }
+        }
+        // The first character of an implicit paragraph inserts paragraph
+        // glue, which may itself trigger shipout before the next expansion.
+        flushText()
+        while pageProbeIndex < events.count {
+            if case .outputParameter(.customRoutine(nil), _) = events[pageProbeIndex] {
+                restoreExplicitOutputTailToStandardLayout()
+            }
+            // A physical output callback reads engine state while consume
+            // mutates this builder. Detach it to avoid overlapping accesses
+            // through the optional pageProbe property, including on throws.
+            var builder = pageProbe!
+            pageProbe = nil
+            do { try builder.consume(events[pageProbeIndex]) }
+            catch { pageProbe = builder; throw error }
+            pageProbe = builder
+            pageProbeIndex += 1
+            try applyStandardOutputTransitions(pageProbe!.takeStandardOutputTransitions())
+        }
+        if state.customOutputAt == nil { restoreExplicitOutputTailToStandardLayout() }
+        if observesFloatQueues { updateFloatQueueMacros(pageProbe!.floatQueueOccupancy) }
+        if lastColumnShipout != pageProbe!.columnShipouts {
+            lastColumnShipout = pageProbe!.columnShipouts
+            updateOutputColumnDimensions()
+            assign(.control("if@firstcolumn"), .alias(.control(pageProbe!.isFirstColumn ? "iftrue" : "iffalse")), global: true)
+        }
+        if !firstPageDVIMaterial.isEmpty, let media = pageProbe!.firstShippedMedia {
+            try validateFirstPageDVI(width: media.width, height: media.height)
+        }
+    }
+
+    func selectPageStyle(once: Bool) throws {
+        let name = try textArg()
+        let setup = controlToken("ps@" + name)
+        // Classes can name the same style with \let; \thispagestyle honors
+        // the alias without replacing the ordinary head and foot definitions.
+        let style = PageStyle(rawValue: name) ?? [PageStyle.plain, .empty, .headings].first {
+            getMeaning(setup) != nil && sameMeaning(setup, controlToken("ps@" + $0.rawValue))
+        }
+        guard let style else {
+            guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
+            if once {
+                try push([controlToken("begingroup"), setup, controlToken("baren@checkonceempty"), controlToken("endgroup")])
+            } else {
+                try push([setup, controlToken("baren@checkempty")])
+            }
+            return
+        }
+        if document && style == .headings {
+            emit(.slantedRunningFont(try runningFont(at: normalRunningSize, slanted: true)))
+        }
+        if once {
+            emit(.thisPageStyle(style))
+            if style == .plain {
+                try push([controlToken("begingroup"), setup, controlToken("baren@checkoncefolio"), controlToken("endgroup")])
+            }
+        }
+        else {
+            if style == .headings {
+                guard getMeaning(setup) != nil else { throw fail("The class has no headings page style") }
+                try push([setup, controlToken("baren@checkheads")])
+            } else {
+                // The chosen class defines these heads and feet. Classes also
+                // inspect them before shipout to select the first-page style.
+                try push(style == .plain ? [setup, controlToken("baren@checkplainfolio")] : [setup])
+            }
+            state.classHeadID = nil
+            state.pageStyle = style
+            emit(.pageStyle(style))
+        }
+    }
+
+    /// Read the active centered folio after the class has installed its page
+    /// style. A class may select a size outside the fill glue or inside braces
+    /// around the number. Both are local font declarations in the output box.
+    func selectCenteredFolioFont(once: Bool) throws {
+        let odd = controlToken("@oddfoot"), even = controlToken("@evenfoot")
+        let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        let headNames = duplex ? ["@oddhead","@evenhead"] : ["@oddhead"]
+        let emptyHeads = headNames.allSatisfy { name in
+            guard case .macro(let head)? = getMeaning(controlToken(name)) else { return false }
+            return head.body.isEmpty
+        }
+        if emptyHeads, let prefix = try outerFolioPrefix(odd: odd, even: even, duplex: duplex) {
+            recordPlainFolio(.outer(prefix), once: once)
+            return
+        }
+        guard emptyHeads, !duplex || sameMeaning(odd, even), case .macro(let foot)? = getMeaning(odd),
+              let selectors = centeredFolioFontCommands(foot.body) else {
+            recordPlainFolio(.unsupported(String(describing: fail("Unsupported plain page head or footer template"))), once: once)
+            return
+        }
+        if selectors.allSatisfy({ ["reset@font","normalfont"].contains($0.symbol.name ?? "") }) {
+            recordPlainFolio(.normal, once: once)
+            return
+        }
+        try push([controlToken("begingroup"), controlToken("normalfont")] + selectors +
+                 [controlToken(once ? "baren@onceplainfont" : "baren@plainfont"), controlToken("endgroup")])
+    }
+
+    // The proceedings format puts the current mark at one margin and a
+    // named folio at the other. A duplex verso reverses these two fields.
+    private func outerFolioPrefix(odd: TeXToken, even: TeXToken, duplex: Bool) throws -> String? {
+        guard case .macro(let recto)? = getMeaning(odd) else { return nil }
+        let body = recto.body
+        guard body.count >= 4, body[0].symbol.name == "rightmark", body[1].symbol.name == "hfil",
+              body.last?.symbol.name == "thepage" else { return nil }
+        let label = Array(body[2..<body.count - 1])
+        if duplex {
+            guard case .macro(let verso)? = getMeaning(even),
+                  verso.body.map(\.symbol) == label.map(\.symbol) + [.control("thepage"), .control("hfil"), .control("leftmark")] else { return nil }
+        }
+        var text = ""
+        try scanText(label) { value, _ in text += value }
+        return text
+    }
+
+    func recordPlainFolio(_ value: PlainFolio, once: Bool, fromFontGroup: Bool = false) {
+        if !once {
+            state.plainFolio = value
+            // The temporary font group supplies the style to its caller. A
+            // surrounding document group still restores the previous style.
+            if fromFontGroup, !saved.isEmpty { saved[saved.count - 1].plainFolio = value }
+        }
+        emitPlainFolio(value, once: once)
+    }
+
+    func emitPlainFolio(_ value: PlainFolio, once: Bool) {
+        if case .outer(let prefix) = value { emit(.outerFolioPrefix(prefix, once: once)) }
+        else { emit(.outerFolioPrefix(nil, once: once)) }
+        switch value {
+        case .normal, .outer:
+            emit(.plainFooterSize(nil, once: once))
+            emit(.plainRunningFont(nil, once: once))
+            emit(.plainFolioError(nil, once: once))
+        case let .selected(size, face):
+            emit(.plainFooterSize(size, once: once))
+            emit(.plainRunningFont(face, once: once))
+            emit(.plainFolioError(nil, once: once))
+        case .unsupported(let reason):
+            emit(.plainFolioError(reason, once: once))
+        }
+    }
+
+    private func centeredFolioFontCommands(_ input: [TeXToken]) -> [TeXToken]? {
+        let tokens = input.filter { $0.symbol.category != 10 }
+        let fills = ["hfil", "hfill"]
+        guard let first = tokens.firstIndex(where: { fills.contains($0.symbol.name ?? "") }),
+              first + 1 < tokens.count, tokens.last?.symbol == tokens[first].symbol else { return nil }
+        let center = keyValue(Array(tokens[(first + 1)..<(tokens.count - 1)]))
+        guard center.last?.symbol.name == "thepage" else { return nil }
+        let commands = Array(tokens[..<first]) + center.dropLast()
+        let allowed = ["reset@font","normalfont","tiny","scriptsize","footnotesize","small","normalsize","large","Large","LARGE","huge","Huge",
+                       "rmfamily","sffamily","ttfamily","mdseries","bfseries","upshape","itshape","slshape","scshape"]
+        return commands.allSatisfy { allowed.contains($0.symbol.name ?? "") } ? commands : nil
+    }
+
+    // The headings adapter recognizes the standard odd/even head construction.
+    // An arbitrary class-defined box program must not silently turn into this layout.
+    private var emptyRunningMaterial: Bool {
+        let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        let names = duplex ? ["@oddhead", "@oddfoot", "@evenhead", "@evenfoot"] : ["@oddhead", "@oddfoot"]
+        return names.allSatisfy { name in
+            guard case .macro(let macro)? = getMeaning(controlToken(name)) else { return false }
+            return macro.body.isEmpty
+        }
+    }
+
+    func selectEmptyPageStyle(once: Bool) throws {
+        if !emptyRunningMaterial {
+            if selectClassRunningHead(once: once) { return }
+            let reason = String(describing: fail("Unsupported page style head or footer template"))
+            if once {
+                emit(.thisPageStyle(.headings))
+                emit(.onceHeadError(reason))
+            } else {
+                state.classHeadID = nil
+                state.pageStyle = .headings
+                state.unsupportedHead = reason
+                emit(.pageStyle(.headings))
+                emit(.runningHeadError(reason))
+            }
+            return
+        }
+        if once { emit(.thisPageStyle(.empty)) }
+        else {
+            state.classHeadID = nil
+            state.pageStyle = .empty
+            emit(.pageStyle(.empty))
+        }
+    }
+
+    func checkRunningHeads() throws {
+        if emptyRunningMaterial {
+            try selectEmptyPageStyle(once: false)
+            return
+        }
+        let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        if selectClassRunningHead(once: false) { return }
+        var heads = [("@oddhead", ["slshape","rightmark","hfil","thepage"])]
+        if duplex { heads.append(("@evenhead", ["thepage","hfil","slshape","leftmark"])) }
+        state.unsupportedHead = nil
+        for (name, expected) in heads {
+            guard case .macro(let macro)? = getMeaning(controlToken(name)) else {
+                state.unsupportedHead = String(describing: fail("Unsupported running head: " + name)); break
+            }
+            let content = macro.body.filter { ![1, 2, 10].contains($0.symbol.category ?? -1) }
+            guard content.map({ $0.symbol.name ?? "" }) == expected else {
+                state.unsupportedHead = String(describing: fail("Unsupported running head template: " + name)); break
+            }
+        }
+        // A class may select headings in its preamble and override the first
+        // page with plain. Only shipped pages which use these heads need them.
+        emit(.runningHeadError(state.unsupportedHead))
+    }
+
+    // A class may spell decimal numbering as the primitive \the applied
+    // directly to count zero. Preserve diagnostics for all other expansions.
+    static func updateDefinedPageFormat(in state: inout TeXState, changed: TeXSymbol) {
+        let target = TeXSymbol.control("thepage")
+        guard case .macro(let macro)? = state.definitions[target],
+              macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              macro.body.map(\.symbol) == [.control("the"), .control("c@page")] else {
+            if changed == target { state.pageFormat = nil }
+            return
+        }
+        if state.definitions[.control("the")] == nil,
+           case .countRegister(0)? = state.definitions[.control("c@page")] {
+            state.pageFormat = .arabic
+        } else {
+            state.pageFormat = nil
+        }
+    }
+
+    func installNumberFormat(_ format: PageNumberFormat) {
+        let tokens: [TeXToken]
+        if format == .gobble { tokens = [] }
+        else {
+            tokens = [controlToken(format.rawValue), TeXToken(symbol: .character("{",1), point: point)]
+                + symbolList("page",point)
+                + [TeXToken(symbol: .character("}",2), point: point)]
+        }
+        setTokenMacro("thepage", tokens, global: true)
+        state.pageFormat = format
+        for i in saved.indices { saved[i].pageFormat = format }
+        emit(.pageNumberFormat(format))
+    }
+
+    func selectPageNumberFormat() throws {
+        guard pageProfileActive else { throw fail("Page numbering requires a document class") }
+        let name = try textArg()
+        guard let format = PageNumberFormat(rawValue: name) else { throw fail("Unsupported page numbering: " + name) }
+        installNumberFormat(format)
+        try writeCount(0, value: 1, global: true)
+    }
+
+}

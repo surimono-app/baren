@@ -1,0 +1,10 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}
+\begin{picture}(100,60)
+\put(10,8){\begin{picture}(60,40)(-2,1)
+\put(0,0){\framebox(30,20){A}}
+\put(35,20){B}\end{picture}}
+\put(70,40){C}
+\end{picture}D\end{document}

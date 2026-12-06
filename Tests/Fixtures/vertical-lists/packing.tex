@@ -1,0 +1,15 @@
+\documentclass{article}
+\begin{document}
+\parindent=0pt\parskip=0pt\hsize=140pt
+\def\dims#1{\typeout{BAREN-D#1=\number\wd#1/\number\ht#1/\number\dp#1}}
+\setbox0=\vbox{\hsize=45pt\noindent First small paragraph of words.\par}
+\dims0
+\setbox2=\vbox to55pt{\hbox{Tall}\vfil\hbox{g}}\dims2
+\setbox4=\vbox spread7pt{\hbox{A}\vskip3pt plus1pt\hbox{B}\kern2pt}\dims4
+\setbox6=\vbox{\boxmaxdepth=0pt\hbox{g}}\dims6
+\noindent\copy0\quad\copy2\quad\copy4\quad\copy6\par
+\setbox8=\vbox{\vskip2pt\unvcopy2\vskip3pt}\dims8
+\ht8=0pt\noindent\box8\par
+\vskip10pt\unvbox0\par
+\noindent Next line.
+\end{document}

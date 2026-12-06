@@ -1,0 +1,32 @@
+{
+  "t1enc.def": "8f5323ae4a7f93dd5b16faa04d941c40d2c4498f0c43096ce676cac0bcc91352",
+  "ec.enc": "bd865bb53fe3c2f479efa8e3d92e1027db5e64a1d7c0ced7884d6c9ee65c0b48",
+  "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "scope": "Original EC Cork slot map and LaTeX T1 declarations; original inputs fixed before implementation.",
+  "sources": {
+    "t1enc.def": "https://github.com/latex3/latex2e/blob/main/base/ltoutenc.dtx",
+    "ec.enc": "https://www.tug.org/texlive/"
+  },
+  "fixtureSHA256": {
+    "composites.tex": "7f3f399da0975a3893d232a31ba878ce6b6f977780cdedea319b229ae91a3ffb",
+    "fallback-accents.tex": "2c136a22579f179e62f5b6266a0ad36daa46acc9b34ed2d9c8f85f67d3221907",
+    "kerning.tex": "00e94dc5e7bece78cfe329a4b8bd94caeb963c065f796eb204cdbe7859b7d1bc",
+    "raw-slots.tex": "f03ea4c067f255b5b7b2f0a4357e8d5c5554153e39f3e1091e7b9598bd84203c",
+    "shapes.tex": "0388ed31e10191213de5aa372a5675b5b83479d8c131f87c16d8cdddd0c92a77",
+    "symbols.tex": "b3866504663ac24b7667b436ac624c93ce319d09990d1b8aff3f027eb0722a86",
+    "composite-first-token.tex": "0a93e9d87ff12025c6feaa9534920275425fc8485ed86c9eb2a15cdc7108f183"
+  },
+  "additionalOriginalObservation": {
+    "composite-first-token.tex": {
+      "dimensionsSP": [
+        327600,
+        420420,
+        0
+      ],
+      "physicalSlots": [
+        225
+      ],
+      "behavior": "Original LaTeX composite dispatch uses the first token and consumes the remaining argument when a declared composite exists."
+    }
+  }
+}

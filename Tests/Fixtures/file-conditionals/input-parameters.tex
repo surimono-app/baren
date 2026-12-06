@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+\InputIfFileExists{exists.cfg}{\def\cb##1{loaded:##1}\typeout{BAREN-FILE:before-input}}{}\typeout{BAREN-FILE:\cb{C}}
+\begin{document}X\end{document}

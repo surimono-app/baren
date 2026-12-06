@@ -1,0 +1,102 @@
+{
+  "cm-lastkern-empty-discretionary": {
+    "sourceSHA256": "680c02580f680310b27d29a39c98bf09438c3728d9d84d5893dc7e4be0a4d250",
+    "dviSHA256": "976b1fd9c7d74ee2597d40b86407e9e9a8508b72ddbb48a74ff3d860e78b4ff8",
+    "referencePagesSHA256": "e3534ba1c4a1c8f0b4fb90e7b14e6183167c9c62d22185b099976cf403a36f51",
+    "observations": [
+      "BAREN-EMPTY-DISC:0",
+      "BAREN-SHORT-DISC:0"
+    ]
+  },
+  "cm-rejoin-minimal": {
+    "sourceSHA256": "489b842ce3527c8a75534f9618b7e7527252b73718e4fc917cbf768d7a4cb704",
+    "dviSHA256": "1887991e528d2b0775f6c218ff88a25ca6170b12422a72f1a9c1c5cca30d8d77",
+    "referencePagesSHA256": "2d86e0c126d21ff9f11e62a3bf2b30484ba49c32545bd0cfe009784ed6b5231e",
+    "observations": []
+  },
+  "discretionary-tails": {
+    "sourceSHA256": "2d2d20b14d553adee2b0051ce8debfa4473f280ad4a5ccc51e295a68212cf4eb",
+    "dviSHA256": "20c56eadc5d809f5900772fc9998c60a80a31e1f51c0272a650e4c2682703854",
+    "referencePagesSHA256": "69f7025b060c16821ec783780fa1432398077e8fa0a063884272b9cee4b80524",
+    "observations": [
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1021272/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1021272/447828/0",
+      "BAREN-TAIL:131072/0/0.0pt",
+      "BAREN-BOX:1152344/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1512793/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:955736/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1086808/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1021272/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1021272/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:1021272/447828/0",
+      "BAREN-TAIL:0/0/0.0pt",
+      "BAREN-BOX:464215/447828/0"
+    ]
+  },
+  "ec-lastkern-node-boundaries": {
+    "sourceSHA256": "c7e209a9f861e2eea7967f4c6c750af9b45d0b532acc69ba28a2b57234e1968e",
+    "dviSHA256": "b71672d18fdfe58efe72e4a94e8dc719bc9ccc9ee0f76f7ba39472140976de34",
+    "referencePagesSHA256": "f51b6b200ca89a26abfb43a9daa10c36cdc851483443835dd5a97f211ddc83e8",
+    "observations": [
+      "BAREN-EMPTY-DISC:0",
+      "BAREN-SHORT-DISC:0",
+      "BAREN-PENALTY:0",
+      "BAREN-UNPENALTY:54600"
+    ]
+  },
+  "ec-rejoin-fragments": {
+    "sourceSHA256": "4815fdf3b4f3f4d318d8664266d2ce4ae259f90582587bdc47874023c0afc660",
+    "dviSHA256": "4f3d235a9444f813018d431d1b1a8b6d04a93e9224d5ee4a8b9cfaafcb35508c",
+    "referencePagesSHA256": "379cd0356f93e3b26b6a0e11798f468278e547d2135799d3c0e483f36181ca5a",
+    "observations": []
+  },
+  "ec-rejoin-minimal": {
+    "sourceSHA256": "d011b59beeff53cb131b0491faeef4f80061e449902ca99de369667ef4ad45fe",
+    "dviSHA256": "84f8cf842263642cfa80103bcbfa3b9cb9bd332a6170500c751de0fad27e80d3",
+    "referencePagesSHA256": "13abc0818703148875bb0cc1ea6e98240121d94111e007cb0f2a2663ddbac96b",
+    "observations": []
+  },
+  "suffix-boundaries": {
+    "sourceSHA256": "863824200acc3cd50d7ba1ea429cf6cdd49f74b483b7e20c6b85ef460ddcd64a",
+    "dviSHA256": "82dfea9c2613278726f8ca0c20c980bdb159b668b83a1e7d346c10059fa01c6d",
+    "referencePagesSHA256": "feca86359255064361d748ee9f434d777dbfed2ad5c54201b1ff9f1afdf6ddca",
+    "observations": []
+  },
+  "discretionary-box-tail": {
+    "sourceSHA256": "e806910d8467c97aa44758b5d135323d160ea16db1dc775ec2b74a8907747247",
+    "dviSHA256": "c39c4a80ca2a43544ffbea1a532908b3dea3bfd1bb48a05ff97658573c33d002",
+    "referencePagesSHA256": "50fe5e8b1a28be059312e8b7563d116ab673de40e292e1e79a0d1c335160d2d8",
+    "observations": [
+      "BAREN-BOXTAIL:0",
+      "BAREN-BOX:1625660/447828/0",
+      "BAREN-TAKEN:0/0/0",
+      "BAREN-VOID:yes"
+    ]
+  },
+  "word-tail-kerning": {
+    "sourceSHA256": "b69e22d30008399e05981a23776ac0d9e6b53ebb3cc6d3fb9996d9bdd5e8a236",
+    "dviSHA256": "15fc46cf15ab4fe707a51dac57ed9be155371eb0791baf75fcad66e51a174117",
+    "referencePagesSHA256": "f8ea2ef72f3a41303d7fc0ef49240a311e76518c4937892370adb252af99c0b4",
+    "observations": []
+  },
+  "boxed-tail-glue": {
+    "sourceSHA256": "057fbb502a0b48b0657bf188bc3ae28ce3c2265ebe3ccab682fbc6f636b210f0",
+    "dviSHA256": "b04ab0e60ef173e4a0ba518b8151756d54b0ed47751e587df31353af750c9638",
+    "referencePagesSHA256": "e7a3252a924852a6e8d881980bfbc4bbb7061f65c6f515b6103c646365aa2a91",
+    "observations": [
+      "BAREN-BOX:1560124/447828/0",
+      "BAREN-BOX:1560124/447828/0",
+      "BAREN-BOX:1560124/447828/0",
+      "BAREN-COPYTAIL:0",
+      "BAREN-COPYBOX:0"
+    ]
+  }
+}

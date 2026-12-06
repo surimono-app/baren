@@ -1,0 +1,18 @@
+\documentclass{article}
+\ExplSyntaxOn
+\bool_gset_false:N\g__kernel_backend_header_bool
+\sys_load_backend:n{dvips}
+\typeout{BAREN-BACKEND=\c_sys_backend_str}
+\typeout{BAREN-FILE=\csname ver@l3backend-dvips.def\endcsname}
+\typeout{BAREN-MODEL-AFTER=\int_use:N\g__color_model_int}
+\ExplSyntaxOff
+\begin{document}
+\noindent
+\ExplSyntaxOn
+\__color_backend_fill_rgb:n{1~0~0}Red\__color_backend_fill_reset:
+\quad
+\__color_backend_fill_cmyk:n{1~0~0~0}Cyan\__color_backend_fill_reset:
+\quad
+\__color_backend_fill_gray:n{0.5}Gray\__color_backend_fill_reset:
+\ExplSyntaxOff
+\end{document}

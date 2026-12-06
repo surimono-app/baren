@@ -1,0 +1,5 @@
+\documentclass{hookprobe}
+\usepackage{current}[=stable]
+\makeatletter
+\@ifpackageloaded{current}{\typeout{BAREN:loaded}}{\typeout{BAREN:missing}}
+\begin{document}X\end{document}

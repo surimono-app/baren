@@ -1,0 +1,15 @@
+\documentclass{article}
+\newcounter{sheet}[page]\newcounter{leaf}[sheet]
+\makeatletter
+\newcount\visits\newcount\localvalue\localvalue=17
+\def\afterreset{\typeout{BAREN-AFTERGROUP=\thepage/\the\localvalue}\localvalue=99 }
+\g@addto@macro\cl@page{\global\advance\visits1\relax\localvalue=23
+ \aftergroup\afterreset\typeout{BAREN-RESET=\thepage/\thesheet/\theleaf/\the\localvalue}}
+\makeatother
+\begin{document}
+\setcounter{sheet}{5}\setcounter{leaf}{9}
+{\setcounter{page}{7}\noindent Alpha\newpage
+\typeout{BAREN-GROUP=\thepage/\thesheet/\theleaf/\the\localvalue}}
+\typeout{BAREN-OUTER=\thepage/\thesheet/\theleaf/\the\localvalue}
+\noindent Bravo
+\end{document}

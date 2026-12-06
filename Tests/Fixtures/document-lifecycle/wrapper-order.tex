@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\AddToHook{env/document/before}{\typeout{BAREN-ENV-BEFORE=\the\currentgrouplevel}}
+\AddToHook{env/document/begin}{\typeout{BAREN-ENV-BEGIN=\the\currentgrouplevel}}
+\AddToHook{begindocument/before}{\typeout{BAREN-BEGIN-BEFORE=\the\currentgrouplevel}}
+\AtBeginDocument{\typeout{BAREN-BEGIN-MAIN=\the\currentgrouplevel}}
+\AddToHook{begindocument/end}{\typeout{BAREN-BEGIN-END=\the\currentgrouplevel}}
+\let\originalDocument\document
+\def\document{\typeout{BAREN-WRAP-BEFORE=\the\currentgrouplevel}\originalDocument\typeout{BAREN-WRAP-AFTER=\the\currentgrouplevel}}
+\g@addto@macro\document{\typeout{BAREN-APPENDED=\the\currentgrouplevel}}
+\begin{document}\typeout{BAREN-BODY=\the\currentgrouplevel}\noindent Wrapper order.\end{document}

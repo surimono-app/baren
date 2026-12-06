@@ -1,0 +1,12 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}\setlength{\unitlength}{1pt}
+\begin{picture}(220,55)
+\put(0,0){\framebox(40,30)[bl]{A}}
+\put(45,0){\framebox(40,30)[br]{B}}
+\put(90,0){\framebox(40,30)[tl]{C}}
+\put(135,0){\framebox(40,30)[tr]{D}}
+\put(180,0){\framebox(40,30){E}}
+\put(0,40){\makebox(80,15)[s]{X\hfil Y}}
+\end{picture}\end{document}

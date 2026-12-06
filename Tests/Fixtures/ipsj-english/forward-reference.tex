@@ -1,0 +1,20 @@
+\documentclass[english,preprint,JIP]{ipsj}
+\usepackage{graphicx}
+\usepackage{latexsym}
+\makeatletter
+\typeout{IPSJ-GEOMETRY=\number\paperwidth/\number\paperheight/\number\textwidth/\number\textheight}
+\typeout{IPSJ-COLUMNS=\number\columnsep/\number\columnseprule}
+\typeout{IPSJ-DRIVER=\Gin@driver}
+\typeout{IPSJ-BOX=\Gread@BBox}
+\typeout{IPSJ-EQ=\ifx\eqnarray\undefined absent\else defined\fi}
+\makeatother
+\pagestyle{empty}
+\begin{document}
+\noindent The journal uses the physical typeface selected by its class.
+A second sentence fits on the next line.
+
+The first page keeps its label. The next page is \pageref{sample@end}.
+\clearpage
+\label{sample@end}
+\noindent The next page tests the same column width.
+\end{document}

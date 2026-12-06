@@ -1,0 +1,32 @@
+# Font provenance and reference inputs
+
+`Sources/BarenCore/Resources/cmunrm.otf` is an unchanged Computer Modern Unicode Roman distribution file. Its original copyright statement and complete SIL Open Font License 1.1 are retained in `CMU-Fonts-OFL.txt` beside it. The upstream project is <https://cm-unicode.sourceforge.io/>.
+
+`cmunbx.ttf` and `cmunsl.ttf` are unchanged Computer Modern Unicode Serif Bold and Serif Slanted files from Debian `fonts-cmu` 0.7.0-5. `barenbold.tfm` and `barenslanted.tfm` derive their advances from the printable ASCII glyphs of those fonts. The fonts and derived metrics retain the OFL. [CMU-Debian-copyright.txt](CMU-Debian-copyright.txt) records the original component-specific copyright statements; the separate Debian packaging terms do not change the font license.
+
+| File | SHA-256 |
+| --- | --- |
+| `cmunbx.ttf` | `82d500c7092f44de9de332b8ffdc16a6e7ce5b042832b7aa0203a6cea8f4f263` |
+| `cmunsl.ttf` | `9332eadf9b800f1a68ccb11de518e3dfea9a6b99c2df7054156e21c924365f94` |
+
+`barenroman.tfm` is a Baren-specific metric file derived from the printable ASCII advances of the bundled OTF. Its specimen height and depth values are fixed; it is not an original Computer Modern TFM. [Tools/build_metrics.py](../Tools/build_metrics.py) contains the generator. Generated HTML includes the OFL for the embedded fonts.
+
+Most small reference manuscripts and supporting classes in this repository were written for Baren. Original third-party files are identified by their retained headers and notices. Reference comparisons that require distribution files such as `article.cls` read them from a separately installed TeX tree.
+
+## EC and Text Companion
+
+`BarenCompanionMetrics.bin` and `BarenCompanionDisplay.json` derive from the EC font metrics and METAFONT output by Norbert Schwarz and Jörg Knappen. Derived display fonts use names beginning with `BarenCompanion`. Baren maintains these derivatives and is the contact for changes. Font metadata records their source, and generated HTML includes the EC terms.
+
+See the [upstream package](https://ctan.org/pkg/ec), [retained license](../Sources/BarenCore/Resources/EC-Fonts-License.txt), and [display generator](../Tools/build_companion_assets.py).
+
+The unchanged T1/CMR TFM files and `BarenECDisplay.json` are covered by the [EC notice](EC/README.md), which includes the complete original distribution. `BarenEC` display outlines follow black-pixel boundaries from the unchanged METAFONT sources at `ljfour`, 600 dpi. Original TFM measurements are not substituted with another font's metrics. The source hashes are listed in [EC-text-TFM.sha256](EC-text-TFM.sha256) and [EC-text-display-sources.sha256](EC-text-display-sources.sha256).
+
+## Other font families
+
+Euler Roman `eurm5/7/10` and `eurb5/7/10` use unchanged AMS TFMs and the corresponding original Type 1 files. Their display derivatives use the name `BarenForms`. Original copyright and SIL OFL 1.1 are retained in `AMS-Fonts-OFL.txt`. Source hashes are listed in [Euler-Roman-TFM.sha256](Euler-Roman-TFM.sha256) and [AMS-Type1-sources.sha256](AMS-Type1-sources.sha256).
+
+Harano Aji derivatives, Japanese source data, and regeneration instructions are described in [Japanese-class-fonts.md](Japanese-class-fonts.md).
+
+Latin Modern 2.005 supplies the original TFM measurements, Type 1 outlines, and encoding vectors used by the `BarenLM` display derivatives. Its GUST Font License, source information, and regeneration details are retained in [Latin-Modern/Baren-changes.txt](Latin-Modern/Baren-changes.txt).
+
+Horizontal positioning data derived from the JFM and VF files of jlreq 2024-10-04 retains the BSD 2-Clause license. The upstream maintainer is Noriyuki Abe. See [jlreq-font-sources.sha256](jlreq-font-sources.sha256) and [jlreq-LICENSE.txt](jlreq-LICENSE.txt).

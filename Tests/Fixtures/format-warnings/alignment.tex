@@ -1,0 +1,21 @@
+\documentclass{article}
+\makeatletter
+\newwrite\warningcapture
+\immediate\openout\warningcapture=warnings.txt
+\begingroup\let\@unused\warningcapture
+\global\setbox0=\vbox{\halign{#\cr
+A\cr
+\noalign{%
+  \def\scope{outer}%
+  {\def\scope{nested}\typeout{BAREN-BRACED=\scope}}%
+  \begingroup\def\scope{semi}\typeout{BAREN-SEMI=\scope}\endgroup
+  \typeout{BAREN-RESTORED=\scope}%
+  \PackageWarningNoLine{alignment}{Between rows}%
+}
+B\cr}}
+\endgroup
+\immediate\closeout\warningcapture
+\makeatother
+\begin{document}
+\box0
+\end{document}

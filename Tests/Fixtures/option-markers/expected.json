@@ -1,0 +1,650 @@
+{
+  "schema": 1,
+  "frozenAtUTC": "2026-12-05T02:47:05.829195+00:00",
+  "baseGitCommit": "4ea38e9d981b5bab31d5a70706baa1cf79d90a31",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "scrbase.sty": "da5947fab7c8e02be71ef420cb87ab02126a7cbec26fb2a144c82b7362f50849",
+    "typearea.sty": "db6370bebb6d2cbf288da785ea33989261c8f4b727ad504a84af661bb25f2c95"
+  },
+  "cases": {
+    "after-hook-cleanup": {
+      "files": {
+        "main.tex": "958f36e60fe4170ad483ce26e665ebae4db1d75f6531f0202685ef3d9e3964d4",
+        "probe.sty": "77391bf06482d4085ea637617f220bbad2685d0063563055e5f7e98b95e821c2"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:AFTER:probe.sty=undefined",
+        "MARK:END-HOOK-RETIRED"
+      ],
+      "nativeDiagnostic": null
+    },
+    "body-marker-overwritten": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "a066bc24798689b52d37c5c93ccaa0ca8a2c69596e0821bb9e65bf08f22d935f"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:BODY:probe.sty=relax",
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "class-package-same-basename": {
+      "files": {
+        "duo.cls": "ffcaa16357d9e99da8f3677afc60bb1776bb3d555a8f09b16ad0ad1aeb427a92",
+        "duo.sty": "64a29a84d62347a9531c0f542e296b0f86287b5c6f98b95346e489edcc592c3b",
+        "main.tex": "b581ad100466cd5a0fafa90461be13adf58c154607d9cf4635ed6a8fcd44eff1",
+        "probe.sty": "77391bf06482d4085ea637617f220bbad2685d0063563055e5f7e98b95e821c2"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CLASS-BEFORE:duo.cls=default",
+        "MARK:CLASS-AFTER:duo.cls=relax",
+        "MARK:PACKAGE-BEFORE:duo.sty=default",
+        "MARK:PACKAGE-AFTER:duo.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "class-unprocessed-does-not-error": {
+      "files": {
+        "duo.cls": "830a60e7b77384ee7d3733af060193c6fe326b466fb6e09c8377ac33d2cae25f",
+        "main.tex": "a4490140d359e77f7d941dba314111f9d6405882365abdfa4678231ae6d92e6d",
+        "probe.sty": "77391bf06482d4085ea637617f220bbad2685d0063563055e5f7e98b95e821c2"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CLASS:duo.cls=default"
+      ],
+      "nativeDiagnostic": null
+    },
+    "custom-alias-captured": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "164236bec5d0eeeb3c9324a54d1232cb1b5e9b8f921102de016d3b1f7be7841f"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CAPTURED"
+      ],
+      "nativeDiagnostic": null
+    },
+    "custom-marker-assignment-hook": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "3ee4587de89b9a72361a7013a5595f71350f765a8cf84c3ec2b457ab6f8e1f8d"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:AFTER-CONTINUATION-IFX"
+      ],
+      "nativeDiagnostic": null
+    },
+    "custom-marker-executed": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "541120636f5c1d5688ed72a162fcf7bad8e2684e24a7ddfbed720efad0bc9960"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:probe.sty=custom",
+        "MARK:CUSTOM-RAN"
+      ],
+      "nativeDiagnostic": null
+    },
+    "default-marker-captured": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "0076d93a4b116a20975a85996883e3d8073dec8705d5c4e5db9b8f4e919f9dc0"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:END:probe.sty=custom"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "default-marker-redefined": {
+      "files": {
+        "main.tex": "1daf3c93b078a67bdf879967992e0119d2c10b68301fa4207979fcda86a90fd9",
+        "probe.sty": "57060da6125d1d089fcd86dbbcc1d51f96b72134733f758efabdb221e8951f2f"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:probe.sty=default",
+        "MARK:LIVE-DEFAULT"
+      ],
+      "nativeDiagnostic": null
+    },
+    "empty-marker-executed": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "530e4983e84dce5af249efc9683fe4a00d155951251f8b6c5548f5983d297f4f"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:probe.sty=custom"
+      ],
+      "nativeDiagnostic": null
+    },
+    "end-hook-assignment-hook": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "0ca4ebbc1846d4e8662c94a1b451926f9044cf4438d005bcd0ddc21351f815e7"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CLEANUP-CONTINUATION-IFX"
+      ],
+      "nativeDiagnostic": null
+    },
+    "file-end-assignment-hook": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "e0442b17d3f8e9bef30393a48d4b468df348b61a981911bbcc53b6a9e0494d90"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CONTINUATION=\\tl_set:Nn"
+      ],
+      "nativeDiagnostic": "Pending afterassignment at a file completion boundary is unsupported"
+    },
+    "forward-marker-overridden": {
+      "files": {
+        "dep.sty": "d7e9edd45976240d2fdc6deaf754865af1fed1b5470402897bfe6fda76377bd8",
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "f2d676bc752a5b8b4939741b9c6fd44cfd40e59a5d14af89ed55d9dbefd76602"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "forward-registers-end-hook": {
+      "files": {
+        "dep.sty": "f8312388a00888c5f6215625d364e8a827cc09d4dec2cf611957de82a2a3cf9e",
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "1a27286e2aadee3113fd19bbcd0a48497f68274b466fa3a44dfd0ef89f6bcb1a"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CHILD-HANDLER",
+        "MARK:END:probe.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "global-marker-survives": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "d639f525333164c8fb2946a9ad93131d822244037daa9628a5af82fb01148e1a"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:probe.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "legacy-consumed-once": {
+      "files": {
+        "dep.sty": "f7ed2a408e06bc703462d4384a7bcef731569de2e90a1887ea34213605929c02",
+        "main.tex": "5ae0a2581b9c427fdd21b2f0102616a85ffbcaf95eb137dbd16a57e8a114dc32",
+        "probe.sty": "072875948b33cfe0974538d3d9e724c3d50968ba08578f110b8082bbf34e486f"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `other' for package `dep'."
+      ],
+      "referenceTrace": [
+        "MARK:LEGACY-CONSUMED"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "legacy-skips-custom": {
+      "files": {
+        "main.tex": "b3dfd81ebd99c00214d511202ac019019a327bfec302d2ad19cd3950f32fcea0",
+        "probe.sty": "fa952162e63928b732c8a105dfb638993e3b3bf92d352e7f27b316f0d1fe118a"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:LEGACY-CONSUMED"
+      ],
+      "nativeDiagnostic": null
+    },
+    "local-marker-restored": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "0a728fde6cedd86b3a43bf53b9dfb16863b836840e8b35bfcba825ba224b281a"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:LOCAL:probe.sty=relax",
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "named-relax": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "1499e72e8f2fd919920851a9ca575cbe16edc3c4772deb6fd921e822b2f1ef9c"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:BEFORE:probe.sty=default",
+        "MARK:ACK:probe.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "nested-both-handled": {
+      "files": {
+        "dep.sty": "77005388ded04a6a10e02b57d4d1b98255caf8b82d89688c2e297dab22fe9630",
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "6039fb1961f9e4c8ae93ae82ddd71afb362c89b597fd86c6a99d3485fe0dab09"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OUTER-BEFORE:probe.sty=default",
+        "MARK:CHILD-BEFORE:dep.sty=default",
+        "MARK:CHILD-AFTER:dep.sty=relax",
+        "MARK:OUTER-AFTER:probe.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "nested-child-only": {
+      "files": {
+        "dep.sty": "09d2d2653514e186d05236d3af57dfa15638a58f90310e0d0e0686250599df7a",
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "db5664d6970928ed384fc3b666e8dfebb4c6b5744eb58488e169f3d446348872"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:OUTER-BEFORE:probe.sty=default",
+        "MARK:CHILD:dep.sty=relax",
+        "MARK:OUTER-AFTER:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "package-record-live-at-end": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "6bc109562e32b83b39c49f258413b7708111813837a03d0bec605488ae705170"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": null
+    },
+    "process-hook-erased": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "cd1182bc4c3458fd84ee62a3c4296fb68d6053b0d08e02d2bc1039ed0090886c"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "process-marker-overridden": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "facb2ffe55aaaf32b3794499a51f2946b4192a67618532ae5e36f28a00569c21"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "process-registers-end-hook": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "a4ca841d88b53a1207988a602d4b52ee25a7311d2ca39d128f26571f3660fa02"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:HANDLER",
+        "MARK:FIRST:probe.sty=default",
+        "MARK:LAST:probe.sty=relax"
+      ],
+      "nativeDiagnostic": null
+    },
+    "sibling-does-not-inherit": {
+      "files": {
+        "dep.sty": "dea89e0dbe2d4a6762ef34cfa318f3cccbc018c711c134786546fb2e650c6bec",
+        "main.tex": "5ae0a2581b9c427fdd21b2f0102616a85ffbcaf95eb137dbd16a57e8a114dc32",
+        "probe.sty": "77391bf06482d4085ea637617f220bbad2685d0063563055e5f7e98b95e821c2"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `other' for package `dep'."
+      ],
+      "referenceTrace": [
+        "MARK:SIBLING:dep.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "wrong-extension": {
+      "files": {
+        "main.tex": "f0f9342caf2cc8305c3626180c6e82a0120106c280ed79b92dff339e4c93ffe0",
+        "probe.sty": "137b2975f6b6e5435e3ab851596713e27d98ff285f8030248ea3d802103c2b41"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `orphan' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:END:probe.sty=default"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "after-hook-assignment-boundary": {
+      "files": {
+        "main.tex": "660cb529b8dd6bf94cd6d5f973afd549f2206ef11b3d86f194d8b18da97275c1",
+        "probe.sty": "317991bf15985e0eb39d0c7240e8ce2ebd6fb1b6220014472db1c7c7d7ff7364"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CONTINUATION=\\__hook_next_gset:nn"
+      ],
+      "nativeDiagnostic": "Pending afterassignment at a file completion boundary is unsupported"
+    },
+    "subdir-class-package": {
+      "files": {
+        "alt/duo.sty": "b2a240ca76a9300769b7d53d6a968f51f78b93f3da78c1150ac3f077b49c0716",
+        "main.tex": "59947592f1005b3b15cdab0fdebdc956adab04790625d10415f7f26a03e62dd0",
+        "sub/duo.cls": "5723dc53bb948b7d271cbdde6e357c68bf3bb2bab5b32a0cbb5fa840916d18fa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:CLASS-OPTION:outer",
+        "MARK:CLASS:sub/|duo.cls|outer",
+        "MARK:PACKAGE-OPTION:inner",
+        "MARK:PACKAGE:alt/|duo.sty|inner"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-key-reload": {
+      "files": {
+        "alt/probe.sty": "5fcf9029011ba1178dea5c49e37b2d4be938f2249412b6a51006cfcb729b71f5",
+        "main.tex": "10c2eedee9f6c6eb1a6998a9877dbe353b8e7359a3ddd12fa00b60c41d3ab811",
+        "sub/probe.sty": "70b2f63ce425e7f0848b5bc6b8b2dd9114e5d652a7c2c9cae7062ddf6cfe71cc"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:KEY-LOAD",
+        "MARK:KEY:first:sub/|probe.sty",
+        "MARK:KEY:second:alt/|probe.sty"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-nested": {
+      "files": {
+        "main.tex": "de2d4e841ccc3d656c161e44c185dbb1082a77decc59e9c702808979f5edbe16",
+        "nested/child.sty": "8eac6c2c55a83c801ea96cf45aa13e83d8c1ac67d39443272cf74483d94569a9",
+        "sub/probe.sty": "6911564bc62f8dc5292ee8a5f51cc7fbd3938662d255d45ee2b05eebd193c4de"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:outer",
+        "MARK:END:sub/|probe.sty|outer|",
+        "MARK:CHILD-OPTION:inner",
+        "MARK:CHILD:nested/|child.sty|inner",
+        "MARK:RESTORED:sub/|probe.sty|outer"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-nested-same-basename": {
+      "files": {
+        "alt/probe.sty": "5fcf9029011ba1178dea5c49e37b2d4be938f2249412b6a51006cfcb729b71f5",
+        "main.tex": "4dec84bf5506c835bab684a1929b429f25779615fb44278bd0e87e1960dea322",
+        "sub/probe.sty": "efadc280877af3b7ce06d8375da6fb02efd0c9ffa5482962877d737f32fd9fdb"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:one",
+        "MARK:RETURNED:sub/|probe.sty",
+        "MARK:END:sub/|probe.sty|one|"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-nested-unprocessed": {
+      "files": {
+        "main.tex": "de2d4e841ccc3d656c161e44c185dbb1082a77decc59e9c702808979f5edbe16",
+        "nested/child.sty": "171a2e409c483247cc286f73c2fa16fb7790c649ab56bbbf1f629a63a542f01b",
+        "sub/probe.sty": "ba0e3045d122dc5acbe7463419a00cc46a1b67dd1ee581f99767c9323138ab01"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `inner' for package `child'."
+      ],
+      "referenceTrace": [
+        "MARK:OPTION:outer",
+        "MARK:END:sub/|probe.sty|outer|",
+        "MARK:CHILD:nested/|child.sty|inner"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "subdir-pass-basename": {
+      "files": {
+        "main.tex": "fee576abb40b955afd9b36dc184dddef0305e8ee2a296ac3f20fc0e1bbe24457",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:passed",
+        "MARK:END:sub/|probe.sty|passed,|"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-pass-full": {
+      "files": {
+        "main.tex": "fa54b85955e4d0a8b5d2594feaeecba2e0029206654c8aea8b899f2eb9d64943",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:passed",
+        "MARK:END:sub/|probe.sty|passed,|passed"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-pass-merge": {
+      "files": {
+        "main.tex": "85fc0fb225f5bd8a31f646875d2e22f81816c15388fdeb217224f2a617fcf561",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:first",
+        "MARK:OPTION:second",
+        "MARK:OPTION:third",
+        "MARK:END:sub/|probe.sty|first,second,third|first"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-processed": {
+      "files": {
+        "main.tex": "533f7164f6819d7929e53561c4e380048daac9f672846a8b3c4f32ad8946dccf",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:explicit",
+        "MARK:END:sub/|probe.sty|explicit|"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-same-basename-clash": {
+      "files": {
+        "alt/probe.sty": "5fcf9029011ba1178dea5c49e37b2d4be938f2249412b6a51006cfcb729b71f5",
+        "main.tex": "bccf8982c0c168408efd53c60588f2b32a791dd736c785e8f84f5656286ed0b0",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Option clash for package probe."
+      ],
+      "referenceTrace": [
+        "MARK:OPTION:one",
+        "MARK:END:sub/|probe.sty|one|"
+      ],
+      "nativeDiagnostic": "Option clash"
+    },
+    "subdir-same-basename-skip": {
+      "files": {
+        "alt/probe.sty": "5fcf9029011ba1178dea5c49e37b2d4be938f2249412b6a51006cfcb729b71f5",
+        "main.tex": "5bc9880cfd87d3c1984c11cec0089fa4cd73eb33d58549d5abbc3ed49662c56b",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:OPTION:one",
+        "MARK:END:sub/|probe.sty|one|",
+        "MARK:BASE-LOADED",
+        "MARK:PATH-MISSING",
+        "MARK:BASE-OPTION",
+        "MARK:PATH-NO-OPTION",
+        "MARK:VERSION-PRESENT"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-unprocessed": {
+      "files": {
+        "main.tex": "e557ff895ddb37853a68aa3342ac7574cdd05ad2804c2093b2357985df51e344",
+        "sub/probe.sty": "12f590e68e85a34333fe2145f099a1d8bf8aba4887ca94aa0a93e1ebee3c6755"
+      },
+      "referenceExit": 1,
+      "referenceError": [
+        "! LaTeX Error: Unknown option `should-error' for package `probe'."
+      ],
+      "referenceTrace": [
+        "MARK:END:sub/|probe.sty|should-error|"
+      ],
+      "nativeDiagnostic": "Unprocessed package option"
+    },
+    "subdir-with-options-literal": {
+      "files": {
+        "main.tex": "609c326f9e9694cd4abd75deffcb1b2c644a648daca2c7d2ffc1614cf20d5d3f",
+        "parent.sty": "54ceda12d27533f9cb723933cf7436a4e8fd6013497976280e5b6f1ae81a9106",
+        "sub/probe.sty": "31b187397df86bf625ed5a6284de868fe74969a6088ff019b0affb8f2c0318aa"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:END:sub/|probe.sty||outer"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-key-pass-basename": {
+      "files": {
+        "main.tex": "8968c17b2155e2de96d65d5bdcc5e01d40d92f810a609eef3926d3356bc7c1d2",
+        "sub/probe.sty": "70b2f63ce425e7f0848b5bc6b8b2dd9114e5d652a7c2c9cae7062ddf6cfe71cc"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:KEY-LOAD",
+        "MARK:KEY:passed:sub/|probe.sty"
+      ],
+      "nativeDiagnostic": null
+    },
+    "subdir-key-pass-full": {
+      "files": {
+        "main.tex": "929c7679a4d0d6cac45ca89054643039965fb67fc476205856f9df84f6717a34",
+        "sub/probe.sty": "70b2f63ce425e7f0848b5bc6b8b2dd9114e5d652a7c2c9cae7062ddf6cfe71cc"
+      },
+      "referenceExit": 0,
+      "referenceError": [],
+      "referenceTrace": [
+        "MARK:KEY-LOAD"
+      ],
+      "nativeDiagnostic": null
+    }
+  },
+  "additionalOriginalObservations": [
+    {
+      "cases": [
+        "after-hook-assignment-boundary"
+      ],
+      "frozenAtUTC": "2026-12-05T02:51:10.510592+00:00",
+      "note": "After-hook boundary observed before adding the corresponding pending-hook guard."
+    },
+    {
+      "frozenAtUTC": "2026-12-05T03:22:23.385200+00:00",
+      "reason": "Subdirectory lookup paths and basename LaTeX file identities: observe original before the identity fix",
+      "engineClassLoaderBeforeSHA256": "13b05c6d111ae9e9d37441f0cbf3d434aaa0fc5731911e689a9c07b93c545975",
+      "sources": {
+        "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+        "scrbase.sty": "da5947fab7c8e02be71ef420cb87ab02126a7cbec26fb2a144c82b7362f50849",
+        "typearea.sty": "db6370bebb6d2cbf288da785ea33989261c8f4b727ad504a84af661bb25f2c95"
+      },
+      "cases": [
+        "subdir-class-package",
+        "subdir-key-reload",
+        "subdir-nested",
+        "subdir-nested-same-basename",
+        "subdir-nested-unprocessed",
+        "subdir-pass-basename",
+        "subdir-pass-full",
+        "subdir-pass-merge",
+        "subdir-processed",
+        "subdir-same-basename-clash",
+        "subdir-same-basename-skip",
+        "subdir-unprocessed",
+        "subdir-with-options-literal",
+        "subdir-key-pass-basename",
+        "subdir-key-pass-full"
+      ],
+      "rawKeyExtensionFrozenAtUTC": "2026-12-05T03:23:59.520759+00:00"
+    }
+  ]
+}

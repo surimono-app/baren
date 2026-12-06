@@ -1,0 +1,15 @@
+\year=2025\month=1\day=2
+\documentclass{article}
+\IfFileExists{./sample2e.tex}{\typeout{SCOPE:local=yes}}{\typeout{SCOPE:local=no}}
+\begin{filecontents*}[nosearch]{sample2e.tex}
+This must not replace the local file.
+\end{filecontents*}
+\begin{filecontents}[nosearch,overwrite]{sample2e.tex}
+\def\scoped{Forced local input}
+\end{filecontents}
+\begin{filecontents*}{small2e.tex}
+This must not replace the distributed file after the local option ended.
+\end{filecontents*}
+\begin{document}
+\input{./sample2e.tex}\scoped.
+\end{document}

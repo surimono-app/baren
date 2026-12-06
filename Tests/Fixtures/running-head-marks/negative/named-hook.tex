@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{headings}\NewHook{headprobe}\AddToHook{headprobe}{Q}
+\protected\def\hooked{\UseHook{headprobe}H}
+\begin{document}\markright{\hooked}\noindent A.\newpage B.\end{document}

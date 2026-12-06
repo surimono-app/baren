@@ -1,0 +1,43 @@
+\muskipdef\mathskip=905 \skipdef\textskip=906
+\let\mx\muexpr \let\mt\mutoglue \let\gm\gluetomu
+\mathskip=3mu plus 5fil minus 2mu
+\textskip=5pt minus 2fill
+\def\expr#1{\the\mx#1\relax}
+\typeout{BAREN:literal=\expr{-.5mu plus 3fill minus .25mu}}
+\typeout{BAREN:register=\expr{\mathskip}}
+\typeout{BAREN:nested=\expr{(\mathskip+2mu minus 3fill)*3/2}}
+\typeout{BAREN:factor=\expr{(5mu plus 3mu minus 1mu)/(\numexpr3-1\relax)}}
+\typeout{BAREN:subtract=\expr{0mu plus 1fil-0mu plus 2fill}}
+\typeout{BAREN:cancel=\expr{0mu plus 1fil-0mu plus 1fil+0mu plus 2mu}}
+\typeout{BAREN:round=\expr{.00002mu/2}}
+\typeout{BAREN:negative=\expr{-.00002mu/2}}
+\typeout{BAREN:wide=\expr{10000mu*100000/100000}}
+\typeout{BAREN:convert-point=\the\mt\mathskip}
+\typeout{BAREN:convert-mu=\the\gm\textskip}
+\typeout{BAREN:roundtrip=\the\gm\mt\mathskip}
+\typeout{BAREN:roundtrip2=\the\mt\gm\textskip}
+\typeout{BAREN:width=\number\mt\mathskip}
+\typeout{BAREN:stretch=\the\gluestretchorder\mt\mathskip}
+\typeout{BAREN:shrink=\the\glueshrink\mt\mathskip}
+\mathskip=\gm\glueexpr(\textskip+2pt)*2\relax
+\typeout{BAREN:assignment=\the\mathskip}
+\muskip907=0.5\mathskip plus 2filll minus 3mu
+\typeout{BAREN:coefficient=\the\muskip907}
+\muskip907=2\gm\textskip plus 1mu
+\typeout{BAREN:coefficient2=\the\muskip907}
+\muskip907=-\mx 4mu plus 1fil minus 2mu\relax
+\typeout{BAREN:internal-minus=\the\muskip907}
+{\advance\mathskip by \mx 3mu plus 2fill\relax
+ \typeout{BAREN:local=\the\mathskip}}
+\typeout{BAREN:restored=\the\mathskip}
+\protected\def\protectedvalue{outer}
+\edef\snapshot{\protectedvalue/\the\mx 1.5mu+3mu\relax}
+{\protected\def\protectedvalue{inner}\xdef\other{\snapshot}}
+\def\protectedvalue{final}
+\typeout{BAREN:protected=\snapshot/\other}
+\protected\def\opaque{initial}
+\edef\saved{\unexpanded{\opaque}/\the\muexpr2mu+1mu\relax}
+\typeout{BAREN:write-protection=[\opaque]/[\saved]}
+\def\opaque{changed}
+\typeout{BAREN:unexpanded=\saved}
+\typeout{BAREN:detokenize=[\detokenize{\opaque+1mu}]}

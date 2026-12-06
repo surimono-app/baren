@@ -1,0 +1,36 @@
+\def\report#1{\immediate\write16{BAREN![#1]!END}}
+\def\where{\number\inputlineno}
+\report{root=\where}
+\everyeof{\report{eof=\where}}
+\input{child.tex}
+\report{return=\where}
+\input{empty.tex}
+\input{cutoff.tex}
+\newlinechar=124
+\scantokens{\report{pseudo=\where}|\report{pseudo=\where}}
+\scantokens{}
+\everyeof{}\newlinechar=10
+\message{BAREN![message=\where,
+\where]!END}
+\immediate\write16{BAREN![write=\where,
+\where]!END}
+\edef\pair{\where,
+\where}\report{edef=\pair}
+\let\alias\inputlineno
+\count8=\alias\relax
+\ifnum\alias>\count8 \report{alias=\the\alias}\else\errmessage{input line did not advance}\fi
+\openin1=records.dat
+\read1 to\record \report{tokens=\meaning\record}
+\read1 to\record \report{balanced=\meaning\record}
+\begingroup\endlinechar=-1 \global\readline1 to\record\endgroup
+\report{raw=\record}
+\readline1 to\record \report{cr=\record}
+\ifeof1\errmessage{early EOF}\fi
+\read1 to\record \ifeof1\report{past-end=\meaning\record}\fi
+\closein1
+\immediate\openout3=proof.txt
+\begingroup\newlinechar=124
+\immediate\write3{split|second^^Jline}\endgroup
+\immediate\closeout3
+\PackageInfo{demo}{outer}
+\ClassInfo{demo}{second\MessageBreak continued}

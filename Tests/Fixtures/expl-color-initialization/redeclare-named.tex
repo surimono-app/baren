@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:cpn{baren_redeclared:n}#1{#1}
+\cs_new:cpn{baren_redeclared:n}#1{second/#1}
+\ExplSyntaxOff
+\begin{document}Unreachable.\end{document}

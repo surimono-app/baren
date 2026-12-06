@@ -1,0 +1,6 @@
+\ProvidesPackage{format-probe}[2026/12/05 format initialization fixture]
+\expandafter\AtEndOfPackage\expandafter{\expandafter
+  \gdef\expandafter\@notdefinable\expandafter{\@notdefinable}}
+\def\@notdefinable{\typeout{BAREN-PACKAGE-REJECT=\reserved@a}}
+\@ifdefinable\relax{\typeout{BAREN-WRONG=package-relax}}
+\endinput

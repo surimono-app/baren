@@ -1,0 +1,12 @@
+\documentclass{article}
+\def\entries{A}\let\savedexpandafter\expandafter
+\let\expandafter\relax
+\edef\entries{\unexpanded\expandafter{\entries}B}
+\typeout{BAREN-REDEFINED-EXPAND|\meaning\entries}
+\let\expandafter\savedexpandafter
+\def\entries{A}\let\savedunexpanded\unexpanded
+\let\unexpanded\relax
+\edef\entries{\unexpanded\expandafter{\entries}B}
+\typeout{BAREN-REDEFINED-UNEXPANDED|\meaning\entries}
+\let\unexpanded\savedunexpanded
+\begin{document}X\end{document}

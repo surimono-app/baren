@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\newbox\savedpages\setbox\savedpages=\vbox{}
+\savingvdiscards=1\vsize=40pt
+\newcount\calls\output{\global\advance\calls1\relax\ifnum\calls=2\setbox2=\vbox{\pagediscards}\message{DISC-second-page=\the\ht2,\the\dp2}\fi\global\setbox\savedpages=\vbox{\unvbox\savedpages\unvbox255}}
+\setbox0=\vbox{\vskip3pt\kern2pt\penalty17\hbox{A}\penalty-10000\vskip7pt\hbox{B}\penalty-10000}
+\unvbox0\penalty-10000
+\output=\savedoutput\vsize=\textheight\unvbox\savedpages
+\end{document}

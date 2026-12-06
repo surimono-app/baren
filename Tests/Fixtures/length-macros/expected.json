@@ -1,0 +1,55 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "upstream": {
+    "path": "tex/latex/base/latex.ltx",
+    "sha256": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "expanded-targets": {
+      "sourceSHA256": "a2795feb18d1b24ad8f31ff8c9cf354e18b6cbda04b5dcb16948ad6f6ee3b7dd",
+      "trace": [
+        "BAREN-LENGTH:alias=5.0pt plus 2.0fil minus 1.0pt",
+        "BAREN-LENGTH:expression=7.0pt plus 5.0fil minus 1.0pt",
+        "BAREN-LENGTH:integer=7"
+      ],
+      "referenceDVISHA256": "194aad280c51dff00ef344d64443eb2449816e7d2a215a0c1212cf193723138c"
+    },
+    "raw-assignment-tail": {
+      "sourceSHA256": "b956fb2de7ac4c0e4f574968f43c459b7e947bd06f781d18d32669a71a6863b9",
+      "trace": [
+        "BAREN-LENGTH:tail=8.0pt",
+        "BAREN-LENGTH:tail=10.0pt",
+        "BAREN-LENGTH:final=10.0pt"
+      ],
+      "referenceDVISHA256": "194aad280c51dff00ef344d64443eb2449816e7d2a215a0c1212cf193723138c"
+    },
+    "scopes-and-hooks": {
+      "sourceSHA256": "98339286fd48d135364e908b303dd93e0350b383394f3b5ff225d588b592b57a",
+      "trace": [
+        "BAREN-LENGTH:hook=3.0pt",
+        "BAREN-LENGTH:local=3.0pt",
+        "BAREN-LENGTH:outer=1.0pt",
+        "BAREN-LENGTH:global=4.0pt",
+        "BAREN-LENGTH:negative-inner=6.0pt",
+        "BAREN-LENGTH:negative-outer=4.0pt"
+      ],
+      "referenceDVISHA256": "194aad280c51dff00ef344d64443eb2449816e7d2a215a0c1212cf193723138c"
+    },
+    "split-register": {
+      "sourceSHA256": "d77ed051bcff6f5fa1bf5c78eb9fdaacc9791176e155f4e725132f618d11b464",
+      "trace": [
+        "BAREN-LENGTH:footins=19.5pt plus 12.0pt minus 1.0pt",
+        "BAREN-LENGTH:added=21.5pt plus 15.0pt minus 2.0pt",
+        "BAREN-LENGTH:dimen=10.0pt"
+      ],
+      "referenceDVISHA256": "194aad280c51dff00ef344d64443eb2449816e7d2a215a0c1212cf193723138c"
+    },
+    "literal-tail": {
+      "sourceSHA256": "ba2b11c763076d3cd4f5e39b8ffc741e36dad21de2b5159389d56c518425e763",
+      "trace": [
+        "BAREN-LENGTH:literal-tail=5.0pt"
+      ],
+      "referenceDVISHA256": "b49a092cc1d3d94ad39adc9c5117709dca4905e7d7eee05f9674f5922700655f"
+    }
+  }
+}

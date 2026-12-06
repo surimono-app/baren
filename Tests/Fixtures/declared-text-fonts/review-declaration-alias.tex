@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}
+\let\saveddeclare\DeclareTextFontCommand
+\begin{document}
+\saveddeclare\latefont{\itshape}
+\setbox0=\hbox{a\latefont{f}b}\typeout{BAREN-WIDTH=\number\wd0}\box0\par
+\end{document}

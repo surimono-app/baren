@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\noindent Before.\par
+\setbox\samplebox=\vbox{\hsize=100pt\noindent Alpha.\begin{center}Centered.\end{center}Beta.\par}
+\report{SURROUNDING}\noindent\copy\samplebox\par
+After.\par
+\end{document}

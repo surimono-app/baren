@@ -1,0 +1,18 @@
+\documentclass{article}
+\pagestyle{empty}
+\setlength{\textwidth}{120pt}
+\setlength{\textheight}{140pt}
+\makeatletter
+\newcommand\insetsection{\@startsection{section}{1}{7pt}{-2pt}{4pt}{\bfseries}}
+\makeatother
+\begin{document}
+\noindent First line.\par
+\section{Long section title with enough words for many lines}\label{long}
+First paragraph after the heading.
+\subsection{Long subsection with a wider section number}
+Body text and a page reference to page \pageref{long}.
+\section*{Long unnumbered heading with several words}
+A short paragraph.
+\insetsection{Long title with a fixed seven point indent}
+End.
+\end{document}

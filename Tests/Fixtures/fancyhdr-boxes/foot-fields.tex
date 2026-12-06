@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{LEFT\hskip1em WORD}
+\fancyhead[C]{\textbf{CENTER}}
+\fancyhead[R]{\itshape RIGHT}
+\fancyfoot[L]{FOOT\kern2pt TEXT}
+\fancyfoot[C]{\thepage}
+\fancyfoot[R]{END}
+\begin{document}
+\makeatletter
+\setbox3\hbox{\@oddfoot}
+\typeout{BAREN-BOX=\the\wd3/\the\ht3/\the\dp3}
+\pagestyle{empty}
+\noindent\box3
+\end{document}

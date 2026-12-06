@@ -1,0 +1,10 @@
+\documentclass{article}
+\NewDocumentCommand\ShowSample{m}{Old#1.}
+\ProvideDocumentCommand\ShowSample{Q}{Ignore}
+\ProvideDocumentCommand\AnotherSample{}{New.}
+\edef\protectedresult{\ShowSample{Safe}}
+\begin{document}
+\ShowSample{A}\AnotherSample
+{\RenewDocumentCommand\ShowSample{m}{Local#1.}\ShowSample{B}}
+\protectedresult\DeclareDocumentCommand\ShowSample{m}{Next#1.}\ShowSample{D}
+\end{document}

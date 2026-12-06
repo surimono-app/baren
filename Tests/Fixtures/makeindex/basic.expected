@@ -1,0 +1,40 @@
+\begin{theindex}
+
+  \item 1st, 2
+
+  \indexspace
+
+  \item 22, 9
+
+  \indexspace
+
+  \item alpha, 1--3, 5, 6
+    \subitem child, 8
+      \subsubitem detail, 17
+
+  \indexspace
+
+  \item Beta, 1
+  \item beta
+    \subitem topic
+      \subsubitem child, 7
+
+  \indexspace
+
+  \item \textit{Gamma}, 4
+  \item gamma, \textbf{5--7}
+
+  \indexspace
+
+  \item index key, 7
+  \item indexing, 5
+
+  \indexspace
+
+  \item provenance, 3
+
+  \indexspace
+
+  \item a!b@c|d"e, 4
+
+\end{theindex}

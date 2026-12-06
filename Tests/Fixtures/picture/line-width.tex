@@ -1,0 +1,9 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}
+\begin{picture}(120,35)
+\put(0,0){\framebox(20,20){A}}
+{\linethickness{.8pt}\put(30,0){\framebox(20,20){B}}}
+\put(60,0){\framebox(20,20){C}}
+\end{picture}\end{document}

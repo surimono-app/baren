@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+
+\def\afterhook{\typeout{BAREN-AFTERASSIGN=\thepage/\the\currentgrouptype/\the\currentgrouplevel}}
+\def\cl@page{\typeout{BAREN-RESET=\thepage/\the\currentgrouptype/\the\currentgrouplevel}}
+\begin{document}
+Alpha\afterassignment\afterhook\newpage
+\typeout{BAREN-BETWEEN=\thepage}
+Bravo\end{document}

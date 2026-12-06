@@ -1,0 +1,23 @@
+\documentclass{article}
+\makeatletter
+\expandafter\def\csname ver@embedded.sty\endcsname{2025/01/02 v1}
+\expandafter\def\csname opt@embedded.sty\endcsname{alpha,beta}
+\usepackage[alpha]{embedded}[2020/01/01]
+\@ifpackageloaded{embedded}{\typeout{BAREN-LOADED=yes}}{\typeout{BAREN-LOADED=no}}
+\@ifpackagewith{embedded}{beta}{\typeout{BAREN-OPTION=yes}}{\typeout{BAREN-OPTION=no}}
+\@ifpackagewith{embedded}{missing}{\typeout{BAREN-MISSING=yes}}{\typeout{BAREN-MISSING=no}}
+\expandafter\def\csname ver@empty.sty\endcsname{}
+\usepackage{empty}
+\newcount\loadcount
+\expandafter\let\csname ver@reload.sty\endcsname\@empty
+\usepackage{reload}
+\typeout{BAREN-LOADS-BEFORE=\the\loadcount}
+\expandafter\let\csname ver@reload.sty\endcsname\relax
+\usepackage{reload}
+\usepackage{reload}
+\typeout{BAREN-LOADS-AFTER=\the\loadcount}
+\@ifpackagelater{reload}{2020/01/01}{\typeout{BAREN-VERSION=yes}}{\typeout{BAREN-VERSION=no}}
+\makeatother
+\begin{document}
+Embedded packages are not read twice.
+\end{document}

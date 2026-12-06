@@ -1,0 +1,14 @@
+\documentclass[a5paper,11pt]{ujarticle}
+\usepackage{makeidx}
+\pagestyle{empty}
+\makeatletter
+\renewenvironment{theindex}{\clearpage\parindent=0pt\let\item\@idxitem}{\par}
+\makeatother
+\makeindex
+\begin{document}
+\noindent\index{yohaku@余白|(}読み手の用紙と文字の大きさを記録します。
+\input{reading-note.tex}
+\index{yohaku@余白|)}\index{kitaibaraki@北茨城市}\index{shimen@紙面!moji@文字}
+\index{kumi@組版|see{紙面}}
+\printindex
+\end{document}

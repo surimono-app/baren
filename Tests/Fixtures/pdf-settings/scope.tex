@@ -1,0 +1,10 @@
+\documentclass{article}
+\pdfcompresslevel=3\pdfobjcompresslevel=1\pdfminorversion=5
+{\pdfcompresslevel=4\global\pdfobjcompresslevel=2\pdfoptionpdfminorversion=6
+\typeout{BAREN-INNER=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfminorversion}}
+\typeout{BAREN-OUTER=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfoptionpdfminorversion}
+{\globaldefs=1\pdfcompresslevel=8\pdfgentounicode=7}
+\typeout{BAREN-POSITIVE=\the\pdfcompresslevel,\the\pdfgentounicode,\the\globaldefs}
+{\globaldefs=-1\global\pdfcompresslevel=9\global\pdfgentounicode=8}
+\typeout{BAREN-NEGATIVE=\the\pdfcompresslevel,\the\pdfgentounicode,\the\globaldefs}
+\begin{document}Scoped settings.\end{document}

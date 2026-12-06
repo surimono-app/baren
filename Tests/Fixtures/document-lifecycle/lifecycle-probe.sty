@@ -1,0 +1,8 @@
+\ProvidesPackage{lifecycle-probe}[2026/12/05 document lifecycle fixture]
+\let\probe@document\document
+\def\document{\typeout{BAREN-PACKAGE=before-entry}\probe@document\typeout{BAREN-PACKAGE=after-entry}}
+\g@addto@macro\document{\noindent Package title.\par}
+\edef\enddocument{\unexpanded{\typeout{BAREN-PACKAGE=before-end}}\unexpanded\expandafter{\enddocument}}
+\AtBeginDocument{\typeout{BAREN-PACKAGE=begin-hook}}
+\AtEndDocument{\typeout{BAREN-PACKAGE=end-hook}}
+\endinput

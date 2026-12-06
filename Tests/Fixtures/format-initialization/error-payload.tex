@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\let\originalError\@notdefinable
+\long\def\@latex@error#1#2{\def\capturedMessage{#1}\def\capturedHelp{#2}}
+\def\reserved@a{alreadyUsed}
+\originalError
+\def\expectedHelp{\@eha}
+\ifx\capturedHelp\expectedHelp\typeout{BAREN-HELP=original}\else\typeout{BAREN-HELP=wrong}\fi
+\def\expectedMessage{Command \@backslashchar\reserved@a\space already defined.\MessageBreak Or name \@backslashchar\@qend... illegal, see p.192 of the manual}
+\ifx\capturedMessage\expectedMessage\typeout{BAREN-MESSAGE=original}\else\typeout{BAREN-MESSAGE=wrong}\fi
+\begin{document}\noindent Error payload preserved.\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\ExplSyntaxOn
+\prg_new_conditional:Nnn\review_scope:{TF}{\prg_return_true:}
+{\prg_gset_conditional:Nnn\review_scope:{TF}{\prg_return_false:}
+\typeout{BAREN-COND:inner=\review_scope:TF{T}{F}}}
+\typeout{BAREN-COND:outer=\review_scope:TF{T}{F}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

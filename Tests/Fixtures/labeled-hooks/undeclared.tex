@@ -1,0 +1,6 @@
+\documentclass{article}
+\AddToHook{future}[a]{\typeout{BAREN-HOOK:permanent}}
+\AddToHookNext{future}{\typeout{BAREN-HOOK:next}}
+\UseHook{future}\typeout{BAREN-HOOK:before-declaration}
+\NewHook{future}\UseHook{future}\UseHook{future}
+\begin{document}ABC\end{document}

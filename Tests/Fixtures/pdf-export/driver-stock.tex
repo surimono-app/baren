@@ -1,0 +1,11 @@
+\documentclass[letterpaper]{article}
+\ifdefined\hypertarget\else\usepackage[hidelinks,setpagesize=false]{hyperref}\fi
+\pagestyle{empty}
+\begin{document}
+\noindent\hypertarget{first}{Front} \hyperlink{last}{Last}\par
+\newpage
+{\pdfpagewidth=190mm \pdfpageheight=260mm
+ \noindent Middle \href{https://example.org/baren}{External}\par
+ \newpage}
+\noindent\hypertarget{last}{Back} \hyperlink{first}{Front}\par
+\end{document}

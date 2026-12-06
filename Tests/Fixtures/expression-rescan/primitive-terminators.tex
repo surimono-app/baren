@@ -1,0 +1,38 @@
+\documentclass{article}
+\makeatletter
+\newcount\qty\qty=1
+\edef\result{\the\numexpr\qty \noexpand\topmark X}
+\typeout{BAREN-PRIMITIVE-0=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\firstmark X}
+\typeout{BAREN-PRIMITIVE-1=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\botmark X}
+\typeout{BAREN-PRIMITIVE-2=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\splitfirstmark X}
+\typeout{BAREN-PRIMITIVE-3=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\splitbotmark X}
+\typeout{BAREN-PRIMITIVE-4=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\topmarks X}
+\typeout{BAREN-PRIMITIVE-5=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\firstmarks X}
+\typeout{BAREN-PRIMITIVE-6=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\botmarks X}
+\typeout{BAREN-PRIMITIVE-7=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\splitfirstmarks X}
+\typeout{BAREN-PRIMITIVE-8=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\splitbotmarks X}
+\typeout{BAREN-PRIMITIVE-9=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\input X}
+\typeout{BAREN-PRIMITIVE-10=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\endinput X}
+\typeout{BAREN-PRIMITIVE-11=\meaning\result}
+\edef\result{\the\numexpr\qty \noexpand\IfBlankTF X}
+\typeout{BAREN-PRIMITIVE-12=\meaning\result}
+\let\markalias\firstmark
+\edef\result{\the\numexpr1 \noexpand\markalias X}
+\typeout{BAREN-MARK-ALIAS=\meaning\result}
+\edef\result{\the\dimexpr1pt \noexpand\markalias X}
+\typeout{BAREN-DIM-ALIAS=\meaning\result}
+\edef\result{\the\glueexpr1pt \noexpand\markalias X}
+\typeout{BAREN-GLUE-ALIAS=\meaning\result}
+\makeatother
+\begin{document}Primitive terminators.\end{document}

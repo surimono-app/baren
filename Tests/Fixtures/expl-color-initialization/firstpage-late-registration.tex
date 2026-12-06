@@ -1,0 +1,9 @@
+\documentclass{article}
+\AddToHook{shipout/firstpage}[empty]{}
+\begin{document}
+First page.\newpage
+\typeout{BAREN-BEFORE-LATE=\thepage}
+\AddToHook{shipout/firstpage}[late]{\typeout{BAREN-LATE=\thepage}}
+\typeout{BAREN-AFTER-LATE=\thepage}
+Second page.
+\end{document}

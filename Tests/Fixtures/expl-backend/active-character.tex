@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__kernel_sys_configuration_load:n #1 {\typeout{BAREN-LOAD=#1}}
+\group_begin:
+\catcode`v=13\relax
+\def v{x}
+\sys_load_backend:n{dvips}
+\group_end:
+\typeout{BAREN-STATE=\c_sys_backend_str}
+\ExplSyntaxOff
+\begin{document}Backend selection.\end{document}

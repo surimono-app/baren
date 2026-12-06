@@ -1,0 +1,8 @@
+\documentclass{minimal}
+\newcounter{itemno}
+\begin{document}
+\pagenumbering{Roman}
+\refstepcounter{itemno}{\refstepcounter{itemno}\noindent A\label{inner}}
+B\label{outer}\par\newpage
+\noindent C\label{second}D\ref{inner}E\ref{outer}F\pageref{second}G\par
+\end{document}

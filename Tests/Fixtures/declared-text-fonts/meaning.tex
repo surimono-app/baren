@@ -1,0 +1,20 @@
+\documentclass{article}
+\DeclareTextFontCommand{\myit}{\itshape}
+\DeclareTextFontCommand{\myup}{\upshape}
+\DeclareTextFontCommand{\mysfi}{\usefont{OT1}{cmr}{m}{sl}}
+\DeclareTextFontCommand{\mysfb}{\usefont{OT1}{cmr}{bx}{n}}
+\DeclareTextFontCommand{\redeclared}{\itshape}
+\let\saveddeclared\redeclared
+\DeclareTextFontCommand{\redeclared}{\bfseries}
+\makeatletter
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{REDECLARED}{a\redeclared{f}b}
+\probe{SAVED-DECLARATION}{a\saveddeclared{f}b}
+\let\savedmyit\myit\renewcommand\myit[1]{+#1}
+\probe{SAVED-COMMAND}{a\savedmyit{f}b}
+\protected@edef\protectedfont{\mysfi{f}}
+\probe{PROTECTED}{a\protectedfont b}
+{\def\maybe@ic{}\probe{REDEFINED-CORRECTION}{a\savedmyit{f}b}}
+\end{document}

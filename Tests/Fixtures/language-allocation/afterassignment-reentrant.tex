@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\nestedallocation{\newlanguage\innerlanguage}
+\afterassignment\nestedallocation\newlanguage\outerlanguage
+\immediate\write16{BAREN-LANG-reentrant:\number\innerlanguage,\number\outerlanguage,\the\count19,\the\allocationnumber}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

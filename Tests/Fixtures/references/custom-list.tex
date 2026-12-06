@@ -1,0 +1,7 @@
+\documentclass{minimal}
+\makeatletter\def\listentries{\@starttoc{lst}}\makeatother
+\begin{document}
+\listentries
+\noindent A\par
+\addtocontents{lst}{\protect\noindent B\protect\par}
+\end{document}

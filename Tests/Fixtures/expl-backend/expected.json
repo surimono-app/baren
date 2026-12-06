@@ -1,0 +1,154 @@
+{
+  "reference": "pdfTeX -fmt=pdflatex -output-format=dvi",
+  "sources": {
+    "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+    "tex/latex/l3kernel/expl3.sty": "1841b4d9b33cfd2826939618eb53739cd9360dbef9b7b0e51008e74a2815fa98",
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "class-options.tex": {
+      "sha256": "a0f9b21fcfcfdd79e62512562ad5911626f5916e367a29731477b11ca2c5a265",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvipdfmx",
+        "BAREN-STATE=dvipdfmx",
+        "BAREN-UNUSED="
+      ],
+      "errors": []
+    },
+    "default.tex": {
+      "sha256": "dea6f1336f3ab51d122281fadceb329fafd69ae641de2193954c193c07285aba",
+      "exit": 0,
+      "trace": [
+        "BAREN-BEFORE=no",
+        "BAREN-LOAD=l3backend-dvips",
+        "BAREN-STATE=pdftex/dvi/dvips",
+        "BAREN-PROTECTED=macro:->\\sys_load_backend:n {dvips}",
+        "BAREN-AFTER=dvips"
+      ],
+      "errors": []
+    },
+    "explicit-dvipdfmx.tex": {
+      "sha256": "e83dafc378cbcb9ccbc836fd0be50d1892513ec1d2a82ccde35791c1c6296ced",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvipdfmx",
+        "BAREN-STATE=dvipdfmx"
+      ],
+      "errors": []
+    },
+    "explicit-dvisvgm.tex": {
+      "sha256": "0ebfd9937f50f0e7b0050efaea875591c1bf6e411a07741d4c0c6a525156171a",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvisvgm",
+        "BAREN-STATE=dvisvgm"
+      ],
+      "errors": []
+    },
+    "group-and-finalise.tex": {
+      "sha256": "3766ddaf15337136a8269c0a6c6f89b237f648b4112b484d5f0819ef2313a271",
+      "exit": 0,
+      "trace": [
+        "BAREN-FINALISE=once",
+        "BAREN-LOAD=l3backend-dvips",
+        "BAREN-GLOBAL=dvi/dvips",
+        "BAREN-FINALISER=macro:->"
+      ],
+      "errors": []
+    },
+    "no-expansion.tex": {
+      "sha256": "fee97caefe1de02ad1059ab944d67c55dc6cd9480d974b0bcfb47a7c757fe581",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Backend request inconsistent with engine: using 'dvips'"
+      ]
+    },
+    "reselect-empty.tex": {
+      "sha256": "a871e33c816fa6043bf5735511fd81cf52b66c9daf10f4406f4d4a870e2a5759",
+      "exit": 1,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvips"
+      ],
+      "errors": [
+        "! LaTeX Error: Backend configuration already set."
+      ]
+    },
+    "reselect-other.tex": {
+      "sha256": "51bed526d1fb1d156809d02c5fcee497afa6377ac5b7a03835ea827a26074116",
+      "exit": 1,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvips"
+      ],
+      "errors": [
+        "! LaTeX Error: Backend configuration already set."
+      ]
+    },
+    "unknown-backend.tex": {
+      "sha256": "24178699f4d9c539579f899c119f22525ea916e25a98340671e43b05aed5da5b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Backend request inconsistent with engine: using 'dvips'"
+      ]
+    },
+    "wrong-pdf-backend.tex": {
+      "sha256": "3d253d3c24b4a17d7c080d595fb6759779f07a76b0bf561610b5f6a06db9b6c4",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Backend request inconsistent with engine: using 'dvips'"
+      ]
+    },
+    "class-options-braced.tex": {
+      "sha256": "d2e707e351dc1b4262a6640150897bc4db893c777f775bcea760992e1d402051",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvipdfmx",
+        "BAREN-STATE=dvipdfmx",
+        "BAREN-UNUSED="
+      ],
+      "errors": []
+    },
+    "class-options-preserved-spaces.tex": {
+      "sha256": "4789690e023c728fc4c606ad388e231f70fb8b9a750e6b32c2aee40133214f71",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvips",
+        "BAREN-STATE=dvips",
+        "BAREN-UNUSED= dvipdfmx "
+      ],
+      "errors": []
+    },
+    "class-options-braced-order.tex": {
+      "sha256": "838ca156d80321a26a79b779f93e732e02237635b93e0b9a15da635cccd182a8",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvisvgm",
+        "BAREN-STATE=dvisvgm",
+        "BAREN-UNUSED="
+      ],
+      "errors": []
+    },
+    "class-options-duplicates.tex": {
+      "sha256": "075f3ed198373164bcef849e163e0b1773a502676852f7bf612917d1fa06fa27",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dvipdfmx",
+        "BAREN-STATE=dvipdfmx",
+        "BAREN-UNUSED="
+      ],
+      "errors": []
+    },
+    "active-character.tex": {
+      "sha256": "eaa6bb21bbd278e8bbf2729c06b012d70f9d0708bcf089e366bf470fe09dcfa0",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOAD=l3backend-dxips",
+        "BAREN-STATE=dxips"
+      ],
+      "errors": []
+    }
+  }
+}

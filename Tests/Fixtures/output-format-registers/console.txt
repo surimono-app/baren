@@ -1,0 +1,34 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) (preloaded format=pdflatex)
+entering extended mode
+(./main.tex
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-01-18>
+(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2024/06/29 v1.4n Standard LaTeX document class
+(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo))
+BAREN:INITIAL=4.0pt/0.0pt/0.0pt
+BAREN:ALIASES=\dimen129/\dimen130/\dimen131
+BAREN:ALIASES=\dimen132/\dimen133/\dimen136
+BAREN:ALIASES=\dimen137/\dimen138/\dimen139
+BAREN:ALIASES=\dimen140
+BAREN:SINGLE=3/2/4
+BAREN:SINGLE=19661000/6553500/16384000
+BAREN:LOCAL=589824
+BAREN:ALIAS=16384000/16384000
+BAREN:AFTER=3/2/4/16384000
+BAREN:DOUBLE=5/26214500/6553500/29491200
+BAREN:GLUE=17.0pt plus 19.0fill/23.0pt plus 29.0fill/31.0pt plus 37.0fill/1sp
+BAREN:RESTORE=5/26214500/1245184/16384000
+BAREN:RESTORE=2.0pt plus 3.0fil/5.0pt plus 7.0fil/11.0pt plus 13.0fil/outside
+BAREN:OTHER=196608/131072/327680/458752/720896
+BAREN:SCOPES=1507328/720896
+(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)
+No file main.aux.
+
+[1
+
+pdfTeX warning: /usr/bin/pdftex (file pdftex.map): cannot open font map file
+] (./main.aux) ) </usr/share/texlive/texmf-dist/fonts/pk/ljfour/public/cm/dpi60
+0/cmr10.pk>
+Output written on main.pdf (1 page, 4092 bytes).
+Transcript written on main.log.

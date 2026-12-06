@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{LOW-TEXT}{a\mathellipsis b}
+\probe{LOW-DISPLAY}{\displaystyle a\mathellipsis b}
+\probe{LOW-SCRIPT}{x_{a\mathellipsis b}}
+\probe{LOW-SCRIPTSCRIPT}{x_{y_{a\mathellipsis b}}}
+\probe{LOW-COMMA}{a,\ldots,b}
+\probe{CENTER}{a+\cdots+b}
+\probe{CENTER-SCRIPT}{x_{a+\cdots+b}}
+\probe{DOTS}{a\dots b}
+\probe{PUNCT}{a\ldotp b\cdotp c\colon d}
+{\boldmath\probe{BOLD}{a\ldots b+\cdots+c}}
+\end{document}

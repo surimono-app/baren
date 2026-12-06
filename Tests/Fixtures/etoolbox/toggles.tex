@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newtoggle{one}\newtoggle{two}\toggletrue{one}
+\begin{document}
+\iftoggle{one}{A}{B}\iftoggle{two}{C}{D}{\togglefalse{one}\iftoggle{one}{E}{F}}\iftoggle{one}{G}{H}
+\end{document}

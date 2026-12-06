@@ -1,0 +1,4 @@
+\ProvidesPackage{probe}
+\DeclareKeys{mine.code={\typeout{CHECK:PACKAGE mine=#1}},both.code={\typeout{CHECK:PACKAGE both=#1}},free.code={\typeout{CHECK:PACKAGE free=#1}}}
+\DeclareUnknownKeyHandler{\typeout{CHECK:UNKNOWN=[#1]/[#2]}}
+\ProcessKeyOptions

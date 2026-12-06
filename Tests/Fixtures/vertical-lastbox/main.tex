@@ -1,0 +1,23 @@
+\documentclass{article}\makeatletter\pagestyle{empty}
+\begin{document}\baselineskip=12pt\parskip=0pt
+\def\report#1#2{\ifvoid#2\typeout{TAIL:#1=void}\else\typeout{TAIL:#1=\number\wd#2/\number\ht#2/\number\dp#2}\fi}
+\setbox0=\vbox{\hbox{A}\hbox{g}\dimen@\prevdepth\typeout{TAIL:BEFORE=\number\dimen@}%
+ \global\setbox1=\lastbox\dimen@\prevdepth\typeout{TAIL:AFTER=\number\dimen@}\hbox{B}}
+\report{TAKEN}{1}\report{REMAIN}{0}
+\setbox2=\vbox{\hbox{C}\vskip3pt\global\setbox3\lastbox\report{GLUE}{3}%
+ \unskip\global\setbox3\lastbox}
+\report{UNG}{3}\report{EMPTY}{2}
+\setbox4=\vbox{\hbox{D}\penalty15\global\setbox5\lastbox\report{PEN}{5}%
+ \unpenalty\global\setbox5\lastbox}
+\report{UNP}{5}\report{EMPTY}{4}
+\setbox6=\vbox{\hbox{E}\kern4pt\global\setbox7\lastbox\report{KERN}{7}%
+ \unkern\global\setbox7\lastbox}
+\report{UNK}{7}\report{EMPTY}{6}
+\setbox8=\vbox{\hbox{F}\hrule height1pt\global\setbox9\lastbox\report{RULE}{9}}
+\setbox10=\vbox{\hbox{G}\mark{M}\global\setbox11\lastbox\report{MARK}{11}}
+\setbox12=\vbox{\hbox{H}\setbox13=\vbox{\hbox{I}\global\setbox14\lastbox}%
+ \global\setbox15\lastbox}
+\report{INNER}{14}\report{OUTER}{15}\report{EMPTY}{12}
+\setbox16=\vbox{\hbox{J}\lastbox}\report{DIRECT}{16}
+\noindent\copy0\quad\copy1\quad\copy3\quad\copy5\quad\copy7\quad\copy8\quad\copy10\quad\copy14\quad\copy15\quad\copy16\par
+\end{document}

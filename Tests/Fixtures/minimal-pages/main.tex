@@ -1,0 +1,21 @@
+\documentclass{minimal}
+\setlength{\footskip}{24pt}
+\begin{document}
+\noindent Alpha-\thepage\par
+\newpage
+\pagestyle{plain}
+\noindent Bravo-\arabic{page}\par
+\typeout{BAREN-PAGE A=\the\value{page}}
+\newpage
+\pagenumbering{roman}
+\setcounter{page}{4}
+\noindent Charlie-\thepage\par
+\thispagestyle{empty}
+\newpage
+\noindent Delta-\thepage\par
+\typeout{BAREN-PAGE B=\Roman{page}}
+\newpage
+\pagenumbering{Alph}
+\addtocounter{page}{1}
+\noindent Echo-\thepage\par
+\end{document}

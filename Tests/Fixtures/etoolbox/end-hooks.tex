@@ -1,0 +1,7 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newwrite\endfile
+\immediate\openout\endfile=proof.txt
+\AtEndDocument{\immediate\write\endfile{END}}
+\AfterEndDocument{\immediate\write\endfile{LAST}\immediate\closeout\endfile}
+\begin{document}Body.\write\endfile{SHIP}\end{document}

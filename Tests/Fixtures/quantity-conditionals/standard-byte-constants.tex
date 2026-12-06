@@ -1,0 +1,39 @@
+\catcode94=7
+% Read the tail as numbers too, so losing or duplicating a byte changes the trace.
+\def\two#1\stop{\typeout{BAREN:\label=\the\count900/\number`#1!}}
+\def\three#1#2\stop{\typeout{BAREN:\label=\the\count900/\number`#1/\number`#2!}}
+\def\four#1#2#3\stop{\typeout{BAREN:\label=\the\count900/\number`#1/\number`#2/\number`#3!}}
+\def\label{two}\afterassignment\two\count900=`é\stop
+\def\label{three}\afterassignment\three\count900=`水\stop
+\def\label{four}\afterassignment\four\count900=`😀\stop
+\def\label{escaped}\afterassignment\three\count900=`\水\stop
+\def\inputvalue{\afterassignment\three\count900=-`水\stop}
+\def\label{macro}\inputvalue
+\def\typecode#1{\typeout{BAREN:reduced=\number`#1!}}
+\typecode{^^e9}\typecode{\^^e9}\typecode{^^ff}
+{\catcode180=13 \def^^b4{Z}
+ \def\activeprobe#1\stop{\typeout{BAREN:active-tail=\number`#1/\ifcat#1X L\else O\fi}}
+ \afterassignment\activeprobe\count900=`´\stop}
+\edef\stringtest{\noexpand\afterassignment\noexpand\two\noexpand\count900=`\stringé\noexpand\stop}
+\def\label{string}\stringtest
+\edef\toktest{\noexpand\afterassignment\noexpand\three\noexpand\count900=`\detokenize{水}\noexpand\stop}
+\def\label{detokenize}\toktest
+\edef\onetoken{\noexpand\typecode{\detokenize{^^e9}}}\onetoken
+\def\scanone#1{\typeout{BAREN:one-byte-csname=\number`#1!}}
+\expandafter\scanone\csname ^^e9\endcsname
+\let\stop\relax
+\def\drop#1\stop{\relax}
+\def\grab#1#2#3\stop{\afterassignment\drop\count90=`#1\stop
+                       \afterassignment\drop\count91=`#2\stop
+                       \typeout{BAREN:captured=\the\count90/\the\count91}}
+\grab 水AB\stop
+\def\capture#1\finish{\typeout{BAREN:pseudo-line=\number\inputlineno}}
+\newlinechar=230 \scantokens{\capture A水B\finish}
+\newlinechar=176 \scantokens{\capture A水B\finish}
+\newlinechar=180 \scantokens{\capture A水B\finish}
+\newlinechar=27700 \scantokens{\capture A水B\finish}
+\newlinechar=233 \scantokens{\capture AéB\finish}
+\newlinechar=233 \scantokens{\capture A^^e9B\finish}
+\newlinechar=195 \scantokens{\capture AéB\finish}
+\newlinechar=240 \scantokens{\capture A😀B\finish}
+\newlinechar=230 \scantokens{\capture 水水水\finish}

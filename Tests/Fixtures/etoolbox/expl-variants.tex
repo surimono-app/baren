@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\ExplSyntaxOn
+\tl_new:N \l_sample_cases_tl
+\tl_set:Nn \l_sample_cases_tl {{x}{EX}{y}{WHY}}
+\tl_new:N \l_sample_items_tl
+\clist_map_inline:nn { {}, a, {c,d},e } { \tl_gput_right:Nn \l_sample_items_tl { [#1] } }
+\cs_new:Nn \sample_three:nnn {#1#2#3}
+\cs_new:Nx \sample_result: {\exp_args:Nnnv\sample_three:nnn {A}{B}{l_sample_items_tl}}
+\edef\proof{\sample_result:. \str_case:nVF {y} \l_sample_cases_tl {None}. \str_case:nnF {bad} {{good}{Fail}}{Other}.}
+\ExplSyntaxOff
+\begin{document}\proof\end{document}

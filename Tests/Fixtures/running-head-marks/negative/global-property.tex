@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{headings}
+\ExplSyntaxOn
+\prop_new:N \g_head_probe_prop
+\prop_gput:Nnn \g_head_probe_prop {k}{OLD}
+\cs_new_protected:Npn \changing {\prop_gput:Nnn \g_head_probe_prop {k}{NEW}H}
+\cs_new:Npn \headvalue {\prop_item:Nn \g_head_probe_prop {k}}
+\ExplSyntaxOff
+\begin{document}\markright{\changing}\noindent A.\newpage
+\typeout{BAREN-PROP|\headvalue}B.\end{document}

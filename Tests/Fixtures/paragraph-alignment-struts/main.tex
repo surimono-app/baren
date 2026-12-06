@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+{\raggedright Left edge.\\A second line.\par}
+{\raggedleft Right edge.\\A second line.\par}
+\setbox0=\hbox{a\strut}\typeout{BAREN-CHECK strut=\the\ht0/\the\dp0}
+{\ht\strutbox=24pt\setbox0=\hbox{a\strut}%
+ \typeout{BAREN-CHECK unpacked=\the\ht0/\the\dp0}%
+ \box0}\par
+{\large \setbox0=\hbox{b\strut}\typeout{BAREN-CHECK large=\the\ht0/\the\dp0}\box0}
+\end{document}

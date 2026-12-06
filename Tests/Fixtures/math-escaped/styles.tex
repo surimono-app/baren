@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent Text: \%\#\&\$.
+\par\noindent Inline: $x+50\%+\# +\& +\$ +\mathdollar$.
+\[
+  \%+\# +\& +\$ +\mathdollar
+  +x_{\%\#\&\$}+y^{\%\#\&\$}
+\]
+\noindent ${\scriptstyle\%\#\&\$}+{\scriptscriptstyle\%\#\&\$}$.
+\let\savedpercent\%
+{\def\%{x}\noindent Saved: $\savedpercent\%$.}
+\par\noindent Restored: $\%$.
+\end{document}

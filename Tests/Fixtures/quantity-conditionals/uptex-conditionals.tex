@@ -1,0 +1,35 @@
+\def\truth#1{#1Y\else N\fi}
+\def\dir{\truth\iftdir/\truth\ifydir/\truth\ifddir/\truth\ifmdir}
+\def\boxdir#1{\iftdir\fi\iftbox#1 T\else N\fi/\ifybox#1 Y\else N\fi/\ifdbox#1 D\else N\fi/\ifmbox#1 M\else N\fi}
+\typeout{BAREN:direction=\dir}
+\typeout{BAREN:empty-box=\boxdir{80}}
+\setbox80=\hbox{}\setbox81=\vbox{}
+\typeout{BAREN:packed=\boxdir{80}/\boxdir{81}}
+\let\branch\iftbox \unless\branch80 \typeout{BAREN:inverted=\the\currentiftype}\fi
+\def\flags#1{\ifjfont#1H\else N\fi/\iftfont#1V\else N\fi}
+\typeout{BAREN:null=\flags\font/\flags\nullfont/\flags\jfont/\flags\tfont}
+\jfont\horizontal=upjisr-h \tfont\vertical=upjisr-v
+\typeout{BAREN:declared=\flags\horizontal/\flags\vertical}
+\horizontal\vertical\typeout{BAREN:selected=\flags\jfont/\flags\tfont}
+\let\savedfont\horizontal\typeout{BAREN:font-alias=\flags\savedfont}
+\def\glyph#1#2{\iffontchar#1 #2 Y\else N\fi}
+\typeout{BAREN:extended=\glyph\horizontal{65}/\glyph\horizontal{12354}/\glyph\vertical{19968}}
+\typeout{BAREN:jfm=\glyph\horizontal{-7}/\glyph\horizontal{-8}/\glyph\vertical{-6}/\glyph\vertical{-7}}
+\typeout{BAREN:range=\glyph\horizontal{16777215}/\glyph\horizontal{16777216}}
+\iffalse\ifddir\undefined\fi\ifjfont\horizontal\undefined\fi\iftbox80 \undefined\fi
+\else\typeout{BAREN:skip=\the\currentiflevel}\fi
+\typeout{BAREN:identity=\ifpdfprimitive\jfont Y\else N\fi/\ifpdfprimitive\ifmbox Y\else N\fi}
+\typeout{BAREN:kanji-constant=\number`水}
+$ x\edef\snapshot{\dir}\typeout{BAREN:math-dir=\snapshot}
+\typeout{BAREN:math-write=\ifmdir M\else N\fi/\ifmmode M\else N\fi}
+\global\setbox80=\hbox{\edef\snapshot{\dir}\typeout{BAREN:boxed-math=\snapshot}}
+\global\setbox81=\vbox{} $
+\typeout{BAREN:stored-dir=\boxdir{80}/\boxdir{81}}
+\setbox82=\copy80 \typeout{BAREN:copied-dir=\boxdir{82}}
+\def\snap{\the\currentiftype/\the\currentifbranch}
+\def\q#1#2{#2\relax\edef\a{\snap}\else\edef\a{\snap}\fi
+ \unless#2\relax\edef\b{\snap}\else\edef\b{\snap}\fi
+ \iffalse#2\undefined\else\undefined\fi\else\typeout{BAREN:#1=\a;\b}\fi}
+\q{tate}{\iftdir}\q{yoko}{\ifydir}\q{down}{\ifddir}\q{math-direction}{\ifmdir}
+\q{tate-box}{\iftbox80}\q{yoko-box}{\ifybox80}\q{down-box}{\ifdbox80}\q{math-box}{\ifmbox80}
+\q{jfont}{\ifjfont\horizontal}\q{tfont}{\iftfont\vertical}

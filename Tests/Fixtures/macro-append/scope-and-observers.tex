@@ -1,0 +1,17 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{A}\let\savedresult\result
+\begingroup\append\result{B}\typeout{BAREN-LOCAL|\meaning\result}\endgroup
+\typeout{BAREN-RESTORED|\meaning\result}
+\begingroup\global\append\result{C}\endgroup
+\typeout{BAREN-PREFIX|\meaning\result}
+\typeout{BAREN-ALIAS|\meaning\savedresult}
+\begingroup\globaldefs=1\append\result{D}\endgroup
+\typeout{BAREN-GLOBALDEFS|\meaning\result}
+\begingroup\globaldefs=-1\global\append\result{E}\endgroup
+\typeout{BAREN-NEGATIVE-GLOBALDEFS|\meaning\result}
+\def\observer{\typeout{BAREN-ASSIGNMENT|\meaning\result}}
+\afterassignment\observer\append\result{F}
+\long\append\result{G}\typeout{BAREN-LONG|\meaning\result}
+\protected\append\result{H}\typeout{BAREN-PROTECTED|\meaning\result}
+\begin{document}X\end{document}

@@ -1,0 +1,462 @@
+/// Horizontal glue evaluated in scaled points. The four stretch orders
+/// and the four shrink orders are independent TeX quantities.
+public struct LineElasticity: Sendable, Equatable {
+    private(set) var valid = true
+    var stretch: (Int64, Int64, Int64, Int64) = (0, 0, 0, 0)
+    var shrink: (Int64, Int64, Int64, Int64) = (0, 0, 0, 0)
+
+    public init() {}
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.valid == rhs.valid && lhs.stretch == rhs.stretch && lhs.shrink == rhs.shrink
+    }
+
+    public mutating func add(_ glue: TeXGlue) {
+        guard valid, glue.isTeXDimension else { valid = false; return }
+        // A single segment cannot contain more than the job's node budget.
+        // Checking the accumulator keeps public callers from overflowing it.
+        guard fitsSegment else { valid = false; return }
+        addValidated(glue)
+    }
+
+    // Cumulative paragraph totals span at most 8192 independently bounded segments.
+    fileprivate mutating func addValidated(_ glue: TeXGlue) {
+        switch glue.stretch.order {
+        case 1: stretch.1 += glue.stretch.amountSP
+        case 2: stretch.2 += glue.stretch.amountSP
+        case 3: stretch.3 += glue.stretch.amountSP
+        default: stretch.0 += glue.stretch.amountSP
+        }
+        switch glue.shrink.order {
+        case 1: shrink.1 += glue.shrink.amountSP
+        case 2: shrink.2 += glue.shrink.amountSP
+        case 3: shrink.3 += glue.shrink.amountSP
+        default: shrink.0 += glue.shrink.amountSP
+        }
+    }
+
+    var fitsSegment: Bool {
+        let range: ClosedRange<Int64> = -(1 << 43)...(1 << 43)
+        return range.contains(stretch.0) && range.contains(stretch.1) && range.contains(stretch.2)
+            && range.contains(stretch.3) && range.contains(shrink.0) && range.contains(shrink.1)
+            && range.contains(shrink.2) && range.contains(shrink.3)
+    }
+
+    static func + (a: Self, b: Self) -> Self {
+        var v = Self()
+        v.stretch = (a.stretch.0+b.stretch.0, a.stretch.1+b.stretch.1, a.stretch.2+b.stretch.2, a.stretch.3+b.stretch.3)
+        v.shrink = (a.shrink.0+b.shrink.0, a.shrink.1+b.shrink.1, a.shrink.2+b.shrink.2, a.shrink.3+b.shrink.3)
+        return v
+    }
+
+    static func - (a: Self, b: Self) -> Self {
+        var v = Self()
+        v.stretch = (a.stretch.0-b.stretch.0, a.stretch.1-b.stretch.1, a.stretch.2-b.stretch.2, a.stretch.3-b.stretch.3)
+        v.shrink = (a.shrink.0-b.shrink.0, a.shrink.1-b.shrink.1, a.shrink.2-b.shrink.2, a.shrink.3-b.shrink.3)
+        return v
+    }
+
+    func dominant(stretching: Bool) -> (order: Int, available: Int64) {
+        let v = stretching ? stretch : shrink
+        if v.3 != 0 { return (3, v.3) }
+        if v.2 != 0 { return (2, v.2) }
+        if v.1 != 0 { return (1, v.1) }
+        return (0, v.0)
+    }
+}
+
+/// A segment ending at a potential line break. Its leading space vanishes
+/// when the segment starts a line. A discretionary glyph is present only
+/// if this breakpoint is selected.
+public struct DiscretionaryStartWidths: Sendable {
+    /// Correction to natural width if this line starts inside a ligature or
+    /// kern pair interrupted by the preceding discretionary.
+    public let suffixCorrectionSP: Int64
+    /// Index zero describes a line ending at the next break inside the same word.
+    public let interiorCorrectionsSP: [Int64]
+    public init(suffixCorrectionSP: Int64, interiorCorrectionsSP: [Int64]) {
+        self.suffixCorrectionSP = suffixCorrectionSP
+        self.interiorCorrectionsSP = interiorCorrectionsSP
+    }
+
+    public func correction(afterSegments count: Int) -> Int64 {
+        guard count > 0, count <= interiorCorrectionsSP.count else { return suffixCorrectionSP }
+        return interiorCorrectionsSP[count-1]
+    }
+}
+
+public struct LineSegment: Sendable {
+    public let widthSP: Int64
+    public let leading: TeXGlue
+    public let additionalLeading: [TeXGlue]
+    public let internalGlue: LineElasticity
+    public let penalty: Int64
+    public let hyphenWidthSP: Int64?
+    /// A nonempty post-break list (even one with zero width) protects the
+    /// original leading glue from removal when this breakpoint is chosen.
+    public let postBreakWidthSP: Int64?
+    public let automaticHyphen: Bool
+    /// A segment containing only a penalty and discardable nodes, such as
+    /// mathoff. TeX drops it when resuming a line at an earlier breakpoint.
+    public let discardableAtLineStart: Bool
+    public let discretionaryStart: DiscretionaryStartWidths?
+
+    public init(widthSP: Int64, leading: TeXGlue = .init(), internalGlue: LineElasticity = .init(),
+                additionalLeading: [TeXGlue] = [], penalty: Int64 = 0, hyphenWidthSP: Int64? = nil, postBreakWidthSP: Int64? = nil, automaticHyphen: Bool = false,
+                discretionaryStart: DiscretionaryStartWidths? = nil, discardableAtLineStart: Bool = false) {
+        self.widthSP = widthSP
+        self.leading = leading
+        self.additionalLeading = additionalLeading
+        self.internalGlue = internalGlue
+        self.penalty = penalty
+        self.hyphenWidthSP = hyphenWidthSP
+        self.postBreakWidthSP = postBreakWidthSP
+        self.automaticHyphen = automaticHyphen
+        self.discardableAtLineStart = discardableAtLineStart
+        self.discretionaryStart = discretionaryStart
+    }
+}
+
+public struct LineMeasure: Sendable, Equatable {
+    public let indentSP: Int64
+    public let widthSP: Int64
+    public init(indentSP: Int64, widthSP: Int64) {
+        self.indentSP = indentSP
+        self.widthSP = widthSP
+    }
+}
+
+public struct LineBreakSettings: Sendable, Equatable {
+    public var shape: [LineMeasure] = []
+    public var hangingIndentSP: Int64 = 0
+    public var hangAfter: Int64 = 1
+    public var left = TeXGlue()
+    public var right = TeXGlue()
+    public var lastLineFill = TeXGlue(stretch: .init(amountSP: 65_536, order: 1))
+    public var pretolerance: Int64 = 100
+    public var tolerance: Int64 = 200
+    public var looseness: Int64 = 0
+    public var linePenalty: Int64 = 10
+    public var adjacentDemerits: Int64 = 10_000
+    public var doubleHyphenDemerits: Int64 = 10_000
+    public var finalHyphenDemerits: Int64 = 5_000
+    public var emergencyStretchSP: Int64 = 0
+    public init() {}
+}
+
+/// Accumulates the movement of each glue node, rounding its cumulative
+/// position. Rounding each space independently introduces a drift on long lines.
+public struct LineGlueAdjustment: Sendable {
+    public let order: Int
+    public let stretching: Bool
+    private let ratio: Double
+    private let valid: Bool
+    private var total: Int64 = 0
+    private var rounded: Int64 = 0
+
+    public init(shortfallSP: Int64, elasticity: LineElasticity) {
+        valid = elasticity.valid
+        stretching = shortfallSP >= 0
+        let dominant = elasticity.dominant(stretching: stretching)
+        order = dominant.order
+        let quotient = dominant.available == 0 ? 0 : Double(shortfallSP) / Double(dominant.available)
+        // hpack exhausts normal shrink when its signed total is smaller
+        // than the required reduction. Negative glue can make that total
+        // negative even when some individual shrink components are positive.
+        if !stretching && order == 0 && dominant.available != 0 && (dominant.available < 0 || quotient < -1) {
+            ratio = -1
+        } else { ratio = quotient }
+    }
+
+    public mutating func width(of glue: TeXGlue) throws -> Int64 {
+        guard valid && glue.isTeXDimension else { throw ParagraphBreakError.inputOutsideProfile }
+        let part = stretching ? glue.stretch : glue.shrink
+        if part.order != order || part.amountSP == 0 { return glue.widthSP }
+        let (accumulated, overflow) = total.addingReportingOverflow(part.amountSP)
+        guard !overflow else { throw ParagraphBreakError.inputOutsideProfile }
+        total = accumulated
+        // TeX limits a single glue movement before rounding it to an integer.
+        let value = max(-1.0e9, min(1.0e9, Double(total) * ratio))
+        let new = Int64(value >= 0 ? value + 0.5 : value - 0.5)
+        let result = glue.widthSP + new - rounded
+        rounded = new
+        return result
+    }
+}
+
+public struct BrokenLine: Sendable {
+    public let end: Int
+    public let measure: LineMeasure
+    public let badness: Int64
+    public let fitness: Int
+    public let totalDemerits: Int64
+    public var adjustment: LineGlueAdjustment
+}
+
+public struct ParagraphBreaks: Sendable {
+    public enum Pass: String, Sendable { case first, hyphenated, emergency }
+    public let pass: Pass
+    public let lines: [BrokenLine]
+}
+
+/// One feasible candidate from TeX's paragraph trace. An artificial break can
+/// rescue the last active node on the last pass without adding line demerits.
+public struct LineBreakCandidate: Sendable {
+    public let pass: ParagraphBreaks.Pass
+    public let start: Int
+    public let end: Int
+    public let badness: Int64
+    public let penalty: Int64
+    public let lineDemerits: Int64
+    public let artificial: Bool
+}
+
+public enum ParagraphBreakError: Error, Equatable {
+    case inputOutsideProfile
+    case noFinalBreak
+}
+
+/// Constant-measure line breaking. All dimensions are integer scaled points.
+public enum TeXLineBreaker {
+    public static func badness(_ shortfall: Int64, available: Int64) -> Int64 {
+        if shortfall <= 0 { return 0 }
+        if available <= 0 { return 10_000 }
+        let r: Int64
+        if shortfall <= 7_230_584 { r = shortfall * 297 / available }
+        else if available >= 1_663_497 { r = shortfall / (available / 297) }
+        else { return 10_000 }
+        if r > 1290 { return 10_000 }
+        return (r*r*r + 131_072) / 262_144
+    }
+
+    private struct Aggregate {
+        var width: Int64 = 0
+        var flex = LineElasticity()
+    }
+
+    private struct Node {
+        let start: Int
+        let lineCount: Int
+        let previous: Int?
+        let fitness: Int
+        let badness: Int64
+        let demerits: Int64
+        let flagged: Bool
+    }
+
+    public static func breakLines(_ items: [LineSegment], measureSP: Int64,
+                                  settings: LineBreakSettings = .init(),
+                                  trace: ((LineBreakCandidate) -> Void)? = nil) throws -> ParagraphBreaks {
+        guard let result = try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: false, trace: trace) else {
+            throw ParagraphBreakError.noFinalBreak
+        }
+        return result
+    }
+
+    /// Allows a caller to postpone constructing automatic discretionary nodes
+    /// until a paragraph actually needs TeX's second pass.
+    public static func firstPass(_ items: [LineSegment], measureSP: Int64,
+                                 settings: LineBreakSettings = .init()) throws -> ParagraphBreaks? {
+        try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: true, trace: nil)
+    }
+
+    private static func solve(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
+                              firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?) throws -> ParagraphBreaks? {
+        try CompilationDeadline.check()
+        guard !items.isEmpty else { return ParagraphBreaks(pass: .first, lines: []) }
+        guard items.count <= 8192, (1...1_073_741_823).contains(measureSP) else { throw ParagraphBreakError.inputOutsideProfile }
+        let dimensions: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
+        let integers: ClosedRange<Int64> = -2_147_483_647...2_147_483_647
+        guard settings.left.isTeXDimension, settings.right.isTeXDimension, settings.lastLineFill.isTeXDimension,
+              dimensions.contains(settings.emergencyStretchSP), dimensions.contains(settings.hangingIndentSP),
+              integers.contains(settings.hangAfter), settings.shape.count <= 8192,
+              settings.shape.allSatisfy({ dimensions.contains($0.indentSP) && dimensions.contains($0.widthSP) }),
+              [settings.pretolerance, settings.tolerance, settings.looseness, settings.linePenalty,
+               settings.adjacentDemerits, settings.doubleHyphenDemerits, settings.finalHyphenDemerits].allSatisfy(integers.contains)
+        else { throw ParagraphBreakError.inputOutsideProfile }
+        var prefix = [Aggregate()]
+        var extraLeading: [Int: Aggregate] = [:]
+        for (index, item) in items.enumerated() {
+            try CompilationDeadline.check()
+            guard dimensions.contains(item.widthSP), dimensions.contains(item.hyphenWidthSP ?? 0), dimensions.contains(item.postBreakWidthSP ?? 0),
+                  integers.contains(item.penalty), item.leading.isTeXDimension, item.additionalLeading.count <= 8192,
+                  item.additionalLeading.allSatisfy(\.isTeXDimension), item.internalGlue.valid,
+                  item.internalGlue.fitsSegment else { throw ParagraphBreakError.inputOutsideProfile }
+            if let start = item.discretionaryStart {
+                guard dimensions.contains(start.suffixCorrectionSP), start.interiorCorrectionsSP.count <= 63,
+                      start.interiorCorrectionsSP.allSatisfy(dimensions.contains) else { throw ParagraphBreakError.inputOutsideProfile }
+            }
+            var entry = prefix.last!
+            entry.width += item.widthSP + item.leading.widthSP
+            entry.flex = entry.flex + item.internalGlue
+            entry.flex.addValidated(item.leading)
+            if !item.additionalLeading.isEmpty {
+                guard item.additionalLeading.count <= 8192 else { throw ParagraphBreakError.inputOutsideProfile }
+                var extra = Aggregate()
+                for glue in item.additionalLeading {
+                    guard glue.isTeXDimension else { throw ParagraphBreakError.inputOutsideProfile }
+                    extra.width += glue.widthSP
+                    extra.flex.add(glue)
+                }
+                guard extra.flex.fitsSegment, dimensions.contains(extra.width) else { throw ParagraphBreakError.inputOutsideProfile }
+                extraLeading[index] = extra
+                entry.width += extra.width
+                entry.flex = entry.flex + extra.flex
+            }
+            prefix.append(entry)
+        }
+        // A sequence of penalties can leave more than one discardable segment
+        // at the beginning of a line. Index the next box once for all candidates.
+        var nextNonDiscardable = [Int]()
+        if items.contains(where: \.discardableAtLineStart) {
+            nextNonDiscardable = [Int](repeating: items.count, count: items.count + 1)
+            for i in items.indices.reversed() {
+                nextNonDiscardable[i] = items[i].discardableAtLineStart ? nextNonDiscardable[i + 1] : i
+            }
+        }
+        var background = LineElasticity()
+        background.add(settings.left)
+        background.add(settings.right)
+        // The final explicit shape repeats. For a hanging paragraph the two
+        // regimes meet after abs(hangafter) lines. Once the remaining widths
+        // are identical, only fitness needs to distinguish competing paths.
+        let unequalLines = settings.shape.isEmpty
+            ? (settings.hangingIndentSP == 0 ? 0 : Int(abs(settings.hangAfter)))
+            : settings.shape.count-1
+        // In TeX §835 the best candidates from easy_line itself survive the
+        // transition to subsequent lines. lineCount is zero-based here.
+        let finalDemeritGroup = max(0, unequalLines - 1)
+        func lineMeasure(_ line: Int) -> LineMeasure {
+            if !settings.shape.isEmpty { return settings.shape[min(line, settings.shape.count-1)] }
+            let useHang = settings.hangAfter >= 0 ? line >= settings.hangAfter : line < -settings.hangAfter
+            if useHang && settings.hangingIndentSP != 0 {
+                return LineMeasure(indentSP: max(0, settings.hangingIndentSP), widthSP: measureSP - abs(settings.hangingIndentSP))
+            }
+            return LineMeasure(indentSP: 0, widthSP: measureSP)
+        }
+        func geometry(_ start: Int, _ end: Int, _ line: Int) -> (shortfall: Int64, flex: LineElasticity) {
+            let post = start > 0 ? items[start - 1].postBreakWidthSP : nil
+            // TeX subtracts the entire discardable prefix when it makes an
+            // active node. A second penalty inside that prefix can see a
+            // negative *future* glue total (including cancellation of fil).
+            let first = start == 0 || post != nil || nextNonDiscardable.isEmpty ? start : nextNonDiscardable[start]
+            var flex = prefix[end].flex - prefix[first].flex + background
+            var width = prefix[end].width - prefix[first].width + settings.left.widthSP + settings.right.widthSP
+            if let post { width += post }
+            if first < items.count && post == nil {
+                var leadingFlex = LineElasticity()
+                leadingFlex.add(items[first].leading)
+                flex = flex - leadingFlex
+                width -= items[first].leading.widthSP
+                if !items[first].additionalLeading.isEmpty, let extra = extraLeading[first] {
+                    flex = flex - extra.flex
+                    width -= extra.width
+                }
+                if end > first { width += items[first].discretionaryStart?.correction(afterSegments: end-first) ?? 0 }
+            }
+            if end == items.count {
+                width += settings.lastLineFill.widthSP
+                flex.addValidated(settings.lastLineFill)
+            } else { width += items[end-1].hyphenWidthSP ?? 0 }
+            return (lineMeasure(line).widthSP - width, flex)
+        }
+        func run(_ pass: ParagraphBreaks.Pass, threshold: Int64, lastPass: Bool) throws -> ParagraphBreaks? {
+            var nodes = [Node(start: 0, lineCount: 0, previous: nil, fitness: 2, badness: 0, demerits: 0, flagged: false)]
+            var active = [0]
+            for end in 1...items.count {
+                if end % 32 == 1 { try CompilationDeadline.check() }
+                let item = items[end-1]
+                let final = end == items.count
+                if !final && (item.penalty >= 10_000 || (pass == .first && item.automaticHyphen)) { continue }
+                let p = final ? -10_000 : max(-10_000, item.penalty)
+                let flagged = final || item.hyphenWidthSP != nil
+                var survivors: [Int] = []
+                var best = [Node?](repeating: nil, count: 4)
+                var minimum = Int64.max
+                func appendBest() {
+                    for node in best.compactMap({ $0 }) where node.demerits - minimum <= abs(settings.adjacentDemerits) {
+                        survivors.append(nodes.count)
+                        nodes.append(node)
+                    }
+                }
+                var groupLine = -1
+                for (offset, index) in active.enumerated() {
+                    if offset % 1024 == 1023 { try CompilationDeadline.check() }
+                    let prev = nodes[index]
+                    let group = settings.looseness == 0 ? min(finalDemeritGroup, prev.lineCount) : prev.lineCount
+                    if (settings.looseness != 0 || unequalLines > 0) && groupLine != group {
+                        appendBest()
+                        best = [Node?](repeating: nil, count: 4)
+                        minimum = Int64.max
+                        groupLine = group
+                    }
+                    let g = geometry(prev.start, end, prev.lineCount)
+                    let stretching = g.shortfall >= 0
+                    let elasticity = g.flex.dominant(stretching: stretching)
+                    let available = elasticity.available + (pass == .emergency && stretching && elasticity.order == 0 ? settings.emergencyStretchSP : 0)
+                    let b: Int64
+                    if !stretching && elasticity.order == 0 && -g.shortfall > available { b = 10_001 }
+                    else if elasticity.order > 0 { b = 0 }
+                    else { b = badness(abs(g.shortfall), available: available) }
+                    let fit = stretching ? (b > 99 ? 0 : b > 12 ? 1 : 2) : (b > 12 ? 3 : 2)
+                    let deactivate = b > 10_000 || p == -10_000
+                    if !deactivate { survivors.append(index) }
+                    let artificial = lastPass && deactivate && survivors.isEmpty && offset == active.count-1 && minimum == Int64.max
+                    guard b <= threshold || artificial else { continue }
+                    var cost: Int64 = 0
+                    if !artificial {
+                        let d = settings.linePenalty + b
+                        cost = abs(d) >= 10_000 ? 100_000_000 : d*d
+                        if abs(p) < 10_000 { cost += p * abs(p) }
+                        if flagged && prev.flagged { cost += final ? settings.finalHyphenDemerits : settings.doubleHyphenDemerits }
+                        if abs(fit - prev.fitness) > 1 { cost += settings.adjacentDemerits }
+                    }
+                    trace?(LineBreakCandidate(pass: pass, start: prev.start, end: end, badness: b,
+                                              penalty: p, lineDemerits: cost, artificial: artificial))
+                    cost += prev.demerits
+                    if best[fit] == nil || cost <= best[fit]!.demerits {
+                        best[fit] = Node(start: end, lineCount: prev.lineCount+1, previous: index, fitness: fit, badness: b, demerits: cost, flagged: flagged)
+                        minimum = min(minimum, cost)
+                    }
+                }
+                appendBest()
+                if settings.looseness != 0 || unequalLines > 0 {
+                    survivors.sort { nodes[$0].lineCount < nodes[$1].lineCount }
+                    guard nodes.count <= 200_000 else { throw ParagraphBreakError.inputOutsideProfile }
+                }
+                active = survivors
+                if active.isEmpty { return nil }
+            }
+            guard var winner = active.min(by: { nodes[$0].demerits < nodes[$1].demerits }) else { return nil }
+            if settings.looseness != 0 {
+                let baseline = nodes[winner].lineCount
+                var selected: Int64 = 0
+                for index in active {
+                    let difference = Int64(nodes[index].lineCount - baseline)
+                    if (difference > selected && difference <= settings.looseness)
+                        || (difference < selected && difference >= settings.looseness)
+                        || (difference == selected && nodes[index].demerits < nodes[winner].demerits) {
+                        selected = difference
+                        winner = index
+                    }
+                }
+                if selected != settings.looseness && !lastPass { return nil }
+            }
+            var lines: [BrokenLine] = []
+            while let previous = nodes[winner].previous {
+                let node = nodes[winner]
+                let g = geometry(nodes[previous].start, node.start, nodes[previous].lineCount)
+                lines.append(BrokenLine(end: node.start, measure: lineMeasure(nodes[previous].lineCount), badness: node.badness, fitness: node.fitness,
+                                        totalDemerits: node.demerits, adjustment: .init(shortfallSP: g.shortfall, elasticity: g.flex)))
+                winner = previous
+            }
+            return ParagraphBreaks(pass: pass, lines: lines.reversed())
+        }
+        if settings.pretolerance >= 0, let result = try run(.first, threshold: min(10_000, settings.pretolerance), lastPass: false) { return result }
+        if firstPassOnly { return nil }
+        let emergency = settings.emergencyStretchSP > 0
+        if let result = try run(.hyphenated, threshold: min(10_000, settings.tolerance), lastPass: !emergency) { return result }
+        if emergency, let result = try run(.emergency, threshold: min(10_000, settings.tolerance), lastPass: true) { return result }
+        throw ParagraphBreakError.noFinalBreak
+    }
+}

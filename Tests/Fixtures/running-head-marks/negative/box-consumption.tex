@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{headings}\newbox\headbox\setbox\headbox=\hbox{H}
+\protected\def\changing{\box\headbox}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\ifvoid\headbox\typeout{BAREN-BOX|VOID}\else\typeout{BAREN-BOX|FULL}\fi
+B.\end{document}

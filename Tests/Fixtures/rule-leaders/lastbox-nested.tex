@@ -1,0 +1,20 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\hbox to100pt{A\leaders\hbox{.}\hskip20pt\leaders\vrule\hfill B}\global\setbox1=\lastbox}
+\ht1=20pt\dp1=5pt
+\typeout{BAREN-TILE-LASTBOX:\number\wd1/\number\ht1/\number\dp1}
+\noindent\copy1\par
+\setbox0=\hbox{\copy1\global\setbox2=\lastbox}
+\ht2=15pt\dp2=2pt
+\typeout{BAREN-COPY-LASTBOX:\number\wd2/\number\ht2/\number\dp2}
+\noindent\copy2\par
+\setbox0=\hbox{\hbox{\hbox to100pt{A\leaders\vrule\hfill B}}\global\setbox3=\lastbox}
+\ht3=20pt\dp3=5pt
+\typeout{BAREN-NESTED-LASTBOX:\number\wd3/\number\ht3/\number\dp3}
+\noindent\copy3\par
+\setbox0=\hbox{\raise3pt\copy1\global\setbox4=\lastbox}
+\ht4=12pt\dp4=4pt
+\typeout{BAREN-RAISED-LASTBOX:\number\wd4/\number\ht4/\number\dp4}
+\noindent\copy4\par
+\end{document}

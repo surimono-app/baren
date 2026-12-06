@@ -1,0 +1,20 @@
+\documentclass{article}\pagestyle{empty}
+\def\Dims#1#2{\typeout{EMPTY:#1=\number\wd#2/\number\ht#2/\number\dp#2}}
+\begin{document}
+\setbox0=\vbox to20pt{}\setbox1=\vtop to15pt{}\setbox2=\vbox spread-4pt{}
+\Dims{VBOX}0\Dims{VTOP}1\Dims{NEG}2
+\ifvbox0\typeout{EMPTY:TYPE0=vbox}\fi
+\ifvbox1\typeout{EMPTY:TYPE1=vbox}\fi
+\wd0=10pt\ht0=8pt\dp0=3pt\Dims{EDIT}0
+\setbox3=\vbox{\unvcopy0}\Dims{UNBOX}3
+\setbox4=\hbox{\copy0\copy\strutbox}
+\setbox5=\hbox{\unhbox4\global\setbox6=\lastbox\global\setbox7=\lastbox}
+\ifhbox6\typeout{EMPTY:LASTSTRUT=hbox}\fi
+\ifvbox7\typeout{EMPTY:LASTEMPTY=vbox}\fi
+\Dims{LASTEMPTY}7
+\setbox8=\vbox{}\setbox9=\copy8
+{\setbox10=\box8}
+\ifvoid8\typeout{EMPTY:TAKEN=void}\fi
+\ifvbox9\typeout{EMPTY:COPY=vbox}\fi
+\noindent A\box0 B\box1 C\box2 D\box7 E
+\end{document}

@@ -1,0 +1,587 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+public enum OutputParameterAssignment: Sendable {
+    case customRoutine(SourcePoint?)
+    case verticalPageSize(Int64)
+    case holdingInserts(Int64)
+    case marks(TeXMarkSnapshot)
+    case detachedPendingMarks
+}
+
+extension EngineJob {
+    // The pinned LaTeX format's initial output token list (ltoutput.dtx).
+    // REVTeX inspects and copies this before installing its own routine.
+    static let formatOutputRoutine: Result<[TeXToken], Error> = Result {
+        let source = #"""
+        {%
+          \let \par \@@par
+          \ifnum \outputpenalty<-\@M
+            \@specialoutput
+          \else
+            \@makecol
+            \@opcol
+            \@startcolumn
+            \@whilesw \if@fcolmade \fi
+              {%
+               \@opcol\@startcolumn}%
+          \fi
+          \ifnum \outputpenalty>-\@Miv
+            \ifdim \@colroom<1.5\baselineskip
+              \ifdim \@colroom<\textheight
+                \@latex@warning@no@line {Text page \thepage\space
+                                       contains only floats}%
+                \@emptycol
+              \else
+                \global \vsize \@colroom
+              \fi
+            \else
+              \global \vsize \@colroom
+            \fi
+          \else
+            \global \vsize \maxdimen
+          \fi
+        }%
+        """#
+        var categories = TeXCategories()
+        categories["@"] = 11
+        let reader = TeXReader(file: "<LaTeX output routine>", text: source)
+        var tokens: [TeXToken] = []
+        while let token = try reader.next(categories: categories) { tokens.append(token) }
+        return tokens
+    }
+}
+
+// The contribution list is separate from the current page. Unboxing, glue,
+// kerns and marks alone do not run TeX's page builder; boxes, penalties and
+// paragraph boundaries do. A trailing kern waits until its successor is known.
+struct ExplicitOutputListTail {
+    var glue: TeXGlue?
+    var kern: Int64 = 0
+    var penalty: Int64 = 0
+
+    init(_ node: PackedVerticalNode? = nil) {
+        switch node {
+        case .glue(let value)?: glue = value
+        case .kern(let value)?: kern = value
+        case .penalty(let value)?: penalty = value
+        default: break
+        }
+    }
+}
+
+struct ExplicitOutputState {
+    var contributions: [PackedVerticalNode] = []
+    var page: [PackedVerticalNode] = []
+    var hasBox = false
+    var goal: Int64 = 0
+    var maxDepth: Int64 = 0
+    var total: Int64 = 0
+    var depth: Int64 = 0
+    var flex = PageFlex()
+    var bestBreak: (index: Int, cost: Int64)?
+    var deadCycles: Int64 = 0
+    var activeDimensions: (goal: Int64, total: Int64)?
+    var marks = TeXMarkSnapshot()
+    var building = false
+    // TeX updates last_glue/last_kern/last_penalty before processing a node,
+    // including a discarded leading node or a kern whose successor is absent.
+    var tracksListTail = false
+    var lastExamined = ExplicitOutputListTail()
+    var hasPending: Bool { !contributions.isEmpty || !page.isEmpty }
+}
+
+struct StandardOutputDimensions {
+    var goal: Int64
+    var total: Int64
+}
+
+struct StandardOutputEntry {
+    var number: Int64
+    var marks: TeXMarkSnapshot
+    var firstColumn: Bool
+    var penalty: Int64
+    var dimensions: StandardOutputDimensions
+    var hasFloatingMaterial = false
+}
+
+// Only an entry callback needs to keep local assignments across @makecol,
+// running material and the subsequent page-counter reset. The common path
+// without a pending token does not allocate another saved state.
+struct StandardOutputEntryScope {
+    var depth: Int
+    var eventStart: Int
+    var oldPage: Int64?
+    var oldMarks: TeXMarkSnapshot?
+    var oldDimensions: StandardOutputDimensions?
+}
+
+struct StandardOutputTransition {
+    var penalty: Int64?
+    var ships: Bool
+    var writes: [(id: Int, page: Int64, marks: TeXMarkSnapshot)]
+    var columnDimensions: (height: Int64, room: Int64)? = nil
+    var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
+    var pageDimensions: StandardOutputDimensions? = nil
+    var isFirstPhysicalPage = false
+}
+
+extension EngineJob {
+    func synchronizeOutputParameters() throws {
+        if pageProfileActive, explicitOutput.activeDimensions == nil, io.shippingPage == nil {
+            try advanceLayoutProbe()
+        }
+    }
+
+    func applyStandardOutputTransitions(_ transitions: [StandardOutputTransition]) throws {
+        for transition in transitions {
+            let oldDimensions = standardOutputDimensions
+            if let dimensions = transition.pageDimensions { standardOutputDimensions = dimensions }
+            defer { standardOutputDimensions = oldDimensions }
+            if let penalty = transition.penalty {
+                guard explicitOutput.deadCycles < state.maxDeadCycles else {
+                    throw fail("Output loop: " + String(explicitOutput.deadCycles) + " consecutive dead cycles")
+                }
+                explicitOutput.deadCycles += 1
+                state.outputPenalty = penalty
+                for index in saved.indices { saved[index].outputPenalty = penalty }
+            }
+            if transition.ships {
+                if transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
+                if let step = transition.pageCounterStep, tracksColumnShipouts {
+                    assign(.control("if@firstcolumn"), .alias(.control(step.firstColumn ? "iftrue" : "iffalse")), global: true)
+                }
+                // TeX expands delayed writes before ship_out resets dead_cycles.
+                // The subsequent page-counter action may assign it again;
+                // that assignment must survive the output callback.
+                do {
+                    defer { explicitOutput.deadCycles = 0 }
+                    if !transition.writes.isEmpty { try applyShippedIO(transition.writes) }
+                }
+                if let step = transition.pageCounterStep {
+                    try applyPageCounterActions(after: step.number, marks: step.marks,
+                                                withinOutputGroup: groups.last?.kind == .output)
+                }
+                if afterAssignmentToken != nil {
+                    throw fail("Pending afterassignment during standard page output is unsupported")
+                }
+            }
+            // The kernel assigns vsize after @opcol has expanded delayed
+            // writes, and also after a float-only output cycle. Keep the
+            // column values at that point instead of reading a later page.
+            if let dimensions = transition.columnDimensions {
+                updateOutputColumnDimensions(dimensions)
+            }
+            if transition.penalty != nil || transition.ships {
+                // Standard output closes an output group too. Discards from
+                // an earlier explicit list must not survive that page into a
+                // later custom routine. Merely switching output tokens does
+                // not clear the list; processing the output cycle does.
+                pageDiscardList.removeAll(keepingCapacity: true)
+            }
+        }
+    }
+
+    func validateFirstPhysicalShipoutHook() throws {
+        let name = "shipout/firstpage"
+        let registered = namedHooks[name] ?? DocumentHook()
+        guard registered.phase != .completed else { return }
+        let reversed = registered.declaredReversed ?? false
+        let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
+        let contributions = registered.contributions(labels: labels, reversed: reversed) + registered.nextContributions
+        guard contributions.allSatisfy({ $0.tokens.isEmpty }) else {
+            throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+        }
+        // The shipout code calls this ordinary hook only on its first page.
+        // It does not mark a generic one-time hook complete: registrations
+        // made after that page remain dormant, as in the original kernel.
+    }
+
+    func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
+        guard state.globalDefinitions == 0 else {
+            throw fail("Standard-output entry actions with nonzero globaldefs are unsupported")
+        }
+        try applyStandardOutputTransitions([StandardOutputTransition(penalty: entry.penalty, ships: false,
+            writes: [], pageDimensions: entry.dimensions)])
+        guard afterAssignmentToken != nil else { return nil }
+        guard !entry.hasFloatingMaterial else {
+            throw fail("Pending afterassignment with floating material is unsupported")
+        }
+        guard !isApplyingPageCounterActions, saved.count < 512 else {
+            throw fail("Recursive or over-nested standard-output entry actions are unsupported")
+        }
+        let scope = StandardOutputEntryScope(depth: saved.count, eventStart: events.count,
+            oldPage: io.shippingPage, oldMarks: activeOutputMarks, oldDimensions: standardOutputDimensions)
+        io.shippingPage = entry.number
+        activeOutputMarks = entry.marks
+        standardOutputDimensions = entry.dimensions
+        if tracksColumnShipouts {
+            assign(.control("if@firstcolumn"), .alias(.control(entry.firstColumn ? "iftrue" : "iffalse")), global: true)
+        }
+        beginGroup(.output, semi: false)
+        isApplyingPageCounterActions = true
+        defer { isApplyingPageCounterActions = false }
+        do {
+            // This is the first actual assignment in the pinned output list.
+            // Executing it consumes afterassignment through the ordinary
+            // primitive path, before maxdepth is restored or c@page advances.
+            let program = [controlToken("let"), controlToken("par"), controlToken("@@par")]
+            var checkedEvents = scope.eventStart
+            try scanArgument(program) {
+                while let token = try nextExpanded() {
+                    // The output routine starts in internal vertical mode;
+                    // ordinary spaces do not start a paragraph there.
+                    if token.symbol.category == 10 { continue }
+                    try execute(token)
+                    for event in events[checkedEvents...] {
+                        if case .textBoundary = event { continue }
+                        throw fail("Layout or delayed I/O in standard-output entry actions is unsupported")
+                    }
+                    checkedEvents = events.count
+                    if !pending.isEmpty { throw fail("Text in standard-output entry actions is unsupported") }
+                }
+            }
+            guard saved.count == scope.depth + 1, groups.last?.kind == .output else {
+                throw fail("Unbalanced standard-output entry action group")
+            }
+            guard state.globalDefinitions == 0 else {
+                // Changing globaldefs here alters the scope of the kernel's
+                // remaining global assignments, including maxdepth and page.
+                throw fail("Standard-output entry actions with nonzero globaldefs are unsupported")
+            }
+            guard afterAssignmentToken == nil else {
+                // The next kernel assignment sets outputbox from box255.
+                // Its box register effects are not modeled by this adapter.
+                throw fail("Chained afterassignment during standard page output is unsupported")
+            }
+        } catch {
+            discardStandardOutputEntry(scope)
+            throw error
+        }
+        return scope
+    }
+
+    func finishStandardOutputEntry(_ scope: StandardOutputEntryScope) throws {
+        guard saved.count == scope.depth + 1, groups.last?.kind == .output else {
+            discardStandardOutputEntry(scope)
+            throw fail("Unbalanced standard-output entry action group")
+        }
+        discardStandardOutputEntry(scope)
+    }
+
+    func discardStandardOutputEntry(_ scope: StandardOutputEntryScope) {
+        // TeX discards aftergroup tokens attached to the outer output group.
+        // Inner groups still execute theirs via the ordinary endGroup path.
+        // All supported effects here are state-only; global assignments have
+        // already updated saved states and survive this restoration.
+        while saved.count > scope.depth {
+            state = saved.removeLast()
+            _ = groups.popLast()
+            afterGroupTokens.removeValue(forKey: saved.count + 1)
+        }
+        io.shippingPage = scope.oldPage
+        activeOutputMarks = scope.oldMarks
+        standardOutputDimensions = scope.oldDimensions
+        events.removeSubrange(scope.eventStart..<events.count)
+    }
+
+    func captureExplicitOutput(_ nodes: [PackedVerticalNode], at source: SourcePoint) throws -> Bool {
+        guard state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+              pageProbe?.canCaptureExplicitOutput == true else { return false }
+        guard explicitOutput.contributions.count + explicitOutput.page.count + nodes.count <= 65_536 else {
+            throw EngineDiagnostic(point: source, reason: "Custom output contribution limit exceeded")
+        }
+        if !explicitOutput.hasPending { explicitOutput.marks = pageProbe?.currentTeXMarks ?? TeXMarkSnapshot() }
+        let earlier = pageProbe?.takeExplicitOutputMarks() ?? []
+        if !earlier.isEmpty {
+            explicitOutput.contributions += earlier.map { .mark($0, source) }
+            emit(.outputParameter(.detachedPendingMarks, global: false))
+        }
+        explicitOutput.contributions += nodes
+        if !explicitOutput.contributions.isEmpty { explicitOutput.tracksListTail = true }
+        return true
+    }
+
+    var explicitOutputListTail: ExplicitOutputListTail? {
+        guard explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
+              !inMathMode, !scanningInternalVerticalList, !inRestrictedHorizontalBox,
+              pageProbe?.currentPreviousDepth != nil else { return nil }
+        // scan_something_internal uses the current contribution tail when it
+        // exists. Only an empty contribution list reads the builder's cache.
+        if let node = explicitOutput.contributions.last { return ExplicitOutputListTail(node) }
+        return explicitOutput.lastExamined
+    }
+
+    func restoreExplicitOutputTailToStandardLayout() {
+        guard explicitOutput.tracksListTail, !explicitOutput.hasPending,
+              explicitOutput.activeDimensions == nil else { return }
+        // The ordinary layout already owns subsequent vertical list changes.
+        // Seed its lastskip before relinquishing this builder's cache; merely
+        // forgetting the cache would lose a discarded trailing glue.
+        pageProbe?.restoreExplicitOutputLastSkip(explicitOutput.lastExamined.glue)
+        explicitOutput.tracksListTail = false
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+    }
+
+    func queueExplicitOutputNode(_ node: PackedVerticalNode, at source: SourcePoint) throws -> Bool {
+        // Capture before the first box even when saving is currently off.
+        // TeX reads savingvdiscards when the page builder processes the node,
+        // so an intervening assignment can change whether it is retained.
+        if !explicitOutput.hasPending && !explicitOutput.tracksListTail,
+           state.customOutputAt != nil,
+           explicitOutput.activeDimensions == nil, !scanningInternalVerticalList, !inRestrictedHorizontalBox {
+            try advanceLayoutProbe()
+            if pageProbe?.canCaptureExplicitOutput == true {
+                return try captureExplicitOutput([node], at: source)
+            }
+        }
+        guard (explicitOutput.hasPending || (explicitOutput.tracksListTail && state.customOutputAt != nil)), explicitOutput.activeDimensions == nil,
+              !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return false }
+        // A completed custom page may be followed by \noindent or
+        // \leavevmode before its first character. Those mode events must be
+        // applied before deciding where a kern belongs.
+        try advanceLayoutProbe()
+        guard pageProbe?.currentPreviousDepth != nil else { return false }
+        guard explicitOutput.contributions.count + explicitOutput.page.count < 65_536 else {
+            throw EngineDiagnostic(point: source, reason: "Custom output contribution limit exceeded")
+        }
+        explicitOutput.contributions.append(node)
+        return true
+    }
+
+    func rejectPendingOutputMutation(at source: SourcePoint) throws {
+        if explicitOutput.hasPending, explicitOutput.activeDimensions == nil,
+           !scanningInternalVerticalList, !inRestrictedHorizontalBox {
+            throw EngineDiagnostic(point: source, reason: "Removing pending custom output nodes is unsupported")
+        }
+    }
+
+    func buildExplicitOutput(at source: SourcePoint, adding node: PackedVerticalNode? = nil) throws -> Bool {
+        if let node, !explicitOutput.hasPending && !explicitOutput.tracksListTail,
+           state.customOutputAt != nil,
+           explicitOutput.activeDimensions == nil, !scanningInternalVerticalList, !inRestrictedHorizontalBox {
+            try advanceLayoutProbe()
+            if pageProbe?.canCaptureExplicitOutput == true {
+                _ = try captureExplicitOutput([node], at: source)
+                return try buildExplicitOutput(at: source)
+            }
+        }
+        guard (explicitOutput.hasPending || (explicitOutput.tracksListTail && state.customOutputAt != nil && node != nil)), explicitOutput.activeDimensions == nil,
+              !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return false }
+        guard state.customOutputAt != nil else {
+            throw EngineDiagnostic(point: source, reason: "Restoring standard output with a pending custom page is unsupported")
+        }
+        if node != nil {
+            // A penalty in an ordinary horizontal paragraph belongs to that
+            // paragraph, even if the preceding custom page left a tail cache.
+            try advanceLayoutProbe()
+            guard pageProbe?.currentPreviousDepth != nil else { return false }
+        }
+        guard !explicitOutput.building else { return false }
+        explicitOutput.building = true
+        defer { explicitOutput.building = false }
+        var work = explicitOutput.contributions
+        explicitOutput.contributions = []
+        if let node { work.append(node) }
+        guard work.count + explicitOutput.page.count <= 65_536 else { throw fail("Custom output contribution limit exceeded") }
+        // The next contribution is at the array's end. Consuming a node and
+        // prepending a returned list do not shift the unprocessed suffix, and
+        // consumed nodes no longer count toward the live material limit.
+        work.reverse()
+        while let item = work.popLast() {
+            try spend()
+            explicitOutput.lastExamined = ExplicitOutputListTail(item)
+            var returned: [PackedVerticalNode]?
+            switch item {
+            case .box(let box):
+                if !explicitOutput.hasBox {
+                    let skip = beginExplicitOutputPage(firstHeight: box.height)
+                    guard work.count + explicitOutput.page.count + 2 <= 65_536 else { throw fail("Custom output contribution limit exceeded") }
+                    // topskip is a real glue node ahead of the first box. A
+                    // preceding mark can make it a legal breakpoint.
+                    work.append(item)
+                    work.append(.glue(skip))
+                    continue
+                }
+                explicitOutput.total += explicitOutput.depth + box.height
+                explicitOutput.depth = box.depth
+                clampExplicitOutputDepth()
+                explicitOutput.page.append(item)
+            case let .rule(width, height, depth, _):
+                guard width != nil else {
+                    throw EngineDiagnostic(point: source, reason: "Running-width rules in custom output pages are unsupported")
+                }
+                if !explicitOutput.hasBox {
+                    let skip = beginExplicitOutputPage(firstHeight: height)
+                    guard work.count + explicitOutput.page.count + 2 <= 65_536 else { throw fail("Custom output contribution limit exceeded") }
+                    work.append(item)
+                    work.append(.glue(skip))
+                    continue
+                }
+                explicitOutput.total += explicitOutput.depth + height
+                explicitOutput.depth = depth
+                clampExplicitOutputDepth()
+                explicitOutput.page.append(item)
+            case .glue(let glue):
+                if explicitOutput.hasBox {
+                    if explicitOutputPrecedesBreak {
+                        returned = try considerExplicitOutputBreak(penalty: 0, current: item, at: source)
+                    }
+                    if returned == nil {
+                        try explicitOutput.flex.add(glue)
+                        explicitOutput.total += explicitOutput.depth + glue.widthSP
+                        explicitOutput.depth = 0
+                        explicitOutput.page.append(item)
+                    }
+                } else {
+                    try savePageDiscard(item)
+                }
+            case .kern(let value):
+                if explicitOutput.hasBox {
+                    if work.isEmpty {
+                        // build_page cannot decide whether this kern precedes
+                        // a legal glue breakpoint until another node arrives.
+                        explicitOutput.contributions.append(item)
+                        return true
+                    }
+                    if case .glue? = work.last {
+                        returned = try considerExplicitOutputBreak(penalty: 0, current: item, at: source)
+                    }
+                    if returned == nil {
+                        explicitOutput.total += explicitOutput.depth + value
+                        explicitOutput.depth = 0
+                        explicitOutput.page.append(item)
+                    }
+                } else {
+                    try savePageDiscard(item)
+                }
+            case .mark:
+                explicitOutput.page.append(item)
+            case .previousDepth:
+                throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
+            case .penalty(let value):
+                guard explicitOutput.hasBox else {
+                    try savePageDiscard(item)
+                    continue
+                }
+                returned = try considerExplicitOutputBreak(penalty: value, current: item, at: source)
+                if returned == nil { explicitOutput.page.append(item) }
+            }
+            if let returned {
+                guard work.count + explicitOutput.page.count + returned.count <= 65_536 else { throw fail("Custom output contribution limit exceeded") }
+                work.append(contentsOf: returned.reversed())
+            }
+        }
+        return true
+    }
+
+    private func beginExplicitOutputPage(firstHeight: Int64) -> TeXGlue {
+        explicitOutput.hasBox = true
+        explicitOutput.goal = state.dimensions["vsize", default: 0]
+        explicitOutput.maxDepth = state.dimensions["maxdepth", default: 0]
+        let requested = glue(.parameter("topskip"))
+        let skip = TeXGlue(widthSP: max(0, requested.widthSP - firstHeight),
+                          stretch: requested.stretch, shrink: requested.shrink)
+        explicitOutput.total = 0
+        explicitOutput.depth = 0
+        explicitOutput.flex = PageFlex()
+        explicitOutput.bestBreak = nil
+        return skip
+    }
+
+    private var explicitOutputPrecedesBreak: Bool {
+        switch explicitOutput.page.last {
+        case .box?, .rule?, .mark?: return true
+        default: return false
+        }
+    }
+
+    private func considerExplicitOutputBreak(penalty: Int64, current: PackedVerticalNode,
+                                            at source: SourcePoint) throws -> [PackedVerticalNode]? {
+        guard penalty < PageBreakCost.forbidden else { return nil }
+        let cost = PageBreakCost.score(total: explicitOutput.total, goal: explicitOutput.goal,
+                                       flex: explicitOutput.flex, penalty: penalty)
+        if cost <= (explicitOutput.bestBreak?.cost ?? PageBreakCost.awful) {
+            explicitOutput.bestBreak = (explicitOutput.page.count, cost)
+        }
+        guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,
+              let chosen = explicitOutput.bestBreak else { return nil }
+        // The current node has not entered the page yet. A better earlier
+        // candidate returns its own breakpoint and everything after it to
+        // the contribution list, before the still-unexamined input.
+        var remainder = Array(explicitOutput.page.dropFirst(chosen.index)) + [current]
+        let outputPenalty: Int64
+        if case .penalty(let value) = remainder[0] {
+            outputPenalty = value
+            remainder[0] = .penalty(PageBreakCost.forbidden)
+        } else { outputPenalty = PageBreakCost.forbidden }
+        explicitOutput.page.removeSubrange(chosen.index...)
+        let returned = try runExplicitOutput(penalty: outputPenalty, at: source)
+        return returned + remainder
+    }
+
+    private func clampExplicitOutputDepth() {
+        if explicitOutput.depth > explicitOutput.maxDepth {
+            explicitOutput.total += explicitOutput.depth - explicitOutput.maxDepth
+            explicitOutput.depth = explicitOutput.maxDepth
+        }
+    }
+
+    private func runExplicitOutput(penalty: Int64, at source: SourcePoint) throws -> [PackedVerticalNode] {
+        try synchronizeOutputParameters()
+        guard explicitOutput.deadCycles < state.maxDeadCycles else {
+            throw EngineDiagnostic(point: source, reason: "Output loop: " + String(explicitOutput.deadCycles) + " consecutive dead cycles")
+        }
+        guard state.boxes[255] == nil else { throw fail("Output box 255 is not void before page output") }
+        guard let program = state.tokenLists[Self.outputRegister], program.first?.symbol.category == 1 else {
+            throw fail("A custom output routine must contain a balanced group")
+        }
+        let list = explicitOutput.page
+        let box = try packVerticalNodes(list, to: .to(explicitOutput.goal), maxDepth: explicitOutput.maxDepth, at: source)
+        storeBox(box, in: 255, global: true)
+        explicitOutput.marks.advance(list.compactMap { if case .mark(let mark, _) = $0 { return mark }; return nil })
+        explicitOutput.activeDimensions = (explicitOutput.goal, explicitOutput.total)
+        let previousMarks = activeOutputMarks
+        activeOutputMarks = explicitOutput.marks
+        explicitOutput.page.removeAll(keepingCapacity: true)
+        explicitOutput.hasBox = false
+        explicitOutput.total = 0
+        explicitOutput.depth = 0
+        explicitOutput.flex = PageFlex()
+        explicitOutput.bestBreak = nil
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+        explicitOutput.deadCycles += 1
+        // fire_up uses geq_word_define, including across a caller's group.
+        try writeIntegerParameter("outputpenalty", penalty, global: true)
+        defer {
+            activeOutputMarks = previousMarks
+            explicitOutput.activeDimensions = nil
+            // e-TeX frees unused page discards when the output group ends.
+            pageDiscardList.removeAll(keepingCapacity: true)
+        }
+        try push(program)
+        let material = try packVerticalBox(.output)
+        guard state.boxes[255] == nil else {
+            throw EngineDiagnostic(point: source, reason: "Output routine did not use all of box 255")
+        }
+        emit(.outputParameter(.marks(explicitOutput.marks), global: true))
+        return material.verticalList ?? []
+    }
+
+    func prepareExplicitOutputText(at source: SourcePoint) throws {
+        guard explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
+              !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return }
+        _ = try buildExplicitOutput(at: source)
+        guard !explicitOutput.hasBox && explicitOutput.contributions.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "Paragraphs on a pending custom output page are unsupported")
+        }
+        // A mark preceding the next box belongs to that next page, even if
+        // the forced-output sequence has otherwise emptied its contribution list.
+        for node in explicitOutput.page {
+            guard case let .mark(mark, point) = node else { throw fail("Unprocessed custom output material") }
+            emit(.primitiveMark(mark, point))
+        }
+        explicitOutput.page.removeAll(keepingCapacity: true)
+        explicitOutput.tracksListTail = false
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+    }
+}

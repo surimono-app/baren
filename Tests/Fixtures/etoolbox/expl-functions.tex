@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\ExplSyntaxOn
+\cs_new:Nn \sample_pair:nn {#1/#2}
+\cs_new_protected:Nn \sample_set:Nn {\tl_set:Nn #1 {#2}}
+\tl_new:N \l_sample_tl
+\int_new:N \l_sample_int
+\dim_new:N \l_sample_dim
+\skip_new:N \l_sample_skip
+\box_new:N \l_sample_box
+\bool_new:N \l_sample_bool
+\seq_new:N \l_sample_seq
+\prop_new:N \l_sample_prop
+\str_new:N \l_sample_str \clist_new:N \l_sample_clist
+\sample_set:Nn \l_sample_tl {Word}
+\int_set:Nn \l_sample_int { 3*4+1 }
+\l_sample_dim=2pt \l_sample_skip=1pt~plus~2pt
+\bool_gset_true:N \l_sample_bool
+\edef\proofA{\sample_pair:nn{A}{B}/\tl_use:N\l_sample_tl/\int_use:N\l_sample_int}
+\edef\proofB{\bool_if:NTF\l_sample_bool{T}{F}/\seq_if_empty:NTF\l_sample_seq{E}{N}/\prop_if_empty:NTF\l_sample_prop{E}{N}}
+\seq_gput_right:Nn \l_sample_seq {\l_sample_tl}
+\edef\proofC{\seq_if_empty:NTF\l_sample_seq{E}{N}/\the\l_sample_dim/\the\l_sample_skip}
+\ExplSyntaxOff
+\begin{document}
+\proofA. \proofB. \proofC.
+\end{document}

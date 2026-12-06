@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}\makeatletter
+\setbox0=\copy\strutbox\wd0=3pt\ht0=1pt\dp0=2pt
+\setbox1=\hbox{\copy0{\Large\copy\strutbox}\setbox2=\lastbox\setbox4=\lastbox
+\typeout{BAREN-EDITED-BOX|\number\wd4|\number\ht4|\number\dp4}
+\ht4=4pt\dp4=5pt\setbox6=\hbox{\unhcopy4}
+\typeout{BAREN-INTERNAL-RULE|\number\wd6|\number\ht6|\number\dp6}}
+X\end{document}

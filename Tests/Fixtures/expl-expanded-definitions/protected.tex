@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\captured{saved}
+\cs_new_protected:Npe\protectedFn#1{\typeout{BAREN-EXPDEF:protected=\captured/#1}}
+\def\captured{later}
+\edef\savedCall{\protectedFn{A}}
+\typeout{BAREN-EXPDEF:before}
+\savedCall
+{\cs_set_protected:Npx\protectedFn#1{\typeout{BAREN-EXPDEF:local=\captured/#1}}\protectedFn{B}}
+\protectedFn{C}
+{\cs_gset_protected:Npe\protectedFn#1{\typeout{BAREN-EXPDEF:global=\captured/#1}}}
+\protectedFn{D}
+\cs_new_protected:Npx\protectedX#1{\typeout{BAREN-EXPDEF:new-x=#1}}
+\protectedX{E}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\swapnumbers
+\newtheorem{result}{Result}[section]
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\begin{document}
+\section{First section}
+\begin{result}[Initial case]\label{r1} A numbered statement.\end{result}
+\begin{proof}[Verification] Direct calculation proves the claim.\end{proof}
+\begin{remark} The next section contains Result~\ref{r2} on page~\pageref{r2}.\end{remark}
+\newpage
+\section{Second section}
+\begin{result}\label{r2} Apply Result~\ref{r1}.\end{result}
+The previous statement is on page~\pageref{r1}.
+\end{document}

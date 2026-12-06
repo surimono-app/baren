@@ -1,0 +1,10 @@
+\documentclass{article}\makeatletter
+\def\afterhook{\typeout{BAREN-ENTRY=\thepage/\the\deadcycles/\the\outputpenalty}
+\typeout{BAREN-DIMS=\the\maxdepth/\the\pagetotal/\the\pagegoal}}
+\begin{document}
+\typeout{BAREN-BEGIN=\the\deadcycles/\the\outputpenalty}
+\clearpage\typeout{BAREN-CLEAR=\the\deadcycles/\the\outputpenalty}
+\newpage\typeout{BAREN-NEW=\the\deadcycles/\the\outputpenalty}
+\maxdepth=0pt\relax\afterassignment\afterhook\clearpage
+\typeout{BAREN-AFTER=\the\deadcycles/\the\maxdepth}
+Alpha\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\def\later{\outside}
+\outer\def\outside{A}
+\edef\blocked{\later}
+\begin{document}Unreachable.\end{document}

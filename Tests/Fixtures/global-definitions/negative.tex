@@ -1,0 +1,8 @@
+\count240=1 \dimen240=1pt \skip240=1pt \muskip240=1mu \toks240={old}
+\def\probe{old}\def\expandedprobe{old}\let\copyprobe\probe
+{\globaldefs=-1
+ \global\count240=2 \global\dimen240=2pt \global\skip240=2pt plus 1fil
+ \global\muskip240=2mu \global\toks240={new}
+ \gdef\probe{new}\xdef\expandedprobe{\probe}\global\let\copyprobe\probe\global\catcode33=13
+ \typeout{BAREN:NEG-IN=\the\globaldefs/\the\count240/\the\dimen240/\the\skip240/\the\muskip240/\the\toks240/\probe/\expandedprobe/\copyprobe/\the\catcode33}}
+\typeout{BAREN:NEG-OUT=\the\globaldefs/\the\count240/\the\dimen240/\the\skip240/\the\muskip240/\the\toks240/\probe/\expandedprobe/\copyprobe/\the\catcode33}

@@ -1,0 +1,22 @@
+{
+  "initial-state": {
+    "sourceSHA256": "f7423bda146b76e85c10b3c481cc10963adfa334336e32e6b8dfabcad067438b",
+    "trace": [
+      "BAREN-ALIAS=yes",
+      "BAREN-SNAPSHOT=off",
+      "BAREN-LOCAL=on",
+      "BAREN-RESTORED=off",
+      "BAREN-BEFORE=off/off"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "package-load": {
+    "sourceSHA256": "a16d0dd05a194437e8519dc45a1758e16004e30248d16eb3ebca6aed9cc22263",
+    "trace": [
+      "BAREN-METADATA=inactive",
+      "BAREN-LEGACY=loaded",
+      "BAREN-LSCAPE=loaded"
+    ],
+    "baselineStatus": "baren_failed"
+  }
+}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{headings}\newcount\headhits
+\NewHook{emptyhead}\NewHook{deadhead}\AddToHook{deadhead}{BAD}
+\protected\def\bounded{%
+  {\globaldefs=-1\global\advance\headhits1 \ifnum\headhits=1 H\else BAD\fi}%
+  \iffalse\global\advance\headhits9 \UseHook{deadhead}\fi
+  \UseHook{emptyhead}\UseHook{missinghead}\kern2pt K}
+\begin{document}\markright{\bounded}\noindent A.\newpage
+\typeout{BAREN-HITS=\the\headhits}
+B.\end{document}

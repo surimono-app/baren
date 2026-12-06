@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\global\deadcycles=5\relax\typeout{BAREN-IN=\the\deadcycles}}
+\begin{document}
+Alpha\newpage
+\typeout{BAREN-AFTER=\the\deadcycles}
+Bravo\end{document}

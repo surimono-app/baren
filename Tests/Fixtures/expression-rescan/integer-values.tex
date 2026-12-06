@@ -1,0 +1,11 @@
+\documentclass{article}
+\def\value{2}\def\minus{-}\count20=4
+\edef\result{\the\numexpr\noexpand\value+1\relax}\typeout{BAREN-FIRST|\meaning\result}
+\edef\result{\the\numexpr3*\noexpand\value\relax}\typeout{BAREN-FACTOR|\meaning\result}
+\edef\result{\the\numexpr3+\noexpand\value\relax}\typeout{BAREN-TERM|\meaning\result}
+\edef\result{\the\numexpr\noexpand\minus2\relax}\typeout{BAREN-SIGN|\meaning\result}
+\edef\result{\the\numexpr\noexpand\the\count20+1\relax}\typeout{BAREN-THE|\meaning\result}
+\edef\result{\the\numexpr(1+\noexpand\value)*3\relax}\typeout{BAREN-NESTED|\meaning\result}
+\makeatletter\def\sectiontocdepth{1}
+\edef\result{\the\numexpr\noexpand\@nameuse{sectiontocdepth}+\@ne\relax}\typeout{BAREN-NAMEUSE|\meaning\result}
+\begin{document}X\end{document}

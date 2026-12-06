@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\addition{+}\def\multiplication{*}\dimen20=2pt\skip20=2pt plus1pt
+\edef\result{\the\dimexpr1pt\noexpand\addition2pt\relax}\typeout{BAREN-DIM-PLUS|\meaning\result}
+\edef\result{\the\dimexpr2pt\noexpand\multiplication3\relax}\typeout{BAREN-DIM-TIMES|\meaning\result}
+\edef\result{\the\glueexpr1pt plus1pt\noexpand\addition2pt\relax}\typeout{BAREN-GLUE-PLUS|\meaning\result}
+\edef\result{\the\dimexpr\dimen20\noexpand\addition3pt\relax}\typeout{BAREN-DIM-REGISTER|\meaning\result}
+\edef\result{\the\glueexpr\skip20\noexpand\addition3pt\relax}\typeout{BAREN-GLUE-REGISTER|\meaning\result}
+\begin{document}X\end{document}

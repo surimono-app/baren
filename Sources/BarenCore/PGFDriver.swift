@@ -1,0 +1,253 @@
+/// An already painted driver path in page coordinates. SVG receives only
+/// typed path commands and numeric attributes, never a PostScript program.
+public struct PagePath: Codable, Sendable, Equatable {
+    public enum Style: String, Codable, Sendable { case stroke, fill, evenOdd }
+    public struct Segment: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable { case move, line, curve, close }
+        public let kind: Kind
+        public var pointsSP: [Int64]
+        func mapDimensions(_ f: (Int64) -> Int64) -> Self { Self(kind: kind, pointsSP: pointsSP.map(f)) }
+    }
+    public struct Clip: Codable, Sendable, Equatable {
+        public let evenOdd: Bool
+        public var segments: [Segment]
+    }
+    public let style: Style
+    public var segments: [Segment]
+    public let rgb: Int?
+    public var widthSP: Int64
+    public let lineCap, lineJoin: Int
+    public let miterLimit: Double
+    public var dashSP: [Int64]
+    public var dashPhaseSP: Int64
+    public var clips: [Clip]
+
+    func mapDimensions(_ f: (Int64) -> Int64) -> Self {
+        var result = self
+        result.segments = segments.map { $0.mapDimensions(f) }
+        result.widthSP = f(widthSP)
+        result.dashSP = dashSP.map(f)
+        result.dashPhaseSP = f(dashPhaseSP)
+        result.clips = clips.map { Clip(evenOdd: $0.evenOdd, segments: $0.segments.map { $0.mapDimensions(f) }) }
+        return result
+    }
+}
+
+struct PGFDriver {
+    private struct Transform {
+        var a = 1.0, b = 0.0, c = 0.0, d = 1.0, x = 0.0, y = 0.0
+        func concat(_ m: [Double]) -> Self {
+            Self(a: a*m[0]+c*m[1], b: b*m[0]+d*m[1],
+                 c: a*m[2]+c*m[3], d: b*m[2]+d*m[3],
+                 x: a*m[4]+c*m[5]+x, y: b*m[4]+d*m[5]+y)
+        }
+    }
+
+    private struct Graphics {
+        var transform = Transform()
+        var path: [PagePath.Segment] = []
+        var clips: [PagePath.Clip] = []
+        var rgb: Int?, strokeColor: Int?, fillColor: Int?
+        var width = 1.0, miterLimit = 10.0, dashPhase = 0.0
+        var dash: [Double] = []
+        var cap = 0, join = 0
+    }
+    private var objects: [Int: [PGFCommand]] = [:]
+    private var state = Graphics()
+    private var saved: [(isGSave: Bool, state: Graphics)] = []
+    private var origin: (x: Int64, y: Int64)?
+    private var section = false, picture = false
+    private var pendingCallback: [PGFCommand]?
+    private var entryInk: Int?
+    private var source = SourcePoint(file: "", line: 0, column: 0)
+    private var work = 0
+
+    // dvips scans all shipped prologs before rendering the first page. In
+    // particular a definition in a discarded TeX box never enters the table.
+    static func resolve(_ pages: inout [BarenPage]) throws {
+        var driver = PGFDriver()
+        guard pages.contains(where: { $0.rules.contains { $0.pgf != nil } }) else { return }
+        for page in pages {
+            for item in page.paintOrder ?? [] where item.kind == "rule" {
+                if let special = page.rules[item.index].pgf, case let .object(id, commands) = special.body {
+                    driver.source = special.source
+                    try driver.charge(commands.count + 1)
+                    guard driver.objects.count < 4096 || driver.objects[id] != nil else { throw driver.error("PGF object limit exceeded") }
+                    driver.objects[id] = commands
+                }
+            }
+        }
+        for index in pages.indices { try driver.paint(&pages[index]) }
+    }
+
+    private func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
+    private mutating func charge(_ amount: Int) throws {
+        work += amount
+        guard work <= 500_000 else { throw error("PGF drawing work limit exceeded") }
+        try JobDeadline.check()
+    }
+    private mutating func paint(_ page: inout BarenPage) throws {
+        guard page.rules.contains(where: { $0.pgf != nil }), let order = page.paintOrder else { return }
+        var rules: [PageRule] = [], paths: [PagePath] = [], painted: [PaintStep] = []
+        // Ordinary rules retain their array order even if the paint sequence
+        // differs (for example a radical or a running head).
+        var ruleIndices: [Int] = []
+        for rule in page.rules {
+            ruleIndices.append(rules.count)
+            if rule.pgf == nil { rules.append(rule) }
+        }
+        for step in order {
+            if step.kind == "pgfInk" {
+                let color: Int? = step.index >= 0 ? step.index : nil
+                if picture { state.rgb = color }
+                else { entryInk = color }
+                continue
+            }
+            guard step.kind == "rule" else { painted.append(step); continue }
+            let marker = page.rules[step.index]
+            guard let special = marker.pgf else {
+                painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
+                continue
+            }
+            source = special.source
+            try charge(1)
+            switch special.body {
+            case .object: break
+            case .origin:
+                guard !section && !picture else { throw error("Unexpected PGF origin in picture") }
+                origin = (marker.xSP, marker.ySP)
+                entryInk = marker.fillRGB
+            case .begin:
+                guard origin != nil, !section, !picture else { throw error("PGF section without origin or already open") }
+                section = true
+            case .end:
+                guard section, !picture else { throw error("Unbalanced PGF section") }
+                section = false
+                origin = nil
+            case .draw(let commands):
+                guard section else { throw error("PGF drawing outside a picture section") }
+                let count = paths.count
+                try execute(commands, paths: &paths)
+                for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
+            }
+        }
+        guard !picture, !section, saved.isEmpty, pendingCallback == nil else { throw error("Unclosed PGF picture or graphics state") }
+        origin = nil
+        page.rules = rules
+        page.paths = paths.isEmpty ? nil : paths
+        page.paintOrder = painted
+    }
+
+    private mutating func execute(_ commands: [PGFCommand], paths: inout [PagePath]) throws {
+        try charge(commands.count)
+        for op in commands {
+            if op == .open {
+                guard !picture else { throw error("Nested PGF picture") }
+                picture = true
+                state = Graphics()
+                state.rgb = entryInk
+                continue
+            }
+            guard picture else { throw error("PGF command outside active picture") }
+            switch op {
+            case .open: break
+            case .close:
+                guard saved.isEmpty, pendingCallback == nil else { throw error("Unbalanced PGF graphics state at end of picture") }
+                picture = false
+            case .save(let gsave):
+                guard saved.count < 64 else { throw error("PGF graphics state stack limit exceeded") }
+                // A later path mutation copies the saved graphics state.
+                try charge(state.path.count)
+                saved.append((gsave, state))
+            case .restore(let gsave):
+                guard let prior = saved.last, prior.isGSave == gsave else { throw error("Mismatched PGF graphics state restore") }
+                saved.removeLast()
+                // grestore restores only graphics parameters. A definition
+                // in the PostScript dictionary survives until a VM restore.
+                let stroke = state.strokeColor, fill = state.fillColor
+                state = prior.state
+                if gsave { state.strokeColor = stroke; state.fillColor = fill }
+            case .move(let v): try add(.move, v)
+            case .line(let v): try add(.line, v)
+            case .curve(let v): try add(.curve, v)
+            case .closePath: try add(.close, [])
+            case .rectangle(let v):
+                let h=v[0], w=v[1], x=v[2], y=v[3]
+                try add(.move, [x,y]); try add(.line, [x+w,y]); try add(.line, [x+w,y+h])
+                try add(.line, [x,y+h]); try add(.close, [])
+            case .newPath: state.path.removeAll(keepingCapacity: false)
+            case .paint(let style):
+                if !state.path.isEmpty { paths.append(try paintedPath(style)) }
+                state.path.removeAll(keepingCapacity: false)
+            case .clip(let evenOdd):
+                guard state.clips.count < 32 else { throw error("PGF clipping depth limit exceeded") }
+                try charge(state.path.count)
+                state.clips.append(PagePath.Clip(evenOdd: evenOdd, segments: state.path))
+            case .color(let rgb): state.rgb = rgb
+            case let .defineColor(stroke, rgb):
+                if stroke { state.strokeColor = rgb } else { state.fillColor = rgb }
+            case .useColor(let stroke):
+                if let rgb = stroke ? state.strokeColor : state.fillColor { state.rgb = rgb }
+            case .width(let width): state.width = width
+            case .cap(let cap): state.cap = cap
+            case .join(let join): state.join = join
+            case .miter(let limit): state.miterLimit = limit
+            case .dash(let pattern, let phase): state.dash = pattern; state.dashPhase = phase
+            case .transform(let m):
+                let next = state.transform.concat(m)
+                guard [next.a,next.b,next.c,next.d,next.x,next.y].allSatisfy({ $0.isFinite && abs($0) <= 1_000_000 }) else {
+                    throw error("PGF transformation outside supported range")
+                }
+                state.transform = next
+            case .callback(let body):
+                guard pendingCallback == nil else { throw error("Unconsumed PGF object argument") }
+                pendingCallback = body
+            case .call(let id):
+                guard let body = objects[id] else { throw error("Undefined PGF object pgf" + String(id)) }
+                guard let callback = pendingCallback else { throw error("Missing PGF object procedure argument") }
+                pendingCallback = nil
+                let depth = saved.count
+                try execute([.save(true)], paths: &paths)
+                try execute(callback, paths: &paths)
+                try execute(body, paths: &paths)
+                guard saved.count == depth + 1 else { throw error("Unbalanced PGF object graphics state") }
+                try execute([.restore(true)], paths: &paths)
+            }
+        }
+    }
+
+    private func scaled(_ bp: Double) throws -> Int64 {
+        let sp = (bp * (72.27 / 72 * 65536)).rounded()
+        guard sp.isFinite, abs(sp) <= 1_073_741_823 else { throw error("PGF dimension outside TeX range") }
+        return Int64(sp)
+    }
+    private mutating func add(_ kind: PagePath.Segment.Kind, _ v: [Double]) throws {
+        guard let origin, state.path.count < 8192 else { throw error("Missing PGF origin or path limit exceeded") }
+        guard kind == .move || !state.path.isEmpty else { throw error("PGF path has no current point") }
+        var points: [Int64] = []
+        let t = state.transform
+        for i in stride(from: 0, to: v.count, by: 2) {
+            let x = v[i], y = v[i+1]
+            points.append(origin.x + (try scaled(t.a*x + t.c*y + t.x)))
+            points.append(origin.y - (try scaled(t.b*x + t.d*y + t.y)))
+        }
+        state.path.append(PagePath.Segment(kind: kind, pointsSP: points))
+    }
+    private mutating func paintedPath(_ style: PagePath.Style) throws -> PagePath {
+        try charge(state.path.count + state.clips.reduce(0) { $0 + $1.segments.count })
+        let t = state.transform
+        let scale = (t.a*t.a + t.b*t.b).squareRoot()
+        if style == .stroke {
+            let other = (t.c*t.c + t.d*t.d).squareRoot()
+            guard scale > 0, abs(scale - other) <= 1e-9 * scale,
+                  abs(t.a*t.c + t.b*t.d) <= 1e-9 * scale * other else {
+                throw error("Nonuniform PGF stroke transformation is unsupported")
+            }
+        }
+        return try PagePath(style: style, segments: state.path, rgb: state.rgb,
+                            widthSP: style == .stroke ? scaled(state.width * scale) : 0,
+                            lineCap: state.cap, lineJoin: state.join, miterLimit: state.miterLimit,
+                            dashSP: style == .stroke ? state.dash.map { try scaled($0 * scale) } : [],
+                            dashPhaseSP: style == .stroke ? scaled(state.dashPhase * scale) : 0, clips: state.clips)
+    }
+}

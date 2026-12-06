@@ -1,0 +1,10 @@
+\documentclass{article}
+\def\entries{}
+\def\register#1{\edef\entries{\unexpanded\expandafter{\entries}\noexpand\do{#1}}}
+\newcount\iterations\newcount\registered
+\loop\ifnum\iterations<400
+  \register{A}\advance\iterations1
+\repeat
+\def\do#1{\advance\registered1\relax}\entries
+\typeout{BAREN-REGISTER|400|\the\registered}
+\begin{document}X\end{document}

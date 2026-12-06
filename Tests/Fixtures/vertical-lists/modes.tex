@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}
+\newbox\testbox
+\def\observe#1{\ifvmode\edef\obs{V/\number\prevdepth}\typeout{BAREN-M#1=\obs}\else\ifhmode\typeout{BAREN-M#1=H}\fi\fi}
+\noindent A\setbox\testbox=\vbox{\observe{1}\hbox{g}\observe{2}\noindent B\observe{3}\par\observe{4}}C\par
+\setbox\testbox=\vbox{\noindent D\setbox0=\vbox{\observe{5}\prevdepth=3pt\observe{6}}E\par}\copy\testbox
+\def\grouptrace#1{\edef\observed{\number\currentgrouptype}\typeout{BAREN-HBOX-#1=\observed}X}
+\setbox0=\hbox{\raise1pt\hbox{\grouptrace{RAISED}}\lower1pt\hbox{\grouptrace{LOWERED}}}
+\setbox0=\hbox{$\hbox{\grouptrace{MATH}}$}
+\setbox0=\vbox{\hbox{\grouptrace{VERTICAL}}}
+\end{document}

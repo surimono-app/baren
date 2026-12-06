@@ -1,0 +1,18 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\saveout\saveout=\output
+\newcount\outputs
+\def\Row#1{\hbox{\vrule width0pt height8pt depth0pt #1}\mark{#1}}
+\output{\global\advance\outputs1
+  \typeout{NATURAL:\the\outputs=\the\outputpenalty/\number\ht255/\number\dp255/\number\pagetotal/\firstmark/\botmark}
+  \ifnum\outputs=1\global\setbox7=\box255
+  \else\global\setbox8=\box255\fi}
+\begin{document}\vsize=29pt\topskip=10pt\maxdepth=2pt
+\setbox0=\vbox{\offinterlineskip
+  \Row{A}\vskip2pt plus2pt minus1pt
+  \Row{B}\vskip2pt plus2pt minus1pt
+  \Row{C}\vskip2pt plus2pt minus1pt
+  \Row{D}\vskip2pt plus2pt minus1pt\penalty-12000}
+\unvbox0\penalty0
+\typeout{NATURAL:COUNT=\the\outputs}
+\output=\saveout\vsize=\textheight
+\noindent\box7\par\newpage\noindent\box8\end{document}

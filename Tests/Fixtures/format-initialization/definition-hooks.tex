@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\def\firstAssignment{\immediate\write16{BAREN-ASSIGNED=\reserved@a}}
+\afterassignment\firstAssignment
+\@ifdefinable\assignedName{\def\assignedName{assigned}}
+\typeout{BAREN-NAME=\reserved@a/\reserved@b}
+{\escapechar=63
+ \def\@notdefinable{\typeout{BAREN-ESCAPED-REJECT=\reserved@a}}
+ \@ifdefinable\endEscape{\typeout{BAREN-WRONG=escape-prefix}}
+ \@ifdefinable\escapeName{\gdef\escapeName{escape}}}
+\@ifdefinable\paragraphName{\long\def\paragraphName{A\par B}}
+\begin{document}\noindent \assignedName, \escapeName.\paragraphName\end{document}

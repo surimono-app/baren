@@ -1,0 +1,5 @@
+\ProvidesPackage{sub/probe}[2024/01/02 Subdirectory probe]
+\DeclareOption*{\typeout{MARK:OPTION:\CurrentOption}}
+\ProcessOptions*
+\AtEndOfPackage{\typeout{MARK:END:\@currpath|\@currname.\@currext|\@ptionlist{\@currname.\@currext}|\@ptionlist{sub/probe.sty}}}
+\AtEndOfPackage{\RequirePackage[inner]{nested/child}}

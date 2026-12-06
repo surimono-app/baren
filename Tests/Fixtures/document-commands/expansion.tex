@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter
+\newdimen\sampledim\setlength\sampledim{-2.5pt}
+\edef\samplepoint{\strip@pt\sampledim}
+\makeatother
+\ExplSyntaxOn
+\tl_set:Nn\sampleword{Old}
+\protected\def\samplecommand#1{[#1]}
+\edef\sampledeferred{\exp_args:Nx\samplecommand{\sampleword}}
+\edef\sampleimmediate{\exp_args:Ne\samplecommand{\sampleword}}
+\tl_set:Nn\sampleword{New}
+\def\sampleconditions{
+  \bool_if:nT {\c_true_bool||\c_false_bool&&\c_false_bool}{A}
+  \bool_if:nF {!(\c_false_bool||\c_true_bool)}{B}
+  \bool_if:nTF {\str_if_eq_p:nn{Alpha}{Alpha}&&!(\str_if_eq_p:nn{X}{X})}{N}{C}
+}
+\ExplSyntaxOff
+\begin{document}
+\sampledeferred\sampleimmediate.\sampleconditions.\samplepoint.
+\end{document}

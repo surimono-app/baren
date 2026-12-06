@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Nnn\probe_match:nn{p,T,F,TF}{\ifnum#1=#2~\prg_return_true:\else\prg_return_false:\fi}
+\prg_generate_conditional_variant:Nnn\probe_match:nn{ee,Vn}{p,T,F,TF}
+\def\leftValue{4}\def\rightValue{4}
+\typeout{BAREN-HELPER:variants=[\probe_match:eeTF{\leftValue}{\rightValue}{T}{F}][\probe_match:VnT\leftValue{4}{yes}][\probe_match:VnF\leftValue{3}{right}][\number\probe_match_p:ee{\leftValue}{\rightValue}]}
+\prg_set_conditional:Nnn\probe_match:nn{TF}{\prg_return_false:}
+\typeout{BAREN-HELPER:late=\probe_match:eeTF{4}{4}{T}{F}}
+\ExplSyntaxOff
+\begin{document}Y\end{document}

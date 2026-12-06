@@ -1,0 +1,8 @@
+\documentclass{minimal}
+\makeatletter
+\protected\def\protected@file@percent{}
+\def\consume#1{}
+\begin{document}
+\@starttoc{lol}
+\addtocontents{lol}{\protect\consume{\protected@file@percent}After}
+X\end{document}

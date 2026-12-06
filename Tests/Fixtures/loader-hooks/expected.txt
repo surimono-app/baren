@@ -1,0 +1,16 @@
+BAREN:class-has-both
+BAREN:class-missing
+BAREN:pkg-local
+BAREN:pkg-global-not-explicit
+BAREN:empty-true
+BAREN:begin-class-first
+BAREN:begin-class-last
+BAREN:begin-package
+BAREN:begin-document-first
+BAREN:begin-document-last
+BAREN:body
+BAREN:end-class-first
+BAREN:end-class-last
+BAREN:end-package
+BAREN:end-document-first
+BAREN:end-document-last

@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\let\savedEnd\enddocument
+\AddToHook{env/document/end}{\typeout{BAREN-WRONG=env-end}}
+\AtEndDocument{\typeout{BAREN-DIRECT-END=main}}
+\g@addto@macro\enddocument{\typeout{BAREN-WRONG=appended-end}}
+\begin{document}\noindent Direct saved end.\savedEnd
+\typeout{BAREN-WRONG=after-termination}

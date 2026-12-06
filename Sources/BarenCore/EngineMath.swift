@@ -1,0 +1,488 @@
+extension EngineJob {
+    /// Convert dimension operands while the caller's TeX registers and the
+    /// input token stream are still available. `primitiveName` preserves the
+    /// meaning of a command saved with \let even after the name is redefined.
+    func mathCommandFragment(_ command: String, scannedGlues: inout [ScannedMathGlue]) throws -> String? {
+        func capture(_ value: TeXGlue, mu: Bool) -> String {
+            let captured = ScannedMathGlue(value: value, mu: mu)
+            scannedGlues.append(captured)
+            mathLastSkip = captured
+            return ScannedMathGlue.marker
+        }
+        if MathSymbol.named[command] != nil || MathAccent.named[command] != nil || LargeMathOperator.named[command] != nil || LimitPlacement(rawValue: command) != nil { return "\\" + command + " " }
+        if let space = NamedMathSpace(command) {
+            return capture(space.read(glue(.muParameter(space.register))), mu: true)
+        }
+        switch command {
+        case "char": return try mathCharacterFragment(eightBitCharacterCode())
+        case "$": return "\\mathchar 36 " // LaTeX's mathdollar is fixed to the operators family.
+        case "leavevmode": return ""  // Already in horizontal math mode.
+        case "baren@mathalphabet":
+            try selectMathAlphabet()
+            return ""
+        case "left", "right":
+            return "\\" + command + " " + (try scanDelimiterFragment())
+        case "mathord", "mathop", "mathbin", "mathrel", "mathopen", "mathclose", "mathpunct", "mathinner", "smash",
+             "sqrt", "root", "of", "sqrtsign", "lbrace", "rbrace", "lfloor", "rfloor", "lceil", "rceil",
+             "langle", "rangle", "vert", "Vert", "|", "backslash", "{", "}", "mathchoice", "over", "atop", "overline", "underline",
+             "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle":
+            return "\\" + command + " "
+        case "tmspace":
+            let sign = try argument()
+            let amount = try argument()
+            _ = try argument() // Text-mode dimension in LaTeX's three-argument helper.
+            guard sign.count == 1, let symbol = sign[0].symbol.literal, symbol == "+" || symbol == "-" else {
+                throw fail("Expected a sign in tmspace")
+            }
+            let value = try scanArgument(sign + amount) { try readGlue(mu: true) }
+            return capture(value, mu: true)
+        case " ":
+            let specified = glue(.parameter("spaceskip"))
+            if specified != TeXGlue() { return capture(specified, mu: false) }
+            let font = try selectedTextFont()
+            let changes = fontParameters[FontInstance(name: font.name, size: font.size)]
+            return capture(font.metrics.controlSpace(at: font.size, overrides: changes), mu: false)
+        case "quad", "qquad":
+            let font = try selectedTextFont()
+            guard let quad = font.metrics.quad(at: font.size) else { throw fail("Cannot measure the current math quad") }
+            return "\\kern " + String(quad * (command == "quad" ? 1 : 2)) + "sp "
+        case "penalty": return "\\penalty " + String(try integer()) + " "
+        case "kern":
+            mathLastKernSP = try readDimension()
+            return "\\kern " + String(mathLastKernSP) + "sp "
+        case "mkern":
+            mathLastKernSP = try readDimension(mu: true)
+            return muKern(mathLastKernSP)
+        case "hfil", "hfill", "hfilneg", "hss":
+            let fil = TeXGluePart(amountSP: command == "hfilneg" ? -65_536 : 65_536,
+                                  order: command == "hfill" ? 2 : 1)
+            return capture(TeXGlue(stretch: fil, shrink: command == "hss" ? fil : .init()), mu: false)
+        case "hskip", "mskip":
+            let mu = command == "mskip"
+            return try capture(readGlue(mu: mu), mu: mu)
+        case "radical", "delimiter", "mathaccent", "mathchar":
+            let code = try integer()
+            return "\\" + command + " " + String(command == "mathchar" ? effectiveMathCode(code) : code) + " "
+        case "vrule":
+            var result = "\\vrule "
+            while true {
+                var matched = false
+                for key in ["width", "height", "depth"] where try glueKeyword(key) {
+                    result += key + String(try readDimension()) + "sp "
+                    matched = true
+                    break
+                }
+                if !matched { return result }
+            }
+        case "above":
+            return "\\above " + String(try readDimension()) + "sp "
+        case "overwithdelims", "atopwithdelims", "abovewithdelims":
+            let delimiters = try scanDelimiterFragment() + scanDelimiterFragment()
+            let thickness = command == "abovewithdelims" ? String(try readDimension()) + "sp " : ""
+            return "\\" + command + " " + delimiters + thickness
+        default:
+            return nil
+        }
+    }
+    private func effectiveMathCode(_ code: Int) -> Int {
+        if code >> 12 == 7, (0...15).contains(state.mathFamily) { return state.mathFamily * 256 + (code & 255) }
+        return code
+    }
+
+    // Both a chardef and \char consult the current mathcode. A mathchardef
+    // instead stores the class/family/slot directly and bypasses this lookup.
+    private func mathCharacterFragment(_ character: Int) throws -> String {
+        let code = state.mathCodes[character] ?? Self.formatMathCode(character)
+        if code == 0x8000 {
+            guard let scalar = Unicode.Scalar(character) else { throw fail("Invalid math character code") }
+            let active = TeXToken(symbol: .active(scalar), point: point)
+            guard isDefined(active.symbol) else { throw fail("Undefined active math character: " + String(scalar)) }
+            try push([active])
+            return ""
+        }
+        return "\\mathchar " + String(effectiveMathCode(code)) + " "
+    }
+
+    private func muKern(_ scaled: Int64) -> String {
+        "\\mkern " + printScaled(scaled).dropLast(2) + "mu "
+    }
+
+    // TeX consults delcode only when a delimiter is being scanned. Its
+    // ordinary mathcode still applies to the same character elsewhere.
+    private func scanDelimiterFragment() throws -> String {
+        let token = try expandedOperand("delimiter")
+        if let name = primitiveName(token) {
+            if name == "delimiter" { return "\\delimiter " + String(try integer()) + " " }
+            if MathDelimiterCode.named[name] != nil || name == "|" { return "\\" + name + " " }
+        }
+        if let character = mathSymbol(token).literal?.unicodeScalars.first {
+            let index = Int(character.value)
+            let value = state.delCodes[index] ?? Self.formatDelCodes[index] ?? -1
+            if value >= 0 { return "\\delimiter " + String(value) + " " }
+        }
+        throw fail("Missing delimiter: " + token.symbol.notation)
+    }
+
+}
+
+enum MathDelimiter {
+    case dollar, doubleDollar, bracket, latexBracket, parenthesis
+    var inline: Bool { self == .dollar || self == .parenthesis }
+    var doubleShift: Bool { self == .doubleDollar || self == .latexBracket }
+}
+
+extension EngineJob {
+    func mathSymbol(_ token: TeXToken) -> TeXSymbol {
+        if case .alias(let original)? = getMeaning(token) { return original }
+        return token.symbol
+    }
+
+    func currentMathFontParameters() throws -> MathParameters {
+        var geometry = MathParameters(nullDelimiterSpaceSP: state.dimensions["nulldelimiterspace"]!,
+                                      scriptSpaceSP: state.dimensions["scriptspace"]!,
+                                      surroundSP: state.dimensions["mathsurround"]!,
+                                      usesComputerModern: fontProfile == .computerModern,
+                                      delimiterFactor: state.delimiterFactor,
+                                      delimiterShortfallSP: state.dimensions["delimitershortfall"]!,
+                                      familyFaces: state.mathVersion == "normal" ? symbolFaces : boldSymbolFaces)
+        if fontProfile == .computerModern, let request = state.font.selectedRequestSP,
+           let selected = state.dimensions["fontsize"], MathLayout.stockSizes[request] == nil,
+           selected == request || selected == StockTextFace.canonicalSize(request) {
+            geometry.requestedFontSizeSP = request
+        }
+        let requested = state.font.selectedRequestSP ?? state.dimensions["fontsize", default: 655360]
+        geometry.declaredSizes = declaredMathSizes[requested]
+        try addDeclaredMathFonts(to: &geometry)
+        return geometry
+    }
+
+    func scanMath(at start: SourcePoint, delimiter: MathDelimiter) throws {
+        guard !isPackingRunningHead else {
+            throw fail("Math font state inside a running head is unsupported", at: start)
+        }
+        guard !preamble || !measuredGroups.isEmpty else { throw fail("Math before begin of document") }
+        guard !inMathMode, saved.count < 512 else { throw fail("Nested math or group limit exceeded") }
+        let depth = saved.count
+        beginGroup(.mathShift, semi: true)
+        if !delimiter.inline {
+            let skips = displaySkips
+            let hasSkips = skips.above != nil || skips.below != nil || skips.aboveShort != nil || skips.belowShort != nil
+            let bracketWidth: Int64?
+            if (delimiter == .bracket || delimiter == .latexBracket), fontProfile == .computerModern,
+               pageProfileActive, hasSkips, let width = state.dimensions["linewidth"] {
+                bracketWidth = width * 39_322 / 65_536
+            } else { bracketWidth = nil }
+            // TeX ends the preceding paragraph before everydisplay and the
+            // display body run. AMS's openup must only spread the display rows.
+            emit(.beginDisplayMath(implicitParagraph: hasSkips, verticalBracketWidthSP: bracketWidth, start))
+            try advanceLayoutProbe()
+            state.dimensions["displaywidth"] = pageProbe?.currentDisplayMeasure ?? state.dimensions["textwidth", default: 0]
+            state.dimensions["displayindent"] = 0
+        }
+        state.mathFamily = -1
+        inMathMode = true
+        let surroundingLastKern = mathLastKernSP
+        let surroundingLastSkip = mathLastSkip
+        mathLastKernSP = 0
+        mathLastSkip = nil
+        let surroundingMathList = innerMathList
+        innerMathList = delimiter.inline
+        defer { inMathMode = false; innerMathList = surroundingMathList; mathLastKernSP = surroundingLastKern; mathLastSkip = surroundingLastSkip }
+        if let every = state.tokenLists[delimiter.inline ? 13 : 14] { try push(every) }
+        // NFSS surrounds the user hook with its size check. In particular,
+        // nested math in amstext must restore the outer script sizes on exit.
+        try push([controlToken("check@mathfonts")])
+        var arrayFormats: [MathArrayFormat] = []
+        var arrayGroups: [Int] = []
+        var arrayTemplateContexts: [PrimitiveAlignmentEntry?] = []
+        let surroundingAlignment = primitiveAlignmentEntry
+        defer { primitiveAlignmentEntry = surroundingAlignment }
+        var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
+        var scannedGlues: [ScannedMathGlue] = []
+        var capturedBoxes: [MathBox] = []
+        var nestedLists = 0
+        // A mathchoice opens four consecutive subsidiary lists at this depth.
+        var remainingChoices: [Int: Int] = [:]
+        var discretionaries: [DiscretionaryLists] = []
+        var source = ""
+        var alignedDisplay = false
+        var alignedRows: [PackedVerticalNode] = []
+        var alignedIndent: Int64 = 0
+        var length = 0
+
+        while let token = try raw() {
+            if let depth = arrayGroups.last, saved.count == depth,
+               let entry = primitiveAlignmentEntry, entry.replaysTerminator,
+               !entry.active, !entry.arrayMathShiftFinished, mathSymbol(token).category == 3 {
+                entry.arrayMathShiftFinished = true
+                continue
+            }
+            innerMathList = delimiter.inline || nestedLists > 0 || numberedBody != nil || !arrayGroups.isEmpty
+            if try expandOne(token) { continue }
+            let name = primitiveName(token)
+            let symbol = mathSymbol(token)
+            if name == "begin" || name == "end" {
+                let environmentTokens = try argument()
+                let environment = try textValue(environmentTokens)
+                guard environment != "document" else { throw fail("Unclosed math before the end of the document") }
+                if name == "begin" { try beginEnvironment(environment, nameTokens: environmentTokens) } else { try endEnvironment(environment, nameTokens: environmentTokens) }
+                continue
+            }
+            switch getMeaning(token) {
+            case .countRegister?, .dimensionRegister?, .skipRegister?, .tokenRegister?, .muSkipRegister?:
+                try execute(token)
+                continue
+            default: break
+            }
+            if name == "setbox" {
+                inMathMode = false
+                defer { inMathMode = true }
+                try executeNestedBoxAssignment(token)
+                continue
+            }
+            if name == "halign" {
+                guard !delimiter.inline, saved.count == depth + 1, source.isEmpty,
+                      numberedBody == nil, !alignedDisplay else {
+                    throw fail("Display alignment must be the only material in its math list")
+                }
+                guard state.paragraph.lineSettings.shape.isEmpty,
+                      state.paragraph.lineSettings.hangingIndentSP == 0 else {
+                    throw fail("Display alignment after a shaped paragraph is unsupported")
+                }
+                alignedDisplay = true
+                emit(.beginDisplayAlignment(displaySkips, indent: state.dimensions["displayindent", default: 0], start))
+                try advanceLayoutProbe()
+                let displayPreviousDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+                let nodes: [PackedVerticalNode]
+                inMathMode = false
+                innerMathList = nil
+                verticalBoxLevels.append(InternalVerticalMode(group: saved.count, previousDepth: displayPreviousDepth))
+                do {
+                    defer {
+                        verticalBoxLevels.removeLast()
+                        inMathMode = true
+                        innerMathList = false
+                    }
+                    nodes = try horizontalAlignment(at: token.point)
+                }
+                alignedRows = nodes
+                alignedIndent = state.dimensions["displayindent", default: 0]
+                continue
+            }
+            if name == "eqno" || name == "leqno" {
+                guard !alignedDisplay else { throw fail("An aligned display cannot have a separate equation tag") }
+                guard !delimiter.inline, saved.count == depth + 1, numberedBody == nil else { throw fail("Misplaced equation number") }
+                numberedBody = (source, name == "leqno", scannedGlues)
+                scannedGlues = []
+                source = ""
+                mathLastKernSP = 0
+                mathLastSkip = nil
+                beginGroup(.mathShift, semi: true)
+                state.mathFamily = -1
+                continue
+            }
+            if try closesMath(symbol, name: name, delimiter: delimiter, at: start) {
+                let number = numberedBody.map { EquationNumber(source: source, left: $0.left, scannedGlues: scannedGlues) }
+                if let body = numberedBody {
+                    guard saved.count == depth + 2 else { throw fail("Unclosed group inside equation number") }
+                    try endGroup(semi: true)
+                    source = body.source
+                    scannedGlues = body.glues
+                }
+                if groups.last?.kind == .mathLeft { throw fail("Missing right delimiter before end of math") }
+                guard saved.count == depth + 1 else { throw fail("Unclosed assignment group in math") }
+                var geometry = try currentMathFontParameters()
+                if delimiter.inline {
+                    geometry.binaryOperatorPenalty = state.paragraph.binaryOperatorPenalty
+                    geometry.relationPenalty = state.paragraph.relationPenalty
+                }
+                try recordMathFontSettings(geometry)
+                geometry.thinMuGlue = glue(.muParameter("thinmuskip"))
+                geometry.mediumMuGlue = glue(.muParameter("medmuskip"))
+                geometry.thickMuGlue = glue(.muParameter("thickmuskip"))
+                geometry.arrayFormats = arrayFormats
+                geometry.capturedBoxes = capturedBoxes
+                geometry.discretionaries = discretionaries
+                geometry.scannedGlues = scannedGlues
+                geometry.equationNumber = number
+                if alignedDisplay {
+                    guard source.isEmpty else { throw fail("Material after display alignment is unsupported") }
+                    // TeX appends the display's outer skips only after the
+                    // alignment and following assignments have completed.
+                    emit(.startDisplayAlignmentRows(displaySkips, indent: alignedIndent, start))
+                    try appendDisplayAlignment(alignedRows, width: state.dimensions["displaywidth", default: 0], at: start)
+                    emit(.endDisplayAlignment(displaySkips, start))
+                } else if delimiter.inline {
+                    emit(.inlineMath(source, start, geometry))
+                } else {
+                    let skips = displaySkips
+                    let hasSkips = skips.above != nil || skips.below != nil || skips.aboveShort != nil || skips.belowShort != nil
+                    if delimiter == .bracket || delimiter == .latexBracket, fontProfile == .computerModern, pageProfileActive, hasSkips, let width = state.dimensions["linewidth"] {
+                        geometry.verticalBracketWidthSP = width * 39_322 / 65_536
+                    }
+                    if geometry != .standard { emit(.configuredDisplayMath(source, start, hasSkips ? skips : nil, geometry)) }
+                    else if hasSkips { emit(.spacedDisplayMath(source, start, skips)) }
+                    else { emit(.displayMath(source, start)) }
+                }
+                try endGroup(semi: true)
+                if !delimiter.inline { try push([controlToken("ignorespaces")]) }
+                return
+            }
+
+            var fragment: String
+            if name == "discretionary" || name == "-" {
+                guard discretionaries.count < 4096 else { throw fail("Too many discretionary lists in a formula") }
+                fragment = "\\barendisc " + String(discretionaries.count) + " "
+                let lists = name == "-" ? implicitDiscretionary(at: token.point) : try readDiscretionary(at: token.point)
+                discretionaries.append(lists)
+            } else if name == "array" {
+                guard saved.count < 510, arrayFormats.count < 1024 else { throw fail("Array nesting or count limit exceeded") }
+                let format = try readMathArrayFormat()
+                fragment = "\\barenarray " + String(arrayFormats.count) + " "
+                arrayFormats.append(format)
+                beginGroup(.alignment, semi: true)
+                state.tokenLists[Self.everyCRRegister] = [] // Kernel \ialign
+                assign(.control("\\"), .alias(.control("baren@arraycr")), global: false)
+                beginGroup(.alignment, semi: true)
+                arrayGroups.append(saved.count)
+                arrayTemplateContexts.append(primitiveAlignmentEntry)
+                let entry = PrimitiveAlignmentEntry(
+                    after: [TeXToken(symbol: .character("$", 3), point: token.point)], replaysTerminator: true)
+                primitiveAlignmentEntry = entry
+                entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
+            } else if let active = arrayGroups.last, symbol.category == 4 || name == "baren@arraycr" || name == "cr" || name == "endarray" {
+                guard saved.count == active else { throw fail("Unbalanced group at array cell boundary") }
+                if let entry = primitiveAlignmentEntry {
+                    if entry.moreColumns != nil && !entry.arrayMathShiftFinished {
+                        throw fail("Array cell template's closing math shift was consumed")
+                    }
+                    entry.active = false
+                }
+                var extra: Int64 = 0
+                if name == "baren@arraycr" {
+                    _ = try takeStar()
+                    if let optional = try option() { extra = try scanArgument(optional) { try readDimension() } }
+                }
+                try endGroup(semi: true)
+                if symbol.category != 4 { try checkArrayRowHook() }
+                if name == "endarray" {
+                    arrayGroups.removeLast()
+                    try endGroup(semi: true)
+                    primitiveAlignmentEntry = arrayTemplateContexts.removeLast()
+                    fragment = "\\barenend "
+                } else {
+                    beginGroup(.alignment, semi: true)
+                    primitiveAlignmentEntry?.begin(group: alignmentGroupDepth, scan: restrictedScanDepth,
+                                                   stream: suspendedInputs.count)
+                    fragment = symbol.category == 4 ? "\\barencell " : "\\barenrow " + String(extra) + "sp "
+                }
+            } else if symbol.category == 1 || name == "bgroup" || name == "begingroup" {
+                guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+                let kind: GroupKind
+                if name == "begingroup" { kind = .semiSimple }
+                else if let remaining = remainingChoices[saved.count] {
+                    kind = .mathChoice
+                    remainingChoices[saved.count] = remaining > 1 ? remaining - 1 : nil
+                } else { kind = .math }
+                beginGroup(kind, semi: name == "begingroup")
+                if name != "begingroup" { nestedLists += 1 }
+                fragment = name == "begingroup" ? "" : "{"
+            } else if symbol.category == 2 || name == "egroup" || name == "endgroup" {
+                guard saved.count > depth + 1 else { throw fail("Unexpected end of group in math") }
+                guard groups.last?.kind != .mathLeft else { throw fail("Missing right delimiter before end of group") }
+                try endGroup(semi: name == "endgroup")
+                if name != "endgroup" { nestedLists -= 1 }
+                fragment = name == "endgroup" ? "" : "}"
+            } else if let name, ["hbox", "vbox", "vtop", "vcenter", "box", "copy", "vsplit", "raise", "lower"].contains(name) {
+                let captured: StoredHorizontalBox?
+                let shifted = name == "raise" || name == "lower"
+                let shift = shifted ? try readDimension() * (name == "lower" ? 1 : -1) : 0
+                let operand = shifted ? try expandedOperand("shifted math box") : token
+                inMathMode = false
+                do {
+                    defer { inMathMode = true }
+                    captured = try name == "vcenter" ? packVerticalBox(.vcenter) : boxOperand(operand)
+                }
+                guard let captured else { continue }
+                guard let layout = pageProbe else { throw fail("Missing layout for boxed math material") }
+                guard capturedBoxes.count < 4096 else { throw fail("Too many boxes in a formula") }
+                let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
+                fragment = kind + String(capturedBoxes.count) + " "
+                var box = try layout.mathBox(captured)
+                if shift != 0 {
+                    for i in box.runs.indices { box.runs[i].ySP += shift }
+                    for i in box.rules.indices { box.rules[i].ySP += shift }
+                    box.ascentSP = max(0, box.ascentSP - shift)
+                    box.descentSP = max(0, box.descentSP + shift)
+                }
+                capturedBoxes.append(box)
+            } else if let name, Self.primitiveAssignments.contains(name) || name == "tabskip" || isIntegerParameter(name) || state.dimensions[name] != nil ||
+                        ["global", "protected", "long", "outer", "relax", "glb@settings", "aftergroup", "afterassignment", "wd", "ht", "dp", "setcounter", "addtocounter", "ref", "pageref", "label", "baren@recordlabel", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
+                try execute(token)
+                continue
+            } else if symbol.category == 7 { fragment = "^" }
+            else if symbol.category == 8 { fragment = "_" }
+            else if case .mathCharacterConstant(let code)? = getMeaning(token) { fragment = "\\mathchar " + String(effectiveMathCode(code)) + " " }
+            else if case .characterConstant(let code)? = getMeaning(token) { fragment = try mathCharacterFragment(code) }
+            else if let name, let command = try mathCommandFragment(name, scannedGlues: &scannedGlues) {
+                if name == "mathchoice" {
+                    remainingChoices[saved.count] = 4
+                } else if name == "left" {
+                    guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+                    beginGroup(.mathLeft, semi: false)
+                    nestedLists += 1
+                } else if name == "right" {
+                    guard groups.last?.kind == .mathLeft else {
+                        if groups.last?.kind == .math { throw fail("Unclosed group before right delimiter") }
+                        throw fail("Extra right delimiter")
+                    }
+                    try endGroup(semi: false)
+                    nestedLists -= 1
+                }
+                fragment = command
+            } else if name == "frac" { fragment = "\\frac " }
+            else if symbol.category == 10 { continue }
+            else if let char = symbol.literal?.unicodeScalars.first, char.value < 256,
+                    state.mathCodes[Int(char.value)] != nil || char == "'" || (0...15).contains(state.mathFamily) {
+                let code = state.mathCodes[Int(char.value)] ?? Self.formatMathCode(Int(char.value))
+                if code == 0x8000 {
+                    let active = TeXToken(symbol: .active(char), point: token.point)
+                    guard isDefined(active.symbol) else { throw fail("Undefined active math character: " + String(char)) }
+                    try push([active]); continue
+                }
+                fragment = "\\mathchar " + String(effectiveMathCode(code)) + " "
+            }
+            else if let char = symbol.literal {
+                guard !["^", "_", "{", "}", "\\"].contains(char) else {
+                    throw fail("Unsupported ordinary math character: " + char)
+                }
+                fragment = char
+            }
+            else { throw fail("Unsupported math command: " + token.symbol.notation) }
+
+            length += fragment.utf8.count
+            guard length <= 4096 else { throw fail("Formula exceeds 4096 bytes") }
+            source += fragment
+            if !fragment.isEmpty, name != "kern", name != "mkern" { mathLastKernSP = 0 }
+            if !fragment.isEmpty, fragment != ScannedMathGlue.marker { mathLastSkip = nil }
+        }
+        throw EngineDiagnostic(point: start, reason: delimiter.inline ? "Unclosed inline math" : "Unclosed display math")
+    }
+
+    private func closesMath(_ symbol: TeXSymbol, name: String?, delimiter: MathDelimiter, at start: SourcePoint) throws -> Bool {
+        if symbol.category == 3 {
+            guard delimiter == .dollar || delimiter.doubleShift else { throw EngineDiagnostic(point: start, reason: "Mismatched math delimiter") }
+            if delimiter.doubleShift {
+                guard try mathSymbol(take("second display math shift")).category == 3 else { throw fail("Expected a pair of math shifts") }
+            }
+            return true
+        }
+        if name == ")" || name == "]" {
+            guard (name == ")" && delimiter == .parenthesis) || (name == "]" && delimiter == .bracket) else {
+                throw EngineDiagnostic(point: start, reason: "Mismatched math delimiter")
+            }
+            return true
+        }
+        return false
+    }
+}

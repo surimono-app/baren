@@ -1,0 +1,10 @@
+\def\pick#1{\ifcase#1 zero\or one\or two\else other\fi}
+\typeout{BAREN:C1=\pick0/\pick1/\pick2/\pick3/\pick{-1}}
+\def\a{\missing}\let\branch\or\let\choice\ifcase
+\typeout{BAREN:C2=\choice1 \a\branch\ifodd-3 O\else\a\fi\branch\a\fi}
+\typeout{BAREN:C3=\ifcase-2 \iftrue\a\fi\or\a\else\ifodd-4 \a\else E\fi\fi}
+\typeout{BAREN:C4=\ifcase99x\or y\fi/end}
+\typeout{BAREN:C5=\ifcase1 \ifcase0x\or y\fi\or A\else B\fi}
+\typeout{BAREN:C6=\ifnum1=1 \ifcase1\or S\fi\else X\fi}
+\typeout{BAREN:C7=\ifcase\numexpr1+1\relax A\or B\or C\fi}
+\typeout{BAREN:C8=\ifodd\numexpr-3*3\relax T\else F\fi}

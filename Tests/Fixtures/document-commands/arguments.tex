@@ -1,0 +1,13 @@
+\documentclass{article}
+\newcommand\word{Inner}
+\NewDocumentCommand\ReadSample{s O{Default} m +m}{%
+  \IfBooleanTF{#1}{Star}{Plain}/#2/#3/#4.\par}
+\NewDocumentCommand\LongSample{+m}{#1}
+\NewDocumentCommand\DefaultSample{O{\word}}{#1.}
+\begin{document}
+\ReadSample{One}{Two}
+\ReadSample * [First[Inner]Last] {A}{B}
+\ReadSample[{One][Two}]{X}{Y}
+\DefaultSample \def\word{Later}\DefaultSample
+\LongSample{A\par B}
+\end{document}

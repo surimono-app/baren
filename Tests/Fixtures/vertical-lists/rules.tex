@@ -1,0 +1,9 @@
+\documentclass{article}
+\begin{document}
+\setbox0=\vbox to28pt{\hrule width12pt height.8pt depth.2pt\vfil
+  \hbox{Word}\hrule height1pt}
+\typeout{BAREN-R0=\number\wd0/\number\ht0/\number\dp0}
+\setbox2=\vbox{\unvcopy0\kern2pt\hbox{A wider word}\hrule depth1pt}
+\typeout{BAREN-R2=\number\wd2/\number\ht2/\number\dp2}
+\noindent X\copy0\quad\box2Y.
+\end{document}

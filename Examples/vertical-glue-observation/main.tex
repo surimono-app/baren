@@ -1,0 +1,19 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcommand{\Tail}[1]{\edef\V{\number\lastskip}\typeout{BAREN-SPACING:#1=\V}}
+\begin{document}
+\baselineskip=12pt \parskip=0pt \parindent=0pt
+\vskip6pt plus1pt minus1pt\Tail{TOP}
+\addvspace{10pt}\Tail{TOP-GROW}
+\addvspace{4pt}\Tail{TOP-KEEP}
+\addvspace{-2pt}\Tail{TOP-REDUCE}
+\kern3pt\Tail{TOP-KERN}
+A\par
+\vskip6pt plus1pt minus1pt\Tail{BODY}
+\addvspace{10pt}\Tail{BODY-GROW}
+\addvspace{-2pt}\Tail{BODY-REDUCE}
+B\par\newpage
+\vskip7pt\Tail{NEW-PAGE}
+\addvspace{9pt}\Tail{NEW-PAGE-GROW}
+C\par
+\end{document}

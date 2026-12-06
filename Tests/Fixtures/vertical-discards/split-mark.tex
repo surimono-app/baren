@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\begin{document}
+\savingvdiscards=1
+\setbox0=\vbox{\hbox{A}\penalty-10000\mark{retained}\vskip3pt\nointerlineskip\hbox{B}}
+\setbox1=\vsplit0 to10pt
+\setbox2=\vbox{\splitdiscards}\message{DISC-mark-gap=\the\ht2}
+\setbox3=\vsplit0 to10pt
+\message{DISC-mark=\splitfirstmark}
+\box1\box2\box3
+\end{document}

@@ -1,0 +1,72 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "cases": {
+    "relative": {
+      "sourceSHA256": "03ddcae4bc547fe50eef051e3c3aa720a9ac70df086f653c09f73cbc913a4fd7",
+      "trace": [
+        "BAREN-HOOK:second"
+      ],
+      "referenceDVISHA256": "007fc7ddce9db4e548d71f7a03b5049e2d3b7bc92061c768d8ac19519c12eaa5"
+    },
+    "labels": {
+      "sourceSHA256": "5840b2f4101451ed12c866b3187ac6aa63581b34d7ff9bfbe41c9b10d0b94811",
+      "trace": [
+        "BAREN-HOOK:first",
+        "BAREN-HOOK:first-again",
+        "BAREN-HOOK:second",
+        "BAREN-HOOK:document",
+        "BAREN-HOOK:second",
+        "BAREN-HOOK:document",
+        "BAREN-HOOK:second",
+        "BAREN-HOOK:readded",
+        "BAREN-HOOK:document",
+        "BAREN-HOOK:second",
+        "BAREN-HOOK:readded",
+        "BAREN-HOOK:fresh"
+      ],
+      "referenceDVISHA256": "007fc7ddce9db4e548d71f7a03b5049e2d3b7bc92061c768d8ac19519c12eaa5"
+    },
+    "arguments": {
+      "sourceSHA256": "13108f720b1a91c82e1e56f94646c9d5dc53d05d9509f3d59b863a4bc7d50a4d",
+      "trace": [
+        "BAREN-HOOK:x/A/B",
+        "BAREN-HOOK:constant",
+        "BAREN-HOOK:constant",
+        "BAREN-HOOK:top",
+        "BAREN-HOOK:beta",
+        "BAREN-HOOK:alpha",
+        "BAREN-HOOK:top",
+        "BAREN-HOOK:alpha"
+      ],
+      "referenceDVISHA256": "007fc7ddce9db4e548d71f7a03b5049e2d3b7bc92061c768d8ac19519c12eaa5"
+    },
+    "one-time": {
+      "sourceSHA256": "6db97c56e34bbe2f9ee99facbdecf164113c877b7f358e6f2b55116ee0983318",
+      "trace": [
+        "BAREN-HOOK:first",
+        "BAREN-HOOK:late",
+        "BAREN-HOOK:begin",
+        "BAREN-HOOK:end"
+      ],
+      "referenceDVISHA256": "007fc7ddce9db4e548d71f7a03b5049e2d3b7bc92061c768d8ac19519c12eaa5"
+    },
+    "undeclared": {
+      "sourceSHA256": "81dd40a66aad438550d30949b3d3d7c31e73b06d55f6bebb10fd1c1528d06940",
+      "trace": [
+        "BAREN-HOOK:before-declaration",
+        "BAREN-HOOK:permanent",
+        "BAREN-HOOK:next",
+        "BAREN-HOOK:permanent"
+      ],
+      "referenceDVISHA256": "007fc7ddce9db4e548d71f7a03b5049e2d3b7bc92061c768d8ac19519c12eaa5"
+    },
+    "namespaces": {
+      "sourceSHA256": "c5ba31b50eb3e52bc4b295cff49bd1620f01f16df6530b412b6af51c0522b41b",
+      "trace": [
+        "BAREN-HOOK:pending",
+        "BAREN-HOOK:wrong-begin"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    }
+  }
+}

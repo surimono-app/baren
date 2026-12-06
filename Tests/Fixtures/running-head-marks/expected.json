@@ -1,0 +1,383 @@
+{
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833"
+  },
+  "cases": {
+    "class-template.tex": {
+      "sha256": "65320375c08e38e16ad97a8af51c981e90425d1c283f033205e777ec6e983b83",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "0a40ed7f2f08209592a3ff7c0729645801d520d69992463117e367a08f6e9bc8",
+      "trace": []
+    },
+    "dimension-timing.tex": {
+      "sha256": "af38c5666f0d54d68c1cbd3e066f9012e4ea7ffbfd990dbc779f9f0f3eef6b47",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "bb79b4f517b245bd0f5a17e47559a37a7c6bfad504953fff7912a756a70c5f65",
+      "trace": []
+    },
+    "empty-first.tex": {
+      "sha256": "5e5fc9b9f806262e5fce53b5f45fb910b50acdbf67a39b0cfacd7c95086d6585",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "459596ea89269a5bfb4b03876fe654382eb22ed3e855725e8e04cd051c4fd53b",
+      "trace": []
+    },
+    "expanded-protected.tex": {
+      "sha256": "582c82eff103ee58551103935d06fb8a1fe26a520427a80ff984c6261953a8d0",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "d6826062289332b0d483c527e2bbd5d92be1bd8eb54f4dfc900660413259de45",
+      "trace": []
+    },
+    "first-last-carry.tex": {
+      "sha256": "b4e1ef7eaed4b6bff6f584a6bbffadf80d62e5fe3b5ed909234832cd4bd9aad1",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "8d54c47fc9a2410a91b7876ab10e0a9d2de3b617ca16650db41e4dbc922fcceb",
+      "trace": []
+    },
+    "font-size-12.tex": {
+      "sha256": "917745b6ee8590d8b601c357f6f0053b18b350ff18ac550b0e09a8d1e623369d",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "5c2304c53b44df7f36317205f1ea4084d6dbdefb5e16deaa64ee3d431a88e768",
+      "trace": []
+    },
+    "glue-kern.tex": {
+      "sha256": "b05e3fe039617473371283963a9030dc9a802908d952a15cc417ebc53487184c",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "8fb33db78eca146b8459d29558f08eb50191a89ce9d6667ad96727301f4f210d",
+      "trace": []
+    },
+    "markright-left.tex": {
+      "sha256": "b8aaa8980ea3a11219dc1f2a09e70e53bda84030eda16d11ab672409a7b96534",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "44afbef679a6c440b0edd38031537826bf7e6ee31d39fb10e2beda3c409be8d3",
+      "trace": []
+    },
+    "nonprinting.tex": {
+      "sha256": "f2a2d2df45bbb65323e895614525357bf9f24a939ea0bbf46a4c7e25fb4c0a1e",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "43100d282f77c6c6daf385a24a8c9231ee6ddce7f5de7930e6ad34da3033c06e",
+      "trace": []
+    },
+    "primitive-pair.tex": {
+      "sha256": "54fad8e992afb6e18b20b953881fd6ff1a2f5a1c273311b668e3232db9839456",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "816e332f1d0c146c8eb36d4ebf5a195310f9e7fa7d33f401b5e253784823b7d0",
+      "trace": []
+    },
+    "uppercase.tex": {
+      "sha256": "1becdee3cf1689b1f6e0ac599c305df692c7c2999cbf4bf7cbf6ca398e7d35ef",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "4b439aa7684301ca23101abc7d484ce6bf8f96468f3ffc67d4f09834b70f2925",
+      "trace": []
+    },
+    "two-columns.tex": {
+      "sha256": "9002d4fe4cea1755351298153cb73c3c4d6b4ab816517bf3f6500fa2dba0968d",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "5bb0213121319340ffb1e12e66c666cba3d4941451866ec2f211a4d106553c0d",
+      "trace": []
+    },
+    "mark-snapshots.tex": {
+      "sha256": "f8648295bf04848b7826fc5ea802d823bb8252c5df18230ddf1860c477350ccc",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "59f3c462468c776b389f79cbd65d4921934e53be074d8e77c12fbd508434a294",
+      "trace": [
+        "BAREN-TOP=[];FIRST=[{LONE}{RONE}];BOT=[{LTWO}{RTWO}]",
+        "BAREN-TOP=[{LTWO}{RTWO}];FIRST=[{LTWO}{RTWO}];BOT=[{LTWO}{RTWO}]"
+      ]
+    },
+    "font-groups-supported.tex": {
+      "sha256": "21476aaa5790d0765bbf056294fd35fe82b8e3ee56a4adddd7bb796660b255fe",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "45c3fe9f87735be727208d5fc7742e1f364b215d36f4be20cba132132a93a8d3",
+      "trace": []
+    },
+    "two-columns-empty-first.tex": {
+      "sha256": "f74e3609f6fdb3fd6a5147d6e4c99339fce91deed23a48464721a39ff668e9d6",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "229e09d008c38e5aa5e683173a43d7730bc704bb69572ff1bd1b198fd2a13f41",
+      "trace": []
+    },
+    "spacing-policy.tex": {
+      "sha256": "5f3bea806d77be2c074ed1808ee9a0957775cb4a68e2200e2a3217238a819b23",
+      "referenceDVIExists": true,
+      "referencePagesSHA256": "578013a9e8c3bf3f2b96b6220eaaa81347863870b5481606347363aa702948cc",
+      "trace": []
+    },
+    "local-effects.tex": {
+      "sha256": "b8963291ebcfd3b2918fa7a5fb4357980180238cb3ae7ee413fa644ba76b0c24",
+      "referencePagesSHA256": "e8645881762198fb9abbb4c05833b97de324498d8776ba7434fc0e14cef86496",
+      "trace": [
+        "BAREN-HITS=0"
+      ]
+    },
+    "nested-aftergroup.tex": {
+      "sha256": "e75f4c8c010bbe69319b437b8f648545a3d913796adf163c58c7bacec7c366f9",
+      "referencePagesSHA256": "6b4413cdaccaa1ae6ea56aefc5c027b6a5f210bdd7ceed2ecc1da6c202c16d62",
+      "trace": []
+    },
+    "normal-space-factor-macro.tex": {
+      "sha256": "3b985dc9a087e7b50b535d7717e7db4c36e9d9c78866b9899c9296e49f27c81b",
+      "referencePagesSHA256": "60a14b1bff81086860110ec0037588b4c98af7768066f18f07f65b20b9b8769c",
+      "trace": []
+    },
+    "suppressed-output-records.tex": {
+      "sha256": "00b13fb9e3e1f2f76ef36a2b4a58369c4f7233d87f259f48fb49ad2b381aa094",
+      "referencePagesSHA256": "eb8d5fb5e59abbd4b2938a21ec4cbcf0abed41fdc842d94b1d88a5acad46f81f",
+      "trace": []
+    },
+    "normal-space-factor-snapshot.tex": {
+      "sha256": "3a5b06b930b2d16a52e25bf2b2fc35d6cefd4257ce56de22af33992ba1760ee3",
+      "referencePagesSHA256": "319ebcc5e7c1e0335c5070d67f9d14148f2a745b247e66ad966e5217a819a480",
+      "trace": [
+        "BAREN-NORMALSF|FRENCH-SNAPSHOT",
+        "BAREN-NORMALSF|KEPT-SNAPSHOT"
+      ]
+    }
+  },
+  "boundaries": {
+    "outer-argument.tex": {
+      "sha256": "8d7f9d0cac97d5129ef81af49322a9ba5010bd6b5c10fcfd2379ae712a5435d7",
+      "referenceExit": 1,
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning use of \\markright ."
+      ]
+    },
+    "undefined.tex": {
+      "sha256": "4a961002bd4a9e33895bf06ed099e3a247b8369c296324dbaa669cc30d8f71e0",
+      "referenceExit": 1,
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "write-at-shipout.tex": {
+      "sha256": "c5df9fe2099d2a52a61b9d9d7a75b2b230405fdc933698505d5fc3b44b294978",
+      "referenceExit": 0,
+      "referenceErrors": []
+    },
+    "font-groups.tex": {
+      "sha256": "e2ce528962488df1f8b79ffb22fd017f2765577c75eee567b6dcccae7c58ac0e",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "originalReferencePagesSHA256": "dde36f181ee8e616711ec0104532c0ed4fe7543baed58d177d582117f80a63cc",
+      "reason": "The unchanged pre-implementation input requires unavailable OT1/cmr/bx/sl; retained as an explicit font boundary."
+    },
+    "global-count.tex": {
+      "sha256": "402d2b6f5ec39525f5c4cb8156a10ed48ee56b4584edac8824dd1931d36ca0e9",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-HITS=1"
+      ]
+    },
+    "global-definition.tex": {
+      "sha256": "676f160bbf8aafc41860911d14fe2d86702ae70319de451d91f8b975f01ff9ac",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-DEFINITION=NEW"
+      ]
+    },
+    "globaldefs-count.tex": {
+      "sha256": "b801d54a9b952b24af1b5194537a5b7da8558e81310a38c1d2345a4f47f035ac",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-HITS=1"
+      ]
+    },
+    "named-hook.tex": {
+      "sha256": "99dcf9eadc243239c0cac895d07846a86b35ddfc625cd26f57f3c41291d45af5",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "next-hook.tex": {
+      "sha256": "2a8ecafb3a09e7fdf62f26edc1749780d601f4818f770d38d3690c4cfdb54904",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "hook-registration.tex": {
+      "sha256": "5b51be170aacc1883406191a006d427ba64b93193307d70eec8930d57c09e1d2",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "font-parameter.tex": {
+      "sha256": "2dcff839b47222a3804ec166a0006916bf49b8aee04196d6079c0e58bd708f3d",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-FONTSPACE=8.0pt"
+      ]
+    },
+    "afterassignment-boundary.tex": {
+      "sha256": "acc22001dcf4d271d3b0dff42fa9092b31e2411770d5203bc0f7fa5a919ce33b",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-AFTERASSIGNMENT|1"
+      ]
+    },
+    "aftergroup-boundary.tex": {
+      "sha256": "63bb1599aa8d39c43a620aaf027c427c6afeb71343fc871ea5a4c8a2dff52bfc",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-AFTERGROUP|1"
+      ]
+    },
+    "box-consumption.tex": {
+      "sha256": "1075d3681ada05febe481021084b0d48a1be23b82ac971d2736a536c44c6ca9c",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-BOX|VOID"
+      ]
+    },
+    "copy-box.tex": {
+      "sha256": "d718106bada92bbda4c7706fc8a7f2220dbda274f1363ac0b71208b93e05f63b",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-BOX|FULL"
+      ]
+    },
+    "declare-conditional.tex": {
+      "sha256": "66ce2c72584f404ba86d70ed279efa9a887af23c3e59b7ded3406006fea5971a",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-CONDITIONAL=YES"
+      ]
+    },
+    "declare-variant.tex": {
+      "sha256": "2857a2d6dee3f9bb6159509a2cce2cf9312aeaabdf20ede994d2a162e1e3a787",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-VARIANT=YES"
+      ]
+    },
+    "fixed-font.tex": {
+      "sha256": "f26d50aaaefe76cec567a2e2dbb2ac1ef02f4edb29405450801f5ab18926d8f7",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-FIXED=cmr10"
+      ]
+    },
+    "global-property.tex": {
+      "sha256": "102d9eae1459c8ec334cbb5c27feea53ac41b6cf3e8c5ed5a38a20e3deaae866",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-PROP|NEW"
+      ]
+    },
+    "global-sequence.tex": {
+      "sha256": "b841915ac6c261614c4eb3ceed5fbad7f447ee3180b2cea68fee7940910b0a20",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-SEQ|NEW|OLD"
+      ]
+    },
+    "immediate-close.tex": {
+      "sha256": "0577e03c3bd4d2ef0806aba2824411a0aba36e0a25a744af2fe26bff38c6b166",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-FILE"
+      ]
+    },
+    "immediate-open.tex": {
+      "sha256": "2547f7c61f6a6da91eb8ab243e6f22618e4da9ef433f5a195ec1e76a34622924",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "immediate-write.tex": {
+      "sha256": "6f67634064e7979481c0fcfdd8ddd68e37e057a87495a94540813f9618b621b6",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-HEAD-IMMEDIATE",
+        "BAREN-HEAD-IMMEDIATE"
+      ]
+    },
+    "make-robust.tex": {
+      "sha256": "05654a66c6d1acde10c14897f9900cd484149fc500fa56e8e478343f4901880d",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-ROBUST|macro:->\\protect \\sentinel  "
+      ]
+    },
+    "math-state.tex": {
+      "sha256": "0b715311c9d49be40402a1938133e017d703981733200f4c7eb9ce8b5815bed6",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "new-label-saved-helper.tex": {
+      "sha256": "ae4d6c0a97e65b3c5a8f28d0085d0163f552326e1a8fe27c69bc214aa7b4c6b8",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-LABEL={42}{1}"
+      ]
+    },
+    "new-label.tex": {
+      "sha256": "1424103ff56683d98498d9ce5428165200f72174004c69e087808bd7af204b5e",
+      "referenceExit": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Can be used only in preamble."
+      ],
+      "referenceObservations": []
+    },
+    "nofiles.tex": {
+      "sha256": "03a134df67ec74b4710179313bba1da8405c24764abad6e3394a05ef53ebfa7b",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-FILES=YES"
+      ]
+    },
+    "outer-rescan.tex": {
+      "sha256": "bd363fbddd86358d9f5c8dedc1b0b57a66d0c4dffdf83b2f27c014159b524c43",
+      "referenceExit": 1,
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning text of \\unexpanded."
+      ],
+      "referenceObservations": []
+    },
+    "page-style.tex": {
+      "sha256": "3fec2b44a347e0178fd3b08e9be7f068250de6348b10dbb5fec96f36465e1c58",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-STYLE=empty"
+      ]
+    },
+    "pagenumbering.tex": {
+      "sha256": "52f6331540dad5ee9a12c76dca387cdbb5f91a1e86edb33b881b759eca57e417",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": [
+        "BAREN-PAGE=ii"
+      ]
+    },
+    "references.tex": {
+      "sha256": "b453aa7805483c619a98a130b6b29d3bbf135ba84f569da2303163e62d3cf9af",
+      "referenceExit": 0,
+      "referenceErrors": [],
+      "referenceObservations": []
+    },
+    "arithmetic-target.tex": {
+      "sha256": "39f4c07b3532ceedcd76c8e21c6e80dcf36bfe685e7dbfe15a5c07e64659b4d7",
+      "referenceExit": 0,
+      "referenceErrors": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\newcount\iterations\newcount\payloadcount\def\result{}
+\loop\ifnum\iterations<100
+  \append\result{\advance\payloadcount1\relax}\advance\iterations1
+\repeat
+\result
+\typeout{BAREN-APPEND|100|\the\payloadcount}
+\begin{document}X\end{document}

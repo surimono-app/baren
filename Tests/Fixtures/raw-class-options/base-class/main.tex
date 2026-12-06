@@ -1,0 +1,13 @@
+\makeatletter
+\ifx\@raw@classoptionslist\relax\immediate\write16{RAW-CLASS:initial=relax}\else\immediate\write16{RAW-CLASS:initial=other}\fi
+\makeatother
+
+\documentclass[outer]{rawprobe}
+\makeatletter
+\def\expectedraw{outer}
+\immediate\write16{RAW-CLASS:after=\meaning\@raw@classoptionslist}
+\ifx\expectedraw\@raw@classoptionslist\immediate\write16{RAW-CLASS:tokens=exact}\else\immediate\write16{RAW-CLASS:tokens=different}\fi
+\makeatother
+\begin{document}
+Raw class options probe.
+\end{document}

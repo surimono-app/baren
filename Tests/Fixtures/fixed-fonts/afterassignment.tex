@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\capturehook{\typeout{BAREN-HOOK:\ifmath@fonts true\else false\fi;\the\every@math@size}}
+\every@math@size{sentinel}
+\afterassignment\capturehook
+\DeclareFixedFont\fixed{OT1}{cmr}{m}{n}{12}
+\typeout{BAREN-AFTER:\ifmath@fonts true\else false\fi;\the\every@math@size}
+\begin{document}\noindent{\fixed AV}\par\end{document}

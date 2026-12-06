@@ -1,0 +1,64 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "upstream": {
+    "path": "tex/latex/l3kernel/expl3-code.tex",
+    "sha256": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+  },
+  "cases": {
+    "alias-protected": {
+      "sourceSHA256": "ea7d8205b8a85a0a0cbcdb56c68c0d6b72cd406d2bef5c312722e44246ec421f",
+      "trace": [
+        "BAREN-HELPER:protected=yes",
+        "BAREN-HELPER:action=T"
+      ],
+      "referenceDVISHA256": "72b45345d85d89d52bf1df5bd99dade6862b5808046bee053a2defcef7d88a6a"
+    },
+    "alias-scope": {
+      "sourceSHA256": "d3f5dd75020032121c6ef3f3a7bf41a4cce645ab3c4e7ed9af4f38621b288a0f",
+      "trace": [
+        "BAREN-HELPER:local=F",
+        "BAREN-HELPER:restored=T",
+        "BAREN-HELPER:global=F",
+        "BAREN-HELPER:negative=F"
+      ],
+      "referenceDVISHA256": "72b45345d85d89d52bf1df5bd99dade6862b5808046bee053a2defcef7d88a6a"
+    },
+    "alias-snapshot": {
+      "sourceSHA256": "eec6c0bfa2ce0cd59fdca31023831019f2fd337bea8d4bae2b9a42b625bfd416",
+      "trace": [
+        "BAREN-HELPER:alias=[T][][right][1]",
+        "BAREN-HELPER:snapshot=F/T"
+      ],
+      "referenceDVISHA256": "72b45345d85d89d52bf1df5bd99dade6862b5808046bee053a2defcef7d88a6a"
+    },
+    "variant-forms": {
+      "sourceSHA256": "cb1a0d95fd0275892ac4ee233bd800e46cd66f739534b07ba8c3e3a36b72d66c",
+      "trace": [
+        "BAREN-HELPER:variants=[T][yes][right][1]",
+        "BAREN-HELPER:late=F"
+      ],
+      "referenceDVISHA256": "72b45345d85d89d52bf1df5bd99dade6862b5808046bee053a2defcef7d88a6a"
+    },
+    "variant-protected": {
+      "sourceSHA256": "60a84bf170e9ab7ac897d615b2eee4573485ca688ab423d3b8add0746d891dd0",
+      "trace": [
+        "BAREN-HELPER:protected=yes",
+        "BAREN-HELPER:branch=T"
+      ],
+      "referenceDVISHA256": "72b45345d85d89d52bf1df5bd99dade6862b5808046bee053a2defcef7d88a6a"
+    },
+    "alias-undefined-source": {
+      "sourceSHA256": "96b9cc6724e9a57a984aaf16dd6ad383727e0593401b9c9cf968f2c8b9919001",
+      "trace": [
+        "BAREN-HELPER:source-defined",
+        "BAREN-HELPER:source-relax",
+        "BAREN-HELPER:alias-defined",
+        "BAREN-HELPER:alias-relax",
+        "BAREN-HELPER:inner-source-relax",
+        "BAREN-HELPER:outer-source-undefined",
+        "BAREN-HELPER:global-alias-relax"
+      ],
+      "referenceDVISHA256": "df7fef0eec9ec304a7aec9cd479c6fcc6be54b0f959696560b8028910c0e0ca1"
+    }
+  }
+}

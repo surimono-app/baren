@@ -1,0 +1,7 @@
+% Section headings and a distinct separator between each term and its pages.
+headings_flag 1
+heading_prefix "\n  \\par\\noindent "
+heading_suffix "\\par\n"
+delim_0 ": "
+delim_1 ": "
+delim_2 ": "

@@ -1,0 +1,5 @@
+\begin{filecontents*}[overwrite,nowarn]{existing.tex}
+\def\content{New contents}
+\end{filecontents*}
+\documentclass{article}
+\begin{document}\noindent\input{existing.tex}\content.\end{document}

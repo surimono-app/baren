@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatother
+{\globaldefs=-1\global\makeatletter\typeout{BAREN-CAT:negative-inner=\the\catcode`\@}}
+\typeout{BAREN-CAT:negative-outer=\the\catcode`\@}
+{\global\makeatletter}\typeout{BAREN-CAT:global=\the\catcode`\@}
+{\global\makeatother}\typeout{BAREN-CAT:other=\the\catcode`\@}
+{\globaldefs=1\makeatletter\globaldefs=0}\typeout{BAREN-CAT:positive=\the\catcode`\@}
+\makeatother
+\begin{document}Z\end{document}

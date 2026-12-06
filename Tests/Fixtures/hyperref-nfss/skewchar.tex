@@ -1,0 +1,9 @@
+\makeatletter
+\typeout{BAREN:unset=\the\skewchar\textfont1,\the\skewchar\scriptfont2,\the\skewchar\nullfont}
+\setbox0=\hbox{$x$}
+\typeout{BAREN:text=\the\skewchar\textfont0,\the\skewchar\textfont1,\the\skewchar\textfont2,\the\skewchar\textfont3}
+\typeout{BAREN:script=\the\skewchar\scriptfont0,\the\skewchar\scriptfont1,\the\skewchar\scriptfont2,\the\skewchar\scriptfont3}
+\typeout{BAREN:scriptscript=\the\skewchar\scriptscriptfont0,\the\skewchar\scriptscriptfont1,\the\skewchar\scriptscriptfont2,\the\skewchar\scriptscriptfont3}
+\count0=\skewchar\textfont1\relax\typeout{BAREN:assigned=\the\count0}
+\typeout{BAREN:expression=\the\numexpr\skewchar\textfont2+3\relax}
+\typeout{BAREN:unused-family=\the\skewchar\textfont15}

@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "scope": "Argument-free immutable macro replacement sharing; original TeX observations fixed before implementation",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "negative/outer-during-scan.tex": {
+      "sha256": "589b22ad445190d3e8685b70649c8963c34ccfa6757cef3d5e3f8e05945c7bc3",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning definition of \\blocked."
+      ]
+    },
+    "negative/prefix-mismatch.tex": {
+      "sha256": "a73a024cefd501841e74a1913af29d7f5329204ffa66501f05203f688ce3f0e9",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Use of \\prefixed doesn't match its definition."
+      ]
+    },
+    "parameter-markers.tex": {
+      "sha256": "39f00749d5aab5c65bf01051fa22570b1d2562753465a2d98b44b8c81a54a28c",
+      "exit": 0,
+      "trace": [
+        "BAREN-LITERAL=A##B",
+        "BAREN-MEANING=macro:->A##B",
+        "BAREN-MIXED=A!!B",
+        "BAREN-MIXED-MEANING=macro:->A!!B",
+        "BAREN-ARGUMENT=LXR"
+      ],
+      "referenceErrors": []
+    },
+    "prefix-and-outer.tex": {
+      "sha256": "17ec7f25cf816aa9df2adbc642c8e6014b06a0659c4ee978e6f82c22278f21a2",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREFIX=ok",
+        "BAREN-OUTER=ok",
+        "BAREN-EMPTY=ok"
+      ],
+      "referenceErrors": []
+    },
+    "snapshots.tex": {
+      "sha256": "67c535348ee9b1f0d00d2fcf3750ef97e87f7430b7af3db9c9e2667a82e4255b",
+      "exit": 0,
+      "trace": [
+        "BAREN-HEAD=A",
+        "BAREN-TAIL=C",
+        "BAREN-HEAD=A",
+        "BAREN-TAIL=C",
+        "BAREN-NEW=B",
+        "BAREN-LOCAL=D",
+        "BAREN-NEW=B",
+        "BAREN-LOCAL=D",
+        "BAREN-PROTECTED=macro:->\\protectedbody ",
+        "BAREN-PROTECTED-RUN=E",
+        "BAREN-AFTER=7",
+        "BAREN-ASSIGNMENT-TAIL=F"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-10000.tex": {
+      "sha256": "6343552ae6d87b87b5e5664cec4ec9e8deafd3b69b02abb6f5f91cf14b38fe4a",
+      "exit": 0,
+      "trace": [
+        "BAREN-ITERATIONS=10000"
+      ],
+      "referenceErrors": []
+    },
+    "parameter-pair-identity.tex": {
+      "sha256": "2c591baabc24740b725f87ec0893731d365a3ed39a3ede9ffe572e7da4c93b19",
+      "exit": 0,
+      "trace": [
+        "BAREN-MIXED=macro:->A!!B",
+        "BAREN-ORDINARY=macro:->A!!B",
+        "BAREN-DIFFERENT=macro:->A##B",
+        "BAREN-PAIR-EQUAL=yes",
+        "BAREN-PAIR-DIFFERENT=yes"
+      ],
+      "referenceErrors": []
+    }
+  }
+}

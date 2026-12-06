@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\chardef\qedchar=3
+\def\probe#1{\fontsize{#1}{20}\usefont{U}{msa}{m}{n}%
+\setbox0=\hbox{\qedchar\char3}%
+\typeout{BAREN-#1: \fontname\font; \number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{5}\probe{6}\probe{7.9}\probe{8}\probe{10}\probe{12}\probe{13.7}
+\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\def\entries{A}\def\value{B}
+\def\append#1{\edef\entries{\unexpanded\expandafter{\entries}#1}}
+{\append{\value}\typeout{BAREN-LOCAL|\meaning\entries}}
+\typeout{BAREN-RESTORED|\meaning\entries}
+{\xdef\entries{\unexpanded\expandafter{\entries}\value}}
+\def\value{C}\append{\value}
+\typeout{BAREN-GLOBAL|\meaning\entries}
+\def\observe{\typeout{BAREN-HOOK|\meaning\entries}}
+\afterassignment\observe\edef\entries{\unexpanded\expandafter{\entries}D}
+{\globaldefs=-1\xdef\entries{\unexpanded\expandafter{\entries}E}\typeout{BAREN-NEGATIVE|\meaning\entries}}
+\typeout{BAREN-END|\meaning\entries}
+\begin{document}\entries\end{document}

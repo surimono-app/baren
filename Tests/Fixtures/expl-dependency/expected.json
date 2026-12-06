@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "recordedAtUTC": "2026-12-05T10:11:50.974820+00:00",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "l3kernelSHA256": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+  "support": {},
+  "cases": {
+    "literal-dates.tex": {
+      "sha256": "acc090eafcd4794b3594b6d5e8bc761e0e08c41dae629cc31927ecc4583f7186",
+      "trace": [
+        "BAREN-DEPEND:old-accepted",
+        "BAREN-DEPEND:equal-accepted"
+      ]
+    },
+    "local-date.tex": {
+      "sha256": "5a2f66627ed81867349ad74ac0f37604145b98172d21032a7a916aa991d70291",
+      "trace": [
+        "BAREN-DEPEND:local-accepted",
+        "BAREN-DEPEND:restored-accepted"
+      ]
+    },
+    "protected-expansion.tex": {
+      "sha256": "773f5cb91e7aab2ebf815e6efc6cdb6690952c649e44bec36708b6af6eccf081",
+      "trace": [
+        "BAREN-DEPEND:before-saved",
+        "BAREN-DEPEND:after-saved"
+      ]
+    },
+    "variable-dates.tex": {
+      "sha256": "0f6c6a56fe825f3dd1a16c234ad02dda3d16d7f9dd2970178151206074531457",
+      "trace": [
+        "BAREN-DEPEND:variable-accepted",
+        "BAREN-DEPEND:changed-accepted"
+      ]
+    },
+    "mismatch-callback.tex": {
+      "sha256": "0904a41fcb657f9eada0ee286459a86ce7c489a6c4b64fc3c041b44fd271f332",
+      "trace": [
+        "BAREN-DEPEND:rejected:2099-01-01:future.def",
+        "BAREN-DEPEND:rejected:2023-10-10:missing.def",
+        "BAREN-DEPEND:rejected:2023-10-10:relax.def",
+        "BAREN-DEPEND:after-errors"
+      ]
+    },
+    "callback-condition-depth.tex": {
+      "sha256": "08527829dc2f10456474784cd8cf7522c9e8d4ed063cad8af3b82527f7653b0f",
+      "trace": [
+        "BAREN-DEPEND:before-level=0",
+        "BAREN-DEPEND:callback-level=0",
+        "BAREN-DEPEND:callback-level=1",
+        "BAREN-DEPEND:after-level=0"
+      ]
+    }
+  },
+  "negative": {
+    "future-literal.tex": {
+      "sha256": "90eded543aa6fec366efe8436786a084c72e9fc0d2d558d136d4a1d201fb415d",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Cannot run piped system commands."
+      ]
+    },
+    "future-variable.tex": {
+      "sha256": "758c6a829e2fe37f5805cb6cfc823d9a19beadefcce70a1703fe2667056b3831",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Cannot run piped system commands."
+      ]
+    },
+    "missing-format-date.tex": {
+      "sha256": "d773a033271975e9b5beffb6579105b9c77a1d715e070b5611378bc036a8ce8b",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Cannot run piped system commands."
+      ]
+    },
+    "relax-format-date.tex": {
+      "sha256": "3482b031f540c6088470ba97f1c6881aace9374915cae0b696aa3770e7fddc86",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Cannot run piped system commands."
+      ]
+    }
+  }
+}

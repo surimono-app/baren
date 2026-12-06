@@ -1,0 +1,15 @@
+\IfDocumentMetadataTF{\UndefinedBeforeClass}{\def\BeforeClass{off}}
+\documentclass{article}
+\makeatletter
+\ifx\IfDocumentMetadataTF\@secondoftwo\typeout{BAREN-ALIAS=yes}\else\typeout{BAREN-ALIAS=no}\fi
+\edef\initial{\IfDocumentMetadataTF{\UndefinedMetadata}{off}}
+\let\savedMetadata\IfDocumentMetadataTF
+\begingroup
+  \long\def\@secondoftwo#1#2{changed}
+  \typeout{BAREN-SNAPSHOT=\IfDocumentMetadataTF{on}{off}}
+  \let\IfDocumentMetadataTF\@firstoftwo
+  \typeout{BAREN-LOCAL=\IfDocumentMetadataTF{on}{off}}
+\endgroup
+\typeout{BAREN-RESTORED=\IfDocumentMetadataTF{on}{off}}
+\typeout{BAREN-BEFORE=\BeforeClass/\initial}
+\begin{document}\noindent\savedMetadata{Unused.}{Metadata is inactive.\par\noindent A second paragraph.}\end{document}

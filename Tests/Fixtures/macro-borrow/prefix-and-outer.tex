@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\def\prefixed abc{\typeout{BAREN-PREFIX=ok}}
+\prefixed abc
+\def\later{\outside}
+\outer\def\outside{\typeout{BAREN-OUTER=ok}}
+\later
+\def\empty{}
+\empty
+\typeout{BAREN-EMPTY=ok}
+\makeatother
+\begin{document}Prefixes and outer meanings.\end{document}

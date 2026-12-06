@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\shade{outer}
+\AddToHook{env/document/end}{\typeout{BAREN-ENV-END=\shade}}
+\AtEndDocument{\typeout{BAREN-END-MAIN=\shade}}
+\AddToHook{enddocument/afterlastpage}{\typeout{BAREN-END-PAGES=\shade}}
+\AddToHook{enddocument/afteraux}{\def\shade{aux}\typeout{BAREN-END-AUX=\shade}}
+\AddToHook{enddocument/info}{\typeout{BAREN-END-INFO=\shade}}
+\AddToHook{enddocument/end}{\typeout{BAREN-END-LAST=\shade}}
+\AddToHook{env/document/after}{\typeout{BAREN-WRONG=env-after}}
+\let\originalEnd\enddocument
+\def\enddocument{\typeout{BAREN-WRAP-END=\shade}\originalEnd\typeout{BAREN-WRONG=after-end}}
+\begin{document}\noindent End wrapper.\write16{BAREN-SHIP=\shade}\end{document}

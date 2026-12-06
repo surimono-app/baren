@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "reference": "pdfTeX 1.40.26 / LaTeX2e 2024-11-01 patch level 2 / DVI",
+  "scope": "Integer state in DVI execution; no direct PDF stream generation",
+  "sources": {
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "tex/generic/tex-ini-files/pdftexconfig.tex": "87102cd6fa7307afb808406b50201758809fd0b0b98d4fcd01ccfd540812336f"
+  },
+  "cases": {
+    "aliases-afterassignment.tex": {
+      "sha256": "82bf06e15d6bb4a134c3a8c8cff842a4267d332d14d3325ef04cbf64e6ebbbca",
+      "exit": 0,
+      "trace": [
+        "BAREN-AFTER=4,7",
+        "BAREN-AFTER=6,7",
+        "BAREN-SAVED=6,6",
+        "BAREN-REDEFINED=7/\\relax",
+        "BAREN-OLD-STILL-PRIMITIVE=yes"
+      ],
+      "errors": []
+    },
+    "arithmetic.tex": {
+      "sha256": "f7bc61d5e13b8835a3bf14074a1a4f7025eab300b09251975aa49f389c5bab57",
+      "exit": 0,
+      "trace": [
+        "BAREN-UNCLIPPED=-8,99,-2,99,-7",
+        "BAREN-ARITHMETIC=-5,-49,6",
+        "BAREN-LIMIT=2147483647,-2147483647"
+      ],
+      "errors": []
+    },
+    "defaults.tex": {
+      "sha256": "39c075a5f83a37145da1079f65362aa79bde917e23c1170523c6803f20ba8dea",
+      "exit": 0,
+      "trace": [
+        "BAREN-DEFAULTS=9,2,1,7,1",
+        "BAREN-MEANING=\\pdfcompresslevel/\\pdfobjcompresslevel/\\pdfmajorversion/\\pdfminorversion/\\pdfgentounicode",
+        "BAREN-OLD-MEANING=\\pdfminorversion",
+        "BAREN-OLD-SAME=yes",
+        "BAREN-OLD-PRIMITIVE=yes",
+        "BAREN-PRIMITIVE=yes",
+        "BAREN-SAVED-PRIMITIVE=no"
+      ],
+      "errors": []
+    },
+    "divide-zero.tex": {
+      "sha256": "3272e28402c70455dbc07d2a2237150b83185d4a5bd54f23302a3e6f0e85bd6d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "overflow.tex": {
+      "sha256": "ec57f4946750245162f30cf0a9e775113ce801bc63e0361d6d23b3c702b07fc2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "850145693d7651e1283b7aa000ff216d2bffa717906b840ca0417a6170e8ecc1",
+      "exit": 0,
+      "trace": [
+        "BAREN-INNER=4,2,6",
+        "BAREN-OUTER=3,2,5",
+        "BAREN-POSITIVE=8,7,0",
+        "BAREN-NEGATIVE=8,7,0"
+      ],
+      "errors": []
+    },
+    "shipout.tex": {
+      "sha256": "c78bf9f7007199b2f46ebe2748ba7ee95bb77dc8d16e794f6a7b30467bc7df34",
+      "exit": 0,
+      "trace": [
+        "BAREN-FINAL=0,-12,42,0"
+      ],
+      "errors": []
+    },
+    "pdf-primitive-character.tex": {
+      "sha256": "f2d1e123bd04ec77181769d4ee718e1fff28a7d9a423e1854225993ce933f8ca",
+      "exit": 0,
+      "trace": [
+        "BAREN-PDF-PRIMITIVE=NO"
+      ],
+      "errors": []
+    }
+  }
+}

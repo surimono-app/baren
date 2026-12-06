@@ -1,0 +1,13 @@
+\documentclass{article}
+\protected\def\stored{A\missing\p}\protected\def\p{P}\def\value{B}
+\def\capture{\edef\result{\unexpanded\expandafter{\stored}\noexpand\value}}
+\capture\typeout{BAREN-COPY-PROTECTED|\meaning\result}
+\def\stored{##1}\def\copyhash{\edef\result{\unexpanded\expandafter{\stored}\value}}
+\copyhash\typeout{BAREN-COPY-HASH|\meaning\result}
+\begingroup\catcode`\!=6\def\stored{#!}\copyhash\typeout{BAREN-COPY-MIXED|\meaning\result}\endgroup
+\def\stored{A}\def\append{\edef\stored{\unexpanded\expandafter{\stored}\value}}
+\def\hook{\typeout{BAREN-COPY-HOOK|\meaning\stored}}
+\afterassignment\hook\append
+{\globaldefs=1\def\value{C}\append}
+\typeout{BAREN-COPY-GLOBAL|\meaning\stored}
+\begin{document}\stored\end{document}

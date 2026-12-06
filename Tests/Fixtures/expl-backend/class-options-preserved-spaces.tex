@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__kernel_sys_configuration_load:n #1
+  {\typeout{BAREN-LOAD=#1}}
+\cs_set:cpn {@classoptionslist} {~dvipdfmx~}
+\cs_set:cpn {@unusedoptionlist} {~dvipdfmx~}
+\sys_load_backend:n{}
+\typeout{BAREN-STATE=\c_sys_backend_str}
+\typeout{BAREN-UNUSED=\csname @unusedoptionlist\endcsname}
+\ExplSyntaxOff
+\begin{document}Backend selection.\end{document}

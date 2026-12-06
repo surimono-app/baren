@@ -1,0 +1,137 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// Each job has a single source of inputs and uses stable relative names in its
+/// diagnostics. The virtual project is also useful for an editor's unsaved text.
+enum ProjectInputs {
+    case memory([String: TeXInputFile])
+    case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>)
+    indirect case recording(ProjectInputs, InputDependencies)
+    #if !os(WASI)
+    case directory(URL)
+    case distribution(project: URL, tree: TeXSourceTree)
+    #endif
+
+    static let fileLimit = 1_048_576
+    static let jobLimit = 8 * fileLimit
+
+    init(files: [String: String], byteFiles: [String: Data] = [:], origins: [String: String] = [:],
+         distributionFiles: [String] = []) throws {
+        guard files.count + byteFiles.count <= 256 else { throw BarenError("Project file count exceeds 256") }
+        var normalized: [String: TeXInputFile] = [:]
+        var total = 0
+        func add(_ name: String, _ file: TeXInputFile) throws {
+            let path = try Self.relativePath(name)
+            guard normalized[path] == nil else { throw BarenError("Duplicate project path: " + path) }
+            let size = file.byteCount
+            guard size <= Self.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + path) }
+            total += size
+            guard total <= Self.jobLimit else { throw BarenError("Job input limit exceeded") }
+            normalized[path] = file
+        }
+        for (name, value) in files { try add(name, .text(value)) }
+        for (name, data) in byteFiles {
+            // Enforce physical limits before decoding or taking an owned copy.
+            guard data.count <= Self.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + name) }
+            guard data.count <= Self.jobLimit - total else { throw BarenError("Job input limit exceeded") }
+            try add(name, TeXInputFile(data: data))
+        }
+        var normalizedOrigins: [String: String] = [:]
+        for (name, origin) in origins {
+            let path = try Self.relativePath(name)
+            guard normalized[path] != nil, normalizedOrigins[path] == nil else {
+                throw BarenError("Invalid input origin key: " + name)
+            }
+            // Provenance is an opaque label, never an I/O path. Exporters can
+            // prepend texmf-dist/ to an already maximal relative filename.
+            normalizedOrigins[path] = origin
+        }
+        var distributed = Set<String>()
+        for name in distributionFiles {
+            let path = try Self.relativePath(name)
+            guard normalized[path] != nil, distributed.insert(path).inserted else {
+                throw BarenError("Invalid distribution input key: " + name)
+            }
+        }
+        self = normalizedOrigins.isEmpty && distributed.isEmpty ? .memory(normalized)
+            : .portable(files: normalized, origins: normalizedOrigins, distributionFiles: distributed)
+    }
+
+    static func relativePath(_ name: String) throws -> String {
+        let parts = name.split(separator: "/")
+        guard name.utf8.count <= 1024, !name.hasPrefix("/"), !name.contains("\0"),
+              !parts.contains("..") else { throw BarenError("Invalid project path: " + name) }
+        let path = parts.filter { $0 != "." }.joined(separator: "/")
+        guard !path.isEmpty else { throw BarenError("Invalid project path: " + name) }
+        return path
+    }
+
+    func read(_ name: String) throws -> (path: String, text: String) {
+        guard let file = try readIfPresent(name) else { throw BarenError("Cannot read input: " + name) }
+        return (file.path, try file.text)
+    }
+
+    func readIfPresent(_ name: String) throws -> ResolvedInput? {
+        let relative = try Self.relativePath(name)
+        // A leading ./ is a lookup instruction, even though the resolved path
+        // is canonical. LaTeX filecontents[nosearch] relies on this distinction.
+        let projectOnly = name.hasPrefix("./")
+        let query = projectOnly ? "./" + relative : relative
+        switch self {
+        case let .recording(base, dependencies):
+            let input = try base.readIfPresent(query)
+            dependencies.record(query, input)
+            return input
+        case .memory(let files):
+            guard let file = files[relative] else { return nil }
+            return ResolvedInput(path: relative, file: file, origin: relative)
+        case let .portable(files, origins, distributionFiles):
+            let origin = origins[relative] ?? relative
+            let distributed = distributionFiles.contains(relative)
+            if projectOnly && distributed { return nil }
+            guard let file = files[relative] else { return nil }
+            return ResolvedInput(path: relative, file: file, origin: origin, isDistribution: distributed)
+        #if !os(WASI)
+        case .directory(let root):
+            return try Self.readDisk(relative, root: root)
+        case let .distribution(root, tree):
+            if let local = try Self.readDisk(relative, root: root) { return local }
+            if projectOnly { return nil }
+            return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true) }
+        #endif
+        }
+    }
+
+    #if !os(WASI)
+    static func sources(root: URL, texmf: URL?, engineProfile: BarenEngineProfile = .standard) throws -> Self {
+        let directory = root.standardizedFileURL.resolvingSymlinksInPath()
+        if let texmf { return .distribution(project: directory, tree: try TeXSourceTree(root: texmf, engineProfile: engineProfile)) }
+        return .directory(directory)
+    }
+
+    static func readDisk(_ name: String, root: URL) throws -> ResolvedInput? {
+        let relative = try relativePath(name)
+        let url = root.appendingPathComponent(relative).standardizedFileURL.resolvingSymlinksInPath()
+        let prefix = root.path == "/" ? "/" : root.path + "/"
+        guard url.path.hasPrefix(prefix) else { throw BarenError("Input is outside project: " + name) }
+        let path = String(url.path.dropFirst(prefix.count))
+        let attr: [FileAttributeKey: Any]
+        do { attr = try FileManager.default.attributesOfItem(atPath: url.path) }
+        catch let error as NSError {
+            if error.domain == NSCocoaErrorDomain && [4,260].contains(error.code) { return nil }
+            throw BarenError("Cannot inspect project file: " + name)
+        }
+        guard attr[.type] as? FileAttributeType == .typeRegular,
+              let size = attr[.size] as? NSNumber, size.int64Value <= Int64(Self.fileLimit) else {
+            throw BarenError("Input must be a regular file of at most 1 MiB: " + name)
+        }
+        guard let data = try? Data(contentsOf: url), data.count <= Self.fileLimit else {
+            throw BarenError("Cannot read input: " + name)
+        }
+        return ResolvedInput(path: path, file: TeXInputFile(data: data), origin: path)
+    }
+    #endif
+}

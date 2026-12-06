@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\newcommand{\word}{A}\AtEndPreamble{\appto\word{B}}\AfterEndPreamble{\appto\word{C}}
+\begin{document}
+\word.
+\end{document}

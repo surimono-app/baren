@@ -1,0 +1,14 @@
+\def\pred#1{\ifpdfprimitive#1Y\else N\fi}
+\typeout{BAREN:original=\pred\relax/\pred\font/\pred\ifpdfprimitive}
+\typeout{BAREN:names=\pred\typeout/\pred\undefined/\pred A}
+\let\old\relax \typeout{BAREN:alias=\pred\old/\pred\relax}
+{\let\relax\font \typeout{BAREN:rebound=\pred\relax/\pred\font}
+ \let\relax\old \typeout{BAREN:restored=\pred\relax}}
+\let\oldand\iftrue
+{\let\iftrue\iffalse \typeout{BAREN:condition-alias=\pred\iftrue/\pred\oldand}}
+\let\emptyfont\nullfont
+\typeout{BAREN:nullfont=\pred\nullfont/\pred\emptyfont/\iffontchar\emptyfont65Y\else N\fi}
+\toksdef\via=13 \toks13{L}
+\typeout{BAREN:registers=\pred\toks/\pred\via/\the\via}
+\unless\ifpdfprimitive\pred\typeout{BAREN:unless=\the\currentiftype}\fi
+\typeout{BAREN:symbols=\pred\ /\pred\//\pred\-/\pred\+}

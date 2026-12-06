@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\def\outside{\typeout{BAREN-AFTERGROUP=\thepage/\the\currentgrouptype/\the\currentgrouplevel}}
+\def\afterhook{\aftergroup\outside\typeout{BAREN-ENTRY=\thepage}}
+\begin{document}
+Alpha\afterassignment\afterhook\newpage
+\typeout{BAREN-RETURN=\thepage}
+Bravo\end{document}

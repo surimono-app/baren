@@ -1,0 +1,30 @@
+% Fixtures use ordinary TeX tokens in a format with LaTeX's typeout.
+\def\scan#1ababc{\typeout{BAREN:match=[\detokenize{#1}]}}
+\scan ababc
+\scan abababc
+\scan abaabababc
+\scan {ababc}ababc
+\scan {a}{b}ababc
+\scan {a{b}}ababc
+\scan ab{abc}ababc
+\scan ab\relax abcababc
+\def\pair!(#1),#2!{\typeout{BAREN:pair=[\detokenize{#1}]/[\detokenize{#2}]}}
+\pair!(),!
+\pair!({x),y}),z!
+\def\bar#1\stop\stop{\typeout{BAREN:control=[\detokenize{#1}]}}
+\bar A\stop X\stop\stop
+\bar {\stop\stop}\stop\stop
+\def\open#1#{\typeout{BAREN:brace=[\detokenize{#1}]}}
+\open prefix{\typeout{BAREN:inside}}
+\def\many#1/#2/#3/#4/#5/#6/#7/#8/#9.{\typeout{BAREN:nine=#9#8#7#6#5#4#3#2#1}}
+\many a/b/c/d/e/f/g/h/i.
+{\catcode33=13 \def!{ACTIVE}\def\takeact#1!{\typeout{BAREN:active=[\detokenize{#1}]}}
+\takeact {x!}y!}
+\long\def\keep#1.end{\typeout{BAREN:long=[\detokenize{#1}]}}
+\keep a\par b.end
+
+\def\scan#1\par X{\typeout{BAREN:held-delimiter=[\detokenize{#1}]}}
+\scan A\par YA\par X
+\def\scan#1X\par Y{\typeout{BAREN:overlap-par=[\detokenize{#1}]}}
+\scan AX\par ZX\par Y
+\scan AXX\par Y

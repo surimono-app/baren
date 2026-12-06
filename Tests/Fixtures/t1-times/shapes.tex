@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1#2{\usefont{T1}{ptm}{#1}{#2}%
+\setbox0=\hbox{AV fi fl ff ffi ffl ``Times'' -- --- [x] < >}%
+\typeout{BAREN-#1/#2: \fontname\font; \number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{m}{n}\probe{m}{it}\probe{m}{sl}\probe{m}{sc}
+\probe{b}{n}\probe{b}{it}\probe{b}{sl}\probe{b}{sc}
+\end{document}

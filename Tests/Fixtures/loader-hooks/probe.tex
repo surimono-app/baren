@@ -1,0 +1,12 @@
+\AtBeginDocument{\typeout{BAREN:begin-document-first}}
+\AtEndDocument{\typeout{BAREN:end-document-first}}
+\documentclass[wide, draft]{hookprobe}
+\makeatletter
+\AtBeginDocument{\typeout{BAREN:begin-document-last}}
+\AtEndDocument{\typeout{BAREN:end-document-last}}
+\@ifclasswith{hookprobe}{draft, wide}{\typeout{BAREN:class-has-both}}{\typeout{BAREN:wrong}}
+\@ifclasswith{hookprobe}{wide, absent}{\typeout{BAREN:wrong}}{\typeout{BAREN:class-missing}}
+\@ifpackagewith{hooksub}{local}{\typeout{BAREN:pkg-local}}{\typeout{BAREN:wrong}}
+\@ifpackagewith{hooksub}{wide}{\typeout{BAREN:wrong}}{\typeout{BAREN:pkg-global-not-explicit}}
+\@ifpackagewith{missing}{}{\typeout{BAREN:empty-true}}{\typeout{BAREN:empty-false}}
+\begin{document}\typeout{BAREN:body}Hello.\end{document}

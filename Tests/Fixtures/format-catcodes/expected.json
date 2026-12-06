@@ -1,0 +1,48 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "upstream": {
+    "path": "tex/latex/base/latex.ltx",
+    "sha256": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "cases": {
+    "afterassignment": {
+      "sourceSHA256": "b254e28f6ac0f294ecc32b415addea7fe2b88f7ecd47863ac9815576d1d130a3",
+      "trace": [
+        "BAREN-CAT:hook=11",
+        "BAREN-CAT:hook=12",
+        "BAREN-CAT:hook=11"
+      ],
+      "referenceDVISHA256": "5339775d68053666f69cc22089e6033407b21f46bdc785aa8f038093e0ca1c24"
+    },
+    "nested-alias": {
+      "sourceSHA256": "637ec84b41b7c12b4121a3e2c8fd5af616c1f79e03641d13fec57397316eb39d",
+      "trace": [
+        "BAREN-CAT:outer=11",
+        "BAREN-CAT:inner=12",
+        "BAREN-CAT:restore-inner=11",
+        "BAREN-CAT:restore-outer=12",
+        "BAREN-CAT:alias-global=11"
+      ],
+      "referenceDVISHA256": "5339775d68053666f69cc22089e6033407b21f46bdc785aa8f038093e0ca1c24"
+    },
+    "prefix-scope": {
+      "sourceSHA256": "6dca098526a02fead712c0186011b13283e6ec1cf6b2a7dc422f40a7402dded9",
+      "trace": [
+        "BAREN-CAT:negative-inner=11",
+        "BAREN-CAT:negative-outer=12",
+        "BAREN-CAT:global=11",
+        "BAREN-CAT:other=12",
+        "BAREN-CAT:positive=11"
+      ],
+      "referenceDVISHA256": "5339775d68053666f69cc22089e6033407b21f46bdc785aa8f038093e0ca1c24"
+    },
+    "makeat-after-token": {
+      "sourceSHA256": "7c6b3ad1a8823f39c4ea2d0f6794c2bc104b727a2e358ad7f41357703b53f570",
+      "trace": [
+        "BAREN-CAT:RELAX",
+        "BAREN-CAT:RELAX"
+      ],
+      "referenceDVISHA256": "939bbc8752da90b285d128efc29792a8878abc606f788a8d5769e57522fb3c8f"
+    }
+  }
+}

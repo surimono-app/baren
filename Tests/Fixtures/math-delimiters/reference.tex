@@ -1,0 +1,23 @@
+\documentclass{minimal}
+% Each hbox is shipped as its own DVI page, without headers or margins.
+\def\sample#1#2{\setbox0=\hbox{$\displaystyle #2$}%
+  \immediate\write16{BAREN-BOX #1 \number\wd0,\number\ht0,\number\dp0}%
+  \shipout\box0}
+% Zero-width, non-painting rules control the minimum height and depth.
+\def\medium{\vrule width0pt height14pt depth5pt}
+\def\large{\vrule width0pt height47pt depth23pt}
+\begin{document}
+\sample{radical-small}{\sqrt{x}}
+\sample{radical-medium}{\sqrt{x\medium}}
+\sample{radical-large}{\sqrt{x\large}}
+\sample{root-three}{\sqrt[3]{x}}
+\sample{root-three-plain}{\root 3\of{x}}
+\sample{root-three-large}{\root 3\of{x\large}}
+\sample{parentheses-small}{\left(x\right)}
+\sample{parentheses-medium}{\left(x\medium\right)}
+\sample{parentheses-large}{\left(x\large\right)}
+\sample{braces-small}{\left\{x\right\}}
+\sample{braces-medium}{\left\{x\medium\right\}}
+\sample{braces-large}{\left\{x\large\right\}}
+\sample{floor-ceiling-large}{\left\lfloor x\large\right\rceil}
+\end{document}

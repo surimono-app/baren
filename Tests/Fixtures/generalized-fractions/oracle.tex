@@ -1,0 +1,32 @@
+% INITEX fixture. All letter/digit glyphs use the same explicitly declared
+% Roman face in both engines. Family 2 and 3 supply TeX's math dimensions.
+\catcode123=1 \catcode125=2 \catcode36=3 \catcode35=6
+\catcode94=7 \catcode95=8
+\font\ten=barenroman at 10pt
+\font\seven=barenroman at 7pt
+\font\five=barenroman at 5pt
+\textfont0=\ten \scriptfont0=\seven \scriptscriptfont0=\five
+\textfont1=\ten \scriptfont1=\seven \scriptscriptfont1=\five
+\font\syten=cmsy10 \font\syseven=cmsy7 \font\syfive=cmsy5
+\textfont2=\syten \scriptfont2=\syseven \scriptscriptfont2=\syfive
+\font\ex=cmex10 \textfont3=\ex \scriptfont3=\ex \scriptscriptfont3=\ex
+\scriptspace=.5pt \nulldelimiterspace=1.2pt \delcode46=0
+% Map the supported punctuation to the same explicit glyphs and noad classes.
+\mathcode43="202B \mathcode45="202D \mathcode61="303D
+\mathcode40="4028 \mathcode41="5029 \mathcode44="602C
+\thinmuskip=3mu \medmuskip=4mu \thickmuskip=5mu
+\ten \baselineskip=13pt \lineskip=1pt \lineskiplimit=0pt
+\parindent=0pt \parfillskip=0pt plus 1fil
+\dimendef\paperwidth=16 \dimendef\paperheight=17 \dimendef\textheight=18
+\dimendef\leftmargin=19 \dimendef\topmargin=20
+\let\textwidth=\hsize \let\finish=\end
+\let\bgroup={ \let\egroup=}
+\def\NeedsTeXFormat#1{} \def\ProvidesClass#1{}
+\def\setlength#1#2{#1=#2\relax}
+\def\documentclass#1{\input #1.cls\relax}
+\def\begin#1{\setbox0=\vbox\bgroup}
+\def\end#1{\par\egroup\shipout\box0\finish}
+\def\[#1\]{$$#1$$}
+\def\mathpalette#1#2{\mathchoice{#1\displaystyle{#2}}{#1\textstyle{#2}}{#1\scriptstyle{#2}}{#1\scriptscriptstyle{#2}}}
+\def\frac#1#2{{#1\over#2}}
+\input main.tex

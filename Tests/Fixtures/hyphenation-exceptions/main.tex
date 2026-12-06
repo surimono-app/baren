@@ -1,0 +1,14 @@
+\documentclass{minimal}
+\setlength{\textwidth}{MEASUREpt}
+\setlength{\textheight}{240pt}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0pt}
+\hyphenation{abc-def-ghi-jkl}
+\begin{document}
+% Select the same metrics in pdfTeX. Both engines read the same paragraph controls.
+\ifdefined\pdftexversion
+  \font\proof=barenroman at 10pt \proof
+\fi
+\rightskip=0pt plus 1fil \pretolerance=-1 \tolerance=10000
+\noindent X abcdefghijkl Z
+\end{document}

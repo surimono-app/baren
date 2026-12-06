@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\captured{before}
+\cs_new:Npe\sample:w#1/#2;{\captured :[#2][#1]}
+\def\captured{after}
+\typeout{BAREN-EXPDEF:\sample:w A/B;}
+\cs_set:Npx\sample:w#1/#2;{\captured :[#1][#2]}
+\def\captured{later}
+\typeout{BAREN-EXPDEF:\sample:w C/D;}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

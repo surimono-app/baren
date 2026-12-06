@@ -1,0 +1,24 @@
+\documentclass{article}
+\DeclareTextFontCommand{\myit}{\itshape}
+\DeclareTextFontCommand{\myup}{\upshape}
+\DeclareTextFontCommand{\mysfi}{\usefont{OT1}{cmr}{m}{sl}}
+\DeclareTextFontCommand{\mysfb}{\usefont{OT1}{cmr}{bx}{n}}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{ITALIC}{a\myit{f}b}
+\probe{PUNCT}{a\myit{f},b}
+\probe{NOCORR}{a\myit{f\nocorr}b}
+\probe{LEFT}{\itshape f\myup{x}f}
+\probe{BOTH}{\itshape f\myup{\nocorr x\nocorr}f}
+\probe{EMPTY}{\itshape f\myup{}f}
+\probe{SPACE}{\itshape f\myup{ }f}
+\probe{PENALTY}{a\myit{f\penalty50}b}
+\probe{ZEROPENALTY}{a\myit{f\penalty0}b}
+\probe{GLUE}{a\myit{f\hskip2pt}b}
+\probe{GLUE-PENALTY}{a\myit{f\penalty50\hskip2pt}b}
+\probe{SLANTED}{a\mysfi{f}b}
+\probe{BOLD}{a\mysfb{f}b}
+\probe{NESTED}{\myit{f\myup{x}f}}
+{\def\nocorrlist{,.;}\probe{CUSTOM-LIST}{a\myit{f};b}}
+\end{document}

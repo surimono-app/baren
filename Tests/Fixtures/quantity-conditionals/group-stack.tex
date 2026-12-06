@@ -1,0 +1,20 @@
+\def\mode{\ifinner i\else o\fi\ifvmode v\fi\ifhmode h\fi\ifmmode m\fi}
+\def\r#1{\edef\snapshot{\number\currentgrouptype/\number\currentgrouplevel/\mode/\the\count70/\the\count71}\typeout{BAREN:#1=\snapshot}}
+\count70=2 \count71=3 \r{outer}
+{\count70=4 \global\count71=5 \r{simple}
+\begingroup\count70=8 \r{semi}\endgroup\r{after-semi}}\r{after-simple}
+\setbox80=\hbox{\count70=10 \r{hbox}}
+\setbox81=\vbox{\count70=11 \r{vbox}
+\setbox82=\vtop{\count70=12 \r{vtop}}\r{after-vtop}}
+\noindent X\r{hmode}
+$x\count70=13 \r{math-shift}{y\count70=14 \r{math-group}}\r{after-math-group}
+\begingroup\count70=15 \r{math-semi}\endgroup\r{after-math-semi}
+\left.x\count70=16 \r{left}\left.y\count70=17 \r{nested-left}\right.\r{after-inner-right}
+\right.\r{after-right}$\r{after-inline}
+$$x\count70=18 \r{display}\eqno 1\count70=19 \r{eqno}$$\r{after-display}
+\par\r{paragraph-end}
+\def\info{base}\dimen75=2pt \toks75={A}
+\def\snapshot{\typeout{BAREN:aftergroup=\info/\number\dimen75/\the\toks75/\the\count71}}
+$x\left.\def\info{left}\dimen75=3pt \toks75={B}
+\left.\def\info{inner}\dimen75=4pt \toks75={C}\global\count71=29
+\aftergroup\snapshot\right.\aftergroup\snapshot\right.\snapshot$\snapshot

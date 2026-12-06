@@ -1,0 +1,6 @@
+\begin{filecontents*}{embedded.tex}
+\def\content{Retained file}
+\end{filecontents*}
+\documentclass{article}\newcounter{item}
+\begin{document}\noindent\input{embedded.tex}\content\space\ref{item}.
+\refstepcounter{item}\label{item}\end{document}

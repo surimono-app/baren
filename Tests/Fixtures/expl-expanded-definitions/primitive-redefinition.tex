@@ -1,0 +1,30 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedEdef\edef
+\let\savedXdef\xdef
+\let\savedProtected\protected
+\def\captured{before}
+\let\edef\def
+\cs_set:Npe\frozenE{\captured}
+\let\edef\savedEdef
+\def\captured{after}
+\typeout{BAREN-EXPDEF:edef=\frozenE}
+\def\captured{before}
+\let\xdef\gdef
+\cs_gset:Npx\frozenX{\captured}
+\let\xdef\savedXdef
+\def\captured{after}
+\typeout{BAREN-EXPDEF:xdef=\frozenX}
+\let\protected\relax
+\cs_set_protected:Npe\frozenP#1{P/#1}
+\let\protected\savedProtected
+\edef\held{\frozenP{ARG}}
+\typeout{BAREN-EXPDEF:protected=\meaning\held}
+\let\savedLong\long
+\let\long\relax
+\cs_set:Npe\frozenL#1{\exp_not:N\gdef\exp_not:N\seen{LONG}}
+\let\long\savedLong
+\frozenL{A\par B}
+\typeout{BAREN-EXPDEF:long=\seen}
+\ExplSyntaxOff
+\begin{document}Frozen primitive identities.\end{document}

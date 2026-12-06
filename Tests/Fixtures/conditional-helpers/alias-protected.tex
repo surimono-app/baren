@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_protected_conditional:Nnn\probe_action:n{T,F,TF}{\prg_return_true:}
+\prg_new_eq_conditional:NNn\probe_other:n\probe_action:n{T,F,TF}
+\edef\saved{\probe_other:nTF{1}{T}{F}}
+\def\expected{\probe_other:nTF{1}{T}{F}}
+\typeout{BAREN-HELPER:protected=\ifx\saved\expected yes\else no\fi}
+\probe_other:nTF{1}{\typeout{BAREN-HELPER:action=T}}{\typeout{BAREN-HELPER:bad}}
+\ExplSyntaxOff
+\begin{document}Y\end{document}

@@ -1,0 +1,9 @@
+\documentclass{minimal}
+\newwrite\result
+\begin{document}
+\immediate\openout\result=colors.txt
+\def\color{red}\noindent A\write\result{\thepage=\color}B
+\immediate\write\result{now=\color}
+\def\color{blue}\newpage
+\def\color{green}\noindent C\write\result{\thepage=\color}D\closeout\result
+\end{document}

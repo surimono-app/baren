@@ -1,0 +1,19 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\savedoutput \savedoutput=\output
+\newbox\captured
+\output{%
+ \typeout{DEPTH:BOX=\number\wd255/\number\ht255/\number\dp255}%
+ \typeout{DEPTH:PAGE=\number\pagegoal/\number\pagetotal}%
+ \typeout{DEPTH:MARKS=[\topmark]/[\firstmark]/[\botmark]}%
+ \global\setbox\captured\vbox{\unvbox255
+  \count0=\lastpenalty \typeout{DEPTH:LAST=\the\count0}}%
+}
+\begin{document}\deadcycles=0
+\vsize=40pt \topskip=10pt \maxdepth=2pt
+\setbox1\hbox{Depth}\ht1=4pt \dp1=6pt
+\setbox0\vbox{\box1\mark{ending}\penalty27\penalty-12001}
+\mark{leading}\unvbox0\penalty0
+\typeout{DEPTH:SAVED=\number\ht\captured/\number\dp\captured}
+\output=\savedoutput
+\noindent\box\captured
+\end{document}

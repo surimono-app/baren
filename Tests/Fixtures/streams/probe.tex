@@ -1,0 +1,26 @@
+\newread\samplein
+\newwrite\sampleout
+\typeout{BAREN: streams=\the\samplein/\the\sampleout}
+\immediate\openout\sampleout=lines.txt
+\immediate\write\sampleout{first line}
+\immediate\write\sampleout{}
+\immediate\write\sampleout{a{two}b}
+\immediate\closeout\sampleout
+\openin\samplein=lines.txt
+\ifeof\samplein\typeout{BAREN: unexpected EOF}\else\typeout{BAREN: opened}\fi
+\read\samplein to \first
+\typeout{BAREN: first=[\first]}
+\read\samplein to \emptyline
+\def\expectedblank{\par}\ifx\emptyline\expectedblank\typeout{BAREN: blank=par}\else\typeout{BAREN: blank=other}\fi
+\read\samplein to \balanced
+\typeout{BAREN: balanced=[\balanced]}
+\ifeof\samplein\typeout{BAREN: premature EOF}\else\typeout{BAREN: before final read}\fi
+\read\samplein to \endread
+\ifeof\samplein\ifx\endread\expectedblank\typeout{BAREN: EOF=par}\else\typeout{BAREN: EOF=other}\fi\else\typeout{BAREN: missing EOF}\fi
+\closein\samplein
+\openin\samplein=missing.txt
+\ifeof\samplein\typeout{BAREN: missing closed}\else\typeout{BAREN: missing opened}\fi
+\openin\samplein=lines.txt
+{\endlinechar=-1 \global\readline\samplein to \detoken}
+\typeout{BAREN: readline=[\detoken]/restored=\the\endlinechar}
+\typeout{BAREN: job=\jobname}

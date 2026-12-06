@@ -1,0 +1,203 @@
+{
+  "natural-breaks": {
+    "sourceSHA256": "e8447e9c21695d27a0afe834a946d9ce22bfc26d9c052365e0f312022218f2be",
+    "trace": [
+      "BAREN-RESET=2/1",
+      "BAREN-RESET=3/2",
+      "BAREN-RESET=4/3",
+      "BAREN-AFTER=4/3"
+    ]
+  },
+  "nested-and-groups": {
+    "sourceSHA256": "149ad7acea621a6d4d89261484621f73e69af9dd8300f73740c69444da76ebd7",
+    "trace": [
+      "BAREN-RESET=8/0/0/23",
+      "BAREN-AFTERGROUP=8/17",
+      "BAREN-GROUP=8/0/0/17",
+      "BAREN-OUTER=8/0/0/17",
+      "BAREN-RESET=9/0/0/23",
+      "BAREN-AFTERGROUP=9/17"
+    ]
+  },
+  "physical-and-manual": {
+    "sourceSHA256": "26c2af068a8d6ba27398ab894fc553e6e49984d679921da14e22c586bd79b4b6",
+    "trace": [
+      "BAREN-EMPTY=1/0",
+      "BAREN-RESET=2/1",
+      "BAREN-MANUAL=2/1",
+      "BAREN-SET=10/1",
+      "BAREN-WRITE=10/1",
+      "BAREN-RESET=11/2",
+      "BAREN-AFTER=11/2",
+      "BAREN-RESET=12/3"
+    ]
+  },
+  "redefinition": {
+    "sourceSHA256": "eb9e6e968bdb049ed98a758a8d9d25cb60833e8db8db0ce89cbf77dfbef8f995",
+    "trace": [
+      "BAREN-FIRST=2/1",
+      "BAREN-SECOND=3/11",
+      "BAREN-AFTER=3/11",
+      "BAREN-SECOND=4/21"
+    ]
+  },
+  "twocolumn": {
+    "sourceSHA256": "e99ce8841c45601787b2a8308ab9cf2731e8db45f00d250da23567a045d3b703",
+    "trace": [
+      "BAREN-COLUMN=1/0",
+      "BAREN-RESET=2/1",
+      "BAREN-PAGE=2/1",
+      "BAREN-RESET=3/2"
+    ]
+  },
+  "multi-output-head": {
+    "sourceSHA256": "270b3fc20754942261ecf76fe3732669b21eb86bc9bafb60677f683898b160c2",
+    "trace": [
+      "BAREN-RESET=2/1",
+      "BAREN-RESET=3/2",
+      "BAREN-RESET=4/3",
+      "BAREN-RESET=5/4",
+      "BAREN-RESET=6/5",
+      "BAREN-RESET=7/6",
+      "BAREN-RESET=8/7",
+      "BAREN-RESET=9/8",
+      "BAREN-RESET=10/9",
+      "BAREN-RESET=11/10",
+      "BAREN-RESET=12/11",
+      "BAREN-RESET=13/12",
+      "BAREN-RESET=14/13",
+      "BAREN-RESET=15/14",
+      "BAREN-AFTER=15/14",
+      "BAREN-RESET=16/15"
+    ]
+  },
+  "output-snapshot": {
+    "sourceSHA256": "d3969700e00f5de2d22cda42707bc813137a998b30613734a61280dbb9977786",
+    "trace": [
+      "BAREN-COLUMNSTATE=first",
+      "BAREN-SNAPSHOT=2/14/3//left/right",
+      "BAREN-HEIGHT=36044800/36044800",
+      "BAREN-OUTSIDE=14/2",
+      "BAREN-COLUMNSTATE=first",
+      "BAREN-SNAPSHOT=3/14/3/right/right/right",
+      "BAREN-HEIGHT=36044800/36044800",
+      "BAREN-OUTSIDE=14/2"
+    ]
+  },
+  "late-hook": {
+    "sourceSHA256": "0265e8f4d7f43fac728cd715dbc87ca121c8f67dd438fafbc1891aad6e95aad8",
+    "trace": [
+      "BAREN-RESET=3"
+    ]
+  },
+  "write-pagegoal": {
+    "sourceSHA256": "b502a93dcee702e9996cf42ec07c7e13299d669966fbae0d0b19beb8440b6929",
+    "trace": [
+      "BAREN-WRITE=550.0pt/10.0pt/1",
+      "BAREN-PAGE=2"
+    ]
+  },
+  "hook-pagegoal": {
+    "sourceSHA256": "8c58ddda6e1fe65a103c0d687ecb19489514ba0cbc7ab6abf18c6fd75ce60709",
+    "trace": [
+      "BAREN-RESET=550.0pt/10.0pt/2",
+      "BAREN-RESET=550.0pt/10.0pt/3"
+    ]
+  },
+  "hook-mode": {
+    "sourceSHA256": "130764beb199c60ba70a1da8ce0c03b05fe5758d54fab27bb9aea6f9e38520da",
+    "trace": [
+      "BAREN-V",
+      "BAREN-INNER",
+      "BAREN-RESET=0/2",
+      "BAREN-V",
+      "BAREN-INNER",
+      "BAREN-RESET=0/3"
+    ]
+  },
+  "write-ifhmode-lost": {
+    "sourceSHA256": "b3648284ba68410c36f0add88b051a8b60f11550d08e1831b3321797da0e0acb",
+    "trace": [
+      "BAREN-WRITE=non-h/1"
+    ]
+  },
+  "write-pagegoal-lost": {
+    "sourceSHA256": "d204c07ac02591d537cb4bf72eaac92b4a625dfed99c23a8afdd88c3f02d35d9",
+    "trace": [
+      "BAREN-WRITE=550.0pt/10.0pt/1"
+    ]
+  },
+  "hook-pretail": {
+    "sourceSHA256": "8505fa841f9c033ebe4a32390ce4db8bb1be151773b4932f92f997e6fd1d2c98",
+    "trace": [
+      "BAREN-STATE=0/-1000.0pt/550.0pt/10.0pt/2",
+      "BAREN-STATE=0/-1000.0pt/550.0pt/10.0pt/3",
+      "BAREN-STATE=0/-1000.0pt/550.0pt/27.0pt/4",
+      "BAREN-STATE=0/-1000.0pt/550.0pt/27.0pt/5",
+      "BAREN-STATE=0/-1000.0pt/550.0pt/10.0pt/6",
+      "BAREN-STATE=0/-1000.0pt/550.0pt/10.0pt/7"
+    ]
+  },
+  "hook-naturaldims": {
+    "sourceSHA256": "41ba0308d30ceca914490b7e79ee2ec1f0115ab8c234938855165336aa094e32",
+    "trace": [
+      "BAREN-STATE=45.0pt/46.0pt/2",
+      "BAREN-STATE=45.0pt/46.0pt/3",
+      "BAREN-STATE=45.0pt/46.0pt/4",
+      "BAREN-STATE=45.0pt/10.0pt/5"
+    ]
+  },
+  "hook-output-tail": {
+    "sourceSHA256": "a76d6a5c4f8b869b4f778c49a6faf9596370dea79dfcde8e240079d0175a4375",
+    "trace": [
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/10.0pt/550.0pt/-10000/0/2",
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/27.0pt/550.0pt/-10000/0/3",
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/20.0pt/550.0pt/-10000/0/4",
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/10.0pt/550.0pt/-10000/0/5"
+    ]
+  },
+  "hook-output-two-dims": {
+    "sourceSHA256": "fa68e6ba8d049725dc27750123a78b1d5592cfd81be0c9e491cc4bf55f3b0b1c",
+    "trace": [
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/29.0pt/550.0pt/-10000/0/2",
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=550.0pt/10.0pt/550.0pt/-10000/0/3"
+    ]
+  },
+  "hook-output-two-natural": {
+    "sourceSHA256": "2b6366905990a96ba00dfc021ff1e58bb2994c73d11d72f9354672fed077acc7",
+    "trace": [
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=45.0pt/46.0pt/45.0pt/10000/0/2",
+      "BAREN-TAIL=0/0.0pt/0.0pt/-1000.0pt/0",
+      "BAREN-SNAPSHOT=45.0pt/10.0pt/45.0pt/-10000/0/3"
+    ]
+  },
+  "penalty-zero-without-descender": {
+    "sourceSHA256": "6098424fcc579744cf7502bbb7b232027e05b671eef560c5e572dadaa06f02a3",
+    "trace": [
+      "BAREN-PENALTY=0/70.0pt/2",
+      "BAREN-PENALTY=-10000/10.0pt/3"
+    ]
+  },
+  "penalty-zero-with-descender": {
+    "sourceSHA256": "a9a28dfedbb83c4b640733d2d2ba0a2f2e966819f27094cf18e677abb978be27",
+    "trace": [
+      "BAREN-PENALTY=0/71.94444pt/2",
+      "BAREN-PENALTY=-10000/10.0pt/3"
+    ]
+  },
+  "hook-deadcycles": {
+    "sourceSHA256": "70c69ef25ed9e8604c37167ea194918c3558affea389cbb17eb6a05d532ce441",
+    "trace": [
+      "BAREN-IN=5",
+      "BAREN-AFTER=5",
+      "BAREN-IN=5"
+    ]
+  }
+}

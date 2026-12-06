@@ -1,0 +1,9 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\def\afterhook{\typeout{BAREN-ENTRY=\thepage/\the\currentgrouptype/\the\currentgrouplevel/\if@firstcolumn L\else R\fi}}
+\begin{document}
+Alpha\afterassignment\afterhook\newpage
+\typeout{BAREN-RIGHT=\thepage/\the\maxdepth}
+Bravo\afterassignment\afterhook\newpage
+Charlie\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\newcount\probe
+\def\pending{\immediate\write16{CHECK=\the\probe}}
+\def\filename{{child.tex}}
+\input\filename\relax
+\immediate\write16{BEFORE=\the\probe}
+\probe=13\relax
+\immediate\write16{AFTER=\the\probe}
+\begin{document}File return.\end{document}

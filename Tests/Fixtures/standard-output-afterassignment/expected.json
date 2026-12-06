@@ -1,0 +1,84 @@
+{
+  "pending-hook": {
+    "sourceSHA256": "bc1a8151809488e2be30cb687cd9f2fb2052de10a5cc141168c6bf5bee213337",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-AFTERASSIGN=1/14/2",
+      "BAREN-RESET=2/14/3",
+      "BAREN-BETWEEN=2",
+      "BAREN-RESET=3/14/3"
+    ]
+  },
+  "pending-entry-state": {
+    "sourceSHA256": "e877d854941ca141d7a78b65c6f188fa23f36cff9dea55e663ec091458816db3",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/14/2",
+      "BAREN-DIMS=0.0pt/11.94444pt/-10000/2",
+      "BAREN-MODE=V/O",
+      "BAREN-OUT=5.0pt/5.0pt/11.94444pt/2",
+      "BAREN-RETURN=outer/done/5.0pt",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "pending-two-columns": {
+    "sourceSHA256": "20b056b5b61ef549a9bbc6186976ba71de9df692aeb03dedd234421a0d6f34f5",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/14/2/L",
+      "BAREN-RIGHT=1/5.0pt",
+      "BAREN-ENTRY=1/14/2/R",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/2",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "pending-reset-redefinition": {
+    "sourceSHA256": "ad740d0be2d6b90e3b3b82d57821a6534258281fc2c7aed5cb785cebeae2a0d4",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-REPLACED=2",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "pending-aftergroup": {
+    "sourceSHA256": "d6a9e12199e9f9edf8718a0d471766cb47308c42a25df3ede5abd916b5b8d5da",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/2",
+      "BAREN-RETURN=2",
+      "BAREN-OUT=5.0pt/5.0pt/10.0pt/3"
+    ]
+  },
+  "pending-entry-primitives": {
+    "sourceSHA256": "dbba2d93f2f030c52c3ee454a5544ccd72962db81f975f8d2b73be8a273addb7",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=8/0/-1000.0pt/inner/vertical"
+    ]
+  },
+  "pending-empty-clear": {
+    "sourceSHA256": "87041a7ecf3ec67d88003d5a7ba2c19aaa70eef1e6f257d341a0b47c2804d193",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-BEGIN=1/-10001",
+      "BAREN-CLEAR=2/-10001",
+      "BAREN-NEW=2/-10001",
+      "BAREN-ENTRY=1/3/-10001",
+      "BAREN-DIMS=0.0pt/10.0pt/550.0pt",
+      "BAREN-AFTER=3/0.0pt"
+    ]
+  },
+  "pending-natural-paragraph": {
+    "sourceSHA256": "212366862df5a58978f20c05d89f685e29b517f7a55d9523fc0bb4c7b6ef7ab5",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/2/100/34.0pt",
+      "BAREN-OUT=2/0",
+      "BAREN-OUT=3/0",
+      "BAREN-RETURN=3/0",
+      "BAREN-OUT=4/0",
+      "BAREN-OUT=5/0"
+    ]
+  }
+}

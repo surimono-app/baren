@@ -1,0 +1,1 @@
+\ProvidesPackage{probe}\def\observe#1{\ifx#1\csname\typeout{MARK:INIT-CONTINUATION-CSNAME}\else\typeout{MARK:CONTINUATION=\string#1}\fi#1}\AtEndOfPackage{\expandafter\let\csname unprocessedoptions-\@currname.\@currext\endcsname\relax}\afterassignment\observe

@@ -1,0 +1,138 @@
+{
+  "glue-observation": {
+    "sourceSHA256": "2a2a5cad11254ece30533bb0ea276865acaf441ecf6cfd7619e11ab730ba1da4",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:glue=-4.5pt/2.25pt",
+      "BAREN:order=2/1",
+      "BAREN:sp=-294912/147456",
+      "BAREN:expression=-6.75pt"
+    ],
+    "nativeExitCode": 0,
+    "nativeDiagnostic": null
+  },
+  "input-rescan": {
+    "sourceSHA256": "a05e2936ac01444a221e42a6900f8194aa8e2ecd7979e8be34b1dbe9db11dc5b",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:rescan=blue/1",
+      "BAREN:empty=2"
+    ],
+    "nativeExitCode": 0,
+    "nativeDiagnostic": null
+  },
+  "interaction-state": {
+    "sourceSHA256": "4486c29266b92ae6cc0e11bba247df14aac1a8a182f64dcd8e008aaad727d64f",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:initial=3",
+      "BAREN:after-group=0",
+      "BAREN:alias=2"
+    ],
+    "nativeExitCode": 0,
+    "nativeDiagnostic": null
+  },
+  "metadata": {
+    "sourceSHA256": "683fbacced47d3d6fb6a3d93dfae52706fe238ca0b09fa802f5df04669dace34",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:version=2.6",
+      "BAREN:version-number=2"
+    ],
+    "nativeExitCode": 0,
+    "nativeDiagnostic": null
+  },
+  "shape-observation": {
+    "sourceSHA256": "6a6549bdf0e142c31fe0802a0ba002b2cc08b2e60a046235ad651ca72354581c",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:shape=3/1.0pt/41.0pt/-3.0pt/42.0pt",
+      "BAREN:edge=0.0pt/-3.0pt/42.0pt/-3.0pt/0.0pt",
+      "BAREN:inner=8.0pt",
+      "BAREN:restored=2.0pt"
+    ],
+    "nativeExitCode": 0,
+    "nativeDiagnostic": null
+  },
+  "unsupported-TeXXeTstate": {
+    "sourceSHA256": "b3d9dafb11b902fb07b1b08a06d284f5262fb59a500e983207eb7ac8c9576ff1",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:direction-state=1"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\TeXXeTstate"
+  },
+  "unsupported-fontcharwd": {
+    "sourceSHA256": "9d96ad14f81fee553db41899cab47318d2df1a9a2003b9eec1f1394bc7c85262",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:width=7.50002pt"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:26: Expected an internal integer, dimension, glue or token register"
+  },
+  "unsupported-interlinepenalties": {
+    "sourceSHA256": "2c1148697f4221f26fca205258b660db775a095d8534534c61c20454ebec8d51",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:penalties=2/100/200"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\interlinepenalties"
+  },
+  "unsupported-lastlinefit": {
+    "sourceSHA256": "48a5cc3426d6b2b7dd4569b7d3a62d7e924f1b3b8214d0975717b7691616c289",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:fit=500"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\lastlinefit"
+  },
+  "unsupported-lastnodetype": {
+    "sourceSHA256": "ed38bbe1c9121430e8f0970a1472870f14e3f1909820c2877abf6b59bcc9a191",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:last-node=-1"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:30: Expected an internal integer, dimension, glue or token register"
+  },
+  "unsupported-middle": {
+    "sourceSHA256": "a9a5a8319f997e7d596f3c68fe3a6fdaa82e5d0fa143d4f7ab0559bc0ec9e206",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:middle-width=10.69447pt"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:24: Unsupported math command: \\middle"
+  },
+  "unsupported-savinghyphcodes": {
+    "sourceSHA256": "6047e420ae61874bda84c7841717c41ba51e9a0dc1d15cf75ade7fe0d590c875",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:hyph-codes=1"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\savinghyphcodes"
+  },
+  "unsupported-showtokens": {
+    "sourceSHA256": "2c458388d353f7e84f93edbac2292c4cf458d6ac57f05fb27776522eb26910e7",
+    "referenceExitCode": 1,
+    "referenceTrace": [
+      "BAREN:after-show=yes"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\showtokens"
+  },
+  "unsupported-tracingassigns": {
+    "sourceSHA256": "7c54600194b64aca26ea7b74f4d496f801f686c89993fd30fe7ac22c75df03b4",
+    "referenceExitCode": 0,
+    "referenceTrace": [
+      "BAREN:count=7"
+    ],
+    "nativeExitCode": 1,
+    "nativeDiagnostic": "baren: main.tex:1:1: Unsupported control sequence \\tracingassigns"
+  }
+}

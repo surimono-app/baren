@@ -1,0 +1,5 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\newdimen\chosen\chosen=174mm\setbox0=\hbox{\special{papersize=\the\chosen,247mm}}\chosen=90mm
+\begin{document}A\copy0\newpage B\copy0\end{document}

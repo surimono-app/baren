@@ -1,0 +1,46 @@
+\ExplSyntaxOn
+\def\first{A}\def\later{\first B}
+\str_set:Nn\plain{\later}
+\str_set:Ne\full{\later}
+\typeout{TEST-assign=[\plain|\full]}
+{\str_set:Nx\full{temporary}\str_gset:Nx\globalresult{\later C}}
+\typeout{TEST-scope=[\full|\globalresult]}
+\def\protectedhash{##1}\str_set:Nx\hash{\unexpanded{#1}}
+\typeout{TEST-hash=[\hash]}
+\typeout{TEST-head=[\str_head:n{}][\str_head:n{~XY}][\str_head:n{（注}][\str_head:N\plain]}
+\typeout{TEST-eq=[\str_if_eq:eeTF{\later}{AB}{T}{F}][\str_if_eq:eeF{X}{x}{yes}][\str_if_eq:eeT{\exp_not:n{#1}}{\tl_to_str:n{#1}}{exact}]}
+\tl_set:Nn\items{{あい}う~{AB}}\def\record{}
+\tl_map_inline:Nn\items{\edef\record{\record[#1]}}
+\typeout{TEST-map=\record}
+\cs_new:Nn\test_apply:NnNN{[\string#1|\detokenize{#2}|\string#3|\string#4]}
+\cs_generate_variant:Nn\test_apply:NnNN{NocN,NoNN}
+\def\csword{word}
+\typeout{TEST-mixed=\test_apply:NocN\beta{\later}{bar\csword}\gamma}
+\cs_new:Nn\test_seq:nn{\detokenize{#1|#2}}
+\cs_generate_variant:Nn\test_seq:nn{oe,Ve}
+\def\identity#1{#1}\tl_set:Nn\hashes{#1}
+\typeout{TEST-parameter=[\test_seq:oe{\identity{#1}}{\exp_not:n{#1}}][\test_seq:Ve\hashes{\exp_not:n{#1}}]}
+\cs_new_protected:Nn\test_set:nn{\def\record{#1/#2}}
+\cs_generate_variant:Nn\test_set:nn{Ve}
+\edef\delayed{\test_set:Ve\noexpand\items{\later}}
+\tl_set:Nn\items{new}\def\first{C}\delayed
+\typeout{TEST-protected=[\record]}
+\typeout{TEST-MEAN=[\meaning\test_apply:NocN][\meaning\test_apply:NoNN][\meaning\test_seq:Ve][\meaning\test_set:Ve]}
+
+\cs_generate_variant:Nn \missing:n { o }
+\ifdefined\missing:n\typeout{TEST-base=defined}\else\typeout{TEST-base=undefined}\fi
+\ifdefined\missing:o\typeout{TEST-variant=defined}\else\typeout{TEST-variant=undefined}\fi
+\typeout{TEST-MEAN=\meaning\missing:o}
+\def\word{one}\cs_set:Nn\missing:n{\detokenize{#1}}
+\typeout{TEST-late=\missing:o{\word}}
+
+\prop_new:N\myprop\def\word{first}\prop_put:Nnn\myprop{a}{\word}
+\prop_put:Nnn\myprop{{b}}{#1}\prop_put:Nnn\myprop{a}{\word B}
+\edef\frozen{\prop_item:Nn\myprop{a}}
+\def\word{last}
+\typeout{TEST-freeze=[\frozen][\prop_item:Nn\myprop{missing}]}
+\typeout{TEST-raw=[\meaning\myprop]}
+\prop_map_inline:Nn\myprop{\typeout{TEST-map=[\detokenize{#1}]/[\detokenize{#2}]}}
+{\prop_gput:Nnn\myprop{global}{G}\prop_put:Nnn\myprop{a}{local}}
+\typeout{TEST-scope=[\prop_item:Nn\myprop{a}][\prop_item:Nn\myprop{global}]}
+\ExplSyntaxOff

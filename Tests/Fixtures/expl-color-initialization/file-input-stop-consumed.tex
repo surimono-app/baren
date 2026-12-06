@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newcount\baren_stop_probe
+\baren_stop_probe=0\relax
+\def\baren_pending_marker:{\typeout{BAREN-PENDING=\the\baren_stop_probe/\the\currentgrouplevel}}
+\input{input-stop-consumed-child.tex}
+\immediate\write16{BAREN-RETURNED=\the\baren_stop_probe}
+\ExplSyntaxOff
+\begin{document}Same line assignment.\end{document}

@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "recordedAtUTC": "2026-12-05T10:21:23.262134+00:00",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "l3kernelSHA256": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+  "support": {},
+  "cases": {
+    "assignment-and-redefinition.tex": {
+      "sha256": "4e0e931887844080a257f8819e7ef053c1869444ec96883dc5f524e54b5626a2",
+      "trace": [
+        "BAREN-EXPDEF:after=NEW",
+        "BAREN-EXPDEF:custom-base",
+        "BAREN-EXPDEF:forwarded=X",
+        "BAREN-EXPDEF:survives=Y"
+      ]
+    },
+    "literal-and-delimited.tex": {
+      "sha256": "cd35701f68175dde5e3fd3b6073be7cb652d4a45451dbacc462b81aa1bd21b4b",
+      "trace": [
+        "BAREN-EXPDEF:before:[B][A]",
+        "BAREN-EXPDEF:after:[C][D]"
+      ]
+    },
+    "named.tex": {
+      "sha256": "c878228e9d7ea69ba0ba4bfbc5050f070442b12679262cf3bc02a4baf3f14641",
+      "trace": [
+        "BAREN-EXPDEF:named=B/Z",
+        "BAREN-EXPDEF:global=C/Y",
+        "BAREN-EXPDEF:local-protected=L",
+        "BAREN-EXPDEF:new-protected=R",
+        "BAREN-EXPDEF:global-protected=G"
+      ]
+    },
+    "protected.tex": {
+      "sha256": "68118635656ddb9c35daaeab114ed4ddc5e072997aa21f4692acfaeae67a4552",
+      "trace": [
+        "BAREN-EXPDEF:before",
+        "BAREN-EXPDEF:protected=saved/A",
+        "BAREN-EXPDEF:local=later/B",
+        "BAREN-EXPDEF:protected=saved/C",
+        "BAREN-EXPDEF:global=later/D",
+        "BAREN-EXPDEF:new-x=E"
+      ]
+    },
+    "scope.tex": {
+      "sha256": "1a07ffb0933502d835a853958f45a42d41318a177b605a0c27c8da26db017638",
+      "trace": [
+        "BAREN-EXPDEF:inside=local",
+        "BAREN-EXPDEF:restored=outer",
+        "BAREN-EXPDEF:outside=global/new-global",
+        "BAREN-EXPDEF:outside-x=global-x/new-x-global"
+      ]
+    },
+    "unexpanded-and-long.tex": {
+      "sha256": "f1d0a6ed94e5dbb717ce1a9af07fd4e0cc539fad3c50115462078ad27ad041ad",
+      "trace": [
+        "BAREN-EXPDEF:unexpanded=CURRENT/##1",
+        "BAREN-EXPDEF:paragraph=OK",
+        "BAREN-EXPDEF:literal=\\long macro:->####"
+      ]
+    },
+    "all-variants.tex": {
+      "sha256": "99eea5eade7b4bd14ea167992be8e0e44f62dde081d420eae6154b46d1164edd",
+      "trace": [
+        "BAREN-EXPDEF:cs_new:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_new:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_new:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_new:cpx=before/ARG",
+        "BAREN-EXPDEF:cs_new_protected:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_new_protected:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_new_protected:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_new_protected:cpx=before/ARG",
+        "BAREN-EXPDEF:cs_set:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_set:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_set:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_set:cpx=before/ARG",
+        "BAREN-EXPDEF:cs_set_protected:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_set_protected:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_set_protected:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_set_protected:cpx=before/ARG",
+        "BAREN-EXPDEF:cs_gset:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_gset:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_gset:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_gset:cpx=before/ARG",
+        "BAREN-EXPDEF:cs_gset_protected:Npe=before/ARG",
+        "BAREN-EXPDEF:cs_gset_protected:Npx=before/ARG",
+        "BAREN-EXPDEF:cs_gset_protected:cpe=before/ARG",
+        "BAREN-EXPDEF:cs_gset_protected:cpx=before/ARG"
+      ]
+    },
+    "primitive-redefinition.tex": {
+      "sha256": "89c1c73de6371aaae0d9d742a8f9c0c07d0fed3aa7be1dd468d7eb6573f18c9f",
+      "trace": [
+        "BAREN-EXPDEF:edef=before",
+        "BAREN-EXPDEF:xdef=before",
+        "BAREN-EXPDEF:protected=macro:->\\frozenP {ARG}",
+        "BAREN-EXPDEF:long=LONG"
+      ]
+    },
+    "live-check-and-prefix.tex": {
+      "sha256": "bdc42c21a71377f348e8ab333faed1ea3954d7d73777a299b8c8d2e7e98fb009",
+      "trace": [
+        "BAREN-EXPDEF:prefix=VALUE/RELAXED",
+        "BAREN-EXPDEF:check=\\liveNew",
+        "BAREN-EXPDEF:check=\\liveProtected",
+        "BAREN-EXPDEF:value=LIVE/\\liveProtected {X}",
+        "BAREN-EXPDEF:outside=LIVE"
+      ]
+    }
+  },
+  "negative": {
+    "already-defined.tex": {
+      "sha256": "a94112935aa4b8d9b8b53da7e88af8ab29c6922693f32a7b205f2ab69ecd4059",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! LaTeX Error: Control sequence \\existing already defined."
+      ]
+    },
+    "bad-parameter.tex": {
+      "sha256": "c48e70d0c12cacedea3338b17c6a2f3dc2d651f16bd42a07a3965e5084fd4a32",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Parameters must be numbered consecutively."
+      ]
+    },
+    "undefined-expansion.tex": {
+      "sha256": "8f89360c83f43b8631e7e0447824dd9e2bd187902635dcda0c41624cdf2d2a68",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\savedoutput \savedoutput=\output
+\newbox\captured \newcount\calls
+\output{%
+ \global\advance\calls1
+ \edef\frame{RETURN:\the\calls/\the\outputpenalty/\the\deadcycles/\the\currentgrouptype/\the\currentgrouplevel}%
+ \typeout{\frame}%
+ \ifnum\calls=1
+  \unvbox255\penalty-12347
+ \else
+  \global\setbox\captured\vbox{\unvbox255}%
+ \fi
+}
+\begin{document}\deadcycles=0\outputpenalty=17
+\begingroup
+ \outputpenalty=31
+ \setbox0\vbox{\hbox{Returned}\penalty-12345}\unvbox0\penalty0
+ \typeout{RETURN:INNER=\the\calls/\the\outputpenalty/\the\deadcycles}
+\endgroup
+\typeout{RETURN:OUTER=\the\calls/\the\outputpenalty/\the\deadcycles}
+\output=\savedoutput
+\noindent\box\captured
+\end{document}

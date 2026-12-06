@@ -1,0 +1,8 @@
+\documentclass{article}
+\newcount\countvalue\countvalue=2\newdimen\dimvalue\dimvalue=2pt
+\def\addition{+}
+\edef\result{\the\numexpr\countvalue\noexpand\addition3\relax}\typeout{BAREN-COUNT-STOP|\meaning\result}
+\edef\result{\the\numexpr\countvalue\noexpand\missing3\relax}\typeout{BAREN-UNDEFINED-STOP|\meaning\result}
+\edef\result{\the\dimexpr\dimvalue\noexpand\addition3pt\relax}\typeout{BAREN-DIM-STOP|\meaning\result}
+\edef\result{\the\numexpr\countvalue\noexpand\the\count03\relax}\typeout{BAREN-THE-STOP|\meaning\result}
+\begin{document}X\end{document}

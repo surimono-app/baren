@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\def\faces#1#2{\usefont{T1}{cmr}{#1}{#2}\probe{T\'{e} V\"{a} \'{A}V \c{c} \k{a} \v{z} \ae{} \oe{} \O{} \L{} \ss{} \TH{}}}
+\faces{m}{n}\faces{m}{it}\faces{m}{sl}\faces{m}{sc}\faces{bx}{n}
+\end{document}

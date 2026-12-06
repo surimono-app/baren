@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{headings}
+\protected\def\changing{\vbox{\immediate\openout3=head-out.txt\hbox{H}}}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\pagestyle{empty}\immediate\write3{BAREN-FILE}\immediate\closeout3 B.\end{document}

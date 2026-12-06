@@ -1,0 +1,66 @@
+\documentclass[a4paper]{article}
+\pagestyle{empty}
+\jfont\ja=upjisr-h at 10pt
+\def\probe#1{\setbox0=\hbox{\ja #1}\immediate\write16{BAREN-DIMS \number\wd0/\number\ht0/\number\dp0}}
+\begin{document}
+\ja\autospacing\autoxspacing
+\kanjiskip=1pt plus .5fil minus .25pt
+\xkanjiskip=2pt plus 1pt minus .25pt
+\xspcode`A=3 \inhibitxspcode`日=3
+\jfont\bigjp=upjisr-h at 12pt
+\probe{日{\bigjp 「}本}\probe{」{\bigjp 「}}\probe{・{\bigjp ・}}
+\probe{日\hbox{「本」}語}\probe{日\hbox to 20pt{日}本}
+\probe{日\hbox{日}}\probe{\hbox{日}日}
+\probe{日\hbox{「}}\probe{\hbox{「}日}
+\probe{日\hbox{」}}\probe{\hbox{」}日}
+\probe{日\hbox{・}}\probe{\hbox{・}日}
+\probe{日\hbox{。}}\probe{\hbox{。}日}
+\probe{日\hbox{…}}\probe{\hbox{…}日}
+\probe{「\hbox{日}}\probe{\hbox{日}「}
+\probe{「\hbox{「}}\probe{\hbox{「}「}
+\probe{「\hbox{」}}\probe{\hbox{」}「}
+\probe{「\hbox{・}}\probe{\hbox{・}「}
+\probe{「\hbox{。}}\probe{\hbox{。}「}
+\probe{「\hbox{…}}\probe{\hbox{…}「}
+\probe{」\hbox{日}}\probe{\hbox{日}」}
+\probe{」\hbox{「}}\probe{\hbox{「}」}
+\probe{」\hbox{」}}\probe{\hbox{」}」}
+\probe{」\hbox{・}}\probe{\hbox{・}」}
+\probe{」\hbox{。}}\probe{\hbox{。}」}
+\probe{」\hbox{…}}\probe{\hbox{…}」}
+\probe{・\hbox{日}}\probe{\hbox{日}・}
+\probe{・\hbox{「}}\probe{\hbox{「}・}
+\probe{・\hbox{」}}\probe{\hbox{」}・}
+\probe{・\hbox{・}}\probe{\hbox{・}・}
+\probe{・\hbox{。}}\probe{\hbox{。}・}
+\probe{・\hbox{…}}\probe{\hbox{…}・}
+\probe{。\hbox{日}}\probe{\hbox{日}。}
+\probe{。\hbox{「}}\probe{\hbox{「}。}
+\probe{。\hbox{」}}\probe{\hbox{」}。}
+\probe{。\hbox{・}}\probe{\hbox{・}。}
+\probe{。\hbox{。}}\probe{\hbox{。}。}
+\probe{。\hbox{…}}\probe{\hbox{…}。}
+\probe{…\hbox{日}}\probe{\hbox{日}…}
+\probe{…\hbox{「}}\probe{\hbox{「}…}
+\probe{…\hbox{」}}\probe{\hbox{」}…}
+\probe{…\hbox{・}}\probe{\hbox{・}…}
+\probe{…\hbox{。}}\probe{\hbox{。}…}
+\probe{…\hbox{…}}\probe{\hbox{…}…}
+\probe{日A本}\probe{A日A}\probe{AF日本AV}
+\probe{日\hbox{A}本}\probe{日\hbox{「}語}\probe{A\hbox{日}A}
+\probe{日\kern0pt A}\probe{日{}A}
+\probe{日\inhibitglue「}\probe{日「}\probe{日\inhibitglue 本}
+\probe{日本\kanjiskip=2pt 語}\probe{日{\kanjiskip=2pt 本}語}
+\probe{日本\noautospacing 語}\probe{日本\noautospacing 語\autospacing}
+\probe{日A日\xkanjiskip=3pt}
+\xspcode`A=0 \probe{日A}\probe{A日}
+\xspcode`A=1 \probe{日A}\probe{A日}
+\xspcode`A=2 \probe{日A}\probe{A日}
+\xspcode`A=3 \inhibitxspcode`日=0 \probe{日A}\probe{A日}
+\inhibitxspcode`日=1 \probe{日A}\probe{A日}
+\inhibitxspcode`日=2 \probe{日A}\probe{A日}
+\inhibitxspcode`日=3
+\noindent\hbox{A日A・日本A}\par
+\noindent\hbox{\ja A\hbox{日}A}\par
+\noindent\hbox to 12em{\ja 日本語A日本}
+\end{document}

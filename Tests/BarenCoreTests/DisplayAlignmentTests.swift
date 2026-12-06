@@ -1,0 +1,120 @@
+import XCTest
+@testable import BarenCore
+
+final class DisplayAlignmentTests: XCTestCase {
+    private func compile(_ body: String) throws -> CompilationOutput {
+        try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": #"\documentclass{baren}\pagestyle{empty}\begin{document}"# + body + #"\end{document}"#
+        ], fontProfile: .computerModern)
+    }
+
+    func testPrimitiveDisplayAlignmentRetainsRowsAndColumnWidths() throws {
+        let result = try compile(#"""
+        \baselineskip=12pt
+        \noindent X.
+        $$\tabskip=0pt plus1fil\halign to90pt{\hfil#\hfil&&#\hfil\cr
+          A&B&C\cr www&\omit ggg\cr}$$
+        \noindent Z.
+        """#)
+        let runs = result.document.pages.flatMap(\.runs)
+        let a = try XCTUnwrap(runs.first { $0.text == "A" })
+        let b = try XCTUnwrap(runs.first { $0.text == "B" })
+        let c = try XCTUnwrap(runs.first { $0.text == "C" })
+        let g = try XCTUnwrap(runs.first { $0.text == "g" })
+        XCTAssertEqual(a.ySP, b.ySP)
+        XCTAssertEqual(b.ySP, c.ySP)
+        XCTAssertEqual(g.ySP - b.ySP, 12 * 65536)
+        XCTAssertEqual(g.xSP, b.xSP)
+    }
+
+    func testEachAlignmentRowWritesItsActualShippedPage() throws {
+        let result = try compile(#"""
+        \textheight=50pt\baselineskip=12pt
+        \newwrite\out\immediate\openout\out=rows.txt
+        \noindent X.
+        $$\halign{#\hfil\cr
+          A\write\out{A=\thepage}\cr
+          \noalign{\penalty-10000}
+          B\write\out{B=\thepage}\cr}$$
+        """#)
+        XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["X.A", "B"])
+        XCTAssertEqual(result.auxiliary.files["rows.txt"], "A=1\nB=2\n")
+    }
+
+    func testDisplayRegistersAreLocalAndUseTheCurrentMeasure() throws {
+        let result = try compile(#"""
+        \displaywidth=7pt\displayindent=9pt\hsize=100pt
+        \everydisplay{\typeout{DISPLAY=\number\displaywidth/\number\displayindent}}
+        \noindent X$$\halign to\displaywidth{#\hfil\cr A\cr}$$
+        \typeout{OUTER=\number\displaywidth/\number\displayindent}
+        """#)
+        XCTAssertEqual(result.document.messages, ["DISPLAY=6553600/0", "OUTER=458752/589824"])
+    }
+
+    func testTemplateMathShiftDoesNotConsumeTheEntryBeforeOpeningItsGroup() throws {
+        let result = try compile(#"$$\halign{$#$&$#$\cr a&b\cr c&d\cr}$$"#)
+        let runs = result.document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "abcd")
+        XCTAssertEqual(runs[0].ySP, runs[1].ySP)
+        XCTAssertEqual(runs[2].ySP, runs[3].ySP)
+        XCTAssertGreaterThan(runs[2].ySP, runs[0].ySP)
+    }
+
+    func testNFSSSizeMacroChangesThePhysicalFontWithoutFontsizeCommand() throws {
+        let result = try compile(#"""
+        \makeatletter
+        $x_{\hbox{\let\f@size\sf@size\selectfont L}}
+          +y_{\hbox{\let\f@size\ssf@size\selectfont T}}$
+        \makeatother
+        """#)
+        let runs = result.document.pages.flatMap(\.runs)
+        let l = try XCTUnwrap(runs.first { $0.text == "L" })
+        let t = try XCTUnwrap(runs.first { $0.text == "T" })
+        XCTAssertEqual(l.texFont, "cmr7")
+        XCTAssertEqual(l.sizeSP, 7 * 65536)
+        XCTAssertEqual(t.texFont, "cmr5")
+        XCTAssertEqual(t.sizeSP, 5 * 65536)
+    }
+
+    func testWideEquationNumbersStayWithTheirFormulaOnSeparateLines() throws {
+        let result = try compile(#"""
+        \hsize=60pt\textheight=70pt
+        \noindent Before.
+        $$a+b+c+d+e+f\eqno(1)$$
+        \noindent Middle.
+        $$u+v+w+x+y+z\leqno(2)$$
+        """#)
+        let pages = result.document.pages
+        let rightPage = try XCTUnwrap(pages.first { $0.runs.contains { $0.text == "f" } })
+        let rightFormula = try XCTUnwrap(rightPage.runs.first { $0.text == "f" })
+        let rightTag = try XCTUnwrap(rightPage.runs.first { $0.text == "1" })
+        XCTAssertGreaterThan(rightTag.ySP, rightFormula.ySP)
+        let leftPage = try XCTUnwrap(pages.first { $0.runs.contains { $0.text == "z" } })
+        let leftFormula = try XCTUnwrap(leftPage.runs.first { $0.text == "z" })
+        let leftTag = try XCTUnwrap(leftPage.runs.first { $0.text == "2" })
+        XCTAssertLessThan(leftTag.ySP, leftFormula.ySP)
+    }
+
+    func testRunningRulesUseTheAlignmentWidthInsideWiderContainers() throws {
+        let result = try compile(#"""
+        $$\halign to30pt{#\hfil\cr A\cr\noalign{\hrule height1pt}B\cr}$$
+        \vbox{\halign to20pt{#\hfil\cr A\cr\noalign{\hrule height1pt}B\cr}\hbox to60pt{V\hfil}}
+        $$\halign to30pt{#\hfil\cr A\cr\noalign{\hrule width17pt height1pt}B\cr}$$
+        """#)
+        XCTAssertEqual(result.document.pages.flatMap(\.rules).map(\.widthSP), [30, 20, 17].map { $0 * 65536 })
+    }
+
+    func testDisplayShrinkKeepsTheOverfullDiagnostic() throws {
+        let result = try compile(#"$$\hbox to400pt{First\hfil Last}$$"#)
+        XCTAssertTrue(result.document.messages.contains { $0.contains("Overfull display math") })
+    }
+
+    func testMathMaterialCannotBeLostAroundAlignment() throws {
+        for source in [#"$$x\halign{#\cr A\cr}$$"#,
+                       #"$$\halign{#\cr A\cr}x$$"#,
+                       #"$\halign{#\cr A\cr}$"#,
+                       #"$$\halign{#\cr A\cr}\eqno(1)$$"#] {
+            XCTAssertThrowsError(try compile(source))
+        }
+    }
+}

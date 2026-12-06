@@ -1,0 +1,16 @@
+\documentclass{article}
+\makeatletter
+\newcount\p\newcount\depthofline\newdimen\k\newdimen\d\newskip\s
+\def\cl@page{%
+\global\p=\lastpenalty\relax\global\k=\lastkern\relax\global\s=\lastskip\relax
+\global\d=\prevdepth\relax\global\depthofline=\prevgraf\relax
+\typeout{BAREN-TAIL=\the\p/\the\k/\the\s/\the\d/\the\depthofline}%
+\typeout{BAREN-SNAPSHOT=\the\pagegoal/\the\pagetotal/\the\vsize/\the\outputpenalty/\the\deadcycles/\thepage}%
+}
+
+\begin{document}
+Age\newpage
+Bob\par\vskip15pt\kern2pt\penalty80\newpage
+Bet\par\vskip10pt\newpage
+Cvb
+\end{document}

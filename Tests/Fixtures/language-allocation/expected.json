@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "referenceProfile": {
+    "english": 0,
+    "italian": 1,
+    "nohyphenation": 2,
+    "count19": 2,
+    "patternScope": "English and bundled Italian; other languages have no loaded patterns"
+  },
+  "sources": {
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "tex/generic/babel/hyphen.cfg": "402fa9a57546f67f24a4c047ee387e6d6a4bb74bddf8434f15d3b72bb3550788",
+    "baren-resources/hyph-it.tex": "6ce56ed6ed2ca7c0688838e366e6595e0429f984f4fc6e96ec045cebb1e76a47",
+    "baren-fixtures/loadhyph-it.tex": "558b1e51cddc0de5f49b23f585dcc404939d918f7d7703392ea45a71b5628461"
+  },
+  "cases": {
+    "afterassignment-mutation.tex": {
+      "sourceSHA256": "f7b7312396b6807cf5c07eae8660fe6b976e9d02bf65b326686ab7e908e251a9",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-mutated:253,253,253"
+      ],
+      "errors": []
+    },
+    "afterassignment-reentrant.tex": {
+      "sourceSHA256": "ab9772ed2245254574de208dadbcb64216f88217fd5cad7f0221095031439287",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-reentrant:4,4,4,4"
+      ],
+      "errors": []
+    },
+    "afterassignment-stages.tex": {
+      "sourceSHA256": "f39d4bad721839228965c68cce9cfe36f6ee0788bb371b6f0d94d0320fb7c585",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-stage1:3,77,no",
+        "BAREN-LANG-stage2:3,3,no",
+        "BAREN-LANG-stage3:3,3,3"
+      ],
+      "errors": []
+    },
+    "allocate-alias.tex": {
+      "sourceSHA256": "df05584e86c2b843862a5ead6156f29f4ab4689a1ebeaf03e7004f65d8d542c9",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-allocated:3,4,4,4",
+        "BAREN-LANG-meaning:\\char\"3"
+      ],
+      "errors": []
+    },
+    "allocator-redefinition.tex": {
+      "sourceSHA256": "a23fa6c5308ce25c42c8cc70e5179198972e2e7cadcaf0f883e9f359ce50c80d",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-override:42,2",
+        "BAREN-LANG-restored:yes",
+        "BAREN-LANG-normal:3,3"
+      ],
+      "errors": []
+    },
+    "existing-allocation-independent.tex": {
+      "sourceSHA256": "c1a89c1c30ab1c27045aaf61d39d489bef02b3083798f6441a6c3dcf5e4d9d58",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-existing:17,23,2.0pt,3.0pt,3,3"
+      ],
+      "errors": []
+    },
+    "globaldefs-negative.tex": {
+      "sourceSHA256": "b7fff0a4b2761afb5bb1068b54b76d4b452f6523c971eca84c08d0f63ba18087",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-inner:3,3,3",
+        "BAREN-LANG-outer:2,77,no"
+      ],
+      "errors": []
+    },
+    "globaldefs-positive.tex": {
+      "sourceSHA256": "401cd0246f0a3d0cb5c5308c1092c44cb68d47b174f4f0f7bfccf1a21b269eef",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-inner:3,3,3",
+        "BAREN-LANG-outer:3,3,3,0"
+      ],
+      "errors": []
+    },
+    "group-global.tex": {
+      "sourceSHA256": "ec8b686892ccdf8cc469db064823403287ca43789c84f80f06e5da5ee6a1f83f",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-inner:3,3,3",
+        "BAREN-LANG-outer:3,3,77"
+      ],
+      "errors": []
+    },
+    "initial.tex": {
+      "sourceSHA256": "21f2c8cbe96db4e1a82e7713e7147e4066f3efad821496e862f40ae22a83914e",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-initial:2,0,1,2",
+        "BAREN-LANG-macro:same"
+      ],
+      "errors": []
+    },
+    "last-slot.tex": {
+      "sourceSHA256": "7ac2882fb732ea84511580579ff66e4bf76ea23485395509a4c197efade19df3",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-last:255,255,255,2"
+      ],
+      "errors": []
+    },
+    "zero-slot.tex": {
+      "sourceSHA256": "69e45959b6e96e22b61f683a05e28c6db455f1bb77178c07e33cd5f21dd0e4b4",
+      "referenceExit": 0,
+      "trace": [
+        "BAREN-LANG-zero:0,0,0"
+      ],
+      "errors": []
+    },
+    "negative/exhausted.tex": {
+      "sourceSHA256": "bfdfbe2b469ea9b39da4b6f9031f6082990f628c404a873febe57c606b48acee",
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! No room for a new \\language."
+      ]
+    },
+    "negative/invalid-target.tex": {
+      "sourceSHA256": "d143c00cbdc1292bd790c76b4dac74bbbabc6629cd173fa6a790240459e81027",
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/negative-character.tex": {
+      "sourceSHA256": "d5613f49264b2c627d19f833737a4af2f2b77e43b507ca8942f4c1a6f223871a",
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! Bad character code (-2)."
+      ]
+    },
+    "negative/negative-pointer.tex": {
+      "sourceSHA256": "18464b4e6d17a1fc75fca776f81e8e7f728366b01556f4d581c441bcdcc641e1",
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! No room for a new \\language."
+      ]
+    }
+  },
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "referenceBinarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2"
+}

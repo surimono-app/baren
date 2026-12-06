@@ -1,0 +1,17 @@
+\documentclass{article}
+\NewHook{once}
+\AddToHook{once}[kept]{\typeout{BAREN-HOOK:first}}
+\AddToHook{once}[gone]{\typeout{BAREN-HOOK:removed}}
+\RemoveFromHook{once}[gone]
+\UseOneTimeHook{once}
+\ExplSyntaxOn
+\hook_gput_code:nnn {once}{late}{\typeout{BAREN-HOOK:late}}
+\hook_use_once:n {once}
+\ExplSyntaxOff
+\AddToHook{begindocument}[gone]{\typeout{BAREN-HOOK:removed-begin}}
+\AddToHook{begindocument}[kept]{\typeout{BAREN-HOOK:begin}}
+\RemoveFromHook{begindocument}[gone]
+\AddToHook{enddocument}[gone]{\typeout{BAREN-HOOK:removed-end}}
+\RemoveFromHook{enddocument}[*]
+\AddToHook{enddocument}[kept]{\typeout{BAREN-HOOK:end}}
+\begin{document}ABC\end{document}

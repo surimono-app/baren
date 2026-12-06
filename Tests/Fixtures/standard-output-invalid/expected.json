@@ -1,0 +1,9 @@
+{
+  "output-loop-limit": {
+    "sourceSHA256": "189bf77340e3f892a636cd9ef6b90049e44c28dabdf8c7f329009ccb8def15ec",
+    "referenceExit": 1,
+    "trace": [],
+    "referenceDiagnostic": "Output loop---1 consecutive dead cycles",
+    "diagnostic": "Output loop: 1 consecutive dead cycles"
+  }
+}

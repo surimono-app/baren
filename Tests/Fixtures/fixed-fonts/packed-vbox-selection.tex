@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\typeout{BAREN-VBOX|before|\fontname\font|\number\dimexpr\baselineskip\relax}
+\setbox2=\vbox{%
+  \fontsize{12}{15}\selectfont
+  \typeout{BAREN-VBOX|inner|\fontname\font|\number\dimexpr\baselineskip\relax|\number\ht\strutbox|\number\dp\strutbox}%
+  \hbox{Ag}\hbox{Bg}}
+\typeout{BAREN-VBOX|outer|\fontname\font|\number\dimexpr\baselineskip\relax|\number\ht2|\number\dp2}
+\noindent\copy2\hbox{G}
+\end{document}

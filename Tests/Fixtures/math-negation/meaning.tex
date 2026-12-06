@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\let\savednot\not
+\let\savedneq\neq
+\renewcommand\not{+}
+\probe{REDEFINED}{a\neq b}
+\let\not\savednot
+\probe{RESTORED}{a\savedneq b}
+\mathcode`=="302B
+\probe{MATHCODE}{a\neq b}
+\end{document}

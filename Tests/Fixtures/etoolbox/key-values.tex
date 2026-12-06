@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\ExplSyntaxOn
+\DeclareKeys[testing]{
+ word .tl_set:N = \l_word_tl, flag .bool_set:N = \l_flag_bool,
+ choice .choices:nn = { a, b }{\edef\choiceText{#1/\l_keys_choice_tl/\int_use:N\l_keys_choice_int}},
+ plain .code:n = {\typeout{CHECK:PLAIN=[\detokenize{#1}]}},
+ noval .code:n = {\typeout{CHECK:NOVAL=[\detokenize{#1}]}}, noval .value_forbidden:n=true,
+ load .usage=load, load .code:n={\typeout{CHECK:LOAD=[#1]}}
+}
+\SetKeys[testing]{plain,noval,choice=b,flag,load=ok, word={{a,b}=c} }
+\typeout{CHECK:WORD=[\l_word_tl]/[\bool_if:NTF\l_flag_bool{T}{F}]}
+\let\resultWord\l_word_tl\ExplSyntaxOff\begin{document}\choiceText. \resultWord.\end{document}

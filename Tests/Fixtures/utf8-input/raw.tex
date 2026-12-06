@@ -1,0 +1,8 @@
+\UseRawInputEncoding
+\documentclass{article}
+\def\Bytes#1#2\STOP{\typeout{BAREN:BYTES=\number`#1,\number`#2}}
+\typeout{BAREN:RAW=\the\catcode195,\the\catcode169}
+\Bytes é\STOP
+\begin{document}
+\noindent Raw input remains available.
+\end{document}

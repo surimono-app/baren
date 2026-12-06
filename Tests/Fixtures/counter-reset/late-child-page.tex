@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\newcounter{p}\@addtoreset{x}{p}\newcounter{x}
+\setcounter{x}{7}\stepcounter{p}
+\typeout{BAREN-LATE-CHILD=\arabic{x}/\theHx}
+\@addtoreset{s}{page}\newcounter{s}\newcounter{t}[s]
+\begin{document}
+\setcounter{s}{5}\setcounter{t}{6}\noindent First.\newpage
+\typeout{BAREN-PAGE=\thepage/\arabic{s}/\arabic{t}}
+\noindent Second: \arabic{s}, \arabic{t}.
+\end{document}

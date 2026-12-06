@@ -1,0 +1,4 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\append{}{B}
+\begin{document}X\end{document}

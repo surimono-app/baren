@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\def\CurrentOption{alpha}
+\def\@unusedoptionlist{alpha,beta,last}
+\def\ds@alpha{\typeout{RAW-CLASS:handler=alpha}}
+\def\ds@beta{\typeout{RAW-CLASS:handler=beta,unused=\@unusedoptionlist}}
+\def\afteroptionassignment{\typeout{RAW-CLASS:after=\CurrentOption/\@unusedoptionlist}\def\CurrentOption{beta}}
+\afterassignment\afteroptionassignment\@use@ption
+\typeout{RAW-CLASS:final=\CurrentOption/\@unusedoptionlist}
+\let\@unusedoptionlist\@empty
+\makeatother
+\begin{document}Option handler.\end{document}

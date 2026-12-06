@@ -1,0 +1,3 @@
+GOAL:A=20.0pt/20.0pt
+GOAL:B=20.0pt/100.0pt
+GOAL:C=550.0pt/550.0pt

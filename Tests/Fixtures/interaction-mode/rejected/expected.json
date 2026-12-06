@@ -1,0 +1,17 @@
+{
+  "arithmetic": {
+    "sourceSHA256": "1a179babdd4b1219d7bd448e5e4c5c34c6006345add612d5d319acbcd15ffbf8",
+    "referenceDiagnostic": "! You can't use `\\interactionmode' after \\advance.",
+    "nativeDiagnostic": "Expected a count or dimension register after advance"
+  },
+  "outside-range": {
+    "sourceSHA256": "131e5eb6754e51bbfc788be9dd14f1e1e9fb319ce3aaa329738316144e8f8faa",
+    "referenceDiagnostic": "! Bad interaction mode (4).",
+    "nativeDiagnostic": "Interaction mode outside 0...3"
+  },
+  "negative": {
+    "sourceSHA256": "0b078416464d635a7d568b617bce773a07191e36465e27c51ad87f973032a833",
+    "referenceDiagnostic": "! Bad interaction mode (-1).",
+    "nativeDiagnostic": "Interaction mode outside 0...3"
+  }
+}

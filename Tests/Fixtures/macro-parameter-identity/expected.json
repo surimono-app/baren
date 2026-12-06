@@ -1,0 +1,90 @@
+{
+  "aliases-and-scope": {
+    "sourceSHA256": "1a6d597e96b4e1517bc13e1e5848b87417a6acc19ce64ecc2bd3969e860988fb",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-INNER=macro:#1->#1",
+      "BAREN-LOCAL-SAME=no",
+      "BAREN-RESTORED=macro:!1->!1",
+      "BAREN-RESTORED-SAME=yes",
+      "BAREN-ORDINARY-SAME=no"
+    ],
+    "errors": []
+  },
+  "declarations": {
+    "sourceSHA256": "57e2ffbea85d687f0e11ed2217034912b4efbd8f97c84e05af348681327ef84f",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-A=macro:#1->#1",
+      "BAREN-B=macro:!1->!1",
+      "BAREN-C=macro:!1->!1",
+      "BAREN-D=macro:#1->#1",
+      "BAREN-AB=no",
+      "BAREN-BC=yes",
+      "BAREN-AD=yes"
+    ],
+    "errors": []
+  },
+  "delimiters": {
+    "sourceSHA256": "e59d851e8e0471d4265103743098a67f1cdc051cd6ec09877f022e3d30cf9993",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-A=macro:pre!1,!2;->[!2/!1]",
+      "BAREN-C=macro:pre#1,!2;->[!2/!1]",
+      "BAREN-D=macro:!1{->!1{",
+      "BAREN-AB=yes",
+      "BAREN-AC=no",
+      "BAREN-EXPAND=[Second/First]"
+    ],
+    "errors": []
+  },
+  "expanded": {
+    "sourceSHA256": "b38effe9e8c4482caa5346e5edd08f282fa137f3e75834417b35d0f4a88e318b",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-A=macro:!1->X!1!1",
+      "BAREN-B=macro:!1->X!1!1",
+      "BAREN-C=macro:?1->##1!!1",
+      "BAREN-AB=yes",
+      "BAREN-EXPAND=XQQ/##1!!1"
+    ],
+    "errors": []
+  },
+  "mixed-markers": {
+    "sourceSHA256": "56e0513ef18d5a3d9697eefc248046ffd6b1b985459f7d97a3aef41ad28fe2d7",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-A=macro:#1!2?3->?3?1?2",
+      "BAREN-B=macro:#1!2?3->?3?1?2",
+      "BAREN-C=macro:#1#2?3->?3?1?2",
+      "BAREN-AB=yes",
+      "BAREN-AC=no",
+      "BAREN-EXPAND=CAB/CAB/CAB"
+    ],
+    "errors": []
+  },
+  "nested-and-literals": {
+    "sourceSHA256": "a6a34952e950ec363fb1a302c991effe005d2bbd73520734b4c91e6660d640ef",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-FACTORY=macro:!1->\\def \\inner ??1{!1??1}",
+      "BAREN-LITERAL=macro:!1->!1!!??",
+      "BAREN-SAME=macro:!1->!1!!!!",
+      "BAREN-INNER=macro:?1->A?1",
+      "BAREN-EXPAND=AB",
+      "BAREN-EQUAL=no"
+    ],
+    "errors": []
+  },
+  "expl-functions": {
+    "sourceSHA256": "c33f7b1e174afc8f8969428f47c5eaa10b5251fa96ad835ff70c683e554741cf",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-FUNCTION=\\long macro:!1->!1",
+      "BAREN-CONDITIONAL=\\long macro:!1->\\ifnum !1>0\\relax \\prg_return_true: \\else \\prg_return_false: \\fi \\exp_end: ",
+      "BAREN-PREDICATE=\\long macro:!1->\\ifnum !1>0\\relax \\prg_return_true: \\else \\prg_return_false: \\fi \\exp_end: \\c_true_bool \\c_false_bool ",
+      "BAREN-VALUES=A/\\relax Y/N"
+    ],
+    "errors": []
+  }
+}

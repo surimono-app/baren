@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\arrayrulewidth=26215sp\doublerulesep=3pt\arraycolsep=4pt
+\probe{ODD}{\begin{array}{||c||r||}a&\frac{b}{c}\\d&e\end{array}}
+\probe{TOP}{\begin{array}[t]{|c|}a\\[3pt]b\end{array}}
+\probe{BOTTOM}{\begin{array}[b]{|c|}a\\[-2pt]b\end{array}}
+{\arrayrulewidth=0pt\probe{ZERO}{\begin{array}{||c||}a\\b\end{array}}}
+\end{document}

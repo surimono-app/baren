@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\@unusedoptionlist{alpha,beta,alpha,last}
+\def\CurrentOption{alpha=value}
+\expandafter\def\csname ds@alpha=value\endcsname{\typeout{RAW-CLASS:duplicate=\@unusedoptionlist}}
+\@use@ption
+\def\CurrentOption{missing}
+\typeout{RAW-CLASS:before=\meaning\ds@missing}
+\@use@ption
+\typeout{RAW-CLASS:after=\meaning\ds@missing,unused=\@unusedoptionlist}
+\let\@unusedoptionlist\@empty
+\makeatother
+\begin{document}Option handler.\end{document}

@@ -1,0 +1,13 @@
+\documentclass[uplatex,a5paper]{jsarticle}
+\begin{document}
+\newbox\tabbox
+\def\trial#1{\setbox\tabbox=\hbox{#1}\typeout{BAREN-DIMS \number\wd\tabbox,\number\ht\tabbox,\number\dp\tabbox}\noindent L\copy\tabbox R\par}
+\trial{\begin{tabular}{@{\quad}r}\relax\end{tabular}}
+\trial{\begin{tabular}{lcr}A&\relax&B\\C&&D\end{tabular}}
+\trial{\begin{tabular}{@{}rcc@{}}W\kern-2pt V&\relax\end{tabular}}
+\trial{\begin{tabular}{cl}A&\hskip1pt\end{tabular}}
+\trial{\begin{tabular}{cc}A&\hbox{}\end{tabular}}
+\trial{\begin{tabular}{@{}rrll@{}}  \\\hbox{XX}&{A}V foo&\end{tabular}}
+\noindent X\begin{tabular}[t]{c} A\end{tabular} Y\par
+\noindent X\begin{tabular}[t]{c}A\end{tabular}Y
+\end{document}

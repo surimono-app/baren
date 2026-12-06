@@ -1,0 +1,38 @@
+\documentclass{article}
+\usepackage{fontspec}
+\ifdefined\directlua\defaultfontfeatures{Renderer=HarfBuzz}\fi
+\setmainfont[Path=./]{lmroman10-regular.otf}
+\newfontface\withoutLigatures[Path=./,Ligatures=NoCommon]{lmroman10-regular.otf}
+\pagestyle{empty}
+\begin{document}
+\ifdefined\XeTeXversion
+  \typeout{BAREN-ENGINE=XE}
+  \XeTeXgenerateactualtext=1
+\else
+  \typeout{BAREN-ENGINE=LUA}
+\fi
+\setbox0=\hbox{office}
+\setbox2=\hbox{\withoutLigatures office}
+\typeout{BAREN-LIGATURE-WIDTH=\number\wd0}
+\typeout{BAREN-SEPARATE-WIDTH=\number\wd2}
+\ifdefined\directlua
+  \directlua{
+    for _, reg in ipairs({0,2}) do
+      local ids = {}
+      local function collect(list)
+        for g in node.traverse(list) do
+          if g.id == node.id("glyph") then
+            local f = font.getfont(g.font)
+            table.insert(ids, tostring(f.characters[g.char].index))
+          elseif g.id == node.id("disc") then
+            collect(g.replace)
+          end
+        end
+      end
+      collect(tex.box[reg].list)
+      texio.write_nl("term and log", "BAREN-GLYPHS-" .. reg .. "=" .. table.concat(ids, ","))
+    end
+  }
+\fi
+\noindent\box0\par\noindent\box2\par
+\end{document}

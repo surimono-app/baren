@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\afterhook{\typeout{BAREN-EXPDEF:after=\barenValue}}
+\afterassignment\afterhook\cs_new:Npe\barenValue{NEW}
+{\def\cs_gset:Npe#1{\typeout{BAREN-EXPDEF:custom-base}\long\gdef#1}
+\cs_new:Npe\forwarded#1{#1}\typeout{BAREN-EXPDEF:forwarded=\forwarded{X}}}
+\typeout{BAREN-EXPDEF:survives=\forwarded{Y}}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

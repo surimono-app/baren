@@ -1,0 +1,7 @@
+\documentclass[journal]{IEEEtran}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\typeout{P:#1=\number\pagegoal/\number\pagetotal}}
+\probe{EMPTY}\noindent Line one.\probe{RUN}\par\probe{LINE}
+\vskip 2pt\probe{GLUE}\noindent Two.\par\probe{SECOND}\clearpage\probe{CLEAR}
+\end{document}

@@ -1,0 +1,13 @@
+BAREN:top-hbox=3/1/ih
+BAREN:running-hbox=2/1/ih
+BAREN:packed-hbox=3/2/ih
+BAREN:vtop=5/2/iv
+BAREN:cell=6/3/ih
+BAREN:noalign=7/4/iv
+BAREN:pre=10/1/ih
+BAREN:post=10/1/ih
+BAREN:nobreak=10/1/ih
+BAREN:choice-d=13/2/im
+BAREN:choice-t=13/2/im
+BAREN:choice-s=13/2/im
+BAREN:choice-ss=13/2/im

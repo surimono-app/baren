@@ -1,0 +1,42 @@
+\documentclass[twocolumn,twoside]{article}
+\makeatletter
+\let\primitive@output\output
+\newtoks\originalroutine \originalroutine=\primitive@output
+\edef\savedprogram{\the\primitive@output}
+\typeout{OUT-FORMAT=[\meaning\savedprogram]}
+% The REVTeX class unwraps the primitive's implicit group before replacing it.
+\long\def\@tempa#1\@@nil{#1}%
+\toks@\expandafter\expandafter\expandafter{\expandafter\@tempa\the\primitive@output\@@nil}
+\newtoks\output@latex
+\output@latex\expandafter{\the\toks@}
+\let\output\output@latex
+\edef\bodyprogram{\the\output}
+\typeout{OUT-UNWRAP=[\meaning\bodyprogram]}
+\let\hold\holdinginserts
+\typeout{OUT-HOLD-INITIAL=\the\hold}
+\begingroup\hold=5 \advance\hold by -2 \typeout{OUT-HOLD-LOCAL=\the\holdinginserts}\endgroup
+\typeout{OUT-HOLD-RESTORED=\the\hold}
+\begingroup\global\hold=-2 \endgroup\typeout{OUT-HOLD-GLOBAL=\the\hold}
+\def\dispatch@output{unused}
+\primitive@output{\dispatch@output}
+\edef\savedprogram{\the\primitive@output}
+\typeout{OUT-ASSIGN=[\meaning\savedprogram]}
+\begingroup
+  \primitive@output=\output
+  \edef\savedprogram{\the\primitive@output}
+  \ifx\savedprogram\bodyprogram\typeout{OUT-COPY=equal}\fi
+  \primitive@output{}
+  \edef\savedprogram{\the\primitive@output}
+  \typeout{OUT-EMPTY=[\meaning\savedprogram]}
+\endgroup
+\edef\savedprogram{\the\primitive@output}
+\typeout{OUT-SCOPE=[\meaning\savedprogram]}
+\primitive@output=\originalroutine
+\let\output\primitive@output
+\makeatother
+\begin{document}
+First left.\footnote{Held note.\write16{OUT-NOTE-HELD}}\par
+\holdinginserts=1 \newpage
+First right.\footnote{Printed note.\write16{OUT-NOTE-PRINTED}}\par
+\holdinginserts=0 \newpage
+Second left.\newpage Second right.\end{document}

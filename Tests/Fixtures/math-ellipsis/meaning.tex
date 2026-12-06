@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{$#2$}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\let\savedlow\mathellipsis\let\savedcenter\cdots\let\savedldotp\ldotp\let\savedcdotp\cdotp
+\def\ldotp{+}\probe{REDEFINED-LOW}{a\savedlow b}
+\let\ldotp\savedldotp\probe{RESTORED-LOW}{a\savedlow b}
+\def\cdotp{=}\probe{REDEFINED-CENTER}{a\savedcenter b}
+\let\cdotp\savedcdotp\probe{RESTORED-CENTER}{a\savedcenter b}
+\mathcode`.="302B\probe{MATHCODE}{a\mathellipsis b+\cdots+c}
+\protected@edef\savedwrite{\mathellipsis\cdots}\probe{PROTECTED}{a\savedwrite b}
+\end{document}

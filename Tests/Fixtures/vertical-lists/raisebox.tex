@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-RAISED-#1=\number\wd0/\number\ht0/\number\dp0}\noindent X\box0Y\par}
+\setbox0=\hbox{\raisebox{3pt}{Age}}\report{UP}
+\setbox0=\hbox{\raisebox{-2pt}[10pt]{g}}\report{DOWN}
+\setbox0=\hbox{\raisebox{.5\height}[0pt][0pt]{gy}}\report{ZERODIMS}
+\setbox0=\hbox{\raisebox{\depth}[\totalheight][.25\width]{gZ}}\report{MEASURED}
+\setbox0=\hbox{\raisebox{1pt}{A\raisebox{-3pt}{B}C}}\report{NESTED}
+\setbox0=\hbox{$a+\raisebox{2pt}{Z}+b$}\report{MATH}
+\end{document}

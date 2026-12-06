@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage[one]{sub/probe}\usepackage[one]{alt/probe}
+\makeatletter
+\@ifpackageloaded{probe}{\typeout{MARK:BASE-LOADED}}{\typeout{MARK:BASE-MISSING}}
+\@ifpackageloaded{sub/probe}{\typeout{MARK:PATH-LOADED}}{\typeout{MARK:PATH-MISSING}}
+\@ifpackagewith{probe}{one}{\typeout{MARK:BASE-OPTION}}{\typeout{MARK:BASE-NO-OPTION}}
+\@ifpackagewith{sub/probe}{one}{\typeout{MARK:PATH-OPTION}}{\typeout{MARK:PATH-NO-OPTION}}
+\@ifpackagelater{probe}{2024/01/01}{\typeout{MARK:VERSION-PRESENT}}{\typeout{MARK:VERSION-MISSING}}
+\makeatother
+\pagestyle{empty}\begin{document}\noindent Option identity.\par\end{document}

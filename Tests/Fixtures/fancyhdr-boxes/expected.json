@@ -1,0 +1,37 @@
+{
+  "sources": {
+    "base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "fancyhdr/fancyhdr.sty": "9130c52f91087abc6d223164ffa587e207e3257fcbcd069ef09ecb5391043f14"
+  },
+  "cases": {
+    "foot-fields.tex": {
+      "sha256": "c234b00516c09d6d0f4394a24f6c1cdbf6319e70089e8daf3000700dc00093ba",
+      "referencePagesSHA256": "c8e174063484fe93613d0152c19888c8c512d8364c79b4549763a27ae3cf5ab3",
+      "trace": [
+        "BAREN-BOX=345.0pt/12.0pt/3.60004pt"
+      ]
+    },
+    "foot.tex": {
+      "sha256": "e40749292f1014ae4de9e39fd9058b653a7c65783a50f382711b0c99d45113a9",
+      "referencePagesSHA256": "865d3fcd8ce0180ac146e4d99bda6d46bcfdb2f343d1e2937454f47698bd7f8a",
+      "trace": [
+        "BAREN-BOX=345.0pt/12.0pt/3.60004pt"
+      ]
+    },
+    "head-fields.tex": {
+      "sha256": "8aaf5ea21eff01e0a3b9a68849bd82a0f6df4be0a8fb5871ef262646a8a37d03",
+      "referencePagesSHA256": "ad1acca32815e69ca3b6b18d3646a2f7ed57630241a5859021f0151baba5f4bf",
+      "trace": [
+        "BAREN-BOX=345.0pt/12.0pt/0.0pt"
+      ]
+    },
+    "head.tex": {
+      "sha256": "4e9a8f5cd59d28c6dee01d95ddcf699924bdfe3595d6b511951903e78d2c1773",
+      "referencePagesSHA256": "b2d2d08c3af1af3220689e0c931a19ea1f4e5c8af33b2168bfdc7246f19a9462",
+      "trace": [
+        "BAREN-BOX=345.0pt/12.0pt/0.0pt"
+      ]
+    }
+  }
+}

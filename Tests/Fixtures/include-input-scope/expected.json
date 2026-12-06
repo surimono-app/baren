@@ -1,0 +1,43 @@
+{
+  "distributionSHA256": "1a55cd067f561afc62f1239afaa1c382ebdb391928dc98c5261571bb2bce2482",
+  "cases": {
+    "plain": {
+      "sources": {
+        "main.tex": "d95a1f88f638345d68211777127c96307755acc71b4dd2dd66e49166fe94f672"
+      },
+      "auxiliaryFiles": {
+        "main.aux": "\\relax \n\\@input{shared.aux}\n\\gdef \\@abspage@last{3}\n",
+        "shared.aux": "\\relax \n\\newlabel{part}{{1}{2}{}{scope.1}{}}\n\\@setckpt{shared}{\n\\setcounter{page}{3}\n\\setcounter{equation}{0}\n\\setcounter{enumi}{0}\n\\setcounter{enumii}{0}\n\\setcounter{enumiii}{0}\n\\setcounter{enumiv}{0}\n\\setcounter{footnote}{0}\n\\setcounter{mpfootnote}{0}\n\\setcounter{part}{0}\n\\setcounter{section}{0}\n\\setcounter{subsection}{0}\n\\setcounter{subsubsection}{0}\n\\setcounter{paragraph}{0}\n\\setcounter{subparagraph}{0}\n\\setcounter{figure}{0}\n\\setcounter{table}{0}\n\\setcounter{scope}{1}\n}\n"
+      },
+      "traces": [
+        "PART scope=remote"
+      ],
+      "referencePasses": 2
+    },
+    "missing": {
+      "sources": {
+        "main.tex": "17ccb1eda3e4bffe1b4cf984d40704e9cb7ae3761a7c6fb67f23e8ff4f298304"
+      },
+      "auxiliaryFiles": {
+        "main.aux": "\\relax \n\\@input{./shared.aux}\n\\gdef \\@abspage@last{2}\n",
+        "shared.aux": "\\relax \n\\@setckpt{./shared}{\n\\setcounter{page}{2}\n\\setcounter{equation}{0}\n\\setcounter{enumi}{0}\n\\setcounter{enumii}{0}\n\\setcounter{enumiii}{0}\n\\setcounter{enumiv}{0}\n\\setcounter{footnote}{0}\n\\setcounter{mpfootnote}{0}\n\\setcounter{part}{0}\n\\setcounter{section}{0}\n\\setcounter{subsection}{0}\n\\setcounter{subsubsection}{0}\n\\setcounter{paragraph}{0}\n\\setcounter{subparagraph}{0}\n\\setcounter{figure}{0}\n\\setcounter{table}{0}\n\\setcounter{scope}{0}\n}\n"
+      },
+      "traces": [],
+      "referencePasses": 2
+    },
+    "local": {
+      "sources": {
+        "main.tex": "17ccb1eda3e4bffe1b4cf984d40704e9cb7ae3761a7c6fb67f23e8ff4f298304",
+        "shared.tex": "f464dd496e76b5ce92146d357a4d992276d72cbc2283fed8734f4540ae026b6b"
+      },
+      "auxiliaryFiles": {
+        "main.aux": "\\relax \n\\@input{./shared.aux}\n\\gdef \\@abspage@last{3}\n",
+        "shared.aux": "\\relax \n\\newlabel{part}{{1}{2}{}{scope.1}{}}\n\\@setckpt{./shared}{\n\\setcounter{page}{3}\n\\setcounter{equation}{0}\n\\setcounter{enumi}{0}\n\\setcounter{enumii}{0}\n\\setcounter{enumiii}{0}\n\\setcounter{enumiv}{0}\n\\setcounter{footnote}{0}\n\\setcounter{mpfootnote}{0}\n\\setcounter{part}{0}\n\\setcounter{section}{0}\n\\setcounter{subsection}{0}\n\\setcounter{subsubsection}{0}\n\\setcounter{paragraph}{0}\n\\setcounter{subparagraph}{0}\n\\setcounter{figure}{0}\n\\setcounter{table}{0}\n\\setcounter{scope}{1}\n}\n"
+      },
+      "traces": [
+        "PART scope=local"
+      ],
+      "referencePasses": 2
+    }
+  }
+}

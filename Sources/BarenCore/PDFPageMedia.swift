@@ -1,0 +1,42 @@
+public enum PDFMediaAxis: Sendable { case width, height }
+
+/// Assignments to these pdfTeX primitives have ordinary TeX group scope.
+struct PDFMediaRegisters: Equatable {
+    var width: Int64?
+    var height: Int64?
+}
+
+extension EngineJob {
+    static let pdfTeXFormatPaper = PDFMediaRegisters(width: texDimension("210mm"), height: texDimension("297mm"))
+
+    var usesPDFTeXFormatPaper: Bool {
+        engineProfile == .standard && pageProfileActive && loader.loaded["baren.cls"] == nil
+    }
+
+    /// Explicit driver dimensions are captured at each shipout. They override
+    /// the dimensions in the pinned pdfLaTeX format without reflowing the page.
+    func resolveOutputMedia(_ document: PageDocument) throws -> PageDocument {
+        let resolved = DVIPaperSpecial.resolve(document, initial: firstPageDVIPaper)
+        let document = resolved.document
+        // dvips performs a document-wide prescan. pdfTeX's direct PDF output
+        // ignores papersize specials and uses its own shipout registers.
+        let dviPaper = engineProfile == .dvi ? resolved.paper : nil
+        let paper = usesPDFTeXFormatPaper ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
+        let pages = try document.pages.map { original in
+            var page = original
+            let width = readerPageFrame != nil ? page.widthSP : (dviPaper?.width ?? page.mediaWidthSP ?? paper.width ?? page.widthSP)
+            let height = readerPageFrame != nil ? page.heightSP : (dviPaper?.height ?? page.mediaHeightSP ?? paper.height ?? page.heightSP)
+            guard width > 0, height > 0 else {
+                throw BarenError("An automatic PDF page dimension derived from the shipped box is unsupported")
+            }
+            guard width <= 4000 * 65536, height <= 4000 * 65536 else {
+                throw BarenError("PDF output paper exceeds the renderer's 4000pt dimension limit")
+            }
+            page.mediaWidthSP = width == page.widthSP ? nil : width
+            page.mediaHeightSP = height == page.heightSP ? nil : height
+            return page
+        }
+        return PageDocument(version: document.version, units: document.units, producer: document.producer,
+                            pages: pages, inputs: document.inputs, messages: document.messages)
+    }
+}

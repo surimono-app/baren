@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\def\literal{A##B}
+\typeout{BAREN-LITERAL=\literal}
+\typeout{BAREN-MEANING=\meaning\literal}
+\begingroup
+  \catcode`\!=6
+  \gdef\mixed{A#!B}
+\endgroup
+\typeout{BAREN-MIXED=\mixed}
+\typeout{BAREN-MIXED-MEANING=\meaning\mixed}
+\def\argument#1{L#1R}
+\typeout{BAREN-ARGUMENT=\argument{X}}
+\makeatother
+\begin{document}Parameter markers remain decoded.\end{document}

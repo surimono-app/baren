@@ -1,0 +1,9 @@
+\documentclass[uplatex,twocolumn,twoside,column_gap=3zw]{jlreq}
+\columnseprule=.4pt
+\begin{document}
+第一段\label{first}\par\newpage
+第二段\label{second}\par\newpage
+三番目\label{third}\clearpage
+四番目\label{fourth}\par
+\pageref{first}・\pageref{second}・\pageref{third}・\pageref{fourth}
+\end{document}

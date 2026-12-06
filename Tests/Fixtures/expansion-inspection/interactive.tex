@@ -1,0 +1,10 @@
+\def\log#1{\immediate\write16{BAREN:#1}}
+\def\short#1!{\log{UNREACHED}}
+\count6=8
+{\count6=11 \log{START=\the\count6}
+\errmessage{first intervention}
+\log{AFTER=\the\count6}
+\edef\result{x\unknownword y}\log{EDEF=\result}
+\short a\par
+\log{AFTERSHORT}}
+\log{OUTER=\the\count6}

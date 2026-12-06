@@ -1,0 +1,6 @@
+\documentclass{article}
+\makeatletter\begin{document}
+\begingroup\catcode`1=11\relax\gdef\badnumber{1}\endgroup
+\AddToHookNext{selectfont}{\let\f@linespread\badnumber}
+\fontsize{10}{12}\selectfont
+X\end{document}

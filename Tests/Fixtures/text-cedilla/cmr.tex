@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{Fran\c{c}ois, \c{C}a, \c{s}, \c{S}, \c{a}, \c{e}, \c{g}}
+\probe{\c{c}V \c{C}V \c{} A\c{c} AV}
+{\itshape\probe{Fran\c{c}ois, \c{C}a, \c{s}, \c{S}, \c{a}, \c{e}, \c{g}}}
+{\bfseries\probe{Fran\c{c}ois, \c{C}a, \c{s}, \c{S}, \c{a}, \c{e}, \c{g}}}
+\end{document}

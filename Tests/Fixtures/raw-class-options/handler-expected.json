@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "fonts/tfm/public/cm/cmr12.tfm": "1ce8af37ed38e93940829d3540e494eaaddc5201758d036b9074467e70a738dc",
+    "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "tex/latex/base/size12.clo": "690c1b1684b0959d086201804e62c4758ad040f2c5e0401fe5e313707f7ec1da",
+    "tex/latex/graphics/keyval.sty": "011ba643109d799f8a475cbfc27618e160a998635df36f2def55f819342deda9",
+    "tex/latex/koma-script/scrbase.sty": "da5947fab7c8e02be71ef420cb87ab02126a7cbec26fb2a144c82b7362f50849",
+    "tex/latex/koma-script/scrkbase.sty": "05b96568452db7c3ed6a2b7be2617c7e2f0e526960013bbabc2c9bf32c000190",
+    "tex/latex/koma-script/scrlfile-hook.sty": "4e75d66e9567c7e2bf7bb29234c29ca7dee377a3c0696d313abedbaed0d286dc",
+    "tex/latex/koma-script/scrlfile.sty": "fc027074fc6453b425fc9b43b60029fb899f8949fbd464187933bfd358f2d609",
+    "tex/latex/koma-script/scrlogo.sty": "09a32ce5ef442a20b7b40c139de472836796366113dbc98e3302c909b983a099",
+    "tex/latex/koma-script/typearea.sty": "db6370bebb6d2cbf288da785ea33989261c8f4b727ad504a84af661bb25f2c95",
+    "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+  },
+  "cases": {
+    "use-option-after-begin": {
+      "files": {
+        "main.tex": "612e482660c5bd993b621fa9a05ba0e1c1af5313e5ff70242fa4f32ff1455093"
+      },
+      "referenceExit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Can be used only in preamble."
+      ],
+      "expectedNativeDiagnostic": "Command can be used only in the preamble"
+    },
+    "use-option-afterassignment": {
+      "files": {
+        "main.tex": "761cf807a5941de676b8d229e7f191ccc20e25b2472f30c195cb8dbcae75c460"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:after=alpha/alpha,beta,last",
+        "RAW-CLASS:handler=beta,unused=alpha,last",
+        "RAW-CLASS:final=beta/alpha,last"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-captured-removal": {
+      "files": {
+        "main.tex": "1c3074ace61f8568213756067788fa44106d022b971ccd1a35f608d1e99b0c0c"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:captured=alpha=value/alpha,beta,alpha",
+        "RAW-CLASS:live-handler=beta,unused=beta,alpha",
+        "RAW-CLASS:inner-final=beta/beta,alpha",
+        "RAW-CLASS:outer-final=alpha=value/alpha,beta,alpha"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-key-values": {
+      "files": {
+        "main.tex": "3f01035811c2af327980ee6952e1fdd1c9e1368ce2b9e5cb2bf161846b7a49b9"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:handler=alpha-value,unused=keep,beta,last",
+        "RAW-CLASS:handler=beta,unused=keep,last",
+        "RAW-CLASS:current=beta"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-live-scope": {
+      "files": {
+        "main.tex": "91063d85036e5a958645c56175c3f469cedc2ffcc2372c6a14b3dafe4f659a35"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:inner=beta",
+        "RAW-CLASS:inner-list=beta",
+        "RAW-CLASS:restored-list=alpha,beta",
+        "RAW-CLASS:outer=beta"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-remove-first": {
+      "files": {
+        "main.tex": "2bfc112c118cf58683dd0666226eb3e541f46456a9b5e4e7544056bcda17e117"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:duplicate=beta,alpha,last",
+        "RAW-CLASS:before=undefined",
+        "RAW-CLASS:after=\\relax,unused=beta,alpha,last"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-saved-after-begin": {
+      "files": {
+        "main.tex": "96dbf165c2e1dc4714dd294ca07bd73909b7212d507018a09fd81d0082d8ea36"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:saved-body=beta"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-saved-alias": {
+      "files": {
+        "main.tex": "08805802b9f802f0da8fa6a55690f131486cf8c75d5d79531cac7ca574694a18"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:replacement=alpha,beta",
+        "RAW-CLASS:saved=beta"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "use-option-trim-key": {
+      "files": {
+        "main.tex": "56c90e14e819aff99672f87d65c435fef5e8f2625e90606220c2d92515613e02"
+      },
+      "referenceExit": 0,
+      "trace": [
+        "RAW-CLASS:trimmed=keep,last"
+      ],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    },
+    "typearea-regression": {
+      "files": {
+        "main.tex": "398a28ca67d662d70f16487c99fd72e76673bbeb45be3885c82e4021a1ffa4db"
+      },
+      "referenceExit": 0,
+      "trace": [],
+      "errors": [],
+      "expectedNativeDiagnostic": null
+    }
+  },
+  "previousExpectationsSHA256": "3e8cb5f343f5306fd7027f8334adf0965540bc86fa1ffcdd99cd6caf0e674bc3",
+  "baselineRegressionSourceSHA256": "398a28ca67d662d70f16487c99fd72e76673bbeb45be3885c82e4021a1ffa4db",
+  "scope": "Ordinary @use@ption macro, original preamble restrictions, and unchanged article/typearea regression",
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "referenceBinarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2"
+}

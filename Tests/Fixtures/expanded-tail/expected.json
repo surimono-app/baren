@@ -1,0 +1,157 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "boundaries.tex": {
+      "sha256": "5563b9d34bc433ea35adfead137ff3da60bc281535aea575aedef6cb0ae2ea96",
+      "exit": 0,
+      "trace": [
+        "BAREN-BRACES|macro:->X{A}{B}C",
+        "BAREN-SAVED|macro:->X{A}{B}CYZ",
+        "BAREN-EMPTY|macro:->E"
+      ],
+      "referenceErrors": []
+    },
+    "contexts.tex": {
+      "sha256": "3bdbd0fb51fc5e717f71d4885f9cffadde0173efa1b58255b6fedb02487daa23",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOCAL|macro:->AB",
+        "BAREN-RESTORED|macro:->A",
+        "BAREN-GLOBAL|macro:->ABC",
+        "BAREN-HOOK|macro:->ABCD",
+        "BAREN-NEGATIVE|macro:->ABCDE",
+        "BAREN-END|macro:->ABCD"
+      ],
+      "referenceErrors": []
+    },
+    "expanded-tail-semantics.tex": {
+      "sha256": "98a87797d10471aac42b079347606c41aa67afd602db70b406104a00c83424be",
+      "exit": 0,
+      "trace": [
+        "BAREN-REGISTRY|macro:->\\do {A}\\do {B}",
+        "BAREN-VALUE|A",
+        "BAREN-VALUE|B"
+      ],
+      "referenceErrors": []
+    },
+    "fallbacks.tex": {
+      "sha256": "6438bd3eee28f0b6f4719e634749f97f3f13c92134233ae8e79d8385621bed37",
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIASES|macro:->AB",
+        "BAREN-ARGUMENT|macro:->[C]D",
+        "BAREN-OUTER-DEFINED|macro:->[C]DE"
+      ],
+      "referenceErrors": []
+    },
+    "parameters.tex": {
+      "sha256": "684415e569469f010c6d2e291108216011c97a73027396c9c8bcbb1220a313ca",
+      "exit": 0,
+      "trace": [
+        "BAREN-HASH|macro:->##1A",
+        "BAREN-MIXED|macro:->!!B",
+        "BAREN-PARAMETERIZED|macro:#1->A#1"
+      ],
+      "referenceErrors": []
+    },
+    "protection.tex": {
+      "sha256": "7462e56c847540dfd62b18ff6c08ca52817fb7853fdc33cb22b638eec892f898",
+      "exit": 0,
+      "trace": [
+        "BAREN-PROT|macro:->A\\undefinedexisting \\protectedvalue \\value \\undefinedtail ",
+        "BAREN-EXPLICIT|macro:->CD"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-100.tex": {
+      "sha256": "2868df2c5389d0fabfa9ed6c346ec9c9ba1bf9ed2208fcca027f18ba7a48c7a0",
+      "exit": 0,
+      "trace": [
+        "BAREN-REGISTER|100|100"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-1000.tex": {
+      "sha256": "c4b335e144ce7bad1bc672e2a0c888ab0b95b2ba45a2053e696e2c212628f6be",
+      "exit": 0,
+      "trace": [
+        "BAREN-REGISTER|1000|1000"
+      ],
+      "referenceErrors": []
+    },
+    "repeat-400.tex": {
+      "sha256": "8c59bf27b5cd52cb0a2cedc7f4f75cdab88b0949eed2937892c801cace7430bc",
+      "exit": 0,
+      "trace": [
+        "BAREN-REGISTER|400|400"
+      ],
+      "referenceErrors": []
+    },
+    "negative/bad-parameter-tail.tex": {
+      "sha256": "46c83475a9b22b3a5729d418f85d8ea46e7f7252e87daf7e41fa2125c6939d06",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Illegal parameter number in definition of \\entries."
+      ]
+    },
+    "negative/outer-existing.tex": {
+      "sha256": "bcfc1b75ee9e959a1fb86fa06e69127f8ec66046b6230059d1d71d4a232bf4f4",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning text of \\unexpanded."
+      ]
+    },
+    "negative/undefined-existing.tex": {
+      "sha256": "1c8a802679d4eeaff68c9b053b7a9be83a0bd58d9d6ef34019944f4188d45852",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/undefined-tail.tex": {
+      "sha256": "c6f0163d2c976955e2cf7e15779c63d25d023c5433ca6de34bf0e7e5e4761751",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "redefinitions.tex": {
+      "sha256": "667672e17202357e060172e4d92c7b6c35713fc637ce77dfa9ebda41927cc6df",
+      "exit": 0,
+      "trace": [
+        "BAREN-REDEFINED-EXPAND|macro:->\\entries B",
+        "BAREN-REDEFINED-UNEXPANDED|macro:->\\unexpanded {A}B"
+      ],
+      "referenceErrors": []
+    },
+    "transfer-contexts.tex": {
+      "sha256": "35800194d755e18c304a3965240bc14b5ef5676a4468564d1599fd42e64e074a",
+      "exit": 0,
+      "trace": [
+        "BAREN-COPY-PROTECTED|macro:->A\\missing \\p \\value ",
+        "BAREN-COPY-HASH|macro:->##1B",
+        "BAREN-COPY-MIXED|macro:->!!B",
+        "BAREN-COPY-HOOK|macro:->AB",
+        "BAREN-COPY-GLOBAL|macro:->ABC"
+      ],
+      "referenceErrors": []
+    },
+    "negative/outer-existing-body.tex": {
+      "sha256": "265563d0967d699f1f6302a7486fd06debaa2746a839395da4e9978de69beec6",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Forbidden control sequence found while scanning text of \\unexpanded."
+      ]
+    }
+  }
+}

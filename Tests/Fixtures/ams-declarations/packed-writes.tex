@@ -1,0 +1,10 @@
+\documentclass{article}
+\begin{document}
+\pagestyle{empty}
+\setbox0=\hbox{X\write16{BAREN-BOX shipped=\number\count42}}
+\setbox2=\vbox{\copy0}
+\setbox4=\vbox{\copy2}
+\count42=10
+\noindent A\copy4 B\raise1pt\copy2 C\par
+\count42=11
+\end{document}

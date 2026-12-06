@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\def\secondhook{\typeout{BAREN-SECOND=\thepage/\the\currentgrouptype/\the\currentgrouplevel}}
+\def\firsthook{\afterassignment\secondhook}
+\begin{document}
+Alpha\afterassignment\firsthook\newpage
+Bravo\end{document}

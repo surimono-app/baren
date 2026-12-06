@@ -1,0 +1,10 @@
+[
+  { "case": "default-driver", "options": "a5paper,left=18mm,right=21mm,top=17mm,bottom=22mm" },
+  { "case": "no-driver", "options": "driver=none,a5paper,left=18mm,right=21mm,top=17mm,bottom=22mm" },
+  { "case": "pdftex-driver", "options": "pdftex,a5paper,margin=14.5mm" },
+  { "case": "landscape", "classOptions": "letterpaper,landscape", "options": "driver=none,margin=12.5mm" },
+  { "case": "twoside-binding", "classOptions": "twoside", "options": "a5paper,inner=27mm,outer=18mm,bindingoffset=4mm" },
+  { "case": "preamble-geometry", "classOptions": "a5paper", "options": "driver=none", "preamble": "\\geometry{margin=15mm,includeheadfoot}" },
+  { "case": "new-restore", "classOptions": "a5paper", "options": "margin=14mm", "second": "\\newgeometry{margin=23mm}", "third": "\\restoregeometry" },
+  { "case": "save-load", "classOptions": "a5paper", "options": "margin=12mm", "preamble": "\\savegeometry{original}", "second": "\\newgeometry{margin=20mm}", "third": "\\loadgeometry{original}" }
+]

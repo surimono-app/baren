@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\begin{document}
+\let\origsetfontsize\set@fontsize
+\def\baselinestretch{1.1}
+\def\set@fontsize#1#2#3#4{\let\set@fontsize\origsetfontsize\typeout{BAREN-CONT:\string#4}#4}
+\selectfont
+\noindent X\par\end{document}

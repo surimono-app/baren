@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\setbox\samplebox=\vbox{\hsize=90pt\begin{center}Reusable.\end{center}}
+\report{REUSE}\noindent\copy\samplebox\kern8pt\copy\samplebox\par
+\noindent\box\samplebox\par\report{CONSUMED}
+\end{document}

@@ -1,0 +1,24 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\baselineskip=12pt \lineskip=1pt \lineskiplimit=0pt
+\parindent=0pt \parskip=0pt
+\abovedisplayskip=10pt \belowdisplayskip=10pt
+\abovedisplayshortskip=0pt \belowdisplayshortskip=6pt
+A\par
+B\hfil\break C
+$$\typeout{BAREN-SPACING:PREVGRAF=\number\prevgraf}%
+  \typeout{BAREN-SPACING:BASELINE=\number\baselineskip}%
+  \advance\baselineskip by3pt
+  \advance\lineskip by3pt
+  \advance\lineskiplimit by3pt
+  \halign{#\hfil\cr D\cr E\cr}$$
+F\par
+\typeout{BAREN-SPACING:RESTORED=\number\baselineskip}
+G\par
+$$\advance\baselineskip by3pt
+  \advance\lineskip by3pt
+  \advance\lineskiplimit by3pt
+  \halign{#\hfil\cr H\cr I\cr}$$
+J\par
+\end{document}

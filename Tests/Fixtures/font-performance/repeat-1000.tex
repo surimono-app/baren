@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\newcount\fontiterations
+\loop
+  \fontsize{10}{12}\selectfont
+  \advance\fontiterations by 1
+\ifnum\fontiterations<1000\repeat
+\typeout{BAREN-LOOP|\the\fontiterations|\fontname\font|\the\baselineskip}
+X
+\end{document}

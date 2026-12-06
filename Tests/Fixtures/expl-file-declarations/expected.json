@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "sourceSHA256": "9aa4042f61d9dd1c18cf02b89f0e90d41dff98d35bbc292781931dde3efa0908",
+    "trace": [
+      "BAREN-CLASS-CATCODES=11,11,9",
+      "BAREN-CLASS-RETURN=11,11",
+      "BAREN-PACKAGE-CATCODES=11,11,9",
+      "BAREN-FILE-CATCODES=11,11,9",
+      "BAREN-CLASS=2025-01-02 v2.1 Metadata class",
+      "BAREN-PACKAGE=2025-01-03 v1.2 Metadata package",
+      "BAREN-LEADING-V=2025-01-04 v2.0 Leading v package",
+      "BAREN-EMPTY=2025-01-05 Empty version package",
+      "BAREN-FILE=2025-01-06 v3.0 Metadata file",
+      "BAREN-CALLER-CATCODES=8,12,10",
+      "BAREN-PROTECTED=macro:->\\ProvidesExplPackage "
+    ]
+  }
+}

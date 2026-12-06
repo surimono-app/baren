@@ -1,0 +1,12 @@
+\documentclass{article}\makeatletter
+
+\newcount\a\newdimen\dep
+\def\cl@page{\global\a=\prevgraf\relax\global\dep=\prevdepth\relax
+\typeout{BAREN-STATE=\the\a/\the\dep/\the\pagegoal/\the\pagetotal/\thepage}}
+\begin{document}
+X\newpage
+Alpha\newpage
+Alpha\par\vskip 17pt\newpage
+X\par\vskip 17pt\newpage
+Y\par\penalty-10000 Z\par\penalty-10000
+\end{document}

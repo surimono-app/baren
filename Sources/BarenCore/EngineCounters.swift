@@ -1,0 +1,184 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+// LaTeX exposes each counter as a normal TeX count register. Macros can
+// alias that register, substitute a formatter or iterate a parent's reset
+// list with their own meaning for \@elt.
+extension EngineJob {
+    func counterToken(_ name: String) throws -> TeXToken {
+        let token = controlToken("c@" + name)
+        guard case .countRegister? = getMeaning(token) else { throw fail("Undefined LaTeX counter: " + name) }
+        return token
+    }
+
+    func counterArgument(_ name: String) -> [TeXToken] {
+        [TeXToken(symbol: .character("{",1), point: point)] + symbolList(name,point)
+            + [TeXToken(symbol: .character("}",2), point: point)]
+    }
+
+    func appendReset(_ child: String, to parent: String) throws {
+        let name = "cl@" + parent
+        let list = controlToken(name)
+        let item = [controlToken("@elt")] + counterArgument(child)
+        if afterAssignmentToken == nil, !globalNext, !longNext, !protectedNext, !outerNext, saved.count < 512,
+           // Only the original zero-valued parameter permits this shortcut.
+           state.globalDefinitions == 0, isOriginalPrimitive(controlToken("globaldefs")),
+           ["begingroup", "let", "relax", "xdef", "endgroup"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+           case .macro(let macro)? = getMeaning(list),
+           !macro.isProtected, !macro.isOuter, macro.prefix.isEmpty, macro.delimiters.isEmpty,
+           macro.optionalFirst == nil, macro.documentArguments == nil,
+           macro.body.count + item.count <= 250_000, isLiteralResetList(macro.body) {
+            // The common checkpoint list contains only literal @elt{name}
+            // entries. Local let/xdef cannot have expansion side effects, so
+            // avoid rescanning every old entry as TeX input on each newcount.
+            textGroupBoundary()
+            setTokenMacro(name, macro.body + item, global: true)
+            return
+        }
+        // The outer \csname creates an absent list before \@cons opens its
+        // group. That name survives in the global replacement, while names
+        // created by expanding the old list belong to the temporary group.
+        if !isDefined(list.symbol) { assign(list.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false) }
+        let opening = TeXToken(symbol: .character("{", 1), point: point)
+        let closing = TeXToken(symbol: .character("}", 2), point: point)
+        // Execute the original \@cons assignments. Their ordinary execution
+        // runs \afterassignment after the let and xdef, and \aftergroup before
+        // the caller continues with the counter's anchor definition.
+        let program = [controlToken("begingroup"), controlToken("let"), controlToken("@elt"),
+                       controlToken("relax"), controlToken("xdef"), list, opening,
+                       list, controlToken("@elt")] + counterArgument(child)
+            + [closing, controlToken("endgroup")]
+        try scanArgument(program) {
+            while let token = try nextExpanded() { try execute(token) }
+        }
+    }
+
+    private func isLiteralResetList(_ tokens: [TeXToken]) -> Bool {
+        var index = 0
+        while index < tokens.count {
+            let element = tokens[index]
+            guard element.symbol == .control("@elt"), !element.protected, !element.frozenRelax else { return false }
+            index += 1
+            guard index < tokens.count, tokens[index].symbol.category == 1 else { return false }
+            index += 1
+            while index < tokens.count, tokens[index].symbol.category != 2 {
+                let token = tokens[index]
+                guard case .character(_, let category) = token.symbol,
+                      [10, 11, 12].contains(category), !token.protected, !token.frozenRelax else { return false }
+                index += 1
+            }
+            guard index < tokens.count else { return false }
+            index += 1
+        }
+        return true
+    }
+
+    func linkCounter(_ child: String, parent: String) throws {
+        guard child != parent, !descendants(of:child).contains(parent) else {
+            throw fail("Cycle in counter reset lists")
+        }
+        // The internal \@addtoreset accepts names before either count has
+        // been allocated. Only \newcounter's optional parent must exist.
+        let affectsPage = parent == "page" || descendants(of: "page").contains(parent)
+        if affectsPage { try synchronizePageChildren() }
+        try appendReset(child, to:parent)
+        counterChildren[parent, default: []].insert(child)
+        if affectsPage { refreshPageCounterChildren() }
+        let argument = counterArgument(child)
+        let parentAnchor = controlToken("theH" + parent)
+        // The \csname inside the original xdef creates a local \relax
+        // meaning even though \noexpand preserves its name in the child.
+        if !isDefined(parentAnchor.symbol) { assign(parentAnchor.symbol, .alias(.control("relax")), global:false, applyingGlobalDefinitions: false) }
+        let body = [parentAnchor] + symbolList(".",point)
+            + [controlToken("the"),controlToken("value")] + argument
+        setTokenMacro("theH" + child,body,global:true)
+    }
+
+    private func descendants(of root: String) -> Set<String> {
+        var pending = Array(counterChildren[root] ?? [])
+        var seen: Set<String> = []
+        while let name = pending.popLast() {
+            if seen.insert(name).inserted { pending.append(contentsOf: counterChildren[name] ?? []) }
+        }
+        return seen
+    }
+
+    private func refreshPageCounterChildren() {
+        pageChildRegisters = Set(descendants(of: "page").compactMap { name in
+            if case .countRegister(let index)? = getMeaning(controlToken("c@" + name)) { return index }
+            return nil
+        })
+    }
+
+    // Standard output executes the actual reset macro at each physical
+    // shipout. Register reads only catch the layout up; they must not erase
+    // assignments performed by a package's appended reset action.
+    func synchronizePageChildren() throws {
+        if io.shippingPage == nil { try advancePageProbe() }
+    }
+
+    func newCounter(publicCommand: Bool) throws {
+        let name = try textArg()
+        let target = TeXSymbol.control("c@" + name)
+        guard !publicCommand || availableForDefinition(target) else { throw fail("LaTeX counter already defined: " + name) }
+        let affectsPage = name == "page" || descendants(of: "page").contains(name)
+        if affectsPage { try synchronizePageChildren() }
+        try allocateRegister(target, counter:10, meaning:TeXMeaning.countRegister)
+        guard case .countRegister(let index)? = getMeaning(controlToken("c@" + name)) else {
+            throw fail("Counter allocation did not create a count register")
+        }
+        try writeCount(index, value:0, global:true)
+        setTokenMacro("cl@" + name, [], global:true)
+        counterChildren[name] = []
+        if affectsPage { refreshPageCounterChildren() }
+        setTokenMacro("p@" + name, [], global:true)
+        try appendReset(name, to:"@ckpt")
+        let argument = counterArgument(name)
+        setTokenMacro("theH" + name,[controlToken("the"),controlToken("value")] + argument,global:true)
+        if availableForDefinition(.control("the" + name)) {
+            setTokenMacro("the" + name, [controlToken("@arabic"),controlToken("c@" + name)], global:true)
+        } else { messages.append("Counter formatter already defined: " + "the" + name) }
+        if publicCommand, let parent = try option() {
+            let parentName = try textValue(parent)
+            _ = try counterToken(parentName)
+            try linkCounter(name,parent:parentName)
+        }
+    }
+
+    func expandCounterRepresentation(_ name: String, at point: SourcePoint, depth: Int?) throws {
+        let format: String
+        let number: Int64
+        if name.hasPrefix("@") {
+            format = String(name.dropFirst())
+            // These LaTeX formatters have one undelimited macro argument.
+            // In the alphabetic forms the next token in the replacement is
+            // an \or, which terminates the integer before the caller's input.
+            let operand = try argument()
+            if format == "alph" || format == "Alph" {
+                number = Int64(try scanArgument(operand) { try integer(deferBranchAt: depth) })
+            } else {
+                try push(operand)
+                number = Int64(try integer(deferBranchAt: depth))
+            }
+        } else {
+            format = name
+            let counter = try counterToken(textArg())
+            guard case .countRegister(let index)? = getMeaning(counter) else { throw fail("Expected count register") }
+            number = try value(of:.count(index))
+        }
+        let text = try PageNumberFormat(rawValue: format)!.label(number)
+        if format == "alph" || format == "Alph" || format == "Roman" {
+            try push(text.unicodeScalars.map { TeXToken(symbol: .character($0,11), point: point) })
+        } else { try push(symbolList(text,point)) }
+    }
+
+    func changeCounter(add: Bool) throws {
+        let target = try counterToken(textArg())
+        let amount = try argument()
+        var assignment = [controlToken("global")]
+        if add { assignment.append(controlToken("advance")) }
+        assignment.append(target)
+        assignment += amount
+        assignment.append(controlToken("relax"))
+        try push(assignment)
+    }
+}

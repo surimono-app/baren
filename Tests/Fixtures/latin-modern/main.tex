@@ -1,0 +1,29 @@
+\ifdefined\LMJapanese\documentclass{ujarticle}\else\documentclass{article}\fi
+\def\RecordDefaults#1{%
+  \ifdefined\rmdefault\typeout{LM #1.rm=\rmdefault}\else\typeout{LM #1.rm=undefined}\fi
+  \ifdefined\sfdefault\typeout{LM #1.sf=\sfdefault}\else\typeout{LM #1.sf=undefined}\fi
+  \ifdefined\ttdefault\typeout{LM #1.tt=\ttdefault}\else\typeout{LM #1.tt=undefined}\fi}
+\RecordDefaults{before}
+\usepackage{lmodern}
+\RecordDefaults{after}
+\makeatletter
+\def\RecordText#1#2{{\normalfont #2\selectfont
+  \typeout{LM text.#1=\fontname\font}%
+  \typeout{LM shape.#1=\f@encoding/\f@family/\f@series/\f@shape}%
+  #1\par}}
+\makeatother
+\def\RecordMath#1{\mathversion{#1}%
+  $\displaystyle\sum_{i=1}^{2} x_i+\times$\par
+  \typeout{LM math.#1.operators=\fontname\textfont0}%
+  \typeout{LM math.#1.letters=\fontname\textfont1}%
+  \typeout{LM math.#1.symbols=\fontname\textfont2}%
+  \typeout{LM math.#1.largesymbols=\fontname\textfont3}}
+\begin{document}
+\RecordText{rm-normal}{\rmfamily\mdseries}
+\RecordText{rm-bold}{\rmfamily\bfseries}
+\RecordText{sf-normal}{\sffamily\mdseries}
+\RecordText{sf-bold}{\sffamily\bfseries}
+\RecordText{tt-normal}{\ttfamily\mdseries}
+\RecordText{tt-bold}{\ttfamily\bfseries}
+\RecordMath{normal}\RecordMath{bold}
+\end{document}

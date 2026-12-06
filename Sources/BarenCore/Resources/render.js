@@ -1,0 +1,344 @@
+(() => {
+  "use strict";
+  const SP = 65536, PT_PER_IN = 72.27;
+  const ns = "http://www.w3.org/2000/svg";
+  const make = (name, attrs = {}) => {
+    const el = document.createElementNS(ns, name);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, String(value));
+    return el;
+  };
+  const integer = (x, name) => {
+    if (!Number.isSafeInteger(x) || Math.abs(x) > 2 ** 40) throw new Error("Invalid sp: " + name);
+    return x;
+  };
+  const unit = (x, field) => integer(x, field) / SP;
+  const paperExtent = (sp, field) => {
+    const points = unit(sp, field);
+    if (points <= 0 || points > 4000) throw new Error("Invalid page dimension: " + field);
+    return points;
+  };
+  const ink = (rgb) => {
+    if (rgb == null) return "currentColor";
+    if (!Number.isInteger(rgb) || rgb < 0 || rgb > 0xffffff) throw new Error("Invalid sRGB ink");
+    return "#" + rgb.toString(16).padStart(6, "0");
+  };
+  const linkURL = (s) => {
+    if (typeof s !== "string" || /[\x00-\x1f\x7f]/.test(s)) return null;
+    // PageDocument stores the literal TeX anchor name. Escape it exactly once
+    // for the URL fragment; the SVG element keeps the unescaped id.
+    if (s.startsWith("#")) return s.length > 1 ? "#" + encodeURIComponent(s.slice(1)) : null;
+    return /^(https?:\/\/|mailto:)/i.test(s) ? s : null;
+  };
+  function draw(doc, container, options = {}) {
+    const bitmapOrigin = options.bitmapOrigin ?? "metafont";
+    if (!["metafont", "dvipdfmx"].includes(bitmapOrigin)) throw new Error("Unsupported bitmap origin");
+    if (!doc || doc.version !== 1 || doc.units !== "sp" || !Array.isArray(doc.pages) ||
+        doc.pages.length > 4096) throw new Error("Unsupported Baren page document");
+    let runCount = 0;
+    const output = document.createDocumentFragment();
+    const sizes = new Map(), fontStyles = new Map();
+    function useFont(face, variant) {
+      const family = face.id + "v" + variant;
+      if (!fontStyles.has(family)) {
+        const woff = face.format === "woff2";
+        fontStyles.set(family, "@font-face{font-family:" + family + ";src:url(data:font/" +
+          (woff ? "woff2" : "otf") + ";base64," + face.fonts[variant] + ") format('" +
+          (woff ? "woff2" : "opentype") + "');font-weight:normal;font-style:normal;font-display:block}");
+      }
+      return family;
+    }
+    const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
+    let clipSerial = 0;
+    doc.pages.forEach((page, idx) => {
+      const layoutWidth = paperExtent(page.widthSP, "paper width"), layoutHeight = paperExtent(page.heightSP, "paper height");
+      const w = page.mediaWidthSP == null ? layoutWidth : paperExtent(page.mediaWidthSP, "media width");
+      const h = page.mediaHeightSP == null ? layoutHeight : paperExtent(page.mediaHeightSP, "media height");
+      if (!Array.isArray(page.runs)) throw new Error("Invalid page");
+      const sizeKey = w + "/" + h;
+      const pageName = sizes.get(sizeKey)?.name ?? ("baren" + sizes.size);
+      sizes.set(sizeKey, {name: pageName, w, h});
+      const sheet = document.createElement("section");
+      sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
+      sheet.dataset.bitmapOrigin = bitmapOrigin;
+      sheet.setAttribute("aria-label", "Page " + (idx + 1));
+      sheet.style.cssText = "width:" + w/PT_PER_IN + "in;height:" + h/PT_PER_IN + "in;page:" + pageName;
+      const svg = make("svg", {viewBox: "0 0 " + w + " " + h, role: "group", "aria-label":"Page " + (idx+1)});
+      sheet.append(svg);
+      for (const a of page.anchors || []) {
+        const anchor = make("g", {id: String(a.id), transform:"translate(" + unit(a.xSP,"x") + " " + unit(a.ySP,"y") + ")"});
+        svg.append(anchor);
+      }
+      function addRule(r) {
+        svg.append(make("rect", {x:unit(r.xSP,"x"), y:unit(r.ySP,"y"),
+          width:unit(r.widthSP,"width"), height:unit(r.heightSP,"height"), fill:ink(r.fillRGB)}));
+      }
+      function pathData(segments) {
+        return segments.map(segment => {
+          const spec = {move:["M",2], line:["L",2], curve:["C",6], close:["Z",0]}[segment.kind];
+          if (!spec || !Array.isArray(segment.pointsSP) || segment.pointsSP.length !== spec[1]) {
+            throw new Error("Invalid vector path segment");
+          }
+          return spec[0] + segment.pointsSP.map(point => unit(point, "path coordinate")).join(" ");
+        }).join(" ");
+      }
+      function addPath(path) {
+        const attrs = {d:pathData(path.segments)};
+        if (path.style === "stroke") {
+          if (![0,1,2].includes(path.lineCap) || ![0,1,2].includes(path.lineJoin) ||
+              !Number.isFinite(path.miterLimit) || path.miterLimit < 1) throw new Error("Invalid vector line style");
+          Object.assign(attrs, {fill:"none", stroke:ink(path.rgb), "stroke-width":unit(path.widthSP,"stroke width"),
+            "stroke-linecap":["butt","round","square"][path.lineCap],
+            "stroke-linejoin":["miter","round","bevel"][path.lineJoin], "stroke-miterlimit":path.miterLimit});
+          if (path.dashSP.length) {
+            attrs["stroke-dasharray"] = path.dashSP.map(v => unit(v,"dash length")).join(" ");
+            attrs["stroke-dashoffset"] = unit(path.dashPhaseSP,"dash phase");
+          }
+        } else if (path.style === "fill" || path.style === "evenOdd") {
+          attrs.fill = ink(path.rgb); attrs["fill-rule"] = path.style === "evenOdd" ? "evenodd" : "nonzero";
+        } else throw new Error("Invalid vector path style");
+        let target = svg;
+        for (const clip of path.clips) {
+          let id;
+          do { id = "baren-pgf-clip-" + (++clipSerial); } while (occupiedIDs.has(id));
+          const cp = make("clipPath",{id,clipPathUnits:"userSpaceOnUse"});
+          cp.append(make("path",{d:pathData(clip.segments),"clip-rule":clip.evenOdd ? "evenodd" : "nonzero"}));
+          const defs = make("defs"); defs.append(cp); svg.append(defs);
+          const group = make("g",{"clip-path":"url(#"+id+")"});
+          target.append(group); target = group;
+        }
+        target.append(make("path",attrs));
+      }
+      let line = null, previous = null, lineRecord = null, textBarrier = 0;
+      const textLines = [];
+      function endLine() { line = null; previous = null; lineRecord = null; ++textBarrier; }
+      function appendDrawable(node, r) {
+        const target = linkURL(r.link);
+        if (!target) { svg.append(node); return; }
+        const a = make("a", {href:target, "aria-label":r.text});
+        a.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",target);
+        a.append(node); svg.append(a);
+      }
+      function annotate(t, r) {
+        t.dataset.xSp = String(r.xSP); t.dataset.ySp = String(r.ySP);
+        t.dataset.advanceSp = String(r.advanceSP); t.dataset.role = r.role || "body";
+        if (r.source) t.dataset.source = r.source.file + ":" + r.source.line + ":" + r.source.column;
+      }
+      function groupGlyph(r, lineAttrs, glyphAttrs, glyphText = r.text, printText = null) {
+        const gap = previous ? r.xSP - previous.xSP - previous.advanceSP : 0;
+        const sameBaseline = previous && r.ySP === previous.ySP;
+        // Separate visible baselines preserve copied line breaks and each
+        // link's own hit rectangle. Only empty print aliases may later move.
+        if (!line || !sameBaseline || r.sizeSP !== previous.sizeSP ||
+            r.link !== previous.link || r.fillRGB !== previous.fillRGB || Boolean(r.texFont) !== Boolean(previous.texFont) ||
+            (!r.texFont && r.fontFace !== previous.fontFace) || r.role !== previous.role ||
+            r.xSP < previous.xSP || gap > r.sizeSP * 1.5) {
+          line = make("text", lineAttrs);
+          line.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+          appendDrawable(line, r);
+          lineRecord = {element:line, run:r, barrier:textBarrier, children:[], aliases:[],
+            style:glyphAttrs.style, uniformStyle:true, zeroOnly:true, visible:false, changed:false};
+          textLines.push(lineRecord);
+        } else if (sameBaseline && gap > r.sizeSP * 0.12 && !/\s/.test(previous.text + r.text)) {
+          // DVI and positioned TeX runs encode glue as movement. A separate
+          // selectable space never changes the absolute origin of a real glyph.
+          const space = make("tspan", {x:(previous.xSP + previous.advanceSP)/SP, y:glyphAttrs.y});
+          space.dataset.inferredSpace = "true";
+          space.textContent = " ";
+          line.append(space);
+          lineRecord.children.push(space); lineRecord.zeroOnly = false;
+        }
+        lineRecord.uniformStyle &&= lineRecord.style === glyphAttrs.style;
+        lineRecord.zeroOnly &&= printText !== null && r.advanceSP === 0;
+        lineRecord.visible ||= printText === null && r.advanceSP !== 0 && /\S/u.test(glyphText);
+        const glyph = make("tspan", glyphAttrs);
+        glyph.textContent = glyphText; annotate(glyph, r);
+        if (glyphText !== r.text) glyph.setAttribute("aria-label", r.text);
+        if (r.texFont) { glyph.dataset.texFont = r.texFont; glyph.dataset.texSlot = String(r.texSlot); }
+        if (printText !== null) {
+          // The screen retains the logical character. On print the packaged
+          // font paints its same zero-width glyph through a non-ignorable
+          // alias; the font's canonical cmap keeps the PDF Unicode value.
+          glyph.setAttribute("class", "baren-screen-glyph");
+          const printed = make("tspan", {...glyphAttrs, class:"baren-print-glyph", "aria-hidden":"true"});
+          printed.textContent = printText;
+          printed.dataset.barenPrintLogical = glyphText;
+          line.append(glyph); line.append(printed);
+          lineRecord.children.push(glyph, printed); lineRecord.aliases.push(printed);
+        } else { line.append(glyph); lineRecord.children.push(glyph); }
+        previous = r;
+      }
+      function retainEmptyPrintLines() {
+        let host = null, pending = [], previousLine = null;
+        const compatible = (a, b) => a.barrier === b.barrier && a.uniformStyle && b.uniformStyle &&
+          a.style === b.style && !a.run.link && !b.run.link &&
+          a.run.sizeSP === b.run.sizeSP && a.run.fillRGB === b.run.fillRGB && a.run.role === b.run.role &&
+          Boolean(a.run.texFont) === Boolean(b.run.texFont) &&
+          (a.run.texFont || a.run.fontFace === b.run.fontFace);
+        function takeAliases(source) {
+          const aliases = new Set(source.aliases);
+          source.children = source.children.filter(child => !aliases.has(child));
+          source.changed = true;
+          return source.aliases;
+        }
+        for (const current of textLines) {
+          if (!previousLine || !compatible(previousLine, current)) { host = null; pending = []; }
+          if (!current.run.link && current.uniformStyle && current.visible) {
+            if (pending.length) {
+              const aliases = pending.flatMap(takeAliases);
+              current.children = aliases.concat(current.children); current.changed = true;
+              pending = [];
+            }
+            host = current;
+          } else if (!current.run.link && current.uniformStyle && current.zeroOnly) {
+            if (host) {
+              for (const alias of takeAliases(current)) host.children.push(alias);
+              host.changed = true;
+            } else { pending.push(current); }
+          } else { host = null; pending = []; }
+          previousLine = current;
+        }
+        // Cairo omits empty-glyph-only drawing calls. Move each existing
+        // print alias once into a compatible visible call, retaining its x/y.
+        // Logical screen glyphs and all linked lines stay in their own text.
+        for (const record of textLines) if (record.changed) {
+          const fragment = document.createDocumentFragment();
+          for (const child of record.children) fragment.append(child);
+          record.element.replaceChildren(fragment);
+        }
+      }
+      function addRun(r) {
+        if (++runCount > 250000 || typeof r.text !== "string" || r.text.length > 500000) throw new Error("Glyph run limit exceeded");
+        const x = unit(r.xSP,"x"), size = unit(r.sizeSP,"font size");
+        let y = unit(r.ySP,"y");
+        integer(r.advanceSP,"advance");
+        // SVG/PDF engines may ignore page-level CSS on SVG text. The font
+        // attribute also lets standalone SVG select the matching packaged face.
+        const attrs = {x, y, "font-family":"BarenRoman", "font-size":size, fill:ink(r.fillRGB)};
+        const db = window.BarenCM || {};
+        if (r.japaneseFont != null) {
+          const family = ["jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h", "ujlreq", "ujlreq-jidori"].includes(r.japaneseFont) ? "BarenJPMincho" :
+                         ["jisg", "goth5", "goth6", "goth7", "goth8", "goth9", "goth10", "upjisg-h", "ujlreqg", "ujlreqg-jidori"].includes(r.japaneseFont) ? "BarenJPGothic" : null;
+          if (!family || Array.from(r.text).length !== 1) throw new Error("Unsupported Japanese glyph");
+          endLine();
+          const glyph = make("text", {...attrs, "font-size":r.outlineSizeSP == null ? size : unit(r.outlineSizeSP, "VF font size"),
+            x:unit(r.xSP + integer(r.inkOffsetSP, "VF movement"), "ink x"),
+            style:"font-family:" + family + ";font-kerning:none", lang:"ja"});
+          glyph.textContent = r.text;
+          glyph.dataset.jfm = r.japaneseFont;
+          annotate(glyph, r); appendDrawable(glyph, r); return;
+        }
+        if (r.texFont != null || r.texSlot != null) {
+          const face = Object.hasOwn(db, r.texFont) ? db[r.texFont] : undefined;
+          if (!face || !Number.isInteger(r.texSlot) || r.texSlot < 0 || r.texSlot >= face.slots.length)
+            throw new Error("Unsupported TeX font or slot: " + r.texFont + "/" + r.texSlot);
+          // GF contours retain their original mathematical coordinates. PK
+          // output in dvipdfmx uses the upper edge of the reference pixel.
+          // Apply that explicit output convention equally to SVG and print;
+          // annotations retain the unchanged logical Page IR coordinates.
+          if (bitmapOrigin === "dvipdfmx" && face.bitmapPixelSizeEM != null) {
+            const pixel = face.bitmapPixelSizeEM;
+            if (!Array.isArray(pixel) || pixel.length !== 2 ||
+                pixel.some(value => !Number.isFinite(value) || value <= 0 || value > 1)) {
+              throw new Error("Invalid bitmap pixel dimensions");
+            }
+            y += size * pixel[1];
+            attrs.y = y;
+          } else if (bitmapOrigin === "dvipdfmx" && /^(?:ec|tc)/.test(r.texFont)) {
+            throw new Error("Missing bitmap pixel dimensions for " + r.texFont);
+          }
+          const mapping = face.slots[r.texSlot];
+          const base = r.text.replace(/[\u0300-\u0304\u0306-\u0308\u030a-\u030c\u0327\u20d7]+$/u, "");
+          // An OT1 accent uses a dotless physical glyph for the logical i or j.
+          // Keep that glyph as selectable PDF text with its combining mark.
+          let physicalBase = base;
+          if (r.text !== base && !Object.hasOwn(mapping, base)) {
+            if (base === "i" && Object.hasOwn(mapping, "ı")) physicalBase = "ı";
+            if (base === "j" && Object.hasOwn(mapping, "ȷ")) physicalBase = "ȷ";
+          }
+          if (r.text && Object.hasOwn(mapping, physicalBase)) {
+            const family = useFont(face, mapping[physicalBase]);
+            attrs.style = "font-family:" + family + ";font-feature-settings:'liga' " +
+              (r.text.length > 1 ? "1" : "0") + ";font-kerning:none";
+            // Give the zero-width mark its own origin at the end of the
+            // advance, so PDF text selection preserves the surrounding word.
+            const logicalDotless = r.text !== base &&
+              ((base === "i" && Object.hasOwn(mapping, "ı")) || (base === "j" && Object.hasOwn(mapping, "ȷ")));
+            const glyphX = physicalBase !== base || logicalDotless ?
+              x + " " + unit(r.xSP + r.advanceSP, "combining mark") : x;
+            const alias = face.printAliases?.[r.texSlot];
+            groupGlyph(r, attrs, {x:glyphX, y, style:attrs.style}, physicalBase + r.text.slice(base.length),
+              alias?.logical === r.text ? alias.paint : null);
+            return;
+          }
+          endLine();
+          const path = face.paths[r.texSlot];
+          if (typeof path !== "string") throw new Error("Missing TeX glyph outline");
+          const element = make("path", {d:path, transform:"translate(" + x + " " + y + ") scale(" +
+            size/1000 + " " + -size/1000 + ")", fill:ink(r.fillRGB)});
+          if (r.text) {
+            element.setAttribute("role", "img");
+            element.setAttribute("aria-label", r.text);
+          } else { element.setAttribute("aria-hidden", "true"); }
+          element.dataset.texFont = r.texFont;
+          element.dataset.texSlot = String(r.texSlot);
+          annotate(element, r); appendDrawable(element, r);
+          return;
+        }
+        if (r.fontFace === "smallCaps" || r.fontFace === "italic") {
+          const face = db[r.fontFace === "smallCaps" ? "cmcsc10" : "cmti10"];
+          if (!face) throw new Error("Missing embedded font: " + r.fontFace);
+          attrs.style = "font-family:" + useFont(face, 0);
+        }
+        if (r.fontFace === "slanted") attrs["font-style"] = "oblique";
+        if (r.fontFace === "bold") attrs["font-weight"] = "700";
+        if (r.fontFace != null && !["regular","bold","slanted","smallCaps","italic"].includes(r.fontFace)) throw new Error("Unsupported glyph run font face");
+        if (r.glyphOffsetsSP != null) {
+          if (!Array.isArray(r.glyphOffsetsSP) || r.glyphOffsetsSP.length !== Array.from(r.text).length ||
+              r.glyphOffsetsSP[0] !== 0) throw new Error("Invalid glyph origin count");
+          attrs.x = r.glyphOffsetsSP.map(offset => unit(r.xSP + integer(offset, "glyph offset"), "glyph x")).join(" ");
+        }
+        if (doc.producer !== "reference-dvi" || r.text.length !== 1 || r.link) {
+          endLine();
+          const text = make("text", attrs);
+          if (r.text.includes(" ")) text.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+          text.textContent = r.text; annotate(text, r); appendDrawable(text, r);
+          return;
+        }
+        groupGlyph(r, attrs, {x, y});
+      }
+      if (Array.isArray(page.paintOrder)) {
+        for (const item of page.paintOrder) {
+          if (item.kind === "rule") { endLine(); addRule(page.rules[item.index]); }
+          else if (item.kind === "run") addRun(page.runs[item.index]);
+          else if (item.kind === "path") { endLine(); addPath(page.paths[item.index]); }
+          else throw new Error("Unknown paint operation");
+        }
+      } else {
+        for (const r of page.rules || []) addRule(r);
+        for (const r of page.runs) addRun(r);
+      }
+      retainEmptyPrintLines();
+      output.append(sheet);
+    });
+    let style = document.getElementById("baren-paper-style");
+    if (!style) { style = document.createElement("style"); style.id = "baren-paper-style"; document.head.append(style); }
+    const css = s => "size:" + s.w/PT_PER_IN + "in " + s.h/PT_PER_IN + "in;margin:0";
+    style.textContent = [...fontStyles.values()].join("\n") +
+      ".baren-print-glyph{display:none}@media print{.baren-screen-glyph{display:none}.baren-print-glyph{display:inline}}" +
+      (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
+      [...sizes.values()].map(s => "@page " + s.name + "{" + css(s) + "}").join(""));
+    container.replaceChildren(output);
+    document.documentElement.dataset.barenStatus = "ready";
+  }
+  window.BarenRenderer = {draw};
+  const embedded = document.getElementById("baren-document");
+  if (embedded) {
+    try { draw(JSON.parse(embedded.textContent), document.getElementById("pages"),
+               {bitmapOrigin: embedded.dataset.bitmapOrigin ?? "metafont"}); }
+    catch (err) {
+      document.documentElement.dataset.barenStatus = "error";
+      const msg = document.createElement("p"); msg.id = "notice"; msg.textContent = String(err);
+      document.body.append(msg);
+    }
+  }
+})();

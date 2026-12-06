@@ -1,0 +1,9 @@
+\ProvidesClass{wrapper}
+\DeclareOption{wide}{\PassOptionsToClass{12pt}{article}}
+\ProcessOptions\relax
+\tracefile{file-class-read}
+\LoadClass{article}
+\tracefile{file-resume-class}
+\AddToHook{package/before}{\tracehook{package-before:\@currname}}
+\AddToHook{package/after}{\tracehook{package-after:\@currname}}
+\AtEndOfClass{\tracehook{legacy-class:\@currname}}

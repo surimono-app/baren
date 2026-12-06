@@ -1,0 +1,6 @@
+\documentclass{minimal}
+\makeatletter
+\begin{document}
+\def\l@section#1#2{\noindent #1=#2\par}\@starttoc{toc}
+\protected@write\@auxout{}{\string\@writefile{toc}{\string\contentsline{section}{Via aux}{\thepage}{}}}
+X\end{document}

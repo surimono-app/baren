@@ -1,0 +1,19 @@
+\ProvidesPackage{livehandlers}[2024/11/01 option handler regression]
+\DeclareOption{blue}{%
+  \def\inner#1{value-#1}%
+  \typeout{OPT-BLUE=[\CurrentOption]:\inner{ok}}%
+}
+\DeclareOption{green}{\typeout{OPT-GREEN=original}}
+\DeclareOption*{\typeout{OPT-WILDCARD=original}}
+\typeout{OPT-DECLARED=[\@declaredoptions]}
+\ds@blue
+\let\savedgreen\ds@green
+\def\ds@green{\typeout{OPT-GREEN=live}}
+\savedgreen
+\def\default@ds{\typeout{OPT-WILDCARD=[\CurrentOption]}}
+\ExecuteOptions{green,absent}
+\ifx\ds@absent\relax\typeout{OPT-ABSENT=relax}\fi
+\ProcessOptions\relax
+\ifx\ds@green\relax\typeout{OPT-RETIRED=relax}\fi
+\def\ds@extra{\typeout{OPT-EXTRA=[\CurrentOption]}}
+\ExecuteOptions{extra}

@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+__pycache__/
+*.py[cod]
+.DS_Store
+/baren-out/
+/reader-output/
+/project.json
+/baren.wasm
+/bin/
+/dist/
+/coverage/

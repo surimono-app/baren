@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{''\discretionary{}{}{}\edef\tail{\number\lastkern}\typeout{BAREN-EMPTY-DISC:\tail}A}
+\noindent\box0\par
+\setbox0=\hbox{''\-\edef\tail{\number\lastkern}\typeout{BAREN-SHORT-DISC:\tail}A}
+\noindent\box0\par
+\setbox0=\hbox{''\penalty0\edef\tail{\number\lastkern}\typeout{BAREN-PENALTY:\tail}\unpenalty\edef\tail{\number\lastkern}\typeout{BAREN-UNPENALTY:\tail}A}
+\noindent\box0\par
+\end{document}

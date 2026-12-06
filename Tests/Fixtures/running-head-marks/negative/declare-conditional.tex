@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{headings}
+\ExplSyntaxOn
+\cs_new_protected:Npn \changing {\prg_new_conditional:Nnn \head_probe: {T,F,TF}{\prg_return_true:}H}
+\ExplSyntaxOff
+\begin{document}\markright{\changing}\noindent A.\newpage\pagestyle{empty}
+\ExplSyntaxOn\typeout{BAREN-CONDITIONAL=\cs_if_exist:NTF\head_probe:TF{YES}{NO}}\ExplSyntaxOff
+B.\end{document}

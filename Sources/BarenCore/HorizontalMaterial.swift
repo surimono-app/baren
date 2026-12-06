@@ -1,0 +1,202 @@
+import BarenParagraph
+
+/// A running mark with the TeX control-space positions retained across expansion.
+public struct RunningHeadText: Sendable {
+    public var text: String
+    // Indices among interword separators. TeX's control-space always uses
+    // normal interword glue, even if the preceding word ends a sentence.
+    public var controlSpaces: Set<Int>
+    // The old outer-folio adapter can draw plain marks only. Preserve an
+    // explicit boundary when a paired TeX mark carries actual box material.
+    var legacyDiagnostic: String?
+    var isEmpty: Bool { text.isEmpty && legacyDiagnostic == nil }
+
+    public init(text: String = "", controlSpaces: Set<Int> = []) {
+        self.text = text
+        self.controlSpaces = controlSpaces
+    }
+}
+
+struct RunningMark {
+    let left: RunningHeadText?
+    let right: RunningHeadText
+}
+
+enum LayoutMark {
+    case footnote(ColumnFootnote)
+    case float(TypesetFloat)
+    case pageMark(ColumnMark)
+    case color(DVIColorSpecial)
+    case pgf(PGFSpecial)
+    case dviPaper(DVIPaperSpecial)
+    case write(Int)
+    case anchor(String)
+}
+
+struct HorizontalLeader {
+    let width: Int64
+    let height: Int64
+    let depth: Int64
+    let fragments: [Fragment]
+}
+
+final class InlineFormula {
+    let box: MathBox
+    let surround: Int64
+    let closingSurround: Int64
+    let discardableTail: Bool
+    init(_ box: MathBox, surround: Int64, closingSurround: Int64 = 0, discardableTail: Bool = false) {
+        self.box = box
+        self.surround = surround
+        self.closingSurround = closingSurround
+        self.discardableTail = discardableTail
+    }
+}
+
+// Horizontally packed material keeps glyphs, math and marks together so that
+// its position can be decided after all glue in the enclosing list is known.
+struct Fragment {
+    var shiftedBaselineSP: Int64 = 0
+    var packedJapaneseLength = 0
+    var endsJapaneseBox = false
+    var japaneseBoxPadding = false
+    var inhibitsJapaneseGlue = false
+    var automaticJapaneseGlue = false
+    var japanese: JapaneseGlyph? = nil
+    var paragraphIndent = false
+    var encodedGlyph: EncodedTextGlyph? = nil
+    var stockTail: StockTextGlyph? = nil
+    var needsStockMeasurement = false
+    var origins: [(offset: Int, point: SourcePoint)] = []
+    func origin(at offset: Int) -> SourcePoint {
+        origins.last(where: { $0.offset <= offset })?.point ?? source
+    }
+    // A TeX rule with an omitted height/depth inherits that dimension
+    // from the actual enclosing box (after line breaking or a box edit).
+    var verticalRule: (height: Int64?, depth: Int64?)?
+    mutating func resolveRule(height: Int64, depth: Int64) {
+        guard let spec = verticalRule else { return }
+        let up = spec.height ?? height, down = spec.depth ?? depth
+        var box = MathBox(widthSP: width)
+        if width > 0 && up + down > 0 {
+            box.addRule(MathRule(xSP: 0, ySP: -up, widthSP: width, heightSP: up + down))
+        }
+        formula = InlineFormula(box, surround: 0)
+        verticalRule = nil
+    }
+
+    // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
+    var horizontalPenalty: Int64? = nil
+    var explicitKern = false
+    var isInlineMathBoundary = false
+    var formula: InlineFormula? = nil
+    var leader: HorizontalLeader? = nil
+    var flexGlue: TeXGlue? = nil
+    var role: String = "body"
+    var font: BarenFontFace = .regular
+    var mark: LayoutMark? = nil
+    var text: String
+    var source: SourcePoint
+    let link: String?
+    let size: Int64
+    var width: Int64
+
+    var hasElasticity: Bool { flexGlue != nil || formula?.box.inlineGlues.isEmpty == false }
+
+    func addElasticity(to total: inout LineElasticity) {
+        if let flexGlue { total.add(flexGlue) }
+        if let formula {
+            for space in formula.box.inlineGlues { total.add(space.glue) }
+        }
+    }
+
+    /// Math glyphs and rules keep their natural geometry until the surrounding
+    /// line or hbox has selected one glue ratio for all its nodes.
+    mutating func packInlineMath(using adjustment: inout LineGlueAdjustment) throws {
+        guard let formula, !formula.box.inlineGlues.isEmpty else { return }
+        var box = formula.box
+        var run = 0, rule = 0, displacement: Int64 = 0
+        func moveInk(untilRun endRun: Int, untilRule endRule: Int) {
+            if displacement != 0 {
+                for i in run..<endRun { box.runs[i].xSP += displacement }
+                for i in rule..<endRule { box.rules[i].xSP += displacement }
+            }
+            run = endRun
+            rule = endRule
+        }
+        for space in formula.box.inlineGlues {
+            moveInk(untilRun: space.firstFollowingRun, untilRule: space.firstFollowingRule)
+            displacement += try adjustment.width(of: space.glue) - space.glue.widthSP
+        }
+        moveInk(untilRun: box.runs.count, untilRule: box.rules.count)
+        box.widthSP += displacement
+        width += displacement
+        box.inlineGlues.removeAll()
+        self.formula = InlineFormula(box, surround: formula.surround, closingSurround: formula.closingSurround,
+                                     discardableTail: formula.discardableTail)
+    }
+}
+
+struct HorizontalLeaderPacking {
+    private var remaining = 65_536
+
+    // Aligned leaders repeat relative to the enclosing horizontal list's
+    // origin. TeX adds a 10 sp rounding tolerance at the far edge.
+    mutating func expand(_ leader: HorizontalLeader, from start: Int64, width: Int64, origin: Int64,
+                                point: SourcePoint, size: Int64) throws -> [Fragment] {
+        guard width > 0, leader.width > 0 else { return [] }
+        var next = origin + (start - origin) / leader.width * leader.width
+        if next < start { next += leader.width }
+        let edge = start + width + 10
+        guard next + leader.width <= edge else { return [] }
+        let count = (edge - next) / leader.width
+        // Bound the cumulative output of a whole job, including formula glyphs
+        // and rules inside the tile, before allocating its repeated fragments.
+        var weight = 1
+        for fragment in leader.fragments {
+            if let formula = fragment.formula {
+                weight += max(1, formula.box.runs.count + formula.box.rules.count)
+            } else { weight += max(1, fragment.text.utf8.count) }
+        }
+        guard count <= 32_768, count <= remaining / weight else {
+            throw EngineDiagnostic(point: point, reason: "Horizontal leader replication limit exceeded")
+        }
+        remaining -= Int(count) * weight
+        var result: [Fragment] = []
+        var cursor = start
+        let contentWidth = leader.fragments.reduce(Int64(0)) { $0 + $1.width }
+        for index in 0..<count {
+            if index.isMultiple(of: 256) { try JobDeadline.check() }
+            if next != cursor { result.append(Fragment(text: "", source: point, link: nil, size: size, width: next - cursor)) }
+            // TeX suppresses writes in repeated leader boxes. Anchors cannot
+            // name multiple page positions and are unsupported in this profile.
+            for fragment in leader.fragments {
+                if let mark = fragment.mark {
+                    if case .write = mark { continue }
+                    throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
+                }
+                result.append(fragment)
+            }
+            cursor = next + contentWidth
+            next += leader.width
+        }
+        if cursor != start + width { result.append(Fragment(text: "", source: point, link: nil, size: size, width: start + width - cursor)) }
+        return result
+    }
+
+    mutating func expandBox(_ items: [Fragment], size: Int64) throws -> (fragments: [Fragment], originalIndices: [Int: Int]) {
+        var result: [Fragment] = []
+        var originalIndices: [Int: Int] = [:]
+        var x: Int64 = 0
+        for (index, item) in items.enumerated() {
+            originalIndices[index] = result.count
+            if let leader = item.leader {
+                let parts = try expand(leader, from: x, width: item.width, origin: 0, point: item.source, size: size)
+                if parts.isEmpty { var gap = item; gap.leader = nil; result.append(gap) }
+                else { result += parts }
+            } else { result.append(item) }
+            x += item.width
+        }
+        return (result, originalIndices)
+    }
+}

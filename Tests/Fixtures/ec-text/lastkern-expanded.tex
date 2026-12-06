@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{''\the\lastkern A}
+\typeout{BAREN-EXPANDED:\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0\par
+\setbox0=\hbox{''\number\lastkern A}
+\typeout{BAREN-NUMBER:\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0\par
+\end{document}

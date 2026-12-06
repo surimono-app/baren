@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Npnn\probe_brace:w#1#{TF}{\prg_return_true:}
+\probe_brace:wTF A{\typeout{BAREN-COND:brace=T}}{\typeout{BAREN-COND:bad}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

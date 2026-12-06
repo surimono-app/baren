@@ -1,0 +1,16 @@
+\documentclass{article}
+\makeatletter
+\newcount\visits
+\g@addto@macro\cl@page{\global\advance\visits1\relax\typeout{BAREN-RESET=\thepage/\the\visits}}
+\makeatother
+\begin{document}
+\newpage\clearpage
+\typeout{BAREN-EMPTY=\thepage/\the\visits}
+\stepcounter{page}
+\typeout{BAREN-MANUAL=\thepage/\the\visits}
+\setcounter{page}{8}\addtocounter{page}{2}
+\typeout{BAREN-SET=\thepage/\the\visits}
+\noindent Alpha\write16{BAREN-WRITE=\thepage/\the\visits}\newpage
+\typeout{BAREN-AFTER=\thepage/\the\visits}
+\noindent Bravo
+\end{document}

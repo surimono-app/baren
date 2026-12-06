@@ -1,0 +1,5 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{\lateouter}\outer\def\lateouter{A}
+\append\result{B}
+\begin{document}X\end{document}

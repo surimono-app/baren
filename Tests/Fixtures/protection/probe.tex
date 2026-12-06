@@ -1,0 +1,41 @@
+\makeatletter
+\def\stamp{old}
+\protected\long\def\readstamp#1{#1=\stamp}
+\edef\later{\readstamp{saved}}
+\def\stamp{new}
+\def\expect{\readstamp{saved}}
+\ifx\later\expect\typeout{BAREN:P1=saved}\else\typeout{BAREN:P1=expanded}\fi
+\protected\long\def\other#1{#1=\stamp}
+\ifx\other\readstamp\typeout{BAREN:P2=same}\fi
+\long\def\other#1{#1=\stamp}
+\ifx\other\readstamp\else\typeout{BAREN:P3=distinct}\fi
+\DeclareRobustCommand{\myword}[2][A]{#1-#2}
+\DeclareRobustCommand*\!{bang}
+\typeout{BAREN:P4=\myword[B]{C}/\!/end}
+\protected@edef\later{\myword[B]{C}/\!}
+\DeclareRobustCommand\myword[2][D]{#1+#2}
+\DeclareRobustCommand\simple[1]{+#1}\edef\plain{\simple{Z}}
+\def\expect{\protect +Z}
+\ifx\plain\expect\typeout{BAREN:P5=expanded}\fi
+\immediate\write16{BAREN:P6=\!/end}
+\def\preserve{YES}\MakeRobust\preserve\MakeRobust\preserve
+\typeout{BAREN:P7=\preserve/end}
+\begingroup\protected@xdef\across{\myword}\endgroup
+\typeout{BAREN:P8=\across/end}
+\ifx\protect\relax\typeout{BAREN:P9=restored}\fi
+\def\aa{\typeout{BAREN:A1=\stamp}}
+\def\bb{\typeout{BAREN:A2=\stamp}}
+{\def\stamp{outer}{\def\stamp{inner}\aftergroup\aa\aftergroup\bb}}
+\afterassignment\aa\afterassignment\bb\def\stamp{assigned}
+\countdef\value=213 \def\report{\typeout{BAREN:A3=\the\value}}
+{\afterassignment\report}\global\value=27\relax
+\aftergroup\aa
+\def\ready{\typeout{BAREN:A4=assigned}}
+\afterassignment\ready\dimendef\watch=781 \typeout{BAREN:A5=next}
+\afterassignment\ready\dimen781=4pt\relax\typeout{BAREN:A6=\the\watch}
+\noexpand\ifdim\noexpand\ifcase\noexpand\or\noexpand\ifodd\typeout{BAREN:P10=end}
+\noexpand\smallskipamount=1pt\relax\typeout{BAREN:P11=\the\smallskipamount}
+\outer\long\def\toponly{\typeout{BAREN:O1=outer}}\toponly
+\let\topalias\toponly\topalias
+{\protected\global\outer\def\secondouter{\typeout{BAREN:O2=global}}}\secondouter
+\outer\relax\def\prefixcheck{\typeout{BAREN:O3=relax}}\prefixcheck

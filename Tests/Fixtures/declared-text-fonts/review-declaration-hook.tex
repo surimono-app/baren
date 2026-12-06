@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\let\saveddeclare\DeclareTextFontCommand
+\AtBeginDocument{\DeclareTextFontCommand\hookfont{\itshape}}
+\begin{document}
+\saveddeclare\latefont{\itshape}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{HOOK}{a\hookfont{f}b}
+\probe{SAVED}{a\latefont{f}b}
+\end{document}

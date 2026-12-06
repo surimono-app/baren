@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareFontFamily{U}{msa}{}
+\DeclareFontShape{U}{msa}{m}{n}{<->msam7}{}
+\begin{document}
+\noindent A{\usefont{U}{msa}{m}{n}\char3}B\par
+{\font\qedfont=msam10 at13.25pt\qedfont\setbox0=\hbox{\char3}%
+\typeout{BAREN-PHYSICAL: \fontname\font; \number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\end{document}

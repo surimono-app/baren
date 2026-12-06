@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\begingroup\fontsize{#1}{18}\selectfont
+\setbox0=\hbox{Reader size AV fi}%
+\typeout{BAREN-SIZE=\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par\endgroup}
+\probe{10}\probe{13.7}\probe{14.4}\probe{17}\probe{10}
+\end{document}

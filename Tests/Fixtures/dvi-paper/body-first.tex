@@ -1,0 +1,5 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+
+\begin{document}A\special{papersize=174mm,247mm}\newpage B\end{document}

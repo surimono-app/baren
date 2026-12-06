@@ -1,0 +1,75 @@
+// LaTeX environments have an ordinary opening macro and a separate end macro.
+// The closing tokens run in the environment group, before local definitions
+// and assignments are restored.
+extension EngineJob {
+    func defineEnvironment(renew: Bool) throws {
+        let short = try takeStar()
+        let name = try textArg()
+        let target = TeXSymbol.control(name)
+        try checkDefinableName(target)
+        let exists = !availableForDefinition(target)
+        guard renew == exists else {
+            throw fail(renew ? "Undefined environment: " + name : "Environment already defined: " + name)
+        }
+        let opening = try commandBody(isLong: !short)
+        let closing = try argument()
+        try validateBody(closing, parameters: 0)
+        assign(target, .macro(opening), global: false)
+        assign(.control("end" + name), .macro(TeXMacro(prefix: [], delimiters: [], body: closing,
+                                                      optionalFirst: nil, isLong: !short)), global: false)
+    }
+
+    func beginEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
+        let before = "env/" + name + "/before"
+        if namedHooks[before] != nil {
+            try push([controlToken("baren@openenv")] + braceKeyArgument(nameTokens))
+            try useNamedHook(before)
+        } else {
+            try openEnvironment(name, nameTokens: nameTokens)
+        }
+    }
+
+    func openEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
+        let token = controlToken(name)
+        guard isDefined(token.symbol) else { throw fail("Unknown environment: " + name) }
+        guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+        beginGroup(.semiSimple, semi: true)
+        environmentStack.append((name, saved.count))
+        setTokenMacro("@currenvir", nameTokens)
+        try push([token])
+        try useNamedHook("env/" + name + "/begin")
+    }
+
+    func endEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
+        // The closing macro may itself end an inner environment, as in a
+        // user-defined wrapper around quote. Check the name after it runs.
+        let endHook = "env/" + name + "/end"
+        var actions = namedHooks[endHook] == nil ? [] : hookInvocation(endHook)
+        let closing = controlToken("end" + name)
+        if isDefined(closing.symbol) { actions.append(closing) }
+        actions.append(controlToken("@checkend"))
+        actions += braceKeyArgument(nameTokens)
+        actions.append(controlToken("baren@endenv"))
+        try push(actions)
+    }
+
+    func restoreEnvironment() throws {
+        guard let active = environmentStack.popLast(), saved.count == active.depth else {
+            throw fail("Unclosed group at end of environment")
+        }
+        try endGroup(semi: true)
+        let after = "env/" + active.name + "/after"
+        if namedHooks[after] != nil {
+            try push([controlToken("baren@envignore")])
+            try useNamedHook(after)
+        } else {
+            try ignoreSpacesAfterEnvironment()
+        }
+    }
+
+    func ignoreSpacesAfterEnvironment() throws {
+        if sameMeaning(controlToken("if@ignore"), controlToken("iftrue")) {
+            try push([controlToken("@ignorefalse"), controlToken("ignorespaces")])
+        }
+    }
+}

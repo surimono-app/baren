@@ -1,0 +1,11 @@
+\documentclass{article}
+\def\entries{A\undefinedexisting}
+\protected\def\protectedvalue{P}
+\def\value{B}
+\edef\entries{\unexpanded\expandafter{\entries}\protectedvalue\noexpand\value\unexpanded{\undefinedtail}}
+\typeout{BAREN-PROT|\meaning\entries}
+\protected\def\old{C}
+\edef\copy{\unexpanded\expandafter{\old}D}
+\typeout{BAREN-EXPLICIT|\meaning\copy}
+\def\undefinedexisting{X}\def\undefinedtail{Y}\def\value{V}
+\begin{document}\entries\copy\end{document}

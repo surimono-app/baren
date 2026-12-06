@@ -1,0 +1,30 @@
+% Each input chooses one branch, inverts it, and occurs unexpanded in a skipped branch.
+\def\snap{\the\currentiftype/\the\currentifbranch}
+\def\exercise#1#2{%
+  #2\relax\edef\first{\snap}\else\edef\first{\snap}\fi
+  \unless#2\relax\edef\second{\snap}\else\edef\second{\snap}\fi
+  \iffalse#2\undefined\else\undefined\fi\else\typeout{BAREN:#1=\first;\second}\fi}
+\exercise{character}{\if aa}
+\exercise{category}{\ifcat a1}
+\exercise{integer}{\ifnum7<9}
+\exercise{dimension}{\ifdim1pt<1sp}
+\exercise{odd}{\ifodd -3}
+\exercise{vertical}{\ifvmode}
+\exercise{horizontal}{\ifhmode}
+\exercise{math}{\ifmmode}
+\exercise{inner}{\ifinner}
+\exercise{void}{\ifvoid200}
+\exercise{hbox}{\ifhbox200}
+\exercise{vbox}{\ifvbox200}
+\exercise{meaning}{\ifx\relax\relax}
+\exercise{file}{\ifeof15}
+\exercise{true}{\iftrue}
+\exercise{false}{\iffalse}
+\ifcase2 \undefined\or\undefined\or\typeout{BAREN:case=\snap}\fi
+\exercise{defined}{\ifdefined\relax}
+\exercise{csname}{\ifcsname missingcontrol\endcsname}
+\exercise{font}{\iffontchar\font65}
+\exercise{in-name}{\ifincsname}
+\exercise{primitive}{\ifpdfprimitive\count}
+\typeout{BAREN:shell-stream=\ifeof18 closed\else open\fi}
+\typeout{BAREN:finished=\the\currentiflevel}

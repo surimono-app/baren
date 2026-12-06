@@ -1,0 +1,10 @@
+\documentclass{article}
+\textheight=47pt
+\makeatletter
+\def\ps@journal{\ps@empty\def\@oddhead{\hbox{}\normalfont\leftmark\hfil\thepage}}
+\def\leftmark{\firstmarks19/\botmarks19}
+\pagestyle{journal}
+\newcommand\row[1]{\noindent Row #1.\marks19{#1}\write16{AUTO-#1=\thepage/[\topmarks19|\firstmarks19|\botmarks19]}\par}
+\begin{document}
+\row{A}\row{B}\row{C}\row{D}\row{E}\row{F}\row{G}\row{H}\row{I}\row{J}\row{K}\row{L}
+\end{document}

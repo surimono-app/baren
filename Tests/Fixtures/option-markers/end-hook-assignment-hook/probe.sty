@@ -1,0 +1,1 @@
+\ProvidesPackage{probe}\def\observe#1{\ifx#1\ifx\typeout{MARK:CLEANUP-CONTINUATION-IFX}\else\typeout{MARK:WRONG-CONTINUATION}\fi#1}\AtEndOfPackage{\expandafter\let\csname unprocessedoptions-\@currname.\@currext\endcsname\relax\afterassignment\observe}

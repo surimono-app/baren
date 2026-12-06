@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcount\probe \probe=2
+\def\assigned{\typeout{BAREN-ASSIGNED:\the\probe}\kern1pt}
+\def\grouped{\typeout{BAREN-GROUPED:\the\probe}\kern2pt}
+\begin{document}
+$$\halign{#\hfil&\hfil#\cr
+ a&b\cr
+ \noalign{\afterassignment\assigned\probe=5\relax
+  {\probe=9\aftergroup\grouped}\penalty0}
+ c&d\cr}$$
+\typeout{BAREN-OUTER:\the\probe}
+\end{document}

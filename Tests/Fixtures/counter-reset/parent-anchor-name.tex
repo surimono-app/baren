@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\newcounter{x}
+{\@addtoreset{x}{z}
+ \ifcsname theHz\endcsname\typeout{BAREN-LOCAL-ANCHOR=defined}\else\typeout{BAREN-LOCAL-ANCHOR=absent}\fi
+ \typeout{BAREN-LOCAL-MEANING=\meaning\theHz}}
+\ifcsname theHz\endcsname\typeout{BAREN-OUTER-ANCHOR=defined}\else\typeout{BAREN-OUTER-ANCHOR=absent}\fi
+\@addtoreset{x}{q}
+\ifcsname theHq\endcsname\typeout{BAREN-GLOBAL-ANCHOR=defined}\else\typeout{BAREN-GLOBAL-ANCHOR=absent}\fi
+\begin{document}\noindent Parent anchor names.\end{document}

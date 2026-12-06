@@ -1,0 +1,7 @@
+\begin{filecontents*}[nosearch]{payload.tex}
+\def\scoped{Persistent generated input}
+\end{filecontents*}
+\documentclass{article}
+\begin{document}
+\input{./payload.tex}\scoped. See page \pageref{anchor}.\label{anchor}
+\end{document}

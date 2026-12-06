@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Npnn\probe_equal:nn#1#2{p,T,F,TF}{\ifnum#1=#2~\prg_return_true:\else\prg_return_false:\fi}
+\cs_generate_variant:Nn\probe_equal:nnTF{ee}
+\def\leftValue{4}\def\rightValue{4}
+\typeout{BAREN-COND:variant=\probe_equal:eeTF{\leftValue}{\rightValue}{T}{F}}
+\prg_new_protected_conditional:Nnn\probe_protected:n{TF}{\prg_return_true:}
+\cs_generate_variant:Nn\probe_protected:nTF{e}
+\edef\saved{\probe_protected:eTF{\leftValue}{T}{F}}
+\def\expected{\probe_protected:eTF{\leftValue}{T}{F}}
+\typeout{BAREN-COND:protected-variant=\ifx\saved\expected yes\else no\fi}
+\ExplSyntaxOff
+\begin{document}X\end{document}

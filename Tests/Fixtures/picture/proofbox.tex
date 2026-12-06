@@ -1,0 +1,7 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\newsavebox{\proofbox}
+\sbox{\proofbox}{\unitlength 1pt\begin{picture}(7,7)%
+\put(0,0){\framebox(7,7){}}\end{picture}}
+\begin{document}Before \usebox{\proofbox} after.\end{document}

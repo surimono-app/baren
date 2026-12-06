@@ -1,0 +1,8 @@
+\documentclass{article}
+\edef\literal{\unexpanded{\missing}}
+\typeout{BAREN-UNEXPANDED-UNDEFINED|\meaning\literal}
+\edef\protectedliteral{\noexpand\missing}
+\typeout{BAREN-NOEXPAND-UNDEFINED|\meaning\protectedliteral}
+\edef\sequence{\expandafter\relax\noexpand\missing}
+\typeout{BAREN-PROTECTED-EXPANDAFTER|\meaning\sequence}
+\begin{document}X\end{document}

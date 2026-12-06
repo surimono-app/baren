@@ -1,0 +1,14 @@
+\documentclass{minimal}
+\newcounter{entry}
+\makeatletter
+\def\l@section#1#2{\noindent #1=#2\par}
+\def\numberline#1{#1-}
+\def\listentries{\@starttoc{toc}}
+\makeatother
+\begin{document}
+\listentries
+\noindent Alpha\refstepcounter{entry}\label{key}\par
+\addcontentsline{toc}{section}{\protect\numberline{\theentry}Short}
+\newpage\noindent Beta\par
+\addcontentsline{toc}{section}{Next}
+\end{document}

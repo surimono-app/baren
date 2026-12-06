@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\proofbox
+\begin{document}
+\setbox\proofbox=\hbox to100pt{A\leaders\vrule\hfill B}
+\typeout{BAREN-DEFAULT:\number\wd\proofbox/\number\ht\proofbox/\number\dp\proofbox}
+\noindent\box\proofbox\par
+\setbox\proofbox=\hbox to100pt{A\leaders\vrule width7pt height2pt depth1pt\hfill B}
+\typeout{BAREN-EXPLICIT:\number\wd\proofbox/\number\ht\proofbox/\number\dp\proofbox}
+\noindent\box\proofbox\par
+\noindent\hbox to100pt{A\leaders\hrule\hfill B}\par
+\noindent\hbox to100pt{A\leaders\hrule height3pt depth2pt\hfill B}\par
+\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\AtEndDocument{\typeout{BAREN-FINAL=\the\pdfcompresslevel,\the\pdfobjcompresslevel,\the\pdfminorversion,\the\pdfgentounicode}}
+\begin{document}
+First \pdfcompresslevel=0 page.\newpage
+\pdfobjcompresslevel=-12\pdfoptionpdfminorversion=42\pdfgentounicode=0
+Second page.\end{document}

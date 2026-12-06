@@ -1,0 +1,130 @@
+{
+  "zero": {
+    "settings": "",
+    "body": "111 222 333 444\\par 555 666 777 888"
+  },
+  "widow": {
+    "settings": "\\widowpenalty=10000",
+    "body": "111 222 333 444\\par 555 666 777 888"
+  },
+  "interline": {
+    "settings": "\\interlinepenalty=10000",
+    "body": "111 222\\par 333 444 555 666 777 888"
+  },
+  "eject": {
+    "settings": "",
+    "body": "111\\par 222\\par\\penalty-10000 333\\par 444\\par 555\\par"
+  },
+  "keeptogether": {
+    "settings": "",
+    "body": "111\\par 222\\par 333\\par\\penalty10000 444\\par 555\\par"
+  },
+  "finitezero": {
+    "settings": "\\parskip=0pt plus 10pt",
+    "body": "111\\par 222\\par\\penalty0 333\\par 444\\par 555\\par"
+  },
+  "finitefav": {
+    "settings": "\\parskip=0pt plus 10pt",
+    "body": "111\\par 222\\par\\penalty-300 333\\par 444\\par 555\\par"
+  },
+  "finiteavoid": {
+    "settings": "\\parskip=0pt plus 10pt",
+    "body": "111\\par 222\\par 333\\par\\penalty300 444\\par 555\\par"
+  },
+  "club-free": {
+    "settings": "",
+    "body": "111\\par 222\\par 333 444 555 666 777 888"
+  },
+  "club-blocked": {
+    "settings": "\\clubpenalty=10000",
+    "body": "111\\par 222\\par 333 444 555 666 777 888"
+  },
+  "forbidden-overfull": {
+    "settings": "\\interlinepenalty=10000",
+    "body": "111 222 333 444 555 666 777 888\\par 999"
+  },
+  "top-eject": {
+    "settings": "",
+    "body": "\\penalty-10000 \\vskip20pt 111\\par\\penalty-10000 \\penalty-10000 222"
+  },
+  "glue-finite": {
+    "settings": "",
+    "body": "111\\par\\vskip0pt plus 10pt 222\\par\\penalty-10000 333"
+  },
+  "glue-fil-order": {
+    "settings": "\\textheight=70pt",
+    "body": "111\\par\\vfil 222\\par\\vfill 333\\par\\penalty-10000 444"
+  },
+  "eject-counter": {
+    "settings": "",
+    "body": "111\\par 222\\par\\typeout{BAREN-PAGE BEFORE=\\thepage}\\penalty-10000 \\typeout{BAREN-PAGE AFTER=\\thepage}333"
+  },
+  "broken-free": {
+    "settings": "\\hyphenpenalty=-10000 \\brokenpenalty=0",
+    "body": "111\\par 222\\par 333\\-444\\-555"
+  },
+  "broken-blocked": {
+    "settings": "\\hyphenpenalty=-10000 \\brokenpenalty=10000",
+    "body": "111\\par 222\\par 333\\-444\\-555"
+  },
+  "horizontal-forced": {
+    "settings": "",
+    "body": "111\\penalty-10000 222\\penalty-10000 333\\penalty-10000 444"
+  },
+  "display0": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\displaywidowpenalty=0",
+    "body": "111\\par 222\\par 333 444 555 666 \\[1\\] 777"
+  },
+  "display10000": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\displaywidowpenalty=10000",
+    "body": "111\\par 222\\par 333 444 555 666 \\[1\\] 777"
+  },
+  "pre0": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\predisplaypenalty=0",
+    "body": "111\\par 222\\par 333 \\[1\\] 444"
+  },
+  "preforced": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\predisplaypenalty=-10000",
+    "body": "111\\par 222 \\[1\\] 333"
+  },
+  "post0": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\postdisplaypenalty=0",
+    "body": "111\\par 222 \\[1\\] 333"
+  },
+  "postforced": {
+    "settings": "\\abovedisplayskip=0pt \\belowdisplayskip=0pt \\abovedisplayshortskip=0pt \\belowdisplayshortskip=0pt \\postdisplaypenalty=-10000",
+    "body": "111 \\[1\\] 222"
+  },
+  "replayed-eject": {
+    "settings": "\\textheight=22pt \\parskip=0pt",
+    "body": "1\\par 2\\par \\vskip3pt plus 1fil 3\\par 4\\par 5\\par \\penalty-10000 6\\par \\penalty9999 \\vskip3pt plus 1fil"
+  },
+  "replayed-final-forbidden": {
+    "settings": "\\textheight=22pt \\parskip=2pt minus 1pt",
+    "body": "1\\par \\penalty-9999 2\\par \\penalty-50 3\\par \\penalty-50 4\\par \\penalty0 5\\par \\penalty10000"
+  },
+  "replayed-glue-eject": {
+    "settings": "\\textheight=55pt \\parskip=1pt plus 2pt minus 1pt",
+    "body": "1\\par \\vskip3pt minus 1pt 2\\par \\penalty-10000 \\vskip0pt plus 4pt 3\\par 4\\par \\penalty10000 5\\par \\penalty-50 \\vskip2pt 6\\par 7\\par \\penalty-10000 8\\par \\penalty-50 9\\par \\vskip3pt minus 1pt 10\\par"
+  },
+  "top-skip": {
+    "settings": "\\topskip=18pt",
+    "body": "111\\par 222\\par 333\\par 444"
+  },
+  "top-stretch": {
+    "settings": "\\topskip=10pt plus 2pt",
+    "body": "111\\par 222\\par\\penalty-10000 333\\par 444"
+  },
+  "display-stretch": {
+    "settings": "\\textheight=58pt \\abovedisplayshortskip=0pt plus 2pt \\abovedisplayskip=0pt plus 2pt \\belowdisplayshortskip=0pt plus 1pt \\belowdisplayskip=0pt plus 1pt",
+    "body": "111 \\[1\\] 222\\par\\penalty-10000 333"
+  },
+  "finite-shrink": {
+    "settings": "\\textheight=32pt \\parskip=0pt minus 1pt",
+    "body": "111\\par 222\\par 333\\par 444\\par 555"
+  },
+  "display-fil-at-end": {
+    "settings": "\\textheight=155pt \\textwidth=150pt \\abovedisplayshortskip=-2pt plus 1fil \\belowdisplayshortskip=0pt",
+    "body": "1 \\[1\\] 2"
+  }
+}

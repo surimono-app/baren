@@ -1,0 +1,3 @@
+\ProvidesPackage{nested/child}
+\DeclareOption*{\typeout{MARK:CHILD-OPTION:\CurrentOption}}\ProcessOptions*
+\AtEndOfPackage{\typeout{MARK:CHILD:\@currpath|\@currname.\@currext|\@ptionlist{\@currname.\@currext}}}

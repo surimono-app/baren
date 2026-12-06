@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcount\probe \probe=4
+\def\report{\typeout{BAREN-GROUP:\the\probe}\vskip3pt}
+\begin{document}
+\begin{tabular}{cc}
+ A&B\\
+ \noalign{\probe=8 {\probe=9\aftergroup\report}\typeout{BAREN-INNER:\the\probe}}
+ C&D\\
+ \noalign{\begingroup\probe=11\aftergroup\report\endgroup}
+ E&F
+\end{tabular}
+\typeout{BAREN-OUTER:\the\probe}
+\end{document}

@@ -1,0 +1,18 @@
+\documentclass{article}
+\bibliographystyle{plain}
+\begin{document}
+\makeatletter
+\newwrite\child
+\immediate\openout\child=child.aux
+\ifdefined\oddlabel
+  \immediate\write\child{\string\newlabel{mark}{{2}{1}}}
+\else
+  \immediate\write\child{\string\newlabel{mark}{{1}{1}}}
+  \immediate\write\child{\string\gdef\string\oddlabel{}}
+\fi
+\immediate\closeout\child
+\immediate\write\@auxout{\string\@input{child.aux}}
+\makeatother
+This is reference \ref{mark}. \cite{a}.
+\bibliography{db}
+\end{document}

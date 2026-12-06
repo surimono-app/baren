@@ -1,0 +1,21 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\baren_color_alias:\g__color_model_int
+\cs_new:Npe\baren_color_read:{\exp_not:N\int_use:N\g__color_model_int}
+\typeout{BAREN-START=\baren_color_read:}
+\begingroup
+  \int_set:Nn\g__color_model_int{7}
+  \typeout{BAREN-LOCAL=\baren_color_read:/\the\baren_color_alias:}
+  \global\advance\baren_color_alias: by 2\relax
+  \typeout{BAREN-GLOBAL=\baren_color_read:}
+  \int_set:Nn\g__color_model_int{12}
+  \typeout{BAREN-SECOND-LOCAL=\baren_color_read:}
+\endgroup
+\typeout{BAREN-RESTORED=\baren_color_read:/\the\baren_color_alias:}
+\begingroup\let\g__color_model_int\l__color_internal_int
+  \int_set:Nn\g__color_model_int{4}
+  \typeout{BAREN-REBOUND=\baren_color_read:/\the\baren_color_alias:}
+\endgroup
+\typeout{BAREN-IDENTITY=\meaning\g__color_model_int/\baren_color_read:}
+\ExplSyntaxOff
+\begin{document}Register identity.\end{document}

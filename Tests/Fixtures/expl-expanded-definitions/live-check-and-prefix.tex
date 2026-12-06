@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\global\cs_new:Npe\globalNew{VALUE}
+\let\relaxedNew\relax
+\global\cs_new:Npx\relaxedNew{RELAXED}
+\typeout{BAREN-EXPDEF:prefix=\globalNew/\relaxedNew}
+\begingroup
+\protected\long\def\__kernel_chk_if_free_cs:N#1{\typeout{BAREN-EXPDEF:check=\string#1}}
+\cs_new:Npe\liveNew{LIVE}
+\cs_new_protected:cpx{liveProtected}#1{PROTECTED/#1}
+\typeout{BAREN-EXPDEF:value=\liveNew/\liveProtected{X}}
+\endgroup
+\typeout{BAREN-EXPDEF:outside=\liveNew}
+\ExplSyntaxOff
+\begin{document}Current free check and assignment prefixes.\end{document}

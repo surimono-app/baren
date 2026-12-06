@@ -1,0 +1,5 @@
+{\globaldefs=1 \csname temporaryname\endcsname
+ \ifdefined\temporaryname\typeout{BAREN:CS-IN=yes}\fi}
+\ifdefined\temporaryname\typeout{BAREN:CS-OUT=leaked}\else\typeout{BAREN:CS-OUT=absent}\fi
+{\globaldefs=-1 \expandafter\gdef\csname anothername\endcsname{temporary}}
+\ifdefined\anothername\typeout{BAREN:DEFINITION-OUT=leaked}\else\typeout{BAREN:DEFINITION-OUT=absent}\fi

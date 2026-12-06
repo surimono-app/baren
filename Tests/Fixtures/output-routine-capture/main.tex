@@ -1,0 +1,33 @@
+\documentclass{article}\pagestyle{empty}
+\makeatletter
+\newtoks\savedoutput \savedoutput=\output
+\newbox\capturedA \newbox\capturedB
+\newcount\vboxcalls
+\newcount\calls \newcount\outervalue \outervalue=7
+\output{%
+  \global\advance\calls1
+  \edef\frame{OUTPUT:\the\calls/\the\outputpenalty/\the\deadcycles/\the\currentgrouptype/\the\currentgrouplevel/\ifinner inner\else outer\fi}%
+  \typeout{\frame}%
+  \typeout{OUTPUT:BOX=\number\wd255/\number\ht255/\number\dp255}%
+  \typeout{OUTPUT:PAGE=\number\pagegoal/\number\pagetotal}%
+  \typeout{OUTPUT:MARKS=[\topmark]/[\firstmark]/[\botmark]}%
+  \outervalue=99
+  \ifnum\calls=1 \global\setbox\capturedA=\vbox{\unvbox255}%
+  \else \global\setbox\capturedB=\vbox{\unvbox255}\fi
+}
+\begin{document}
+\deadcycles=0
+\everyvbox{\global\advance\vboxcalls1}
+\vsize=40pt \topskip=10pt \maxdepth=2pt
+\setbox0=\vbox{\hbox{Ag}\mark{first}\penalty-12345
+ \hbox{Bq}\mark{second}\penalty-12346}
+\unvbox0
+\typeout{OUTPUT:QUEUED=\the\calls}
+\penalty0
+\typeout{OUTPUT:AFTER=\the\calls/\the\outervalue/\the\outputpenalty/\the\deadcycles}
+\typeout{OUTPUT:SAVED=\number\ht\capturedA/\number\dp\capturedA/\number\ht\capturedB/\number\dp\capturedB}
+\typeout{OUTPUT:VBOXES=\the\vboxcalls}
+\everyvbox{}
+\output=\savedoutput
+\noindent\box\capturedA\quad\box\capturedB
+\end{document}

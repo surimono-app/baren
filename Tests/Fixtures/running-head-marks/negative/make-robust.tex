@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{headings}\def\sentinel{OLD}
+\protected\def\changing{\MakeRobust\sentinel H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\typeout{BAREN-ROBUST|\meaning\sentinel}B.\end{document}

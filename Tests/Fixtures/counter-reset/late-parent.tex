@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\newcounter{x}\@addtoreset{x}{z}\newcounter{z}
+\typeout{BAREN-LIST=\meaning\cl@z}
+\setcounter{x}{4}\stepcounter{z}
+\typeout{BAREN-CLEARED=\arabic{z}/\arabic{x}/\theHx}
+\@addtoreset{x}{z}\@addtoreset{x}{z}
+\typeout{BAREN-REPEATED=\meaning\cl@z}
+\stepcounter{z}
+\typeout{BAREN-RESET=\arabic{z}/\arabic{x}/\theHx}
+\begin{document}\noindent Late parent: \arabic{z}, \arabic{x}.\end{document}

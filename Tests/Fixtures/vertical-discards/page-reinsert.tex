@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\newbox\savedpages\setbox\savedpages=\vbox{}
+\savingvdiscards=1\vsize=40pt
+\output{\global\setbox\savedpages=\vbox{\unvbox\savedpages\pagediscards\unvbox255}}
+\setbox0=\vbox{\vskip3pt\kern2pt\penalty17\hbox{A}\penalty-10000\vskip7pt\hbox{B}\penalty-10000}
+\unvbox0\penalty-10000
+\message{DISC-reinsert=\the\ht\savedpages,\the\dp\savedpages}\output=\savedoutput\vsize=\textheight\unvbox\savedpages
+\end{document}

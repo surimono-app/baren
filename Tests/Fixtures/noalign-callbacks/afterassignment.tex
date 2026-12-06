@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcount\probe \probe=3
+\def\report{\typeout{BAREN-AFTER:\the\probe}\vskip2pt}
+\begin{document}
+\begin{tabular}{lc}
+ A&B\\
+ \noalign{\afterassignment\report\probe=7\relax}
+ C&D\\
+ \noalign{\afterassignment\report\global\advance\probe by2\relax}
+ E&F
+\end{tabular}
+\typeout{BAREN-OUTER:\the\probe}
+\end{document}

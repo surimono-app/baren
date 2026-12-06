@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\def\test{hello}
+\begin{document}
+\ifdefstring{\test}{hello}{Same}{Other}. \ifstrequal{X}{Y}{Equal}{Different}. \ifblank{ }{Blank}{Filled}.
+\end{document}

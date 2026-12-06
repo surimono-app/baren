@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\AddToHookNext{selectfont}{\def\size@update{\baselineskip=17pt\relax\typeout{BAREN-REPLACED}}}
+\fontsize{12}{15}\selectfont
+\typeout{BAREN-AFTER|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+\let\size@update\relax
+X\end{document}

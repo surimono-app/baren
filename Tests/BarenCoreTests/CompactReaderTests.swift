@@ -1,0 +1,122 @@
+import Foundation
+import XCTest
+import BarenCore
+
+final class CompactReaderTests: XCTestCase {
+    private let layout = ReaderPageLayout(paperWidthMM: 114.88, paperHeightMM: 83,
+        marginsMM: .init(top: 0, right: 0, bottom: 0, left: 0), textScalePercent: 137)
+
+    func testDefaultReaderSettingsKeepTheLegacyJSONFieldsAndCompactRoundTrips() throws {
+        let old = #"{"paperWidthMM":114.88,"paperHeightMM":83,"marginsMM":{"top":0,"right":0,"bottom":0,"left":0},"textScalePercent":137}"#
+        let decoder = JSONDecoder()
+        let parsed = try decoder.decode(ReaderPageLayout.self, from: Data(old.utf8))
+        XCTAssertEqual(parsed, layout)
+        let encoder = JSONEncoder()
+        let legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(parsed)) as? [String: Any])
+        XCTAssertNil(legacy["compactHandout"])
+
+        var compact = parsed
+        compact.compactHandout = true
+        let data = try encoder.encode(compact)
+        XCTAssertEqual(try decoder.decode(ReaderPageLayout.self, from: data), compact)
+        XCTAssertNotEqual(compact, parsed)
+    }
+
+    func testOnlyFixedChapterGapsShrinkAndPageNumberStaysOnTheSheet() throws {
+        let files = ["test.tex": #"""
+        \documentclass{baren}
+        \makeatletter
+        \def\chapter{\secdef\@chapter\@schapter}
+        \def\@chapter[#1]#2{\@schapter{#2}}
+        \def\@schapter#1{\vspace*{32pt}\noindent #1\par\vskip48pt}
+        \makeatother
+        \footskip=28pt
+        \begin{document}\pagestyle{plain}\chapter{Title}
+        \noindent A\par\vskip18pt\noindent B\end{document}
+        """#]
+        var regular = layout
+        regular.textScalePercent = 100
+        regular.marginsMM = .init(top: 4, right: 4, bottom: 0, left: 4)
+        var compact = regular
+        compact.compactHandout = true
+        var cache = BarenCompilationCache()
+        let full = try cache.compileProject(entry: "test.tex", files: files, readerLayout: regular).document
+        let small = try cache.compileProject(entry: "test.tex", files: files, readerLayout: compact).document
+        XCTAssertFalse(cache.reusedLastCompilation)
+        let repeated = try cache.compileProject(entry: "test.tex", files: files, readerLayout: compact).document
+        XCTAssertTrue(cache.reusedLastCompilation)
+        XCTAssertEqual(try Baren.json(small), try Baren.json(repeated))
+        let original = full.pages.flatMap(\.runs)
+        let adjusted = small.pages.flatMap(\.runs)
+        func run(_ glyph: String, _ runs: [GlyphRun]) throws -> GlyphRun {
+            try XCTUnwrap(runs.first { $0.text == glyph })
+        }
+        let a = try run("A", original), b = try run("B", original)
+        let c = try run("A", adjusted), d = try run("B", adjusted)
+        XCTAssertLessThan(c.ySP, a.ySP)
+        XCTAssertEqual(c.xSP, a.xSP)
+        XCTAssertEqual(c.sizeSP, a.sizeSP)
+        XCTAssertEqual(d.ySP - c.ySP, b.ySP - a.ySP)
+        XCTAssertTrue(full.pages.contains { page in page.runs.contains { $0.role == "footer" && $0.ySP > page.heightSP } })
+        XCTAssertTrue(small.pages.allSatisfy { page in page.runs.contains { $0.role == "footer" && $0.ySP < page.heightSP } })
+    }
+
+    func testJsreportChapterLabelIsWrittenBeforeTheSectionStartsANewHandoutPage() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/japanese-chapters")
+        var compact = layout
+        compact.compactHandout = true
+        let result = try Baren.compileProject(entry: "platex.tex", root: folder,
+            fontProfile: .computerModern, engineProfile: .pTeX, readerLayout: compact)
+        let pages = result.document.pages
+        XCTAssertEqual(pages.count, 3)
+        let front = try XCTUnwrap(pages.first)
+        XCTAssertTrue(front.anchors.contains { $0.id == "type" })
+        let last = try XCTUnwrap(pages.last)
+        XCTAssertTrue(last.runs.map(\.text).joined().contains("第1章は1ページから始まる"))
+        XCTAssertTrue(try XCTUnwrap(result.auxiliary.files["platex.aux"])
+            .contains(#"\newlabel{type}{{1}{1}"#))
+    }
+
+    func testSufficientUserBottomMarginKeepsTheOriginalPage() throws {
+        let files = ["t.tex": #"\documentclass{baren}\footskip=12pt\begin{document}\pagestyle{plain}Body\end{document}"#]
+        var ordinary = layout
+        ordinary.marginsMM = .init(top: 9, right: 7, bottom: 14, left: 8)
+        var compact = ordinary
+        compact.compactHandout = true
+        let expected = try Baren.compile(entry: "t.tex", files: files, readerLayout: ordinary)
+        let actual = try Baren.compile(entry: "t.tex", files: files, readerLayout: compact)
+        XCTAssertEqual(try Baren.json(expected), try Baren.json(actual))
+    }
+
+    func testWrappedChapterTitleCanSplitAcrossTheSmallestHandoutSlots() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/japanese-chapters")
+        var compact = ReaderPageLayout(paperWidthMM: 78.08, paperHeightMM: 67,
+            marginsMM: .init(top: 0, right: 0, bottom: 0, left: 0), textScalePercent: 200)
+        compact.compactHandout = true
+        let result = try Baren.compileProject(entry: "platex.tex", root: folder,
+            fontProfile: .computerModern, engineProfile: .pTeX, readerLayout: compact)
+        // The independent pLaTeX fixture produces nine pages with the same
+        // edge and folio reserves; every page must contain actual text.
+        XCTAssertEqual(result.document.pages.count, 9)
+        XCTAssertTrue(result.document.pages.allSatisfy { page in
+            page.runs.contains { $0.role != "footer" && !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        })
+        XCTAssertEqual(result.document.pages.enumerated().filter { _, page in
+            page.anchors.contains { $0.id == "type" }
+        }.map { $0.offset + 1 }, [2])
+        XCTAssertTrue(try XCTUnwrap(result.auxiliary.files["platex.aux"])
+            .contains(#"\newlabel{type}{{1}{2}"#))
+    }
+
+    func testFolioReserveRejectsEmptyAreaOnlyWhenRequested() throws {
+        let files = ["t.tex": #"\documentclass{baren}\footskip=200pt\begin{document}X\end{document}"#]
+        _ = try Baren.compile(entry: "t.tex", files: files, readerLayout: layout)
+        var compact = layout
+        compact.compactHandout = true
+        XCTAssertThrowsError(try Baren.compile(entry: "t.tex", files: files, readerLayout: compact)) {
+            XCTAssertTrue(String(describing: $0).contains("no body height"))
+        }
+    }
+}

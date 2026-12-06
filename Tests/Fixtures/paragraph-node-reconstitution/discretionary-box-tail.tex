@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{A\kern1pt\discretionary{}{}{\hbox{B\kern2pt}}%
+\edef\tail{\number\lastkern}\typeout{BAREN-BOXTAIL:\tail}C}
+\typeout{BAREN-BOX:\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par
+\setbox0=\hbox{A\discretionary{}{}{\hbox{B\kern2pt}}\setbox1=\lastbox%
+\typeout{BAREN-TAKEN:\number\wd1/\number\ht1/\number\dp1}C}
+\noindent\box0\par\noindent\box1\par
+\setbox0=\hbox{A\hbox{B}\discretionary{}{}{}\setbox1=\lastbox%
+\ifvoid1\typeout{BAREN-VOID:yes}\else\typeout{BAREN-VOID:no}\fi C}
+\noindent\box0\par
+\end{document}

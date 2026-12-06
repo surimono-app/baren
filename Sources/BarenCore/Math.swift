@@ -1,0 +1,241 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+public struct MathRun: Sendable, Equatable {
+    public internal(set) var text: String
+    public var xSP: Int64
+    public var ySP: Int64
+    public let sizeSP: Int64
+    public let advanceSP: Int64
+    public var texFont: String? = nil
+    public var texSlot: UInt8? = nil
+    // A packed text box keeps the JFM origin and its VF outline placement
+    // while the enclosing formula translates the glyph, e.g. in a vcenter.
+    var japaneseFont: String? = nil
+    var inkOffsetSP: Int64? = nil
+    var japaneseDVICharacter: Int? = nil
+    var outlineSizeSP: Int64? = nil
+}
+
+public struct MathRule: Sendable, Equatable {
+    public var xSP: Int64
+    public var ySP: Int64
+    public let widthSP: Int64
+    public let heightSP: Int64
+    var pgf: PGFSpecial? = nil
+    var dviPaper: DVIPaperSpecial? = nil
+}
+
+/// In an inline formula, TeX exposes the glue between outer math atoms to
+/// the enclosing horizontal list. Nested math boxes keep their natural size.
+struct InlineMathGlue: Equatable, Sendable {
+    let glue: TeXGlue
+    let firstFollowingRun: Int
+    let firstFollowingRule: Int
+}
+
+/// All dimensions are sp. The baseline is y = 0; downward offsets are positive.
+public struct MathBox: Sendable, Equatable {
+    public internal(set) var widthSP: Int64 = 0
+    public internal(set) var ascentSP: Int64 = 0
+    public internal(set) var descentSP: Int64 = 0
+    public internal(set) var runs: [MathRun] = []
+    public internal(set) var rules: [MathRule] = []
+
+    var inlineGlues: [InlineMathGlue] = []
+    var startsWithGlue = false
+    public internal(set) var paintOrder: [PaintStep] = []
+
+    init(widthSP: Int64 = 0, ascentSP: Int64 = 0, descentSP: Int64 = 0, runs: [MathRun] = []) {
+        self.widthSP = widthSP
+        self.ascentSP = ascentSP
+        self.descentSP = descentSP
+        self.runs = runs
+        paintOrder = runs.indices.map { PaintStep(kind: "run", index: $0) }
+    }
+
+    mutating func appendMathSpace(_ glue: TeXGlue, collect: Bool) {
+        widthSP += glue.widthSP
+        if collect && (glue.stretch.amountSP != 0 || glue.shrink.amountSP != 0) {
+            inlineGlues.append(InlineMathGlue(glue: glue, firstFollowingRun: runs.count, firstFollowingRule: rules.count))
+        }
+    }
+
+    mutating func addRule(_ rule: MathRule, first: Bool = false) {
+        if first {
+            rules.insert(rule, at: 0)
+            paintOrder = [PaintStep(kind: "rule", index: 0)] + paintOrder.map {
+                $0.kind == "rule" ? PaintStep(kind: "rule", index: $0.index + 1) : $0
+            }
+        } else {
+            paintOrder.append(PaintStep(kind: "rule", index: rules.count))
+            rules.append(rule)
+        }
+    }
+
+    mutating func place(_ child: MathBox, x: Int64, y: Int64) {
+        widthSP = max(widthSP, x + child.widthSP)
+        ascentSP = max(ascentSP, child.ascentSP - y)
+        descentSP = max(descentSP, child.descentSP + y)
+        let runBase = runs.count, ruleBase = rules.count
+        paintOrder += child.paintOrder.map {
+            $0.rebased(runs: runBase, rules: ruleBase)
+        }
+        for var r in child.runs { r.xSP += x; r.ySP += y; runs.append(r) }
+        for var rule in child.rules { rule.xSP += x; rule.ySP += y; rules.append(rule) }
+    }
+}
+
+/// TeX dimensions captured when the math list is converted. All values are sp.
+struct ScannedMathGlue: Equatable, Sendable {
+    let value: TeXGlue
+    let mu: Bool
+    // This internal control symbol occupies two bytes regardless of the
+    // spelling of the dimensions. The scanner has already expanded macros.
+    static let controlSymbol = "0"
+    static let marker = "\\" + controlSymbol
+}
+
+struct EquationNumber: Equatable, Sendable {
+    let source: String
+    let left: Bool
+    var scannedGlues: [ScannedMathGlue] = []
+}
+
+public struct MathParameters: Equatable, Sendable {
+    public var nullDelimiterSpaceSP: Int64
+    public var scriptSpaceSP: Int64
+    public var surroundSP: Int64
+    public var delimiterFactor: Int64
+    public var delimiterShortfallSP: Int64
+    var binaryOperatorPenalty: Int64 = 700
+    var relationPenalty: Int64 = 500
+    var capturedBoxes: [MathBox] = []
+    var discretionaries: [DiscretionaryLists] = []
+    var scannedGlues: [ScannedMathGlue] = []
+    var equationNumber: EquationNumber?
+    var arrayFormats: [MathArrayFormat] = []
+    var requestedFontSizeSP: Int64?
+    var declaredSizes: NFSSMathSizes?
+    var verticalBracketWidthSP: Int64?
+    var declaredSkewSlots: [String: UInt8] = [:]
+    var declaredFonts: [String: NFSSMathFonts] = [:]
+    public var familyFaces: [Int: String]
+    public var thinMuGlue, mediumMuGlue, thickMuGlue: TeXGlue
+    public var thinMu: Int64 {
+        get { thinMuGlue.widthSP }
+        set { thinMuGlue = TeXGlue(widthSP: newValue, stretch: thinMuGlue.stretch, shrink: thinMuGlue.shrink) }
+    }
+    public var mediumMu: Int64 {
+        get { mediumMuGlue.widthSP }
+        set { mediumMuGlue = TeXGlue(widthSP: newValue, stretch: mediumMuGlue.stretch, shrink: mediumMuGlue.shrink) }
+    }
+    public var thickMu: Int64 {
+        get { thickMuGlue.widthSP }
+        set { thickMuGlue = TeXGlue(widthSP: newValue, stretch: thickMuGlue.stretch, shrink: thickMuGlue.shrink) }
+    }
+    public var usesComputerModern: Bool
+    public init(nullDelimiterSpaceSP: Int64 = 78643, scriptSpaceSP: Int64 = 32768, surroundSP: Int64 = 0, usesComputerModern: Bool = false,
+                delimiterFactor: Int64 = 901, delimiterShortfallSP: Int64 = 327680,
+                thinMu: Int64 = 3 * 65536, mediumMu: Int64 = 4 * 65536, thickMu: Int64 = 5 * 65536, familyFaces: [Int: String] = [:]) {
+        self.familyFaces = familyFaces.filter { EngineJob.defaultSymbolFaces[$0.key] != $0.value }
+        thinMuGlue = TeXGlue(widthSP: thinMu)
+        mediumMuGlue = TeXGlue(widthSP: mediumMu, stretch: .init(amountSP: 2 * 65536), shrink: .init(amountSP: 4 * 65536))
+        thickMuGlue = TeXGlue(widthSP: thickMu, stretch: .init(amountSP: 5 * 65536))
+        self.nullDelimiterSpaceSP = nullDelimiterSpaceSP
+        self.scriptSpaceSP = scriptSpaceSP
+        self.surroundSP = surroundSP
+        self.usesComputerModern = usesComputerModern
+        self.delimiterFactor = delimiterFactor
+        self.delimiterShortfallSP = delimiterShortfallSP
+    }
+    public static let standard = Self()
+}
+
+/// The paragraph breaker owns each boundary's penalty and following discardable
+/// glue. A nested mlist or a restricted horizontal box never receives a collector.
+struct InlineMathSegment {
+    let box: MathBox
+    let leading: [TeXGlue]
+    let hasNucleus: Bool
+    let penalty: Int64?
+    var discretionary: DiscretionaryLists? = nil
+}
+
+final class InlineMathBreaks {
+    private(set) var segments: [InlineMathSegment] = []
+    private var leading: [TeXGlue] = []
+    var hasNucleus = false
+
+    func collectLeading(_ glue: TeXGlue) -> Bool {
+        if hasNucleus { return false }
+        leading.append(glue)
+        return true
+    }
+
+    func finish(_ box: MathBox, penalty: Int64?, discretionary: DiscretionaryLists? = nil) {
+        segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus, penalty: penalty, discretionary: discretionary))
+        leading = []
+        hasNucleus = false
+    }
+}
+
+public enum MathPresentation: Sendable { case inline, display }
+
+public enum DisplayMath {
+    /// The default profile preserves the supplied TFM for ordinary ASCII.
+    /// Set usesComputerModern for the bundled NFSS font families and their
+    /// design-size-specific metrics, kerning, accents, and extensions.
+    public static func typeset(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
+                               presentation: MathPresentation = .display, parameters: MathParameters = .standard) throws -> MathBox {
+        try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: presentation, parameters: parameters, collectInlineGlue: false, breaks: nil)
+    }
+
+    /// Display packing needs the outer glue's shrink components when the
+    /// formula competes with an equation number for the line measure.
+    static func displayList(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
+                            parameters: MathParameters) throws -> MathBox {
+        try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .display,
+                    parameters: parameters, collectInlineGlue: true, breaks: nil)
+    }
+
+    /// Only the outer list of an inline formula in a paragraph contributes
+    /// breakpoints. An explicit horizontal box still shares its glue ratio
+    /// with the formula but remains a single item in the enclosing paragraph.
+    static func inlineSegments(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics,
+                               parameters: MathParameters, inParagraph: Bool) throws -> [InlineMathSegment] {
+        let breaks = inParagraph ? InlineMathBreaks() : nil
+        let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
+                               parameters: parameters, collectInlineGlue: true, breaks: breaks)
+        guard let breaks else { return [InlineMathSegment(box: last, leading: [], hasNucleus: true, penalty: nil)] }
+        breaks.finish(last, penalty: nil)
+        return breaks.segments
+    }
+
+    private static func convert(_ source: String, sizeSP: Int64, metrics: TeXFontMetrics, presentation: MathPresentation,
+                                parameters: MathParameters, collectInlineGlue: Bool, breaks: InlineMathBreaks?) throws -> MathBox {
+        guard source.utf8.count <= 4096 else { throw BarenError("Display formula exceeds 4096 bytes") }
+        guard sizeSP > 0 && sizeSP < (1 << 27) else { throw BarenError("Invalid math font size") }
+        guard [parameters.nullDelimiterSpaceSP, parameters.scriptSpaceSP, parameters.surroundSP, parameters.delimiterShortfallSP,
+               parameters.thinMu, parameters.mediumMu, parameters.thickMu]
+            .allSatisfy({ (-1_073_741_823...1_073_741_823).contains($0) }),
+              [parameters.thinMuGlue, parameters.mediumMuGlue, parameters.thickMuGlue].allSatisfy({ glue in
+                  [glue.stretch, glue.shrink].allSatisfy { (-1_073_741_823...1_073_741_823).contains($0.amountSP) && (0...3).contains($0.order) }
+              }) else {
+            throw BarenError("Math parameters exceed the TeX dimension range")
+        }
+        guard (-2_147_483_647...2_147_483_647).contains(parameters.delimiterFactor) else {
+            throw BarenError("Delimiter factor exceeds the TeX integer range")
+        }
+        if source.allSatisfy({ $0.isWhitespace }) && presentation == .inline { return MathBox() }
+        guard !parameters.usesComputerModern || MathLayout.stockSizes[sizeSP] != nil || parameters.requestedFontSizeSP != nil else {
+            throw BarenError("Unsupported Computer Modern math base size; expected a declared NFSS size between 5 and 24.88 pt")
+        }
+        var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues)
+        let list = try parser.row(depth: 0, until: .end)
+        return try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters).row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
+    }
+}

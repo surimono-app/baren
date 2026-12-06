@@ -1,0 +1,9 @@
+\countdef\counter=240 \dimendef\measure=240 \skipdef\space=240 \toksdef\tokens=240
+\counter=10 \measure=4pt \space=3pt \tokens={old}
+{\globaldefs=1 \advance\counter by 2 \multiply\measure by 3 \divide\space by 3
+ \tokens={new}\chardef\charprobe=65 \countdef\counteralias=240}
+\typeout{BAREN:ALIASES=\the\counter/\the\measure/\the\space/\the\tokens/\the\charprobe/\the\counteralias}
+{\globaldefs=-1 \global\advance\counter by 5 \global\multiply\measure by 2
+ \global\divide\space by 2 \global\toksdef\temporarytokens=240}
+\typeout{BAREN:NEG-ARITH=\the\counter/\the\measure/\the\space}
+\ifdefined\temporarytokens\typeout{BAREN:TOKSDEF=leaked}\else\typeout{BAREN:TOKSDEF=absent}\fi

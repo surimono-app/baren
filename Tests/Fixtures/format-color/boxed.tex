@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{xcolor}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\textcolor{red}{A}B}%
+\noindent\textcolor[gray]{.5}{\copy0\kern1pt\copy0}C\par
+\noindent\colorbox[rgb]{.25,.5,.75}{\textcolor{white}{D}}E\par
+\noindent\textcolor{blue}{$\frac{a}{b}$}F
+\end{document}

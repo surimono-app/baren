@@ -1,0 +1,15 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newcount\n\everyhbox{\global\advance\n1}
+\edef\saved{\null}\typeout{NULL:DEF=\meaning\saved}
+\setbox2\null\ifhbox2\typeout{NULL:HBOX}\fi
+\typeout{NULL:SIZE=\the\wd2/\the\ht2/\the\dp2/\the\n}
+\setbox3\vbox{\setbox0\null\ht0=-3pt\dp0=3pt\wd0=5pt\nointerlineskip\box0}
+\typeout{NULL:PACKED=\the\wd3/\the\ht3/\the\dp3/\the\n}
+\def\changed{\typeout{NULL:AFTER=\the\wd2/\the\ht2/\the\dp2}}
+\setbox4\vbox{\afterassignment\changed\wd2=7pt\afterassignment\changed\ht2=2pt\afterassignment\changed\dp2=1pt}
+\typeout{NULL:EMPTY=\the\wd4/\the\ht4/\the\dp4}
+\everyhbox{}
+\begin{document}\noindent A\null B\quad\copy2 C\par
+\hbox{D}\null\hbox{E}\par
+\noindent F$\vcenter{\null\nointerlineskip\hbox{G}}$H\par
+\end{document}

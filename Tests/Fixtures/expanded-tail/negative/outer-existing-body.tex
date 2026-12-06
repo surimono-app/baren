@@ -1,0 +1,5 @@
+\documentclass{article}
+\def\stored{A\laterouter}\outer\def\laterouter{B}
+\def\append{\edef\stored{\unexpanded\expandafter{\stored}C}}
+\append
+\begin{document}X\end{document}

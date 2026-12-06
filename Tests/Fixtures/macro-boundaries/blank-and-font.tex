@@ -1,0 +1,5 @@
+\def\probe#1{\typeout{BAREN:blank=\IfBlankTF{#1}{yes}{no}}}
+\def\nothing{}
+\probe{}\probe{ }\probe{{}}\probe{\nothing}\probe{x}
+\typeout{BAREN:normal-slant=\number\fontdimen1\font}
+{\itshape\typeout{BAREN:italic-slant=\number\fontdimen1\font}}

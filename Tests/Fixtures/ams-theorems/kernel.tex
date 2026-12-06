@@ -1,0 +1,9 @@
+\documentclass{article}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{corollary}[lemma]{Corollary}
+\begin{document}
+\section{Results}
+\begin{lemma}[Unit law]\label{lemma} The first assertion.\end{lemma}
+\begin{corollary}\label{cor} The second assertion follows from Lemma~\ref{lemma}.\end{corollary}
+The references are \ref{lemma} and \ref{cor}.
+\end{document}

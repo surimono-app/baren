@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\setbox\samplebox=\vbox{\hsize=64pt\begin{center}Alpha beta gamma delta epsilon zeta.\end{center}}
+\report{MULTILINE}\noindent\copy\samplebox\par
+\end{document}

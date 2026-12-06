@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\samplebox
+\newbox\nestedbox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\parskip=3pt plus1pt\topsep=6pt plus2pt minus1pt\partopsep=2pt plus1pt minus1pt
+\setbox\samplebox=\vbox{\hsize=90pt\vskip5pt\begin{center}First.\par Last.\end{center}\vskip2pt}
+\report{SPACES}\noindent\copy\samplebox\par
+\end{document}

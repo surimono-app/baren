@@ -1,0 +1,30 @@
+\countdef\valuecount=900 \dimendef\lengthvalue=901
+\def\length#1{\lengthvalue=#1\relax\typeout{BAREN:\label=\number\lengthvalue}}
+\def\countvalue#1{\valuecount=#1\relax\typeout{BAREN:\label=\number\valuecount}}
+\def\label{positive-max}\countvalue{2147483647}
+\def\label{negative-max}\countvalue{-2147483647}
+\def\label{octal-max}\countvalue{'17777777777}
+\def\label{hex-max}\countvalue{"7FFFFFFF}
+\def\label{zero}\countvalue{--+-0}
+\def\label{backtick}\countvalue{`\!}
+\def\label{letter-hex}{\catcode65=12 \countvalue{"AF}}
+\def\label{leading-dot}\length{.pt}
+\def\label{leading-comma}\length{,PT}
+\def\label{space-sign}\length{- + - .5pt}
+\def\label{spmax}\length{1073741823sp}
+\def\label{spmin}\length{-1073741823sp}
+\def\label{ptmax}\length{16383.99998pt}
+\def\label{ptmin}\length{-16383.99998pt}
+\def\label{sp-fraction}\length{1.99999999999999999sp}
+\def\label{fraction-round}\length{0.99999999999999999pt}
+\def\label{halfsp-down}\length{.00000762939453124pt}
+\def\label{halfsp-up}\length{.00000762939453125pt}
+\def\label{uppercase-unit}\length{2.54CM}
+\def\label{octal-sp}\length{'777sp}
+\def\label{hex-sp}\length{"FFsp}
+\def\label{integer-register}\valuecount=7 \length{3\valuecount}
+\def\label{integer-expr}\length{2\numexpr7+2\relax}
+\def\label{dimension-unit}\lengthvalue=5sp \length{.5\lengthvalue}
+\def\label{negative-unit}\lengthvalue=-5sp \length{2.5\lengthvalue}
+\def\label{true-max}\mag=2000 \length{2147483647true sp}
+\def\label{true-min}\length{-2147483647true sp}

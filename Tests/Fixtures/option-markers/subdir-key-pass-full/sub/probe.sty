@@ -1,0 +1,4 @@
+\ProvidesPackage{sub/probe}
+\typeout{MARK:KEY-LOAD}
+\DeclareKeys[probe-module]{k.code={\typeout{MARK:KEY:#1:\@currpath|\@currname.\@currext}}}
+\ProcessKeyOptions[probe-module]

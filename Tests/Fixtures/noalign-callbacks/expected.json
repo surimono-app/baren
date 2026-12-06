@@ -1,0 +1,27 @@
+{
+  "afterassignment": {
+    "sourceSHA256": "b3dd4d2104992bf1b42ed2071e066c3d92d3138ab5092ea75dce94aac0c15e2e",
+    "trace": [
+      "BAREN-AFTER:7",
+      "BAREN-AFTER:5",
+      "BAREN-OUTER:5"
+    ]
+  },
+  "aftergroup": {
+    "sourceSHA256": "e5b3958a99e5540579a0716873636314aa6677ec0d1738139596aa956876985c",
+    "trace": [
+      "BAREN-GROUP:8",
+      "BAREN-INNER:8",
+      "BAREN-GROUP:4",
+      "BAREN-OUTER:4"
+    ]
+  },
+  "primitive": {
+    "sourceSHA256": "fea6d8ae8fc7efdb02e761b2cd3a618ca22eff48ee0cccd46b57e985f5bc4326",
+    "trace": [
+      "BAREN-ASSIGNED:5",
+      "BAREN-GROUPED:5",
+      "BAREN-OUTER:2"
+    ]
+  }
+}

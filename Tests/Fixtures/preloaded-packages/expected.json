@@ -1,0 +1,25 @@
+{
+  "amsart": {
+    "sourceSHA256": "97874de95c16240343fa9e45fca605d7eb904324be1f45af7788e41ea2569313",
+    "trace": [
+      "BAREN-AMSTHM=loaded"
+    ]
+  },
+  "registered": {
+    "sourceSHA256": "68bb297ae9516459d7261fb4fc83b6dbf1eaa3717097817e3bb595723ebe222c",
+    "trace": [
+      "BAREN-LOADED=yes",
+      "BAREN-OPTION=yes",
+      "BAREN-MISSING=no",
+      "BAREN-LOADS-BEFORE=0",
+      "BAREN-LOADS-AFTER=1",
+      "BAREN-VERSION=yes"
+    ]
+  },
+  "amsart-theorem": {
+    "sourceSHA256": "e024d1abcab8e8ad09ddde61a7c7122a52bfc785473c1d8492ba718e1d679a21",
+    "trace": [
+      "BAREN-AMSTHM=loaded"
+    ]
+  }
+}

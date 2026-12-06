@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\vrule width0pt height40pt depth2pt\leaders\vrule height100pt depth7pt\hskip1pt}
+\setbox1=\hbox{\vrule width0pt height50pt depth4pt\unhcopy0\unskip A}
+\typeout{BAREN-LEADER-RAW:\number\wd1/\number\ht1/\number\dp1}
+\setbox2=\hbox{A\leaders\hbox{\vrule width1pt height100pt depth7pt}\hskip3pt\unskip}
+\typeout{BAREN-LEADER-TILE:\number\wd2/\number\ht2/\number\dp2}
+\setbox3=\hbox{A\leaders\vrule height100pt depth7pt\hskip1pt\unskip}
+\typeout{BAREN-LEADER-DIRECT:\number\wd3/\number\ht3/\number\dp3}
+\noindent\box1\par
+\noindent\box2\par
+\noindent\box3\par
+\end{document}

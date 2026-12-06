@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \baren_take:n #1 { \tl_to_str:n {#1} }
+\cs_generate_variant:Nn \baren_take:n {v}
+\group_begin:
+\typeout{BAREN-BEFORE=\ifcsname baren_missing_tl\endcsname yes\else no\fi}
+\edef\baren_bad:{\baren_take:v{baren_missing_tl}}
+\typeout{BAREN-CREATED=\ifcsname baren_missing_tl\endcsname yes\else no\fi/\cs_meaning:c{baren_missing_tl}}
+\group_end:
+\typeout{BAREN-RESTORED=\ifcsname baren_missing_tl\endcsname yes\else no\fi}
+\ExplSyntaxOff
+\begin{document}Undefined values reject.\end{document}

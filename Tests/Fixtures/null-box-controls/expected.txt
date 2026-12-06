@@ -1,0 +1,8 @@
+NULL:DEF=macro:->\hbox {}
+NULL:HBOX
+NULL:SIZE=0.0pt/0.0pt/0.0pt/1
+NULL:PACKED=5.0pt/-3.0pt/3.0pt/2
+NULL:AFTER=7.0pt/0.0pt/0.0pt
+NULL:AFTER=7.0pt/2.0pt/0.0pt
+NULL:AFTER=7.0pt/2.0pt/1.0pt
+NULL:EMPTY=0.0pt/0.0pt/0.0pt

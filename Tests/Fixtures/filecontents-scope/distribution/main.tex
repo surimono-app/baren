@@ -1,0 +1,13 @@
+\documentclass{article}
+\IfFileExists{sample2e.tex}{\typeout{SCOPE:system=yes}}{\typeout{SCOPE:system=no}}
+\IfFileExists{./sample2e.tex}{\typeout{SCOPE:local=yes}}{\typeout{SCOPE:local=no}}
+\openin7=./sample2e.tex \ifeof7\typeout{SCOPE:stream=no}\else\typeout{SCOPE:stream=yes}\fi\closein7
+\begin{filecontents*}{sample2e.tex}
+This must not replace the distributed file.
+\end{filecontents*}
+\begin{filecontents*}[nosearch]{sample2e.tex}
+\def\scoped{Local generated input}
+\end{filecontents*}
+\begin{document}
+\input{./sample2e.tex}\scoped.
+\end{document}

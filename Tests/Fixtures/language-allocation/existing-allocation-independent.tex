@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\newcount\countbefore
+\newdimen\dimenbefore
+\newlanguage\middlelanguage
+\newcount\countafter
+\newdimen\dimenafter
+\countbefore=17\countafter=23\dimenbefore=2pt\dimenafter=3pt
+\immediate\write16{BAREN-LANG-existing:\the\countbefore,\the\countafter,\the\dimenbefore,\the\dimenafter,\number\middlelanguage,\the\count19}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

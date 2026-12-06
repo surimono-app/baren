@@ -1,0 +1,378 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+// The document profile supplies the small set of format definitions used by
+// class option handlers. Build them once with the same primitive evaluator as
+// document source. Each subsequent job gets its own copy-on-write dictionaries.
+extension EngineJob {
+    private struct KernelDefinitions {
+        let state: TeXState
+        let alphabetFaces: [String: [String: String]]
+        let alphabetFamilies: [String: Int]
+        let alphabetCommands: Set<String>
+        let preambleOnly: [TeXSymbol]
+    }
+
+    private static let kernelConditionals: Result<KernelDefinitions, Error> = Result {
+        try JobDeadline.initializeShared(makeKernelDefinitions)
+    }
+
+    private static func makeKernelDefinitions() throws -> KernelDefinitions {
+        let kernel = EngineJob(project: try ProjectInputs(files: [:]))
+        kernel.state.categories["@"] = 11
+        let definitions = ##"""
+        \let\@typeset@protect\relax
+        \let\protect\relax
+        \def\@unexpandable@protect{\noexpand\protect\noexpand}
+        \def\restore@protect{\let\protect\@@protect}
+        \def\protected@edef{\let\@@protect\protect\let\protect\@unexpandable@protect\afterassignment\restore@protect\edef}
+        \def\protected@xdef{\let\@@protect\protect\let\protect\@unexpandable@protect\afterassignment\restore@protect\xdef}
+        \def\x@protect#1{\ifx\protect\@typeset@protect\else\@x@protect#1\fi}
+        \def\@x@protect#1\fi#2#3{\fi\protect#1}
+        \def\@namedef#1{\expandafter\def\csname#1\endcsname}
+        \def\@nameuse#1{\csname#1\endcsname}
+        \def\@settopoint#1{\divide#1\p@\multiply#1\p@}
+        \countdef\@tempcnta=131 \countdef\@tempcntb=132
+        \def\baren@allocate#1#2#3#4{%
+          \global\advance\count#1 by 1 %
+          \ifnum#1<13 \ifnum\count#1=\count20 \global\count#1=#3 \fi\fi
+          \ifnum\count#1<32767 \else\errmessage{Register allocation limit exceeded}\fi
+          \allocationnumber=\count#1\relax
+          \global#2#4=\allocationnumber\relax}
+        \def\newcount{\baren@allocate{10}\countdef{266}}
+        \def\newdimen{\baren@allocate{11}\dimendef{256}}
+        \def\newskip{\baren@allocate{12}\skipdef{256}}
+        \def\newtoks{\baren@allocate{15}\toksdef{0}}
+        \count16=1 \count17=2
+        \def\baren@newstream#1#2{\global\advance\count#1 by 1 \ifnum\count#1<16 \else\errmessage{No more file streams}\fi
+          \allocationnumber=\count#1\relax\global\chardef#2=\allocationnumber\relax}
+        \def\newread{\baren@newstream{16}}\def\newwrite{\baren@newstream{17}}
+        \countdef\count@=255
+        \countdef\m@ne=22 \m@ne=-1
+        \def\@empty{}\let\empty\@empty
+        \def\MessageBreak{ }
+        \def\on@line{ on input line \the\inputlineno}
+        \def\@spaces{\space\space\space\space}
+        \chardef\@unused=0
+        \def\set@display@protect{\let\protect\string}
+        \protected\long\def\typeout#1{\begingroup
+          \set@display@protect\def\par{^^J^^J}%
+          \immediate\write\@unused{#1}\endgroup}
+        \DeclareRobustCommand\GenericInfo[2]{\begingroup
+          \def\MessageBreak{^^J#1}\set@display@protect
+          \immediate\write\m@ne{#2\on@line.}\endgroup}
+        \DeclareRobustCommand\GenericWarning[2]{\begingroup
+          \def\MessageBreak{^^J#1}\set@display@protect
+          \immediate\write\@unused{^^J#2\on@line.^^J}\endgroup}
+        \def\PackageWarning#1#2{\GenericWarning{(#1)\@spaces\@spaces\@spaces\@spaces}{Package #1 Warning: #2}}
+        \def\PackageWarningNoLine#1#2{\PackageWarning{#1}{#2\@gobble}}
+        \def\ClassWarning#1#2{\GenericWarning{(#1) \space\@spaces\@spaces\@spaces}{Class #1 Warning: #2}}
+        \def\ClassWarningNoLine#1#2{\ClassWarning{#1}{#2\@gobble}}
+        \def\@latex@warning#1{\GenericWarning{\space\space\space\@spaces\@spaces\@spaces}{LaTeX Warning: #1}}
+        \def\@latex@warning@no@line#1{\@latex@warning{#1\@gobble}}
+        \let\@warning\@latex@warning\let\@@warning\@latex@warning@no@line
+        \def\PackageNote#1#2{\GenericWarning{(#1) \@spaces\@spaces\@spaces}{Package #1 Info: #2}}
+        \def\PackageNoteNoLine#1#2{\PackageNote{#1}{#2\@gobble}}
+        \def\ClassNote#1#2{\GenericWarning{(#1) \space\space\@spaces\@spaces}{Class #1 Info: #2}}
+        \def\ClassNoteNoLine#1#2{\ClassNote{#1}{#2\@gobble}}
+        \def\@latex@note#1{\GenericWarning{\@spaces\@spaces\@spaces}{LaTeX Info: #1}}
+        \def\@latex@note@no@line#1{\@latex@note{#1\@gobble}}
+        \def\PackageInfo#1#2{\GenericInfo{(#1) \@spaces\@spaces\@spaces}{Package #1 Info: #2}}
+        \def\ClassInfo#1#2{\GenericInfo{(#1) \space\space\@spaces\@spaces}{Class #1 Info: #2}}
+        \@namedef{OT1+cmr}{\hyphenchar\font45}\@namedef{OT1+cmss}{\hyphenchar\font45}
+        \@namedef{OML+cmm}{\skewchar\font127}\@namedef{OMS+cmsy}{\skewchar\font48}
+        \@namedef{OMX+cmex}{}
+        \def\@currenvir{document}
+        \def\@checkend#1{\def\reserved@a{#1}\ifx\reserved@a\@currenvir\else\@badend{#1}\fi}
+        \def\@badend#1{\errmessage{Mismatched end environment: expected \@currenvir, got #1}}
+        \def\@badmath{\errmessage{Bad math environment delimiter}}
+        \DeclareRobustCommand\[{\ifmmode\@badmath\else$$\fi}
+        \DeclareRobustCommand\]{\ifmmode$$\else\@badmath\fi\ignorespaces}
+        \def\@thmcounter#1{\noexpand\arabic{#1}}
+        \def\@thmcountersep{.}
+        \def\newtheorem#1{\@ifnextchar[{\baren@sharedthm{#1}}{\baren@namedthm{#1}}}
+        \def\baren@namedthm#1#2{\@ifnextchar[{\baren@parentthm{#1}{#2}}{\baren@plainthm{#1}{#2}}}
+        \def\baren@plainthm#1#2{\expandafter\@ifdefinable\csname#1\endcsname{\newcounter{#1}\baren@thmenv{#1}{#1}{#2}}}
+        \def\baren@parentthm#1#2[#3]{\expandafter\@ifdefinable\csname#1\endcsname{\newcounter{#1}[#3]
+          \global\@namedef{the#1}{\csname the#3\endcsname.\arabic{#1}}\baren@thmenv{#1}{#1}{#2}}}
+        \def\baren@sharedthm#1[#2]#3{\@ifundefined{c@#2}{\errmessage{Unknown shared theorem counter}}{
+          \expandafter\@ifdefinable\csname#1\endcsname{\global\@namedef{the#1}{\csname the#2\endcsname}\baren@thmenv{#1}{#2}{#3}}}}
+        \def\baren@thmenv#1#2#3{\global\@namedef{#1}{\@thm{#2}{#3}}\global\@namedef{end#1}{\@endtheorem}}
+        \def\@thm#1#2{\refstepcounter{#1}\@ifnextchar[{\@ythm{#1}{#2}}{\@xthm{#1}{#2}}}
+        \def\@xthm#1#2{\@begintheorem{#2}{\csname the#1\endcsname}\ignorespaces}
+        \def\@ythm#1#2[#3]{\@opargbegintheorem{#2}{\csname the#1\endcsname}{#3}\ignorespaces}
+        \def\@begintheorem#1#2{\trivlist\item[\hskip\labelsep{\bfseries#1\ #2}]\itshape}
+        \def\@opargbegintheorem#1#2#3{\trivlist\item[\hskip\labelsep{\bfseries#1\ #2\ (#3)}]\itshape}
+        \def\@endtheorem{\endtrivlist}
+        \protected\def\vert{\delimiter"026A30C }\protected\def\Vert{\delimiter"026B30D }
+        \DeclareRobustCommand\;{\tmspace+\thickmuskip{.2777em}}
+        \toksdef\everymath=13 \toksdef\everydisplay=14 \toksdef\everypar=12
+        \chardef\thr@@=3 \countdef\@enumdepth=148 \countdef\@itemdepth=153 \countdef\@listdepth=143
+        \def\enumerate{\ifnum\@enumdepth>\thr@@\@toodeep\else\advance\@enumdepth\@ne
+          \edef\@enumctr{enum\romannumeral\the\@enumdepth}\expandafter\list\csname label\@enumctr\endcsname
+          {\usecounter\@enumctr\def\makelabel##1{\hss\llap{##1}}}\fi}
+        \def\itemize{\ifnum\@itemdepth>\thr@@\@toodeep\else\advance\@itemdepth\@ne
+          \edef\@itemitem{labelitem\romannumeral\the\@itemdepth}\expandafter\list\csname\@itemitem\endcsname
+          {\def\makelabel##1{\hss\llap{##1}}}\fi}
+        \def\endlist{\global\advance\@listdepth\m@ne\endtrivlist}
+        \let\endenumerate\endlist\let\enditemize\endlist
+        \toksdef\every@math@size=16
+        \long\def\addto@hook#1#2{#1\expandafter{\the#1#2}}
+        \def\@ifl@aded#1#2{\expandafter\ifx\csname ver@#2.#1\endcsname\relax
+          \expandafter\@secondoftwo\else\expandafter\@firstoftwo\fi}
+        \def\@ifpackageloaded{\@ifl@aded{sty}}\let\IfPackageLoadedTF\@ifpackageloaded
+        \def\@ifclassloaded{\@ifl@aded{cls}}\let\IfClassLoadedTF\@ifclassloaded
+        \def\newbox#1{\global\advance\count14 1 \ifnum\count14=\insc@unt\global\count14=256 \fi
+          \ifnum\count14<\float@count\else\errmessage{Box allocation limit exceeded}\fi
+          \allocationnumber=\count14\relax
+          \ifnum\allocationnumber<256 \global\chardef#1=\allocationnumber
+          \else\global\mathchardef#1=\allocationnumber\fi\relax}
+        \def\cf@encoding{}
+        \def\rmdefault{cmr}\def\sfdefault{cmss}\def\ttdefault{cmtt}
+        \def\@nomath#1{\relax\ifmmode\@font@warning{Command \noexpand#1invalid in math mode}\fi}
+        \def\@font@warning#1{\typeout{LaTeX Font Warning: #1}}
+        \def\encodingdefault{OT1}\def\familydefault{\rmdefault}\def\seriesdefault{m}\def\shapedefault{n}
+        \def\mddefault{m}
+        \def\f@encoding{OT1}\def\f@family{cmr}\def\f@series{m}\def\f@shape{n}
+        \def\space{ }\def\lq{`}\def\rq{'}
+        \def\@reinserts{\ifvoid\footins\else\insert\footins{\unvbox\footins}\fi
+          \ifvbox\@kludgeins\insert\@kludgeins{\unvbox\@kludgeins}\fi}
+        \chardef\@kludgeins=200 \count14=51 \mathchardef\float@count=32767
+        \def\newinsert#1{\@tempswafalse\global\advance\insc@unt -1 %
+          \ifnum\count10<\insc@unt\ifnum\count11<\insc@unt\ifnum\count12<\insc@unt\ifnum\count14<\insc@unt
+            \@tempswatrue\fi\fi\fi\fi
+          \if@tempswa\allocationnumber\insc@unt
+          \else\global\advance\insc@unt 1 \baren@insertfloat\fi
+          \global\chardef#1\allocationnumber}
+        \def\baren@insertfloat{\count@=\numexpr\float@count-1\relax
+          \ifnum\count@<266 \errmessage{No room for a new insertion}\fi
+          \global\mathchardef\float@count=\count@
+          \global\expandafter\mathchardef\csname bx@\the\count@\endcsname=\count@
+          \edef\baren@tail{\noexpand\@elt\expandafter\noexpand\csname bx@\the\count@\endcsname}
+          \expandafter\baren@takefloat\@freelist\@nil}
+        \def\baren@takefloat\@elt#1#2\@nil{\allocationnumber=#1\relax
+          \ifnum\allocationnumber>254 \errmessage{No room for a new insertion}\fi
+          \gdef\@freelist{#2}\expandafter\g@addto@macro\expandafter\@freelist\expandafter{\baren@tail}}
+        \long\def\@ifnextchar#1#2#3{\let\reserved@d=#1\def\reserved@a{#2}\def\reserved@b{#3}\futurelet\@let@token\@ifnch}
+        \let\kernel@ifnextchar\@ifnextchar
+        \def\@ifnch{\ifx\@let@token\@sptoken\let\reserved@c\@xifnch\else
+          \ifx\@let@token\reserved@d\let\reserved@c\reserved@a\else\let\reserved@c\reserved@b\fi\fi\reserved@c}
+        \def\baren@spacehelpers#1{\let\@sptoken= #1\def\@xifnch#1{\futurelet\@let@token\@ifnch}}
+        \baren@spacehelpers{ }
+        \def\@ifstar#1{\@ifnextchar *{\@firstoftwo{#1}}}
+        \long\def\@dblarg#1{\kernel@ifnextchar[{#1}{\@xdblarg{#1}}}
+        \long\def\@xdblarg#1#2{#1[{#2}]{#2}}
+        \long\def\@testopt#1#2{\kernel@ifnextchar[{#1}{#1[{#2}]}}
+        \def\@protected@testopt#1{\ifx\protect\@typeset@protect\expandafter\@testopt\else\@x@protect#1\fi}
+        \DeclareRobustCommand\title[1]{\gdef\@title{#1}}
+        \DeclareRobustCommand*\author[1]{\gdef\@author{#1}}
+        \DeclareRobustCommand*\date[1]{\gdef\@date{#1}}
+        \DeclareRobustCommand\thanks[1]{\footnotemark\protected@xdef\@thanks{\@thanks\protect\footnotetext[\the\c@footnote]{#1}}}
+        \DeclareRobustCommand\and{\end{tabular}\hskip 1em \@plus.17fil\begin{tabular}[t]{c}}
+        \def\@date{\today}
+        \def\@title{\@latex@error{No \noexpand\title given}\@ehc}
+        \def\@author{\@latex@warning@no@line{No \noexpand\author given}}
+        \let\@thanks\@empty
+        \long\def\g@addto@macro#1#2{\begingroup\toks@\expandafter{#1#2}\xdef#1{\the\toks@}\endgroup}
+        \def\AtEndOfPackage{\baren@checkpreamble\expandafter\g@addto@macro\csname\@currname.\@currext-h@@k\endcsname}
+        \let\AtEndOfClass\AtEndOfPackage
+        \def\@plus{plus}\def\@minus{minus}
+        \def\slash{/\penalty\exhyphenpenalty}
+        \MakeRobust\slash
+        \def\vline{\vrule \@width \arrayrulewidth}
+        % Last allocated skip and token registers in the pinned LaTeX format.
+        \count10=195 \countdef\insc@unt=20 \insc@unt=200
+        \def\cl@@ckpt{\@elt{page}\@elt{equation}\@elt{enumi}\@elt{enumii}\@elt{enumiii}\@elt{enumiv}\@elt{footnote}\@elt{mpfootnote}}
+        \def\stepcounter#1{\addtocounter{#1}{1}\begingroup\let\@elt\@stpelt\csname cl@#1\endcsname\endgroup}
+        \def\baren@undefinedref{\G@refundefinedtrue\leavevmode\hbox{\reset@font\bfseries ??}}
+        \def\@currentlabel{}\def\@currentlabelname{}\def\@currentHref{}\def\@kernel@reserved@label@data{}
+        \chardef\@mainaux=1 \chardef\@partaux=2 \let\@auxout\@mainaux
+        \long\def\protected@write#1#2#3{\begingroup\let\thepage\relax#2\let\protect\@unexpandable@protect\edef\reserved@a{\write#1{#3}}\reserved@a\endgroup\if@nobreak\ifvmode\nobreak\fi\fi}
+        \protected\def\protected@file@percent{}
+        \def\contentsline#1#2#3#4{\gdef\@contentsline@destination{#4}\csname l@#1\endcsname{#2}{#3}}
+        \protected\def\addvspace#1{\ifhmode\par\fi
+          \ifdim\lastskip=0pt \vskip#1\relax\else\baren@coalescevspace{#1}\fi}
+        \def\hb@xt@{\hbox to}
+        \let\normalcolor\relax
+        \def\@dottedtocline#1#2#3#4#5{%
+          \ifnum#1>\c@tocdepth\else
+            \vskip0pt plus.2pt
+            {\leftskip#2\relax\rightskip\@tocrmarg\parfillskip-\rightskip
+             \parindent#2\relax\@afterindenttrue\interlinepenalty10000\relax
+             \leavevmode\@tempdima#3\relax\advance\leftskip\@tempdima
+             \null\nobreak\hskip-\leftskip{#4}\nobreak
+             \leaders\hbox{\baren@tocmkern{\@dotsep}.\baren@tocmkern{\@dotsep}}\hfill
+             \nobreak\hb@xt@\@pnumwidth{\hfil\normalfont\normalcolor#5\kern-1pt\kern1pt}\par}%
+          \fi}
+        \protected\def\numberline#1{\hb@xt@\@tempdima{#1\hfil}}
+        \def\@currentcounter{}
+        \def\@stpelt#1{\setcounter{#1}{-1}\stepcounter{#1}}
+        \count10=195 \count11=140 \count20=200 \chardef\footins=253 \count\footins=1000 \dimen\footins=8in \skip\footins=\bigskipamount \count12=48 \count15=16 \countdef\allocationnumber=21
+        \splittopskip=10pt
+        \dimendef\dimen@=0 \dimendef\dimen@i=1 \dimendef\dimen@ii=2
+        \toksdef\toks@=0
+        \skipdef\skip@=0
+        \def\f@size{10}\def\f@baselineskip{13.0pt}
+        \def\f@linespread{1}\def\baselinestretch{1}
+        \def\@vpt{5}\def\@vipt{6}\def\@viipt{7}\def\@viiipt{8}\def\@ixpt{9}
+        \def\@xpt{10}\def\@xipt{10.95}\def\@xiipt{12}\def\@xivpt{14.4}
+        \def\@xviipt{17.28}\def\@xxpt{20.74}\def\@xxvpt{24.88}
+        \def\@setfontsize#1#2#3{\ifx\protect\@typeset@protect\let\@currsize#1\fi
+          \fontsize{#2}{#3}\selectfont}
+        \def\linespread#1{\baren@fontrequest{#1}{\f@size}{\f@baselineskip}}
+        \long\def\@firstofone#1{#1}
+        \let\@iden\@firstofone
+        \long\def\@firstoftwo#1#2{#1}
+        \long\def\@secondoftwo#1#2{#2}
+        % ltmeta.dtx: metadata is inactive until DocumentMetadata initializes
+        % the optional PDF management support. That initialization is not yet
+        % implemented; an explicit DocumentMetadata request still diagnoses.
+        \let\IfDocumentMetadataTF\@secondoftwo
+        \long\def\@gobble#1{}
+        \def\filename@parse#1{\let\filename@area\@empty\expandafter\baren@filepath#1/\\}
+        \def\baren@filepath#1/#2\\{%
+          \ifx\\#2\\%
+            \def\reserved@a{\baren@filesimple#1.\\}%
+          \else
+            \edef\filename@area{\filename@area#1/}%
+            \def\reserved@a{\baren@filepath#2\\}%
+          \fi\reserved@a}
+        \def\baren@filesimple#1.#2\\{%
+          \ifx\\#2\\\let\filename@ext\relax\edef\filename@base{#1}%
+          \else\baren@filedots{#1}#2\\\fi}
+        \def\baren@filedots#1#2.#3\\{%
+          \ifx\\#3\\\def\filename@ext{#2}\edef\filename@base{#1}%
+          \else\baren@filedots{#1.#2}#3\\\fi}
+        \let\@filelist\@gobble
+        \def\@addtofilelist#1{\xdef\@filelist{\@filelist,#1}}
+        \def\IncludeInRelease#1{%
+          \if@includeinrelease\errmessage{Mis-matched IncludeInRelease}\fi
+          \@ifnextchar[{\baren@releasedate}{\baren@releasedate[#1]}}
+        \def\baren@releasedate[#1]#2#3{%
+          \expandafter\ifx\csname\string#2+\@currname+IIR\endcsname\relax
+            \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+          {\@ifl@t@r\fmtversion{#1}{\@includeinreleasetrue
+             \expandafter\let\csname\string#2+\@currname+IIR\endcsname\@empty
+           }{\baren@skiprelease}}{\baren@skiprelease}}
+        \long\def\baren@skiprelease#1\EndIncludeInRelease{%
+          \baren@checkrelease#1\IncludeInRelease\baren@endtag\@nil}
+        \long\def\baren@checkrelease#1\IncludeInRelease#2#3\@nil{%
+          \ifx\baren@endtag#2\else\errmessage{Nested skipped IncludeInRelease}\fi}
+        \def\EndIncludeInRelease{\if@includeinrelease\@includeinreleasefalse
+          \else\errmessage{Mis-matched EndIncludeInRelease}\fi}
+        \long\def\@gobbletwo#1#2{}
+        \def\ps@empty{\let\@mkboth\@gobbletwo\let\@oddhead\@empty\let\@oddfoot\@empty
+          \let\@evenhead\@empty\let\@evenfoot\@empty}
+        \def\ps@plain{\let\@mkboth\@gobbletwo\let\@oddhead\@empty
+          \def\@oddfoot{\reset@font\hfil\thepage\hfil}\let\@evenhead\@empty\let\@evenfoot\@oddfoot}
+        \def\newif#1{\count@=\escapechar\escapechar=-1 %
+          \let#1\iffalse
+          \expandafter\def\csname\expandafter\@gobbletwo\string#1true\endcsname{\let#1\iftrue}%
+          \expandafter\def\csname\expandafter\@gobbletwo\string#1false\endcsname{\let#1\iffalse}%
+          \escapechar=\count@}
+        \def\@ifundefined#1{\ifcsname#1\endcsname
+          \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+          {\expandafter\ifx\csname#1\endcsname\relax
+           \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}%
+          {\@firstoftwo}}
+        \newif\if@compatibility
+        \newif\if@twoside
+        \let\@classoptionslist\relax
+        \def\@ptionlist#1{\@ifundefined{opt@#1}\@empty{\csname opt@#1\endcsname}}
+        \def\wlog{\immediate\write\m@ne}
+        \newif\if@includeinrelease
+        \newif\if@reversemargin
+        \newif\if@mparswitch
+        \newif\if@twocolumn
+        \newif\if@firstcolumn \@firstcolumntrue
+        \newif\if@fcolmade
+        \newif\if@tempswa
+        \newif\if@filesw \@fileswtrue
+        """##
+        let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
+            EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
+            EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
+            EngineJob.bibliographyDefinitions, EngineJob.includeDefinitions,
+            EngineJob.stockVerbatimDefinitions, EngineJob.fileContentsDefinitions,
+            EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions].joined(separator: "\n")
+        let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
+        kernel.frames.append(TeXFrame(reader, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        var floatList: [TeXToken] = []
+        for index in 0..<52 {
+            let letter = String(Unicode.Scalar(65 + index % 26)!)
+            let token = kernel.controlToken("bx@" + String(repeating: letter, count: index < 26 ? 1 : 2))
+            kernel.assign(token.symbol, .characterConstant(252 - index), global: true)
+            floatList += [kernel.controlToken("@elt"), token]
+        }
+        kernel.setTokenMacro("@freelist", floatList)
+        kernel.setTokenMacro("c_novalue_tl", kernel.noValueTokens())
+        kernel.setTokenMacro("@backslashchar", kernel.symbolList("\\", kernel.point))
+        kernel.setTokenMacro("@charlb", kernel.symbolList("{", kernel.point))
+        kernel.setTokenMacro("@charrb", kernel.symbolList("}", kernel.point))
+        kernel.setTokenMacro("@percentchar", kernel.symbolList("%", kernel.point))
+        for name in EncodedTextSymbol.commandNames {
+            kernel.assign(.control("baren@stock@OT1\\" + name), .alias(.control(name)), global: true)
+        }
+        let cork = TeXReader(file: "<Baren T1 format>", text: CorkText.definitions)
+        kernel.frames.append(TeXFrame(cork, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        return KernelDefinitions(state: kernel.state, alphabetFaces: kernel.alphabetFaces,
+                                 alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
+                                 preambleOnly: kernel.preambleOnly)
+    }
+
+    private static let initialFormat: Result<TeXState, Error> = Result {
+        var state = EngineJob.initialState
+        let kernel = try EngineJob.kernelConditionals.get().state
+        state.definitions.merge(kernel.definitions) { current, _ in current }
+        state.tokenLists[outputRegister] = try formatOutputRoutine.get()
+        state.counts.merge(kernel.counts) { current, _ in current }
+        state.numberedDimensions.merge(kernel.numberedDimensions) { current, _ in current }
+        state.glues[.numbered(253)] = kernel.glues[.numbered(253)]
+        state.glues[.parameter("splittopskip")] = kernel.glues[.parameter("splittopskip")]
+        return state
+    }
+
+    // Public format control sequences may themselves be redefined. Compare
+    // with the installed format, not another mutable control sequence or the
+    // primitive-only initialState, when a native implementation needs to know
+    // which LaTeX protocol is currently selected.
+    func hasKernelMeaning(_ token: TeXToken, named name: String) throws -> Bool {
+        let symbol = TeXSymbol.control(name)
+        guard let expected = try Self.kernelConditionals.get().state.definitions[symbol] else {
+            throw fail("Missing kernel definition: " + name)
+        }
+        return sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: symbol)
+    }
+
+    func installKernelConditionals() throws {
+        state = try Self.initialFormat.get()
+        let kernel = try Self.kernelConditionals.get()
+        alphabetFaces = kernel.alphabetFaces
+        alphabetFamilies = kernel.alphabetFamilies
+        alphabetCommands = kernel.alphabetCommands
+        // The begin-document hook disables the registered control sequences,
+        // while aliases saved earlier retain their original macro bodies.
+        preambleOnly = kernel.preambleOnly
+        state.clock = EngineClock.start()
+        state.pdfCreationTime = jobPDFTime
+        state.categories.profile = engineProfile
+        installExplEngineIdentity()
+        if engineProfile.usesPDFTeXPrimitives {
+            for (alias, original) in PDFTeXIntegerParameters.aliases {
+                state.definitions[.control(alias)] = .alias(.control(original))
+            }
+            // Absolute sheet dimensions set by the pinned TeX Live pdftexconfig.tex.
+            state.dimensions["pdfpagewidth"] = EngineJob.pdfTeXFormatPaper.width
+            state.dimensions["pdfpageheight"] = EngineJob.pdfTeXFormatPaper.height
+        } else if engineProfile.isJapanese {
+            // e-upTeX initializes these two independent driver dimensions to zero.
+            state.dimensions["pdfpagewidth"] = 0
+            state.dimensions["pdfpageheight"] = 0
+        }
+    }
+}

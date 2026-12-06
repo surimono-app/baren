@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Npnn\probe_nine:nnnnnnnnn#1#2#3#4#5#6#7#8#9{p,TF}{\ifnum#1=#9~\prg_return_true:\else\prg_return_false:\fi}
+\typeout{BAREN-COND:nine=\probe_nine:nnnnnnnnnTF{2}{0}{0}{0}{0}{0}{0}{0}{2}{T}{F}}
+\prg_new_protected_conditional:Nnn\probe_long:n{TF}{\def\held{#1}\prg_return_true:}
+\probe_long:nTF{A\par B}{\typeout{BAREN-COND:long=T}}{\typeout{BAREN-COND:bad}}
+\prg_new_conditional:Nnn\probe_zero:{,p,,T,F,TF,}{\prg_return_false:}
+\typeout{BAREN-COND:zero=[\probe_zero:TF{T}{F}][\probe_zero:T{bad}][\probe_zero:F{right}][\number\probe_zero_p:]}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\the\maxdepth/\the\@maxdepth/\the\pagetotal/\thepage}}
+\maxdepth=7pt\relax
+\AtBeginDocument{\maxdepth=3pt\relax}
+\AddToHook{begindocument/end}{\maxdepth=9pt\relax}
+\begin{document}
+\typeout{BAREN-BEGIN=\the\maxdepth/\the\@maxdepth}
+Alpha\par\maxdepth=0pt\relax\newpage
+Alpha\end{document}

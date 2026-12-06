@@ -1,0 +1,15 @@
+\documentclass{article}
+\begin{document}
+Text before the list.
+\begin{enumerate}
+\item First line.\label{first}
+\item Second line with another list.
+\begin{itemize}
+\item Ordinary bullet.
+\item[ABC] Label with three letters.
+\end{itemize}
+Last line of the second item.
+\item Third line. Earlier item \ref{first}.
+\end{enumerate}
+Text after the list.
+\end{document}

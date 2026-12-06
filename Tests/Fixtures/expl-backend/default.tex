@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__kernel_sys_configuration_load:n #1
+  {\typeout{BAREN-LOAD=#1}}
+\typeout{BAREN-BEFORE=\cs_if_exist:NTF\c_sys_backend_str{yes}{no}}
+\sys_load_backend:n{}
+\typeout{BAREN-STATE=\c_sys_engine_str/\c_sys_output_str/\c_sys_backend_str}
+\sys_load_backend:n{dvips}
+\sys_ensure_backend:
+\edef\barensaved{\sys_load_backend:n{dvips}}
+\typeout{BAREN-PROTECTED=\meaning\barensaved}
+\typeout{BAREN-AFTER=\c_sys_backend_str}
+\ExplSyntaxOff
+\begin{document}Backend selection.\end{document}

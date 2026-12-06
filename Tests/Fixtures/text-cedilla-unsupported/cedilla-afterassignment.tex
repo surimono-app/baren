@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\injected{\kern1pt}
+\noindent A\afterassignment\injected\c{C}Z\par
+\noindent A\c{C}Z\par
+\setbox0=\hbox{WIDE}\noindent\afterassignment\injected\c{C}\typeout{BAREN-OOALIGN-SCRATCH=\number\wd0}\par
+\noindent A\afterassignment\injected\c{c}Z\par
+\setbox0=\hbox{WIDE}\noindent\afterassignment\injected\c{c}\typeout{BAREN-ACCENT-SCRATCH=\number\wd0}\par
+\end{document}

@@ -1,0 +1,66 @@
+\makeatletter
+\def\d#1{\the\dimexpr#1\relax}
+\def\g#1{\the\glueexpr#1\relax}
+\dimendef\len=900 \skipdef\flex=901
+\len=8sp \flex=3pt plus 3fil minus 6pt
+\typeout{BAREN:X1=\d{1pt+2pt*3-4sp}}
+\typeout{BAREN:X2=\number\dimexpr(\len+1sp)*5/2\relax}
+\typeout{BAREN:X3=\d{-5sp/2}/\d{5sp/(-2)}/\d{-5sp/(-2)}}
+\typeout{BAREN:X4=\g{(\flex+1pt plus 1fill minus 2pt)*3/2}}
+\typeout{BAREN:X5=\g{(5sp plus 1sp minus 3sp)/2}}
+\typeout{BAREN:X6=\g{\flex-\flex+0pt plus 1pt}}
+\typeout{BAREN:X7=\g{0pt plus 1fil - 0pt plus 2fill}}
+\typeout{BAREN:X8=\d{12pt*(2+3)/(\numexpr7-3\relax)}}
+\typeout{BAREN:X9=\d{10000pt*100000/100000}}
+\def\plus{+}\typeout{BAREN:X10=\d{2pt\plus1pt}}
+\let\glx\glueexpr \let\dx\dimexpr
+\skip900=\glx \flex *2\relax \len=\glx 7sp plus 1fil\relax
+\typeout{BAREN:X11=\the\skip900/\number\len}
+\len=.5\dx 1pt + 2pt\relax
+\typeout{BAREN:X12=\number\len}
+\skip900=2\glx 1pt plus 2fil\relax
+\typeout{BAREN:X13=\the\skip900}
+\skip900=\dx 3pt+4pt\relax plus 1fil
+\typeout{BAREN:X14=\the\skip900}
+\typeout{BAREN:X15=\ifdim\dx 1pt*5\relax>\glx 2pt plus 1fil\relax yes\else no\fi}
+\typeout{BAREN:X16=\number\numexpr\dx 7sp*4\relax+2\relax}
+\typeout{BAREN:X17=\d{2sp*3/4*2}}
+\typeout{BAREN:X18=\g{0pt plus 1filll minus 4fil - 0pt minus 6fil}}
+\typeout{BAREN:S1=\g{0pt-0pt plus 2fil}}
+\typeout{BAREN:S2=\g{0pt plus 4fil - 0pt plus 2fill}}
+\typeout{BAREN:S3=\g{0pt plus 4fill - 0pt plus 2fil}}
+\typeout{BAREN:S4=\g{0pt-1pt plus 2pt minus 3fil}}
+\typeout{BAREN:S5=\g{0pt plus 0fil -0pt plus 2fil}}
+\typeout{BAREN:S6=\g{0pt plus 2fil -0pt plus 2fil -0pt plus 2fill}}
+\typeout{BAREN:S7=\g{0pt plus 2fil -0pt plus 2fil -0pt plus 2pt}}
+\typeout{BAREN:S8=\g{0pt plus 2fil -0pt plus 2fil +0pt plus 2pt}}
+\typeout{BAREN:S9=\g{0pt minus -1fil -0pt minus -2fill}}
+\skip255=13pt plus -4.5fill minus 2.25fil
+\typeout{BAREN:P1=\the\gluestretch\skip255/\the\glueshrink\skip255}
+\typeout{BAREN:P2=\the\gluestretchorder\skip255/\the\glueshrinkorder\skip255}
+\typeout{BAREN:P3=\number\gluestretch\skip255/\number\glueshrink\skip255}
+\typeout{BAREN:P4=\the\dimexpr 2\gluestretch\skip255+\glueshrink\skip255\relax}
+\typeout{BAREN:P5=\the\glueshrinkorder\glueexpr 1pt minus 3filll\relax.}
+\typeout{BAREN:P6=\the\gluestretch 1pt plus 6sp minus 2fil.}
+\typeout{BAREN:P7=\number\gluestretchorder 0pt plus 0fil.}
+\typeout{BAREN:P8=\the\numexpr-\gluestretchorder\skip255*4+1\relax}
+\def\g#1{\the\glueexpr#1\relax}
+\typeout{BAREN:Z1=\g{1pt plus 1fil *0 + 2pt plus 3pt}}
+\typeout{BAREN:Z2=\g{1pt plus 0fil + 2pt plus 3pt}}
+\typeout{BAREN:Z3=\g{1pt plus 1fil -1pt plus 1fil + 2pt plus 3pt}}
+\typeout{BAREN:Z4=\g{1pt plus 0.00002fil/10 +2pt plus 1pt}}
+\typeout{BAREN:Z5=\g{2pt plus 1pt +1pt plus 1fil*0}}
+\typeout{BAREN:Z6=\the\gluestretchorder\glueexpr 1pt plus 1fil*0\relax}
+\typeout{BAREN:Z7=\the\gluestretchorder\glueexpr 1pt plus 0fil\relax}
+\typeout{BAREN:Z8=\the\gluestretchorder\glueexpr 1pt plus 1fil-1pt plus 1fil\relax}
+\typeout{BAREN:Z9=\the\gluestretchorder\glueexpr 1pt plus 0fil+2pt\relax}
+\typeout{BAREN:Z10=\the\gluestretchorder\glueexpr 1pt plus 0fil*0+2pt\relax}
+\typeout{BAREN:Z11=\g{(1pt plus 1fil*0)+2pt plus 1pt}}
+\typeout{BAREN:Z12=\g{1pt plus 1fil*0+2pt plus 1pt+3pt plus 1pt}}
+\def\o#1{\the\gluestretchorder\glueexpr#1\relax}
+\def\g#1{\the\glueexpr#1\relax}
+\typeout{BAREN:A1=\o{0pt plus 0fil*1}/\o{0pt plus 0fil*0}/\o{0pt plus 0fil/2}}
+\typeout{BAREN:A2=\o{(0pt plus 1fil*0)}/\o{(0pt plus 1fil*0)*1}}
+\typeout{BAREN:A3=\o{1pt plus 1fil*0+0pt}/\o{0pt+1pt plus 1fil*0}/\o{0pt+0pt plus 0fil}}
+\typeout{BAREN:A4=\g{1pt plus 1fil*0*1+2pt plus 1pt}}
+\typeout{BAREN:A5=\g{2pt plus 3pt+0pt plus 0fil}}

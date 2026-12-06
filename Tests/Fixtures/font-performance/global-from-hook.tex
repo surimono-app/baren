@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\AddToHookNext{selectfont}{\globaldefs=1\relax}
+\fontsize{12}{15}\selectfont
+\globaldefs=0\relax
+\typeout{BAREN-GLOBAL-IN|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+\endgroup
+\typeout{BAREN-GLOBAL-OUT|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+X\end{document}

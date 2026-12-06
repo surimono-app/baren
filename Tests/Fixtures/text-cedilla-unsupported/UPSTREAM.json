@@ -1,0 +1,11 @@
+{
+  "sourceSHA256": "cfc018af508662f9bf5330854f62093cc740542b0b0331b9204f634e80abb86c",
+  "originalScopeObservations": [
+    "BAREN-POSITIVE-C=291271",
+    "BAREN-NEGATIVE-C=1856857",
+    "BAREN-POSITIVE-UPPER=0",
+    "BAREN-NEGATIVE-UPPER=1856857"
+  ],
+  "expectedBarenDiagnostic": "OT1 cedilla ooalign with nonzero globaldefs is unsupported",
+  "reason": "With positive globaldefs the original ooalign also exports internal baseline assignments. Its setbox scope alone does not reproduce the subsequent page positions."
+}

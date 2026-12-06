@@ -1,0 +1,5 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\DeclareKeys[my_mod]{word.code:n={\def\word{#1}}}
+\SetKeys[my_mod]{word=Blue}
+\begin{document}\word.\end{document}

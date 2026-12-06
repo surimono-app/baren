@@ -1,0 +1,364 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {prerenderHTML} from './prerender.mjs';
+
+const pt = 65536;
+const doc = {version: 1, units: 'sp', pages: [
+  {widthSP: 200*pt, heightSP: 100*pt, anchors: [{id:'dest', xSP:pt, ySP:pt}],
+    runs:[{text:'$&</script><em> & "字"', xSP:pt, ySP:2*pt, sizeSP:10*pt, advanceSP:pt,
+           link:'#dest', source:{file:'a"<.tex',line:1,column:2}}],
+    rules:[{xSP:pt,ySP:pt,widthSP:3*pt,heightSP:pt}],
+    paintOrder:[{kind:'rule',index:0},{kind:'run',index:0}]},
+  {widthSP: 300*pt, heightSP: 100*pt, runs:[]}
+]};
+const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
+  JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
+
+test('explicit PK origin moves only bitmap ink and preserves Page IR coordinates', async () => {
+  const run = (font, slot, text, x) => ({text, texFont:font, texSlot:slot,
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});
+  const document = {version:1, units:'sp', pages:[{widthSP:200*pt, heightSP:100*pt,
+    runs:[run('ecrm1000',65,'A',1), run('tcrm1000',162,'¢',10), run('cmr10',65,'A',20)]}]};
+  const before = JSON.stringify(document);
+  const normal = await prerenderHTML(wrap(document));
+  const pk = await prerenderHTML(wrap(document), {bitmapOrigin:'dvipdfmx'});
+  const origins = html => [...html.matchAll(/<tspan\b[^>]*\bx="([^" ]+)" y="([^" ]+)"[^>]*data-x-sp="(\d+)"[^>]*data-y-sp="(\d+)"/g)]
+    .map(match => match.slice(1).map(Number));
+  assert.deepEqual(origins(normal), [[1,20,pt,20*pt],[10,20,10*pt,20*pt],[20,20,20*pt,20*pt]]);
+  const moved = origins(pk);
+  assert.equal(moved.length, 3);
+  // Original GF postamble: 8.302200317382812 pixels per TeX point.
+  assert.ok(Math.abs(moved[0][1] - (20+1/8.302200317382812)) < 1e-12);
+  assert.ok(Math.abs(moved[1][1] - moved[0][1]) < 1e-12);
+  assert.deepEqual(moved[2], [20,20,20*pt,20*pt]);
+  assert.deepEqual(moved.map(row => row.slice(2)), origins(normal).map(row => row.slice(2)));
+  assert.equal(JSON.stringify(document), before);
+  assert.match(pk, /data-bitmap-origin="dvipdfmx"/);
+});
+
+test('bitmap origin encoded in dynamic HTML survives static conversion', async () => {
+  const document = {version:1, units:'sp', pages:[{widthSP:200*pt,heightSP:100*pt,
+    runs:[{text:'A',texFont:'ecrm1000',texSlot:65,xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:5*pt}]}]};
+  const encoded = wrap(document).replace('id="baren-document">', 'id="baren-document" data-bitmap-origin="dvipdfmx">');
+  assert.equal(await prerenderHTML(encoded), await prerenderHTML(wrap(document), {bitmapOrigin:'dvipdfmx'}));
+  assert.equal(await prerenderHTML(encoded, {bitmapOrigin:'metafont'}), await prerenderHTML(wrap(document)));
+});
+
+test('bitmap accent vectors and text use the same requested origin', async () => {
+  const run = (text,slot) => ({text,texFont:'ecrm1000',texSlot:slot,xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:5*pt});
+  const document = {version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,runs:[run('',3),run('x\u0303',120)]}]};
+  const html = await prerenderHTML(wrap(document), {bitmapOrigin:'dvipdfmx'});
+  const vectorY = Number(html.match(/<path[^>]*transform="translate\(1 ([^ )]+)/)[1]);
+  const textY = Number(html.match(/<tspan[^>]*x="1" y="([^"]+)"/)[1]);
+  assert.equal(vectorY, textY);
+  assert.ok(Math.abs(textY-(20+1/8.302200317382812)) < 1e-12);
+});
+
+test('unknown bitmap origins fail instead of silently changing the export policy', async () => {
+  for (const bitmapOrigin of ['unknown','',false,42]) {
+    await assert.rejects(prerenderHTML(wrap(doc), {bitmapOrigin}), /Unsupported bitmap origin/);
+  }
+  const encoded = wrap(doc).replace('id="baren-document">', 'id="baren-document" data-bitmap-origin="unknown">');
+  await assert.rejects(prerenderHTML(encoded), /Unsupported bitmap origin/);
+});
+
+test('static EC output preserves the complete downloadable original font archive', async () => {
+  const ec = {version:1, units:'sp', pages:[{widthSP:200*pt,heightSP:100*pt,
+    runs:[{text:'A',texFont:'ecrm1000',texSlot:65,fontFace:'ecrm1000',
+           xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:491400}]}]};
+  const html = await prerenderHTML(wrap(ec));
+  const encoded = html.match(/href="data:application\/zip;base64,([A-Za-z0-9+/=]+)"/);
+  assert.ok(encoded);
+  assert.deepEqual(Buffer.from(encoded[1], 'base64'),
+    await readFile(new URL('../Notices/EC/ec-original.zip', import.meta.url)));
+  assert.doesNotMatch(html, /__BAREN_FONT_ARCHIVES__|<script[\s>]/i);
+});
+
+test('static HTML preserves page sizes, drawing order, links, positions and escaped original text', async () => {
+  const html = await prerenderHTML(wrap(doc));
+  assert.doesNotMatch(html, /<script[\s>]/i);
+  assert.doesNotMatch(html, /<noscript>/);
+  assert.equal(html.match(/data-baren-page=/g).length, 2);
+  assert.match(html, /@page baren0/);
+  assert.match(html, /@page baren1/);
+  assert.match(html, /<rect[^>]+><\/rect><a href="#dest"/);
+  assert.match(html, /data-x-sp="65536"/);
+  assert.match(html, /data-source="a&quot;&lt;.tex:1:2"/);
+  assert.match(html, /\$&amp;&lt;\/script&gt;&lt;em&gt; &amp; "字"/);
+  assert.match(html, /font\/otf;base64,/);
+});
+
+test('unknown version and malformed input fail', async () => {
+  await assert.rejects(prerenderHTML(wrap({...doc,version:4})), /Unsupported/);
+  await assert.rejects(prerenderHTML('<html/>'), /Expected Baren HTML/);
+});
+
+test('DVI projection separates baselines and reports spaces without moving real glyphs', async () => {
+  const glyph = (text, x, y) => ({text, xSP:x, ySP:y, sizeSP:10*pt, advanceSP:5*pt});
+  const reference = {version:1, units:'sp',producer:'reference-dvi',pages:[{
+    widthSP:100*pt,heightSP:120*pt,
+    runs:[glyph('A',pt,10*pt),glyph('B',6*pt,10*pt),glyph('C',14*pt,10*pt),glyph('Z',pt,20*pt)]
+  }]};
+  const html = await prerenderHTML(wrap(reference));
+  assert.equal((html.match(/data-inferred-space="true"/g)||[]).length,1);
+  assert.equal((html.match(/data-x-sp="/g)||[]).length,4);
+  assert.equal((html.match(/<text /g)||[]).length,2);
+  assert.match(html, /font-family="BarenRoman"/);
+  assert.match(html, /<tspan x="11" y="10" data-inferred-space="true"> <\/tspan><tspan x="14" y="10"/);
+});
+
+test('literal TeX anchor IDs are URL-encoded once in SVG links', async () => {
+  const page = {widthSP:200*pt,heightSP:100*pt,anchors:[{id:'item%20',xSP:pt,ySP:pt}],
+    runs:[{text:'Jump',link:'#item%20',xSP:pt,ySP:pt,sizeSP:10*pt,advanceSP:10*pt}]};
+  const result = await prerenderHTML(wrap({version:1,units:'sp',pages:[page]}));
+  assert.match(result,/<g id="item%20"/);
+  assert.match(result,/<a href="#item%2520"/);
+});
+
+function glyphDocument(runs) {
+  return {version:1, units:'sp', producer:'baren-swift', pages:[{
+    widthSP:200*pt, heightSP:100*pt, anchors:[{id:'target',xSP:pt,ySP:pt}], runs
+  }]};
+}
+
+const wordRun = {text:'AVA',xSP:13.25*pt,ySP:20*pt,sizeSP:10*pt,advanceSP:19*pt};
+
+test('each positioned word stays one selectable SVG text node with absolute glyph origins', async () => {
+  const plain = {...wordRun, glyphOffsetsSP:[0,5.5*pt,12.75*pt]};
+  const linked = {...wordRun, text:'WAVE',xSP:41.5*pt,advanceSP:26*pt,link:'#target',
+                  glyphOffsetsSP:[0,8.25*pt,14*pt,20.125*pt]};
+  const legacy = {...wordRun, text:'Legacy',xSP:93.75*pt};
+  const html = await prerenderHTML(wrap(glyphDocument([plain, linked, legacy])));
+  const svg = html.match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)[1];
+  const words = [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)];
+  assert.deepEqual(words.map(match => match[2]), ['AVA','WAVE','Legacy']);
+  assert.deepEqual(words.map(match => match[1].match(/\bx="([^"]+)"/)[1]),
+                   ['13.25 18.75 26','41.5 49.75 55.5 61.625','93.75']);
+  assert.equal((svg.match(/<a\b/g)||[]).length, 1);
+  assert.match(svg, /<a\b[^>]*href="#target"[^>]*><text\b[^>]*>WAVE<\/text><\/a>/);
+  assert.doesNotMatch(svg, /<tspan\b|aria-hidden="true"/);
+});
+
+test('origin counts follow Unicode scalar values when Page IR comes from another producer', async () => {
+  const run = {...wordRun, text:'𝔸B',glyphOffsetsSP:[0,6*pt]};
+  const html = await prerenderHTML(wrap(glyphDocument([run])));
+  assert.match(html, /<text x="13.25 19.25"[^>]*>𝔸B<\/text>/);
+});
+
+test('present glyph origins must be a bounded, zero-based integer vector matching the run', async t => {
+  const invalid = [
+    ['too short', [0,pt], /origin count/],
+    ['too long', [0,pt,2*pt,3*pt], /origin count/],
+    ['nonzero first origin', [1,pt,2*pt], /origin count/],
+    ['non-array', '0 1 2', /origin count/],
+    ['fractional offset', [0,1.5,2*pt], /Invalid sp: glyph offset/],
+    ['decimal string', [0,'12',2*pt], /Invalid sp: glyph offset/],
+    ['unsafe integer', [0,Number.MAX_SAFE_INTEGER + 1,2*pt], /Invalid sp: glyph offset/],
+    ['sum outside renderer range', [0,pt,2**40], /Invalid sp: glyph x/]
+  ];
+  for (const [label,glyphOffsetsSP,error] of invalid) {
+    await t.test(label, async () => {
+      await assert.rejects(prerenderHTML(wrap(glyphDocument([{...wordRun,glyphOffsetsSP}]))), error);
+    });
+  }
+});
+
+test('a document that has shipped zero pages produces a ready empty container', async () => {
+  const html = await prerenderHTML(wrap({version:1,units:'sp',pages:[]}));
+  assert.match(html, /<html\b[^>]*data-baren-status="ready"/);
+  assert.match(html, /<main id="pages"><\/main>/);
+  assert.doesNotMatch(html, /data-baren-page=|@page baren\d+/);
+});
+
+test('explicit TeX space glyphs keep their individual SVG positions', async () => {
+  const page = structuredClone(doc.pages[0]);
+  page.runs = [{text: 'A  B', xSP: pt, ySP: 2*pt, sizeSP: 10*pt, advanceSP: 20*pt,
+                glyphOffsetsSP: [0,7*pt,10*pt,13*pt]}];
+  delete page.paintOrder;
+  const html = await prerenderHTML(wrap({...doc, pages:[page]}));
+  assert.match(html, /<text[^>]*x="1 8 11 14"[^>]*xml:space="preserve"[^>]*>A  B<\/text>/);
+});
+
+test('raw CM variants keep fixed glyphs, ligatures and accents selectable while recipe parts remain vectors', async () => {
+  const raw = (text, texFont, texSlot, x) => ({...wordRun, xSP:x*pt, text, texFont, texSlot});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    raw('ffi','cmr10',14,1), raw('x\u0302','cmmi10',120,14), raw('√','cmex10',112,26),
+    raw('','cmex10',117,34)
+  ])));
+  assert.match(html, /<tspan [^>]*data-tex-slot="14"[^>]*>ffi<\/tspan>/);
+  assert.match(html, /<tspan [^>]*data-tex-slot="120"[^>]*>x̂<\/tspan>/);
+  assert.match(html, /<tspan [^>]*data-tex-slot="112"[^>]*>√<\/tspan>/);
+  assert.match(html, /<path [^>]*aria-hidden="true"[^>]*data-tex-slot="117"/);
+  assert.match(html, /@font-face\{font-family:BarenForms\d+v\d+;src:url\(data:font\/otf;base64,/);
+  assert.doesNotMatch(html, /window\.BarenCM|__BAREN_CM_DISPLAY__/);
+});
+
+test('T1 dotless accent bases retain logical i and j while bare dotless characters stay unchanged', async () => {
+  const raw = (slot, text, x) => ({...wordRun, xSP:x*pt, text, texFont:'ecrm1000', texSlot:slot});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    raw(25,'i\u0306',1), raw(26,'j\u0303',25), raw(25,'ı',50), raw(26,'ȷ',75)
+  ])));
+  assert.match(html, /data-tex-slot="25"[^>]*>ĭ<\/tspan>/u);
+  assert.match(html, /data-tex-slot="26"[^>]*>j̃<\/tspan>/u);
+  assert.match(html, /data-tex-slot="25"[^>]*>ı<\/tspan>/u);
+  assert.match(html, /data-tex-slot="26"[^>]*>ȷ<\/tspan>/u);
+  assert.match(html, /<tspan x="25 44" y="20" style="font-family:BarenEC\d+v2;/);
+  assert.doesNotMatch(html, />ȷ̃<\/tspan>/u);
+});
+
+test('T1 wordmark uses its logical screen character and the same empty glyph through a print alias', async () => {
+  const raw = (slot, text, x) => ({...wordRun, xSP:x*pt, text, texFont:'ecrm1000', texSlot:slot,
+    advanceSP:slot === 23 ? 0 : wordRun.advanceSP});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    raw(65,'A',1), raw(23,'\u200b',20), raw(23,'\u200b',20), raw(66,'B',20)
+  ])));
+  const svg = html.match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)[1];
+  assert.equal((svg.match(/class="baren-screen-glyph"[^>]*>\u200b<\/tspan>/gu)||[]).length, 2);
+  assert.equal((svg.match(/class="baren-print-glyph"[^>]*>\ue017<\/tspan>/gu)||[]).length, 2);
+  assert.match(html, /\.baren-print-glyph\{display:none\}@media print\{\.baren-screen-glyph\{display:none\}\.baren-print-glyph\{display:inline\}\}/);
+  assert.match(svg, /class="baren-screen-glyph"[^>]*data-tex-slot="23"/);
+  // A caller cannot use the internal print alias as logical Page IR text.
+  await assert.rejects(prerenderHTML(wrap(glyphDocument([raw(23,'\ue017',1)]))), /Missing TeX glyph outline/);
+});
+
+test('only empty print aliases join visible text while logical baselines keep their origins', async () => {
+  const run = (slot,text,x,y) => ({text,texFont:'ecrm1000',texSlot:slot,
+    xSP:x*pt,ySP:y*pt,sizeSP:10*pt,advanceSP:slot===23?0:5*pt});
+  const document = glyphDocument([
+    run(65,'A',1,10),run(23,'\u200b',1,20),run(23,'\u200b',30,30),
+    run(23,'\u200b',30,30),run(66,'B',1,40),run(67,'C',9,40)
+  ]);
+  const before=JSON.stringify(document);
+  const html=await prerenderHTML(wrap(document));
+  const svg=html.match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)[1];
+  const lines = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(match => match[1]);
+  assert.equal(lines.length,4);
+  assert.equal((lines[0].match(/class="baren-print-glyph"/g)||[]).length,3);
+  assert.doesNotMatch(lines[0],/class="baren-screen-glyph"/);
+  assert.doesNotMatch(lines[1]+lines[2],/class="baren-print-glyph"/);
+  assert.equal((lines[1].match(/class="baren-screen-glyph"/g)||[]).length,1);
+  assert.equal((lines[2].match(/class="baren-screen-glyph"/g)||[]).length,2);
+  assert.equal((svg.match(/data-inferred-space="true"/g)||[]).length,1);
+  assert.match(svg,/<tspan x="6" y="40" data-inferred-space="true"> <\/tspan>/);
+  const origins=[...svg.matchAll(/<tspan x="([^"]+)" y="([^"]+)"[^>]*data-x-sp="([^"]+)"[^>]*data-y-sp="([^"]+)"/g)]
+    .map(m=>m.slice(1).map(Number));
+  assert.deepEqual(origins,[[1,10,pt,10*pt],[1,20,pt,20*pt],[30,30,30*pt,30*pt],
+    [30,30,30*pt,30*pt],[1,40,pt,40*pt],[9,40,9*pt,40*pt]]);
+  assert.equal((svg.match(/class="baren-print-glyph"/g)||[]).length,3);
+  assert.equal((svg.match(/class="baren-screen-glyph"/g)||[]).length,3);
+  assert.equal(JSON.stringify(document),before);
+});
+
+test('ordinary baselines and equal-URL links retain separate text and link rectangles', async () => {
+  const base={text:'A',texFont:'ecrm1000',texSlot:65,xSP:pt,ySP:10*pt,sizeSP:10*pt,advanceSP:5*pt};
+  for(const change of [{},{sizeSP:12*pt},{fillRGB:0xff0000},{link:'#target'},{role:'heading'}]) {
+    const html=await prerenderHTML(wrap(glyphDocument([base,{...base,ySP:20*pt,...change}])));
+    assert.equal((html.match(/<text /g)||[]).length,2);
+  }
+  const linked=await prerenderHTML(wrap(glyphDocument([
+    {...base,link:'https://example.com'},
+    {...base,text:'B',texSlot:66,xSP:150*pt,ySP:90*pt,link:'https://example.com'}
+  ])));
+  assert.equal((linked.match(/<a href="https:\/\/example.com"/g)||[]).length,2);
+  assert.equal((linked.match(/<text /g)||[]).length,2);
+  const document=glyphDocument([base,{...base,ySP:20*pt}]);
+  document.pages[0].rules=[{xSP:pt,ySP:15*pt,widthSP:10*pt,heightSP:pt}];
+  document.pages[0].paintOrder=[{kind:'run',index:0},{kind:'rule',index:0},{kind:'run',index:1}];
+  const html=await prerenderHTML(wrap(document));
+  assert.match(html,/<\/text><rect[^>]*><\/rect><text /);
+});
+
+test('leading empty print aliases precede visible ink without moving the screen line', async () => {
+  const base={texFont:'ecrm1000',xSP:pt,sizeSP:10*pt};
+  const html=await prerenderHTML(wrap(glyphDocument([
+    {...base,text:'\u200b',texSlot:23,ySP:10*pt,advanceSP:0},
+    {...base,text:'A',texSlot:65,ySP:20*pt,advanceSP:5*pt}
+  ])));
+  const lines=[...html.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(match=>match[1]);
+  assert.equal(lines.length,2);
+  assert.match(lines[0],/class="baren-screen-glyph"/);
+  assert.doesNotMatch(lines[0],/class="baren-print-glyph"/);
+  assert.match(lines[1],/^<tspan x="1" y="10"[^>]*class="baren-print-glyph"[^>]*>\ue017<\/tspan><tspan x="1" y="20"/u);
+});
+
+test('empty print aliases never cross links, fonts, styles or intervening paint', async () => {
+  const base={texFont:'ecrm1000',xSP:pt,sizeSP:10*pt};
+  const visible={...base,text:'A',texSlot:65,ySP:10*pt,advanceSP:5*pt};
+  const empty={...base,text:'\u200b',texSlot:23,ySP:20*pt,advanceSP:0};
+  for(const change of [{sizeSP:12*pt},{fillRGB:0xff0000},{link:'#target'},
+                       {role:'heading'},{texFont:'ecti1000'}]) {
+    const html=await prerenderHTML(wrap(glyphDocument([visible,{...empty,...change}])));
+    const lines=[...html.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(match=>match[1]);
+    assert.doesNotMatch(lines[0],/class="baren-print-glyph"/);
+    assert.match(lines[1],/class="baren-print-glyph"/);
+  }
+  const document=glyphDocument([visible,empty]);
+  document.pages[0].rules=[{xSP:pt,ySP:15*pt,widthSP:10*pt,heightSP:pt}];
+  document.pages[0].paintOrder=[{kind:'run',index:0},{kind:'rule',index:0},{kind:'run',index:1}];
+  const html=await prerenderHTML(wrap(document));
+  assert.match(html,/<\/text><rect[^>]*><\/rect><text [^>]*>[\s\S]*class="baren-print-glyph"/);
+  assert.doesNotMatch(html.match(/<text\b[^>]*>([\s\S]*?)<\/text>/)[1],/class="baren-print-glyph"/);
+});
+
+test('unsupported physical fonts and slot numbers report deterministic diagnostics', async () => {
+  for (const [texFont, texSlot, text] of [['unknown', 12, 'x'], ['cmex10', 128, 'x'],
+                                         ['__proto__', 0, 'x']]) {
+    await assert.rejects(prerenderHTML(wrap(glyphDocument([{...wordRun, text, texFont, texSlot}]))),
+                         /Unsupported (TeX font or slot|logical text)/);
+  }
+});
+
+test('OT1 alternate punctuation and Polish stroke render at the recorded slots', async () => {
+  const run = (font, slot, text, x) => ({...wordRun, xSP: x*pt, text, texFont:font, texSlot:slot});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    run('cmr10',32,'',0), run('cmr10',60,'¡',10), run('cmr5',60,'<',20),
+    run('cmcsc10',62,'>',30), run('cmcsc10',14,'¡',40), run('cmcsc10',15,'¿',50),
+    run('cmex10',0,'Q',60), run('cmti10',36,'£',70)
+  ])));
+  assert.match(html, /<path [^>]*aria-hidden="true"[^>]*data-tex-font="cmr10"[^>]*data-tex-slot="32"/);
+  assert.match(html, /data-tex-font="cmr5"[^>]*data-tex-slot="60"[^>]*>&lt;<\/tspan>/);
+  assert.match(html, /data-tex-font="cmcsc10"[^>]*data-tex-slot="62"[^>]*>&gt;<\/tspan>/);
+  assert.match(html, /data-tex-slot="14"[^>]*>¡<\/tspan>/);
+  assert.match(html, /data-tex-slot="15"[^>]*>¿<\/tspan>/);
+  assert.match(html, /<path [^>]*aria-label="Q"[^>]*data-tex-font="cmex10"[^>]*data-tex-slot="0"/);
+  assert.match(html, /data-tex-font="cmti10"[^>]*data-tex-slot="36"[^>]*>£<\/tspan>/);
+});
+
+test('Latin Modern sterling uses the real OT1 slot above 127 and selectable text', async () => {
+  const glyph = {...wordRun, text:'£', texFont:'rm-lmri10', texSlot:191};
+  const html = await prerenderHTML(wrap(glyphDocument([glyph])));
+  assert.match(html, /data-tex-slot="191"/);
+  assert.match(html, />£<\/(?:tspan|text)>/);
+  assert.match(html, /BarenLM/);
+});
+
+test('Japanese jlreq glyphs use the matching local outline in static HTML', async () => {
+  const glyph = {...wordRun, text:'‐', japaneseFont:'ujlreqg', inkOffsetSP:-245760};
+  const html = await prerenderHTML(wrap(glyphDocument([glyph])));
+  assert.match(html, /data-jfm="ujlreqg"/);
+  assert.match(html, /font-family:BarenJPGothic/);
+  assert.match(html, /data:font\/woff2;base64,/);
+  assert.doesNotMatch(html, /__BAREN_JP_(FONT|GOTHIC)__/);
+});
+
+test('document ink is preserved for text and rules and must be a packed RGB number', async () => {
+  const sample = structuredClone(doc);
+  sample.pages[0].runs[0].fillRGB = 0x0080ff;
+  sample.pages[0].rules[0].fillRGB = 0xffffbf;
+  const html = await prerenderHTML(wrap(sample));
+  assert.match(html, /<rect[^>]*fill="#ffffbf"/);
+  assert.match(html, /<text[^>]*fill="#0080ff"/);
+  sample.pages[0].runs[0].fillRGB = 'url(invalid)';
+  await assert.rejects(prerenderHTML(wrap(sample)), /Invalid sRGB ink/);
+});
+
+test('physical stock changes the sheet and SVG viewport without scaling TeX coordinates', async () => {
+  const page = {widthSP:300*pt, heightSP:250*pt, mediaWidthSP:320*pt, mediaHeightSP:420*pt,
+    runs:[{text:"A", xSP:13*pt, ySP:23*pt, sizeSP:10*pt, advanceSP:6*pt}]};
+  const html = await prerenderHTML(wrap({version:1,units:'sp',producer:'baren-swift',pages:[page]}));
+  assert.match(html, /viewBox="0 0 320 420"/);
+  assert.match(html, /<text x="13" y="23"/);
+  page.widthSP = 0;
+  await assert.rejects(prerenderHTML(wrap({version:1,units:'sp',producer:'baren-swift',pages:[page]})), /Invalid page dimension/);
+});

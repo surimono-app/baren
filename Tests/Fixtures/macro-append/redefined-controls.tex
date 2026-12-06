@@ -1,0 +1,17 @@
+\documentclass{article}
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{A}
+\begingroup
+\def\edef#1#2{\def#1{REPLACED}}
+\append\result{B}\typeout{BAREN-EDEF|\meaning\result}
+\endgroup
+\begingroup
+\def\left{LEFT}\def\right{RIGHT}\def\result{\left}
+\long\def\unexpanded#1{#1}
+\append\result{\right}\typeout{BAREN-UNEXPANDED|\meaning\result}
+\endgroup
+\begingroup
+\long\def\append#1#2{\edef#1{\unexpanded\expandafter{#1#2}}\typeout{BAREN-CHANGED}}
+\append\result{B}\typeout{BAREN-BODY|\meaning\result}
+\endgroup
+\begin{document}X\end{document}

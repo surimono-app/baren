@@ -1,0 +1,12 @@
+\ProvidesClass{sample}
+\LoadClass{article}
+\ExplSyntaxOn
+\DeclareKeys[one]{a.code:n={
+  \typeout{CHECK:BEFORE=[\l_keys_key_str]/[\l_keys_path_str]/[\l_keys_value_tl]}
+  \SetKeys[two]{b=Inner}
+  \typeout{CHECK:AFTER=[\l_keys_key_str]/[\l_keys_path_str]/[\l_keys_value_tl]}
+}}
+\DeclareKeys[two]{b.code:n={\typeout{CHECK:IN=[\l_keys_key_str]/[\l_keys_path_str]/[\l_keys_value_tl]}}}
+\SetKeys[one]{a=Outer}
+\typeout{CHECK:RESTORE=[\l_keys_key_str]/[\l_keys_path_str]/[\l_keys_value_tl]}
+\ExplSyntaxOff

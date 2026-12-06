@@ -1,0 +1,6 @@
+\ProvidesPackage{probe}
+\DeclareOption{a}{\typeout{DISPATCH:A}}
+\let\savedrestore\restore@protect
+\def\restore@protect{\let\restore@protect\savedrestore\savedrestore\afterassignment\observe}
+\def\observe{\typeout{DISPATCH:STAR-HOOK}}
+\ProcessOptions\relax

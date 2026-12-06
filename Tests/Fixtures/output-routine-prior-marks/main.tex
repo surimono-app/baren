@@ -1,0 +1,15 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\savedoutput \savedoutput=\output
+\newbox\captured
+\begin{document}
+\mark{previous}\noindent Before\clearpage
+\deadcycles=0
+\output{%
+ \typeout{PRIOR:MARKS=[\topmark]/[\firstmark]/[\botmark]}%
+ \global\setbox\captured\vbox{\unvbox255}%
+}
+\setbox0\vbox{\hbox{After}\mark{current}\penalty-12002}
+\unvbox0\penalty0
+\output=\savedoutput
+\noindent\box\captured
+\end{document}

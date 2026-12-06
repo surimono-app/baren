@@ -1,0 +1,13 @@
+\documentclass{article}
+\newif\ifsample
+\ExplSyntaxOn
+\tl_new:N \l_sample_tl
+\tl_set:Nn \l_sample_tl { one }
+\newcommand\chooseword{
+  \legacy_if:nF{sample}{No}
+  \legacy_if:nT{sample}{Yes}
+  \str_if_eq:VnTF \l_sample_tl {one}{Match}{Miss}}
+\ExplSyntaxOff
+\begin{document}
+\chooseword.\sampletrue\chooseword.
+\end{document}

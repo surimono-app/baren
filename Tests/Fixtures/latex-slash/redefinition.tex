@@ -1,0 +1,10 @@
+\documentclass{article}
+\let\originalSlash\slash
+\renewcommand\slash[1]{#1\hspace{-0.45em}/}
+\begin{document}
+\noindent\slash{P} original\originalSlash definition.
+{\renewcommand\slash[1]{[#1]} \slash{Q}}
+\slash{R}.\par
+\typeout{BAREN-ORIGINAL=\meaning\originalSlash}
+\typeout{BAREN-REDEFINED=\meaning\slash}
+\end{document}

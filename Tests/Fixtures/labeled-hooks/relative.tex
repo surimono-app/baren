@@ -1,0 +1,10 @@
+\documentclass{article}
+\NewHook{./path}
+\ExplSyntaxOn
+\def\Prefix{top-level}
+\hook_gput_code:nnn {\Prefix/path}{./first}{\typeout{BAREN-HOOK:relative}}
+\hook_gput_code:nnn {\Prefix/path}{second}{\typeout{BAREN-HOOK:second}}
+\hook_gremove_code:nn {\Prefix/path}{./first}
+\hook_use:n {top-level/path}
+\ExplSyntaxOff
+\begin{document}ABC\end{document}

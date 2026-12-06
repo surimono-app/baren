@@ -1,0 +1,12 @@
+\documentclass{article}
+\def\entries{A}
+\let\expandonce\expandafter\let\unexpand\unexpanded
+\edef\entries{\unexpand\expandonce{\entries}B}
+\typeout{BAREN-ALIASES|\meaning\entries}
+\def\argument#1{[#1]}
+\edef\entries{\unexpanded\expandafter{\argument{C}}D}
+\typeout{BAREN-ARGUMENT|\meaning\entries}
+\outer\def\unusedouter{Z}
+\edef\entries{\unexpanded\expandafter{\entries}E}
+\typeout{BAREN-OUTER-DEFINED|\meaning\entries}
+\begin{document}\entries\end{document}

@@ -1,0 +1,71 @@
+{
+  "pending-chain": {
+    "sourceSHA256": "3be3b5b9c1735ff0b17978252c9472b7891b70d880196968a01152927312b121",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-SECOND=1/14/2"
+    ],
+    "diagnostic": "Chained afterassignment during standard page output is unsupported"
+  },
+  "pending-entry-text": {
+    "sourceSHA256": "94940a9a00a3902b3e35a4b1b443e94654560e93f4c17160367990a59ad59891",
+    "referenceExit": 0,
+    "trace": [],
+    "diagnostic": "Text in standard-output entry actions is unsupported"
+  },
+  "pending-natural-deadcycles": {
+    "sourceSHA256": "06beb3acabb17e831658725e6100fc16a98aa2a4b3e0f897fb41f36bc2280656",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/1/-10001/11.94444pt",
+      "BAREN-OUT=2/0",
+      "BAREN-RETURN=2/0",
+      "BAREN-OUT=3/0",
+      "BAREN-OUT=4/0"
+    ],
+    "diagnostic": "Pending afterassignment at standard paragraph entry is unsupported"
+  },
+  "pending-before-noindent": {
+    "sourceSHA256": "cee8916ada78cc9e03fdb0de1ecf7a7b1f567699574bbcd3daee19ce2acdf7f3",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/14/1"
+    ],
+    "diagnostic": "Pending afterassignment at standard paragraph entry is unsupported"
+  },
+  "pending-globaldefs": {
+    "sourceSHA256": "59426e9c96958901eb3b4d2519c3fc41d70223c6a688a47d2a95d642efa57680",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-RETURN=0.0pt/1/0"
+    ],
+    "diagnostic": "Standard-output entry actions with nonzero globaldefs are unsupported"
+  },
+  "output-globaldefs-minus": {
+    "sourceSHA256": "cb8c8d79b2d9b3715cd7778b5298afe8767527332a2703cdc7dc68b748e378c9",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-RETURN=12.0pt/1"
+    ],
+    "diagnostic": "Standard-output entry actions with nonzero globaldefs are unsupported"
+  },
+  "output-float-entry": {
+    "sourceSHA256": "598488c45a65d5743dec024c47179bdfc1883b33a17ed29552820d593660fe58",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/-10001/3/12.0pt",
+      "BAREN-FLOAT-LOCAL=2/-10001/0/12.0pt",
+      "BAREN-FLOAT-RETURN=2/-10001/0/12.0pt"
+    ],
+    "diagnostic": "Pending afterassignment with floating material is unsupported"
+  },
+  "output-float-entry-two-columns": {
+    "sourceSHA256": "5626864931544a5bd3254b5aabbb4cffd78f0439ee259e0e7c61754c57517107",
+    "referenceExit": 0,
+    "trace": [
+      "BAREN-ENTRY=1/-10001/3/12.0pt",
+      "BAREN-FLOAT-RETURN=2/-10001/1/5.0pt"
+    ],
+    "diagnostic": "Pending afterassignment with floating material is unsupported"
+  }
+}

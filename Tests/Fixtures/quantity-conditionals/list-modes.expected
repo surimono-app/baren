@@ -1,0 +1,15 @@
+BAREN:write=o
+BAREN:outer-vertical=ov
+BAREN:restricted-horizontal=ih
+BAREN:internal-vertical=iv
+BAREN:internal-paragraph=oh
+BAREN:outer-horizontal=oh
+BAREN:inline-math=im
+BAREN:display-math=om
+BAREN:outer-display=om
+BAREN:display-group=im
+BAREN:after-group=om
+BAREN:simple-group=om
+BAREN:delimited=im
+BAREN:after-delimiter=om
+BAREN:equation-number=im

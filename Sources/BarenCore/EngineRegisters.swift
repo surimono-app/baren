@@ -1,0 +1,372 @@
+// Integer registers in the TeX/e-TeX range. Arithmetic is widened before
+// checking the TeX limits so wasm32 and native hosts produce the same result.
+enum NumericRegister {
+    case magnification
+    case parameter(String)
+    case count(Int)
+    case dimension(DimensionRegister)
+}
+
+extension EngineJob {
+    func expandedOperand(_ description: String, deferBranchAt depth: Int? = nil) throws -> TeXToken {
+        while let t = try nextExpanded(deferBranchAt: depth) {
+            if t.symbol.category != 10 { return t }
+        }
+        throw fail("Expected " + description)
+    }
+
+    func scanOptionalEquals() throws {
+        let next = try expandedOperand("assignment value")
+        if next.symbol != .character("=", 12) { try putBackExpanded(next) }
+    }
+
+    func countIndex(deferBranchAt depth: Int? = nil) throws -> Int {
+        let index = try integer(deferBranchAt: depth)
+        guard (0...32_767).contains(index) else { throw fail("Count register index outside 0...32767") }
+        return index
+    }
+
+    func primitiveName(_ token: TeXToken) -> String? {
+        switch getMeaning(token) {
+        case .alias(let original)?: return original.name
+        case nil: return token.symbol.name
+        default: return nil
+        }
+    }
+
+    func numericRegister(_ token: TeXToken, deferBranchAt depth: Int? = nil) throws -> NumericRegister? {
+        if case .dimensionRegister(let index)? = getMeaning(token) { return .dimension(.numbered(index)) }
+        if case .countRegister(let index)? = getMeaning(token) { return .count(index) }
+        guard let name = primitiveName(token) else { return nil }
+        if let part = BoxDimension(rawValue: name) { return try .dimension(.box(countIndex(deferBranchAt: depth), part)) }
+        if name == "mag" { return .magnification }
+        if isIntegerParameter(name) { return .parameter(name) }
+        if name == "count" { return .count(try countIndex(deferBranchAt: depth)) }
+        if name == "dimen" { return try .dimension(.numbered(countIndex(deferBranchAt: depth))) }
+        if state.dimensions[name] != nil { return .dimension(.named(name)) }
+        return nil
+    }
+
+    func value(of register: NumericRegister) throws -> Int64 {
+        switch register {
+        case .magnification: return state.magnification
+        case .parameter(let name):
+            if name == "pdfoutput" { return 0 }
+            if let key = PDFTeXIntegerParameters.parameters[name] { return state.pdfIntegerParameters[keyPath: key] }
+            if name == "globaldefs" { return state.globalDefinitions }
+            if let key = EngineClock.keys[name] {
+                if case let .recording(_, dependencies) = project { dependencies.readClock = true }
+                return state.clock[keyPath: key]
+            }
+            if name == "holdinginserts" { return state.holdingInserts }
+            if name == "savingvdiscards" { return state.savingVDiscards }
+            if name == "outputpenalty" { try synchronizeOutputParameters(); return state.outputPenalty }
+            if name == "maxdeadcycles" { return state.maxDeadCycles }
+            if name == "deadcycles" { try synchronizeOutputParameters(); return explicitOutput.deadCycles }
+            if name == "tracinglostchars" { return state.tracingLostChars }
+            if name == "delimiterfactor" { return state.delimiterFactor }
+            if let key = PagePenalties.parameters[name] { return state.pagePenalties[keyPath: key] }
+            guard let key = ParagraphParameters.integers[name] else { throw fail("Unknown integer parameter " + name) }
+            return state.paragraph[keyPath: key]
+        case .count(let index):
+            if pageProfileActive && index == 0 { return try currentPage() }
+            if pageChildRegisters.contains(index) { try synchronizePageChildren() }
+            return state.counts[index] ?? 0
+        case .dimension(.box(let index, let part)): return state.boxes[index]?[part] ?? 0
+        case .dimension(.named(let name)):
+            if name == "vsize" { try synchronizeOutputParameters() }
+            return state.dimensions[name] ?? 0
+        case .dimension(.numbered(let index)):
+            if let name = Self.formatDimensions[index] {
+                if name == "vsize" { try synchronizeOutputParameters() }
+                return state.dimensions[name] ?? 0
+            }
+            return state.numberedDimensions[index] ?? 0
+        }
+    }
+
+    func categoryOperand(deferBranchAt depth: Int? = nil) throws -> Unicode.Scalar {
+        let code = try integer(deferBranchAt: depth)
+        guard let scalar = Unicode.Scalar(code) else { throw fail("Invalid character code") }
+        return scalar
+    }
+
+    func internalInteger(_ token: TeXToken, deferBranchAt depth: Int?) throws -> Int? {
+        if case .mathCharacterConstant(let code)? = getMeaning(token) { return code }
+        if case .characterConstant(let code)? = getMeaning(token) { return code }
+        if case .japaneseCharacterConstant(let code)? = getMeaning(token) { return code }
+        switch primitiveName(token) {
+        case "interactionmode": return state.interactionMode
+        case "lastpenalty":
+            if inWriteExpansion { return 0 }
+            if scanningInternalVerticalList, let list = verticalBoxLevels.last?.nodes {
+                if case .penalty(let value)? = list.last { return Int(value) }
+                return 0
+            }
+            if isApplyingPageCounterActions, !inRestrictedHorizontalBox { return 0 }
+            try advanceLayoutProbe()
+            if let tail = explicitOutputListTail { return Int(tail.penalty) }
+            if let penalty = pageProbe?.currentLastPenalty { return Int(penalty) }
+            throw fail("Last penalty in the outer vertical page builder is unsupported")
+        case "prevgraf":
+            if inWriteExpansion { return 0 }
+            if let inner = verticalBoxLevels.last { return inner.previousParagraphLines }
+            if isApplyingPageCounterActions { return 0 }
+            try advanceLayoutProbe()
+            return pageProbe?.previousParagraphLines ?? 0
+        case "inputlineno": return inputLineNumber
+        case "eTeXversion": return 2
+        case "ptexversion" where engineProfile == .pTeX: return 4
+        case "ptexminorversion" where engineProfile == .pTeX, "uptexversion" where engineProfile == .pTeX: return 1
+        case "epTeXversion" where engineProfile == .pTeX: return 230214
+        case "currentiflevel": return conditions.count
+        case "currentiftype": return conditions.last?.type ?? 0
+        case "currentifbranch":
+            switch conditions.last?.branch {
+            case .thenBranch, .caseBranch: return 1
+            case .elseBranch: return -1
+            case .scanning, nil: return 0
+            }
+        case "currentgrouplevel": return groups.count
+        case "currentgrouptype": return groups.last?.kind.rawValue ?? 0
+        case "parshape": return state.paragraph.lineSettings.shape.count
+        case "gluestretchorder", "glueshrinkorder":
+            return try inspectedGluePart(stretch: primitiveName(token) == "gluestretchorder", deferBranchAt: depth).order
+        case "numexpr": return try integerExpression(deferBranchAt: depth)
+        case "jfam" where engineProfile.isJapanese: return state.japaneseMathFamily
+        case "fam": return state.mathFamily
+        case "uccode", "lccode":
+            return try characterCaseCode(eightBitCharacterCode(deferBranchAt: depth), upper: primitiveName(token) == "uccode")
+        case "mathcode":
+            let index = try eightBitCharacterCode(deferBranchAt: depth)
+            return state.mathCodes[index] ?? Self.formatMathCode(index)
+        case "delcode":
+            let index = try eightBitCharacterCode(deferBranchAt: depth)
+            return state.delCodes[index] ?? Self.formatDelCodes[index] ?? -1
+        case "sfcode":
+            let code = try categoryOperand(deferBranchAt: depth).value
+            return state.spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+        case "skewchar": return try mathFamilySkewCharacter(deferBranchAt: depth)
+        case "spacefactor":
+            guard !inWriteExpansion else { throw fail("Space factor is undefined during write expansion") }
+            try advanceLayoutProbe()
+            guard let factor = pageProbe?.currentSpaceFactor else { throw fail("Space factor is defined only in horizontal mode") }
+            return factor
+        case "jcharwidowpenalty" where engineProfile.isJapanese: return state.japaneseWidowPenalty
+        case "prebreakpenalty", "postbreakpenalty":
+            guard engineProfile.isJapanese, let name = primitiveName(token) else { return nil }
+            let index = try spacingIndex(name, depth: depth)
+            return state.japaneseBreakCodes[index]?.value(before: name == "prebreakpenalty") ?? 0
+        case "xspcode", "inhibitxspcode":
+            guard engineProfile.isJapanese, let name = primitiveName(token) else { return nil }
+            let code = try spacingIndex(name, depth: depth)
+            return name == "xspcode" ? state.japaneseLatinSpacingCodes[code] ?? JapaneseSpacing.defaultLatinCode(code) : state.japaneseSpacingCodes[code] ?? 3
+        case "kcatcode", "kansujichar":
+            guard engineProfile.isJapanese, let name = primitiveName(token) else { return nil }
+            let index = try japaneseRegisterIndex(name, depth: depth)
+            if name == "kcatcode" {
+                return engineProfile == .pTeX ? state.categories.pTeXCategory(index) : state.categories.japaneseCategory(index)
+            }
+            let digit = state.japaneseDigits[index]
+            return engineProfile == .pTeX ? PTeXCharacters.internalCode(digit) : digit
+        case "catcode":
+            let scalar = try categoryOperand(deferBranchAt: depth)
+            return state.categories[scalar]
+        case "endlinechar": return state.endLineCharacter
+        case "newlinechar": return state.newLineCharacter
+        case "escapechar": return state.escapeCharacter
+        default: return nil
+        }
+    }
+
+    func allocateRegister(_ target: TeXSymbol, counter: Int, meaning: (Int) -> TeXMeaning) throws {
+        var index = (state.counts[counter] ?? 9) + 1
+        // The format keeps the insertion registers and count256...265 reserved.
+        if (10...12).contains(counter), index == state.counts[20] {
+            index = counter == 10 ? 266 : 256
+        }
+        var upperBound: Int64 = 32767
+        if [10, 11, 12, 14].contains(counter),
+           case .mathCharacterConstant(let firstFloat)? = state.definitions[.control("float@count")] {
+            upperBound = Int64(firstFloat)
+        }
+        guard (0..<upperBound).contains(index) else { throw fail("Register allocation limit exceeded") }
+        try writeCount(counter, value: index, global: assignmentIsGlobal(true))
+        try writeCount(21, value: index, global: assignmentIsGlobal(false))
+        assign(target, meaning(Int(index)), global: true)
+    }
+
+    func writeCount(_ index: Int, value: Int64, global: Bool) throws {
+        guard value >= -2_147_483_647 && value <= 2_147_483_647 else { throw fail("Integer arithmetic overflow") }
+        if pageProfileActive && index == 0 {
+            let localDepth = global || saved.isEmpty ? nil : saved.count
+            if let localDepth { localPageUpdates.insert(localDepth) }
+            emit(.pageNumber(value, localDepth: localDepth))
+            return
+        }
+        if pageChildRegisters.contains(index) { try synchronizePageChildren() }
+        state.counts[index] = value
+        if tracksColumnShipouts, index == firstFloatCountRegister + 3 { markSpanningSettingsChanged(global: global) }
+        if global {
+            for frame in saved.indices { saved[frame].counts[index] = value }
+        }
+    }
+
+    func assignCount(_ index: Int, global: Bool) throws {
+        try scanOptionalEquals()
+        try writeCount(index, value: Int64(integer()), global: global)
+    }
+
+    func countdef(global: Bool) throws {
+        let target = try definitionTarget(nonspace("countdef target"))
+        assign(target, .alias(.control("relax")), global: global)
+        try scanOptionalEquals()
+        assign(target, .countRegister(try countIndex()), global: global)
+    }
+
+    func skipOptionalBy() throws {
+        let b = try expandedOperand("arithmetic operand")
+        guard b.symbol.literal?.lowercased() == "b" else { try push([b]); return }
+        if let y = try nextExpanded() {
+            if y.symbol.literal?.lowercased() != "y" { try push([b,y]) }
+        } else {
+            try push([b])
+        }
+    }
+
+    func arithmetic(_ command: String, global: Bool) throws {
+        let operand = try expandedOperand("register after " + command)
+        try checkRunningHeadToken(operand)
+        if let register = try glueRegister(operand) {
+            try glueArithmetic(command, register: register, global: global)
+            return
+        }
+        guard let register = try numericRegister(operand) else { throw fail("Expected a count or dimension register after " + command) }
+        if case .dimension(.box) = register { throw fail("Box dimensions are not arithmetic registers") }
+        try skipOptionalBy()
+        let old = try value(of: register)
+        let result: Int64
+        if command == "advance" {
+            let increment: Int64
+            switch register {
+            case .dimension: increment = try scanDimension()
+            case .count, .parameter, .magnification: increment = try Int64(integer())
+            }
+            let (sum, overflow) = old.addingReportingOverflow(increment)
+            guard !overflow else { throw fail("Integer arithmetic overflow") }
+            result = sum
+        } else {
+            let factor = Int64(try integer())
+            if command == "multiply" {
+                let (product, overflow) = old.multipliedReportingOverflow(by: factor)
+                guard !overflow else { throw fail("Integer arithmetic overflow") }
+                result = product
+            }
+            else {
+                guard factor != 0 else { throw fail("Integer division by zero") }
+                let (quotient, overflow) = old.dividedReportingOverflow(by: factor)
+                guard !overflow else { throw fail("Integer arithmetic overflow") }
+                result = quotient
+            }
+        }
+        switch register {
+        case .magnification: try setMagnification(result, global: global)
+        case .parameter(let name): try writeIntegerParameter(name, result, global: global)
+        case .count(let index): try writeCount(index, value: result, global: global)
+        case .dimension(let name): try setDimension(name, result, global: global)
+        }
+    }
+
+    /// TeX accepts decimal, apostrophe-prefixed octal, double-quoted
+    /// hexadecimal and backtick character constants, plus internal registers.
+    func integer(deferBranchAt depth: Int? = nil) throws -> Int {
+        try scannedInteger(deferBranchAt: depth).value
+    }
+
+    private func checkedScannedInteger(_ value: Int64, sign: Int) throws -> Int {
+        guard (-2_147_483_647...2_147_483_647).contains(value), let native = Int(exactly: value) else {
+            throw fail("Integer outside supported range")
+        }
+        return sign * native
+    }
+
+    // scan_dimen needs to distinguish a decimal integer's backed-up point
+    // from an internal quantity or an octal/hexadecimal constant. Return that
+    // observation with the value; nested scanners never share this state.
+    func scannedInteger(deferBranchAt depth: Int? = nil) throws -> (value: Int, decimalTerminator: TeXToken?) {
+        guard integerScanDepth < 64 else { throw fail("Integer scanning nesting limit exceeded") }
+        integerScanDepth += 1
+        defer { integerScanDepth -= 1 }
+        var token = try expandedOperand("integer", deferBranchAt: depth)
+        var sign = 1
+        while token.symbol.otherCharacter == "+" || token.symbol.otherCharacter == "-" {
+            if token.symbol.literal == "-" { sign = -sign }
+            token = try expandedOperand("integer", deferBranchAt: depth)
+        }
+        if let expression = try internalExpression(token, deferBranchAt: depth) {
+            guard expressionGlueUnit(token) != true else { throw fail("Incompatible glue units") }
+            return (try checkedScannedInteger(expression.widthSP, sign: sign), nil)
+        }
+        if let value = try internalInteger(token, deferBranchAt: depth) { return (try checkedScannedInteger(Int64(value), sign: sign), nil) }
+        if let register = try glueRegister(token, deferBranchAt: depth) {
+            guard !register.isMu else { throw fail("Incompatible glue units") }
+            return (try checkedScannedInteger(glue(register).widthSP, sign: sign), nil)
+        }
+        if let register = try numericRegister(token, deferBranchAt: depth) {
+            return (try checkedScannedInteger(value(of: register), sign: sign), nil)
+        }
+        // Internal quantities such as skewchar are recognized by their own
+        // scanner, not by the executable-command table used by isDefined.
+        if !token.protected, !token.frozenRelax, !isDefined(token.symbol) {
+            throw fail("Undefined control sequence " + token.symbol.notation, at: token.point)
+        }
+        if token.symbol.otherCharacter == "`" {
+            let character = try singleInputToken(take("character constant"))
+            let spelling: String
+            guard character.spelling != .utf8ControlName else {
+                throw fail("Improper alphabetic constant")
+            }
+            switch character.symbol {
+            case .loaderBoundary: throw fail("Incomplete character constant at loader boundary")
+            case .character(let c, _), .active(let c): spelling = String(c)
+            case .control(let n):
+                guard !engineProfile.isJapanese || n.unicodeScalars.allSatisfy({ $0.value <= 255 }) else {
+                    throw fail("Improper alphabetic or KANJI constant")
+                }
+                spelling = n
+            }
+            guard spelling.unicodeScalars.count == 1, let scalar = spelling.unicodeScalars.first
+                else { throw fail("Expected a single-character constant") }
+            if let trailing = try nextExpanded(deferBranchAt: depth), trailing.symbol.category != 10 { try putBackExpanded(trailing) }
+            if engineProfile == .pTeX, (character.symbol.category ?? 0) >= 16 {
+                return (sign * PTeXCharacters.internalCode(Int(scalar.value)), nil)
+            }
+            return (sign * Int(scalar.value), nil)
+        }
+        let radix: Int
+        switch token.symbol.otherCharacter {
+        case "'": radix = 8
+        case "\"": radix = 16
+        default: radix = 10
+        }
+        var current = radix == 10 ? token : try nextExpanded(deferBranchAt: depth)
+        var n = 0, found = false
+        while let t = current, let literal = t.symbol.literal, literal.utf8.count == 1,
+              let byte = literal.utf8.first {
+            let digit: Int
+            switch byte {
+            case 48...57 where t.symbol.category == 12: digit = Int(byte - 48)
+            case 65...70 where t.symbol.category == 11 || t.symbol.category == 12: digit = Int(byte - 65) + 10
+            default: digit = radix
+            }
+            guard digit < radix else { break }
+            guard n <= (Int(Int32.max) - digit) / radix else { throw fail("Integer outside supported range") }
+            n = n * radix + digit
+            found = true
+            current = try nextExpanded(deferBranchAt: depth)
+        }
+        if let next = current, next.symbol.category != 10 { try putBackExpanded(next) }
+        guard found else { throw fail("Expected integer") }
+        return (sign * n, radix == 10 ? current : nil)
+    }
+}

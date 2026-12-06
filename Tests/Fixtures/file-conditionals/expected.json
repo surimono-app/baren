@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "recordedAtUTC": "2026-12-05T10:02:06.152713+00:00",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+  },
+  "support": {
+    "exists.cfg": "56ec72be4a0676d82c96318e3d1793c8124b9305c433bc378dfed66c18572ef2"
+  },
+  "cases": {
+    "absent-parameters.tex": {
+      "sha256": "39f394acfd46559616524beb812bf32cca72c6f012be46a24b6b70b38acc9a7d",
+      "trace": [
+        "BAREN-FILE:missing:B"
+      ]
+    },
+    "captured-branch.tex": {
+      "sha256": "8f7daa9cfec8a4c7c9c1bce13a899603231bc471f5562cdc0e9779a7059a1560",
+      "trace": [
+        "BAREN-FILE:saved",
+        "BAREN-FILE:saved"
+      ]
+    },
+    "false-float-branch.tex": {
+      "sha256": "549531f2089828ea1f200b64fd995d0042add6c6a1cf76c0fbb4140345df1138",
+      "trace": [
+        "BAREN-FILE:after-skipped-branch"
+      ]
+    },
+    "float-flag-scope.tex": {
+      "sha256": "8084e0a1d3e72f0dab86facf3dbb0226e894d654d9c8d3669cfb0e88e21384f9",
+      "trace": [
+        "BAREN-FILE:initial-false",
+        "BAREN-FILE:local-true",
+        "BAREN-FILE:restored-false"
+      ]
+    },
+    "found-parameters.tex": {
+      "sha256": "88d0d579435e710f3dfaafc204f71232454afc18e1f469104882790df022bc3e",
+      "trace": [
+        "BAREN-FILE:found:A"
+      ]
+    },
+    "global-definition.tex": {
+      "sha256": "f6bef1ee236cf660df44121c6e0d835fd512fb445e8f149594a902b95e8c918b",
+      "trace": [
+        "BAREN-FILE:global:G"
+      ]
+    },
+    "input-parameters.tex": {
+      "sha256": "b985918fb6b1d8b7efe736c3c6d85524ec8288f1bd12f045413437f1873e2b6a",
+      "trace": [
+        "BAREN-FILE:before-input",
+        "BAREN-FILE:file-read",
+        "BAREN-FILE:loaded:C"
+      ]
+    },
+    "literal-parameter.tex": {
+      "sha256": "3f8dc831f50e50446270298daf6aae4e5e593a42a9f5b7a47eab98f211edb527",
+      "trace": [
+        "BAREN-FILE:macro:->##"
+      ]
+    },
+    "local-restoration.tex": {
+      "sha256": "cd9d166cb758226aa9238710d0743b9e5072997f736b481423bb0434728ad206",
+      "trace": [
+        "BAREN-FILE:local:E",
+        "BAREN-FILE:outer:F"
+      ]
+    },
+    "nested-parameters.tex": {
+      "sha256": "39d4f2b1df6877992e2d9101e66b85643c8f99ef1dce43cdacfa9fa926e223ec",
+      "trace": [
+        "BAREN-FILE:nested:D"
+      ]
+    },
+    "unselected-invalid.tex": {
+      "sha256": "4bd05397e5b5292469c9b4bc295e0df34ae3e2f96434b0c6c567c2a509215f21",
+      "trace": [
+        "BAREN-FILE:chosen",
+        "BAREN-FILE:absent"
+      ]
+    }
+  },
+  "negative": {
+    "absent-single-parameter.tex": {
+      "sha256": "e1c3114aaf9714b390e00031522496b045a2e5938770999afe7fff7fa3094314",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Illegal parameter number in definition of \\reserved@a."
+      ]
+    },
+    "found-single-parameter.tex": {
+      "sha256": "d3dba5b8f5850a8844fe5f46a561ece27155ed5d87580d2a7a0eccdb28e170cc",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Illegal parameter number in definition of \\reserved@a."
+      ]
+    },
+    "input-single-parameter.tex": {
+      "sha256": "96b7fb9f198b027a7273304c43f576752a105e368f79689d6c93f20c1ed5c798",
+      "trace": [],
+      "referenceExitCode": 1,
+      "referenceErrors": [
+        "! Illegal parameter number in definition of \\reserved@a."
+      ]
+    }
+  }
+}

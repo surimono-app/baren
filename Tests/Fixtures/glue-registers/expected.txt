@@ -1,0 +1,14 @@
+BAREN:ABOVE=10.0pt plus 2.0pt minus 5.0pt
+BAREN:BELOW=10.0pt plus 2.0pt minus 5.0pt
+BAREN:ABOVESHORT=0.0pt plus 3.0pt
+BAREN:BELOWSHORT=6.0pt plus 3.0pt minus 3.0pt
+BAREN:COPY=-1.5pt plus 1.0fill minus -0.25fil
+BAREN:NEG=-10.0pt plus -2.0pt minus -5.0pt
+BAREN:RESTORE=-1.5pt plus 1.0fill minus -0.25fil
+BAREN:ORDER=-1.49994pt plus 1.0fill minus 2.0filll
+BAREN:SCALE=2.24991pt plus -1.5fill minus -3.0filll
+BAREN:SUM=5.24991pt plus -0.5fill minus -3.0filll
+BAREN:UNIT=0.1875pt
+BAREN:WIDTH=2.24991pt
+BAREN:LENGTH=5.0pt plus 8.0pt minus 3.0pt
+BAREN:SAME=yes

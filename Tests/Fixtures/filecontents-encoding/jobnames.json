@@ -1,0 +1,9 @@
+{
+  "source": "\\immediate\\openout1=proof.txt\\immediate\\write1{JOB:\\jobname}\\immediate\\closeout1\\typeout{JOB:\\jobname}\n\\documentclass{article}\\begin{document}Done.\\end{document}\n",
+  "sourceSHA256": "0bedddb0096a44235709d6c61ab4ac29a2e622ce9b25cb35c9c2da7da01ebcb8",
+  "expectedHex": {
+    "é": "4a4f423ac3a90a",
+    "Ã©": "4a4f423ac383c2a90a",
+    "日本語": "4a4f423ae697a5e69cace8aa9e0a"
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "reference": "pdfTeX 1.40.26 / LaTeX 2024-11-01 patch level 2",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "global-from-hook.tex": {
+      "sha256": "50c7c32de9137cea452bbcf5bf8832af0f84d78f5c4ba37e1500b060a2a7d066",
+      "exit": 0,
+      "trace": [
+        "BAREN-GLOBAL-IN|15.0pt|688125|294915",
+        "BAREN-GLOBAL-OUT|15.0pt|688125|294915"
+      ]
+    },
+    "macro-baseline.tex": {
+      "sha256": "d80ad4841419ca3169deaa3d19ea5fee9734e5d2c0d3c3d0d8e164ebfff2b21f",
+      "exit": 0,
+      "trace": [
+        "BAREN-MACRO|18.75pt|860156|368643"
+      ]
+    },
+    "negative-baseline.tex": {
+      "sha256": "8985b8e01159ba0a5b7e28921200b25096a83d654a1c398f5771c37f2e740971",
+      "exit": 0,
+      "trace": [
+        "BAREN-NEGATIVE|-12.0pt|0|0"
+      ]
+    },
+    "observe-update.tex": {
+      "sha256": "a68bd23cef89569fb673e6388c8093390e5768d96a4d57229fc9f1938ed030da",
+      "exit": 0,
+      "trace": [
+        "BAREN-ASSIGN|15.0pt|550500|235932",
+        "BAREN-DONE|15.0pt|688125|294915",
+        "BAREN-HBOX|12.0pt|688125|294915",
+        "BAREN-FINAL|12.0pt|550500|235932"
+      ]
+    },
+    "redefined-registers.tex": {
+      "sha256": "3ef39ac3fe638455cfb7f1e6f41a168678bedf7e84586fe4f4b7fc63cec26a20",
+      "exit": 0,
+      "trace": [
+        "BAREN-MOVED|15.0pt|688125|294915",
+        "BAREN-WIDTH|131072|688125|294915"
+      ]
+    },
+    "redefined-rule.tex": {
+      "sha256": "623f686e71cfe439312df66b50da9c52b7f75ade8e4424266551e1584eda0cb8",
+      "exit": 0,
+      "trace": [
+        "BAREN-RULE",
+        "BAREN-STRUT|0|688125|294915"
+      ]
+    },
+    "repeat-1000.tex": {
+      "sha256": "65cfdcfdbfc3495afb2137508a06cd777dd77aab73cef0282909bb9f2ba361a7",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOOP|1000|cmr10|12.0pt"
+      ]
+    },
+    "repeat-10000.tex": {
+      "sha256": "15d1cdd4d2f022eb87519b57ac8f544db30138fbcd9bb67b0d99d5746ac4aa14",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOOP|10000|cmr10|12.0pt"
+      ]
+    },
+    "repeat-4000.tex": {
+      "sha256": "e37f9ff375d4c633936ef0a95368863b4ebc18d4e2a6bb2ea7db1a04c40cfc11",
+      "exit": 0,
+      "trace": [
+        "BAREN-LOOP|4000|cmr10|12.0pt"
+      ]
+    },
+    "strut-scope.tex": {
+      "sha256": "ac51b0c784b1762b55ded2b89c4d423d033113a491b1199380e0923cc5211f83",
+      "exit": 0,
+      "trace": [
+        "BAREN-OLD|550500|235932",
+        "BAREN-INNER|688125|294915|65536",
+        "BAREN-OUTER|550500|235932",
+        "BAREN-UNPACK|491521|550500|235932"
+      ]
+    },
+    "update-replaced-in-hook.tex": {
+      "sha256": "1dd466db47a8023a8987a948972900a2f717450c7fe4ed1209a95ddcadd8a618",
+      "exit": 0,
+      "trace": [
+        "BAREN-REPLACED",
+        "BAREN-AFTER|17.0pt|550500|235932"
+      ]
+    },
+    "hook-character-update.tex": {
+      "sha256": "8fc2becf9221a0c4ac6a05d8c48b0d2357470dc15cc23eb2b7c7a927e7f9a678",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHARACTERS|12.0pt"
+      ]
+    },
+    "hook-global-prefix.tex": {
+      "sha256": "5dde55c9d223bf3fc8ab0a70db0e815f203011cbc5a767728d4aa8cf66540f23",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREFIX|15.0pt|550500|235932"
+      ]
+    },
+    "strut-detached.tex": {
+      "sha256": "4460dd387e9726b7022a4c645e702b76b390e293cc33448c257380b3f2d5ecb1",
+      "exit": 0,
+      "trace": [
+        "BAREN-OLD-DETACHED|0|550500|235932",
+        "BAREN-LARGE-DETACHED|0|825750|353898",
+        "BAREN-RESTORED-STRUT|550500|235932"
+      ]
+    },
+    "strut-detached-dimensions.tex": {
+      "sha256": "c3a3bd0de15bf691655567e386ac9e4c17a07b1a6a7ab4078c5b6191e9446640",
+      "exit": 0,
+      "trace": [
+        "BAREN-EDITED-BOX|196608|65536|131072",
+        "BAREN-INTERNAL-RULE|0|550500|235932"
+      ]
+    },
+    "strut-detached-shifted.tex": {
+      "sha256": "d16bb453ca44554dc91182e1122f63a34ac511cc1a4e751f8f97ff46e3180068",
+      "exit": 0,
+      "trace": [
+        "BAREN-SHIFT-OLD|0|550500|235932",
+        "BAREN-SHIFT-LARGE|0|825750|353898"
+      ]
+    },
+    "strut-packed-math.tex": {
+      "sha256": "839a5256322df8cdb63377e4e08a07f3f2ed7498dffd4bc16a27922f5faba4ee",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACKED-STRUT|1966080|825750|353898"
+      ]
+    }
+  },
+  "boundaries": {
+    "negative/letter-baselineskip.tex": {
+      "sha256": "7d49ed0e54e877ffdcba7746b8b38f49df1cc957c121261444046f2c8de14935",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "negative/letter-linespread.tex": {
+      "sha256": "1550af489a1d2669556e6bab8b9b1976e71f0a373dff0e32ddf2cd195a8b0870",
+      "exit": 1,
+      "trace": [],
+      "referenceErrors": [
+        "! Missing number, treated as zero."
+      ]
+    }
+  }
+}

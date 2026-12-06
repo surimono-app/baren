@@ -1,0 +1,5 @@
+\ProvidesPackage{ink}
+\tracehook{ink-body}\tracefile{file-ink-read}
+\RequirePackage{nested/filenote}
+\tracefile{file-ink-resume}
+\AtEndOfPackage{\tracehook{legacy-package:\@currname}}

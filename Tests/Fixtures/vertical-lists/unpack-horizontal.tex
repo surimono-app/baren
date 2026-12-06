@@ -1,0 +1,10 @@
+\documentclass{article}
+\begin{document}
+\parindent=0pt\hsize=105pt
+\setbox2=\hbox to145pt{\bfseries First words\hskip4pt plus2pt minus1pt
+  middle \hbox to31pt{a\hfil b} and final.}
+\typeout{BAREN-U1=\number\wd2/\number\ht2/\number\dp2}
+\noindent Before \unhcopy2 followed by more words in the paragraph.\par
+\noindent Next \unhbox2 again.\par
+\ifvoid2\typeout{BAREN-U2=void}\else\typeout{BAREN-U2=box}\fi
+\end{document}

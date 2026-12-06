@@ -1,0 +1,13 @@
+\RequirePackage{hyperref}
+\hypersetup{pdftitle={Baren hyperlink compatibility},pdfauthor={Baren},
+  pdfsubject={Metadata and (parentheses)},pdfkeywords={TeX, PDF}}
+\makeatletter
+\typeout{BAREN:title=\meaning\@pdftitle}
+\typeout{BAREN:author=\meaning\@pdfauthor}
+\typeout{BAREN:subject=\meaning\@pdfsubject}
+\typeout{BAREN:keywords=\meaning\@pdfkeywords}
+\pdfstringdef\PdfText{A \textbf{bold} word, 50\%, \& \{braces\}.}
+\typeout{BAREN:pdfstring=\meaning\PdfText}
+\pdfstringdef\PdfAccents{Caf\'e, na\"ive, \ss, \ae, \oe}
+\typeout{BAREN:accents=\meaning\PdfAccents}
+\typeout{BAREN:after-encoding=\f@encoding/\cf@encoding}

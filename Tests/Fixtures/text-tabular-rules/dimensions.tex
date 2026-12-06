@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{TOP}{\begin{tabular}[t]{|l|r|}A&$\frac{x}{y}$\\[3pt]C&D\end{tabular}}
+\probe{BOTTOM}{\begin{tabular}[b]{||l||r||}A&B\\[-2pt]C&D\\\end{tabular}}
+\probe{HORIZONTAL}{\begin{tabular}{|c|c|}\hline A&B\\\hline C&D\\\hline\end{tabular}}
+\probe{DOUBLEHORIZONTAL}{\begin{tabular}[t]{||l||r||}\hline\hline A&B\\[2pt]C&D\\\hline\hline\end{tabular}}
+\arrayrulewidth=26215sp\doublerulesep=3pt\tabcolsep=4pt
+\probe{ODD}{\begin{tabular}{||c||r||}a&b\\c&d\end{tabular}}
+\arrayrulewidth=0pt
+\probe{ZERO}{\begin{tabular}{||l||}A\\B\end{tabular}}
+\end{document}

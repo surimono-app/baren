@@ -1,0 +1,28 @@
+\documentclass{article}
+\newcounter{reading}
+\IfFileExists{selection.tex}{\input{selection.tex}}{}
+\newcommand\tracepart[1]{\typeout{PART #1=\CurrentFile,\CurrentFilePath,\CurrentFileUsed,\CurrentFilePathUsed,\thepage}}
+\AddToHook{include/before}{\tracepart{before}}
+\AddToHook{include/end}{\tracepart{end}}
+\AddToHook{include/after}{\tracepart{after}}
+\AddToHook{include/excluded}{\tracepart{excluded}}
+\AddToHook{include/parts/a/before}[alpha]{\tracepart{a-before-alpha}}
+\AddToHook{include/parts/a/before}[beta]{\tracepart{a-before-beta}}
+\AddToHook{include/parts/a/end}[alpha]{\tracepart{a-end-alpha}}
+\AddToHook{include/parts/a/end}[beta]{\tracepart{a-end-beta}}
+\AddToHook{include/parts/a/after}{\tracepart{a-after}}
+\AddToHook{include/parts/a/excluded}{\tracepart{a-excluded}}
+\NewReversedHook{include/parts/a/end}
+\AddToHook{include/leaf/before}[alpha]{\tracepart{leaf-before-alpha}}
+\AddToHook{include/leaf/before}[beta]{\tracepart{leaf-before-beta}}
+\AddToHook{include/leaf/after}[alpha]{\tracepart{leaf-after-alpha}}
+\AddToHook{include/leaf/after}[beta]{\tracepart{leaf-after-beta}}
+\begin{document}
+\tableofcontents
+See \ref{label-a}, page \pageref{label-a}, and \ref{label-b}, page \pageref{label-b}.
+\include{parts/a.tex}
+\AddToHook{include/parts/a/after}{\tracepart{late-a-after}}
+\AddToHook{include/parts/a/excluded}{\tracepart{late-a-excluded}}
+\include{parts/b}
+\include{leaf}
+\end{document}

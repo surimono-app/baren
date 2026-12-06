@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}\typeout{BAREN-\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{\={x} \'{q} \v{b} \H{w} \u{i} \.{e} \^{\i} \~{\j}}
+\probe{\`{} \'{} \^{} \~{} \"{} \H{} \r{} \v{} \u{} \={} \.{}}
+{\itshape\probe{\={x} \'{q} \v{b} \H{w} \u{i} \.{e}}}
+\end{document}

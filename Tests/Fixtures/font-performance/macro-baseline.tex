@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\def\baselinevalue{15pt}
+\AddToHookNext{selectfont}{\def\f@baselineskip{\baselinevalue}\def\f@linespread{1.25}}
+\fontsize{12}{14}\selectfont
+\typeout{BAREN-MACRO|\the\baselineskip|\number\ht\strutbox|\number\dp\strutbox}
+X\end{document}

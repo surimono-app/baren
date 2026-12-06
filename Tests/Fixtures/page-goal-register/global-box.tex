@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+{\setbox0=\vbox{\global\vsize=20pt\hbox{X}}}
+\typeout{GOAL:A=\the\vsize}
+\noindent A\par
+\noindent B\par
+\noindent C\par
+\typeout{GOAL:B=\the\pagegoal/\the\vsize}
+\end{document}

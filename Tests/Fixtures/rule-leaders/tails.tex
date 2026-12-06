@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newbox\proofbox
+\begin{document}
+\setbox\proofbox=\hbox{A\leaders\vrule height3pt depth1pt\hskip12pt\skip0=\lastskip\typeout{BAREN-LAST:\the\skip0}\unskip B}
+\typeout{BAREN-REMOVED:\number\wd\proofbox/\number\ht\proofbox/\number\dp\proofbox}
+\noindent\box\proofbox\par
+\noindent\hbox{A\leaders\vrule height3pt depth1pt\hskip-5pt B}\par
+\noindent\hbox{A\leaders\vrule height-3pt depth1pt\hskip10pt B}\par
+\noindent\hbox to100pt{A\leaders\vrule height2pt\hskip10pt plus1fil\leaders\vrule depth2pt\hskip10pt plus2fil B}\par
+\end{document}

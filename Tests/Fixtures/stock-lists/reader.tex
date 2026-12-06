@@ -1,0 +1,16 @@
+\documentclass{article}
+\begin{document}
+The closing item is on page \pageref{last}.
+\begin{enumerate}
+\item A paragraph can continue across more than one physical page. The reader can change the size of the letters while keeping the original words and their order.
+\begin{itemize}
+\item The first optional note explains how the paper and its margins are measured.
+\item The second note leaves enough words for another line of text after the page size changes.
+\end{itemize}
+\item A list item can contain several paragraphs and a nested list. Each paragraph should keep its own indentation and the available width of the enclosing list.
+
+The second paragraph of this item continues in the same position. When the available width is reduced the right hand edge remains inside the requested margin.
+\item Another numbered item adds enough material for the reference at the beginning of the document to cross a page boundary when the text is enlarged.
+\item\label{last} The closing item contains a reference to its own item number \ref{last}. This sentence follows the final label.
+\end{enumerate}
+\end{document}

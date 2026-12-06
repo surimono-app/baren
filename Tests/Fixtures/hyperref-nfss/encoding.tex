@@ -1,0 +1,29 @@
+\makeatletter
+\def\Check#1{\typeout{BAREN:#1:req=\f@encoding,cur=\cf@encoding,update=\ifx\enc@update\relax no\else yes\fi}}
+\Check{initial}
+\DeclareFontEncoding{Xx}{\typeout{BAREN:setup-Xx}}{}
+\DeclareFontEncoding{Yy}{\typeout{BAREN:setup-Yy}}{}
+\DeclareFontSubstitution{Xx}{x-family}{bx}{it}
+\DeclareFontSubstitution{Yy}{y-family}{m}{n}
+\DeclareFontEncodingDefaults{\typeout{BAREN:default-setup}}{}
+\DeclareTextCommand{\encword}{OT1}{OT}
+\DeclareTextCommand{\encword}{Xx}{EX}
+\DeclareTextCommand{\encword}{Yy}{WHY}
+\DeclareTextCommandDefault{\fallbackword}{DEFAULT}
+\fontencoding{Xx}\Check{requested}
+\enc@update\Check{updated}
+\typeout{BAREN:defaults=\default@family/\default@series/\default@shape}
+\typeout{BAREN:text=\encword,\fallbackword}
+\edef\expanded{\encword/\fallbackword}\typeout{BAREN:expanded=\expanded}
+\expandafter\ifx\csname Xx-cmd\endcsname\@current@cmd\typeout{BAREN:Xx-current}\else\typeout{BAREN:Xx-not-current}\fi
+\enc@update\Check{repeated}
+\fontencoding{Xx}\Check{same}
+{\fontencoding{Yy}\Check{local-request}\enc@update\Check{local-update}
+ \edef\expanded{\encword}\typeout{BAREN:local-text=\expanded}}
+\Check{restored}\typeout{BAREN:restored-text=\encword}
+\fontencoding{Yy}\fontencoding{Xx}\Check{cancelled}
+\DeclareFontEncoding{Xx}{\typeout{BAREN:setup-Xx-new}}{}
+\Check{redeclared}\enc@update
+\fontencoding{Yy}\enc@update\fontencoding{Xx}\enc@update
+\fontencoding{OT1}\enc@update\Check{back}
+\typeout{BAREN:back-text=\encword}

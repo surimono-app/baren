@@ -1,0 +1,2 @@
+\ProvidesPackage{probe}[2024/11/01 option dispatcher probe]
+\DeclareOption{a}{\typeout{DISPATCH:A}}\DeclareOption{b}{\typeout{DISPATCH:B}}\begingroup\catcode`\*=13 \gdef*{\relax}\endgroup\def\observe{\ifx\@fileswith@pti@ns\@badrequireerror\typeout{DISPATCH:BLOCKED}\else\typeout{DISPATCH:NORMAL}\fi\catcode`\*=13 }\afterassignment\observe\ProcessOptions*\catcode`\*=12 \RequirePackage{dep}

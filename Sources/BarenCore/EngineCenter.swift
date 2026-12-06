@@ -1,0 +1,97 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+extension EngineJob {
+    func centerParagraphs() throws {
+        if let lineBreak = getMeaning(controlToken("@centercr")) {
+            assign(.control("\\"), lineBreak, global: false)
+        }
+        try setDimension("parindent", 0, global: false)
+        let flush = TeXGlue(stretch: TeXGluePart(amountSP: 65536, order: 1))
+        storeGlue(.parameter("rightskip"), flush, global: false)
+        storeGlue(.parameter("leftskip"), flush, global: false)
+        storeGlue(.parameter("parfillskip"), .init(), global: false)
+        try writeIntegerParameter("finalhyphendemerits", 0, global: false)
+    }
+
+    func beginCenter() throws {
+        emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32))))
+        try centerParagraphs()
+    }
+
+    enum TabularBoundary { case column, row(Int64?), table }
+
+    func beginTabular(at point: SourcePoint) throws {
+        guard tabularCellDepth == nil else { throw fail("Nested tabular is unsupported") }
+        // The kernel's outer box scopes alignment settings even when users
+        // call the paired commands directly, outside an environment.
+        try openTabularGroup()
+        let alignment = try readMathArrayFormat(columnSeparationParameter: "tabcolsep")
+        let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],
+                              metrics: try selectedTextFont().metrics, parameters: .init(usesComputerModern: fontProfile == .computerModern))
+        let axis = alignment.verticalAlignment == "c" ? math.symbolParameter(.axis, .text) : 0
+        emit(.beginTextTabular(TextTabularFormat(alignment: alignment, axis: axis), point))
+        for name in ["\\", "tabularnewline"] {
+            assign(.control(name), .alias(.control("baren@tabularnewline")), global: false)
+        }
+        if let empty = getMeaning(controlToken("@empty")) { assign(.control("par"), empty, global: false) }
+        state.tokenLists[Self.everyCRRegister] = [] // Kernel \ialign
+        try openTabularCell()
+    }
+
+    private func openTabularGroup() throws {
+        guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
+        beginGroup(.semiSimple, semi: true)
+    }
+
+    private func openTabularCell() throws {
+        try openTabularGroup()
+        tabularCellDepth = saved.count
+        tabularCellHasMaterial = false
+    }
+
+    func insertBetweenTabularRows(at point: SourcePoint) throws {
+        guard tabularCellDepth == saved.count, !tabularCellHasMaterial else {
+            throw fail("Misplaced noalign inside a tabular cell")
+        }
+        let nodes = try readBetweenAlignmentRows().map { node -> TabularInterrowNode in
+            switch node {
+            case let .rule(width, height, depth, source):
+                return .rule(width: width, height: height, depth: depth, at: source)
+            case .glue(let glue): return .space(glue.widthSP)
+            case .kern(let amount): return .space(amount)
+            case .penalty: return .space(0)
+            case .previousDepth: throw fail("Changing previous depth between tabular rows is unsupported")
+            case .mark: throw fail("Marks between tabular rows are unsupported")
+            case .box: throw fail("Boxes between tabular rows are unsupported")
+            }
+        }
+        emit(.tabularInterrow(nodes, point))
+        // Assignments in the noalign group are not part of the next cell.
+        tabularCellHasMaterial = false
+    }
+
+    func finishTabularCell(at point: SourcePoint, ending: TabularBoundary) throws {
+        guard let depth = tabularCellDepth, saved.count == depth else {
+            throw fail("Unbalanced group at tabular cell boundary")
+        }
+        if engineProfile.isJapanese { synchronizeJapaneseParagraphSettings(force: true) }
+        switch ending {
+        case .column: emit(.tabularCellBreak(point))
+        case .row(let extra): emit(.tabularRowBreak(extra, point))
+        case .table:
+            // An immediate \crcr at the start of a row creates no row. A
+            // non-expandable token such as \relax starts even an empty entry.
+            if tabularCellHasMaterial { emit(.tabularRowBreak(nil, point)) }
+            emit(.endTabular(point))
+        }
+        tabularCellDepth = nil
+        try endGroup(semi: true)
+        switch ending {
+        case .column: try openTabularCell()
+        case .row: try checkArrayRowHook(); try openTabularCell()
+        case .table:
+            try checkArrayRowHook()
+            try endGroup(semi: true)
+        }
+    }
+}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{headings}
+\def\stored{A\laterouter}
+\protected\def\changing{\edef\result{\unexpanded\expandafter{\stored}}\result}
+\outer\def\laterouter{B}
+\begin{document}\markright{\changing}\noindent Body.\end{document}

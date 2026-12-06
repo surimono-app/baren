@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\def\CurrentOption{alpha=value}
+\def\@unusedoptionlist{alpha,beta,alpha}
+\def\ds@beta{\typeout{RAW-CLASS:live-handler=beta,unused=\@unusedoptionlist}}
+\begingroup
+\def\@expandtwoargs#1#2#3{\afterassignment\changeoption\edef\reserved@a{\noexpand#1{#2}{#3}}\reserved@a}
+\def\changeoption{\typeout{RAW-CLASS:captured=\CurrentOption/\@unusedoptionlist}\def\CurrentOption{beta}}
+\@use@ption
+\typeout{RAW-CLASS:inner-final=\CurrentOption/\@unusedoptionlist}
+\endgroup
+\typeout{RAW-CLASS:outer-final=\CurrentOption/\@unusedoptionlist}
+\let\@unusedoptionlist\@empty
+\makeatother
+\begin{document}Option handler.\end{document}

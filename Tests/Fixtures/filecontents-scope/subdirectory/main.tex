@@ -1,0 +1,9 @@
+\year=2025\month=1\day=2
+\def\payloadname{payload space}
+\begin{filecontents}[nosearch,noheader]{nested/\payloadname.tex}
+\def\scoped{Nested generated input}
+\end{filecontents}
+\documentclass{article}
+\begin{document}
+\input{./nested/payload space.tex}\scoped.
+\end{document}

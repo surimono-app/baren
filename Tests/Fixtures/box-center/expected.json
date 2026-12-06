@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+  },
+  "cases": {
+    "custom-space.tex": {
+      "sha256": "149c1e7ba55916702a0a315674d7edc3bea755851eef5ee19a76bfed2e7d54a8",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPACES=5898240/2807124/0"
+      ]
+    },
+    "explicit-breaks.tex": {
+      "sha256": "765502452e772884b30d3532402057c1f7c2c3160d7cbd69eda8f6530530008f",
+      "exit": 0,
+      "trace": [
+        "BAREN-BREAKS=6553600/3528020/0"
+      ]
+    },
+    "local-width.tex": {
+      "sha256": "bf7af6e762faff9517a7cfb96e42c054e8f8c593b1b10c8ad6f9e17a32118c59",
+      "exit": 0,
+      "trace": [
+        "BAREN-WIDTH=7864320/4252558/0"
+      ]
+    },
+    "multiline.tex": {
+      "sha256": "63da57656bb71a4a7e1bb6b5187370cefc86964e6723ab79d1f400bb28beaef2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MULTILINE=4194304/3466126/0"
+      ]
+    },
+    "nested.tex": {
+      "sha256": "242b1959e82215c72ec4dc3f48c043f9340267b2b1bb8da28d37047b41b0d117",
+      "exit": 0,
+      "trace": [
+        "BAREN-NESTED=7864320/5155496/0"
+      ]
+    },
+    "paragraphs.tex": {
+      "sha256": "41d12ef5dffed99f722654cffe518b3e1ab9c930163dc97e1757357ee7d0bbf9",
+      "exit": 0,
+      "trace": [
+        "BAREN-PARAGRAPHS=6553600/3331412/0"
+      ]
+    },
+    "reuse.tex": {
+      "sha256": "78578be4843993b69900b3d14fbddd4bcf213bc9012e75e00c5d13f4883136d5",
+      "exit": 0,
+      "trace": [
+        "BAREN-REUSE=5898240/1765831/0",
+        "BAREN-CONSUMED=0/0/0"
+      ]
+    },
+    "rule-and-box.tex": {
+      "sha256": "49dcc05cfa4fbce344109d64772a6b34dce3ebb4dad9bc792f2942fb2bcaa84c",
+      "exit": 0,
+      "trace": [
+        "BAREN-RULE=5898240/2676052/0"
+      ]
+    },
+    "single.tex": {
+      "sha256": "1991bd2df8e3f7a719e86256fc60e3471fd4bfb4d5ad9591ddde0fb24503c299",
+      "exit": 0,
+      "trace": [
+        "BAREN-SINGLE=6553600/1885979/0"
+      ]
+    },
+    "surrounding.tex": {
+      "sha256": "22f03d31e7ad60394e5b5bc5d4709ade2738fb7ef814e77e436e9dea7ff73426",
+      "exit": 0,
+      "trace": [
+        "BAREN-SURROUNDING=6553600/3076551/0"
+      ]
+    },
+    "macro-dispatch.tex": {
+      "sha256": "43d4bb718f785b9cc468905ffd6b1697d7d86c9a3ddbfc7b5dc2bcb55d844e60",
+      "exit": 0,
+      "trace": [
+        "BAREN-OUTER-PAR",
+        "BAREN-TRIVLIST",
+        "BAREN-ITEM",
+        "BAREN-BOX=5242880/1765831/0",
+        "BAREN-OUTER-PAR",
+        "BAREN-OUTER-PAR"
+      ]
+    },
+    "negative/unsupported-special.tex": {
+      "sha256": "d0234474cca051ee95177bc5b74f082d17c8a5c9b7d44664abcd0f2d4e815f95",
+      "exit": 0,
+      "trace": []
+    },
+    "negative/globaldefs.tex": {
+      "sha256": "2f4f7db9c293107db6c260ac31aec19f36baffea2087910f30b02e0ed4d9423d",
+      "exit": 0,
+      "trace": []
+    },
+    "unpaired-declaration.tex": {
+      "sha256": "980ceadefd0abfefcc010d8d524bce3b57c237e6d7b6cccb5a77ec6fa8598e8d",
+      "exit": 0,
+      "trace": [
+        "BAREN-DECLARATION=7864320/4083270/0"
+      ]
+    }
+  }
+}

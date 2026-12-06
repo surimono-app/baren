@@ -1,0 +1,807 @@
+// The traditional LaTeX2e class/package option protocol. A file owns its
+// requested options until its input frame ends. Handlers are live TeX macros.
+struct LaTeXOption {
+    let key: String
+    let tokens: [TeXToken]
+}
+
+final class LaTeXFileOptions {
+    let name: String
+    let ext: String
+    var options: [LaTeXOption]
+    var rawOptions: [[TeXToken]] = []
+    let minimum: String?
+    var processing = false
+    var baseClassLoaded = false
+    var rollbackCandidate: String?
+    var rollbackSelected = false
+    var callerUsesExplSyntax = false
+    var startedEndHook = false
+    var hookFamily: String { ext == "cls" ? "class" : "package" }
+    var endHookName: String { basename + "." + ext + "-h@@k" }
+    var previousFilenameStack: [TeXToken] = []
+    var previousCurrentFiles: [TeXSymbol: TeXMeaning] = [:]
+
+    init(name: String, ext: String, options: [LaTeXOption], minimum: String?) {
+        self.name = name
+        self.ext = ext
+        self.options = options
+        self.minimum = minimum
+    }
+    var filename: String { name + "." + ext }
+    var basename: String { name.split(separator: "/").last.map(String.init) ?? name }
+    // LaTeX identifies a loaded class/package by basename and extension.
+    // The directory remains part of the lookup path, not the option/version key.
+    var identity: String { Self.identity(name: name, ext: ext) }
+    var path: String { String(name.dropLast(basename.count)) }
+
+    static func identity(name: String, ext: String) -> String {
+        (name.split(separator: "/").last.map(String.init) ?? name) + "." + ext
+    }
+}
+
+// Advance one callback only after TeX finishes executing its predecessor.
+// This preserves handler changes, dependency restrictions and the order of
+// diagnostics, including calls to ExecuteOptions inside a handler.
+final class LaTeXOptionExecution {
+    enum Step { case defaultOption, declaration, global, local, key }
+    let file: LaTeXFileOptions
+    let steps: [(LaTeXOption,Step)]
+    let restore: TeXMeaning?
+    let processing: Bool
+    var next = 0
+    var retire: String?
+    var module: String?
+    var reload = false
+    var registeredEndHook = false
+
+    init(_ file: LaTeXFileOptions, _ steps: [(LaTeXOption,Step)], restore: TeXMeaning?, processing: Bool) {
+        self.file = file
+        self.steps = steps
+        self.restore = restore
+        self.processing = processing
+    }
+}
+
+struct LaTeXLoader {
+    // Comparison baseline for NeedsTeXFormat in this subset (TeX Live 2024).
+    // A request for a later release issues a warning, as in the kernel.
+    static let referenceRelease = "2024-11-01"
+    var stack: [LaTeXFileOptions] = []
+    var rawGlobalOptions: [[TeXToken]] = []
+    var rawPassed: [String: [[TeXToken]]] = [:]
+    var keyProcessingDepth = 0
+    var optionModules: [String: String] = [:]
+    var globalOptions: [LaTeXOption] = []
+    var passed: [String: [LaTeXOption]] = [:]
+    var loaded: [String: Set<String>] = [:]
+    var versions: [String: String] = [:]
+}
+
+extension EngineJob {
+    func setTokenMacro(_ name: String, _ tokens: [TeXToken], global: Bool = false) {
+        let macro = TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil)
+        assign(.control(name), .macro(macro), global: global)
+    }
+
+    func takeStar(matchingMeaning: Bool = false) throws -> Bool {
+        var token = try raw(stopAtLoaderEnd: true)
+        while token?.symbol.category == 10 { token = try raw(stopAtLoaderEnd: true) }
+        guard let token else { return false }
+        let star = TeXToken(symbol: .character("*", 12), point: point)
+        if matchingMeaning {
+            // The kernel tests the star with ifx, so a let alias also matches.
+            // Its space-skipping macro, however, has a literal-space delimiter:
+            // an alias of a space must not silently become ordinary whitespace.
+            let space = TeXToken(symbol: .character(" ", 10), point: point)
+            if sameMeaning(token, space) {
+                throw fail("An option whitespace alias does not match the literal space delimiter")
+            }
+            if sameMeaning(token, star) { return true }
+        } else if token.symbol == star.symbol { return true }
+        try push([token])
+        return false
+    }
+
+    private func rawOptionList(_ input: [TeXToken]) -> [[TeXToken]] {
+        splitKeys(input, on: ",").filter { !$0.isEmpty }.map(keyValue)
+    }
+
+    private func optionList(_ input: [TeXToken]) throws -> [LaTeXOption] {
+        var options: [LaTeXOption] = []
+        var current: [TeXToken] = []
+        func finish() throws {
+            if !current.isEmpty {
+                options.append(LaTeXOption(key: try spellTokens(current), tokens: current))
+                current.removeAll(keepingCapacity: true)
+            }
+        }
+        // The legacy option record uses protected@edef; key processing also
+        // retains an independent copy of the original unexpanded input.
+        let protect = TeXSymbol.control("protect")
+        let old = state.definitions[protect]
+        state.definitions[protect] = state.definitions[.control("@unexpandable@protect")]
+        defer { state.definitions[protect] = old }
+        var depth = 0
+        for token in try expandList(input, use: .diagnostic) {
+            let category = token.symbol.category
+            if depth == 0 && category == 10 { continue }
+            if depth == 0 && token.symbol == .character(",", 12) { try finish(); continue }
+            if category == 1 { depth += 1 }
+            if category == 2 { depth -= 1 }
+            guard depth >= 0 else { throw EngineDiagnostic(point: token.point, reason: "Unbalanced class or package option") }
+            current.append(token)
+        }
+        guard depth == 0 else { throw fail("Unbalanced group in class or package options") }
+        try finish()
+        return options
+    }
+
+    func ifFileWith(_ command: String) throws {
+        let name = try filenameArgument()
+        let requested = try optionList(argument())
+        let yes = try argument(), no = try argument()
+        let loaded = try recordedFileOptions(name + (command == "@ifclasswith" ? ".cls" : ".sty"))
+        try push(requested.allSatisfy { loaded.contains($0.key) } ? yes : no)
+    }
+
+    private func recordedFileOptions(_ key: String) throws -> Set<String> {
+        let record = controlToken("opt@" + key)
+        guard isDefined(record.symbol), primitiveName(record) != "relax" else { return [] }
+        return Set(try optionList([record]).map(\.key))
+    }
+
+    private func literalTokens(_ text: String) -> [TeXToken] {
+        text.unicodeScalars.map { TeXToken(symbol: .character($0,baseCategory($0) == 11 ? 11 : 12), point: point) }
+    }
+
+    private func bracket(_ tokens: [TeXToken], _ left: TeXSymbol, _ right: TeXSymbol) -> [TeXToken] {
+        [TeXToken(symbol: left, point: point)] + tokens + [TeXToken(symbol: right, point: point)]
+    }
+
+    // Legacy packages such as geometry process the ordered, expanded list
+    // themselves. The membership set used for clash detection discards both
+    // order and duplicate keys, which must remain visible through \@ptionlist.
+    private func exposeOptions(_ options: [LaTeXOption], as name: String, appending: Bool = false) {
+        let comma = TeXToken(symbol: .character(",", 12), point: point)
+        var tokens: [TeXToken] = []
+        if appending, case let .macro(previous)? = getMeaning(controlToken(name)) {
+            tokens = previous.body
+            // @pass@ptions inserts this comma even when the new list is empty.
+            // It remains observable through @ptionlist, though dispatch skips it.
+            tokens.append(comma)
+        }
+        for (index, option) in options.enumerated() {
+            if index > 0 { tokens.append(comma) }
+            tokens += option.tokens
+        }
+        setTokenMacro(name, tokens, global: true)
+    }
+
+    private func switchFileMacros(to file: LaTeXFileOptions?) {
+        setTokenMacro("@currname", literalTokens(file?.basename ?? ""))
+        setTokenMacro("@currext", literalTokens(file?.ext ?? ""))
+        setTokenMacro("@currpath", literalTokens(file?.path ?? ""))
+    }
+
+    // LaTeX retires its preamble commands after the begindocument hook, not
+    // when document layout starts. Packages may load dependencies in that hook.
+    var canUsePreambleCommands: Bool {
+        !document || documentHooks[.begin]?.phase == .running
+    }
+
+    func classOrPackage(_ command: String) throws {
+        guard canUsePreambleCommands, saved.isEmpty else { throw fail("Class and package loading requires the top-level preamble") }
+        let outer = loader.stack.last
+        let dispatcher = controlToken("@fileswith@pti@ns")
+        if try hasKernelMeaning(dispatcher, named: "@badrequireerror") {
+            throw fail("RequirePackage or LoadClass in Options Section")
+        }
+        guard try hasKernelMeaning(dispatcher, named: "@fileswith@pti@ns") else {
+            throw fail("Unsupported class/package option dispatcher redefinition")
+        }
+        let isClass = command == "documentclass" || command.hasPrefix("LoadClass")
+        let ext = isClass ? "cls" : "sty"
+        let inherited = command.hasSuffix("WithOptions")
+        if command.hasPrefix("LoadClass") {
+            guard let outer, outer.ext == "cls" else { throw fail("LoadClass requires a class file") }
+            guard !outer.baseClassLoaded else { throw fail("A class may load only one base class") }
+            outer.baseClassLoaded = true
+        }
+        if command == "documentclass" {
+            guard !preamble, !document else { throw fail("Duplicate documentclass") }
+            preamble = true
+        }
+        let rawOptions = inherited ? [] : try option() ?? []
+        let requested = try optionList(rawOptions)
+        let input = try filenameArgument()
+        let names = input.split(separator: ",", omittingEmptySubsequences: false)
+            .map { trimTeXWhitespace($0, includeNewlines: false) }
+        guard !names.isEmpty, names.allSatisfy({ !$0.isEmpty }), !isClass || names.count == 1 else { throw fail("Invalid class or package name") }
+        if inherited {
+            // The kernel assigns the option record for the literal argument,
+            // then calls the ordinary loader with *empty* explicit options.
+            // For a comma list this record is not the key of any member.
+            let key = input + "." + ext
+            let copied = outer?.options ?? []
+            exposeOptions(copied, as: "opt@" + key)
+            if key == LaTeXFileOptions.identity(name: input, ext: ext) {
+                if loader.loaded[key] != nil { loader.loaded[key] = Set(copied.map(\.key)) }
+                else {
+                    loader.passed[key] = copied
+                    loader.rawPassed[key] = outer?.rawOptions ?? []
+                }
+            }
+        }
+        let dateTokens = try option()
+        let minimum = try dateTokens.map { try textValue($0) }
+        let rawRequested = rawOptionList(rawOptions)
+        if command == "documentclass" {
+            loader.globalOptions = requested
+            exposeOptions(requested, as: "@classoptionslist")
+            // The kernel's gdef retains the original optional argument, before
+            // space removal and expansion used for option dispatch. Packages
+            // such as Babel inspect its braces and live macro tokens directly.
+            setTokenMacro("@raw@classoptionslist", rawOptions, global: true)
+            loader.rawGlobalOptions = rawRequested
+        }
+        if names.count > 1 {
+            // Defer the remaining calls: the first file may itself load another
+            // member of this list, including with a different set of options.
+            var later = [TeXToken(symbol: .control("RequirePackage"), point: point)]
+            if !inherited && !rawOptions.isEmpty { later += bracket(rawOptions, .character("[",12), .character("]",12)) }
+            later += bracket(literalTokens(names.dropFirst().joined(separator: ",")), .character("{",1), .character("}",2))
+            if let dateTokens { later += bracket(dateTokens, .character("[",12), .character("]",12)) }
+            try push(later)
+        }
+        let key = LaTeXFileOptions.identity(name: names[0], ext: ext)
+        if let existing = loader.loaded[key] {
+            if let module = loader.optionModules[key] {
+                let file = LaTeXFileOptions(name: names[0], ext: ext, options: requested, minimum: minimum)
+                file.rawOptions = rawRequested
+                exposeOptions(requested, as: "opt@" + key)
+                loader.loaded[key] = Set(requested.map(\.key))
+                try enterFileContext(file, reload: true)
+                try enqueueKeyOptions(file, module: module, reload: true)
+                return
+            }
+            guard requested.allSatisfy({ existing.contains($0.key) }) else { throw fail("Option clash for " + key) }
+            try checkVersion(key, minimum: minimum)
+            return
+        }
+        // A class may supply a package's complete implementation and register
+        // its version without opening a separate .sty file (e.g. amsart's
+        // amsthm definitions). The public format record is authoritative for
+        // this case; do not open the package again or cache a local marker.
+        let registeredVersion = controlToken("ver@" + key)
+        if isDefined(registeredVersion.symbol), primitiveName(registeredVersion) != "relax" {
+            let existing = try recordedFileOptions(key)
+            guard requested.allSatisfy({ existing.contains($0.key) }) else { throw fail("Option clash for " + key) }
+            if let minimum, !minimum.isEmpty, !minimum.hasPrefix("=") {
+                try checkVersion(key, minimum: minimum, declared: textValue([registeredVersion]))
+            }
+            return
+        }
+        let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawRequested
+        let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
+        // Earlier PassOptions/WithOptions calls already populated the public
+        // option record. Append only this call's explicit list, as the format
+        // does, preserving empty fields and full-path aliases captured earlier.
+        exposeOptions(requested, as: "opt@" + key, appending: true)
+        loader.loaded[key] = Set(options.map(\.key))
+        if command == "documentclass" {
+            // The bare engine and the small built-in class retain their
+            // Unicode scalar input contract. Real LaTeX class files use the
+            // preloaded LaTeX UTF-8 macros and active input octets.
+            if key != "baren.cls" { try installLaTeXUTF8Input() }
+            setCurrentInputName(io.entry)
+            if engineProfile.isJapanese { try installJapaneseClassFormat() }
+            beginPageProfile()
+        }
+        setTokenMacro("ver@" + key, [], global: true)
+        if key == "baren.cls" {
+            for option in options { try markUnused(option.tokens) }
+            try checkVersion(key, minimum: minimum)
+            // Real classes select their initial font through normalsize.
+            // The compact class keeps its physical font, but still needs
+            // the pending NFSS encoding update before text is typeset.
+            // Keep the pre-class format state untouched for early queries.
+            try push([controlToken("enc@update")])
+            return
+        }
+        let file = LaTeXFileOptions(name: names[0], ext: ext, options: options, minimum: minimum)
+        file.rawOptions = raw
+        try enterFileContext(file, reload: false)
+    }
+
+    private static let currentFileNames = ["CurrentFile", "CurrentFilePath", "CurrentFileUsed", "CurrentFilePathUsed"]
+
+    // The l3kernel configuration loader uses the same file context as packages
+    // but supplies .def explicitly. Keep its live option/version records and
+    // syntax restoration instead of substituting a backend name for the file.
+    func loadConfigurationFile() throws {
+        let name = try filenameArgument()
+        let rawOptions = try argument()
+        let date = try textValue(argument())
+        let ext = try textValue(argument())
+        guard ext == "def" else {
+            throw fail("Configuration file loader currently supports the def extension")
+        }
+        let requested = try optionList(rawOptions)
+        let key = LaTeXFileOptions.identity(name: name, ext: ext)
+        let registered = controlToken("ver@" + key)
+        if isDefined(registered.symbol), primitiveName(registered) != "relax" {
+            let existing = try recordedFileOptions(key)
+            guard requested.allSatisfy({ existing.contains($0.key) }) else { throw fail("Option clash for " + key) }
+            try checkVersion(key, minimum: date, declared: textValue([registered]))
+            return
+        }
+        let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
+        let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawOptionList(rawOptions)
+        exposeOptions(requested, as: "opt@" + key, appending: true)
+        loader.loaded[key] = Set(options.map(\.key))
+        setTokenMacro("ver@" + key, [], global: true)
+        let file = LaTeXFileOptions(name: name, ext: ext, options: options, minimum: date)
+        file.rawOptions = raw
+        try enterFileContext(file, reload: false)
+    }
+
+    func consumeExplBackendOption(_ tokens: [TeXToken]) throws {
+        try consumeUnused(tokens, all: true)
+    }
+
+    // Run the live kernel macro. A class can wrap or replace it before
+    // loading the next package, and duplicate explicit entries are significant.
+    func fileListEntry(_ filename: String) -> [TeXToken] {
+        [controlToken("@addtofilelist")] + bracket(literalTokens(filename), .character("{", 1), .character("}", 2))
+    }
+
+    private func enterFileContext(_ file: LaTeXFileOptions, reload: Bool) throws {
+        let outer = loader.stack.last
+        file.previousFilenameStack = try expandList([TeXToken(symbol: .control("@currnamestack"), point: point)])
+        let previousCat = state.categories["@"]
+        let previousName = outer?.basename ?? ""
+        let previousExt = outer?.ext ?? ""
+        var filenameStack: [TeXToken] = []
+        for value in [previousName, previousExt, String(previousCat)] {
+            filenameStack += bracket(literalTokens(value), .character("{",1), .character("}",2))
+        }
+        filenameStack += file.previousFilenameStack
+        try spend(filenameStack.count)
+        if !reload {
+            try readFile(file.filename, makeAtLetter: true)
+            setTokenMacro("CurrentOption", [])
+            setTokenMacro("@declaredoptions", [], global: true)
+            setTokenMacro("ds@", [], global: true)
+            let defaultHandler = controlToken(file.ext == "cls" ? "OptionNotUsed" : "@unknownoptionerror")
+            assign(.control("default@ds"), getMeaning(defaultHandler) ?? .alias(defaultHandler.symbol), global: true)
+            for name in Self.currentFileNames {
+                let symbol = TeXSymbol.control(name)
+                file.previousCurrentFiles[symbol] = state.definitions[symbol]
+            }
+            setCurrentInputName(file.filename)
+            file.callerUsesExplSyntax = state.explSyntax != nil
+            setExplSyntax(false)
+            frames.last?.endsLoader = true
+            setTokenMacro(file.endHookName, [])
+        }
+        setTokenMacro("@currnamestack", filenameStack)
+        loader.stack.append(file)
+        switchFileMacros(to: file)
+        if !reload {
+            try push(fileListEntry(file.filename))
+            try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
+            try useNamedHook(file.hookFamily + "/before")
+        }
+    }
+
+    func finishLoadedFile() throws {
+        guard let file = loader.stack.popLast() else { throw fail("Class loader stack underflow") }
+        setExplSyntax(file.callerUsesExplSyntax)
+        for name in Self.currentFileNames {
+            let symbol = TeXSymbol.control(name)
+            state.definitions[symbol] = file.previousCurrentFiles[symbol]
+        }
+        try checkVersion(file.identity, minimum: file.minimum)
+        setTokenMacro("@currnamestack", file.previousFilenameStack)
+        switchFileMacros(to: loader.stack.last)
+    }
+
+    func passOptions(_ command: String) throws {
+        guard canUsePreambleCommands else { throw fail("PassOptions requires the preamble") }
+        let tokens = try argument()
+        let options = try optionList(tokens), raw = rawOptionList(tokens)
+        let name = try filenameArgument()
+        let ext = command == "PassOptionsToClass" ? "cls" : "sty"
+        let requestedKey = name + "." + ext
+        let key = LaTeXFileOptions.identity(name: name, ext: ext)
+        exposeOptions(options, as: "opt@" + key, appending: true)
+        if requestedKey != key {
+            // The kernel lets the requested path to the current basename
+            // record. Later additions to the basename do not update this copy.
+            let record = controlToken("opt@" + key)
+            assign(.control("opt@" + requestedKey), getMeaning(record) ?? .alias(record.symbol), global: false)
+        }
+        if loader.loaded[key] != nil {
+            loader.loaded[key]?.formUnion(options.map(\.key))
+            if let active = loader.stack.last(where: { $0.identity == key }) {
+                active.options += options
+                if requestedKey == key { active.rawOptions += raw }
+            }
+        } else {
+            loader.passed[key, default: []] += options
+            // Only this basename record can be consumed on a later load.
+            // The format's full-path raw record does not supply basename keys.
+            if requestedKey == key { loader.rawPassed[key, default: []] += raw }
+        }
+    }
+
+    func optionCommand(_ command: String) throws {
+        guard let file = loader.stack.last else { throw fail(command + " requires an active class or package") }
+        switch command {
+        case "DeclareOption":
+            // These are the kernel's actual operations. A let must participate
+            // in TeX grouping and afterassignment before the star is read.
+            try push(["let", "@fileswith@pti@ns", "@badrequireerror",
+                      "@ifstar", "@defdefault@ds", "@declareoption"].map(controlToken))
+        case "@unknownoptionerror":
+            let option = try textValue([controlToken("CurrentOption")])
+            let kind = file.startedEndHook ? "Unprocessed package option" : "Unknown option"
+            throw fail(kind + " '" + option + "' for " + file.filename)
+        case "OptionNotUsed":
+            if file.ext == "cls" { try markUnused(expandList([controlToken("CurrentOption")])) }
+        case "ExecuteOptions":
+            let defaults = try optionList(argument())
+            let previous = state.definitions[.control("CurrentOption")]
+            try enqueueOptions(file, defaults.map { ($0, .defaultOption) }, restore: previous, processing: false)
+        default:
+            // The public wrapper executes the original leading let and
+            // protected@edef before this boundary. Native star selection can
+            // finish at file EOF without fabricating a futurelet input token.
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment at an option execution boundary is unsupported")
+            }
+            let starred = try takeStar(matchingMeaning: true)
+            guard !file.processing else { throw fail("Recursive ProcessOptions in " + file.filename) }
+            let globals = file.ext == "sty" ? loader.globalOptions : []
+            var steps: [(LaTeXOption, LaTeXOptionExecution.Step)] = []
+            if starred {
+                steps = globals.map { ($0, .global) }
+            } else {
+                var requested: [String: LaTeXOption] = [:]
+                for option in globals + file.options { requested[option.key] = option }
+                let declared = try optionList([controlToken("@declaredoptions")])
+                steps = declared.compactMap { requested[$0.key].map { ($0, .declaration) } }
+            }
+            steps += file.options.map { ($0, .local) }
+            file.processing = true
+            try enqueueOptions(file, steps, restore: nil, processing: true)
+        }
+    }
+
+    func processKeyOptions() throws {
+        guard canUsePreambleCommands else { throw fail("ProcessKeyOptions requires the preamble") }
+        let module = try optionKeyModule()
+        // A preamble caller can consume recognized global class options even
+        // after the class file has returned and there is no local option list.
+        let file = loader.stack.last ?? LaTeXFileOptions(name: "", ext: "", options: [], minimum: nil)
+        try enqueueKeyOptions(file, module: module, reload: false)
+    }
+
+    private func enqueueKeyOptions(_ file: LaTeXFileOptions, module: String, reload: Bool) throws {
+        guard !file.processing else { throw fail("Recursive ProcessKeyOptions in " + file.filename) }
+        let isClass = file.ext == "cls"
+        let hasUnknown = formatKey(module: module, name: "unknown")?.action != nil
+        let global = isClass ? file.rawOptions : loader.rawGlobalOptions
+        var steps: [(LaTeXOption, LaTeXOptionExecution.Step)] = []
+        for tokens in global {
+            let (name, _) = try parseKeyField(tokens)
+            let known = formatKey(module: module, name: name)?.action != nil
+            if isClass {
+                if known { state.classOnlyKeys.insert(name) }
+                else if !hasUnknown { try markUnused(literalTokens(name), unique: true); continue }
+            } else if !known || (state.classOnlyKeys.contains(name) && !state.keysPassedToPackages.contains(name)) {
+                continue
+            }
+            try consumeUnused(literalTokens(name), all: true)
+            steps.append((LaTeXOption(key: name, tokens: tokens), .key))
+        }
+        if !isClass {
+            for tokens in file.rawOptions {
+                steps.append((LaTeXOption(key: "", tokens: tokens), .key))
+            }
+        }
+        file.processing = true
+        loader.keyProcessingDepth += 1
+        loader.optionModules[file.identity] = module
+        try enqueueOptions(file, steps, restore: nil, processing: true, module: module, reload: reload)
+    }
+
+    private func enqueueOptions(_ file: LaTeXFileOptions, _ steps: [(LaTeXOption, LaTeXOptionExecution.Step)],
+                                restore: TeXMeaning?, processing: Bool, module: String? = nil, reload: Bool = false) throws {
+        guard frames.count < 512, steps.count <= 250_000 else { throw fail("Class option expansion is too large") }
+        let frame = TeXFrame([])
+        frame.optionExecution = LaTeXOptionExecution(file, steps, restore: restore, processing: processing)
+        frame.optionExecution?.module = module
+        frame.optionExecution?.reload = reload
+        frames.append(frame)
+    }
+
+    private func pushOptionBody(_ body: [TeXToken]) throws {
+        guard !body.isEmpty else { return }
+        try push(body)
+        // Numeric scanners must finish their current assignment before the
+        // next callback can expand anything. Unlike relax, this private token
+        // also survives nested numexpr scanners until normal execution.
+        frames.last?.endsOptionBody = true
+    }
+
+    // ProcessOptions registers this live, global end-hook operation in the
+    // kernel. Keeping it in the token stream preserves later replacements,
+    // grouping, nested packages, and hooks that inspect the marker itself.
+    private func processedOptionsEndHook() -> [TeXToken] {
+        let body = ["expandafter", "let", "csname"].map(controlToken)
+            + literalTokens("unprocessedoptions-") + [controlToken("@currname")]
+            + literalTokens(".") + ["@currext", "endcsname", "relax"].map(controlToken)
+        return [controlToken("AtEndOfPackage")]
+            + bracket(body, .character("{", 1), .character("}", 2))
+    }
+
+    func advanceOption(_ execution: LaTeXOptionExecution) throws -> Bool {
+        // The kernel performs several bookkeeping assignments after a handler.
+        // Until that exact assignment sequence is modeled, do not defer its
+        // pending callback to the later dispatcher restore (a different state).
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment at an option execution boundary is unsupported")
+        }
+        let file = execution.file
+        if let key = execution.retire {
+            setTokenMacro("ds@" + key, [])
+            execution.retire = nil
+        }
+        guard execution.next < execution.steps.count else {
+            if let module = execution.module {
+                if !execution.registeredEndHook {
+                    execution.registeredEndHook = true
+                    // ProcessKeyOptions uses the legacy sentinel in the pinned
+                    // kernel. It is consumed once after the live end-hook.
+                    let body = ["cs_set_eq:NN", "@unprocessedoptions", "scan_stop:"].map(controlToken)
+                    try pushOptionBody([controlToken("AtEndOfPackage")]
+                        + bracket(body, .character("{", 1), .character("}", 2)))
+                    return true
+                }
+                loader.keyProcessingDepth -= 1
+                lockLoadKeys(module)
+                file.processing = false
+                if execution.reload {
+                    _ = loader.stack.popLast()
+                    setTokenMacro("@currnamestack", file.previousFilenameStack)
+                    switchFileMacros(to: loader.stack.last)
+                    try checkVersion(file.identity, minimum: file.minimum)
+                }
+                return false
+            }
+            if execution.processing {
+                // Named option control sequences become \relax. The kernel
+                // retains the declarations list and the wildcard action.
+                for option in try optionList([controlToken("@declaredoptions")]) {
+                    assign(.control("ds@" + option.key), .alias(.control("relax")), global: false)
+                }
+                file.processing = false
+            }
+            if execution.processing {
+                setTokenMacro("CurrentOption", [])
+                // Reuse this frame for the trailing kernel assignment. A new
+                // frame would be removed by raw() while it retires this one.
+                // Read the saved dispatcher at execution time, so aliases and
+                // local/global changes retain their ordinary TeX semantics.
+                let frame = frames[frames.count - 1]
+                frame.optionExecution = nil
+                frame.tokens = ["let", "@fileswith@pti@ns", "@@fileswith@pti@ns"].map(controlToken)
+                    + processedOptionsEndHook()
+                frame.cursor = 0
+                return true
+            }
+            state.definitions[.control("CurrentOption")] = execution.restore
+            return false
+        }
+        let (option, step) = execution.steps[execution.next]
+        execution.next += 1
+        setTokenMacro("CurrentOption", option.tokens)
+        let handler = controlToken("ds@" + option.key)
+        let defined = isDefined(handler.symbol)
+        let known = defined && primitiveName(handler) != "relax"
+        switch step {
+        case .key:
+            guard let module = execution.module else { throw fail("Missing key option module") }
+            let (name, rawValue) = try parseKeyField(option.tokens)
+            try pushOptionBody(keyApplication(module: module, name: name, rawValue: rawValue))
+            return true
+        case .defaultOption:
+            // ExecuteOptions uses csname even for an undeclared name.
+            if !defined { assign(handler.symbol, .alias(.control("relax")), global: false) }
+            if known { try pushOptionBody([handler]) }
+            return true
+        case .global where !known:
+            return true
+        case .global, .declaration:
+            execution.retire = option.key
+        case .local: break
+        }
+        try consumeUnused(option.tokens)
+        if !defined { assign(handler.symbol, .alias(.control("relax")), global: false) }
+        if known { try pushOptionBody([handler]) }
+        else if step == .local { try pushOptionBody([controlToken("default@ds")]) }
+        return true
+    }
+
+    // Packages may both inspect and redefine the kernel's comma-list. Read the
+    // TeX definition on every update so a scoped or external change is visible.
+    private func unusedOptionTokens() throws -> [TeXToken] {
+        try expandList([controlToken("@unusedoptionlist")])
+    }
+
+    private func optionKeyTokens(_ tokens: [TeXToken]) -> [TeXToken] {
+        keyValue(splitKeys(tokens, on: "=", once: true)[0])
+    }
+
+    private func markUnused(_ tokens: [TeXToken], unique: Bool = false) throws {
+        let key = optionKeyTokens(tokens)
+        guard !key.isEmpty else { return }
+        var list = try unusedOptionTokens()
+        if unique, splitKeys(list, on: ",").contains(where: { identicalKeyTokens($0, key) }) { return }
+        if !list.isEmpty { list.append(optionComma) }
+        list += key
+        setTokenMacro("@unusedoptionlist", list, global: true)
+    }
+
+    private var optionComma: TeXToken { TeXToken(symbol: .character(",", 12), point: point) }
+
+    private func identicalKeyTokens(_ left: [TeXToken], _ right: [TeXToken]) -> Bool {
+        left.elementsEqual(right) { $0.symbol == $1.symbol }
+    }
+
+    private func consumeUnused(_ tokens: [TeXToken], all: Bool = false) throws {
+        let key = optionKeyTokens(tokens)
+        let current = try unusedOptionTokens()
+        guard !current.isEmpty else { return }
+        var items = splitKeys(current, on: ",", trim: false)
+        guard let first = items.firstIndex(where: { identicalKeyTokens($0, key) }) else { return }
+        if all { items.removeAll { identicalKeyTokens($0, key) } }
+        else { items.remove(at: first) }
+        setTokenMacro("@unusedoptionlist", Array(items.joined(separator: [optionComma])))
+    }
+
+    func reportUnusedOptions() throws {
+        let list = try unusedOptionTokens()
+        if !list.isEmpty { messages.append("Unused global option(s): [" + (try spellTokens(list)) + "]") }
+    }
+
+    private func releaseDate(_ value: String) -> Int? {
+        let prefix = Array(value.prefix(10).utf8)
+        guard prefix.count == 10, [45,47].contains(prefix[4]), prefix[4] == prefix[7] else { return nil }
+        var number = 0
+        for i in prefix.indices where i != 4 && i != 7 {
+            guard (48...57).contains(prefix[i]) else { return nil }
+            number = number * 10 + Int(prefix[i] - 48)
+        }
+        return number
+    }
+
+    func needsFormat() throws {
+        let format = try textArg()
+        guard format == "LaTeX2e" || (format == "pLaTeX2e" && engineProfile.isJapanese) else { throw fail("Unsupported format name") }
+        let reference = format == "pLaTeX2e" ? japaneseFormatRelease : LaTeXLoader.referenceRelease
+        if let raw = try option(), !raw.isEmpty {
+            let required = try textValue(raw)
+            guard let date = releaseDate(required), let baseline = releaseDate(reference) else {
+                throw fail("Invalid LaTeX format release date: " + required)
+            }
+            if date > baseline {
+                messages.append("Requested " + format + " " + required + " exceeds the Baren profile reference date " + reference)
+            }
+        }
+    }
+
+    func provides(_ command: String) throws {
+        let name = try filenameArgument()
+        // The kernel reads this as a delimited macro argument. A single
+        // enclosing brace group protects the metadata but is not part of it.
+        let raw = keyValue(try option() ?? [])
+        let key = name + (command == "ProvidesFile" ? "" : command == "ProvidesClass" ? ".cls" : ".sty")
+        let expanded = try expandList(raw)
+        let metadata = expanded.map { $0.symbol.literal ?? $0.symbol.notation }.joined()
+        let registered = command == "ProvidesFile" ? key : loader.stack.last?.identity ?? key
+        if command != "ProvidesFile", let file = loader.stack.last, file.name != name {
+            messages.append("Requested " + file.filename + " but the file provides " + key)
+        }
+        loader.versions[registered] = metadata
+        setTokenMacro("ver@" + registered, expanded, global: true)
+    }
+
+    func declareRelease(current: Bool) throws {
+        let label = try argument(), date = try argument()
+        let historical = current ? nil : try argument()
+        guard let file = loader.stack.last, !file.rollbackSelected,
+              let request = file.minimum, request.hasPrefix("=") else { return }
+        let target = String(request.dropFirst())
+        let select: String?
+        if let targetDate = releaseDate(target) {
+            let stamp = try textValue(date)
+            if stamp.isEmpty && !current { return }
+            guard let declared = releaseDate(stamp) else { throw fail("Invalid declared release date: " + stamp) }
+            if declared <= targetDate {
+                if let historical { file.rollbackCandidate = try textValue(historical) }
+                else { file.rollbackSelected = true }
+                return
+            }
+            guard let candidate = file.rollbackCandidate else {
+                throw fail("Suspicious rollback date precedes first release for " + file.filename)
+            }
+            select = candidate
+        } else if try textValue(label) == target {
+            select = try historical.map(textValue)
+        } else if current {
+            throw fail("Unknown release label '" + target + "' for " + file.filename)
+        } else { return }
+        file.rollbackSelected = true
+        if let select {
+            // The format reads the alternate source in the current package's
+            // context, then stops the original input at its current line.
+            frames.last(where: { $0.reader != nil })?.reader?.endAfterCurrentLine()
+            try readFile(select)
+        }
+    }
+
+    private func checkVersion(_ key: String, minimum: String?, declared: String? = nil) throws {
+        guard let minimum, !minimum.isEmpty, !minimum.hasPrefix("=") else { return }
+        guard let requested = releaseDate(minimum) else { throw fail("Invalid class or package release date: " + minimum) }
+        let version = declared ?? loader.versions[key]
+        if (releaseDate(version ?? "") ?? 0) < requested {
+            messages.append("Requested " + key + " version " + minimum + " exceeds declared version " + (version ?? "(undeclared)"))
+        }
+    }
+}
+
+extension EngineJob {
+    /// The success branch executes before InputIfFileExists reads the file.
+    /// Absence is a branch result. Invalid paths and unreadable data are errors.
+    func conditionalInput(load: Bool) throws {
+        // The public LaTeX wrapper makes several assignments before selecting
+        // its branch. Do not consume a pending hook at our later branch macro
+        // definition as if it were that first original assignment.
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment during conditional file lookup is unsupported")
+        }
+        let sourceName = try filenameArgument()
+        let yes = try argument(), no = try argument()
+        let last = sourceName.split(separator:"/").last ?? ""
+        let candidates = last.contains(".") ? [sourceName] : [sourceName, sourceName + ".tex"]
+        var found: String?
+        for name in candidates where try virtualSource(name) != nil { found = name; break }
+        guard let name = found else {
+            setTokenMacro("@filef@und", [])
+            try executeFileConditionalBranch(no)
+            return
+        }
+        setTokenMacro("@filef@und", symbolList("\"" + name + "\" ", point))
+        var selected = yes
+        if load {
+            let filename = [TeXToken(symbol:.character("{",1),point:point)] + symbolList(name,point)
+                + [TeXToken(symbol:.character("}",2),point:point)]
+            selected += fileListEntry(name) + [controlToken("baren@readfound")] + filename
+        }
+        try executeFileConditionalBranch(selected)
+    }
+
+    /// LaTeX's IfFileExists@ defines and invokes the selected branch as
+    /// reserved@a. That definition is observable: ## becomes # on invocation,
+    /// an unmatched parameter is rejected, and ordinary TeX scope applies.
+    /// Pushing the branch directly bypasses all three semantics.
+    private func executeFileConditionalBranch(_ tokens: [TeXToken]) throws {
+        let open = TeXToken(symbol: .character("{", 1), point: point)
+        let close = TeXToken(symbol: .character("}", 2), point: point)
+        try push([controlToken("def"), controlToken("reserved@a"), open]
+            + tokens + [close, controlToken("reserved@a")])
+    }
+}

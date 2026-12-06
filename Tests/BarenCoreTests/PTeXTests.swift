@@ -1,0 +1,122 @@
+import XCTest
+@testable import BarenCore
+
+final class PTeXTests: XCTestCase {
+    private func compile(_ source: String, cls: String = "") throws -> PageDocument {
+        try Baren.compile(entry: "paper.tex", files: ["paper.tex": source, "probe.cls": cls],
+                          fontProfile: .computerModern, engineProfile: .pTeX)
+    }
+
+    func testFormatUsesEUCInternalValuesAndKeepsJISFontSlots() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}\makeatletter
+        \begin{document}
+        \typeout{\pfmtversion/\k@encoding/\ct@encoding/\fontname\jfont/\fontname\tfont}
+        \typeout{\number`日/\number\jis"467C/\number\kuten"265C/\number\euc"C6FC/\number\sjis"93FA/\number\ucs"65E5}
+        \typeout{\number\toucs`日/\number\tojis`日/\the\kansujichar1}
+        \noindent 日\char\jis"467C{\bfseries 日}
+        \end{document}
+        """#)
+        XCTAssertTrue(doc.messages.contains("2023-02-14/JY1/JT1/min10/tmin10"))
+        XCTAssertTrue(doc.messages.contains("50940/50940/50940/50940/50940/50940"))
+        XCTAssertTrue(doc.messages.contains("26085/18044/45292"))
+        let japanese = doc.pages.flatMap(\.runs).filter { $0.japaneseFont != nil }
+        XCTAssertEqual(japanese.map(\.text), ["日","日","日"])
+        XCTAssertEqual(japanese.map(\.japaneseFont), ["min10","min10","goth10"])
+        XCTAssertEqual(japanese.map(\.japaneseDVICharacter), [18044,18044,18044])
+        XCTAssertEqual(japanese.map(\.advanceSP), [630598,630598,630598])
+        XCTAssertEqual(japanese.map(\.outlineSizeSP), [630598,630598,630598])
+    }
+
+    func testGroupedCategoriesAddressAnEUCRowAndNumeralsStoreEUC() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \def\rows{\typeout{\the\kcatcode`日/\the\kcatcode`本/\the\kcatcode`あ/\the\kcatcode`、}}
+        \rows{\kcatcode`日=18 \rows}\rows
+        {\kansujichar1=\jis"467C \typeout{\the\kansujichar1/\kansuji1}}
+        \typeout{\the\kansujichar1/\kansuji1}
+        \begin{document}A\end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["16/16/17/18","18/16/17/18","16/16/17/18","50940/日","45292/一"])
+    }
+
+    func testPTeXUnicodeAliasesAndUnassignedButValidJISPositions() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \typeout{\number\toucs`〜/\number\toucs`‖/\number\toucs`−}
+        \typeout{\number\jis"7521/\number\tojis\jis"7521/\number\toucs\jis"7521}
+        \typeout{\the\postbreakpenalty`“/\the\prebreakpenalty`”/\the\prebreakpenalty`ゝ}
+        \begin{document}A\end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["65374/8741/65293","62881/29985/-1","5000/5000/0"])
+        XCTAssertThrowsError(try compile(#"\documentclass{probe}\begin{document}😀\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("U+1F600"))
+        }
+    }
+
+    func testJISClassRuleAndDefaultOpticalDesignUseDifferentWidthsAndMovements() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \begin{document}
+        {\fontsize{7}{8}\selectfont\typeout{\fontname\jfont/\fontname\tfont}\noindent 「日」\par}
+        \end{document}
+        """#, cls: #"\DeclareFontShape{JY1}{mc}{m}{n}{<->s*[0.95]jis}{}"#)
+        XCTAssertTrue(doc.messages.contains("jis at 6.64998pt/tmin7"), "\(doc.messages)")
+        let runs = doc.pages.flatMap(\.runs).filter { $0.japaneseFont == "jis" }
+        XCTAssertEqual(runs.map(\.text), ["「","日","」"])
+        XCTAssertEqual(runs.map(\.japaneseDVICharacter), [0x2156,0x467c,0x2157])
+        XCTAssertLessThan(try XCTUnwrap(runs.first?.inkOffsetSP), 0)
+        XCTAssertEqual(runs[1].inkOffsetSP, 0)
+    }
+    func testJapaneseCharactersFromMeaningAndStringKeepTheirEUCValue() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \def\report#1{\typeout{\number`#1/\meaning#1}}
+        \expandafter\report\string 日
+        \def\last#1 #2 #3\relax{\report#3}\expandafter\last\meaning 日\relax
+        \kchardef\daychar=`日
+        \typeout{\meaning\daychar/\number\daychar/\the\daychar}
+        \begin{document}\noindent\daychar\kchar`日\end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["50940/kanji character 日","50940/kanji character 日",#"\kchar"C6FC/50940/50940"#])
+        let japanese = doc.pages.flatMap(\.runs).filter { $0.japaneseFont != nil }
+        XCTAssertEqual(japanese.map(\.japaneseDVICharacter), [18044,18044])
+        let shifted = japanese[0].offset(byX: 123, y: 456)
+        XCTAssertEqual(shifted.japaneseDVICharacter, 18044)
+        XCTAssertEqual(shifted.outlineSizeSP, 630598)
+    }
+
+    func testQuarterMillimetreUnitsApplyToNFSSAndDimensionScanners() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \makeatletter
+        \dimen0=1Q\relax\typeout{q=\number\dimen0}
+        \dimen0=21trueH\relax\typeout{h=\number\dimen0}
+        \fontsize{13.5Q}{21H}\selectfont\typeout{size=\f@size/\number\baselineskip}
+        \begin{document}A\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.prefix(2), ["q=46616","h=978956"])
+        XCTAssertTrue(doc.messages.contains(where: { $0.hasPrefix("size=") && $0.hasSuffix("/978956") }))
+        XCTAssertNil(texDimension("1h", japaneseUnits: true))
+        XCTAssertNil(texDimension("1Q"))
+    }
+
+    func testISO2022JPRunsInOriginalClassInputsDecodeAtExecution() throws {
+        let iso = "\u{1b}$B\u{46}|K\\\u{1b}(B"
+        XCTAssertEqual(try PTeXSourceEncoding.decode(iso, path: "jarticle.cls"), "日本")
+        XCTAssertThrowsError(try PTeXSourceEncoding.decode("\u{1b}$B!", path: "bad.tex"))
+        let doc = try compile("\\documentclass{probe}\\begin{document}" + iso + "\\end{document}")
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.japaneseFont != nil }.map(\.text), ["日","本"])
+    }
+
+    func testPTeXFontCharacterConditionalTakesInternalEUCOrNegativeJFMType() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}
+        \def\check#1{\typeout{\iffontchar\jfont#1 Y\else N\fi}}
+        \check{-14}\check{-13}\check{65}\check{18044}\check{50940}\check{62881}\check{65535}\check{65536}
+        \begin{document}A\end{document}
+        """#)
+        XCTAssertEqual(doc.messages, ["N","Y","N","N","Y","Y","N","N"])
+    }
+
+}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\begin{document}
+\setbox0=\hbox{a\c{Q}\count20=\spacefactor\relax\typeout{BAREN-Q/\the\count20}.\count20=\spacefactor\relax\typeout{BAREN-Qperiod/\the\count20}}
+\setbox0=\hbox{a\c{!}\count20=\spacefactor\relax\typeout{BAREN-bang/\the\count20}}
+\setbox0=\hbox{a\c{}\count20=\spacefactor\relax\typeout{BAREN-empty/\the\count20}}
+\setbox0=\hbox{a\c{c}\count20=\spacefactor\relax\typeout{BAREN-c/\the\count20}}
+\sfcode99=2000
+\setbox0=\hbox{a\c{c}\count20=\spacefactor\relax\typeout{BAREN-custom/\the\count20}}
+\fontencoding{T1}\selectfont
+\setbox0=\hbox{A\'{!}\count20=\spacefactor\relax\typeout{BAREN-tonebang/\the\count20}}
+X
+\end{document}

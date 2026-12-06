@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\value{outer}
+{\cs_set:Npe\value{local}\typeout{BAREN-EXPDEF:inside=\value}}
+\typeout{BAREN-EXPDEF:restored=\value}
+{\cs_gset:Npe\value{global}\cs_new:Npe\newValue{new-global}}
+\typeout{BAREN-EXPDEF:outside=\value/\newValue}
+{\cs_gset:Npx\value{global-x}\cs_new:Npx\newXValue{new-x-global}}
+\typeout{BAREN-EXPDEF:outside-x=\value/\newXValue}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

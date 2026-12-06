@@ -1,0 +1,17 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\saveout\saveout=\output
+\def\Report#1{\edef\Read{\the\lastskip}\typeout{RESTORE:#1=\Read}}
+\begin{document}
+\output{\global\setbox7=\vbox{\unvbox255}}
+\setbox0=\vbox{\hbox{A}\penalty-12000\vskip2pt plus1pt}\unvbox0\par
+\Report{CUSTOM}\output=\saveout\Report{STANDARD}
+\noindent\box7\par\newpage
+\output{\global\setbox7=\vbox{\unvbox255}}
+\setbox0=\vbox{\hbox{B}\penalty-12000\vskip4pt}\unvbox0\par
+\output=\saveout\vskip6pt
+\output{\global\setbox7=\vbox{\unvbox255}}\Report{REINSTALLED}
+\output=\saveout\vskip7pt\Report{CHANGED}
+\noindent\box7\par\newpage
+{\output{\global\setbox7=\vbox{\unvbox255}}
+ \setbox0=\vbox{\hbox{C}\penalty-12000\vskip4pt}\unvbox0\par}
+\Report{GROUP}\noindent\box7\end{document}

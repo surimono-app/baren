@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newtoks\standard\standard=\output
+\newcount\calls
+\output{\global\advance\calls1\global\setbox2=\box255}
+\vsize=100pt
+\setbox0=\vbox{\hbox{A}\penalty-12000}
+\unvbox0
+\vskip0pt\typeout{TRIGGER:GLUE=\the\calls}
+\kern0pt\typeout{TRIGGER:KERN=\the\calls}
+\par\typeout{TRIGGER:PAR=\the\calls}
+\penalty0\typeout{TRIGGER:PENALTY=\the\calls}
+\output=\standard
+\noindent\box2
+\end{document}

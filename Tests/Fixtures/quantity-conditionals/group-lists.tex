@@ -1,0 +1,8 @@
+\catcode94=7 \catcode95=8
+\def\mode{\ifinner i\else o\fi\ifvmode v\fi\ifhmode h\fi\ifmmode m\fi}
+\def\r#1{\edef\snapshot{\number\currentgrouptype/\number\currentgrouplevel/\mode}\typeout{BAREN:#1=\snapshot}}
+\hbox{\r{top-hbox}}
+\noindent X\hbox{\r{running-hbox}}\par
+\setbox5=\vbox{\hbox{\r{packed-hbox}}\vtop{\r{vtop}}\halign{#\cr\r{cell}X\cr\noalign{\r{noalign}}}}
+\noindent A\discretionary{\r{pre}X}{\r{post}Y}{\r{nobreak}Z}B\par
+$x\mathchoice{\r{choice-d}x}{\r{choice-t}y}{\r{choice-s}z}{\r{choice-ss}w}$

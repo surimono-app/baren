@@ -1,0 +1,19 @@
+\documentclass{article}
+\begin{document}
+\newcommand\probe[1]{\edef\result{#1}\typeout{BAREN-CHECK \result}}
+\newcommand\modecheck{\probe{mode=\ifvmode V\else\ifhmode H\else M\fi\fi}}
+\modecheck
+\noindent A\modecheck\probe{sf=\the\spacefactor}
+\hbox{a.\probe{sentence=\the\spacefactor}}
+\probe{reset=\the\spacefactor}
+\hskip2pt plus1fil\relax\probe{hskip=\the\lastskip}B\par
+\vskip3pt plus1pt\relax\probe{vskip=\the\lastskip}
+\probe{capital=\the\sfcode`\A}
+{\frenchspacing\probe{period=\the\sfcode`\.}}
+\probe{period=\the\sfcode`\.}
+\noindent\hbox{A. End. Test, then: Done!}\par
+\noindent\hbox to140pt{A. End. Test, then: Done!}\par
+\noindent\hbox to140pt{\frenchspacing A. End. Test, then: Done!}\par
+\noindent\hbox{End.\ Next; A! X.}\par
+\noindent\hbox{\sfcode`\A=2100 aA X\spacefactor=1000 a}\par
+\end{document}

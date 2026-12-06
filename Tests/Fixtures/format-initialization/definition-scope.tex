@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\let\savedValidator\@ifdefinable
+\def\@notdefinable{\typeout{BAREN-OUTER-ERROR=\reserved@a}}
+\def\reserved@a{outer-a}\def\reserved@b{outer-b}
+{\def\@ifdefinable#1#2{\typeout{BAREN-REPLACEMENT=used}}
+ \def\@notdefinable{\typeout{BAREN-LOCAL-ERROR=\reserved@a}}
+ \savedValidator\freshLocal{\def\freshLocal{local}}
+ \savedValidator\freshLocal{\typeout{BAREN-WRONG=local-defined}}
+ \@ifdefinable\unused{\typeout{BAREN-WRONG=replaced}}
+ \typeout{BAREN-LOCAL=\freshLocal}}
+\typeout{BAREN-RESERVED=\reserved@a/\reserved@b}
+\ifdefined\freshLocal\typeout{BAREN-LEAK=yes}\else\typeout{BAREN-LEAK=no}\fi
+\savedValidator\relax{\typeout{BAREN-WRONG=outer-relax}}
+\begin{document}\noindent Scope preserved.\end{document}

@@ -1,0 +1,17 @@
+\documentclass{article}\pagestyle{empty}\begin{document}
+\let\savevd\savingvdiscards
+\def\observe{\message{DISC-hook-value=\the\savevd}}
+\afterassignment\observe\savevd=2\relax
+{\globaldefs=1\savevd=3\relax}
+\message{DISC-forced-global=\the\savevd}
+{\globaldefs=-1\global\savevd=-4\relax
+ \message{DISC-forced-local=\the\savevd}}
+\message{DISC-after-local=\the\savevd}
+\afterassignment\observe\advance\savevd by 2\relax
+\let\takegap\splitdiscards
+\setbox0=\vbox{\hbox{A}\penalty-10000\vskip3pt\nointerlineskip\hbox{B}}
+\setbox1=\vsplit0 to10pt
+\setbox2=\vbox{\takegap}
+\message{DISC-alias-gap=\the\ht2}
+X
+\end{document}

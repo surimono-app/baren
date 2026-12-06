@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\let\originalError\@notdefinable
+\usepackage{format-probe}
+\ifx\originalError\@notdefinable\typeout{BAREN-PACKAGE-RESTORE=equal}\else\typeout{BAREN-PACKAGE-RESTORE=different}\fi
+\newsavebox\freshBox
+\sbox\freshBox{Box}
+\begin{document}\noindent \usebox\freshBox.\end{document}

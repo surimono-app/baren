@@ -1,0 +1,7 @@
+\globaldefs=0
+{\globaldefs=1 \setbox240=\hbox{\globaldefs=-1 \kern3pt}}
+\typeout{BAREN:BOX-GLOBAL=\the\globaldefs/\the\wd240}
+\globaldefs=0
+{\globaldefs=-1 \global\setbox241=\hbox{\globaldefs=0 \globaldefs=1 \kern4pt}}
+\typeout{BAREN:BOX-LOCAL=\the\globaldefs/\the\wd241}
+\ifvoid241\typeout{BAREN:BOX-VOID=yes}\else\typeout{BAREN:BOX-VOID=no}\fi

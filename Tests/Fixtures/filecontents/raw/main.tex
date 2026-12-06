@@ -1,0 +1,7 @@
+\begin{filecontents*}{embedded.tex}
+% raw # { } $ & ~ _ ^ \\ remain literal
+\def\hello#1{Hello #1}
+
+\end{filecontents*}
+\documentclass{article}
+\begin{document}\input{embedded.tex}\noindent\hello{World}.\end{document}

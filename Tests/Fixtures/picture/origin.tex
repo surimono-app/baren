@@ -1,0 +1,8 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}\setlength{\unitlength}{2mm}
+A\begin{picture}(40,20)(-5,-3)
+\put(-3.5,4){B}\put(20,10){\makebox(12,6)[tr]{C}}
+\put(0,0){\framebox(8,5)[bl]{D}}
+\end{picture}E\end{document}

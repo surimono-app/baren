@@ -1,0 +1,19 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\newbox\probe
+\def\measure{\typeout{BAREN-ALIGN \number\wd\probe/\number\ht\probe/\number\dp\probe}\noindent L\copy\probe R\par}
+\setbox\probe=\vbox{\tabskip=2pt\halign{\hfil#&\tabskip=3pt#\hfil\cr
+  A&bbb\cr WWW&g\crcr}}
+\measure
+\setbox\probe=\vtop{\tabskip=0pt plus1fil\halign to 90pt{\hfil#\hfil&&#\hfil\cr
+  A&B&C\cr www&\omit ggg\cr}}
+\measure
+\setbox\probe=\vbox{\tabskip=1pt\halign spread 8pt{[#]&\tabskip=1pt plus1fil (#)\cr
+  A&b\cr\noalign{\kern2pt}\noalign{\hrule height.4pt}g&\omit X\cr}}
+\measure
+\setbox\probe=\vbox{\everycr{\noalign{\global\advance\count152 by1}}\count152=0
+  \halign{#&#\cr A&B\cr CC&D\cr}}
+\typeout{BAREN-HOOKS \number\count152}
+\measure
+\end{document}

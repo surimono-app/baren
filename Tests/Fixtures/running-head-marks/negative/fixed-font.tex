@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{headings}
+\protected\def\changing{\DeclareFixedFont\savedface{OT1}{cmr}{m}{n}{10}H}
+\begin{document}\markright{\changing}\noindent A.\newpage
+\pagestyle{empty}\typeout{BAREN-FIXED=\fontname\savedface}B.\end{document}

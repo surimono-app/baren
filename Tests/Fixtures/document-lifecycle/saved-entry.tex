@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\let\savedDocument\document
+\def\document{\typeout{BAREN-REPLACEMENT=before}\savedDocument\typeout{BAREN-REPLACEMENT=after}}
+{\def\document{\UndefinedLocalDocument}}
+\AtBeginDocument{\typeout{BAREN-SAVED-HOOK=once}}
+\begin{document}\noindent Saved original entry.\end{document}

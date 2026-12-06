@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}
+\begingroup
+\everyhbox{X}\everyvbox{\kern3pt}
+\setbox0=\hbox{A}\setbox1=\vbox{\hbox{B}}
+\everyhbox{}\everyvbox{}\noindent\box0\box1.
+\endgroup
+\end{document}

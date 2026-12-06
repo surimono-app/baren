@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\begin{document}
+\makeatletter
+\setbox3\hbox{\@oddhead}
+\typeout{BAREN-BOX=\the\wd3/\the\ht3/\the\dp3}
+\pagestyle{empty}
+\noindent\box3
+\end{document}

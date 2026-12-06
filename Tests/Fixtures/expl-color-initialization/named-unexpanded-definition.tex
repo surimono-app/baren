@@ -1,0 +1,29 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\baren_name_prefix:{baren_named}
+\def\baren_value:{before}
+\begingroup
+  \cs_new:cpn{\baren_name_prefix:/DeviceRGB:nnn}#1#2#3{\baren_value:/#1/#2/#3}
+  \cs_new:cpn{baren_delimited:w}#1/{[#1]}
+\endgroup
+\def\baren_value:{after}
+\typeout{BAREN-NAMED=\use:c{baren_named/DeviceRGB:nnn}{R}{G}{B}}
+\typeout{BAREN-DELIMITED=\use:c{baren_delimited:w}VALUE/}
+\cs_new_protected:cpn{baren_protected:n}#1{protected/#1}
+\edef\baren_saved{\use:c{baren_protected:n}{Q}}
+\typeout{BAREN-PROTECTED=\meaning\baren_saved}
+\cs_new:cpn{baren_scoped:n}#1{first/#1}
+\begingroup
+  \cs_set:cpn{baren_scoped:n}#1{local/#1}
+  \typeout{BAREN-SET-LOCAL=\use:c{baren_scoped:n}{X}}
+\endgroup
+\typeout{BAREN-SET-RESTORED=\use:c{baren_scoped:n}{X}}
+\begingroup\cs_gset:cpn{baren_scoped:n}#1{global/#1}\endgroup
+\typeout{BAREN-GSET=\use:c{baren_scoped:n}{X}}
+\begingroup
+\cs_set_protected:Npn\cs_new:Npn#1{\typeout{BAREN-LIVE-CALL=yes}\cs_gset:Npn#1}
+\cs_new:cpn{baren_replaced:n}#1{replaced/#1}
+\typeout{BAREN-LIVE-BASE=\use:c{baren_replaced:n}{X}}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Named definitions.\end{document}

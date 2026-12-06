@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}{c}A\\B\end{tabular}}
+\typeout{BAREN-TABLEBASE:\number\ht0/\number\dp0}
+\setbox1=\hbox{\begin{tabular}{c}A\leaders\vrule height100pt\hskip1pt\\B\end{tabular}}
+\typeout{BAREN-TABLETAIL:\number\ht1/\number\dp1}
+\box1
+\end{document}

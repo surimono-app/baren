@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{A\penalty50}
+\setbox1=\hbox{\box0\unpenalty\global\setbox2=\lastbox}
+\typeout{BAREN-INNER=\the\wd2/\the\wd1}
+\setbox0=\hbox{A\penalty-10000 B}
+\noindent\unhbox0\par
+\typeout{BAREN-LINES=\the\prevgraf}
+\end{document}

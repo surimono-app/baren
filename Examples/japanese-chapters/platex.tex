@@ -1,0 +1,12 @@
+% !TEX program = platex
+\documentclass[platex,a4paper,10pt,oneside]{jsreport}
+\begin{document}
+\chapter[活字の見本]{活字の見本を刷る}\label{type}
+\section{二つの書体}
+\noindent 明朝体で「日本語」を刷る。続けて{\gtfamily ゴシック体で「日本語」を刷る。}同じ原稿でも、字の輪郭は書体ごとに異なる。
+
+薄い紙を重ね、句読点の位置と行頭のそろい方を確かめた。紙の左端から本文までを測って、余白の値を記録する。
+
+\chapter*{校正の記録}
+第\ref{type}章は\pageref{type}ページから始まる。文字を大きくしたときは、紙の大きさと余白をそろえて行の折り返しを比べる。
+\end{document}

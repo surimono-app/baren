@@ -1,0 +1,5 @@
+\documentclass{article}\begin{document}
+\newbox\emptyBox\newbox\splitBox
+\setbox\splitBox=\vsplit\emptyBox to 10pt
+\ifvoid\splitBox\typeout{BAREN-EMPTY=YES}\else\typeout{BAREN-EMPTY=NO}\fi A
+\end{document}

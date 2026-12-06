@@ -1,0 +1,9 @@
+\documentclass{article}
+\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}
+\AtBeginDocument{\typeout{PAPER:\number\paperwidth,\number\paperheight}}
+\begin{document}
+\begin{picture}(120,40)
+\multiput(0,0)(20,5){4}{A}
+\multiput(100,35)(-12,-5){3}{\framebox(8,7){}}
+\multiput(20,20)(10,0){0}{Z}
+\end{picture}B\end{document}

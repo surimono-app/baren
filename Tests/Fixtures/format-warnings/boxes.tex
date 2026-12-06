@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter
+\newwrite\warningcapture
+\def\phase{during-box}
+\setbox0=\vbox{%
+  \immediate\openout\warningcapture=warnings.txt
+  \let\@unused\warningcapture
+  \immediate\write\warningcapture{BAREN-DIRECT=\phase}%
+  \typeout{BAREN-TYPEOUT=\phase}%
+  \PackageWarningNoLine{box}{Inside packed vbox}%
+  \setbox2=\vbox{\typeout{BAREN-NESTED=\phase}}%
+  \copy2\copy2
+  \immediate\closeout\warningcapture
+}
+\def\phase{after-box}
+\makeatother
+\begin{document}
+\copy0\copy0
+Immediate diagnostics have already run.
+\end{document}

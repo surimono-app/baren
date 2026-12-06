@@ -1,0 +1,9 @@
+\documentclass{minimal}
+\begin{document}
+\immediate\openout3=boxes.txt
+\def\value{before}\setbox0=\hbox{T\write3{\value}}
+\setbox1=\hbox{X\write3{unused}}
+\copy0\box0\immediate\write3{now=\value}
+\def\value{first}\newpage
+Second\write3{later=\value}\def\value{last}\closeout3
+\end{document}

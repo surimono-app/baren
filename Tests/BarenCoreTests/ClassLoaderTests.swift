@@ -1,0 +1,187 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class ClassLoaderTests: XCTestCase {
+    private func evaluate(_ source: String, _ files: [String:String] = [:]) throws -> EngineResult {
+        var project = files
+        project["main.tex"] = source
+        return try TeXEngine.evaluate(entry: "main.tex", files: project)
+    }
+
+    func testClassAndPackageCodeCanCallReplaceAndRetireOptionHandlers() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/option-handlers")
+        let main = try String(contentsOf: fixture.appendingPathComponent("main.tex"), encoding: .utf8)
+        let style = try String(contentsOf: fixture.appendingPathComponent("livehandlers.sty"), encoding: .utf8)
+        let result = try evaluate(main.replacingOccurrences(of: "{article}", with: "{baren}"), ["livehandlers.sty": style])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("OPT-") }, [
+            "OPT-DECLARED=[,blue,green]", "OPT-BLUE=[]:value-ok", "OPT-GREEN=original",
+            "OPT-GREEN=live", "OPT-ABSENT=relax", "OPT-BLUE=[blue]:value-ok", "OPT-GREEN=live",
+            "OPT-WILDCARD=[unknown]", "OPT-RETIRED=relax", "OPT-EXTRA=[extra]"
+        ])
+    }
+
+    func testTraditionalKeyConsumersCanReadFileOptionsAndEndHookConsumesSentinelOnce() throws {
+        let source = #"\documentclass[alpha,beta]{c}\PassOptionsToPackage{first}{keys}\usepackage[second,first]{keys}\begin{document}X\end{document}"#
+        let files = [
+            "c.cls": #"\DeclareOption*{}\ProcessOptions"#,
+            "keys.sty": #"\typeout{C=\@classoptionslist}\typeout{OPTIONS=\@ptionlist{\@currname.\@currext}}\typeout{MISSING=\@ptionlist{absent.sty}}\AtEndOfPackage{\let\@unprocessedoptions\relax}"#,
+        ]
+        XCTAssertEqual(try evaluate(source, files).messages, ["C=alpha,beta", "OPTIONS=first,second,first", "MISSING="])
+        var second = files
+        second["unhandled.sty"] = #"\ProvidesPackage{unhandled}"#
+        XCTAssertThrowsError(try evaluate(source.replacingOccurrences(of: #"\begin{document}"#,
+            with: #"\usepackage[orphan]{unhandled}\begin{document}"#), second)) {
+            XCTAssertTrue(String(describing: $0).contains("Unprocessed package option"))
+        }
+    }
+
+    func testFirstPageDVIMediaReadsValuesAtShipoutAndRejectsOtherDriverCommands() throws {
+        let lead = #"\documentclass{baren}\textwidth=160pt\textheight=225pt\paperwidth=235pt\paperheight=364pt"#
+        let tail = #"\begin{document}\noindent Text\end{document}"#
+        let matching = lead + #"\AtBeginDvi{\special{papersize=\the\paperwidth,\the\paperheight}}\paperwidth=241pt"# + tail
+        let doc = try Baren.compile(entry: "m.tex", files: ["m.tex": matching])
+        XCTAssertEqual(doc.pages.first?.widthSP, 241 * 65_536)
+        for (material, fragment) in [
+            (#"\special{papersize=230pt,364pt}"#, "differs from the first page"),
+            (#"\special{unhandled-driver-instruction}"#, "Unsupported first-page DVI special"),
+            (#"\hbox{typeset material}"#, "Unsupported first-page DVI material")
+        ] {
+            XCTAssertThrowsError(try Baren.compile(entry: "m.tex", files: ["m.tex": lead + #"\AtBeginDvi{"# + material + "}" + tail])) {
+                XCTAssertTrue(String(describing: $0).contains(fragment), String(describing: $0))
+            }
+        }
+    }
+
+    func testReferenceOrderAndCurrentOptionReset() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/class-options")
+        let expected = try String(contentsOf: fixture.appendingPathComponent("trace.txt"), encoding: .utf8)
+            .split(separator: "\n").map(String.init)
+        let result = try TeXEngine.evaluate(entry: "main.tex", root: fixture)
+        XCTAssertEqual(result.messages, expected)
+        XCTAssertEqual(result.inputs, ["main.tex","probeclass.cls","probeopts.sty"])
+    }
+
+    func testStarredClassAndOrdinaryPackageUseDifferentOrders() throws {
+        let result = try evaluate(#"\documentclass[c,b,c,a]{order}\usepackage[c,a]{use}\begin{document}X\end{document}"#, [
+            "order.cls": #"\DeclareOption{a}{\typeout{CLASS-a}}\DeclareOption{b}{\typeout{CLASS-b}}\DeclareOption{c}{\typeout{CLASS-c}}\ProcessOptions*"#,
+            "use.sty": #"\DeclareOption{a}{\typeout{PKG-a}}\DeclareOption{b}{\typeout{PKG-b}}\DeclareOption{c}{\typeout{PKG-c}}\ProcessOptions"#
+        ])
+        XCTAssertEqual(result.messages, ["CLASS-c","CLASS-b","CLASS-c","CLASS-a","PKG-a","PKG-b","PKG-c"])
+    }
+
+    func testPassToBaseAndUseExplicitOptionsForMembersOfAForwardedList() throws {
+        let result = try evaluate(#"\documentclass[feature]{outer}\usepackage[marked]{proxy}\begin{document}X\end{document}"#, [
+            "outer.cls": #"\DeclareOption*{\PassOptionsToClass{\CurrentOption}{inner}}\ProcessOptions\LoadClass{inner}\typeout{OUTER=\@currname.\@currext}"#,
+            "inner.cls": #"\DeclareOption{feature}{\typeout{INNER=\@currname.\@currext-\CurrentOption}}\ProcessOptions"#,
+            "proxy.sty": #"\RequirePackageWithOptions{first,second}"#,
+            "first.sty": #"\DeclareOption*{\typeout{A=\CurrentOption}}\ProcessOptions*\RequirePackage[marked]{second}"#,
+            "second.sty": #"\DeclareOption*{\typeout{B=\CurrentOption}}\ProcessOptions*"#
+        ])
+        XCTAssertEqual(result.messages, ["INNER=inner.cls-feature","OUTER=outer.cls","B=marked"])
+        XCTAssertEqual(result.inputs, ["main.tex","outer.cls","inner.cls","proxy.sty","first.sty","second.sty"])
+    }
+
+    func testForwardedOptionsOverwriteTheRecordWithoutReloadingAPackage() throws {
+        let main = #"\documentclass{baren}\usepackage[a]{first}\usepackage[b]{proxy}\usepackage[b]{first}\begin{document}X\end{document}"#
+        let files = ["first.sty": #"\DeclareOption*{\typeout{A=\CurrentOption}}\ProcessOptions*"#,
+                     "proxy.sty": #"\RequirePackageWithOptions{first}"#]
+        XCTAssertEqual(try evaluate(main, files).messages, ["A=a"])
+        let firstLoad = #"\documentclass{baren}\usepackage[b]{proxy}\begin{document}X\end{document}"#
+        XCTAssertEqual(try evaluate(firstLoad, files).messages, ["A=b"])
+    }
+
+    func testDependencyLoadingStaysRestrictedUntilTheLastOptionCompletes() throws {
+        let main = #"\documentclass[a,second]{sample}\begin{document}X\end{document}"#
+        for dependency in [#"\RequirePackage{dep}"#, #"\LoadClass{base}"#] {
+            let files = ["sample.cls": #"\DeclareOption{a}{"# + dependency + #"}\ProcessOptions"#,
+                         "dep.sty": "", "base.cls": ""]
+            XCTAssertThrowsError(try evaluate(main, files)) {
+                XCTAssertTrue(String(describing: $0).contains("Options Section"), String(describing: $0))
+            }
+        }
+        let files = ["sample.cls": #"\DeclareOption{a}{}\ProcessOptions\RequirePackage{dep}"#,
+                     "dep.sty": #"\typeout{AFTER}"#]
+        XCTAssertEqual(try evaluate(main, files).messages.first, "AFTER")
+    }
+
+    func testRepeatProcessingRetiresNamedBodiesAndRetainsTheWildcard() throws {
+        let main = #"\documentclass{baren}\usepackage[a,b]{sample}\begin{document}X\end{document}"#
+        let start = #"\DeclareOption{a}{\typeout{A}}\DeclareOption{b}{\ExecuteOptions{a}\typeout{B}}\DeclareOption*{\typeout{OTHER=\CurrentOption}}"#
+        let normal = start + #"\ProcessOptions\ExecuteOptions{a}\ProcessOptions"#
+        XCTAssertEqual(try evaluate(main, ["sample.sty":normal]).messages, ["A","B"])
+        let starred = start + #"\ProcessOptions\ProcessOptions*"#
+        XCTAssertEqual(try evaluate(main, ["sample.sty":starred]).messages, ["A","B","OTHER=a","OTHER=b"])
+        let redeclared = normal + #"\DeclareOption{b}{\typeout{NEW}}\ProcessOptions"#
+        XCTAssertEqual(try evaluate(main, ["sample.sty":redeclared]).messages, ["A","B","NEW"])
+    }
+
+    func testHandlerFinishesAssignmentsBeforeTheNextCallbackExpands() throws {
+        for command in [#"\ProcessOptions"#, #"\ProcessOptions*"#, #"\ExecuteOptions{a,b}"#] {
+            for rhs in ["1", #"\number\numexpr1"#] {
+                let declaration = #"\def\record#1{\typeout{#1}}\DeclareOption{a}{\count207="# + rhs + #"}\DeclareOption{b}{\ifnum\count207=1 \record{OK}\else\record{STALE}\fi}"#
+                let result = try evaluate(#"\documentclass[a,b]{sample}\begin{document}X\end{document}"#,
+                                          ["sample.cls":declaration + command])
+                XCTAssertEqual(result.messages, ["OK"], command + " " + rhs)
+            }
+        }
+    }
+
+    func testLoadedClassFinishesAssignmentBeforeParentExpandsConditional() throws {
+        let main = #"\documentclass{outer}\ifnum\count207=1 \typeout{OK}\else\typeout{STALE}\fi\begin{document}X\end{document}"#
+        let result = try evaluate(main, ["outer.cls":#"\LoadClass{baren}\count207=1%"#])
+        XCTAssertEqual(result.messages, ["OK"])
+    }
+
+    func testUnknownClassOptionsMayBeConsumedLaterByAPackage() throws {
+        let result = try evaluate(#"\documentclass[unused,used]{outer}\usepackage{inner}\begin{document}X\end{document}"#, [
+            "outer.cls": #"\ProcessOptions\relax"#,
+            "inner.sty": #"\DeclareOption{used}{\typeout{MATCH=\CurrentOption}}\DeclareOption*{\undefined}\ProcessOptions*"#
+        ])
+        XCTAssertEqual(result.messages, ["MATCH=used", "Unused global option(s): [unused]"])
+    }
+
+    func testOptionClashUnknownExplicitAndUnprocessedOptionsAreDiagnosed() {
+        let sources = [
+            (#"\usepackage[a]{known}\usepackage[b]{known}"#, #"\DeclareOption{a}{}\ProcessOptions"#, "Option clash"),
+            (#"\usepackage[b]{known}"#, #"\DeclareOption{a}{}\ProcessOptions"#, "Unknown option 'b'"),
+            (#"\usepackage[a]{known}"#, #"\ProvidesPackage{known}"#, "Unprocessed package option 'a'"),
+            (#"\usepackage[{key={a,b}}]{known}"#, #"\ProcessOptions"#, "Unknown option")
+        ]
+        for (load, definition, diagnostic) in sources {
+            XCTAssertThrowsError(try evaluate(#"\documentclass{baren}"# + load + #"\begin{document}X\end{document}"#, ["known.sty":definition])) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+
+    func testFormatAndDeclaredFileDates() throws {
+        let result = try evaluate(#"\documentclass{outer}[2030/01/01]\begin{document}X\end{document}"#, [
+            "outer.cls": #"\NeedsTeXFormat{LaTeX2e}[2024/11/01]\NeedsTeXFormat{LaTeX2e}[2024-11-02]\ProvidesClass{outer}[2024/04/01 sample]\typeout{VER=\csname ver@outer.cls\endcsname}"#
+        ])
+        XCTAssertEqual(result.messages.count,3)
+        XCTAssertTrue(result.messages[0].contains("2024-11-02"))
+        XCTAssertEqual(result.messages[1], "VER=2024/04/01 sample")
+        XCTAssertTrue(result.messages[2].contains("2030/01/01"))
+        XCTAssertThrowsError(try evaluate(#"\NeedsTeXFormat{OTHER}\bye"#))
+    }
+
+    func testLongAndStarredMacroArgumentBoundaries() throws {
+        let result = try evaluate(#"\long\def\a#1{L}\def\b#1{L}\ifx\a\b\typeout{BAD}\else\typeout{OK}\fi\newcommand\wide[1]{yes}\typeout{P=\wide{a\par b}}\providecommand*\wide[1]{no}\typeout{P=\wide{c\par d}}\bye"#)
+        XCTAssertEqual(result.messages, ["OK","P=yes","P=yes"])
+        for definition in [#"\newcommand*{\foo}[1]{X}"#, #"\providecommand*\foo[1]{X}"#, #"\def\foo#1{X}"#] {
+            XCTAssertThrowsError(try evaluate(definition + #"\foo{one\par two}\bye"#)) {
+                XCTAssertTrue(String(describing: $0).contains("non-long macro"))
+            }
+        }
+    }
+
+    func testCsnameRelaxCanBeDefinedButReservedNamesCannot() throws {
+        let result = try evaluate(#"\makeatletter\expandafter\@ifdefinable\csname made\endcsname{\def\made{OK}}\typeout{VAL=\made}\bye"#)
+        XCTAssertEqual(result.messages, ["VAL=OK"])
+        XCTAssertThrowsError(try evaluate(#"\newcommand\endthing{}\bye"#))
+        XCTAssertThrowsError(try evaluate(#"\makeatletter\@ifdefinable\relax{\undefined}\bye"#))
+    }
+}

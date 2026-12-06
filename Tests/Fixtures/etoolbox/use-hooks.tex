@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\def\word{A}
+\AddToHook{begindocument}{\appto\word{B}}
+\UseHook{begindocument}\appto\word{M}
+\begin{document}
+\word.
+\end{document}

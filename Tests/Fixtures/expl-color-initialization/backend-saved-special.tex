@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\bool_gset_false:N\g__kernel_backend_header_bool
+\sys_load_backend:n{dvips}
+\cs_set_protected:Npn\special#1{\errmessage{Public~special~was~used}}
+\typeout{BAREN-SAVED=\meaning\tex_special:D}
+\ExplSyntaxOff
+\begin{document}
+\noindent
+\ExplSyntaxOn
+\__color_backend_fill_rgb:n{0~0~1}Blue\__color_backend_fill_reset:
+\ExplSyntaxOff
+\end{document}

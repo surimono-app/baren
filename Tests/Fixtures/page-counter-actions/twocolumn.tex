@@ -1,0 +1,11 @@
+\documentclass[twocolumn]{article}
+\makeatletter\newcount\visits
+\g@addto@macro\cl@page{\global\advance\visits1\relax\typeout{BAREN-RESET=\thepage/\the\visits}}
+\makeatother
+\begin{document}
+\noindent Alpha\newpage
+\typeout{BAREN-COLUMN=\thepage/\the\visits}
+\noindent Bravo\newpage
+\typeout{BAREN-PAGE=\thepage/\the\visits}
+\noindent Charlie
+\end{document}

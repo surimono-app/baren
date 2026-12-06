@@ -1,0 +1,10 @@
+\documentclass{article}\begin{document}
+\newbox\whole\newbox\first
+\splittopskip=8pt \splitmaxdepth=2pt
+\setbox\whole=\vbox{\baselineskip=0pt\lineskip=0pt\lineskiplimit=0pt
+\hbox{Alpha}\vskip4pt plus2pt\hbox{Beta}\penalty-10000
+\kern4pt\vskip6pt\hbox{Gamma}\vskip2pt\hbox{Delta}}
+\setbox\first=\vsplit\whole to 25pt
+\typeout{BAREN-SPLIT=\the\ht\first/\the\dp\first;\the\ht\whole/\the\dp\whole}
+\box\first\vskip12pt\box\whole
+\end{document}

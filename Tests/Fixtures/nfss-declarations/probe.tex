@@ -1,0 +1,17 @@
+\makeatletter
+\def\known#1{\ifcsname#1\endcsname Y\else N\fi}
+\typeout{BAREN:init=\f@encoding/\f@family/\f@series/\f@shape}
+\DeclareFontEncoding{Probe}{}{}
+{\DeclareFontFamily{Probe}{sm}{\typeout{BAREN:family-ok}}
+ \DeclareFontShape{Probe}{sm}{mm}{n}{ <-6> cmr5 <6-> cmr10 }{\typeout{BAREN:shape-ok}}}
+\csname Probe+sm\endcsname\csname Probe/sm//n\endcsname
+\typeout{BAREN:series=\known{Probe/sm/m/n}/\known{Probe/sm/mm/n}}
+{\fontencoding{Probe}\fontfamily{small}\try@load@fontshape\try@load@fontshape
+ \typeout{BAREN:file=\known{Probe/small/m/n}/\f@encoding/\f@family}}
+\typeout{BAREN:restored=\f@encoding/\f@family}
+\csname Probe/small/m/n\endcsname
+\DeclareTextCommandDefault\glyphname[1]{\typeout{BAREN:default-#1}}
+\glyphname{a}\fontencoding{OT1}\selectfont
+\DeclareTextCommand\glyphname{OT1}[2][D]{\typeout{BAREN:ot1-#1/#2}}
+\ProvideTextCommand\glyphname{OT1}{\typeout{BAREN:wrong}}
+\glyphname{b}\glyphname[X]{c}

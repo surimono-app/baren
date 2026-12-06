@@ -1,0 +1,8 @@
+\documentclass{article}
+\begingroup\catcode`\!=6\gdef\a!1{#1}\endgroup
+\let\saved\a
+{\def\a#1{#1}\typeout{BAREN-INNER=\meaning\a}\ifx\a\saved\typeout{BAREN-LOCAL-SAME=yes}\else\typeout{BAREN-LOCAL-SAME=no}\fi}
+\typeout{BAREN-RESTORED=\meaning\a}\ifx\a\saved\typeout{BAREN-RESTORED-SAME=yes}\fi
+\newcommand\ordinary[1]{#1}
+\ifx\ordinary\a\typeout{BAREN-ORDINARY-SAME=yes}\else\typeout{BAREN-ORDINARY-SAME=no}\fi
+\begin{document}\saved{Saved}.\end{document}

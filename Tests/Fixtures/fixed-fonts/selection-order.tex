@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\begin{document}
+\AddToHook{selectfont}[fixed-order]{\typeout{BAREN-ORDER:\fontname\font;\f@size;\the\baselineskip;\number\ht\strutbox;\number\dp\strutbox}}
+\fontsize{12}{15}\selectfont
+\RemoveFromHook{selectfont}[fixed-order]
+\typeout{BAREN-UPDATED:\the\baselineskip;\number\ht\strutbox;\number\dp\strutbox}
+\AddToHook{selectfont}[fixed-order]{\def\size@update{\baselineskip17pt\let\size@update\relax}}
+\selectfont
+\RemoveFromHook{selectfont}[fixed-order]
+\typeout{BAREN-REPLACED:\the\baselineskip;\number\ht\strutbox;\number\dp\strutbox}
+\noindent AV\par\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}\pagestyle{empty}
+\ExplSyntaxOn
+\prg_new_eq_conditional:NNn\review_alias:n\review_missing:n{TF}
+\ifdefined\review_missing:nTF\typeout{BAREN-HELPER:source-defined}\else\typeout{BAREN-HELPER:source-undefined}\fi
+\ifx\review_missing:nTF\relax\typeout{BAREN-HELPER:source-relax}\else\typeout{BAREN-HELPER:source-other}\fi
+\ifdefined\review_alias:nTF\typeout{BAREN-HELPER:alias-defined}\else\typeout{BAREN-HELPER:alias-undefined}\fi
+\ifx\review_alias:nTF\relax\typeout{BAREN-HELPER:alias-relax}\else\typeout{BAREN-HELPER:alias-other}\fi
+{\globaldefs=1\prg_gset_eq_conditional:NNn\review_global:\review_local_missing:{TF}\globaldefs=0
+\ifx\review_local_missing:TF\relax\typeout{BAREN-HELPER:inner-source-relax}\fi}
+\ifdefined\review_local_missing:TF\typeout{BAREN-HELPER:leaked-source}\else\typeout{BAREN-HELPER:outer-source-undefined}\fi
+\ifx\review_global:TF\relax\typeout{BAREN-HELPER:global-alias-relax}\fi
+\ExplSyntaxOff
+\begin{document}Y\end{document}

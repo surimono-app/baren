@@ -1,0 +1,7 @@
+\count240=1 \dimen240=1pt \skip240=1pt \muskip240=1mu \toks240={old}
+\def\probe{old}\let\copyprobe\probe
+{\globaldefs=1
+ \count240=2 \dimen240=2pt \skip240=2pt plus 1fil \muskip240=2mu \toks240={new}
+ \def\probe{new}\let\copyprobe\probe\catcode33=13
+ \typeout{BAREN:POS-IN=\the\globaldefs/\the\count240/\the\dimen240/\the\skip240/\the\muskip240/\the\toks240/\probe/\copyprobe/\the\catcode33}}
+\typeout{BAREN:POS-OUT=\the\globaldefs/\the\count240/\the\dimen240/\the\skip240/\the\muskip240/\the\toks240/\probe/\copyprobe/\the\catcode33}

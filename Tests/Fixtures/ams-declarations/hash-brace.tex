@@ -1,0 +1,11 @@
+\documentclass{article}
+\def\punct#1#{(#1)}
+\def\marker#{*}
+\def\prefix#1;#{<#1>}
+\begin{document}
+\pagestyle{empty}
+\typeout{BAREN-HASH meaning=\meaning\punct}
+\typeout{BAREN-HASH args=\punct alpha{beta}/\marker{gamma}}
+\noindent\punct a{b} \prefix c;{d}.
+\iffalse\loop\ifnum 3>2 Q\repeat\else X\fi
+\end{document}

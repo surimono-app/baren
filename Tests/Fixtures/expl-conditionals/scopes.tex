@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prg_new_conditional:Nnn\probe_scope:{TF}{\prg_return_true:}
+{\prg_set_conditional:Nnn\probe_scope:{TF}{\prg_return_false:}
+\typeout{BAREN-COND:local=\probe_scope:TF{T}{F}}
+\prg_new_conditional:Npnn\probe_created:n#1{TF}{\ifnum#1=1~\prg_return_true:\else\prg_return_false:\fi}}
+\typeout{BAREN-COND:restored=\probe_scope:TF{T}{F}/created=\probe_created:nTF{1}{T}{F}}
+{\prg_gset_conditional:Npnn\probe_scope:{TF}{\prg_return_false:}}
+\typeout{BAREN-COND:global=\probe_scope:TF{T}{F}}
+{\prg_gset_protected_conditional:Nnn\probe_action:{TF}{\prg_return_true:}}
+\probe_action:TF{\typeout{BAREN-COND:global-protected=T}}{\typeout{BAREN-COND:bad}}
+{\prg_gset_protected_conditional:Npnn\probe_action:{TF}{\prg_return_false:}}
+\probe_action:TF{\typeout{BAREN-COND:bad}}{\typeout{BAREN-COND:global-protected=F}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

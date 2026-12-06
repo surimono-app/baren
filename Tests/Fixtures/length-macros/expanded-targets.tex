@@ -1,0 +1,11 @@
+\documentclass{article}
+\newlength\probeLength
+\def\target{\probeLength}
+\def\valueAmount{5pt plus 2fil minus 1pt}
+\setlength{\target}{\valueAmount}
+\typeout{BAREN-LENGTH:alias=\the\probeLength}
+\addtolength{\target}{\glueexpr 2pt plus 3fil\relax}
+\typeout{BAREN-LENGTH:expression=\the\probeLength}
+\setlength\count{17 12}\addtolength\count{17 -5}
+\typeout{BAREN-LENGTH:integer=\the\count17}
+\begin{document}L\end{document}

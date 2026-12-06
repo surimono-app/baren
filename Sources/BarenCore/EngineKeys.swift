@@ -1,0 +1,311 @@
+// Key values retain TeX tokens. Commas and equals signs inside a balanced
+// group belong to the value and a .code:n replacement runs only on assignment.
+struct FormatKeyContext {
+    // l3keys restores these temporaries after an assignment without undoing
+    // ordinary assignments made by user code in the same TeX group.
+    static let variables = ["l_keys_choice_tl", "l_keys_key_str", "l_keys_key_tl",
+                            "l_keys_path_str", "l_keys_path_tl", "l_keys_value_tl"]
+    let meanings: [TeXMeaning?]
+    let choiceIndex: Int64
+}
+
+struct FormatKey {
+    enum Action {
+        case code(TeXMacro)
+        case unknown(TeXMacro)
+        case lockedLoad
+        case tokenList(TeXSymbol)
+        case boolean(TeXSymbol, inverse: Bool, global: Bool)
+        case legacyBoolean(TeXSymbol, inverse: Bool, global: Bool)
+        case choice
+        case choices([String], TeXMacro)
+    }
+    var action: Action?
+    var fallback: [TeXToken]?
+    var valueRule = "optional"
+    var usage = "general"
+}
+
+extension EngineJob {
+    func splitKeys(_ tokens: [TeXToken], on separator: String, once: Bool = false, trim: Bool = true) -> [[TeXToken]] {
+        var parts: [[TeXToken]] = [[]]
+        var depth = 0
+        for token in tokens {
+            if depth == 0 && token.symbol.literal == separator && token.symbol.category == 12 && (!once || parts.count == 1) {
+                parts.append([])
+                continue
+            }
+            parts[parts.count - 1].append(token)
+            if token.symbol.category == 1 { depth += 1 }
+            if token.symbol.category == 2 { depth -= 1 }
+        }
+        guard trim else { return parts }
+        return parts.map { part in
+            guard let first = part.firstIndex(where: { $0.symbol.category != 10 }),
+                  let last = part.lastIndex(where: { $0.symbol.category != 10 }) else { return [] }
+            return Array(part[first...last])
+        }
+    }
+
+    func keyValue(_ tokens: [TeXToken]) -> [TeXToken] {
+        guard tokens.first?.symbol.category == 1, tokens.last?.symbol.category == 2 else { return tokens }
+        var level = 0
+        for token in tokens.dropLast() {
+            if token.symbol.category == 1 { level += 1 }
+            if token.symbol.category == 2 { level -= 1 }
+            if level == 0 { return tokens }
+        }
+        return Array(tokens.dropFirst().dropLast())
+    }
+
+    func formatKey(module: String, name: String) -> FormatKey? {
+        let path = keyPath(module: module, name: name)
+        return state.formatKeys[path.module]?[path.key]
+    }
+
+    private func keyPath(module: String, name: String) -> (module: String, key: String) {
+        let path = (module.isEmpty ? name : module + "/" + name)
+            .split(separator: "/", omittingEmptySubsequences: false).map { trimTeXWhitespace($0, includeNewlines: false) }
+        return (path.dropLast().joined(separator: "/"), path.last ?? "")
+    }
+
+    private func keyMacro(_ body: [TeXToken]) throws -> TeXMacro {
+        try validateBody(body, parameters: 1)
+        return TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil, isLong: true)
+    }
+
+    func braceKeyArgument(_ contents: [TeXToken]) -> [TeXToken] {
+        [TeXToken(symbol: .character("{", 1), point: point)] + contents +
+        [TeXToken(symbol: .character("}", 2), point: point)]
+    }
+
+    func mapCommaList(stored: Bool = false, assignVariable: Bool = false) throws {
+        // A clist variable already holds normalized comma-delimited items.
+        // As in l3clist, only literal n input undergoes trim and empty removal.
+        let list = try stored ? explVariableValue(nonspace("comma-list variable")) : argument()
+        let fields = list.isEmpty ? [] : splitKeys(list, on: ",", trim: !stored)
+        let variable = try assignVariable ? nonspace("comma-list mapping variable") : nil
+        if let variable { _ = try definitionTarget(variable) }
+        let body = try argument()
+        if variable == nil { try validateBody(body, parameters: 1) }
+        var work: [TeXToken] = []
+        for field in fields where stored || !field.isEmpty {
+            if let variable {
+                work += [controlToken("tl_set:Nn"), variable] + braceKeyArgument(keyValue(field)) + body
+            } else {
+                work += try replacingParameters(in: body, arguments: [keyValue(field)])
+            }
+            guard work.count <= 250_000 else { throw fail("Comma-list mapping exceeds token limit") }
+        }
+        try push(work)
+    }
+
+    func readFormatKeys(declare: Bool, explicitModule: Bool, knownOnly: Bool) throws {
+        let module = try explicitModule ? spellTokens(expandList(argument())) : optionKeyModule()
+        let fields = splitKeys(try argument(), on: ",")
+        var calls: [TeXToken] = []
+        for tokens in fields where !tokens.isEmpty {
+            if declare {
+                calls += [controlToken("baren@definekey")] + braceKeyArgument(symbolList(module, point)) + braceKeyArgument(tokens)
+            } else {
+                let (name, value) = try parseKeyField(tokens)
+                calls += keyApplication(module: module, name: name, rawValue: value, knownOnly: knownOnly)
+            }
+            guard calls.count <= 250_000 else { throw fail("Key list exceeds token limit") }
+        }
+        try push(calls)
+    }
+
+    func defineFormatKey() throws {
+        let module = try textArg()
+        let (name, value) = try parseKeyField(argument())
+        guard let dot = name.lastIndex(of: ".") else { throw fail("Missing key property or value: " + name) }
+        let key = trimTeXWhitespace(name[..<dot], includeNewlines: false)
+        let property = String(name[name.index(after: dot)...])
+        guard value != nil || property == "pass-to-packages" || property == "choice:" else {
+            throw fail("Missing key property value: " + name)
+        }
+        try defineKey(module: module, name: key, property: property, raw: value)
+    }
+
+    func lockLoadKeys(_ module: String) {
+        for name in state.loadKeysByDeclarationModule[module] ?? [] {
+            let path = keyPath(module: module, name: name)
+            state.formatKeys[path.module]?[path.key]?.action = .lockedLoad
+        }
+    }
+
+    func optionKeyModule() throws -> String {
+        try option().map { try spellTokens(expandList($0)) } ?? loader.stack.last?.basename ?? ""
+    }
+
+    func parseKeyField(_ tokens: [TeXToken]) throws -> (String, [TeXToken]?) {
+        let pair = splitKeys(tokens, on: "=", once: true)
+        let name = try trimTeXWhitespace(spellTokens(keyValue(pair[0]))[...], includeNewlines: false)
+        return (name, pair.count == 2 ? pair[1] : nil)
+    }
+
+    func keyApplication(module: String, name: String, rawValue: [TeXToken]?, knownOnly: Bool = false) -> [TeXToken] {
+        [controlToken(knownOnly ? "baren@applyknownkey" : "baren@applykey")] + braceKeyArgument(symbolList(module, point)) +
+            braceKeyArgument(symbolList(name, point)) + braceKeyArgument(symbolList(rawValue == nil ? "0" : "1", point)) +
+            braceKeyArgument(rawValue.map(keyValue) ?? [])
+    }
+
+    func declareUnknownKeyHandler() throws {
+        let module = try optionKeyModule(), body = try argument()
+        try validateBody(body, parameters: 2)
+        let macro = TeXMacro(prefix: [], delimiters: [[], []], body: body, optionalFirst: nil, isLong: true)
+        let path = keyPath(module: module, name: "unknown")
+        state.formatKeys[path.module, default: [:]][path.key, default: FormatKey()].action = .unknown(macro)
+    }
+
+    private func defineKey(module: String, name: String, property: String, raw: [TeXToken]?) throws {
+        guard !name.isEmpty else { throw fail("Empty key name") }
+        let path = keyPath(module: module, name: name)
+        var key = state.formatKeys[path.module]?[path.key] ?? FormatKey()
+        let value = keyValue(raw ?? [])
+        switch property {
+        case "code:n", "code":
+            key.action = .code(try keyMacro(value))
+        case "pass-to-packages":
+            let flag = try raw == nil ? "true" : textValue(value)
+            guard ["true", "false"].contains(flag) else { throw fail("Invalid pass-to-packages value: " + flag) }
+            // The kernel shares this list across class and package modules.
+            if flag == "true" { state.keysPassedToPackages.insert(path.key) }
+            else { state.keysPassedToPackages.remove(path.key) }
+        case "if", "ifnot", "legacy_if_set:n", "legacy_if_gset:n", "legacy_if_set_inverse:n", "legacy_if_gset_inverse:n":
+            let suffix = try textValue(value)
+            let target = TeXSymbol.control("if" + suffix)
+            if !isDefined(target) {
+                assign(target, .alias(.control("iffalse")), global: false)
+                for flag in ["true", "false"] {
+                    setTokenMacro(suffix + flag, [controlToken("let"), controlToken("if" + suffix), controlToken("if" + flag)])
+                }
+            }
+            key.action = .legacyBoolean(target, inverse: property == "ifnot" || property.contains("_inverse"),
+                                        global: property.contains("_gset"))
+            key.fallback = symbolList("true", point)
+        case "tl_set:N", "store", "bool_set:N", "bool_gset:N", "bool_set_inverse:N", "bool_gset_inverse:N":
+            guard value.count == 1 else { throw fail("A key variable must be one control sequence") }
+            let target = try definitionTarget(value[0])
+            if property == "tl_set:N" || property == "store" {
+                if !isDefined(target) { assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil)), global: true) }
+                key.action = .tokenList(target)
+            } else {
+                if !isDefined(target) { assign(target, .characterConstant(0), global: true) }
+                key.action = .boolean(target, inverse: property.contains("_inverse:"), global: property.hasPrefix("bool_gset"))
+                key.fallback = symbolList("true", point)
+            }
+        case "choice:":
+            guard raw == nil else { throw fail("choice: does not take a value") }
+            let parent = keyPath(module: "", name: path.module)
+            if case .choice? = state.formatKeys[parent.module]?[parent.key]?.action {
+                throw fail("Nested choice key: " + name)
+            }
+            key.action = .choice
+            let actionModule = path.module.isEmpty ? path.key : path.module + "/" + path.key
+            state.formatKeys[actionModule]?.removeValue(forKey: "unknown")
+        case "choices:nn":
+            let (choices, code) = try scanArgument(raw ?? []) { (try argument(), try argument()) }
+            let names = try splitKeys(choices, on: ",").map { try textValue(keyValue($0)) }
+            key.action = .choices(names, try keyMacro(code))
+        case "meta:n":
+            let call = [controlToken("baren@setkeys")] + braceKeyArgument(symbolList(module, point)) + braceKeyArgument(value)
+            key.action = .code(try keyMacro(call))
+        case "initial:n":
+            // Its code executes before the next declaration, which can redefine this very key.
+            try push(keyApplication(module: module, name: name, rawValue: raw))
+            return
+        case "default:n", "default":
+            key.fallback = value
+        case "value_forbidden:n", "value_required:n":
+            let flag = try textValue(value)
+            guard ["true", "false"].contains(flag) else { throw fail("Invalid key property boolean") }
+            key.valueRule = flag == "false" ? "optional" : (property == "value_forbidden:n" ? "forbidden" : "required")
+        case "usage", "usage:n":
+            let usage = try textValue(value)
+            guard ["general", "load", "preamble"].contains(usage) else { throw fail("Unknown key usage: " + usage) }
+            key.usage = usage
+            if usage == "load" { state.loadKeysByDeclarationModule[module, default: []].insert(name) }
+            else { state.loadKeysByDeclarationModule[module]?.remove(name) }
+        default: throw fail("Unsupported key property: " + property)
+        }
+        state.formatKeys[path.module, default: [:]][path.key] = key
+    }
+
+    func restoreKeyContext() throws {
+        guard let context = keyContexts.popLast() else { throw fail("Missing key execution context") }
+        for (name, meaning) in zip(FormatKeyContext.variables, context.meanings) {
+            state.definitions[.control(name)] = meaning
+        }
+        try writeCount(39, value: context.choiceIndex, global: false)
+    }
+
+    func applyFormatKey(knownOnly: Bool) throws {
+        let module = try textArg(), name = try textArg(), specified = try textArg() == "1"
+        let supplied = try argument()
+        let path = keyPath(module: module, name: name)
+        let keys = state.formatKeys[path.module]
+        let known = keys?[path.key]?.action != nil
+        if knownOnly && !known { return }
+        let key = known ? keys?[path.key] : keys?["unknown"]
+        guard let key, let action = key.action else {
+            throw fail("Unknown key: " + module + "/" + name)
+        }
+        guard key.usage != "preamble" || !document else { throw fail("Key used outside its allowed phase: " + name) }
+        guard !known || ((specified || key.valueRule != "required") && (!specified || key.valueRule != "forbidden")) else {
+            throw fail("Invalid value for key: " + name)
+        }
+        let value = specified ? supplied : key.fallback ?? []
+        keyContexts.append(FormatKeyContext(meanings: FormatKeyContext.variables.map { state.definitions[.control($0)] },
+                                            choiceIndex: state.counts[39] ?? 0))
+        try push([controlToken("baren@restorekey")])
+        let keyString = symbolList(path.key, point)
+        setTokenMacro("l_keys_key_str", keyString)
+        setTokenMacro("l_keys_key_tl", keyString)
+        let fullPath = path.module.isEmpty ? path.key : path.module + "/" + path.key
+        setTokenMacro("l_keys_path_str", symbolList(fullPath, point))
+        setTokenMacro("l_keys_value_tl", value.flatMap { $0.symbol.category == 6 ? [$0, $0] : [$0] })
+        // l3keys executes a choice child with the parent key's public context.
+        // #1 receives the original tokens, including in a custom unknown arm.
+        var chosen = action
+        if case .choice = action {
+            let spelling = try textValue(value)
+            let children = state.formatKeys[fullPath]
+            guard let selected = children?[spelling]?.action ?? children?["unknown"]?.action else {
+                throw fail("Unsupported choice for " + name + ": " + spelling)
+            }
+            chosen = selected
+        }
+        switch chosen {
+        case .choice: throw fail("Nested choice key: " + name)
+        case .unknown(let code):
+            try push(braceKeyArgument(keyString) + braceKeyArgument(value))
+            try macroCall(code)
+        case .lockedLoad:
+            if loader.keyProcessingDepth > 0 {
+                messages.append("Package " + module + " has already been loaded: ignoring load-time option " + name)
+            } else { throw fail("Key used outside its allowed phase: " + name) }
+        case .tokenList(let target):
+            let replacement = value.flatMap { $0.symbol.category == 6 ? [$0, $0] : [$0] }
+            assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: replacement, optionalFirst: nil)), global: false)
+        case .legacyBoolean(let target, let inverse, let global):
+            let flag = try textValue(value)
+            guard ["true", "false"].contains(flag) else { throw fail("Invalid boolean key value: " + flag) }
+            let truth = (flag == "true") != inverse
+            assign(target, .alias(.control(truth ? "iftrue" : "iffalse")), global: global)
+        case .boolean(let target, let inverse, let global):
+            let flag = try textValue(value)
+            guard ["true", "false"].contains(flag) else { throw fail("Invalid boolean key value: " + flag) }
+            assign(target, .characterConstant((flag == "true") != inverse ? 1 : 0), global: global)
+        case .choices(let choices, let code):
+            let choice = try textValue(value)
+            guard let index = choices.firstIndex(of: choice) else { throw fail("Unsupported choice for " + name + ": " + choice) }
+            setTokenMacro("l_keys_choice_tl", symbolList(choice, point))
+            try writeCount(39, value: Int64(index + 1), global: false)
+            try push(braceKeyArgument(value)); try macroCall(code)
+        case .code(let code):
+            try push(braceKeyArgument(value)); try macroCall(code)
+        }
+    }
+}

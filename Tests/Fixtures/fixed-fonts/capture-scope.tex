@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+{\DeclareFixedFont\fixed{OT1}{cmr}{bx}{n}{12}}
+\let\saved\fixed
+\DeclareFixedFont\fixed{OT1}{cmr}{m}{it}{10}
+\typeout{BAREN-ALIAS:\meaning\saved;\meaning\fixed}
+\begin{document}
+\fontsize{9}{13}\selectfont
+\noindent A{\saved B\typeout{BAREN-CAPTURE:\fontname\font;\f@size;\the\baselineskip}
+\selectfont C\typeout{BAREN-NFSS:\fontname\font;\f@size;\the\baselineskip}}D\par
+\noindent{\fixed E}F\par
+\end{document}

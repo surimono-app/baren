@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath}
+\DeclareTextFontCommand{\myit}{\itshape}
+\DeclareTextFontCommand{\myup}{\upshape}
+\DeclareTextFontCommand{\mysfi}{\usefont{OT1}{cmr}{m}{sl}}
+\DeclareTextFontCommand{\mysfb}{\usefont{OT1}{cmr}{bx}{n}}
+\pagestyle{empty}
+\begin{document}
+\newcommand\probe[2]{\setbox0=\hbox{#2}\typeout{BAREN-#1=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{MATH}{\(a+\myit{fi}\)}
+\probe{SCRIPT}{\(x_{\myit{fi}}\)}
+\probe{SCRIPTSCRIPT}{\(x_{y_{\myit{fi}}}\)}
+\probe{SANS}{\(a+\mysfi{f}+\mysfb{f}\)}
+\probe{NESTED}{\(x_{\myit{f\myup{x}f}}\)}
+\end{document}

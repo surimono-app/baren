@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\let\originalDocument\document
+\def\document#1{\typeout{BAREN-ENTRY-ARGUMENT=#1}\originalDocument}
+\begin{document}{Argument}\noindent Argument entry.\end{document}

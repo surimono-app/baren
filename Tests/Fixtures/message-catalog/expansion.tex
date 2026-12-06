@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\word{old}
+\msg_new:nnn {probe}{lazy}{\word}
+\msg_new:nnx {probe}{eager}{\word}
+\msg_new:nnxx {probe}{both}{\word}{\word}
+\def\word{new}
+\typeout{BAREN-MSG:\use:c{msg~text~>~probe/lazy}{}{}{}{}}
+\typeout{BAREN-MSG:\use:c{msg~text~>~probe/eager}{}{}{}{}}
+\typeout{BAREN-MSG:\use:c{msg~extra~text~>~probe/both}{}{}{}{}}
+\def\module{probe}
+\msg_if_exist:nnTF {\module}{lazy}{\typeout{BAREN-MSG:expanded-name}}{\typeout{BAREN-MSG:wrong}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

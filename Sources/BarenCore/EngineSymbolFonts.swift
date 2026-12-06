@@ -1,0 +1,111 @@
+extension EngineJob {
+    static let defaultSymbolFaces = [0: "OT1/cmr/m/n", 1: "OML/cmm/m/it", 2: "OMS/cmsy/m/n", 3: "OMX/cmex/m/n"]
+
+    func mathFamily(named name: String) throws -> Int {
+        guard case .characterConstant(let index)? = state.definitions[.control("sym" + name)], symbolFaces[index] != nil else {
+            throw fail("Unknown symbol font: " + name)
+        }
+        return index
+    }
+
+    private func readMathFace() throws -> String {
+        let encoding = try textArg(), family = try textArg(), series = try textArg(), shape = try textArg()
+        guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
+        return [encoding, family, series, shape].joined(separator: "/")
+    }
+
+    private func allocateMathGroup() throws -> Int {
+        let current = state.counts[18] ?? 3
+        guard (-1..<15).contains(current) else { throw fail("No remaining eight-bit TeX math families") }
+        let next = Int(current + 1)
+        try writeCount(18, value: Int64(next), global: true)
+        return next
+    }
+
+    func declareSymbolFont(_ setVersion: Bool) throws {
+        guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
+        let name = try textArg(), version = setVersion ? try textArg() : "normal"
+        let face = try readMathFace()
+        guard ["normal","bold"].contains(version) else { throw fail("Unknown math version: " + version) }
+        let index: Int
+        if let previous = try? mathFamily(named: name) { index = previous }
+        else if setVersion { throw fail("Unknown symbol font: " + name) }
+        else {
+            index = try allocateMathGroup()
+            assign(.control("sym" + name), .characterConstant(index), global: true)
+        }
+        if version == "normal" { symbolFaces[index] = face }
+        if !setVersion || version == "bold" { boldSymbolFaces[index] = face }
+    }
+
+    func declareMathAlphabet(_ command: String) throws {
+        guard !document else { throw fail(command + " can be used only in the preamble") }
+        let name = try register(argument()), target = TeXSymbol.control(name)
+        if command == "DeclareSymbolFontAlphabet" {
+            let family = try mathFamily(named: textArg())
+            alphabetFamilies[name] = family
+        } else {
+            let version = command == "SetMathAlphabet" ? try textArg() : "normal"
+            let face = try readMathFace()
+            guard ["normal","bold"].contains(version) else { throw fail("Unknown math version: " + version) }
+            if command == "SetMathAlphabet" && alphabetFaces[name] == nil {
+                throw fail("Undefined math alphabet: " + name)
+            }
+            alphabetFaces[name, default: [:]][version] = face
+            if command == "SetMathAlphabet" { return }
+        }
+        guard availableForDefinition(target) || alphabetCommands.contains(name) else { throw fail("Math alphabet already defined: " + name) }
+        alphabetCommands.insert(name)
+        let argument = TeXToken(symbol: .character("#", 6), point: point)
+        let one = TeXToken(symbol: .character("1", 12), point: point)
+        let body = [controlToken("baren@mathalphabet")] + counterArgument(name) + [controlToken("bgroup"), argument, one, controlToken("egroup")]
+        installRobust(target, meaning: .macro(TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil)), global: true)
+    }
+
+    func selectMathAlphabet() throws {
+        let name = try textArg()
+        let index: Int
+        if let allocated = alphabetFamilies[name] { index = allocated }
+        else if let versions = alphabetFaces[name], let normal = versions["normal"] {
+            index = try allocateMathGroup()
+            symbolFaces[index] = normal
+            boldSymbolFaces[index] = versions["bold"] ?? normal
+            alphabetFamilies[name] = index
+        } else { throw fail("Undefined math alphabet: " + name) }
+        let argument = try expandedOperand("opening math alphabet group")
+        guard argument.symbol.category == 1 || primitiveName(argument) == "bgroup" else { throw fail("Expected math alphabet group") }
+        // pLaTeX nests the Japanese and Latin alphabet commands. Each one
+        // selects its own family register inside the argument group.
+        let encoding = symbolFaces[index]?.split(separator: "/").first
+        let register = encoding.map { engineProfile.isKanjiEncoding(String($0)) } == true ? "jfam" : "fam"
+        try push([argument, controlToken(register)] + symbolList(String(index), point) + [controlToken("relax")])
+    }
+
+    func declareMathDelimiter() throws {
+        guard !document else { throw fail("DeclareMathDelimiter can be used only in the preamble") }
+        let target = try argument(), typeOrFamily = try argument()
+        guard target.count == 1 else { throw fail("Expected a single math delimiter") }
+        let symbol = target[0].symbol
+        let cls: Int?, smallName: String
+        if symbol.name != nil || (typeOrFamily.count == 1 && typeOrFamily[0].symbol.name.flatMap({ Self.mathClasses[$0] }) != nil) {
+            cls = try declaredMathClass(typeOrFamily)
+            smallName = try textArg()
+        } else { cls = nil; smallName = try textValue(typeOrFamily) }
+        let small = try mathFamily(named: smallName) * 256 + scanArgument(argument()) { try eightBitCharacterCode() }
+        let large = try mathFamily(named: textArg()) * 256 + scanArgument(argument()) { try eightBitCharacterCode() }
+        let code = small * 4096 + large
+        if let name = symbol.name {
+            guard let cls, availableForDefinition(symbol) || (try? meaning(of: target[0]))?.contains("\\delimiter") == true else {
+                throw fail("Math delimiter is already defined: " + name)
+            }
+            let hex = String(cls * 0x1000000 + code, radix: 16, uppercase: true)
+            let digits = String(repeating: "0", count: 7 - hex.count) + hex
+            let body = [controlToken("delimiter")] + symbolList("\"" + digits + " ", point)
+            assign(symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil, isProtected: true)), global: true)
+        } else if let scalar = symbol.literal?.unicodeScalars.first, scalar.value <= 255 {
+            let index = Int(scalar.value)
+            if let cls { try assignMathCode(cls * 4096 + small, to: index, delimiter: false, global: true) }
+            try assignMathCode(code, to: index, delimiter: true, global: true)
+        } else { throw fail("Expected an eight-bit math delimiter") }
+    }
+}

@@ -1,0 +1,7 @@
+\makeatletter
+\def\basename{piece}
+\IfFileExists{\basename.tex}{\typeout{BAREN: exists}}{\typeout{BAREN: missing}}
+\InputIfFileExists{\basename.tex}{\def\before{YES}\typeout{BAREN: before}}{\typeout{BAREN: absent}}
+\typeout{BAREN: after=\inside}
+\IfFileExists{missing-stub.tex}{\typeout{BAREN: unexpected}}{\typeout{BAREN: missing}}
+\InputIfFileExists{missing-stub.tex}{\typeout{BAREN: unexpected}}{\typeout{BAREN: skipped}}

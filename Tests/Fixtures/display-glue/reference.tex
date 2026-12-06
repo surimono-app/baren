@@ -1,0 +1,22 @@
+% This INITEX harness compares natural vertical/display list placement, using the
+% same fixed glyph box for the isolated uppercase formula in both implementations.
+% Page dimensions are taken from the Baren class. We compare body-relative
+% positions, so that the two output routines need not use the same margins.
+\catcode123=1 \catcode125=2 \catcode36=3 \catcode35=6
+\font\ten=barenroman at 10pt
+\font\sy=cmsy10 \font\ex=cmex10
+\textfont2=\sy \scriptfont2=\sy \scriptscriptfont2=\sy
+\textfont3=\ex \scriptfont3=\ex \scriptscriptfont3=\ex
+\ten \baselineskip=13pt \lineskip=1pt \lineskiplimit=0pt
+\parindent=0pt \parfillskip=0pt plus 1fil
+\dimendef\paperwidth=16 \dimendef\paperheight=17 \dimendef\textheight=18
+\dimendef\leftmargin=19 \dimendef\topmargin=20
+\let\textwidth=\hsize \let\finish=\end
+\let\bgroup={ \let\egroup=}
+\def\NeedsTeXFormat#1{} \def\ProvidesClass#1{}
+\def\setlength#1#2{#1=#2\relax}
+\def\documentclass#1{\input #1.cls\relax}
+\def\begin#1{\setbox0=\vbox\bgroup}
+\def\end#1{\par\egroup\shipout\box0\finish}
+\def\[#1\]{$$\hbox{#1}$$}
+\input main.tex

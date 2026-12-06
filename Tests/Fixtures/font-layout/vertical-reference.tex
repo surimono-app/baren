@@ -1,0 +1,11 @@
+% Two page-builder cases: tight/negative baseline skips, and a first box
+% taller than topskip. This uses exactly the fixed TFM shipped with Baren.
+\catcode123=1 \catcode125=2
+\font\ten=barenroman at 10pt
+\font\large=barenroman at 80pt
+\hsize=300pt \vsize=171pt \topskip=45pt \parskip=0pt
+\ten \lineskip=1pt \lineskiplimit=0pt
+\hbox{g}\baselineskip=0pt\hbox{A}\baselineskip=-2pt\hbox{B}
+\penalty-10000
+\large \hbox{H}\penalty-10000
+\end

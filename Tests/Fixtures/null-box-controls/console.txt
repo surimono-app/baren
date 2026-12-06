@@ -1,0 +1,26 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) (preloaded format=pdflatex)
+entering extended mode
+(./main.tex
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-01-18>
+(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2024/06/29 v1.4n Standard LaTeX document class
+(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo))
+NULL:DEF=macro:->\hbox {}
+NULL:HBOX
+NULL:SIZE=0.0pt/0.0pt/0.0pt/1
+NULL:PACKED=5.0pt/-3.0pt/3.0pt/2
+NULL:AFTER=7.0pt/0.0pt/0.0pt
+NULL:AFTER=7.0pt/2.0pt/0.0pt
+NULL:AFTER=7.0pt/2.0pt/1.0pt
+NULL:EMPTY=0.0pt/0.0pt/0.0pt
+(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)
+No file main.aux.
+
+[1
+
+pdfTeX warning: /usr/bin/pdftex (file pdftex.map): cannot open font map file
+] (./main.aux) ) </usr/share/texlive/texmf-dist/fonts/pk/ljfour/public/cm/dpi60
+0/cmr10.pk>
+Output written on main.pdf (1 page, 3573 bytes).
+Transcript written on main.log.

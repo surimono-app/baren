@@ -1,0 +1,125 @@
+import XCTest
+@testable import BarenCore
+
+final class FloatLayoutTests: XCTestCase {
+    private func compile(_ body: String, preamble: String = "") throws -> CompilationOutput {
+        let cls = #"""
+            \ProvidesClass{floats}
+            \textwidth=150pt\textheight=120pt\onecolumn
+            \def\normalsize{\fontsize{10pt}{12pt}\selectfont}
+            \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+            \def\fnum@figure{Figure\nobreakspace\thefigure}
+            \newenvironment{figure}{\@float{figure}}{\end@float}
+            \long\def\@makecaption#1#2{\vskip5pt\noindent#1: #2\par}
+            """#
+        return try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": "\\documentclass{floats}\n" + preamble + "\n\\begin{document}" + body + "\\end{document}",
+            "floats.cls": cls
+        ])
+    }
+
+    func testSpacesBetweenFloatPlacementLetters() throws {
+        func compose(_ options: String) throws -> [Int64] {
+            let result = try compile("Lead.\\par\\begin{figure}[" + options + "]Box.\\end{figure}Tail.")
+            return result.document.pages.flatMap { $0.runs.map(\.ySP) }
+        }
+        XCTAssertEqual(try compose(" !ht"), try compose("!ht"))
+        XCTAssertEqual(try compose("h t"), try compose("ht"))
+    }
+
+    func testRunInHeadingWaitsForParagraphAfterVerticalFigure() throws {
+        let result = try compile(#"""
+            \titlehere{Title}\begin{figure}[h]Box.\caption{First.}\end{figure}Body.
+            """#, preamble: #"""
+            \makeatletter\newcounter{paragraph}
+            \def\titlehere{\@startsection{paragraph}{4}{0pt}{3pt}{-4pt}{\bfseries}}\makeatother
+            """#)
+        let text = result.document.pages.flatMap(\.runs).map(\.text).joined()
+        let box = try XCTUnwrap(text.range(of: "Box."))
+        let title = try XCTUnwrap(text.range(of: "Title"))
+        let body = try XCTUnwrap(text.range(of: "Body."))
+        XCTAssertLessThan(box.lowerBound, title.lowerBound)
+        XCTAssertLessThan(title.lowerBound, body.lowerBound)
+        let runs = result.document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.role == "heading" }.map(\.text).joined(), "Title")
+        let aux = try XCTUnwrap(result.auxiliary.files["main.aux"])
+        let figure = try XCTUnwrap(aux.range(of: #"\@writefile{lof}"#))
+        let contents = try XCTUnwrap(aux.range(of: #"\@writefile{toc}"#))
+        XCTAssertLessThan(figure.lowerBound, contents.lowerBound)
+    }
+
+    func testDeferredCaptionAndLabelTakeTheShippedFloatPage() throws {
+        let result = try compile(#"Start.\begin{figure}[p]Box.\caption[Short]{Full title}\label{f}\end{figure}\clearpage Page \pageref{f}."#)
+        XCTAssertEqual(result.document.pages.count, 3)
+        let text = result.document.pages.map { $0.runs.map(\.text).joined() }
+        XCTAssertTrue(text[0].contains("Start."))
+        XCTAssertTrue(text[1].contains("Figure1:Fulltitle"))
+        XCTAssertTrue(text[2].contains("Page2."))
+        let aux = try XCTUnwrap(result.auxiliary.files["main.aux"])
+        XCTAssertTrue(aux.contains(#"\newlabel{f}{{1}{2}"#))
+        XCTAssertTrue(aux.contains(#"\numberline {1}{\ignorespaces Short}}{2}"#))
+        XCTAssertTrue(result.auxiliary.unresolved.isEmpty)
+    }
+
+    func testHorizontalFloatPreservesSpacesAndRunsAfterItsSourceLine() throws {
+        let result = try compile(#"Left \begin{figure}[h]Box.\end{figure} Right.\par End."#)
+        let runs = result.document.pages[0].runs
+        func run(_ word: String) throws -> GlyphRun { try XCTUnwrap(runs.first { $0.text == word }) }
+        let a = try run("Left"), b = try run("Right."), box = try run("Box."), end = try run("End.")
+        XCTAssertEqual(a.ySP, b.ySP)
+        XCTAssertLessThan(b.ySP, box.ySP)
+        XCTAssertLessThan(box.ySP, end.ySP)
+        let plain = try compile("Left Right.")
+        XCTAssertEqual(b.xSP, plain.document.pages[0].runs.first { $0.text == "Right." }?.xSP)
+    }
+
+    func testSingleColumnUsesFinalPreambleWidthInsideAndOutsideFloat() throws {
+        let result = try compile(#"""
+            \typeout{body/\the\hsize/\the\linewidth/\the\columnwidth}
+            \begin{figure}[h]\typeout{float/\the\hsize/\the\linewidth/\the\columnwidth}X.\end{figure}
+            """#, preamble: #"\setlength{\textwidth}{95pt}"#)
+        XCTAssertTrue(result.document.messages.contains("body/95.0pt/95.0pt/95.0pt"))
+        XCTAssertTrue(result.document.messages.contains("float/95.0pt/95.0pt/95.0pt"))
+    }
+
+    func testGlobalPDFWidthInsideFloatSurvivesButLocalHeightStaysInTheFloat() throws {
+        let output = try compile(#"""
+            First.\par
+            \begin{figure}[ht]\pdfpageheight=199pt\global\pdfpagewidth=250pt
+            \rule{20pt}{5pt}\end{figure}
+            Second.\newpage Third.
+            """#, preamble: #"\pdfpageheight=300pt"#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.count, 2)
+        XCTAssertEqual(pages.map(\.mediaWidthSP), [250*65536,250*65536])
+        XCTAssertEqual(pages.map(\.mediaHeightSP), [300*65536,300*65536])
+    }
+
+    func testStoredMaterialSurvivesFloatWithTeXRegisterScoping() throws {
+        let result = try compile(#"""
+            \setbox0=\hbox{Outer}
+            \begin{figure}[p]
+              \setbox0=\hbox{Local}\global\setbox1=\hbox{Saved}
+              \leavevmode\copy0\copy1
+            \end{figure}
+            \leavevmode\copy0\copy1\box1\copy1\par
+            \begin{figure}[p]\leavevmode\copy0\end{figure}
+            """#)
+        let text = result.document.pages.map { $0.runs.map(\.text).joined() }
+        XCTAssertTrue(text[0].contains("OuterSavedSaved"))
+        XCTAssertFalse(text[0].contains("Local"))
+        XCTAssertTrue(text[1].contains("LocalSavedOuter"))
+    }
+
+    func testMisplacedCaptionNestedFloatsAndUnknownPlacementAreDiagnosed() throws {
+        for (body, message) in [
+            (#"\caption{Lost}"#, "Caption outside a float"),
+            (#"\begin{figure}\begin{figure}X\end{figure}\end{figure}"#, "outer paragraph mode"),
+            (#"\begin{figure}[q]Text\end{figure}"#, "Invalid float placement")
+        ] {
+            XCTAssertThrowsError(try compile(body)) { error in
+                XCTAssertTrue(String(describing: error).contains(message), String(describing: error))
+            }
+        }
+    }
+}

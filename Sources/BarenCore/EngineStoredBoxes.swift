@@ -1,0 +1,214 @@
+// A unique id identifies the packed list. Copies and group snapshots share
+// those fragments. The width, height and depth of a register remain mutable.
+enum BoxDimension: String { case width = "wd", height = "ht", depth = "dp" }
+
+struct StoredHorizontalBox {
+    // Separate from the strut material: a detached box must keep vbox type.
+    static let emptyVerticalMaterial = -2
+
+    // Compact struts have no painted fragments, but their original rule
+    // dimensions must survive copies, mutable register dimensions and lastbox.
+    // Reserve the values below -2 for job-local strut identities; -1 and -2
+    // retain their existing empty horizontal/vertical material meanings.
+    static func compactStrutMaterial(boxID: Int) -> Int { -boxID - 3 }
+    static func isCompactStrutMaterial(_ material: Int) -> Bool { material <= -3 }
+
+    var id: Int
+    var mathDirection = false
+    let material: Int
+    let writes: [Int]
+    var precedingPenalty: Int64 = 0
+    var verticalList: [PackedVerticalNode]? = nil
+    var strutRule: (height: Int64, depth: Int64)? = nil
+    var packedHeight: Int64? = nil
+    var contentOffset: Int64 { packedHeight.map { $0 - height } ?? 0 }
+    var width: Int64
+    var height: Int64
+    var depth: Int64
+
+    subscript(_ dimension: BoxDimension) -> Int64 {
+        get {
+            switch dimension {
+            case .width: return width
+            case .height: return height
+            case .depth: return depth
+            }
+        }
+        set {
+            switch dimension {
+            case .width: width = newValue
+            case .height: height = newValue
+            case .depth: depth = newValue
+            }
+        }
+    }
+}
+
+extension EngineJob {
+    func allocateBoxID() -> Int {
+        defer { nextStoredBoxID += 1 }
+        return nextStoredBoxID
+    }
+
+    func appendStoredBox(_ box: StoredHorizontalBox, at source: SourcePoint) throws {
+        try prepareExplicitOutputText(at: source)
+        knownBoxMaterials[box.material] = box
+        // Each occurrence has its own shipout. The unexpanded write tokens
+        // belong to the stored box until it enters the page (possibly twice).
+        var copies: [Int: Int] = [:]
+        for id in box.writes {
+            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
+            copies[id] = try queueOperation(operation, stored: storesBoxWrites)
+        }
+        if box.contentOffset != 0 {
+            var part = PositionedRegisterBox(material: box.material, width: box.width, height: box.height, depth: box.depth,
+                                             shift: box.contentOffset, writes: copies)
+            part.boxNode = true
+            emit(.positionedRegisterBoxes([part], box.width, box.height, box.depth, source))
+        } else {
+            emit(.appendStoredBox(id: box.material, width: box.width, height: box.height, depth: box.depth, writes: copies, source))
+        }
+    }
+
+    func unpackHorizontalBox(remove: Bool, at point: SourcePoint) throws {
+        let index = try countIndex()
+        guard let box = state.boxes[index] else { return }
+        guard box.verticalList == nil else { throw fail("Cannot unbox a vertical box into a horizontal list") }
+        var copies: [Int: Int] = [:]
+        for id in box.writes {
+            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
+            copies[id] = try queueOperation(operation, stored: storesBoxWrites)
+        }
+        if remove { takeBox(index) }
+        if let rule = box.strutRule {
+            emit(.verticalRule(width: 0, height: rule.height, depth: rule.depth, point))
+        } else {
+            emit(.unpackHorizontalBox(box.material, writes: copies, point))
+        }
+    }
+
+    func storeBox(_ box: StoredHorizontalBox?, in register: Int, global: Bool) {
+        state.boxes[register] = box
+        if global { for i in saved.indices { saved[i].boxes[register] = box } }
+    }
+
+    func takeBox(_ index: Int) {
+        guard let box = state.boxes.removeValue(forKey: index) else { return }
+        // TeX removes the current list without creating a new save level.
+        for i in saved.indices.reversed() {
+            guard saved[i].boxes[index]?.id == box.id else { break }
+            saved[i].boxes[index] = nil
+        }
+    }
+
+    // A horizontal box is filled by ordinary execution. An enclosing math
+    // or vertical list resumes only after its assignment group has closed.
+    func executeNestedBoxAssignment(_ token: TeXToken) throws {
+        let depth = saved.count
+        try execute(token)
+        while saved.count > depth {
+            let next = try take("material in a nested box assignment")
+            if try !expandOne(next) { try execute(next) }
+        }
+    }
+
+    func startStoredBox(global: Bool, at source: SourcePoint) throws {
+        let dest = try countIndex()
+        try scanOptionalEquals()
+        let kind = try expandedOperand("box assignment")
+        try checkRunningHeadToken(kind)
+        switch primitiveName(kind) {
+        case "box", "copy":
+            let index = try countIndex()
+            var box = state.boxes[index]
+            if primitiveName(kind) == "box" { takeBox(index) }
+            else if box != nil { box!.id = allocateBoxID() }
+            storeBox(box, in: dest, global: global)
+            try finishAssignment()
+        case "vsplit":
+            let parts = try splitVerticalRegister(at: kind.point)
+            storeBox(parts, in: dest, global: global)
+            try finishAssignment()
+        case "lastbox":
+            storeBox(try takeLastBox(at: kind.point), in: dest, global: global)
+            try finishAssignment()
+        case "vbox", "vtop":
+            let box = try packVerticalBox(primitiveName(kind) == "vtop" ? .vtop : .vbox)
+            storeBox(box, in: dest, global: global)
+            try finishAssignment()
+        case "hbox":
+            emit(.beginBoxMeasurement(source))
+            try openHorizontalBox(at: source)
+            storedBoxGroups[saved.count] = (dest, global)
+            try finishAssignment()
+        default: throw EngineDiagnostic(point: kind.point, reason: "Expected a horizontal box, box or copy in box assignment")
+        }
+    }
+
+    // TeX detaches only the terminal box node. It does not search past glue,
+    // a rule, a mark, or a penalty, and it leaves the vertical list's prevdepth
+    // unchanged. A surrounding simple group cannot restore the detached node.
+    func takeLastBox(at source: SourcePoint) throws -> StoredHorizontalBox? {
+        if scanningInternalVerticalList, let level = verticalBoxLevels.indices.last {
+            guard verticalBoxLevels[level].packingNodes,
+                  !groups.dropFirst(verticalBoxLevels[level].group).contains(where: { $0.kind == .noAlign || $0.kind == .alignment }) else {
+                throw EngineDiagnostic(point: source, reason: "Removing the last box in a pending alignment is unsupported")
+            }
+            guard case .box(let box)? = verticalBoxLevels[level].nodes.last else { return nil }
+            verticalBoxLevels[level].nodes.removeLast()
+            return box
+        }
+        let id = allocateBoxID()
+        emit(.takeLastHorizontalBox(id, source))
+        try advanceLayoutProbe()
+        guard let taken = pageProbe?.lastTakenHorizontalBox else { return nil }
+        var box = taken.box
+        // A box detached from the current paragraph is no longer scheduled
+        // for this page. Retain its operations as stored box material so a
+        // later copy, unbox or shifted insertion can create new shipout IDs.
+        for id in box.writes {
+            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+            guard io.storedWrites[id] != nil else { throw fail("Missing detached box write operation") }
+        }
+        box.mathDirection = innerMathList != nil
+        if let material = taken.originalMaterial, let original = knownBoxMaterials[material] {
+            box.verticalList = original.verticalList
+            box.strutRule = original.strutRule
+            // The detached fragments already use this box's baseline. A vtop
+            // must not apply its original baseline offset a second time.
+            box.packedHeight = original.packedHeight == nil ? nil : box.height
+        }
+        return box
+    }
+
+    func captureHorizontalBox(kind: GroupKind = .hbox, at source: SourcePoint) throws -> StoredHorizontalBox {
+        let group = saved.count
+        emit(.beginBoxMeasurement(source))
+        try openHorizontalBox(kind: kind, at: source)
+        while saved.count > group {
+            let next = try take("end of horizontal box")
+            if try !expandOne(next) { try execute(next) }
+        }
+        let id = allocateBoxID()
+        emit(.storeMeasuredBox(id))
+        try advanceLayoutProbe()
+        guard let measured = pageProbe?.measuredBox else { throw fail("Cannot pack horizontal math material") }
+        let writes = pageProbe?.measuredWrites ?? []
+        for write in writes {
+            if let operation = io.pending.removeValue(forKey: write) { io.storedWrites[write] = operation }
+            guard io.storedWrites[write] != nil else { throw fail("Missing captured box write operation") }
+        }
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes,
+                                   width: measured.width, height: measured.height, depth: measured.depth)
+    }
+
+    func finishStoredBox(register: Int, global: Bool) throws {
+        let id = allocateBoxID()
+        emit(.storeMeasuredBox(id))
+        try advanceLayoutProbe()
+        guard let box = pageProbe?.measuredBox else { throw fail("Missing stored horizontal box") }
+        let writes = pageProbe?.measuredWrites ?? []
+        storeBox(StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes, width: box.width, height: box.height,
+                                     depth: box.depth), in: register, global: global)
+    }
+}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{headings}
+\ExplSyntaxOn
+\seq_new:N \g_head_probe_seq
+\seq_gput_left:Nn \g_head_probe_seq {OLD}
+\cs_new_protected:Npn \changing {\seq_gput_left:Nn \g_head_probe_seq {NEW}H}
+\cs_new:Npn \headvalue {\seq_use:Nn \g_head_probe_seq {|}}
+\ExplSyntaxOff
+\begin{document}\markright{\changing}\noindent A.\newpage
+\typeout{BAREN-SEQ|\headvalue}B.\end{document}

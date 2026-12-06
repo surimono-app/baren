@@ -1,0 +1,8 @@
+\documentclass{article}
+\AddToHook{begindocument/missing}{\typeout{BAREN-HOOK:wrong-begin}}
+\AddToHook{enddocument/missing}{\typeout{BAREN-HOOK:wrong-end}}
+\UseHook{begindocument/missing}\UseHook{enddocument/missing}
+\typeout{BAREN-HOOK:pending}
+\NewHook{begindocument/missing}\UseHook{begindocument/missing}
+\RemoveFromHook{begindocument}[*]\RemoveFromHook{enddocument}[top-level]
+\begin{document}X\end{document}

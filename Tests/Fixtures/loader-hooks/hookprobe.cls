@@ -1,0 +1,9 @@
+\ProvidesClass{hookprobe}
+\def\normalsize{\fontsize{10}{12}\selectfont}
+\DeclareOption*{}
+\ProcessOptions\relax
+\AtBeginDocument{\typeout{BAREN:begin-class-first}}
+\AtEndDocument{\typeout{BAREN:end-class-first}}
+\RequirePackage[local]{hooksub}
+\AtBeginDocument{\typeout{BAREN:begin-class-last}}
+\AtEndDocument{\typeout{BAREN:end-class-last}}

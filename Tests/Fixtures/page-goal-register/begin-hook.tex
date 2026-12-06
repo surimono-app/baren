@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\AtBeginDocument{\vsize=20pt}
+\begin{document}
+\noindent A\par
+\typeout{GOAL:A=\the\pagegoal/\the\vsize}
+\noindent B\par\noindent C\par
+\typeout{GOAL:B=\the\pagegoal/\the\vsize}
+\end{document}

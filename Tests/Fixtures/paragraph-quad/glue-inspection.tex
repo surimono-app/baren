@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\newsavebox{\proofbox}
+\sbox{\proofbox}{A\quad\skip0=\lastskip\typeout{BAREN-GLUE:\the\skip0}\unskip B}
+\typeout{BAREN-BOX:\number\wd\proofbox}
+\begin{document}
+\noindent\usebox{\proofbox}
+\par\hsize=100pt\noindent
+\hbox{First}\quad\hbox{second}\quad\hbox{third}\quad\hbox{fourth}\quad\hbox{fifth}
+\par\noindent
+\hbox{First}\nobreak\quad\hbox{second}\quad\hbox{third}\quad\hbox{fourth}\quad\hbox{fifth}
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\sys_load_backend:n{dvips}
+\typeout{BAREN-SEPARATION=\meaning\__color_backend_separation_init:nnnnn}
+\typeout{BAREN-DEVICEN=\meaning\__color_backend_devicen_colorants:n}
+\typeout{BAREN-MODEL-AFTER=\int_use:N\g__color_model_int}
+\hook_gremove_code:nn{shipout/firstpage}{l3backend}
+\ExplSyntaxOff
+\begin{document}Backend definitions.\end{document}

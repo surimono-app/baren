@@ -1,0 +1,344 @@
+// NFSS font definition files describe size ranges separately for each face.
+// Keep the physical TFM name selected by the file all the way to Page IR.
+struct NFSSMathSizes: Equatable, Sendable {
+    let text, script, scriptscript: Int64
+
+    func size(_ style: MathStyle) -> Int64 {
+        switch style {
+        case .text, .display: return text
+        case .script: return script
+        case .scriptscript: return scriptscript
+        }
+    }
+}
+
+struct NFSSSelectionKey: Hashable {
+    let descriptor: String
+    let size: Int64
+}
+
+struct NFSSFamilySetup {
+    var hyphen = 45
+    var skew: UInt8?
+}
+
+struct NFSSPhysicalFont: Equatable, Sendable {
+    let name: String
+    let sizeSP: Int64
+    let hyphen: Int
+    let skew: UInt8?
+}
+
+struct NFSSMathFonts: Equatable, Sendable {
+    let text, script, scriptscript: NFSSPhysicalFont
+
+    func font(_ style: MathStyle) -> NFSSPhysicalFont {
+        switch style {
+        case .display, .text: return text
+        case .script: return script
+        case .scriptscript: return scriptscript
+        }
+    }
+}
+
+extension EngineJob {
+    static func isLatinModernFamily(_ name: String) -> Bool {
+        ["lmr", "lmss", "lmtt", "lmvtt", "lmm", "lmsy", "lmex"].contains(name)
+    }
+
+    static func hasDeclaredFontFamily(_ family: String) -> Bool {
+        isLatinModernFamily(family) || family == "ptm" || family == "cmtt" || family == "msa" || family == "eur"
+    }
+
+    static func isStockTextFamily(_ family: String) -> Bool {
+        ["cmr", "cmss", "cmtt"].contains(family)
+    }
+
+    static func isStockMathFamily(encoding: String, family: String) -> Bool {
+        (encoding == "OML" && family == "cmm") || (encoding == "OMS" && family == "cmsy") ||
+            (encoding == "OMX" && family == "cmex")
+    }
+
+    func declaredTextFace(_ physical: String, family: String) throws -> BarenFontFace {
+        if family == "eur" {
+            guard EulerRomanText.names.contains(physical) else { throw fail("Unavailable Euler Roman font: " + physical) }
+            return .computerModern(physical)
+        }
+        if family == "msa" {
+            guard StockTextFace.amsTextNames.contains(physical) else {
+                throw fail("Unavailable AMSa text font: " + physical)
+            }
+            return .computerModern(physical)
+        }
+        if Self.isStockTextFamily(family) {
+            guard try StockTextFace.catalog.get()[physical] != nil else { throw fail("Missing stock TFM: " + physical) }
+            return .computerModern(physical)
+        }
+        if family == "ptm" {
+            guard let face = PSNFSSTimesFace(rawValue: physical) else {
+                throw fail("Unavailable PSNFSS Times font: " + physical)
+            }
+            return .psnfss(face)
+        }
+        _ = try LatinModernMetrics.metrics(named: physical)
+        return .latinModern(physical)
+    }
+
+    func textField(_ field: String) throws -> String {
+        try textValue([controlToken("f@" + field)])
+    }
+
+    func setTextField(_ field: String, _ value: String) {
+        setTokenMacro("f@" + field, symbolList(value, point))
+        if field == "encoding" { updateEncodingRequest() }
+        state.font.explicitFields = true
+    }
+
+    func nfssSizeString(_ sp: Int64) -> String {
+        var value = String(printScaled(sp).dropLast(2))
+        if value.hasSuffix(".0") { value.removeLast(2) }
+        return value
+    }
+
+    func updateGlobalMathFontSettings() throws {
+        // NFSS's restoration macro temporarily changes f@size without
+        // selecting a text font. Its math size follows that macro, not the
+        // still-selected font of the enclosing hbox.
+        let requested = try sizeDimension([controlToken("f@size")])
+        let oldFont = state.font
+        let oldSize = state.dimensions["fontsize"]
+        defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
+        state.font.selectedRequestSP = requested
+        state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
+        try recordMathFontSettings(currentMathFontParameters())
+    }
+
+    func recordMathFontSettings(_ parameters: MathParameters) throws {
+        let size = state.dimensions["fontsize", default: 655360]
+        lastMathFontSettings = (size, parameters)
+        if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
+        let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
+        let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
+                                  scriptscript: layout.requestedSize(.scriptscript))
+        if lastRecordedMathSizes != sizes {
+            for (name, value) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
+                setTokenMacro(name, symbolList(nfssSizeString(value), point), global: true)
+            }
+            lastRecordedMathSizes = sizes
+        }
+    }
+
+    func declareMathSizes() throws {
+        guard !document else { throw fail("DeclareMathSizes can be used only in the preamble") }
+        guard try !takeStar() else { throw fail("Disabling NFSS math font setup with DeclareMathSizes* is unsupported") }
+        let key = try sizeDimension(argument())
+        let text = try argument()
+        guard !text.isEmpty else { throw fail("Disabling NFSS math font setup with an empty math size is unsupported") }
+        let sizes = try NFSSMathSizes(text: sizeDimension(text), script: sizeDimension(argument()),
+                                      scriptscript: sizeDimension(argument()))
+        guard [key, sizes.text, sizes.script, sizes.scriptscript].allSatisfy({ $0 > 0 && $0 < 1 << 27 }) else {
+            throw fail("Declared math size exceeds the supported TFM range")
+        }
+        declaredMathSizes[key] = sizes
+        var body: [TeXToken] = []
+        for (name, size) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
+            body += [controlToken("gdef"), controlToken(name)] + counterArgument(nfssSizeString(size))
+        }
+        setTokenMacro("S@" + nfssSizeString(key), body, global: true)
+    }
+
+    func selectTextDeclaration(_ command: String) throws {
+        func reset(_ field: String, to macro: String) throws {
+            setTextField(field, try textValue([controlToken(macro)]))
+        }
+        switch command {
+        case "normalfont":
+            try reset("encoding", to: "encodingdefault")
+            try reset("family", to: "familydefault")
+            try reset("series", to: "seriesdefault")
+            try reset("shape", to: "shapedefault")
+        case "rmfamily": try reset("family", to: "rmdefault")
+        case "sffamily": try reset("family", to: "sfdefault")
+        case "ttfamily": try reset("family", to: "ttdefault")
+        case "bfseries": setTextField("series", "bx")
+        case "mdseries": setTextField("series", "m")
+        case "itshape": setTextField("shape", "it")
+        case "slshape": setTextField("shape", "sl")
+        case "scshape": setTextField("shape", "sc")
+        case "upshape": setTextField("shape", "n")
+        default: throw fail("Unknown text font declaration: " + command)
+        }
+        try selectFont()
+    }
+
+    private func readLatinFontFamily(_ encoding: String, _ family: String) throws {
+        let key = encoding + "+" + family
+        guard availableForDefinition(.control(key)) else { return }
+        let file = (encoding + family + ".fd").lowercased()
+        guard !loadingFontFamilies.contains(key) else { throw fail("Recursive NFSS font definition: " + file) }
+        loadingFontFamilies.insert(key)
+        defer { loadingFontFamilies.remove(key) }
+        let categories = state.categories
+        defer { state.categories = categories }
+        nfssCatcodes()
+        try scanArgument([]) {
+            try readFile(file, makeAtLetter: true)
+            while let t = try nextExpanded() {
+                if t.symbol.category != 10 { try execute(t) }
+            }
+        }
+    }
+
+    func latinFamilySetup(_ tokens: [TeXToken]) throws -> NFSSFamilySetup {
+        try scanArgument(tokens) {
+            var settings = NFSSFamilySetup()
+            while let token = try nextExpanded() {
+                if token.symbol.category == 10 { continue }
+                guard let name = token.symbol.name, ["hyphenchar", "skewchar"].contains(name),
+                      primitiveName(try expandedOperand("current font")) == "font" else {
+                    throw fail("Unsupported NFSS font family setup: " + token.symbol.notation)
+                }
+                try scanOptionalEquals()
+                let value = try integer()
+                if name == "skewchar" {
+                    settings.skew = UInt8(exactly: value)
+                } else {
+                    guard value == 45 || !(0...255).contains(value) else { throw fail("Unsupported NFSS hyphen slot: " + String(value)) }
+                    settings.hyphen = value
+                }
+            }
+            return settings
+        }
+    }
+
+    func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = []) throws -> NFSSPhysicalFont {
+        let key = NFSSSelectionKey(descriptor: descriptor, size: size)
+        if let cached = selectedLatinFonts[key] { return cached }
+        let result = try resolveLatinFont(descriptor, at: size, seen: seen)
+        // NFSS keeps an already loaded encoding/family/series/shape/size
+        // instance even if a later declaration changes its shape. This cache
+        // is observable TeX state, so eviction would change font selection.
+        guard selectedLatinFonts.count < 4096 else { throw fail("NFSS font instance limit exceeded") }
+        selectedLatinFonts[key] = result
+        return result
+    }
+
+    private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>) throws -> NFSSPhysicalFont {
+        let fields = descriptor.split(separator: "/").map(String.init)
+        guard fields.count == 4, !seen.contains(descriptor), seen.count < 16 else {
+            throw fail("Invalid or cyclic NFSS font substitution: " + descriptor)
+        }
+        try readLatinFontFamily(fields[0], fields[1])
+        let familyKey = fields[0] + "+" + fields[1]
+        if latinFamilySetups[familyKey] == nil {
+            latinFamilySetups[familyKey] = try latinFamilySetup(latinFamilySetupTokens[familyKey] ?? [])
+        }
+        let setup = latinFamilySetups[familyKey]!
+        guard !latinFontAdjustments.contains(descriptor) else {
+            throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
+        }
+        guard let spec = textShapeSpecification(descriptor) else {
+            throw fail("Missing declared font shape: " + descriptor)
+        }
+        let (expression, size) = try nfssSizeRule(spec, at: size, descriptor: descriptor)
+        if let split = expression.firstIndex(of: "*") {
+            let mode = expression[..<split]
+            let target = String(expression[expression.index(after: split)...])
+            if mode == "sub" || mode == "ssub" {
+                return try latinPhysicalFont(fields[0] + "/" + target, at: size, seen: seen.union([descriptor]))
+            }
+            if mode == "genb" || mode == "sgenb" {
+                // latex.ltx's genb@x pads the integer part and takes the first
+                // two decimal digits. It truncates the textual size, not rounds.
+                let parts = nfssSizeString(size).split(separator: ".", omittingEmptySubsequences: false)
+                let whole = String(parts[0])
+                let fraction = parts.count == 2 ? String(parts[1]) : ""
+                let suffix = (whole.count < 2 ? "0" : "") + whole + String((fraction + "00").prefix(2))
+                return NFSSPhysicalFont(name: target + suffix, sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+            }
+            if mode == "gen" {
+                return NFSSPhysicalFont(name: target + nfssSizeString(size), sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+            }
+            guard mode == "sfixed" || mode == "fixed" else {
+                throw fail("Unsupported NFSS size function: " + String(mode))
+            }
+            let metrics = try MathFont.declaredMetrics(named: target)
+            return NFSSPhysicalFont(name: target, sizeSP: metrics.designSizeSP, hyphen: setup.hyphen, skew: setup.skew)
+        }
+        return NFSSPhysicalFont(name: String(expression), sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+    }
+
+    /// Resolve chained size labels and nearest-design substitutions for both Latin and Japanese NFSS faces.
+    func nfssSizeRule(_ spec: String, at size: Int64, descriptor: String) throws -> (Substring, Int64) {
+        var ranges: [Substring] = []
+        var closestSize: Int64?
+        var source = spec[...]
+        while !source.isEmpty {
+            guard source.first == "<", let end = source.firstIndex(of: ">") else {
+                throw fail("Unsupported NFSS size specification: " + spec)
+            }
+            ranges.append(source[source.index(after: source.startIndex)..<end])
+            source = source[source.index(after: end)...]
+            let expression = source.prefix { $0 != "<" }
+            if expression.isEmpty { continue }
+            // NFSS substitutes the nearest listed point size if none of the
+            // declarations covers the request. For a range the requested
+            // size is preserved, even when the optical design is different.
+            let matches = try ranges.contains { range in
+                let parts = range.split(separator: "-", omittingEmptySubsequences: false)
+                if parts.count == 1, let value = texDimension(String(parts[0]) + "pt") {
+                    if closestSize.map({ abs(value - size) < abs($0 - size) }) ?? true { closestSize = value }
+                    return size == value
+                }
+                guard parts.count == 2 else { throw fail("Invalid NFSS size range: " + String(range)) }
+                let lo = parts[0].isEmpty ? 0 : texDimension(String(parts[0]) + "pt")
+                let hi = parts[1].isEmpty ? Int64.max : texDimension(String(parts[1]) + "pt")
+                guard let lo, let hi, lo <= hi else { throw fail("Invalid NFSS size range: " + String(range)) }
+                return (lo..<hi).contains(size)
+            }
+            if matches { return (expression, size) }
+            ranges.removeAll(keepingCapacity: true)
+            source = source.dropFirst(expression.count)
+        }
+        if let closestSize, closestSize != size {
+            return try nfssSizeRule(spec, at: closestSize, descriptor: descriptor)
+        }
+        throw fail("No NFSS size in " + descriptor + " for " + printScaled(size))
+    }
+
+    func runningFont(at size: Int64, slanted: Bool = false) throws -> BarenFontFace {
+        let family = try textValue([controlToken("familydefault")])
+        let encoding = try textValue([controlToken("encodingdefault")])
+        let series = try textValue([controlToken("seriesdefault")])
+        let shape = try slanted ? "sl" : textValue([controlToken("shapedefault")])
+        let descriptor = [encoding, family, series, shape].joined(separator: "/")
+        guard Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern && textShapeSpecification(descriptor) != nil) else {
+            return slanted ? .slanted : .regular
+        }
+        let physical = try latinPhysicalFont(descriptor, at: size)
+        return try declaredTextFace(physical.name, family: family)
+    }
+
+    func addDeclaredMathFonts(to parameters: inout MathParameters) throws {
+        guard !fontShapeSpecifications.isEmpty || !parameters.familyFaces.isEmpty else { return }
+        let selected = Self.defaultSymbolFaces.merging(parameters.familyFaces) { _, replacement in replacement }
+        let descriptors = Set(selected.values.filter { descriptor in
+            let fields = descriptor.split(separator: "/")
+            return fields.count == 4 && (Self.isLatinModernFamily(String(fields[1])) ||
+                (parameters.usesComputerModern && fontShapeSpecifications[descriptor] != nil))
+        })
+        guard !descriptors.isEmpty else { return }
+        let size = state.dimensions["fontsize", default: 655360]
+        let layout = MathLayout(baseSize: size, metrics: try selectedTextFont().metrics, parameters: parameters)
+        for descriptor in descriptors.sorted() {
+            let faces = try NFSSMathFonts(
+                text: latinPhysicalFont(descriptor, at: layout.requestedSize(.text)),
+                script: latinPhysicalFont(descriptor, at: layout.requestedSize(.script)),
+                scriptscript: latinPhysicalFont(descriptor, at: layout.requestedSize(.scriptscript)))
+            parameters.declaredFonts[descriptor] = faces
+            for face in [faces.text, faces.script, faces.scriptscript] {
+                if let skew = face.skew { parameters.declaredSkewSlots[face.name] = skew }
+            }
+        }
+    }
+}

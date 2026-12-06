@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+\IfFileExists{exists.cfg}{\IfFileExists{exists.cfg}{\def\cb####1{nested:####1}}{}}{}\typeout{BAREN-FILE:\cb{D}}
+\begin{document}X\end{document}

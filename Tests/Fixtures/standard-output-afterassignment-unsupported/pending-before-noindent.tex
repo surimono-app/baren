@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\def\afterhook{\typeout{BAREN-ENTRY=\thepage/\the\currentgrouptype/\the\currentgrouplevel}}
+\begin{document}
+Alpha\par\afterassignment\afterhook\noindent
+Bravo\newpage Charlie\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\later{LATE}
+\cs_new:Npe\choose:n#1{\exp_not:N\later/\exp_not:n{#1}}
+\def\later{CURRENT}
+\typeout{BAREN-EXPDEF:unexpanded=\choose:n{ARG}}
+\cs_set:Npe\accept:n#1{OK}
+\typeout{BAREN-EXPDEF:paragraph=\accept:n{A\par B}}
+\cs_set:Npx\literal{\unexpanded{##}}
+\typeout{BAREN-EXPDEF:literal=\meaning\literal}
+\ExplSyntaxOff
+\begin{document}AB\end{document}

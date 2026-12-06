@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\oldoutput\oldoutput=\output
+\newcount\N\newcount\pages
+\begin{document}
+\output{\global\advance\pages1 \deadcycles=0 \setbox7=\box255}
+\setbox8=\vbox{\hbox{}\penalty-12000}
+\setbox0=\vbox{\offinterlineskip\loop\ifnum\N<25000\unvcopy8\advance\N1\repeat}
+\unvbox0\par
+\typeout{RESULT=\the\pages}
+\output=\oldoutput X
+\end{document}

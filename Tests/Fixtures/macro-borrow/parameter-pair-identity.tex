@@ -1,0 +1,13 @@
+\documentclass{article}
+\begingroup
+  \catcode`\!=6
+  \gdef\mixed{A#!B}
+  \gdef\ordinary{A!!B}
+  \gdef\different{A!#B}
+\endgroup
+\typeout{BAREN-MIXED=\meaning\mixed}
+\typeout{BAREN-ORDINARY=\meaning\ordinary}
+\typeout{BAREN-DIFFERENT=\meaning\different}
+\ifx\mixed\ordinary\typeout{BAREN-PAIR-EQUAL=yes}\else\typeout{BAREN-PAIR-EQUAL=no}\fi
+\ifx\mixed\different\typeout{BAREN-PAIR-DIFFERENT=no}\else\typeout{BAREN-PAIR-DIFFERENT=yes}\fi
+\begin{document}Literal parameter pair identity.\end{document}

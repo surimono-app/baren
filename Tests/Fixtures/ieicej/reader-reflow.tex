@@ -1,0 +1,7 @@
+\newcount\recordnumber
+\noindent 最終ページは\pageref{finish}。\label{start}\par
+\loop
+  \advance\recordnumber by 1
+  \noindent 測定記録。和文の字間と欧文の間隔を保ち、文字サイズと余白の設定を比較する。\par
+\ifnum\recordnumber<20 \repeat
+\noindent 記録の終わり。\label{finish}\par

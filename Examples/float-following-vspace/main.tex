@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\baselineskip=12pt \parskip=0pt \parindent=0pt
+A\par\vskip6pt
+\begin{figure}[h]\noindent B\end{figure}\edef\V{\number\lastskip}\typeout{BAREN-SPACING:LASTSKIP=\V}
+\addvspace{8pt}
+C\par
+\end{document}

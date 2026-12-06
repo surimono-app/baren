@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\font\eu=eurm10
+\begin{document}
+\def\probe#1{\setbox0=\hbox{\eu#1}%
+\typeout{BAREN-KERN=\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{F\char58}\probe{\char70\char58}\probe{\char70:}
+\probe{\char0\char59}\probe{\char61 A}\probe{\char61\char65}
+\probe{\char61\char11}\probe{\char61{A}}\probe{\char61\kern1pt A}
+\end{document}

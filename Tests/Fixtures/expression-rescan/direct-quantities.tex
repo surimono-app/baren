@@ -1,0 +1,27 @@
+\documentclass{article}
+\def\value{2pt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-DIM|\the\dimen0}
+\def\value{2.5pt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-FRACTION|\the\dimen0}
+\def\value{-2.5pt}\dimen0=-\noexpand\value\relax
+\typeout{BAREN-DIRECT-SIGN|\the\dimen0}
+\def\value{-0.5pt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-ZERO|\the\dimen0}
+\def\value{'12pt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-OCTAL|\the\dimen0}
+\def\value{"Apt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-HEX|\the\dimen0}
+\def\value{`Apt}\dimen0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-CHAR|\the\dimen0}
+\dimen1=2pt\def\value{\dimen1}\dimen0=\noexpand\value sp\relax
+\typeout{BAREN-DIRECT-INTERNAL|\the\dimen0}
+\def\value{2}\def\unit{pt}\dimen0=\noexpand\value\noexpand\unit\relax
+\typeout{BAREN-DIRECT-UNIT|\the\dimen0}
+\def\value{.5pt}\skip0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-GLUE-DOT|\the\skip0}
+\skip1=2pt plus 1fil minus .5pt\def\value{\skip1}
+\skip0=\value\relax\typeout{BAREN-ORDINARY-GLUE|\the\skip0}
+\skip0=\noexpand\value\relax\typeout{BAREN-DIRECT-GLUE-WIDTH|\the\skip0}
+\def\value{.5mu}\muskip0=\noexpand\value\relax
+\typeout{BAREN-DIRECT-MU-DOT|\the\muskip0}
+\begin{document}X\end{document}

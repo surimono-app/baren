@@ -1,0 +1,15 @@
+\documentclass{article}
+\ifdefined\hypertarget\else\usepackage[hidelinks]{hyperref}\fi
+\pagestyle{empty}
+\newcommand{\sheet}[2]{\paperwidth=#1\relax\paperheight=#2\relax
+  \ifdefined\pdfoutput\pdfpagewidth=\paperwidth\pdfpageheight=\paperheight\fi}
+\sheet{200bp}{300bp}
+\textwidth=140bp \textheight=180bp
+\oddsidemargin=-50pt \topmargin=-50pt \headheight=0pt \headsep=0pt
+\begin{document}
+\noindent\hypertarget{first}{Front} \hyperlink{last}{Last}\par
+\newpage \sheet{300bp}{160bp} \textheight=80bp
+\noindent Landscape \href{https://example.org/baren}{External}\par
+\newpage \sheet{180bp}{180bp}
+\noindent\hypertarget{last}{Back} \hyperlink{first}{Front}\par
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\catcode`\!=13\def!{2}\def\tail{T}
+\edef\result{\the\numexpr\noexpand!+3\relax}\typeout{BAREN-ACTIVE|\meaning\result}
+\edef\result{\the\numexpr2+3\relax\tail}\typeout{BAREN-TAIL|\meaning\result}
+\protected\def\protectedvalue{4}
+\edef\result{\the\numexpr\noexpand\protectedvalue+1\relax}\typeout{BAREN-PROTECTED|\meaning\result}
+\begin{document}X\end{document}

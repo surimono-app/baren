@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{headings}
+\makeatletter
+\protected\def\headstyle{\thispagestyle{empty}H}
+\begin{document}
+\markright{\headstyle}
+\noindent A.\newpage
+\typeout{BAREN-STYLE=\if@specialpage\@specialstyle\else unset\fi}
+B.\end{document}

@@ -1,0 +1,375 @@
+import BarenParagraph
+
+private struct AlignmentColumn {
+    var before: [TeXToken] = []
+    var after: [TeXToken] = []
+    var followingGlue = TeXGlue()
+}
+
+private struct AlignmentPreamble {
+    var columns: [AlignmentColumn] = []
+    var repeatFrom: Int?
+    let leadingGlue: TeXGlue
+
+    func column(_ index: Int) -> AlignmentColumn? {
+        if index < columns.count { return columns[index] }
+        guard let repeatFrom else { return nil }
+        return columns[repeatFrom + (index - repeatFrom) % (columns.count - repeatFrom)]
+    }
+}
+
+private enum AlignmentMaterial {
+    case row([StoredHorizontalBox])
+    case vertical(PackedVerticalNode)
+}
+
+// The input stack reaches the entry only after the template prefix has been
+// read. A math scanner or an hbox argument can still be open at this point.
+// Its following template must enter that same scanner at the row/column mark.
+final class PrimitiveAlignmentEntry {
+    let after: [TeXToken]
+    let replaysTerminator: Bool
+    var arrayMathShiftFinished = false
+    var group = 0, scan = 0, stream = 0, braces = 0
+    var active = false
+    var moreColumns: Bool?
+    init(after: [TeXToken], replaysTerminator: Bool = false) {
+        self.after = after
+        self.replaysTerminator = replaysTerminator
+    }
+
+    func begin(group: Int, scan: Int, stream: Int) {
+        self.group = group
+        self.scan = scan
+        self.stream = stream
+        braces = 0
+        moreColumns = nil
+        arrayMathShiftFinished = false
+        active = true
+    }
+}
+
+extension EngineJob {
+    // Alignment tabs depend on brace nesting, not on math shifts. multline
+    // closes the last row's math shift before its template supplies the tag.
+    var alignmentGroupDepth: Int {
+        groups.reduce(0) { $0 + ([.mathShift, .mathLeft, .semiSimple].contains($1.kind) ? 0 : 1) }
+    }
+
+    func switchAlignmentTemplate(_ token: TeXToken, entry: PrimitiveAlignmentEntry, startingArgument: Bool = false) throws -> Bool {
+        guard entry.active, suspendedInputs.count == entry.stream else { return false }
+        let scanningCell = restrictedScanDepth == entry.scan
+        // An undelimited argument can read the first token of the template.
+        // Grouped argument bodies still use their own brace scanner.
+        guard scanningCell || (entry.replaysTerminator && startingArgument) else { return false }
+        // Inside a macro argument braces are collected, not executed. In
+        // normal execution brace-created groups distinguish the entry from
+        // nested boxes and braced math. A math shift is a separate boundary.
+        if scanningCell, entry.scan > 0 {
+            if token.symbol.category == 1 { entry.braces += 1; return false }
+            if token.symbol.category == 2 {
+                guard entry.braces > 0 else { throw fail("Missing row terminator in halign") }
+                entry.braces -= 1
+                return false
+            }
+        }
+        let name = primitiveName(token)
+        let nextColumn = (entry.replaysTerminator ? mathSymbol(token) : token.symbol).category == 4
+        // The compact array scanner supplies the same closing math shift as
+        // the kernel template, then consumes its own row/column marker. In
+        // particular a macro's futurelet must see "$", not the input "&".
+        let rowEnd = name == "cr" || (!entry.replaysTerminator && (name == "span" || name == "crcr"))
+        guard nextColumn || rowEnd else { return false }
+        guard alignmentGroupDepth == entry.group, entry.braces == 0 else { return false }
+        if name == "span" { throw fail("Spanning entries in primitive halign are unsupported") }
+        entry.moreColumns = nextColumn
+        entry.active = false
+        try push(entry.after + (entry.replaysTerminator ? [token] : [controlToken("egroup")]))
+        return true
+    }
+}
+
+extension EngineJob {
+    // TeX measures entries at their natural width, then stretches each
+    // template's glue inside the widest entry in the same column. Only the
+    // inter-column tabskip glues adjust to the requested alignment width.
+    func horizontalAlignment(at source: SourcePoint) throws -> [PackedVerticalNode] {
+        // The scan records noalign changes for replay after column widths are
+        // known. Do not leave its final depth installed before the caller
+        // appends the first measured row to the real vertical list.
+        let verticalLevel = verticalBoxLevels.indices.last
+        let previousDepth = verticalLevel.map { verticalBoxLevels[$0].previousDepth }
+        defer { if let verticalLevel, let previousDepth { verticalBoxLevels[verticalLevel].previousDepth = previousDepth } }
+        let extent = try scanBoxExtent()
+        let open = try expandedOperand("opening brace of halign")
+        guard open.symbol.category == 1 || primitiveName(open) == "bgroup" else { throw fail("Expected opening brace of halign") }
+        guard saved.count < 510 else { throw fail("Alignment group nesting limit exceeded") }
+        beginGroup(.alignment, semi: false)
+        let preamble = try readAlignmentPreamble()
+        var widths: [Int64] = [], material: [AlignmentMaterial] = []
+        var cellCount = 0
+        while true {
+            if let hook = state.tokenLists[Self.everyCRRegister] { try push(hook) }
+            var first = try alignmentRowStart()
+            if first.symbol.category == 2 || primitiveName(first) == "egroup" { break }
+            if primitiveName(first) == "noalign" {
+                material += try readBetweenAlignmentRows(limit: 8192 - material.count).map(AlignmentMaterial.vertical)
+                // Pop all consecutive noalign blocks before inserting the
+                // next everycr. TeX inserts that hook after a row, not noalign.
+                first = try alignmentRowStart()
+                while primitiveName(first) == "noalign" {
+                    material += try readBetweenAlignmentRows(limit: 8192 - material.count).map(AlignmentMaterial.vertical)
+                    first = try alignmentRowStart()
+                }
+                if first.symbol.category == 2 || primitiveName(first) == "egroup" { break }
+            }
+            var cells: [StoredHorizontalBox] = []
+            while true {
+                guard cells.count < 256, cellCount < 65_536, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
+                guard let template = preamble.column(cells.count) else { throw fail("Extra alignment tab in halign") }
+                let (box, nextCell) = try readAlignmentCell(first: first, template: template, at: source)
+                if widths.count == cells.count { widths.append(box.width) }
+                else { widths[cells.count] = max(widths[cells.count], box.width) }
+                cells.append(box)
+                cellCount += 1
+                if !nextCell { break }
+                first = try expandedOperand("next alignment entry")
+            }
+            // The row's interline glue is fixed at fin_row, before later
+            // noalign or global assignments can change baselineskip. Preserve
+            // that glue instead of rebuilding every row with the last value.
+            if let level = verticalBoxLevels.indices.last {
+                let previous = verticalBoxLevels[level].previousDepth
+                let height = max(0, cells.map(\.height).max() ?? 0)
+                if previous > -1000 * 65536 {
+                    let baseline = glue(.parameter("baselineskip"))
+                    let gap = baseline.widthSP - previous - height
+                    let skip = gap < state.dimensions["lineskiplimit", default: 0]
+                        ? glue(.parameter("lineskip"))
+                        : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
+                    material.append(.vertical(.glue(skip)))
+                }
+                material.append(.vertical(.previousDepth(-1000 * 65536)))
+                verticalBoxLevels[level].previousDepth = max(0, cells.map(\.depth).max() ?? 0)
+            }
+            material.append(.row(cells))
+        }
+        try endGroup(semi: false)
+
+        let skips = [preamble.leadingGlue] + widths.indices.compactMap { preamble.column($0)?.followingGlue }
+        let natural = widths.reduce(0,+) + skips.reduce(0) { $0 + $1.widthSP }
+        let target: Int64
+        switch extent {
+        case .natural: target = natural
+        case .to(let width): target = width
+        case .spread(let extra): target = natural + extra
+        }
+        guard abs(natural) <= 1_073_741_823, abs(target) <= 1_073_741_823 else { throw fail("Alignment exceeds the TeX dimension range") }
+        return try material.map { item in
+            switch item {
+            case let .vertical(.rule(width, height, depth, point)):
+                // A running rule spans this alignment's packed measure, not
+                // the surrounding display or the containing vertical box.
+                return .rule(width: width ?? target, height: height, depth: depth, point: point)
+            case .vertical(let node): return node
+            case .row(let cells):
+                let rowHeight = max(0, cells.map(\.height).max() ?? 0)
+                let rowDepth = max(0, cells.map(\.depth).max() ?? 0)
+                emit(.beginBoxMeasurement(source))
+                emit(.beginHorizontalBox(.to(target), leader: false, source))
+                emit(.alignmentGlueSetting(target: target, natural: natural, skips: skips))
+                emit(.horizontalGlue(skips[0], source))
+                for (i, cell) in cells.enumerated() {
+                    var packed = cell
+                    if cell.width != widths[i] {
+                        emit(.beginBoxMeasurement(source))
+                        emit(.beginHorizontalBox(.to(widths[i]), leader: false, source))
+                        emit(.unpackHorizontalBox(cell.material, writes: [:], source))
+                        emit(.endHorizontalBox(nil))
+                        packed = try finishAlignmentBox()
+                    }
+                    // TeX turns each unset entry into a box with the whole
+                    // row's vertical dimensions. Running rules use those
+                    // dimensions, even when this particular cell is shorter.
+                    packed.height = rowHeight
+                    packed.depth = rowDepth
+                    try appendStoredBox(packed, at: source)
+                    emit(.horizontalGlue(skips[i + 1], source))
+                }
+                emit(.endHorizontalBox(nil))
+                return .box(try finishAlignmentBox())
+            }
+        }
+    }
+
+    private func alignmentRowStart() throws -> TeXToken {
+        while true {
+            let token = try expandedOperand("alignment row or end")
+            let name = primitiveName(token)
+            if name == "crcr" { continue }
+            // The original LaTeX end macro expands the environment's closing
+            // tokens before TeX decides whether another alignment row starts.
+            // Our environment dispatcher must expose that same token stream.
+            if name == "end" { try execute(token); continue }
+            return token
+        }
+    }
+
+    private func readAlignmentPreamble() throws -> AlignmentPreamble {
+        var preamble = AlignmentPreamble(leadingGlue: glue(.parameter("tabskip")))
+        var column = AlignmentColumn(), parameter = false
+        var length = 0
+        while true {
+            var token = try take("alignment preamble")
+            while primitiveName(token) == "span" {
+                token = try take("expanded alignment preamble")
+                if try expandOne(token) { token = try take("expanded alignment preamble") }
+            }
+            let name = primitiveName(token)
+            if name == "tabskip" {
+                try scanOptionalEquals()
+                let value = try readGlue()
+                storeGlue(.parameter("tabskip"), value, global: assignmentIsGlobal(false))
+            } else if name == "cr" || name == "crcr" || token.symbol.category == 4 {
+                if !parameter && column.before.isEmpty && token.symbol.category == 4 && preamble.repeatFrom == nil {
+                    preamble.repeatFrom = preamble.columns.count
+                    continue
+                }
+                guard parameter else { throw fail("Missing parameter in alignment template") }
+                column.followingGlue = glue(.parameter("tabskip"))
+                guard preamble.columns.count < 256 else { throw fail("Alignment exceeds 256 columns") }
+                preamble.columns.append(column)
+                if name == "cr" || name == "crcr" { return preamble }
+                column = AlignmentColumn()
+                parameter = false
+            } else if mathSymbol(token).category == 6 {
+                guard !parameter else { throw fail("Multiple parameters in an alignment template") }
+                parameter = true
+            } else if parameter { column.after.append(token) }
+            else if !column.before.isEmpty || token.symbol.category != 10 { column.before.append(token) }
+            length += 1
+            guard length <= 16_384 else { throw fail("Alignment template is too long") }
+        }
+    }
+
+    private func readAlignmentCell(first: TeXToken, template: AlignmentColumn, at source: SourcePoint) throws -> (StoredHorizontalBox, Bool) {
+        let omitted = primitiveName(first) == "omit"
+        emit(.beginBoxMeasurement(source))
+        try push([TeXToken(symbol: .character("{", 1), point: source)])
+        try openHorizontalBox(kind: .alignment, at: source)
+        let depth = saved.count
+        let outer = primitiveAlignmentEntry
+        let entry = PrimitiveAlignmentEntry(after: omitted ? [] : template.after)
+        primitiveAlignmentEntry = entry
+        defer { primitiveAlignmentEntry = outer }
+        if !omitted { try push([first]) }
+        let boundary = TeXFrame([])
+        boundary.startsAlignmentEntry = true
+        frames.append(boundary)
+        if !omitted { try push(template.before) }
+        while saved.count >= depth {
+            let token = try take("end of alignment cell")
+            if try !expandOne(token) { try execute(token) }
+        }
+        guard let nextCell = entry.moreColumns else { throw fail("Missing row terminator in halign") }
+        return (try finishAlignmentBox(), nextCell)
+    }
+
+    func readBetweenAlignmentRows(limit: Int = 8192) throws -> [PackedVerticalNode] {
+        var material: [PackedVerticalNode] = []
+        let brace = try expandedOperand("opening brace of noalign")
+        guard brace.symbol.category == 1 || primitiveName(brace) == "bgroup" else { throw fail("Expected a noalign group") }
+        beginGroup(.alignment, semi: false)
+        beginGroup(.noAlign, semi: false)
+        let groupDepth = saved.count
+        while true {
+            let token = try expandedOperand("end of noalign")
+            let name = primitiveName(token) ?? ""
+            if saved.count == groupDepth, token.symbol.category == 2 || name == "egroup" { break }
+            if token.symbol.category == 1 || token.symbol.category == 2 || ["begingroup", "endgroup", "bgroup", "egroup"].contains(name) {
+                try execute(token)
+                continue
+            }
+            switch primitiveName(token) {
+            case "prevdepth":
+                try scanOptionalEquals()
+                let depth = try readDimension()
+                material.append(.previousDepth(depth))
+                if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = depth }
+            case "vskip": material.append(.glue(try readGlue()))
+            case "kern": material.append(.kern(try readDimension()))
+            case "penalty": material.append(.penalty(Int64(try integer())))
+            case "hbox", "vbox", "vtop", "box", "copy", "vsplit", "lastbox":
+                if let box = try boxOperand(token) {
+                    if let level = verticalBoxLevels.indices.last {
+                        let previous = verticalBoxLevels[level].previousDepth
+                        if previous > -1000 * 65536 {
+                            let baseline = glue(.parameter("baselineskip"))
+                            let gap = baseline.widthSP - previous - box.height
+                            material.append(.glue(gap < state.dimensions["lineskiplimit", default: 0]
+                                ? glue(.parameter("lineskip"))
+                                : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)))
+                        }
+                        material.append(.previousDepth(-1000 * 65536))
+                        verticalBoxLevels[level].previousDepth = box.depth
+                    }
+                    material.append(.box(box))
+                }
+            case "hrule":
+                material.append(try readHorizontalRule(at: token.point))
+                if !verticalBoxLevels.isEmpty { verticalBoxLevels[verticalBoxLevels.count - 1].previousDepth = -1000 * 65536 }
+            case "relax": break
+            case let name? where Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name)
+                || isIntegerParameter(name) || state.dimensions[name] != nil || name == "tabskip" ||
+                ["global", "long", "protected", "outer", "afterassignment", "aftergroup", "typeout", "message", "immediate", "write"].contains(name):
+                try execute(token)
+            default:
+                switch getMeaning(token) {
+                case .countRegister?, .dimensionRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?:
+                    try execute(token)
+                default: throw EngineDiagnostic(point: token.point, reason: "Unsupported material between alignment rows: " + token.symbol.notation)
+                }
+            }
+            guard material.count < limit else { throw fail("Alignment material limit exceeded") }
+        }
+        try endGroup(semi: false)
+        try endGroup(semi: false)
+        return material
+    }
+
+    private func finishAlignmentBox() throws -> StoredHorizontalBox {
+        let id = allocateBoxID()
+        emit(.storeMeasuredBox(id))
+        try advanceLayoutProbe()
+        guard let box = pageProbe?.measuredBox else { throw fail("Missing alignment cell") }
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: pageProbe?.measuredWrites ?? [],
+                                   width: box.width, height: box.height, depth: box.depth)
+    }
+}
+
+// Alignment rows retain their own vertical nodes. In particular, the penalty
+// emitted by row-break macros and every delayed label write must
+// travel with the row that ultimately ships, rather than a single tall vbox.
+extension EngineJob {
+    func appendDisplayAlignment(_ nodes: [PackedVerticalNode], width: Int64, at point: SourcePoint) throws {
+        for node in nodes {
+            switch node {
+            case .box(let row): try appendStoredBox(row, at: point)
+            case .glue(let glue): emit(.addVerticalGlue(glue))
+            case .kern(let amount): emit(.verticalKern(amount))
+            case .penalty(let value): emit(.penalty(value, point))
+            case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
+            case .mark(let mark, let source): emit(.primitiveMark(mark, source))
+            case let .rule(ruleWidth, height, depth, source):
+                let id = allocateBoxID()
+                emit(.beginBoxMeasurement(source))
+                emit(.inlineRule(width: ruleWidth ?? width, height: height + depth, raise: -depth, source))
+                emit(.storeMeasuredBox(id))
+                let rule = StoredHorizontalBox(id: id, material: id, writes: [], width: ruleWidth ?? width, height: height, depth: depth)
+                emit(.setPreviousDepth(-1000 * 65536, source))
+                try appendStoredBox(rule, at: source)
+                emit(.setPreviousDepth(-1000 * 65536, source))
+            }
+        }
+    }
+}

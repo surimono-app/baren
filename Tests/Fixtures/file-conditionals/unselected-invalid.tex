@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+\IfFileExists{exists.cfg}{\typeout{BAREN-FILE:chosen}}{\def\bad#1{#1}}\IfFileExists{absent-baren-034.tex}{\def\bad#1{#1}}{\typeout{BAREN-FILE:absent}}
+\begin{document}X\end{document}

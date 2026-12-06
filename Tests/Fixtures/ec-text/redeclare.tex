@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\pagestyle{empty}
+\begin{document}
+\noindent AV\typeout{BAREN-BEFORE=\fontname\font}\par
+\DeclareFontShape{T1}{cmr}{m}{n}{<->ecrm0900}{}
+\noindent\selectfont AV\typeout{BAREN-LOADED=\fontname\font}\par
+\noindent\fontsize{11}{14}\selectfont AV\typeout{BAREN-NEW=\fontname\font}\par
+\end{document}

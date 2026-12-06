@@ -1,0 +1,12 @@
+\catcode94=7
+\def\drop#1{}\def\discard#1\endprobe{}
+\def\emit#1#2{\ifx\alias#2\immediate\write16{BAREN:#1=same}\else\immediate\write16{BAREN:#1=different}\fi}
+\afterassignment\drop\let\alias=é\relax
+\emit{let}{^^c3}
+\def\peek{\emit{lookahead}{^^c3}\discard}
+\futurelet\alias\peek é\endprobe
+\afterassignment\discard\futurelet\alias é\endprobe
+\emit{continuation}{^^a9}
+\let\alias=A\emit{ascii}{A}
+\afterassignment\discard\let\alias=水\endprobe
+\emit{japanese}{^^e6}

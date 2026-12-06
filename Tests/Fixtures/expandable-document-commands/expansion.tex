@@ -1,0 +1,26 @@
+\def\sampleword{old}
+\NewExpandableDocumentCommand\ReadSample{s O{fallback} m}{\IfBooleanTF{#1}{star}{plain}/#2/#3/\sampleword}
+\edef\captured{\ReadSample* [given]{first}}
+\def\sampleword{new}
+\typeout{BAREN:captured=\captured}
+\typeout{BAREN:current=\ReadSample{second}}
+\typeout{BAREN:groupedstar=\ReadSample{*}[given]{third}}
+\typeout{BAREN:groupedopen=\ReadSample{[}bracket]{fourth}}
+\typeout{BAREN:nested=\ReadSample[a[b]c]{fifth}}
+\typeout{BAREN:strip=\ReadSample[{a][b}]{sixth}}
+\typeout{BAREN:doublegroup=\ReadSample[{{a}}]{seventh}}
+\NewExpandableDocumentCommand\DefaultSample{O{#2} O{#3} m}{#1/#2/#3}
+\edef\captured{\DefaultSample{resolved}}
+\typeout{BAREN:defaults=\captured}
+\typeout{BAREN:supplied=\DefaultSample[one][two]{three}}
+\NewDocumentCommand\ProtectedSample{m}{\typeout{BAREN:protected=late#1}}
+\edef\captured{\ProtectedSample{value}}
+\RenewDocumentCommand\ProtectedSample{m}{\typeout{BAREN:protected=changed#1}}
+\captured
+\NewExpandableDocumentCommand\NoArgumentSample{}{zero}
+\typeout{BAREN:zero=\NoArgumentSample}
+
+\NewExpandableDocumentCommand\CircularSample{O{#2} O{#1} m}{\IfNoValueTF{#1}{missing}{#1}/\IfNoValueTF{#2}{missing}{#2}/#3}
+\typeout{BAREN:circular=\CircularSample{tail}}
+\NewDocumentCommand\RobustCircularSample{O{#2} O{#1}}{\typeout{BAREN:robustcircular=\IfNoValueTF{#1}{missing}{#1}/\IfNoValueTF{#2}{missing}{#2}}}
+\RobustCircularSample

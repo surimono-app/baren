@@ -1,0 +1,13 @@
+\documentclass{displayglue}
+\begin{document}
+% Compare the short and long lines before M and N.
+A\[M\]B\par
+WWWWWW\[N\]C\par
+% P uses local changes. Q uses the restored class settings.
+{\advance\abovedisplayshortskip by 5pt
+ \advance\belowdisplayshortskip by -2pt
+ D\[P\]E\par}%
+F\[Q\]G\par
+% Consecutive displays keep the bottom and top skips between them.
+\[R\]\[S\]H\par
+\end{document}

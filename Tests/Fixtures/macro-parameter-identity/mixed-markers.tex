@@ -1,0 +1,9 @@
+\documentclass{article}
+\begingroup\catcode`\!=6\catcode`\?=6
+\gdef\a#1!2?3{!3#1?2}\gdef\b#1!2?3{#3?1!2}\gdef\c#1#2?3{#3#1#2}
+\endgroup
+\typeout{BAREN-A=\meaning\a}\typeout{BAREN-B=\meaning\b}\typeout{BAREN-C=\meaning\c}
+\ifx\a\b\typeout{BAREN-AB=yes}\else\typeout{BAREN-AB=no}\fi
+\ifx\a\c\typeout{BAREN-AC=yes}\else\typeout{BAREN-AC=no}\fi
+\typeout{BAREN-EXPAND=\a ABC/\b ABC/\c ABC}
+\begin{document}\a XYZ.\end{document}

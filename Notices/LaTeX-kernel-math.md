@@ -1,0 +1,11 @@
+# LaTeX mathematical format definitions
+
+The mathematical symbol codes, selected standard macros, and font assignments in `EngineMathFormat.swift` follow LaTeX base's `fontmath.ltx` and `latex.ltx`. The original definitions are by The LaTeX Project, Frank Mittelbach, Rainer Schöpf, and other original contributors. Baren reorganizes these definitions as Swift format initialization that creates token lists AMS packages can save, inspect, and redefine. It does not distribute replacement files under the original LaTeX filenames.
+
+The `eqnarray`, line-ending, and equation-number macros derive from `ltmath.dtx`; font-substitution declarations and encoding-specific lists derive from `ltfssbas.dtx`; composite-character declarations derive from `ltoutenc.dtx`. These ported definitions retain the same license.
+
+LaTeX base is distributed under the LaTeX Project Public License 1.3c or later. Baren maintains these modifications and is the contact for changes and bug reports. Tests that execute original classes or packages use a separately installed TeX Live tree.
+
+- [Complete LaTeX base distribution](https://ctan.org/pkg/latex-base)
+- [Referenced release](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2/base)
+- [LPPL 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/) and [retained license text](LPPL-1.3c.tex)

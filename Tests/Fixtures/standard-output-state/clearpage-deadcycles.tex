@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\def\cl@page{\typeout{BAREN-OUT=\thepage/\the\deadcycles}}
+\begin{document}\maxdeadcycles=2\relax
+Alpha\clearpage
+\typeout{BAREN-CLEAR=\thepage/\the\deadcycles/\the\outputpenalty}
+\newpage\typeout{BAREN-EMPTY=\the\deadcycles/\the\outputpenalty}
+Bravo\newpage\typeout{BAREN-NEW=\thepage/\the\deadcycles/\the\outputpenalty}
+Charlie\end{document}

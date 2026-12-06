@@ -1,0 +1,7 @@
+\documentclass{article}
+\usepackage{pdflscape}
+\makeatletter
+\IfDocumentMetadataTF{\typeout{BAREN-METADATA=active}}{\typeout{BAREN-METADATA=inactive}}
+\@ifpackageloaded{pdflscape-nometadata}{\typeout{BAREN-LEGACY=loaded}}{\typeout{BAREN-LEGACY=missing}}
+\@ifpackageloaded{lscape}{\typeout{BAREN-LSCAPE=loaded}}{\typeout{BAREN-LSCAPE=missing}}
+\begin{document}\noindent The landscape package is loaded; this page is unrotated.\end{document}

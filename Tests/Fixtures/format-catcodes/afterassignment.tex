@@ -1,0 +1,9 @@
+\documentclass{article}
+\def\observe{\typeout{BAREN-CAT:hook=\the\catcode`\@}}
+\makeatother
+\afterassignment\observe\makeatletter
+\afterassignment\observe\makeatother
+\let\letteralias\makeatletter
+\afterassignment\observe\letteralias
+\makeatother
+\begin{document}Z\end{document}

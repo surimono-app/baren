@@ -1,0 +1,210 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// The host's resolved logical sheet, before booklet or N-up imposition.
+/// Omit this value to use the original manuscript's page geometry and magnification.
+public struct ReaderPageLayout: Codable, Hashable, Sendable {
+    public struct Margins: Codable, Hashable, Sendable {
+        public var top, right, bottom, left: Double
+
+        public init(top: Double, right: Double, bottom: Double, left: Double) {
+            self.top = top
+            self.right = right
+            self.bottom = bottom
+            self.left = left
+        }
+    }
+
+    public var paperWidthMM, paperHeightMM: Double
+    public var marginsMM: Margins
+    public var textScalePercent: Int
+    /// Shorten chapter gaps and reserve edge ink clearance and a folio on small handout slots.
+    /// The class's font sizes and the requested reading scale remain in effect.
+    public var compactHandout: Bool = false
+
+    private enum CodingKeys: String, CodingKey {
+        case paperWidthMM, paperHeightMM, marginsMM, textScalePercent, compactHandout
+    }
+
+    public init(paperWidthMM: Double, paperHeightMM: Double, marginsMM: Margins,
+                textScalePercent: Int = 100) {
+        self.paperWidthMM = paperWidthMM
+        self.paperHeightMM = paperHeightMM
+        self.marginsMM = marginsMM
+        self.textScalePercent = textScalePercent
+    }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        paperWidthMM = try fields.decode(Double.self, forKey: .paperWidthMM)
+        paperHeightMM = try fields.decode(Double.self, forKey: .paperHeightMM)
+        marginsMM = try fields.decode(Margins.self, forKey: .marginsMM)
+        textScalePercent = try fields.decodeIfPresent(Int.self, forKey: .textScalePercent) ?? 100
+        compactHandout = try fields.decodeIfPresent(Bool.self, forKey: .compactHandout) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(paperWidthMM, forKey: .paperWidthMM)
+        try fields.encode(paperHeightMM, forKey: .paperHeightMM)
+        try fields.encode(marginsMM, forKey: .marginsMM)
+        try fields.encode(textScalePercent, forKey: .textScalePercent)
+        if compactHandout { try fields.encode(true, forKey: .compactHandout) }
+    }
+}
+
+/// Compose in source-size units. A 125% reading scale fits 100/125 of the physical
+/// measure and page goal. The ordinary font, math and cross-reference engines then
+/// operate on the same geometry on every pass, including deferred writes at shipout.
+struct ReaderPageFrame {
+    let width, height: Int64
+    let logicalWidth, logicalHeight, left, top, measure, bodyHeight: Int64
+    let percent, bottom: Int64
+    let compactHandout: Bool
+
+    init(_ layout: ReaderPageLayout) throws {
+        guard (80...200).contains(layout.textScalePercent) else {
+            throw BarenError("Reader textScalePercent must be a whole percent from 80 through 200")
+        }
+        let scale = Int64(layout.textScalePercent)
+        let maximum: Int64 = 4_000 * 65_536
+
+        func scaledPoints(_ millimeters: Double, physical: Bool = false) throws -> Int64 {
+            let points = millimeters * (72.27 / 25.4) * 65_536
+            let value = (physical ? points : points * 100 / Double(scale)).rounded()
+            guard millimeters.isFinite, millimeters >= 0, value <= Double(maximum) else {
+                throw BarenError("Reader paper and margins must be finite nonnegative lengths within 4000 TeX pt")
+            }
+            return Int64(value)
+        }
+
+        width = try scaledPoints(layout.paperWidthMM, physical: true)
+        height = try scaledPoints(layout.paperHeightMM, physical: true)
+        logicalWidth = try scaledPoints(layout.paperWidthMM)
+        logicalHeight = try scaledPoints(layout.paperHeightMM)
+        left = try scaledPoints(layout.marginsMM.left)
+        top = try scaledPoints(layout.marginsMM.top)
+        measure = logicalWidth - left - (try scaledPoints(layout.marginsMM.right))
+        bottom = try scaledPoints(layout.marginsMM.bottom)
+        bodyHeight = logicalHeight - top - bottom
+        compactHandout = layout.compactHandout
+        guard width > 0, height > 0, measure > 0, bodyHeight > 0,
+              layout.marginsMM.left + layout.marginsMM.right < layout.paperWidthMM,
+              layout.marginsMM.top + layout.marginsMM.bottom < layout.paperHeightMM else {
+            throw BarenError("Reader margins must leave a positive text area within the supported page size")
+        }
+        percent = scale
+    }
+
+    func physicalDocument(_ original: PageDocument) throws -> PageDocument {
+        guard original.pages.allSatisfy({ $0.widthSP == logicalWidth && $0.heightSP == logicalHeight }) else {
+            throw BarenError("Changing the paper size inside a document with a fixed reader layout is unsupported")
+        }
+        if percent == 100 { return original }
+
+        // All source coordinates are generated by the bounded typesetter. Keep the
+        // output in its Page IR integer units, including selectable glyph positions.
+        func physical(_ value: Int64) -> Int64 {
+            let scaled = value * percent
+            return (scaled + (scaled < 0 ? -50 : 50)) / 100
+        }
+        let pages = try original.pages.map { page in
+            try JobDeadline.check()
+            let runs = page.runs.map { run in
+                let origin = physical(run.xSP)
+                // The stored offsets are relative. Round each absolute glyph
+                // origin once so grouping several glyphs cannot move one by 1 sp.
+                func offset(_ value: Int64) -> Int64 { physical(run.xSP + value) - origin }
+                return GlyphRun(text: run.text, xSP: origin, ySP: physical(run.ySP),
+                         sizeSP: physical(run.sizeSP), advanceSP: physical(run.advanceSP),
+                         role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
+                         glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
+                         japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
+                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(physical), fillRGB: run.fillRGB)
+            }
+            let rules = page.rules.map {
+                PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
+                         widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB)
+            }
+            let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }
+            return BarenPage(widthSP: width, heightSP: height, runs: runs, rules: rules, anchors: anchors,
+                             paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) })
+        }
+        return PageDocument(version: original.version, units: original.units, producer: original.producer,
+                            pages: pages, inputs: original.inputs, messages: original.messages)
+    }
+}
+
+extension EngineJob {
+    /// At begin-document the class has resolved its stock, list registers and header.
+    /// Apply the host frame before body hooks, column measurements and deferred writes.
+    func applyReaderPageFrame(_ frame: ReaderPageFrame) throws {
+        if let paperWidth = state.dimensions["paperwidth"], let paperHeight = state.dimensions["paperheight"] {
+            manuscriptPaperBeforeReaderFrame = (paperWidth, paperHeight)
+        }
+        // Keep the selected margins when they already accommodate the folio.
+        // Small slots with no bottom margin otherwise place the class's page number outside the sheet.
+        var bodyHeight = frame.bodyHeight
+        var textTop = frame.top
+        var textLeft = frame.left
+        var textWidth = frame.measure
+        if frame.compactHandout {
+            let folioSpacing = max(state.dimensions["footskip", default: 0], normalRunningSize)
+            let reserve = max(0, folioSpacing + normalRunningSize / 2 - frame.bottom)
+            // JFM boxes can be smaller than the visible Gothic outlines.
+            // A wrapped title in a zero-margin slot otherwise loses edge
+            // strokes even though every glyph baseline is inside the paper.
+            let topReserve = max(0, normalRunningSize / 4 - frame.top)
+            let leftReserve = max(0, normalRunningSize / 4 - frame.left)
+            let rightMargin = frame.logicalWidth - frame.left - frame.measure
+            let rightReserve = max(0, normalRunningSize / 4 - rightMargin)
+            textTop += topReserve
+            textLeft += leftReserve
+            textWidth -= leftReserve + rightReserve
+            bodyHeight -= reserve + topReserve
+            guard bodyHeight > 0 else { throw fail("Compact handout leaves no body height after reserving the folio") }
+            // A class can supply its own section compositor. Insert the break
+            // after any chapter labels and deferred writes, before that compositor runs.
+            let section = controlToken("@startsection")
+            if case .macro(var definition)? = getMeaning(section) {
+                let boundary = [controlToken("if@nobreak"), controlToken("penalty")]
+                    + symbolList("0 ", section.point) + [controlToken("fi")]
+                definition.body.insert(contentsOf: boundary, at: 0)
+                assign(section.symbol, .macro(definition), global: false)
+            }
+        }
+        let width = columnMeasure(textWidth: textWidth, two: inTwoColumns)
+        guard width > 0 else { throw fail("Reader margins and column separation must leave room for both columns") }
+        for (key, value) in [("paperwidth", frame.logicalWidth), ("paperheight", frame.logicalHeight),
+                             ("textwidth", textWidth), ("textheight", bodyHeight)] {
+            state.dimensions[key] = value
+            emit(.dimension(key, value))
+        }
+        for key in ["columnwidth", "linewidth", "hsize"] { state.dimensions[key] = width }
+        emit(.columnWidth(inTwoColumns ? width : nil))
+        for key in ["vsize", "@colht", "@colroom"] { state.dimensions[key] = bodyHeight }
+        if state.paragraph.paragraphMeasureSP != nil {
+            state.paragraph.paragraphMeasureSP = width
+            emit(.paragraphParameters(state.paragraph))
+        }
+        let topSkip = glue(.parameter("topskip")).widthSP
+        if usesColumnGeometry {
+            let inch: Int64 = 4_736_287
+            let side = textLeft - inch - state.dimensions["hoffset", default: 0]
+            state.dimensions["oddsidemargin"] = side
+            state.dimensions["evensidemargin"] = side
+            state.dimensions["topmargin"] = textTop - inch - state.dimensions["voffset", default: 0]
+                - state.dimensions["headheight", default: 0] - state.dimensions["headsep", default: 0]
+        } else {
+            state.dimensions["leftmargin"] = textLeft
+            state.dimensions["topmargin"] = textTop + topSkip
+        }
+        emit(.columnMargins(odd: textLeft, even: textLeft))
+        emit(.textAreaTopOffset(topSkip))
+        emit(.dimension("topmargin", textTop + topSkip))
+        appliedReaderPageFrame = true
+    }
+}

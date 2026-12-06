@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__kernel_sys_configuration_load:n #1
+  {\typeout{BAREN-LOAD=#1}}
+\begingroup
+\tl_gput_right:Nn\g__sys_finalise_tl{\typeout{BAREN-FINALISE=once}}
+\sys_finalise:
+\sys_load_backend:n{}
+\endgroup
+\sys_finalise:
+\typeout{BAREN-GLOBAL=\c_sys_output_str/\c_sys_backend_str}
+\typeout{BAREN-FINALISER=\meaning\g__sys_finalise_tl}
+\ExplSyntaxOff
+\begin{document}Backend selection.\end{document}

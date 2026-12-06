@@ -1,0 +1,4 @@
+\documentclass{article}
+\makeatletter
+{\IfFileExists{exists.cfg}{\gdef\cb##1{global:##1}}{}}\typeout{BAREN-FILE:\cb{G}}
+\begin{document}X\end{document}

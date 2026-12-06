@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\def\afterhook{\globaldefs=-1\relax}
+\begin{document}
+Alpha\par\maxdepth=0pt\relax\afterassignment\afterhook\newpage
+\typeout{BAREN-RETURN=\the\maxdepth/\thepage/\the\globaldefs}
+Bravo\end{document}

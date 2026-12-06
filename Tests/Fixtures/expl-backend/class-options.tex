@@ -1,0 +1,9 @@
+\documentclass[dvisvgm,dvips,dvipdfmx,draft]{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__kernel_sys_configuration_load:n #1
+  {\typeout{BAREN-LOAD=#1}}
+\sys_load_backend:n{}
+\typeout{BAREN-STATE=\c_sys_backend_str}
+\typeout{BAREN-UNUSED=\csname @unusedoptionlist\endcsname}
+\ExplSyntaxOff
+\begin{document}Backend selection.\end{document}

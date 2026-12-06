@@ -1,0 +1,8 @@
+\def\readstamp{\pdfcreationdate}
+\edef\stamp{\readstamp}
+\let\alias\pdfcreationdate
+\immediate\write16{STAMP:[\stamp][\alias]}
+\immediate\write16{REG:[\the\year/\the\month/\the\day/\the\time]}
+\year=1900 \month=1 \day=1 \time=0
+\immediate\write16{AFTER:[\pdfcreationdate]}
+\end

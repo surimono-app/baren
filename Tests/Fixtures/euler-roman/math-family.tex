@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareFontFamily{OML}{eur}{\skewchar\font'177}
+\DeclareFontShape{OML}{eur}{m}{n}{<-6>eurm5<6-8>eurm7<8->eurm10}{}
+\DeclareFontShape{OML}{eur}{b}{n}{<-6>eurb5<6-8>eurb7<8->eurb10}{}
+\SetSymbolFont{letters}{normal}{OML}{eur}{m}{n}
+\SetSymbolFont{letters}{bold}{OML}{eur}{b}{n}
+\begin{document}
+\def\probe{\setbox0=\hbox{$\alpha+\epsilon+\mu+\psi+\omega+\varpi+x_{y_z}+\partial+\ell$}%
+\typeout{BAREN-MATH=\number\wd0/\number\ht0/\number\dp0}\noindent\box0\par}
+\probe{\boldmath\probe}
+\end{document}

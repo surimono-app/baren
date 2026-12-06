@@ -1,0 +1,88 @@
+{
+  "referenceEngine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "upstream": {
+    "path": "tex/latex/l3kernel/expl3-code.tex",
+    "sha256": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+  },
+  "cases": {
+    "arity-long": {
+      "sourceSHA256": "5ea59396737e0f96939ae76042f0c707d87b7a5f0fb55cd7ea23dc3a3231536a",
+      "trace": [
+        "BAREN-COND:nine=T",
+        "BAREN-COND:long=T",
+        "BAREN-COND:zero=[F][][right][0]"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "braced-delimiter": {
+      "sourceSHA256": "9ce95b7dd1ad1011c63fc6fae4424f6703a5788aa46343a6668f9263b2c870fd",
+      "trace": [
+        "BAREN-COND:brace=T"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "expandable": {
+      "sourceSHA256": "0b4f0286eea8a7597cfa098f6b418d8c800689db2388bb8a608210b357240565",
+      "trace": [
+        "BAREN-COND:[yes][][right][1]",
+        "BAREN-COND:set=[yes]/old-p=0"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "explicit": {
+      "sourceSHA256": "2b6229d91afeb16d14d8268d206367242df83cc4ae0bab22568c2d302d9b7365",
+      "trace": [
+        "BAREN-COND:delimited=[yes][][right][1]",
+        "BAREN-COND:changed-template=yes"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "globaldefs": {
+      "sourceSHA256": "6f7478cf9900d688fed26f8979ef81818e11b063fb733bb631443c322a8962cb",
+      "trace": [
+        "BAREN-COND:negative-inner=F",
+        "BAREN-COND:negative-outer=T",
+        "BAREN-COND:positive-outer=F"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "protected": {
+      "sourceSHA256": "fd3260143a0c299f0702d94c55e3aab0f1df5faf4a2d8a12680ae9302fd1ece4",
+      "trace": [
+        "BAREN-COND:protected=yes/count=0",
+        "BAREN-COND:branch=true",
+        "BAREN-COND:branch=false",
+        "BAREN-COND:count=3",
+        "BAREN-COND:set-protected=false"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "scopes": {
+      "sourceSHA256": "48ea855f7e17a655066434df5e93b44570cff5b724f6130717293005ff704fe4",
+      "trace": [
+        "BAREN-COND:local=F",
+        "BAREN-COND:restored=T/created=T",
+        "BAREN-COND:global=F",
+        "BAREN-COND:global-protected=T",
+        "BAREN-COND:global-protected=F"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "variants": {
+      "sourceSHA256": "0107e436e0b046a0d730608d240708f81c3f4c3fa25ad170f7ea42e8a68cbdc0",
+      "trace": [
+        "BAREN-COND:variant=T",
+        "BAREN-COND:protected-variant=no"
+      ],
+      "referenceDVISHA256": "79a1c2a3e2cbdfbe6603f715ce181de83198b5c9be7e62eb491e48ef58e44b26"
+    },
+    "gset-nnn-scope": {
+      "sourceSHA256": "2eefed1ddcac9e382189040dea229ce8f0c206645d1c1eaf6bb8478a7a439349",
+      "trace": [
+        "BAREN-COND:inner=F",
+        "BAREN-COND:outer=T"
+      ],
+      "referenceDVISHA256": "751d628909bfa1092f5184ecd4a1483e69271331a0a76433b7222ec280403d8c"
+    }
+  }
+}

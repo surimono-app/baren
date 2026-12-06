@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont[Path=./]{DejaVuSans.ttf}
+\newfontface\decorated[Path=./,Color=224466,FakeSlant=0.15,FakeStretch=1.1]{DejaVuSans.ttf}
+\pagestyle{empty}
+\begin{document}
+\XeTeXgenerateactualtext=0
+\noindent Original\par
+\newpage
+\XeTeXgenerateactualtext=1
+\noindent{\decorated A😀B}\par
+\end{document}

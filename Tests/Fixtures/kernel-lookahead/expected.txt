@@ -1,0 +1,46 @@
+BAREN:look=yes
+BAREN:meaning
+BAREN:meaning
+BAREN:star
+BAREN:consumed=*
+BAREN:letter=Z/A
+BAREN:letter=B/C
+BAREN:letter=D/E
+BAREN:letter=F/F
+BAREN:letter=G/H
+BAREN:meta=Gold/Jane/Today
+BAREN:newbox=52/52
+BAREN:ins=199/199/32767
+BAREN:ins=198/198/32767
+BAREN:ins=197/197/32767
+BAREN:ins=196/196/32767
+BAREN:ins=252/196/32766
+BAREN:ins=251/196/32765
+BAREN:ins=250/196/32764
+BAREN:ins=249/196/32763
+BAREN:letters=YES/YES/YES/YES
+BAREN:other=YES/NO/NO/NO
+BAREN:nonchars=YES/YES
+BAREN:noex=YES/YES
+BAREN:active=YES/NO/YES/NO
+BAREN:roman=cdxcix/./.
+BAREN:skip=GOOD
+BAREN:macro:#1/#2;->#2\relax :#1/##.
+BAREN:\protected\long macro:->ab.
+BAREN:\relax.
+BAREN:the letter a.
+BAREN:the character !.
+BAREN:\char"C.
+BAREN:\mathchar"225.
+BAREN:\count255.
+BAREN:\toks13.
+BAREN:\dimen47.
+BAREN:macro:-> .
+BAREN:undefined.
+BAREN:pair=macro parameter character #/macro parameter character #
+BAREN:pair=superscript character ^/subscript character _
+BAREN:pair=math shift character $/alignment tab character &
+BAREN:macro:#1/#2;->#2relax :#1/##.
+BAREN:relax.
+BAREN:char"C.
+BAREN:zz=\protected\long\outer macro:->X

@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\report#1{\typeout{BAREN-PARBOX-#1=\number\wd0/\number\ht0/\number\dp0}\noindent X\box0Y\par}
+\setbox0=\hbox{\parbox{41pt}{A short text with several words.}}\report{CENTER}
+\setbox0=\hbox{\parbox[t]{41pt}{A\par Bb}}\report{TOP}
+\setbox0=\hbox{\parbox[b][36pt][b]{41pt}{C\par Dg}}\report{BOTTOM}
+\setbox0=\hbox{\parbox[c][36pt][t]{41pt}{E\par Fg}}\report{TOPINSIDE}
+\setbox0=\hbox{\parbox[c][36pt][c]{41pt}{G\par Hg}}\report{CENTERINSIDE}
+\setbox0=\hbox{$A+\vcenter{\edef\whichgroup{\number\currentgrouptype}\typeout{BAREN-VCENTER-GROUP=\whichgroup}\hbox{g}\kern4pt\hbox{Z}}_b+Q$}\report{MATH}
+\setbox0=\hbox{$A^{\vcenter{\hbox{g}}}$}\report{SCRIPT}
+\end{document}

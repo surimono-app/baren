@@ -1,0 +1,183 @@
+// NFSS declarations are globally visible control sequences. A shape expands
+// to a size-specification control, whose replacement is the adjustment code.
+// Registering a shape does not load its TFM or select a font.
+extension EngineJob {
+    static let formatEncodings = ["OT1", "T1", "TS1", "U", "OML", "OMS", "OMX"]
+
+    // The standard format preloads this shape. A document class can replace
+    // its discrete sizes or its physical font with DeclareFontShape.
+    private static let preloadedTextShapes = [
+        "OT1/cmss/m/sl": "<5><6><7><8>cmssi8<9>cmssi9<10><10.95>cmssi10<12><14.4>cmssi12<17.28><20.74><24.88>cmssi17",
+        "OT1/cmss/m/it": "<->ssub*cmss/m/sl",
+        "OT1/cmss/sbc/n": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmssdc10",
+        "OT1/cmss/bx/n": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmssbx10",
+        "OT1/cmr/bx/it": "<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmbxti10"
+    ]
+
+    func textShapeSpecification(_ descriptor: String) -> String? {
+        fontShapeSpecifications[descriptor] ?? Self.preloadedTextShapes[descriptor]
+    }
+
+    func declareTextCommand(_ declaration: String) throws {
+        guard !document else { throw fail(declaration + " can be used only in the preamble") }
+        let target = TeXSymbol.control(try register(argument()))
+        let encoding = declaration.hasSuffix("Default") ? "?" : try textArg()
+        let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
+        let spelling = escape + target.name!
+        let implementation = TeXSymbol.control(encoding + spelling)
+        if declaration == "DeclareTextSymbol" {
+            let slot = try scanArgument(argument()) { try eightBitCharacterCode() }
+            assign(implementation, .characterConstant(slot), global: false)
+        } else {
+            let macro = try commandBody(isLong: true)
+            if !declaration.hasPrefix("Provide") || availableForDefinition(implementation) {
+                assign(implementation, commandMeaning(macro, target: implementation, global: false), global: false)
+            }
+        }
+        // The compact format keeps stock accents as primitives until their
+        // first encoding declaration. Preserve that OT1 implementation before
+        // another encoding replaces the public dispatcher. This must stay out
+        // of @changed@cmd: an extra conditional there changes an uncached
+        // argument-taking default command's token consumption inside edef.
+        let stockOT1 = TeXSymbol.control("OT1" + spelling)
+        if availableForDefinition(stockOT1),
+           let stock = getMeaning(controlToken("baren@stock@OT1\\" + target.name!)) {
+            assign(stockOT1, stock, global: false)
+        }
+        let wrapper = [controlToken(encoding + "-cmd"), TeXToken(symbol: target, point: point),
+                       TeXToken(symbol: implementation, point: point)]
+        setTokenMacro(target.name!, wrapper)
+    }
+
+    func declareFontEncoding() throws {
+        guard !document else { throw fail("DeclareFontEncoding can be used only in the preamble") }
+        let nameTokens = try argument()
+        let name = try textValue(nameTokens), text = try argument(), math = try argument()
+        if availableForDefinition(.control("T@" + name)) {
+            assign(.control(name + "-cmd"), getMeaning(controlToken("@changed@cmd")) ?? .undefined, global: false)
+            try push([controlToken("baren@addencoding"), TeXToken(symbol: .character("{", 1), point: point)]
+                      + nameTokens + [TeXToken(symbol: .character("}", 2), point: point)])
+        }
+        setTokenMacro("T@" + name, text, global: true)
+        setTokenMacro("M@" + name, [controlToken("default@M")] + math, global: true)
+        setTokenMacro("LastDeclaredEncoding", symbolList(name, point), global: true)
+    }
+
+    func declareFontFamily() throws {
+        let encoding = try textArg(), family = try textArg(), setup = try argument()
+        guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
+        if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
+            Self.isStockMathFamily(encoding: encoding, family: family) {
+            let key = encoding + "+" + family
+            latinFamilySetupTokens[key] = setup
+            latinFamilySetups.removeValue(forKey: key)
+        }
+        setTokenMacro(encoding + "+" + family, setup, global: true)
+    }
+
+    func nfssCatcodes() {
+        for scalar in " \t\r".unicodeScalars { state.categories[scalar] = 9 }
+        for scalar in "<>*.-/[]`'\"".unicodeScalars { state.categories[scalar] = 12 }
+        for scalar in "\\{}#^%".unicodeScalars { state.categories[scalar] = baseCategory(scalar) }
+        state.categories["@"] = 11
+    }
+
+    func declareFontShape() throws {
+        let categories = state.categories
+        defer { state.categories = categories }
+        nfssCatcodes()
+        let encoding = try textArg(), family = try textArg(), series = try normalizedSeries(textArg()), shape = try textArg()
+        let spec = try textArg()
+        let adjust = try argument()
+        guard !availableForDefinition(.control(encoding + "+" + family)) else { throw fail("Unknown font family: " + encoding + "+" + family) }
+        let descriptor = [encoding,family,series,shape].joined(separator: "/")
+        if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
+            Self.isStockMathFamily(encoding: encoding, family: family) {
+            if adjust.allSatisfy({ $0.symbol.category == 10 }) { latinFontAdjustments.remove(descriptor) }
+            else { latinFontAdjustments.insert(descriptor) }
+            fontShapeSpecifications[descriptor] = spec
+        }
+        setTokenMacro(descriptor, [controlToken(spec)], global: true)
+        setTokenMacro(spec, adjust, global: true)
+    }
+
+    func normalizedSeries(_ series: String) -> String {
+        let redundantMedium = ["ulm","elm","lm","slm","mm","sbm","bm","ebm","ubm",
+                               "muc","mec","mc","msc","msx","mx","mex","mux"]
+        if series == "mm" { return "" }
+        guard redundantMedium.contains(series), let index = series.firstIndex(of: "m") else { return series }
+        var normalized = series
+        normalized.remove(at: index)
+        return normalized
+    }
+
+    func requestFontField(_ field: String) throws {
+        let value = try textArg()
+        if field == "encoding", engineProfile.isJapanese, pageProfileActive, engineProfile.isKanjiEncoding(value) {
+            requestKanjiField(field, value: value)
+            return
+        }
+        if field == "encoding", availableForDefinition(.control("T@" + value)) { throw fail("Unknown font encoding: " + value) }
+        setTokenMacro("f@" + field, symbolList(field == "series" ? normalizedSeries(value) : value, point))
+        if field == "encoding" { updateEncodingRequest() }
+        state.font.explicitFields = true
+    }
+
+    func loadFontShape() throws {
+        let encoding = try textValue([controlToken("f@encoding")])
+        let family = try textValue([controlToken("f@family")])
+        let key = encoding + "+" + family
+        guard availableForDefinition(.control(key)) else { return }
+        setTokenMacro(key, [], global: true)
+        nfssCatcodes()
+        let filename = (encoding + family + ".fd").lowercased()
+        if try virtualSource(filename) != nil { try readFile(filename, makeAtLetter: true) }
+    }
+
+    func selectRequestedFace() throws {
+        guard state.font.explicitFields || state.font.pending && (state.font.face.hasDeclaredSize || !fontShapeSpecifications.isEmpty) else { return }
+        let encoding = try textValue([controlToken("f@encoding")])
+        let family = try textValue([controlToken("f@family")])
+        let series = try textValue([controlToken("f@series")])
+        let shape = try textValue([controlToken("f@shape")])
+        let descriptor = [encoding, family, series, shape].joined(separator: "/")
+        if Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern &&
+            ((encoding == "T1" && family == "cmr") || textShapeSpecification(descriptor) != nil)) {
+            let encodingSupported = encoding == "OT1" && !["msa", "eur"].contains(family) ||
+                encoding == "T1" && ["ptm", "cmr"].contains(family) ||
+                encoding == "U" && ["msa", "eur"].contains(family)
+            guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }
+            let physical = try latinPhysicalFont(descriptor, at: state.font.sizeSP)
+            if !Self.isStockTextFamily(family), physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
+            state.font.declaredSizeSP = physical.sizeSP
+            let face = try declaredTextFace(physical.name, family: family)
+            if state.font.face != face { state.font.pending = true }
+            let mayHyphenate = (0...255).contains(physical.hyphen)
+            if emittedFontHyphenation[face, default: true] != mayHyphenate {
+                emit(.fontHyphenation(face, allowed: mayHyphenate))
+                emittedFontHyphenation[face] = mayHyphenate
+            }
+            chooseFontFace(face)
+            state.font.explicitFields = false
+            return
+        }
+        if state.font.face.hasDeclaredSize { state.font.pending = true }
+        if fontProfile == .computerModern, encoding == "OT1", family == "cmss", series == "m", shape == "n" {
+            chooseFontFace(.sans)
+            state.font.explicitFields = false
+            return
+        }
+        guard encoding == "OT1", family == "cmr", ["m","b","bx"].contains(series),
+              !(fontProfile == .computerModern && series == "b"),
+              shape == "n" || (series == "m" && ["sl","sc","it"].contains(shape)) else {
+            throw fail("Rendering this NFSS face requires an unavailable font: " + [encoding, family, series, shape].joined(separator: "/"))
+        }
+        switch shape {
+        case "it": chooseFontFace(.italic)
+        case "sc": chooseFontFace(.smallCaps)
+        case "sl": chooseFontFace(.slanted)
+        default: chooseFontFace(series == "m" ? .regular : .bold)
+        }
+        state.font.explicitFields = false
+    }
+}

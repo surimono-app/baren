@@ -1,0 +1,42 @@
+\NewHook{sample}
+\AddToHook{sample}[base]{\typeout{BAREN:base}}
+\AddToHookNext{sample}{\typeout{BAREN:next-one}}
+{\AddToHookNext{sample}{\typeout{BAREN:next-two}}}
+\UseHook{sample}\UseHook{sample}
+\NewHook{dynamic}
+\AddToHook{dynamic}{\typeout{BAREN:dynamic-base}\AddToHookNext{dynamic}{\typeout{BAREN:same-call}}}
+\UseHook{dynamic}\UseHook{dynamic}
+\NewHook{recursive-next}
+\AddToHookNext{recursive-next}{\typeout{BAREN:once}\AddToHookNext{recursive-next}{\typeout{BAREN:following}}}
+\UseHook{recursive-next}\UseHook{recursive-next}\UseHook{recursive-next}
+\NewReversedHook{reverse}
+\AddToHook{reverse}[a]{\typeout{BAREN:reverse-a}}
+\AddToHook{reverse}[b]{\typeout{BAREN:reverse-b}}
+\AddToHook{reverse}{\typeout{BAREN:reverse-top}}
+\AddToHookNext{reverse}{\typeout{BAREN:reverse-next}}
+\UseHook{reverse}
+\AddToHookNext{future}{\typeout{BAREN:future-next}}
+\UseHook{future}\typeout{BAREN:future-before-declaration}
+\NewHook{future}\UseHook{future}\UseHook{future}
+\NewHookWithArguments{parameter}{1}
+\AddToHookNextWithArguments{parameter}{\def\Stored##1{##1/#1}\typeout{BAREN:parameter=\Stored{inner}}}
+\UseHookWithArguments{parameter}{1}{outer}\UseHookWithArguments{parameter}{1}{unused}
+\ExplSyntaxOn
+\hook_new:n {expl}
+\hook_gput_next_code:nn {expl}{\typeout{BAREN:expl-next}}
+\hook_use:n {expl}\hook_use:n {expl}
+\hook_gput_next_code:nn {expl}{\typeout{BAREN:removed}}
+\hook_gclear_next_code:n {expl}\hook_use:n {expl}
+\ExplSyntaxOff
+\NewHook{one-time}
+\AddToHookNext{one-time}{\typeout{BAREN:one-time-next}}
+\UseOneTimeHook{one-time}
+\AddToHookNext{one-time}{\typeout{BAREN:late-next}}
+\UseHook{one-time}\UseOneTimeHook{one-time}
+
+\def\HookPrefix{prefix}
+\NewHook{ __hyp/target/setname }
+\AddToHookNext{__hyp/target/setname}{\typeout{BAREN:underscore}}
+\UseHook{__hyp/target/setname}
+\NewHook{\HookPrefix/name}\AddToHookNext{\HookPrefix/name}{\typeout{BAREN:expanded-name}}\UseHook{prefix/name}
+\NewHook{./relative}\AddToHookNext{./relative}{\typeout{BAREN:relative-name}}\UseHook{top-level/relative}

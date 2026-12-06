@@ -1,0 +1,19 @@
+{
+  "deferred": {
+    "sourceSHA256": "e534b04845f7131c0d590f0e8a4c9d177c1ebe6fa330b57f30b1c89eb164dbed",
+    "trace": [
+      "BAREN-BEGIN=before",
+      "BAREN-OPTION=chosen",
+      "BAREN-PACKAGE-HOOK=run",
+      "BAREN-PACKAGE-END=run",
+      "BAREN-BEGIN=after",
+      "BAREN-END=done"
+    ]
+  },
+  "deferred-key": {
+    "sourceSHA256": "8c159f96d16bcc53008472fd6ad10ec35be7322c9d788556bf3ece0c72c20c32",
+    "trace": [
+      "BAREN-KEY=evening"
+    ]
+  }
+}

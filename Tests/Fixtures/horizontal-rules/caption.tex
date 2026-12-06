@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{caption}
+\pagestyle{empty}
+\begin{document}
+\noindent Before the table.
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}\hline
+Case & Value\\\hline
+One & 12\\
+Two & 34\\\hline
+\end{tabular}
+\caption{An unchanged caption package}\label{tab:rule}
+\end{table}
+\noindent After Table~\ref{tab:rule}.
+\end{document}

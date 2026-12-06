@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\allocationnumber=77
+\def\stageone{\immediate\write16{BAREN-LANG-stage1:\the\count19,\the\allocationnumber,\ifdefined\freshlanguage yes\else no\fi}\afterassignment\stagetwo}
+\def\stagetwo{\immediate\write16{BAREN-LANG-stage2:\the\count19,\the\allocationnumber,\ifdefined\freshlanguage yes\else no\fi}\afterassignment\stagethree}
+\def\stagethree{\immediate\write16{BAREN-LANG-stage3:\the\count19,\the\allocationnumber,\number\freshlanguage}}
+\afterassignment\stageone\newlanguage\freshlanguage
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

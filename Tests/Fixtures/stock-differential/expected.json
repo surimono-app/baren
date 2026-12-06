@@ -1,0 +1,192 @@
+{
+  "ams": {
+    "status": "exact"
+  },
+  "folio": {
+    "status": "exact"
+  },
+  "group-boundaries": {
+    "status": "exact"
+  },
+  "ligature": {
+    "status": "exact"
+  },
+  "rawrule": {
+    "status": "exact"
+  },
+  "section": {
+    "status": "exact"
+  },
+  "simple": {
+    "status": "exact"
+  },
+  "ts1-dollar": {
+    "status": "exact"
+  },
+  "toc-article": {
+    "status": "exact"
+  },
+  "toc-book": {
+    "status": "exact"
+  },
+  "toc-multipage": {
+    "status": "exact"
+  },
+  "toc-wrapped": {
+    "status": "exact"
+  },
+  "10pt-body": {
+    "status": "exact"
+  },
+  "10pt-faces": {
+    "status": "exact"
+  },
+  "10pt-sections": {
+    "status": "exact"
+  },
+  "10pt-adjacent": {
+    "status": "exact"
+  },
+  "11pt-body": {
+    "status": "exact"
+  },
+  "11pt-faces": {
+    "status": "exact"
+  },
+  "11pt-sections": {
+    "status": "exact"
+  },
+  "11pt-adjacent": {
+    "status": "exact"
+  },
+  "12pt-body": {
+    "status": "exact"
+  },
+  "12pt-faces": {
+    "status": "exact"
+  },
+  "12pt-sections": {
+    "status": "exact"
+  },
+  "12pt-adjacent": {
+    "status": "exact"
+  },
+  "rule-lift": {
+    "status": "exact"
+  },
+  "rule-zero": {
+    "status": "exact"
+  },
+  "rule-box": {
+    "status": "exact"
+  },
+  "rule-multipage": {
+    "status": "exact"
+  },
+  "pair-boundaries": {
+    "status": "exact"
+  },
+  "raw-quotes": {
+    "status": "exact"
+  },
+  "refs": {
+    "status": "exact"
+  },
+  "roots": {
+    "status": "exact"
+  },
+  "stretch": {
+    "status": "exact"
+  },
+  "compound": {
+    "status": "exact"
+  },
+  "fraction": {
+    "status": "exact"
+  },
+  "rootpage": {
+    "status": "exact"
+  },
+  "ams-default": {
+    "status": "exact"
+  },
+  "float": {
+    "status": "exact"
+  },
+  "japanese": {
+    "status": "reference_failed",
+    "contains": "LaTeX Error: Unicode character ^^e6^^97^^a5 (U+65E5)"
+  },
+  "holdout-01": {
+    "status": "exact"
+  },
+  "holdout-02": {
+    "status": "exact"
+  },
+  "holdout-03": {
+    "status": "exact"
+  },
+  "holdout-04": {
+    "status": "exact"
+  },
+  "holdout-05": {
+    "status": "exact"
+  },
+  "holdout-06": {
+    "status": "exact"
+  },
+  "holdout-07": {
+    "status": "exact"
+  },
+  "holdout-08": {
+    "status": "exact"
+  },
+  "holdout-09": {
+    "status": "exact"
+  },
+  "holdout-10": {
+    "status": "exact"
+  },
+  "holdout-11": {
+    "status": "exact"
+  },
+  "holdout-12": {
+    "status": "exact"
+  },
+  "holdout-13": {
+    "status": "exact"
+  },
+  "holdout-14": {
+    "status": "exact"
+  },
+  "holdout-15": {
+    "status": "exact"
+  },
+  "holdout-16": {
+    "status": "exact"
+  },
+  "holdout-17": {
+    "status": "exact"
+  },
+  "holdout-18": {
+    "status": "exact"
+  },
+  "holdout-19": {
+    "status": "exact"
+  },
+  "holdout-20": {
+    "status": "exact"
+  },
+  "holdout-21": {
+    "status": "exact"
+  },
+  "holdout-22": {
+    "status": "exact"
+  },
+  "holdout-23": {
+    "status": "exact"
+  },
+  "holdout-24": {
+    "status": "exact"
+  }
+}

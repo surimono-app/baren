@@ -1,0 +1,345 @@
+{
+  "reference": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+  "sources": {
+    "latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "scrbase.sty": "da5947fab7c8e02be71ef420cb87ab02126a7cbec26fb2a144c82b7362f50849"
+  },
+  "cases": {
+    "normal-state": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "8ba746aecfe19ddffb6cb479cd61314608e0b87a0efe70ce9afb253313f913b2"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NORMAL",
+        "DISPATCH:BLOCKED",
+        "DISPATCH:NORMAL",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "manual-restore": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "f90e95d5255ce93e0047448a1a90682af8c04f7d5f880bf02df8b549c2af216d"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NORMAL",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "alias-restore": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "addc87fa2010b19b97d4cdfe5384a0c70be86e20977c7ec273788c395f579b6e"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "declare-local": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "2c89871f7c94918a6304783fb60a593a0f2b81e4657b8e8baf3fffcfaef26df4"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:BLOCKED",
+        "DISPATCH:NORMAL",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "restore-local-state": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "704edbf7c22accb81a5d0b2b742fde81287a84783641c773890f1f5d66fa74b1"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NORMAL",
+        "DISPATCH:BLOCKED",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "process-local-state": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "ec7853680eea927e7b38ae8921a6dcaa47122df49c15dd45ba7a11893bbb4c2a"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NORMAL",
+        "DISPATCH:BLOCKED",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "restore-global": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "167df7d8f0f1fcceee07c7f18c6af7f7fd9e4d8a8519e40da341b11beae414c4"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NORMAL",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "saved-normal": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "a84a05d497188692726b078b14125dbd4a95d4097d2b83eff40b22bc7b2bb391"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "afterassignment": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "c94f2f50d7cabe3a4678398cd5fb803532f1364079b4290d2cccb2077f291c6e"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:BLOCKED",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "blocked-package": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "bce220626bbe67b385e5cdf5dcf89c632f7bd24ddb3f40c78c9d993ef29ed186"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "blocked-handler": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "717ddd0d342f641dccb2e91f9b81a3e06d6c817598f15266dd8acfb1ce75979d",
+        "probe.sty": "71d33e622ae2418f7e5cecb1ae2558a9fbbef241fec2ec4a56ab604b649b2a31"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "blocked-local-restore": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "857e4a6aaaaf6cd5bfed247a456a5c1c18c8fe93b8aa0526275668ccc5126c2f"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "blocked-redeclare": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "953879348df21f00a3078b51ea8b3869b03bd64e54a5ffe4624f54e249f95652"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "blocked-local-process": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "4c64a64cb6c1042af2ce3340d4b7eb35a1eba77cf1cab4465e4875aab5eec787"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "bad-marker-redefined": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "55e3a40b75c88579d2431a028aa90c4dc8a98a37c740bff54e287b453470538c"
+      },
+      "referenceExit": 1,
+      "referenceTrace": [],
+      "referenceError": "Options Section",
+      "nativeDiagnostic": "RequirePackage or LoadClass in Options Section"
+    },
+    "unknown-dispatch": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "dcdeaf632e3c37c7353d0866b7d78033061b8c683b6b7f17ffe176afdeacebc2"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:CUSTOM=dep"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": "Unsupported class/package option dispatcher redefinition"
+    },
+    "unknown-saved-dispatch": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "c59caf7ddce36c046fcbef12b0d83d273bfd1b6b4acf13f2c21a53396446a964"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:CUSTOM=dep"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": "Unsupported class/package option dispatcher redefinition"
+    },
+    "process-afterassignment": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "2878e0a94ca26c31e233131860c8dd41d8ec2af49d2a774c7c9062baafae9a46"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:BLOCKED",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "process-star-tokenization": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "1e94f7e9691537abac4feabd0765d2417787410980378a04a9d15eb3e64f67bd",
+        "probe.sty": "e9b6fd1cd36e3363a06dd01236cc69894ec7a4ed40a2574d4d3647e7624a5445"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:BLOCKED",
+        "DISPATCH:A",
+        "DISPATCH:B",
+        "DISPATCH:DEPENDENCY"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "handler-afterassignment": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "3f6527f0154ab05c8959e38d8e51610e68d0893fe2ac9460d109004385f448a9",
+        "probe.sty": "a19df5bf60fd8b0e3db3386f45cba257da79a6971bbcabf2c20ea701c16f4679"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:HOOK-BLOCKED",
+        "DISPATCH:AFTER-PROCESS"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": "Pending afterassignment at an option execution boundary is unsupported"
+    },
+    "wildcard-afterassignment": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "3f6527f0154ab05c8959e38d8e51610e68d0893fe2ac9460d109004385f448a9",
+        "probe.sty": "687067cb057c8e8e1277f83957e03174c9bc6ed60f23efc1fb4c273064f4ad28"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:HOOK-BLOCKED",
+        "DISPATCH:AFTER-PROCESS"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": "Pending afterassignment at an option execution boundary is unsupported"
+    },
+    "process-hook-continuation": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "cd74b48e0387ddeb457eb9f37ffee39f812275a7148f64c85a69ae81579b9276",
+        "probe.sty": "314935a81d77c6d93a07cb7b59588181a89f06ceada39706d4e16defe0d3efce"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:NEXT-PROTECTED-EDEF",
+        "DISPATCH:AFTER-PROCESS"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "handler-consumed-hook": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "3f6527f0154ab05c8959e38d8e51610e68d0893fe2ac9460d109004385f448a9",
+        "probe.sty": "90864d4b1cbce5f81ee1158c73785ee712976a7bff8ff484a757d29acf945fd2"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:HOOK-BLOCKED",
+        "DISPATCH:COUNT=9",
+        "DISPATCH:AFTER-PROCESS"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "process-meaning-star": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "1e94f7e9691537abac4feabd0765d2417787410980378a04a9d15eb3e64f67bd",
+        "probe.sty": "6d90091828b82bf534250fdf990c6883f75a12926eaf255539e197ec0c3c9548"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:B",
+        "DISPATCH:A"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": null
+    },
+    "process-pending-star-hook": {
+      "files": {
+        "dep.sty": "a22c55269c65f398bcaeb18a0c56177c8be0ee53e45645989426bfabcd046b91",
+        "main.tex": "3d6c44c930bb62792c2a7af3fe87a705e40272bfe38e61d6d3cb95c06ba0b3e0",
+        "probe.sty": "5006edaa009d9f6bb58516e50cf33864262d68ed1db12a5a86e86062b3e3d07e"
+      },
+      "referenceExit": 0,
+      "referenceTrace": [
+        "DISPATCH:STAR-HOOK",
+        "DISPATCH:A"
+      ],
+      "referenceError": null,
+      "nativeDiagnostic": "Pending afterassignment at an option execution boundary is unsupported"
+    }
+  }
+}

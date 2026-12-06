@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{makeidx}
+\makeindex
+\bibliographystyle{alpha}
+\begin{document}
+Read \cite{lamport} first.\index{Lamport}
+\newpage
+Compare \cite[p.~8]{knuth,lamport}.\index{Knuth}\index{Lamport}
+\bibliography{library}
+\printindex
+\end{document}

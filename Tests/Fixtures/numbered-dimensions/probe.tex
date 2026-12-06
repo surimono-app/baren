@@ -1,0 +1,27 @@
+\makeatletter
+\dimendef\wide=773 \dimen773=10.25pt\relax
+\setlength{\dimen773}{-2.5pt}\advance\wide by 1sp
+\typeout{BAREN:D1=\the\wide/\number\dimen773}
+{\let\alias\wide\dimen773=8pt\divide\alias 4 \typeout{BAREN:D2=\the\alias}}
+\typeout{BAREN:D3=\the\wide}
+\dimendef\x=11 \ifx\x\p@\typeout{BAREN:D4=alias}\fi
+\newdimen\distance\typeout{BAREN:D5=\the\allocationnumber}
+\count11=199 \newdimen\boundary\typeout{BAREN:D6=\the\allocationnumber}
+\count15=199 \newtoks\pool\typeout{BAREN:D7=\the\allocationnumber}
+\chardef\letter=65 \let\also\letter\typeout{BAREN:D8=\number\also/\the\letter}
+\ifdim -2\p@ < -1.99pt\typeout{BAREN:D9=less}\fi
+\ifdim \dimen773 = \wide\ifodd\letter\typeout{BAREN:D10=yes}\fi\fi
+\typeout{BAREN:D11=\ifdim 0pt<1pt\else NO\fi/done}
+\skip779=16383pt\advance\skip779 by 2pt\relax\typeout{BAREN:D12=\the\skip779}
+\skip779=0pt plus 16383fil\advance\skip779 by 0pt plus 2fil\relax\typeout{BAREN:D13=\the\skip779}
+\@namedef{named/slot}{OK}\typeout{BAREN:D14=\@nameuse{named/slot}}
+\def\whenalloc{\typeout{BAREN:D15=\the\allocationnumber/\ifdefined\fresh yes\else no\fi}}
+\afterassignment\whenalloc\newskip\fresh
+\typeout{BAREN:D16=\the\allocationnumber/\ifdefined\fresh yes\else no\fi}
+\skip12=2pt plus 3fil\relax\skipdef\also=12
+\typeout{BAREN:D17=\ifx\normalbaselineskip\also same\else diff\fi/\the\normalbaselineskip}
+{\def\relax{}\typeout{BAREN:D18=\ifdim1pt=1pt\else NO\fi YES}}
+
+\skip779=16383pt\advance\skip779 by 2pt\relax\skip778=-\skip779\relax\divide\skip779 by 1
+\typeout{BAREN:D19=\the\skip778/\the\skip779}
+{\let\altelse\else\def\else{BAD}\typeout{BAREN:D20=\ifdim1pt=1pt\altelse BAD\fi OK}}

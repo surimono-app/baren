@@ -1,0 +1,25 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N \l_probe_seq \tl_new:N \l_result_tl
+\seq_put_right:Nn \l_probe_seq {first}
+\seq_put_right:Nn \l_probe_seq {second}
+\tl_set:Nn \l_result_tl {outer}
+\begingroup
+  \seq_gpop_left:NN \l_probe_seq \l_result_tl
+  \typeout{BAREN-SEQ:inner=\l_result_tl}
+\endgroup
+\typeout{BAREN-SEQ:restored=\l_result_tl}
+\seq_get_left:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:source=\l_result_tl}
+\begingroup
+  \seq_push:Nn \l_probe_seq {local}
+  \seq_pop:NN \l_probe_seq \l_result_tl
+  \typeout{BAREN-SEQ:local=\l_result_tl}
+\endgroup
+\seq_get_left:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:after=\l_result_tl}
+\begingroup \seq_gpush:Nn \l_probe_seq {global} \endgroup
+\seq_pop:NN \l_probe_seq \l_result_tl
+\typeout{BAREN-SEQ:pushed=\l_result_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

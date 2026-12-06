@@ -1,0 +1,38 @@
+\documentclass{article}
+\makeatletter
+\def\probe#1{\typeout{BAREN:#1}}
+\probe{INITIAL=\the\@maxdepth/\the\stockwidth/\the\stockheight}
+\probe{ALIASES=\meaning\@toproom/\meaning\@dbltoproom/\meaning\@botroom}
+\probe{ALIASES=\meaning\@textmin/\meaning\@fpmin/\meaning\@pageht}
+\probe{ALIASES=\meaning\@pagedp/\meaning\@mparbottom/\meaning\@reqcolroom}
+\probe{ALIASES=\meaning\@textfloatsheight}
+\@colht=500pt \textheight=600pt
+\c@topnumber=3 \c@bottomnumber=2 \c@totalnumber=4 \c@dbltopnumber=5
+\def\topfraction{.6}\def\bottomfraction{.2}\def\floatpagefraction{.5}
+\def\dbltopfraction{.8}\def\dblfloatpagefraction{.75}
+\@fpmin=17pt \@textmin=19pt
+\@fptop=2pt plus3fil \@fpsep=5pt plus7fil \@fpbot=11pt plus13fil
+\@dblfptop=17pt plus19fill \@dblfpsep=23pt plus29fill \@dblfpbot=31pt plus37fill
+\def\f@depth{outside}
+\begingroup
+ \@floatplacement
+ \probe{SINGLE=\the\@topnum/\the\@botnum/\the\@colnum}
+ \probe{SINGLE=\number\@toproom/\number\@botroom/\number\@fpmin}
+ \global\@fpmin\@fpmin
+ \let\savedmin\@fpmin
+ \begingroup\savedmin=9pt\probe{LOCAL=\number\savedmin}\endgroup
+ \probe{ALIAS=\number\savedmin/\number\dimen133}
+\endgroup
+\probe{AFTER=\the\@topnum/\the\@botnum/\the\@colnum/\number\@fpmin}
+\begingroup
+ \@dblfloatplacement
+ \probe{DOUBLE=\the\@dbltopnum/\number\@dbltoproom/\number\@textmin/\number\@fpmin}
+ \probe{GLUE=\the\@fptop/\the\@fpsep/\the\@fpbot/\f@depth}
+\endgroup
+\probe{RESTORE=\the\@dbltopnum/\number\@dbltoproom/\number\@textmin/\number\@fpmin}
+\probe{RESTORE=\the\@fptop/\the\@fpsep/\the\@fpbot/\f@depth}
+\@pageht=3pt\@pagedp=2pt\@mparbottom=5pt\@reqcolroom=7pt\@textfloatsheight=11pt
+\probe{OTHER=\number\dimen136/\number\dimen137/\number\dimen138/\number\dimen139/\number\dimen140}
+\begingroup\global\dimen139=23pt\dimen140=13pt\endgroup
+\probe{SCOPES=\number\@reqcolroom/\number\@textfloatsheight}
+\begin{document}Output registers.\end{document}

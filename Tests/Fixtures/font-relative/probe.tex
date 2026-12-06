@@ -1,0 +1,10 @@
+\makeatletter
+\ifdefined\pdftexversion
+  \def\setface#1{\font\fixedface=barenroman at #1pt\relax\fixedface}
+\else
+  \def\setface#1{\fontsize{#1}{14}\selectfont}
+\fi
+\def\measure#1{\dimen783=#1\relax\typeout{BAREN:U=\number\dimen783}}
+\setface{10}\measure{1em}\measure{1ex}\measure{2.55ex}\measure{-.375em}
+{\setface{16}\measure{1em}\measure{1ex}\measure{0.10001ex}}
+\measure{1ex}\setface{8}\measure{1.25em}

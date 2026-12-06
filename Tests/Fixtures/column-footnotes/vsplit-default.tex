@@ -1,0 +1,5 @@
+\documentclass{article}
+
+\begin{document}
+\newbox\A\newbox\B\setbox\A=\vbox{\hbox{Big}\vskip1pt\hbox{Done}}\setbox\B=\vsplit\A to 1pt\typeout{BAREN-DEFAULT=\the\ht\A/\the\dp\A;\the\ht\B/\the\dp\B}\box\A\box\B
+\end{document}

@@ -1,0 +1,168 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// An optional, single-document cache. Keep one value per open editor document.
+/// A successful hit returns both Page IR and the final auxiliary files.
+public struct BarenCompilationCache: Sendable {
+    private struct Key: Equatable, Sendable {
+        var entry: String
+        var root: URL?
+        var texmf: URL?
+        var maxPasses: Int
+        var font: BarenFontProfile
+        var engine: BarenEngineProfile
+        var readerLayout: ReaderPageLayout?
+        var generateBibliography: Bool
+        var generateIndex: Bool
+        var indexStyle: String?
+    }
+
+    private struct Entry: Sendable {
+        let key: Key
+        let clock: EngineClock?
+        let pdfTime: PDFCreationTime?
+        let inputs: [String: InputObservation]
+        let output: CompilationOutput
+    }
+    private var previous: Entry?
+
+    public init() {}
+
+    /// True only if the last successful call reused a validated result.
+    public private(set) var reusedLastCompilation = false
+
+    public mutating func compileProject(entry: String, files: [String: String], maxPasses: Int = 5,
+                                        fontProfile: BarenFontProfile = .bundled,
+                                        engineProfile: BarenEngineProfile = .standard,
+                                        readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil) throws -> CompilationOutput {
+        let key = Key(entry: entry, maxPasses: maxPasses, font: fontProfile, engine: engineProfile,
+                      readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
+        return try compile(key, project: ProjectInputs(files: files))
+    }
+
+    /// Immutable editor inputs, including original byte encodings and lookup
+    /// provenance. Changes to an observed file's bytes, origin or distribution
+    /// status invalidate the cached result, just as they do for filesystem input.
+    public mutating func compileProject(entry: String, files: [String: String], byteFiles: [String: Data],
+                                        origins: [String: String] = [:], distributionFiles: [String] = [],
+                                        maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
+                                        engineProfile: BarenEngineProfile = .standard,
+                                        readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false,
+                                        generateIndex: Bool = false, indexStyle: String? = nil) throws -> CompilationOutput {
+        let key = Key(entry: entry, maxPasses: maxPasses, font: fontProfile, engine: engineProfile,
+                      readerLayout: readerLayout, generateBibliography: generateBibliography,
+                      generateIndex: generateIndex, indexStyle: indexStyle)
+        return try compile(key, project: ProjectInputs(files: files, byteFiles: byteFiles,
+                                                      origins: origins, distributionFiles: distributionFiles))
+    }
+
+    #if !os(WASI)
+    public mutating func compileProject(entry: String, root: URL, maxPasses: Int = 5, texmf: URL? = nil,
+                                        fontProfile: BarenFontProfile = .bundled,
+                                        engineProfile: BarenEngineProfile = .standard,
+                                        readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false, generateIndex: Bool = false, indexStyle: String? = nil) throws -> CompilationOutput {
+        let key = Key(entry: entry, root: root.standardizedFileURL, texmf: texmf?.standardizedFileURL,
+                      maxPasses: maxPasses, font: fontProfile, engine: engineProfile,
+                      readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
+        // A fresh index notices added TDS files and changes of priority/ambiguity.
+        return try compile(key, project: ProjectInputs.sources(root: root, texmf: texmf, engineProfile: engineProfile))
+    }
+    #endif
+
+    private mutating func compile(_ key: Key, project: ProjectInputs) throws -> CompilationOutput {
+        try JobDeadline.check()
+        let clock = EngineClock.start()
+        let pdfTime = PDFCreationTime.start()
+        if let previous, previous.key == key, previous.key.entry.utf8.elementsEqual(key.entry.utf8),
+           (previous.key.indexStyle ?? "").utf8.elementsEqual((key.indexStyle ?? "").utf8),
+           previous.clock == nil || previous.clock == clock,
+           previous.pdfTime == nil || previous.pdfTime == pdfTime {
+            var unchanged = true
+            for (name, expected) in previous.inputs {
+                try JobDeadline.check()
+                do {
+                    let now = try project.readIfPresent(name)
+                    if !expected.matches(now) { unchanged = false; break }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    // A changed source may no longer ask for this invalid or ambiguous file.
+                    // Only the current compiler run can decide whether to diagnose it.
+                    unchanged = false
+                    break
+                }
+            }
+            if unchanged, previous.clock == nil || previous.clock == EngineClock.start(),
+               previous.pdfTime == nil || previous.pdfTime == PDFCreationTime.start() {
+                try JobDeadline.check()
+                reusedLastCompilation = true
+                return previous.output
+            }
+        }
+        let observed = InputDependencies()
+        let output = try Baren.compileProject(entry: key.entry, project: .recording(project, observed),
+                                              maxPasses: key.maxPasses, fontProfile: key.font,
+                                              engineProfile: key.engine, readerLayout: key.readerLayout, generateBibliography: key.generateBibliography, generateIndex: key.generateIndex, indexStyle: key.indexStyle).output
+        try JobDeadline.check()
+        // Date-independent documents remain reusable across minute boundaries.
+        if observed.cacheable, !observed.readClock || clock == EngineClock.start(),
+           !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
+            previous = Entry(key: key, clock: observed.readClock ? clock : nil, pdfTime: observed.readPDFTime ? pdfTime : nil, inputs: observed.files, output: output)
+        } else {
+            previous = nil
+        }
+        reusedLastCompilation = false
+        return output
+    }
+}
+
+enum InputObservation: Sendable {
+    case missing
+    case found(path: String, file: TeXInputFile, origin: String, isDistribution: Bool)
+
+    init(_ input: ResolvedInput?) {
+        if let input { self = .found(path: input.path, file: input.file, origin: input.origin, isDistribution: input.isDistribution) }
+        else { self = .missing }
+    }
+
+    func matches(_ input: ResolvedInput?) -> Bool {
+        switch (self, input) {
+        case (.missing, nil): return true
+        case let (.found(path, file, origin, isDistribution), input?):
+            // TeX consumes scalars. Swift String equality folds canonically
+            // equivalent Unicode spellings, which can have different TeX tokens.
+            return path.utf8.elementsEqual(input.path.utf8) && origin.utf8.elementsEqual(input.origin.utf8)
+                && isDistribution == input.isDistribution && file.sameBytes(as: input.file)
+        default: return false
+        }
+    }
+}
+
+/// One recorder spans all passes. Generated local streams do not reach ProjectInputs.
+final class InputDependencies {
+    private(set) var files: [String: InputObservation] = [:]
+    private(set) var cacheable = true
+    var readClock = false
+    var readPDFTime = false
+    private var bytes = 0
+
+    func record(_ name: String, _ input: ResolvedInput?) {
+        guard cacheable else { return }
+        if let previous = files[name] {
+            if previous.matches(input) { return }
+        } else {
+            bytes += (input?.file.byteCount ?? 0) + name.utf8.count
+            if files.count < 1024 && bytes <= ProjectInputs.jobLimit {
+                files[name] = InputObservation(input)
+                return
+            }
+        }
+        // Inconsistent disk reads or a large trace disable reuse for this job.
+        // The document itself still follows the ordinary compiler's limits.
+        files.removeAll()
+        cacheable = false
+    }
+}

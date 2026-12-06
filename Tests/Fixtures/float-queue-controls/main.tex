@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\queue#1{\ifx#1\@empty0\else1\fi}
+\def\trace#1{\typeout{FLOAT-#1=\queue\@toplist/\queue\@botlist/\queue\@dbltoplist}}
+\trace{initial}
+\begin{document}
+Lead.\par
+\begin{figure}[t]\hbox{Top.}\end{figure}
+\trace{top}
+\begin{figure}[b]\hbox{Bottom.}\end{figure}
+\trace{both}
+Tail.\clearpage
+\trace{shipped}
+Done.
+\end{document}

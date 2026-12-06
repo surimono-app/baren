@@ -1,0 +1,8 @@
+\documentclass{article}
+\edef\Saved{é}
+{\DeclareUnicodeCharacter{00E9}{Q}}
+\DeclareUnicodeCharacter{2603}{AA}
+\begin{document}
+\setbox0\hbox{\Saved é ☃}\typeout{BAREN:redefined=\number\wd0,\number\ht0,\number\dp0}
+\noindent\box0\par
+\end{document}

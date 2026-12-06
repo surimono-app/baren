@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\oldoutput\oldoutput=\output
+\def\Read#1{\edef\Result{\the\lastskip}\typeout{RESULT:#1=\Result}}
+\begin{document}
+\output{\global\setbox7=\box255}
+\setbox0=\vbox{\hbox{A}\penalty-12000\vskip3pt}\unvbox0\par
+\Read{A}
+\hbox{B}
+\Read{B}
+\penalty-12000
+\Read{C}
+\output=\oldoutput
+A\par
+\end{document}

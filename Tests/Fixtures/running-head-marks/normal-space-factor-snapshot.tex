@@ -1,0 +1,18 @@
+\documentclass{article}
+\pagestyle{headings}
+\frenchspacing\def\normalsfcodes{}
+\let\SavedFrenchSpacing\frenchspacing
+\begin{document}
+\ifx\normalsfcodes\frenchspacing
+  \typeout{BAREN-NORMALSF|FRENCH-SNAPSHOT}
+\else
+  \typeout{BAREN-NORMALSF|NOT-FRENCH-SNAPSHOT}
+\fi
+\def\frenchspacing{\nonfrenchspacing}
+\ifx\normalsfcodes\SavedFrenchSpacing
+  \typeout{BAREN-NORMALSF|KEPT-SNAPSHOT}
+\else
+  \typeout{BAREN-NORMALSF|CHANGED-SNAPSHOT}
+\fi
+\nonfrenchspacing
+\markright{a? a}\noindent X.\end{document}

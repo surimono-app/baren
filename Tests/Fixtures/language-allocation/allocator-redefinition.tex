@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\let\originalallocator\e@alloc
+{\def\e@alloc#1#2#3#4#5#6{\global\chardef#6=42}
+ \newlanguage\overriddenlanguage
+ \immediate\write16{BAREN-LANG-override:\number\overriddenlanguage,\the\count19}}
+\ifx\e@alloc\originalallocator\immediate\write16{BAREN-LANG-restored:yes}\else\immediate\write16{BAREN-LANG-restored:no}\fi
+\newlanguage\normallanguage
+\immediate\write16{BAREN-LANG-normal:\number\normallanguage,\the\count19}
+\makeatother
+\begin{document}
+Language allocation probe.
+\end{document}

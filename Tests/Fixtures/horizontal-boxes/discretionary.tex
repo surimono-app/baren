@@ -1,0 +1,13 @@
+\documentclass{article}
+\newlength\samplewidth\chardef\nbsp=32
+\settowidth\samplewidth{A\nbsp B}
+\edef\literalwidth{\the\samplewidth}
+\settowidth\samplewidth{A\indent B}
+\begin{document}
+\noindent Widths \literalwidth, \the\samplewidth.\par
+\noindent X\hbox{\parshape=1 0pt 40pt\par\ifnum\parshape=1 GOOD\else WRONG\fi}Y\par
+\noindent X\hbox to60pt{A\-B\hfil}Y\par
+\noindent X\hbox{\hbox{A\-B}\penalty50 C}Y\par
+\newdimen\foo\settowidth\foo{A\-B\penalty50}
+\noindent Width \the\foo.\par
+\end{document}

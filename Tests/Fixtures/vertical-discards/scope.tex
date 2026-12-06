@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\begin{document}
+\let\savevd\savingvdiscards
+\message{DISC-init=\the\savevd}
+{\savevd=2\advance\savevd-1\message{DISC-local=\number\savingvdiscards}}
+\message{DISC-restore=\the\savevd}
+{\global\savevd=-3}\message{DISC-global=\the\savingvdiscards}
+\afterassignment\relax\savevd=1\message{DISC-hook=\the\savevd}
+X
+\end{document}

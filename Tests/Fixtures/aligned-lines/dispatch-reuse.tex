@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox\newbox\copybox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\makeatletter\let\savedline\@@line\def\@@line{\typeout{BAREN-LINE}\savedline}
+\let\middle\centerline\hsize=80pt
+\setbox\samplebox=\hbox{\middle{Saved.}}\report{SAVED}
+\setbox\copybox=\copy\samplebox
+\noindent\copy\samplebox\kern5pt\box\copybox\par
+\leftline{Following.}\makeatother
+\end{document}

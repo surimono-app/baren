@@ -1,0 +1,10 @@
+\documentclass{article}
+\def\literal{X}
+\begingroup\catcode`\!=6\catcode`\?=6
+\xdef\a!1{\literal!1?1}\xdef\b!1{X#1#1}
+\xdef\c?1{\unexpanded{#1!1}}
+\endgroup
+\typeout{BAREN-A=\meaning\a}\typeout{BAREN-B=\meaning\b}\typeout{BAREN-C=\meaning\c}
+\ifx\a\b\typeout{BAREN-AB=yes}\else\typeout{BAREN-AB=no}\fi
+\typeout{BAREN-EXPAND=\a{Q}/\c{R}}
+\begin{document}\a{Z}.\end{document}

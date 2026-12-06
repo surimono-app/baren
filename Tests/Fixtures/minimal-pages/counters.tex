@@ -1,0 +1,17 @@
+\documentclass{minimal}
+\newcounter{partx}
+\newcounter{chapterx}[partx]
+\newcounter{sectionx}[chapterx]
+\newcount\standalone
+\makeatletter\let\sectionregister\c@sectionx\makeatother
+\typeout{BAREN-PAGE ALLOC=\the\count10,\the\allocationnumber}
+\begin{document}
+\setcounter{partx}{1}\setcounter{chapterx}{2}\setcounter{sectionx}{7}
+\typeout{BAREN-PAGE ID=\theHsectionx}
+\stepcounter{partx}\typeout{BAREN-PAGE NEST=\thepartx,\thechapterx,\thesectionx}
+\addtocounter{sectionx}{5}\advance\sectionregister 2
+\typeout{BAREN-PAGE REG=\the\value{sectionx}}
+{\setcounter{partx}{3}\stepcounter{chapterx}}
+\typeout{BAREN-PAGE GROUP=\thepartx/\thechapterx/\thesectionx}
+\noindent Series-\Roman{partx}-\Alph{chapterx}\par
+\end{document}

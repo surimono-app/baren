@@ -1,0 +1,10 @@
+\documentclass{article}
+\def\entries{{A}{B}}\def\tail{C}
+\edef\entries{X\unexpanded\expandafter{\entries}\ifnum2>1\tail\else Q\fi}
+\typeout{BAREN-BRACES|\meaning\entries}
+\let\old\entries\def\entries{Y}
+\edef\entries{\unexpanded\expandafter{\old}\unexpanded\expandafter{\entries}Z}
+\typeout{BAREN-SAVED|\meaning\entries}
+\def\empty{}\edef\empty{\unexpanded\expandafter{\empty}E}
+\typeout{BAREN-EMPTY|\meaning\empty}
+\begin{document}\entries\empty\end{document}

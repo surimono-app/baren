@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\sectiontocdepth{1}
+\scantokens{\edef\result{\the\numexpr\noexpand\@nameuse{sectiontocdepth}+\@ne\relax}\typeout{BAREN-RESCANNED|\meaning\result}}
+\def\sectiontocdepth{4}
+\scantokens{\edef\result{\the\numexpr\noexpand\@nameuse{sectiontocdepth}+\@ne\relax}\typeout{BAREN-CHANGED|\meaning\result}}
+\begin{document}X\end{document}

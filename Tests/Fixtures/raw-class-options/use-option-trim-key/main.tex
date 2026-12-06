@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\@unusedoptionlist{keep,alpha,last}
+\def\CurrentOption{ alpha =value}
+\expandafter\def\csname ds@\detokenize\expandafter{\CurrentOption}\endcsname{\typeout{RAW-CLASS:trimmed=\@unusedoptionlist}}
+\@use@ption
+\let\@unusedoptionlist\@empty
+\makeatother
+\begin{document}Option handler.\end{document}

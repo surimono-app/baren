@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\begin{document}
+\def\report{\typeout{BAREN-AFTER:\fontname\font;\f@size;\the\baselineskip}}
+\fontsize{12}{15}\afterassignment\report\selectfont
+\typeout{BAREN-END:\fontname\font;\f@size;\the\baselineskip}
+\noindent AV\par\end{document}

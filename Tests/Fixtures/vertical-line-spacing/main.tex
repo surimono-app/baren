@@ -1,0 +1,15 @@
+\documentclass{article}\pagestyle{empty}
+\makeatletter
+\begin{document}
+\baselineskip=20pt \lineskip=2pt \lineskiplimit=1pt
+\setbox0=\hbox{Ag}\setbox1=\hbox{Bq}
+\setbox2=\vbox{\copy0\copy1}\typeout{SPACING:NORMAL=\number\ht2/\number\dp2}
+\setbox3=\vbox{\copy0\nointerlineskip\copy1}\typeout{SPACING:ONCE=\number\ht3/\number\dp3}
+\setbox4=\vbox{\offinterlineskip\copy0\copy1\copy0}\typeout{SPACING:OFF=\number\ht4/\number\dp4}
+\setbox5=\vbox{\copy0{\nointerlineskip}\copy1\copy0}\typeout{SPACING:GROUP=\number\ht5/\number\dp5}
+\setbox6=\vbox{\copy0{\offinterlineskip\copy1}\copy0}\typeout{SPACING:RESTORED=\number\ht6/\number\dp6}
+\setbox7=\vbox{\copy0\vbox{\offinterlineskip\copy0\copy1}\copy1}\typeout{SPACING:NESTED=\number\ht7/\number\dp7}
+\noindent\box2\quad\box3\quad\box4\quad\box5\quad\box6\quad\box7\par
+\typeout{SPACING:OUTER=\the\baselineskip/\the\lineskip/\the\lineskiplimit}
+\hbox{Ag}\nointerlineskip\hbox{Bq}\hbox{Ag}
+\end{document}

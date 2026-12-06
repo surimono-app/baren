@@ -1,0 +1,24 @@
+{
+  "aliases": {
+    "sourceSHA256": "868253ef28ede2490b6e1cf5694421f4779613deed6c81c8ed30950f65d8ad7c",
+    "warnings": "\nPackage outer Warning: Before\n(outer)                newline ON-LINE.\n\nBAREN-MESSAGE-BREAK:RESTORED-MESSAGE-BREAK\nBAREN-CUSTOM:Package inner Warning: Changed destination\nBAREN-CUSTOM:Package inner Warning: Changed destination without line\\@gobble \n\nPackage outer Warning: After\n(outer)                newline ON-LINE.\n\n\nSaved generic\nPREFIX: newline ON-LINE.\n\n",
+    "trace": []
+  },
+  "messages": {
+    "sourceSHA256": "dc750053325a6ec4b57d1f7277dec1dbb00871bfb34efba497e8a00ec5140b64",
+    "warnings": "\nPackage probe Warning: Default source line on input line 7.\n\n\nPackage probe Warning: Line one\n(probe)                line two ON-LINE.\n\n\nPackage probe Warning: Without line.\n\n\nClass specimen Warning: Class line ON-LINE.\n\n\nClass specimen Warning: Class without line.\n\n\nLaTeX Warning: Kernel line ON-LINE.\n\n\nLaTeX Warning: Kernel without line.\n\n\nPackage caption Warning: Caption text.\nSee the documentation\n\n\nPackage microtype Warning: Microtype text.\n\n\nPackage probe Warning: Protected \\sampleprotected  ON-LINE.\n\n\nGeneric\nMORE: continuation ON-LINE.\n\n\nPackage probe Info: Package note ON-LINE.\n\n\nPackage probe Info: Package note without line.\n\n\nClass specimen Info: Class note ON-LINE.\n\n\nClass specimen Info: Class note without line.\n\n\nLaTeX Info: Kernel note ON-LINE.\n\n\nLaTeX Info: Kernel note without line.\n\n",
+    "trace": [
+      "BAREN-WARNING-DONE"
+    ]
+  },
+  "boxes": {
+    "sourceSHA256": "94aab14904344699179084d630f3b4310daf163c815bedcd80d04932ecff4118",
+    "warnings": "BAREN-DIRECT=during-box\nBAREN-TYPEOUT=during-box\n\nPackage box Warning: Inside packed vbox.\n\nBAREN-NESTED=during-box\n",
+    "trace": []
+  },
+  "alignment": {
+    "sourceSHA256": "d247546f7083c17bffd1ac6dec5b727bc5f731990e264caa925072bdad472374",
+    "trace": [],
+    "warnings": "BAREN-BRACED=nested\nBAREN-SEMI=semi\nBAREN-RESTORED=outer\n\nPackage alignment Warning: Between rows.\n\n"
+  }
+}

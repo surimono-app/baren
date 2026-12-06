@@ -1,0 +1,64 @@
+{
+  "late-child-page": {
+    "sourceSHA256": "92185398eb405b88cc11c82f30b00f991bd6145fe60c560bdfa2c599bf619f83",
+    "trace": [
+      "BAREN-LATE-CHILD=0/0",
+      "BAREN-PAGE=2/0/0"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "late-parent": {
+    "sourceSHA256": "62bbe51f908ad62cf4716d7762f5b6d8f41aa57a5c786fbea36b39e7250aa03b",
+    "trace": [
+      "BAREN-LIST=macro:->",
+      "BAREN-CLEARED=1/4/1.4",
+      "BAREN-REPEATED=macro:->\\@elt {x}\\@elt {x}",
+      "BAREN-RESET=2/0/2.0"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "list-expansion": {
+    "sourceSHA256": "3d54eb7cdcb9c2faa4b94cc6d37ebfd2b17b50255a7a9acfa60d721494dd0de6",
+    "trace": [
+      "BAREN-LIST=macro:->\\@elt {x}\\@elt {y}",
+      "BAREN-ELT=saved-ok",
+      "BAREN-RESET=1/0/0"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "undefined-parent": {
+    "sourceSHA256": "3499903fc147a7194b6940e69e85ecc1ef0e61fd31dbc8aee98127ed16916d5c",
+    "trace": [
+      "BAREN-LIST=macro:->\\cl@z \\@elt {x}",
+      "BAREN-PARENT=absent"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "parent-anchor-name": {
+    "sourceSHA256": "ed659a6b8206c20577b67723ce12f013b714946f26ac6a4c5d4b979a8768775c",
+    "trace": [
+      "BAREN-LOCAL-ANCHOR=defined",
+      "BAREN-LOCAL-MEANING=\\relax",
+      "BAREN-OUTER-ANCHOR=absent",
+      "BAREN-GLOBAL-ANCHOR=defined"
+    ],
+    "baselineStatus": "baren_failed"
+  },
+  "list-expansion-scope": {
+    "sourceSHA256": "0aec6733e69c0f257bf881c9f1748880b329b6878dd871c80090d1c3157e7ac4",
+    "trace": [
+      "BAREN-LET-GROUP=2/14",
+      "BAREN-XDEF-GROUP=2/14",
+      "BAREN-CLOSE-A=1",
+      "BAREN-CLOSE-TYPE=restored",
+      "BAREN-ANCHOR-BEFORE=before",
+      "BAREN-CLOSE-B=done",
+      "BAREN-SIDE=local",
+      "BAREN-CALLBACK=local",
+      "BAREN-LIST=macro:->\\resetSide \\@elt {child}\\@elt {child}",
+      "BAREN-ELT=saved-ok",
+      "BAREN-ANCHOR-AFTER=0.0"
+    ],
+    "baselineStatus": "observations_differ"
+  }
+}

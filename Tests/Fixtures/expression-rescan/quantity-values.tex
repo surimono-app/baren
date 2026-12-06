@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\dimensionvalue{2pt}\def\gluevalue{2pt plus 1pt minus .5pt}\def\mathvalue{2mu plus 1mu}\def\factor{3}
+\edef\result{\the\dimexpr\noexpand\dimensionvalue+1pt\relax}\typeout{BAREN-DIMENSION|\meaning\result}
+\edef\result{\the\glueexpr\noexpand\gluevalue+1pt\relax}\typeout{BAREN-GLUE|\meaning\result}
+\edef\result{\the\muexpr\noexpand\mathvalue+1mu\relax}\typeout{BAREN-MU|\meaning\result}
+\edef\result{\the\dimexpr2pt*\noexpand\factor\relax}\typeout{BAREN-SCALE|\meaning\result}
+\edef\result{\the\glueexpr(\noexpand\gluevalue+1pt)*2\relax}\typeout{BAREN-GROUP|\meaning\result}
+\begin{document}X\end{document}

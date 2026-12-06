@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newenvironment{proofalign}{\vbox\bgroup\halign\bgroup
+  \vrule width1pt height20pt depth3pt##\hfil&\leaders\vrule\hskip10pt##\hfil\cr
+}{\crcr\egroup\egroup}
+\begin{document}
+\begin{proofalign}A&B\cr
+C&D\cr\end{proofalign}
+After the alignment.
+\end{document}

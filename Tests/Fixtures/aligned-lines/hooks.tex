@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}\newbox\samplebox\newbox\copybox
+\def\report#1{\typeout{BAREN-#1=\number\wd\samplebox/\number\ht\samplebox/\number\dp\samplebox}}
+\begin{document}
+\def\flag{before}\count255=0
+\def\assigned{\typeout{BAREN-AFTERASSIGNMENT}\def\flag{inside}}
+\everyhbox{\typeout{BAREN-EVERYHBOX:\flag}}
+\afterassignment\assigned\setbox\samplebox=\vbox{\hsize=80pt\leftline{A}\centerline{B}\rightline{C}}
+\typeout{BAREN-OUTSIDE:\flag}\everyhbox{}\report{HOOKS}
+\noindent\copy\samplebox\par
+\afterassignment\assigned\centerline{\immediate\write16{BAREN-BEFORE-INNER:\flag}\count255=7\immediate\write16{BAREN-AFTER-INNER:\flag}D}
+\typeout{BAREN-END:\flag}\noindent End.\par
+\end{document}

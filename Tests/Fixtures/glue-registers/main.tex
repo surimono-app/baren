@@ -1,0 +1,33 @@
+\documentclass{glueprobe}
+\begin{document}
+\makeatletter
+\abovedisplayskip 10\p@ \@plus2\p@ \@minus5\p@
+\abovedisplayshortskip \z@ \@plus3\p@
+\belowdisplayshortskip 6\p@ \@plus3\p@ \@minus3\p@
+\belowdisplayskip \abovedisplayskip
+\typeout{BAREN:ABOVE=\the\abovedisplayskip}
+\typeout{BAREN:BELOW=\the\belowdisplayskip}
+\typeout{BAREN:ABOVESHORT=\the\abovedisplayshortskip}
+\typeout{BAREN:BELOWSHORT=\the\belowdisplayshortskip}
+\skipdef\probe=666 \let\second\probe
+\probe=-1.5pt PLUS 1fiLL MINUS -.25fil
+\typeout{BAREN:COPY=\the\skip666}
+{\second=-\abovedisplayskip \typeout{BAREN:NEG=\the\probe}}
+\typeout{BAREN:RESTORE=\the\second}
+{\global\advance\probe by 4sp plus 5fil minus 2filll}
+\typeout{BAREN:ORDER=\the\probe}
+\multiply\probe by -3 \divide\probe by 2
+\typeout{BAREN:SCALE=\the\probe}
+\newskip\longskip \longskip=\probe
+\skip667=3pt plus 1fill minus 3fil
+\advance\longskip by \skip667
+\typeout{BAREN:SUM=\the\longskip}
+\newdimen\widthprobe \widthprobe=0.125\p@ \widthprobe=1.5\widthprobe
+\typeout{BAREN:UNIT=\the\widthprobe}
+\widthprobe=\probe \typeout{BAREN:WIDTH=\the\widthprobe}
+\setlength{\longskip}{4pt plus 8pt minus 2pt}
+\addtolength{\longskip}{1pt minus 1pt}
+\typeout{BAREN:LENGTH=\the\longskip}
+\skipdef\third=666 \ifx\third\second\typeout{BAREN:SAME=yes}\fi
+Text.
+\end{document}

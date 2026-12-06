@@ -1,0 +1,7 @@
+\documentclass{article}
+\usepackage{etoolbox}
+\ExplSyntaxOn
+\DeclareKeys[paper]{size .choices:nn={small,large}{\edef\note{#1/\the\l_keys_choice_int/\the\count39}}}
+\SetKeys[paper]{size=large}
+\ExplSyntaxOff
+\begin{document}\note.\end{document}
