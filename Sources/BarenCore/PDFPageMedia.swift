@@ -37,6 +37,7 @@ extension EngineJob {
             return page
         }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
-                            pages: pages, inputs: document.inputs, messages: document.messages)
+                            pages: pages, inputs: document.inputs, messages: document.messages,
+                            dviHeaderFiles: document.dviHeaderFiles)
     }
 }

@@ -182,15 +182,42 @@ extension EngineJob {
     }
 
     func validateFirstPhysicalShipoutHook() throws {
+        guard !firstPhysicalShipoutHookChecked else { return }
         let name = "shipout/firstpage"
         let registered = namedHooks[name] ?? DocumentHook()
         guard registered.phase != .completed else { return }
         let reversed = registered.declaredReversed ?? false
         let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
         let contributions = registered.contributions(labels: labels, reversed: reversed) + registered.nextContributions
-        guard contributions.allSatisfy({ $0.tokens.isEmpty }) else {
-            throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+        var headers: [String] = []
+        for contribution in contributions where !contribution.tokens.isEmpty {
+            guard !contribution.usesArguments else {
+                throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+            }
+            try scanArgument(contribution.tokens) {
+                let conditionDepth = conditions.count
+                while let token = try nextExpanded() {
+                    if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
+                    guard primitiveName(token) == "special" else {
+                        throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+                    }
+                    let payload = try textArg()
+                    let fields = payload.split(separator: "=", omittingEmptySubsequences: false)
+                    guard fields.count == 2,
+                          fields[0].split(separator: " ") == ["header"],
+                          fields[1].split(separator: " ") == ["l3backend-dvips.pro"],
+                          headers.count < 1024 else {
+                        throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+                    }
+                    headers.append("l3backend-dvips.pro")
+                }
+                guard conditions.count == conditionDepth else {
+                    throw fail("Unsupported shipout/firstpage hook at first physical shipout")
+                }
+            }
         }
+        dviHeaderFiles = headers
+        firstPhysicalShipoutHookChecked = true
         // The shipout code calls this ordinary hook only on its first page.
         // It does not mark a generic one-time hook complete: registrations
         // made after that page remain dormant, as in the original kernel.

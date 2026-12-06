@@ -170,6 +170,7 @@ public struct EngineResult: Sendable {
     var packedRunningHeads: [Int: BarenPage] = [:]
     var packedColumnTopGlues: [TeXGlue] = []
     var packedFootnoteSeparators: [FootnoteSeparator] = []
+    var dviHeaderFiles: [String] = []
 }
 
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {

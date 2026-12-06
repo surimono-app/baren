@@ -29,7 +29,7 @@ extension EngineJob {
         }
         documentInitializationStarted = true
         beginningDocument = true
-        try push([controlToken("baren@begindocument")])
+        try push([controlToken("@expl@sys@load@backend@@"), controlToken("baren@begindocument")])
         try useNamedHookOnce("begindocument/before")
     }
 

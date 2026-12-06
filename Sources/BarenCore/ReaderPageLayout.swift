@@ -134,7 +134,8 @@ struct ReaderPageFrame {
                              paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) })
         }
         return PageDocument(version: original.version, units: original.units, producer: original.producer,
-                            pages: pages, inputs: original.inputs, messages: original.messages)
+                            pages: pages, inputs: original.inputs, messages: original.messages,
+                            dviHeaderFiles: original.dviHeaderFiles)
     }
 }
 

@@ -245,7 +245,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String]) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
@@ -263,6 +263,7 @@ private struct ClassicDVIWriter {
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
         try special("papersize=" + paperDimension(width) + "," + paperDimension(height))
+        for header in headers { try special("header=" + header) }
         try navigation(page, height: height)
         if let order = page.paintOrder {
             var runs = Set<Int>(), rules = Set<Int>()
@@ -286,6 +287,10 @@ private struct ClassicDVIWriter {
 
     mutating func encode(_ document: PageDocument) throws -> Data {
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
+        let headers = document.dviHeaderFiles ?? []
+        guard headers.count <= 1024, headers.allSatisfy({ $0 == "l3backend-dvips.pro" }) else {
+            throw error("unsupported PostScript header dependency")
+        }
         var destinations = Set<String>()
         for page in document.pages {
             for anchor in page.anchors {
@@ -298,7 +303,7 @@ private struct ClassicDVIWriter {
         var previous: Int64 = -1
         for (index, item) in document.pages.enumerated() {
             let start = Int64(data.count)
-            try page(item, number: index + 1, previous: previous)
+            try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [])
             previous = start
         }
         let post = Int64(data.count)

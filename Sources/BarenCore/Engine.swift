@@ -206,6 +206,8 @@ final class EngineJob {
                       "selectfont": DocumentHook(reversed: false, argumentCount: 0)]
     var firstPageDVIMaterial: [TeXToken] = []
     var firstPageDVIPaper: PDFMediaRegisters?
+    var dviHeaderFiles: [String] = []
+    var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false
     var currentFloat: String?
@@ -686,10 +688,12 @@ final class EngineJob {
             let warnings = Array(document.messages.dropFirst(result.messages.count))
             result.messages = messages
             renderedDocument = PageDocument(version: document.version, units: document.units, producer: document.producer,
-                                            pages: document.pages, inputs: inputs, messages: messages + warnings)
+                                            pages: document.pages, inputs: inputs, messages: messages + warnings,
+                                            dviHeaderFiles: dviHeaderFiles.isEmpty ? nil : dviHeaderFiles)
         }
         if !didFinishContents { try finishContents() }
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
+        result.dviHeaderFiles = dviHeaderFiles
         return result
     }
 

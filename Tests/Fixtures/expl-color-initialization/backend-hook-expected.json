@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "cases": {
+    "backend-hook-order.tex": {
+      "sha256": "04cbff4cbf89e6dc45d0b5edc3867b6d934b068b737cdad25ad8f5a5caf3c839",
+      "exit": 0,
+      "trace": [
+        "BAREN-BACKEND=before",
+        "BAREN-BACKEND=current",
+        "BAREN-BACKEND=begin"
+      ],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "03cf6ddbc4cd65f61617037bf220ab77b326ef76e19993b9b33dfe3b0db94a7a",
+      "dviHeaderSpecialsByPage": [
+        []
+      ]
+    },
+    "backend-header-two-pages.tex": {
+      "sha256": "1c8e844bd6ca434804787ccdf660aa315964266427e910ff7f7058488bfd3a76",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "category": "normal",
+      "dviSHA256": "d208205873fb0e6216e7e18c13d3ac5a6b0f049cb6ff7bc83ffed19d7a4d4163",
+      "dviHeaderSpecialsByPage": [
+        [
+          "header=l3backend-dvips.pro"
+        ],
+        []
+      ]
+    },
+    "unsupported-backend-header-redefinition.tex": {
+      "sha256": "8e6171124d91da17300d7e7376663c505a963b3f7586afc33a026d1a97ae48c3",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "category": "unsupported",
+      "dviSHA256": "51309a28168c85ec8693202f1cb5f2801bd432bd80d95cd03d3b7b2a28c5a5d6",
+      "dviHeaderSpecialsByPage": [
+        [
+          "header = other.pro"
+        ]
+      ]
+    }
+  },
+  "promotedCases": {
+    "unsupported-header.tex": {
+      "category": "normal",
+      "dviHeaderSpecialsByPage": [
+        [
+          "header=l3backend-dvips.pro"
+        ]
+      ]
+    }
+  }
+}

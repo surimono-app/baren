@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\@expl@sys@load@backend@@{\typeout{BAREN-BACKEND=initial}}
+\AddToHook{begindocument/before}{\typeout{BAREN-BACKEND=before}\def\@expl@sys@load@backend@@{\typeout{BAREN-BACKEND=current}}}
+\AddToHook{begindocument}{\typeout{BAREN-BACKEND=begin}}
+\makeatother
+\begin{document}Backend hook order.\end{document}

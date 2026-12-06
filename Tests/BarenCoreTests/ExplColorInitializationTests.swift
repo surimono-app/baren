@@ -12,9 +12,16 @@ final class ExplColorInitializationTests: XCTestCase {
     }
 
     private func expected(_ name: String) throws -> [String] {
-        let data = try Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
-        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let cases = try XCTUnwrap(document["cases"] as? [String: [String: Any]])
+        var cases: [String: [String: Any]] = [:]
+        for filename in ["expected.json", "backend-hook-expected.json"] {
+            let data = try Data(contentsOf: fixtures.appendingPathComponent(filename))
+            let document = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let records = try XCTUnwrap(document["cases"] as? [String: [String: Any]])
+            for (key, record) in records {
+                XCTAssertNil(cases[key], "Duplicate expectation for " + key)
+                cases[key] = record
+            }
+        }
         return try XCTUnwrap(cases[name]?["trace"] as? [String])
     }
 
@@ -160,8 +167,26 @@ final class ExplColorInitializationTests: XCTestCase {
         }
     }
 
-    func testHeaderAndPostScriptStrokeStayExplicitlyUnsupported() throws {
-        for (name, reason) in [("unsupported-header.tex", "Unsupported shipout/firstpage hook at first physical shipout"),
+    func testBackendHookUsesCurrentDefinitionBetweenDocumentHooks() throws {
+        let name = "backend-hook-order.tex"
+        let result = try Baren.compile(entry: "main.tex", files: files(name))
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-") }, try expected(name))
+    }
+
+    func testStandardBackendHeaderIsRetainedAndWrittenOnceAcrossTwoPages() throws {
+        let name = "backend-header-two-pages.tex"
+        var document = try Baren.compile(entry: "main.tex", files: files(name, withBackend: true),
+                                         fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(document.pages.count, 2)
+        XCTAssertEqual(document.dviHeaderFiles, ["l3backend-dvips.pro"])
+        let dvi = String(decoding: try document.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(dvi.components(separatedBy: "header=l3backend-dvips.pro").count, 2)
+        document.dviHeaderFiles = ["other.pro"]
+        XCTAssertThrowsError(try document.classicDVI())
+    }
+
+    func testRedefinedBackendHeaderAndPostScriptStrokeStayExplicitlyUnsupported() throws {
+        for (name, reason) in [("unsupported-backend-header-redefinition.tex", "Unsupported shipout/firstpage hook at first physical shipout"),
                                ("unsupported-stroke.tex", "Unsupported DVI special: ps:SDict begin")] {
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: files(name, withBackend: true))) { error in
                 XCTAssertTrue(String(describing: error).contains(reason), "\(name): \(error)")

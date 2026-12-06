@@ -34,7 +34,8 @@ public struct DVIPaperSpecial: Sendable, Equatable {
             return page
         }
         return (PageDocument(version: document.version, units: document.units, producer: document.producer,
-                             pages: pages, inputs: document.inputs, messages: document.messages), selected)
+                             pages: pages, inputs: document.inputs, messages: document.messages,
+                             dviHeaderFiles: document.dviHeaderFiles), selected)
     }
 }
 

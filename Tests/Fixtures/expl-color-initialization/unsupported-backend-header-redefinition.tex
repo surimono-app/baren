@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\sys_load_backend:n{dvips}
+\cs_set_protected:Npn\__kernel_backend_literal:n#1{\special{header~=~other.pro}}
+\ExplSyntaxOff
+\begin{document}Redefined backend header.\end{document}

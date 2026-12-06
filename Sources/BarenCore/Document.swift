@@ -110,6 +110,9 @@ public struct PageDocument: Codable, Sendable {
     public let pages: [BarenPage]
     public let inputs: [String]
     public let messages: [String]
+    /// Supported PostScript dependencies emitted once on the first DVI page.
+    /// HTML rendering uses Baren's corresponding native drawing operations.
+    public internal(set) var dviHeaderFiles: [String]? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -300,7 +303,8 @@ public enum Baren {
             }
             if !toolWarnings.isEmpty {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,
-                                        pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings)
+                                        pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings,
+                                        dviHeaderFiles: document.dviHeaderFiles)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }

@@ -541,7 +541,8 @@ struct ParagraphLayout {
             }
         }
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
-                            pages: pages, inputs: engine.inputs, messages: engine.messages + warnings)
+                            pages: pages, inputs: engine.inputs, messages: engine.messages + warnings,
+                            dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles)
     }
 
     private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: BarenFontFace?, source: SourcePoint?) {

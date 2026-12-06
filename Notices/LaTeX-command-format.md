@@ -59,6 +59,8 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 `EngineExplIO.swift` adapts the immediate terminal and log output definitions from `l3file.dtx`. The `iow_now`, `iow_term`, and `iow_log` helpers remain ordinary TeX macros, including the temporary `newlinechar` assignment and restoration. Their integer constants follow the fixed reference format.
 
+The initial backend callback and its document-entry ordering follow `ltexpl.dtx` and `ltfiles.dtx` in the pinned LaTeX base format. Baren's first-page handling retains the standard `l3backend-dvips.pro` dependency as DVI metadata and emits it on the first classic DVI page. It does not execute arbitrary PostScript header files.
+
 All definitions ported from these LaTeX3 sources retain LPPL 1.3c or later. Baren maintains the adaptations.
 
 ## pLaTeX-derived portions

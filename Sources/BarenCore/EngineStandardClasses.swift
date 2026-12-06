@@ -329,6 +329,7 @@ extension EngineJob {
                  \else\@gobbletwo\fi{#1}\fi}
         \def\arraystretch{1}
         \def\@currenvir{document}
+        \def\@expl@sys@load@backend@@{}
         """#
         // In the untagged LaTeX format each socket still consumes its declared arguments.
         let tagSockets = [
