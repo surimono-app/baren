@@ -28,6 +28,12 @@
       ],
       "errors": []
     },
+    "negative/backend-hook-redefinition.tex": {
+      "sha256": "2faa370d64773e59452970de671856c3921b098ff6227e4125dd845f7e44477f",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
     "negative/relax-variable.tex": {
       "sha256": "0dbb939effb6859783bb89d284e795d39ee68de88f1df1dfccd9911a03163ba5",
       "exit": 1,
@@ -69,11 +75,29 @@
       ],
       "errors": []
     },
+    "restored-current-values.tex": {
+      "sha256": "d34539b1c5a24e4d577e46d06d10e2f434e86d167f78eafc5738385a144f774f",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:restored-independent=outer/outer",
+        "BAREN-KEEPVALUE:meaning-restored=outer/outer"
+      ],
+      "errors": []
+    },
     "saved-unexpanded.tex": {
       "sha256": "4ae53141b4bba40d0c7b94044b7bde25f77554eebebb63087d7f8f33cae14cc9",
       "exit": 0,
       "trace": [
         "BAREN-KEEPVALUE:saved=A\\marker /A\\marker "
+      ],
+      "errors": []
+    },
+    "scoped-current-values.tex": {
+      "sha256": "6dcf8e290e79fd394b7a991cc681b989a841b2176e15702471d21cc298f11e64",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:scoped-independent=inner/inner",
+        "BAREN-KEEPVALUE:scope-restored=outer/outer"
       ],
       "errors": []
     }

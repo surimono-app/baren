@@ -65,6 +65,14 @@ struct DocumentHook {
 }
 
 extension EngineJob {
+    // lthooks compiles registered hook bodies through the current exp_not:V.
+    // Baren's direct hook storage cannot reproduce a replaced compiler helper.
+    func checkHookCompilationValueProtection() throws {
+        guard try hasKernelMeaning(controlToken("exp_not:V"), named: "exp_not:V") else {
+            throw fail("Hook initialization with a redefined \\exp_not:V is unsupported")
+        }
+    }
+
     func normalizedHookName(_ name: String) -> String {
         var value = name[...]
         while value.first == " " { value.removeFirst() }
@@ -205,6 +213,11 @@ extension EngineJob {
             guard hook != "begindocument", hook != "enddocument", namedHooks[hook]?.phase != .completed else {
                 throw fail("LaTeX Error: Hook '" + hook + "' cannot supply arguments")
             }
+        }
+        // Before document initialization the original defers compilation, so
+        // a temporary preamble redefinition may still be restored safely.
+        if documentInitializationStarted && hook == "shipout/firstpage" {
+            try checkHookCompilationValueProtection()
         }
         switch hook {
         case "begindocument": try registerDocumentHook(.begin, tokens: code, file: label)

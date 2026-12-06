@@ -16,6 +16,9 @@ extension EngineJob {
         guard !availableForDefinition(.control("document")) else {
             throw fail("Undefined document entry macro")
         }
+        // The original initializes hook bodies after env/document/before
+        // and before env/document/begin. Compare the restored current meaning.
+        try checkHookCompilationValueProtection()
         // Do not append a validation token: document's trailing ignorespaces
         // and a replacement macro's arguments must see the caller's input.
         // The existing preamble/end-of-job checks reject a missing entry.
@@ -27,6 +30,8 @@ extension EngineJob {
         guard !document, !documentInitializationStarted else {
             throw fail("Document entry can run only once")
         }
+        // Direct calls to the public document macro also use this adapter.
+        try checkHookCompilationValueProtection()
         documentInitializationStarted = true
         beginningDocument = true
         try push([controlToken("@expl@sys@load@backend@@"), controlToken("baren@begindocument")])

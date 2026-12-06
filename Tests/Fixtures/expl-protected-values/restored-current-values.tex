@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\basename{l_tmpa_tl}
+\tl_set:Nn\l_tmpa_tl{outer}
+\let\savedkeep\exp_not:V
+\long\def\exp_not:V#1{changed}
+\edef\result{\savedkeep\l_tmpa_tl/\exp_not:v{\basename}}
+\typeout{BAREN-KEEPVALUE:restored-independent=\result}
+\let\exp_not:V\savedkeep
+\edef\result{\exp_not:V\l_tmpa_tl/\exp_not:v{\basename}}
+\typeout{BAREN-KEEPVALUE:meaning-restored=\result}
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

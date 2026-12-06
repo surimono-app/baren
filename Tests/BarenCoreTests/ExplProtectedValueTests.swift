@@ -30,9 +30,25 @@ final class ExplProtectedValueTests: XCTestCase {
         }
     }
 
+    private func expectUnsupported(_ name: String) throws {
+        let expected = try XCTUnwrap(JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json"))).cases[name])
+        XCTAssertEqual(expected.exit, 0, "This boundary must remain valid in the original engine")
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+                files: ["main.tex": input(name), "probe.cls": ""], engineProfile: profile)) { error in
+                XCTAssertTrue(String(describing: error).contains(
+                    "Hook initialization with a redefined \\exp_not:V is unsupported"), "\(error)")
+            }
+        }
+    }
+
     func testNestedMacroTokensRemainUnexpanded() throws { try compare("macro-values.tex") }
     func testNumericAndTokenRegistersUseCurrentValues() throws { try compare("register-values.tex") }
-    func testGroupsAndNamesResolveCurrentValues() throws { try compare("current-values.tex") }
+    func testScopedRedefinitionRestoresAtDocumentEntry() throws { try compare("scoped-current-values.tex") }
+    func testExplicitRestorationRetainsNamedVariantIndependence() throws { try compare("restored-current-values.tex") }
+    func testUnrestoredDocumentEntryIsExplicitlyUnsupported() throws { try expectUnsupported("current-values.tex") }
+    func testLateBackendCallbackIsExplicitlyUnsupported() throws { try expectUnsupported("negative/backend-hook-redefinition.tex") }
     func testSavedUnexpandedPrimitiveIsRetained() throws { try compare("saved-unexpanded.tex") }
     func testProtectedVariablesYieldTheirBodies() throws { try compare("protected-variable.tex") }
     func testOriginalRejectedVariablesRemainErrors() throws {

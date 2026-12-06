@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}
+\ExplSyntaxOn
+\long\def\exp_not:V#1{changed}
+\hook_gput_code:nnn{shipout/firstpage}{l3backend}
+  {\special{header=l3backend-dvips.pro}}
+\ExplSyntaxOff
+Preserved variable values.\end{document}

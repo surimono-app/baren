@@ -1164,6 +1164,9 @@ extension EngineJob {
         case "baren@documententry": try enterDocumentFromMacro()
         case "baren@begindocument":
             guard !document else { throw fail("Document entry can run only once") }
+            // A before hook can replace the helper even when the backend was
+            // loaded earlier and no new backend callback is registered here.
+            try checkHookCompilationValueProtection()
             selectGeometryOutputDriver()
             if pageProfileActive { emit(.classDocument) }
             applyPageGeometry()
