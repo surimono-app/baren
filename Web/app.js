@@ -17,7 +17,7 @@
     ui["source-download"].hidden = false;
     ui["source-zip"].onclick = () => {
       const bytes = Uint8Array.from(atob(ui["compiler-source"].textContent), char => char.charCodeAt(0));
-      download(new Blob([bytes], {type: "application/zip"}), "Baren-0.36.0-Source.zip");
+      download(new Blob([bytes], {type: "application/zip"}), "Baren-0.37.0-Source.zip");
     };
   }
   const copy = src => Object.assign(Object.create(null),src);

@@ -4,17 +4,19 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 **This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
 
-## Current prototype: 0.36.0
+## Current prototype: 0.37.0
 
-This version adds protected `x` argument variants for supported expl3 functions and conditionals. It preserves definition-time expansion, assignment hooks at invocation, current base definitions, and mixed `e`/`x` parameter tokens. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported.
+This version extends the expl3 initialization needed by real packages. It adds quark and scan-marker creation, non-expanding comparisons and recursion delimiters, named variable constructors, immediate `use:e` expansion, and the argument helpers used during package loading. These operations preserve the tested assignment order, grouping, saved primitive identities, and current base definitions.
 
-Immediate expl3 output supports `iow_now:Nn`, `iow_now:Ne`, and `iow_now:Nx`, plus `iow_term` and `iow_log` with `n`, `e`, and `x` arguments. Terminal messages, log-only messages, and immediate file writes retain distinct destinations. The implementation preserves temporary `newlinechar` changes, assignment hooks, and saved primitive identities. Stream allocation APIs are not included in this addition.
+Output streams support `iow_new:N`, `iow_open:Nn`, `iow_close:N`, and their supported name/value variants. A new stream starts at the terminal destination, receives a numbered slot when opened, and returns that slot to the reusable pool when closed. Immediate output retains separate file, terminal, and log destinations. Unicode filenames, repeated opening and closing, assignment callbacks, and slot exhaustion have fixed reference tests. All file access remains inside the compiler's virtual project.
+
+Protected `x` argument variants remain available. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported. Successful small fixtures and accepted package initialization do not imply that an entire package or manuscript is supported.
+
+Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Registrations made during the supported final auxiliary-file replay now survive that replay. Failed replay does not publish partial glyph-table changes, and diagnostics share the job's transcript budget. These registrations are not yet applied to page JSON, HTML, or WebKit PDF text extraction.
 
 The preloaded LaTeX backend callback follows document-start hook order. The standard dvips `l3backend-dvips.pro` dependency is retained in `PageDocument.dviHeaderFiles` and emitted on the first classic DVI page. Other header files and executable first-page hook operations remain unsupported.
 
-Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Invalid spelling and an out-of-range numeric registration have distinct behavior. These registrations are not yet applied to page JSON, HTML, or WebKit PDF output; registration during the final auxiliary-file replay reports an unsupported-operation diagnostic.
-
-Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources to reduce compilation memory. All 198 original files and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
+Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources. All 198 original files and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
 
 ## Build and try it
 

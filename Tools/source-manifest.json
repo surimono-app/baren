@@ -904,8 +904,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12004,
-      "sha256": "e4bf4263d11f7212551499516bddaafb3685cd6180113508b77af92ac2bef724",
+      "bytes": 12450,
+      "sha256": "303f153d38bdc6a1197a1e4dc391bd9d0fe1e196eb7f6cecc863849134936629",
       "mode": "100644"
     },
     {
@@ -935,7 +935,7 @@
     {
       "path": "Sources/BarenCLI/main.swift",
       "bytes": 19917,
-      "sha256": "08c3578f9eb645dc30dae4916ad8a153114eed31f8f5e14a6cd3880a994ba424",
+      "sha256": "42795263e2d0472e26a469513d3de06a488cd22c3757e568f396c6782b381a05",
       "mode": "100644"
     },
     {
@@ -15017,7 +15017,7 @@
     {
       "path": "Web/app.js",
       "bytes": 27550,
-      "sha256": "6583e8d31988bd90ed2c28a19306d2e3bf2e217f76f15f7c3172b6bc036cf3cc",
+      "sha256": "edf0a4159621cd37f23dfa46fd84d32a71ddcd6a826ea44fba270343dfcc19c0",
       "mode": "100644"
     },
     {
