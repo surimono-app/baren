@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\iow_open:Nn\g_probe_iow{closed.txt}
+\def\afterreset{\immediate\write16{BAREN-AFTER-RESET=\the\g_probe_iow}}
+\def\afterpush{\immediate\write16{BAREN-AFTER-PUSH=\the\g_probe_iow/\seq_if_empty:NTF\g__iow_streams_seq{empty}{nonempty}}\afterassignment\afterreset}
+\def\afteritem{\afterassignment\afterpush}
+\def\afterneedle{\immediate\write16{BAREN-AFTER-NEEDLE=\l__seq_internal_a_tl}\afterassignment\afteritem}
+\def\afterremove{\afterassignment\afterneedle}
+\def\afterlookup{\afterassignment\afterremove}
+\afterassignment\afterlookup
+\iow_close:N\g_probe_iow
+\immediate\write16{BAREN-CLOSE-DONE}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

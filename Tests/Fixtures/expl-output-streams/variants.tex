@@ -1,0 +1,20 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:c{g_probe_iow}
+\def\filename{variants.txt}
+\def\payload{BAREN-V=literal-\undefined}
+\iow_open:cV{g_probe_iow}\filename
+\iow_now:cV{g_probe_iow}\payload
+\iow_now:ce{g_probe_iow}{BAREN-E=\the\g_probe_iow}
+\iow_close:c{g_probe_iow}
+\cs_generate_variant:Nn\iow_open:Nn{Ne,Nx,ce,cx}
+\def\namepart{expanded}
+\iow_open:Ne\g_probe_iow{\namepart-e.txt}
+\iow_now:cn{g_probe_iow}{BAREN-CN=literal}
+\iow_close:N\g_probe_iow
+\iow_open:cx{g_probe_iow}{\namepart-x.txt}
+\iow_now:cx{g_probe_iow}{BAREN-X=\namepart}
+\iow_close:c{g_probe_iow}
+\immediate\write16{BAREN-VARIANTS=done}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

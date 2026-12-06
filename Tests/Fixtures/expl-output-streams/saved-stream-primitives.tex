@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\let\savedopenout\openout
+\let\savedcloseout\closeout
+\let\newwrite\undefined
+\let\openout\undefined
+\let\closeout\undefined
+\iow_open:Nn\g_probe_iow{saved.txt}
+\iow_now:Nn\g_probe_iow{BAREN-SAVED=written}
+\iow_close:N\g_probe_iow
+\immediate\write16{BAREN-SAVED=closed}
+\let\openout\savedopenout
+\let\closeout\savedcloseout
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

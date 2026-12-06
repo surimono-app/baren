@@ -1,0 +1,18 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\iow_new:N\g_probe_iow
+\iow_open:Nn\g_probe_iow{group.txt}
+\endgroup
+\immediate\write16{BAREN-OUTSIDE-OPEN=\the\g_probe_iow}
+\iow_now:Nn\g_probe_iow{BAREN-GROUP=globally-open}
+\begingroup
+\iow_close:N\g_probe_iow
+\endgroup
+\immediate\write16{BAREN-OUTSIDE-CLOSE=\the\g_probe_iow}
+\iow_open:Nn\g_probe_iow{reused.txt}
+\immediate\write16{BAREN-OUTSIDE-REUSE=\the\g_probe_iow/\the\count17}
+\iow_now:Nn\g_probe_iow{BAREN-REUSE=global}
+\iow_close:N\g_probe_iow
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

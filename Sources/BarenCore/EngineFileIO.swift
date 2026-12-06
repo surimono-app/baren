@@ -194,7 +194,7 @@ extension EngineJob {
         let path = try fileArgument()
         guard !path.isEmpty else { throw fail("Empty stream filename") }
         let last = path.split(separator: "/").last ?? ""
-        let full = !ext.isEmpty && !last.contains(".") ? path + "." + ext : path
+        let full = !ext.isEmpty && !last.unicodeScalars.contains(".") ? path + "." + ext : path
         do {
             let relative = try ProjectInputs.relativePath(full)
             return preserveCurrentDirectory && full.hasPrefix("./") ? "./" + relative : relative

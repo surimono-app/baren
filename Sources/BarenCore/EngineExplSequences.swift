@@ -24,7 +24,11 @@ extension EngineJob {
         var items = try sequenceItems(variable)
         let value = try argument()
         items.insert(value, at: 0)
-        try storeSequence(variable, items: items, global: global)
+        // Keep the primitive assignment visible to afterassignment. The
+        // sequence representation is captured before that callback executes.
+        let assignment = controlToken(global ? "tex_xdef:D" : "tex_edef:D")
+        try push([assignment, variable] + braceKeyArgument(
+            [controlToken("exp_not:n")] + braceKeyArgument(sequenceTokens(items))))
     }
 
     func accessSequenceElement(conditional: Bool) throws {
@@ -37,6 +41,36 @@ extension EngineJob {
         // Validate both destinations before modifying either variable.
         _ = try definitionTarget(destination)
         let value = operation.hasSuffix("left") ? items.first : items.last
+        if operation.hasSuffix("left") {
+            var calls: [TeXToken] = []
+            if let value {
+                if operation.contains("pop") {
+                    items.removeFirst()
+                    calls += [controlToken(operation.hasPrefix("g") ? "tl_gset:Nn" : "tl_set:Nn"), source]
+                        + braceKeyArgument(sequenceTokens(items))
+                }
+                // l3seq assigns the shortened source before the result. A
+                // callback may observe or change state between those steps.
+                if operation == "get-left" {
+                    calls += [controlToken("__kernel_tl_set:Nx"), destination]
+                        + braceKeyArgument([controlToken("exp_not:n")] + braceKeyArgument(value))
+                } else {
+                    calls += [controlToken("tl_set:Nn"), destination] + braceKeyArgument(value)
+                }
+            } else if !conditional {
+                if operation == "get-left" {
+                    calls += [controlToken("__kernel_tl_set:Nx"), destination]
+                        + braceKeyArgument([controlToken("exp_not:n")]
+                            + braceKeyArgument([controlToken("q_no_value")]))
+                } else {
+                    calls += [controlToken("tl_set:Nn"), destination]
+                        + braceKeyArgument([controlToken("q_no_value")])
+                }
+            }
+            if conditional { calls.append(controlToken(value != nil ? "@firstoftwo" : "@secondoftwo")) }
+            try push(calls)
+            return
+        }
         if let value {
             if operation.contains("pop") {
                 if operation.hasSuffix("left") { items.removeFirst() }
@@ -55,13 +89,17 @@ extension EngineJob {
         if conditional { try push([controlToken(value != nil ? "@firstoftwo" : "@secondoftwo")]) }
     }
 
-    private func storeSequence(_ variable: TeXToken, items: [[TeXToken]], global: Bool = false) throws {
+    private func sequenceTokens(_ items: [[TeXToken]]) -> [TeXToken] {
         var result = [controlToken("s__seq")]
         for value in items {
             result.append(controlToken("__seq_item:n"))
             result += braceKeyArgument(value)
         }
-        try assignExplTokenList(variable, value: result, global: global)
+        return result
+    }
+
+    private func storeSequence(_ variable: TeXToken, items: [[TeXToken]], global: Bool = false) throws {
+        try assignExplTokenList(variable, value: sequenceTokens(items), global: global)
     }
 
     func uniqueSequenceItems() throws {

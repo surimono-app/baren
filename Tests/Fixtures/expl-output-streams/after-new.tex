@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\callback{\immediate\write16{BAREN-AFTER-NEW=\meaning\g_probe_iow}}
+\afterassignment\callback
+\iow_new:N\g_probe_iow
+\immediate\write16{BAREN-NEW-DONE}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

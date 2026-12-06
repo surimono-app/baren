@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\iow_open:Nn\g_probe_iow{first.txt}
+\iow_close:N\g_probe_iow
+\def\l__iow_stream_tl{previous}
+\def\afterresult{\immediate\write16{BAREN-AFTER-RESULT=\the\g_probe_iow/\l__iow_stream_tl}}
+\def\afterpop{\immediate\write16{BAREN-AFTER-POP=\the\g_probe_iow/\l__iow_stream_tl/\seq_if_empty:NTF\g__iow_streams_seq{empty}{nonempty}}\afterassignment\afterresult}
+\def\aftername{\immediate\write16{BAREN-AFTER-NAME=\l__iow_file_name_tl}\afterassignment\afterpop}
+\afterassignment\aftername
+\iow_open:Nn\g_probe_iow{reused.txt}
+\iow_now:Nn\g_probe_iow{BAREN-REUSED=after-assignment}
+\iow_close:N\g_probe_iow
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

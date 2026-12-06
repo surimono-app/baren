@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\catcode`!=13\relax
+\protected\def!{active}
+\def\quote{"}
+\iow_open:Nn\g_probe_iow{!\quote~name\quote.txt}
+\iow_now:Nn\g_probe_iow{BAREN-ACTIVE=expanded}
+\iow_close:N\g_probe_iow
+\immediate\write16{BAREN-ACTIVE-NAME=\l__iow_file_name_tl}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

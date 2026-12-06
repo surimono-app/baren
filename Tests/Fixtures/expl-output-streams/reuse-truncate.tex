@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_first_iow
+\iow_new:N\g_second_iow
+\iow_new:N\g_third_iow
+\iow_open:Nn\g_first_iow{first.txt}
+\iow_open:Nn\g_second_iow{second.txt}
+\iow_now:Nn\g_first_iow{discarded}
+\immediate\write16{BAREN-ALLOCATED=\the\g_first_iow/\the\g_second_iow}
+\iow_open:Nn\g_first_iow{first.txt}
+\iow_now:Nn\g_first_iow{BAREN-TRUNCATED=kept}
+\iow_close:N\g_second_iow
+\iow_close:N\g_first_iow
+\iow_open:Nn\g_third_iow{third.txt}
+\iow_open:Nn\g_first_iow{fourth.txt}
+\immediate\write16{BAREN-REUSED=\the\g_third_iow/\the\g_first_iow/\the\count17}
+\iow_now:Nn\g_third_iow{BAREN-THIRD=written}
+\iow_now:Nn\g_first_iow{BAREN-FOURTH=written}
+\iow_close:N\g_first_iow
+\iow_close:N\g_third_iow
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

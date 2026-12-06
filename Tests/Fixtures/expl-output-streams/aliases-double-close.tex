@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_first_iow
+\iow_new:N\g_second_iow
+\iow_new:N\g_third_iow
+\iow_open:Nn\g_first_iow{alias.txt}
+\let\aliasstream\g_first_iow
+\iow_close:N\g_first_iow
+\iow_close:N\g_first_iow
+\iow_close:N\aliasstream
+\iow_open:Nn\g_second_iow{second.txt}
+\iow_open:Nn\g_third_iow{third.txt}
+\immediate\write16{BAREN-ALIASES=\the\aliasstream/\the\g_first_iow/\the\g_second_iow/\the\g_third_iow}
+\iow_now:Nn\g_second_iow{BAREN-SECOND=distinct}
+\iow_now:Nn\g_third_iow{BAREN-THIRD=distinct}
+\iow_close:N\g_second_iow
+\iow_close:N\g_third_iow
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

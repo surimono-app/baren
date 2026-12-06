@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\begingroup
+\globaldefs=1
+\iow_open:Nn\g_probe_iow{global.txt}
+\iow_now:Nn\g_probe_iow{BAREN-GLOBAL=first}
+\iow_close:N\g_probe_iow
+\globaldefs=0
+\endgroup
+\immediate\write16{BAREN-GLOBAL-CLOSED=\the\g_probe_iow/\the\count17}
+\iow_open:Nn\g_probe_iow{global-reused.txt}
+\immediate\write16{BAREN-GLOBAL-REUSED=\the\g_probe_iow/\the\count17}
+\iow_now:Nn\g_probe_iow{BAREN-GLOBAL=second}
+\iow_close:N\g_probe_iow
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

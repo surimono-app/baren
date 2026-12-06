@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\g_probe_seq
+\seq_gput_right:Nn\g_probe_seq{first}
+\seq_gput_right:Nn\g_probe_seq{second}
+\tl_set:Nn\l_probe_tl{unchanged}
+\let\savedtlset\tl_set:Nn
+\protected\def\tl_set:Nn#1#2{\immediate\write16{BAREN-TL-SET-CALLED}\savedtlset#1{#2}}
+\def\callback{\immediate\write16{BAREN-GET-AFTER=\l_probe_tl}}
+\afterassignment\callback
+\seq_get_left:NN\g_probe_seq\l_probe_tl
+\immediate\write16{BAREN-GET-END=\l_probe_tl}
+\let\tl_set:Nn\savedtlset
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

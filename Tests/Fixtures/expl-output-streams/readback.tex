@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\iow_open:Nn\g_probe_iow{generated.txt}
+\iow_now:Nn\g_probe_iow{\def\generated{read-back}}
+\iow_close:N\g_probe_iow
+\input{generated.txt}
+\immediate\write16{BAREN-READBACK=\generated}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\iow_open:Nn\g_probe_iow{日本語.txt}
+\iow_now:Nn\g_probe_iow{BAREN-JAPANESE=filename}
+\iow_open:Nn\g_probe_iow{"́"name.txt}
+\iow_now:Nn\g_probe_iow{BAREN-COMBINING=quotes-removed}
+\iow_open:Nn\g_probe_iow{~́space.txt}
+\iow_now:Nn\g_probe_iow{BAREN-COMBINING=space-trimmed}
+\iow_open:Nn\g_probe_iow{dot.́~}
+\iow_now:Nn\g_probe_iow{BAREN-COMBINING=extension-preserved}
+\iow_close:N\g_probe_iow
+\immediate\write16{BAREN-UNICODE-NAMES=done}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

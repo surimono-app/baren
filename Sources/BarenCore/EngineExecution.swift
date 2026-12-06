@@ -32,7 +32,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(["baren@filename"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
@@ -269,18 +269,28 @@ extension EngineJob {
         if first.symbol.category == 1 { return try filenameText(groupBody()) }
         var current: TeXToken? = first
         var filename = "", quoted = false
+        var characters: [TeXToken] = []
         while let token = current {
             guard case let .character(scalar, category) = token.symbol, category != 1, category != 2 else {
                 try push([token]); break
             }
             if scalar == "\"" { quoted.toggle() }
             else if category == 10 && !quoted { break }
-            else { filename.unicodeScalars.append(scalar) }
+            else {
+                filename.unicodeScalars.append(scalar)
+                // A filename receives literal characters, including a TeX
+                // parameter character; diagnostic spelling must not double it.
+                var literal = token
+                literal.symbol = .character(scalar, scalar == " " ? 10 : 12)
+                characters.append(literal)
+            }
             guard filename.utf8.count <= 1024 else { throw fail("Filename exceeds 1024 bytes") }
             current = try nextExpanded()
         }
         guard !quoted, !filename.isEmpty else { throw fail("Invalid input filename") }
-        return filename
+        // pdfTeX filename characters can be UTF-8 octets from an expl3 csname.
+        // Decode at the virtual filesystem boundary, without normalizing names.
+        return try spellDiagnosticTokens(characters)
     }
 
     func readLinkURL() throws -> String {

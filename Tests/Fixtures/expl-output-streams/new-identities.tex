@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\immediate\write16{BAREN-COUNT-BEFORE=\the\count17}
+\begingroup
+\iow_new:N\g_probe_iow
+\iow_new:c{g_named_iow}
+\endgroup
+\immediate\write16{BAREN-NEW=\meaning\g_probe_iow/\meaning\g_named_iow}
+\immediate\write16{BAREN-SCRATCH=\the\g_tmpa_iow/\the\g_tmpb_iow}
+\immediate\write16{BAREN-COUNT-AFTER=\the\count17}
+\iow_now:Nn\g_probe_iow{BAREN-UNOPENED=terminal}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

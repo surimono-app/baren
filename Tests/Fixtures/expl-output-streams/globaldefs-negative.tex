@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\begingroup
+\globaldefs=-1
+\iow_open:Nn\g_probe_iow{local.txt}
+\immediate\write16{BAREN-INSIDE=\the\g_probe_iow/\the\count17}
+\endgroup
+\immediate\write16{BAREN-OUTSIDE=\the\g_probe_iow/\the\count17}
+\immediate\write3{BAREN-PHYSICAL=still-open}
+\immediate\closeout3
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

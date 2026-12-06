@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\protected\def\prefix{protected}
+\iow_open:Nn\g_probe_iow{\prefix.txt}
+\iow_now:Nn\g_probe_iow{BAREN-PROTECTED=name-expanded}
+\iow_open:Nn\g_probe_iow{~"one"~"two".txt~}
+\iow_now:Nn\g_probe_iow{BAREN-SPACES=quoted}
+\iow_open:Nn\g_probe_iow{~extensionless}
+\iow_now:Nn\g_probe_iow{BAREN-EXTENSION=default}
+\iow_open:Nn\g_probe_iow{~trailing~}
+\iow_now:Nn\g_probe_iow{BAREN-TRAILING=retained}
+\iow_close:N\g_probe_iow
+\immediate\write16{BAREN-FILENAMES=done}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}

@@ -1,0 +1,437 @@
+{
+  "schema": 1,
+  "reference": {
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "binarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36"
+  },
+  "cases": {
+    "after-close.tex": {
+      "sha256": "f77ea5b37199a4c9535fce9105b87a249861f9c5d19f8b51b1471f911ef83ba7",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-LOOKUP=3/after-close.txt",
+        "BAREN-PHYSICAL=already-closed",
+        "BAREN-AFTER-REMOVE=3/",
+        "BAREN-AFTER-CLOSE=16"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "after-close.txt": ""
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-new.tex": {
+      "sha256": "d8a47577a1b8b083dd0af07845db9855663795c128228a419822f741273d2ebc",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-NEW=\\mathchar\"10",
+        "BAREN-NEW-DONE"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {},
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-noop-close.tex": {
+      "sha256": "9d1f6990f95ed0593c642ce495e512a0454ac58ff152acee429a1963800be83e",
+      "exit": 0,
+      "terminal": [
+        "BAREN-BEFORE-ASSIGNMENT",
+        "BAREN-AFTER-NOOP=7",
+        "BAREN-AFTER-ASSIGNMENT",
+        "BAREN-TERM=still-terminal"
+      ],
+      "logOnly": [
+        "BAREN-LOG=still-log"
+      ],
+      "errors": [],
+      "files": {},
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-open.tex": {
+      "sha256": "ab05731fd93641098d5f346c6f4751954bcf00653759df8c20f863100ad2924d",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-NAME=after-open.txt/16",
+        "BAREN-AFTER-ALLOCATE=3/16",
+        "BAREN-AFTER-OPEN=3"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "after-open.txt": "BAREN-FILE=after-open\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "aliases-double-close.tex": {
+      "sha256": "1422e4d14f8448402832c908d9b6979e91bfd92c924f3f82eb4866ecbe924c0d",
+      "exit": 0,
+      "terminal": [
+        "BAREN-ALIASES=16/16/3/4"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "alias.txt": "",
+        "second.txt": "BAREN-SECOND=distinct\n",
+        "third.txt": "BAREN-THIRD=distinct\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "capacity-exhausted.tex": {
+      "sha256": "204e8c9a61eacf3170feb16b1f733d5f00df2d6783d078279d6c4ace88bac157",
+      "exit": 1,
+      "terminal": [
+        "BAREN-RESERVATIONS=2",
+        "BAREN-CAPACITY=15"
+      ],
+      "logOnly": [],
+      "errors": [
+        "! No room for a new \\write."
+      ],
+      "files": {
+        "capacity-1.txt": "",
+        "capacity-10.txt": "",
+        "capacity-11.txt": "",
+        "capacity-12.txt": "",
+        "capacity-13.txt": "",
+        "capacity-2.txt": "",
+        "capacity-3.txt": "",
+        "capacity-4.txt": "",
+        "capacity-5.txt": "",
+        "capacity-6.txt": "",
+        "capacity-7.txt": "",
+        "capacity-8.txt": "",
+        "capacity-9.txt": ""
+      }
+    },
+    "capacity.tex": {
+      "sha256": "c2aabc8ad265c9431c838a16ff4b3903e3413d821263d7f4b8fbcfddd5c40cfe",
+      "exit": 0,
+      "terminal": [
+        "BAREN-RESERVATIONS=2",
+        "BAREN-CAPACITY=15",
+        "BAREN-CAPACITY-REUSED=15/15"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "capacity-1.txt": "",
+        "capacity-10.txt": "",
+        "capacity-11.txt": "",
+        "capacity-12.txt": "",
+        "capacity-13.txt": "",
+        "capacity-2.txt": "",
+        "capacity-3.txt": "",
+        "capacity-4.txt": "",
+        "capacity-5.txt": "",
+        "capacity-6.txt": "",
+        "capacity-7.txt": "",
+        "capacity-8.txt": "",
+        "capacity-9.txt": "",
+        "reused.txt": ""
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "duplicate-new.tex": {
+      "sha256": "fe1606bb407ef1873193694b1544a8e93922e173b14326cb20cf1f88ff3ab957",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\g_probe_iow already defined."
+      ],
+      "files": {}
+    },
+    "filename-expansion.tex": {
+      "sha256": "1f0158e6f0be83c17e1398f6d0e91ece2ef74467a5688dfe3fc2fa1767a9b682",
+      "exit": 0,
+      "terminal": [
+        "BAREN-FILENAMES=done"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "extensionless.tex": "BAREN-EXTENSION=default\n",
+        "one two.txt": "BAREN-SPACES=quoted\n",
+        "protected.txt": "BAREN-PROTECTED=name-expanded\n",
+        "trailing .tex": "BAREN-TRAILING=retained\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "globaldefs-negative.tex": {
+      "sha256": "e7c384ae89d1c086beee674e89b84c1494309577d87f9229d844e14f49c5de5c",
+      "exit": 0,
+      "terminal": [
+        "BAREN-INSIDE=3/3",
+        "BAREN-OUTSIDE=16/2"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "local.txt": "BAREN-PHYSICAL=still-open\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "globaldefs-positive.tex": {
+      "sha256": "816aacf3714d532f8f7dc86d687d7930b0a322ad3f8d9c7b92d28584c337048c",
+      "exit": 0,
+      "terminal": [
+        "BAREN-GLOBAL-CLOSED=16/3",
+        "BAREN-GLOBAL-REUSED=3/3"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "global-reused.txt": "BAREN-GLOBAL=second\n",
+        "global.txt": "BAREN-GLOBAL=first\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "group-scope.tex": {
+      "sha256": "f866a574a16b7e1862a148b74a549937d64793aaf0f518eeb2437bede63ae0ce",
+      "exit": 0,
+      "terminal": [
+        "BAREN-OUTSIDE-OPEN=3",
+        "BAREN-OUTSIDE-CLOSE=16",
+        "BAREN-OUTSIDE-REUSE=3/3"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "group.txt": "BAREN-GROUP=globally-open\n",
+        "reused.txt": "BAREN-REUSE=global\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "new-identities.tex": {
+      "sha256": "9ecd81bdba040fb9d102e688b496e4b7321a3a0d1a28ed08064eb6621fee2dd4",
+      "exit": 0,
+      "terminal": [
+        "BAREN-COUNT-BEFORE=2",
+        "BAREN-NEW=\\mathchar\"10/\\mathchar\"10",
+        "BAREN-SCRATCH=16/16",
+        "BAREN-COUNT-AFTER=2",
+        "BAREN-UNOPENED=terminal"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {},
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "open-close.tex": {
+      "sha256": "68d12d623f1d852492ac191a5dccb6460b06805d6bf2afe4033302aba06f309f",
+      "exit": 0,
+      "terminal": [
+        "BAREN-OPEN=\\char\"3/3",
+        "BAREN-CLOSE=\\mathchar\"10/3",
+        "BAREN-CLOSED=terminal"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "first.txt": "BAREN-FILE=literal\nBAREN-VALUE=3\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "readback.tex": {
+      "sha256": "178fd49e5646537fe1ceeb56bad6410454dca56d7761cf4b5bdc3b4d5260ac8f",
+      "exit": 0,
+      "terminal": [
+        "BAREN-READBACK=read-back"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "generated.txt": "\\def \\generated {read-back}\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "redefined-close.tex": {
+      "sha256": "dd2e20ea4b5fef39b15d1473b9810954c627d7af89ea32791946204fea7945c5",
+      "exit": 0,
+      "terminal": [
+        "BAREN-CLOSE-HOOK=16",
+        "BAREN-CLOSE-HOOK=3",
+        "BAREN-CLOSE-HOOK=3"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "first.txt": "",
+        "second.txt": ""
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "reuse-truncate.tex": {
+      "sha256": "950b90b71534c238f7096877d8f91107bfb8a84bf6b3c33969adc3537a817e05",
+      "exit": 0,
+      "terminal": [
+        "BAREN-ALLOCATED=3/4",
+        "BAREN-REUSED=3/4/4"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "first.txt": "BAREN-TRUNCATED=kept\n",
+        "fourth.txt": "BAREN-FOURTH=written\n",
+        "second.txt": "",
+        "third.txt": "BAREN-THIRD=written\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "saved-stream-primitives.tex": {
+      "sha256": "69b3f78147042d400fdeb3fc700f8eaf0a4dae6eb08467996fcc5ad502dc2077",
+      "exit": 0,
+      "terminal": [
+        "BAREN-SAVED=closed"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "saved.txt": "BAREN-SAVED=written\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "unbalanced-quote.tex": {
+      "sha256": "54ebfc2d5361368e07f6fbbcf197a9afed878362e4405644ea935fc5a5972fd2",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "files": {}
+    },
+    "undefined-open.tex": {
+      "sha256": "3964113a38b6d770edd3627c842f176fe41cd81f12a1eabdaf78c0195fd1d66d",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "files": {}
+    },
+    "variants.tex": {
+      "sha256": "74ed2358d77256091590fa293db2c1a54a43810e98348323c15fb8a34fcde560",
+      "exit": 0,
+      "terminal": [
+        "BAREN-VARIANTS=done"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "expanded-e.txt": "BAREN-CN=literal\n",
+        "expanded-x.txt": "BAREN-X=expanded\n",
+        "variants.txt": "BAREN-V=literal-\\undefined \nBAREN-E=3\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-close-free-list.tex": {
+      "sha256": "0956804be5d521e980f0a0f4db62eaecda56f79d6d00ae65c99be28658ecb29d",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-NEEDLE=3",
+        "BAREN-AFTER-PUSH=3/nonempty",
+        "BAREN-AFTER-RESET=16",
+        "BAREN-CLOSE-DONE"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "closed.txt": ""
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-open-register.tex": {
+      "sha256": "f7f108b6e6cae36a5540c0364a1d59abd6c2ddf2fa50f412aac7c7337827b1da",
+      "exit": 0,
+      "terminal": [
+        "BAREN-STREAM-DEFINED=3",
+        "BAREN-PROP-TEMP=",
+        "BAREN-PROP-LOOKUP=",
+        "BAREN-PROP-STORED=reused.txt"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "first.txt": "",
+        "reused.txt": "BAREN-REGISTRATION=observed\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "after-open-reuse.tex": {
+      "sha256": "e066a326a450f8bddbbbd2b1bcf71fada5b299446abdae0d003bcc2518cc509d",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-NAME=reused.txt",
+        "BAREN-AFTER-POP=16/previous/empty",
+        "BAREN-AFTER-RESULT=16/3"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "first.txt": "",
+        "reused.txt": "BAREN-REUSED=after-assignment\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "filename-active.tex": {
+      "sha256": "420ac844faff032d4fc9b8ee2fd12c0afae308d4e140652ba0f4830c2cd2d32d",
+      "exit": 0,
+      "terminal": [
+        "BAREN-ACTIVE-NAME=activename.txt"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "activename.txt": "BAREN-ACTIVE=expanded\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "filename-endcsname.tex": {
+      "sha256": "e54d84bae9c2acd7a40bf30c7d50899c45c641330d1879508164274aec01d873",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "files": {}
+    },
+    "filename-unicode.tex": {
+      "sha256": "092e5b74735a65a87e93daeade61f09aaad1c9129dfe9e4125c483b74cf34538",
+      "exit": 0,
+      "terminal": [
+        "BAREN-UNICODE-NAMES=done"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "\u0301name.txt": "BAREN-COMBINING=quotes-removed\n",
+        "\u0301space.txt": "BAREN-COMBINING=space-trimmed\n",
+        "\u65e5\u672c\u8a9e.txt": "BAREN-JAPANESE=filename\n",
+        "dot.\u0301": "BAREN-COMBINING=extension-preserved\n"
+      },
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "sequence-saved-assignment.tex": {
+      "sha256": "05f475287bf562502005dd0e132a99268bb31e5d9e76135a16778cd1cf5cee22",
+      "exit": 0,
+      "terminal": [
+        "BAREN-GET-AFTER=first",
+        "BAREN-GET-END=first"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "files": {},
+      "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    }
+  }
+}

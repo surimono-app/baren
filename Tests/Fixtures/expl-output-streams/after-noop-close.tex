@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_new:N\g_probe_iow
+\def\callback{\immediate\write16{BAREN-AFTER-NOOP=\the\count254}}
+\afterassignment\callback
+\iow_close:N\g_probe_iow
+\iow_close:N\c_term_iow
+\iow_close:N\c_log_iow
+\immediate\write16{BAREN-BEFORE-ASSIGNMENT}
+\count254=7\relax
+\immediate\write16{BAREN-AFTER-ASSIGNMENT}
+\iow_log:n{BAREN-LOG=still-log}
+\iow_term:n{BAREN-TERM=still-terminal}
+\ExplSyntaxOff
+\begin{document}Output stream probe.\end{document}
