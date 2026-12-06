@@ -432,6 +432,21 @@
       "errors": [],
       "files": {},
       "dviSHA256": "7133a1cc7536618ef389abd33b1e56f07756dbb80adeb225aca6a1fa6e111324"
+    },
+    "unicode-normalization-collision.tex": {
+      "sha256": "7974194c0569d539a92aa2de7e7aafe60c0741c7d7a6ea0ea58b4f83989a373e",
+      "exit": 0,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [],
+      "files": {
+        "cafe\u0301.txt": "DECOMPOSED\n",
+        "caf\u00e9.txt": "PRECOMPOSED\n"
+      },
+      "dviSHA256": "504ef3caa173e25622cadfa948a4b7e49884916656b1de036182f3ff980c6096"
     }
-  }
+  },
+  "originalValidUnsupportedCases": [
+    "unicode-normalization-collision.tex"
+  ]
 }

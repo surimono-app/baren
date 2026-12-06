@@ -1264,8 +1264,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFileIO.swift",
-      "bytes": 13984,
-      "sha256": "91656a7189402f4e31c2a278719aeb8976b053c55d4be937dc2c439a3578c837",
+      "bytes": 14831,
+      "sha256": "42022bfe588708fb6440b1589f312e31582e6e22c281cb6a341367157d998ee4",
       "mode": "100644"
     },
     {
@@ -1978,8 +1978,8 @@
     },
     {
       "path": "Sources/BarenCore/ProjectInputs.swift",
-      "bytes": 7030,
-      "sha256": "e06b9118c375d57288562ef5244a27d34ce470625b8ff43c3b64b8233aafe8f9",
+      "bytes": 7955,
+      "sha256": "b75be1246587d725a6423a8880a31a968001c854ccd6d133f6f3a2221829aae5",
       "mode": "100644"
     },
     {
@@ -3202,8 +3202,8 @@
     },
     {
       "path": "Sources/BarenCore/TeXSourceTree.swift",
-      "bytes": 7355,
-      "sha256": "12e9b3aa1d3766165d56eeaf6c714129a340bf94ca63e39f9e1ede795fb273d5",
+      "bytes": 7769,
+      "sha256": "2894de3eb28a567baff4dd06a6a5547db286cd8eda3a362a126a89543336ebcb",
       "mode": "100644"
     },
     {
@@ -3646,8 +3646,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplOutputStreamTests.swift",
-      "bytes": 3863,
-      "sha256": "09926d8cc2530f45f0b7acb9bbb2fe86d26ef9c7f88dcf57c4d60739f394f77a",
+      "bytes": 4023,
+      "sha256": "33c94e2b4e054f33b2f2fecd2dde6febb940eea2206275cbc7e71fd189aeb5fb",
       "mode": "100644"
     },
     {
@@ -4344,6 +4344,12 @@
       "path": "Tests/BarenCoreTests/UTF8InputTests.swift",
       "bytes": 4257,
       "sha256": "8949de7ef42506af5f01625757df9352844b95d58891f65493d367f154dbce31",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/UnicodeFilenameTests.swift",
+      "bytes": 4295,
+      "sha256": "7c31eec9bf19c6498c8858d1256ef7601bf096a32fd638cdc609713b75bb8560",
       "mode": "100644"
     },
     {
@@ -7522,8 +7528,8 @@
     },
     {
       "path": "Tests/Fixtures/expl-output-streams/expected.json",
-      "bytes": 13695,
-      "sha256": "77c1bebea560db3500e692333e80a2389b066f5f238f0d5034b7195fef74f02f",
+      "bytes": 14190,
+      "sha256": "1458f1ed9c9989e27248f9018161455f9fc69c916f72d6d21a6fdcd78b5b5843",
       "mode": "100644"
     },
     {
@@ -7620,6 +7626,12 @@
       "path": "Tests/Fixtures/expl-output-streams/undefined-open.tex",
       "bytes": 144,
       "sha256": "3964113a38b6d770edd3627c842f176fe41cd81f12a1eabdaf78c0195fd1d66d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-output-streams/unicode-normalization-collision.tex",
+      "bytes": 321,
+      "sha256": "7974194c0569d539a92aa2de7e7aafe60c0741c7d7a6ea0ea58b4f83989a373e",
       "mode": "100644"
     },
     {
@@ -15574,8 +15586,8 @@
     },
     {
       "path": "Tools/verify_expl_output_streams.py",
-      "bytes": 8963,
-      "sha256": "4bbacc15dba5349b10a9bb93625f1b417bd85c28cc5109fb0a3053cac53c0550",
+      "bytes": 9434,
+      "sha256": "ab86f53e63c450f1a867534a56645c61d5c38bfba63801ab129a3844a7eba478",
       "mode": "100644"
     },
     {

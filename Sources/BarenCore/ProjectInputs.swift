@@ -18,6 +18,27 @@ enum ProjectInputs {
     static let fileLimit = 1_048_576
     static let jobLimit = 8 * fileLimit
 
+    /// Swift String equality folds canonical Unicode spellings. Virtual paths
+    /// retain their UTF-8 spelling, so a lookup must not silently select an
+    /// equivalent but differently encoded key.
+    static func checkPathSpelling<Value>(_ path: String, in files: [String: Value]) throws {
+        if let index = files.index(forKey: path),
+           !files[index].key.utf8.elementsEqual(path.utf8) {
+            throw BarenError("Canonically equivalent Unicode filenames are unsupported: " + path)
+        }
+    }
+
+    func checkPathSpelling(_ path: String) throws {
+        switch self {
+        case let .recording(base, _): try base.checkPathSpelling(path)
+        case let .memory(files), let .portable(files, _, _):
+            try Self.checkPathSpelling(path, in: files)
+        #if !os(WASI)
+        case .directory, .distribution: break
+        #endif
+        }
+    }
+
     init(files: [String: String], byteFiles: [String: Data] = [:], origins: [String: String] = [:],
          distributionFiles: [String] = []) throws {
         guard files.count + byteFiles.count <= 256 else { throw BarenError("Project file count exceeds 256") }
@@ -76,6 +97,7 @@ enum ProjectInputs {
 
     func readIfPresent(_ name: String) throws -> ResolvedInput? {
         let relative = try Self.relativePath(name)
+        try checkPathSpelling(relative)
         // A leading ./ is a lookup instruction, even though the resolved path
         // is canonical. LaTeX filecontents[nosearch] relies on this distinction.
         let projectOnly = name.hasPrefix("./")

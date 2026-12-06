@@ -34,6 +34,7 @@ final class TeXFileState {
     var writers: [Int: String] = [:]
     var files: [String: String] = [:]
     var inherited: [String: String] = [:]
+    var pathSpellings: [String: String] = [:]
     var byteCount = 0
     var logOnly: [String] = []
     var transcriptBytes = 0
@@ -49,9 +50,23 @@ final class TeXFileState {
 }
 
 extension EngineJob {
+    func checkVirtualPathSpelling(_ path: String) throws {
+        do {
+            try ProjectInputs.checkPathSpelling(path, in: io.pathSpellings)
+            try ProjectInputs.checkPathSpelling(path, in: io.files)
+            try ProjectInputs.checkPathSpelling(path, in: io.inherited)
+            try ProjectInputs.checkPathSpelling(path, in: io.captured)
+            try project.checkPathSpelling(path)
+        } catch let error as BarenError { throw fail(error.description) }
+    }
+
     func virtualSource(_ name: String) throws -> ResolvedInput? {
         let path = try ProjectInputs.relativePath(name)
-        if let text = io.files[path] ?? io.inherited[path] { return ResolvedInput(path: path, file: .text(text), origin: path) }
+        try checkVirtualPathSpelling(path)
+        if let text = io.files[path] ?? io.inherited[path] {
+            io.pathSpellings[path] = path
+            return ResolvedInput(path: path, file: .text(text), origin: path)
+        }
         let input = try project.readIfPresent(name)
         if io.captureInputs, let input {
             io.captured[path] = input.file
@@ -60,6 +75,7 @@ extension EngineJob {
             else { io.distributionFiles.remove(path) }
         }
         guard let input else { return nil }
+        io.pathSpellings[path] = path
         if engineProfile == .pTeX {
             let decoded = try PTeXSourceEncoding.decode(input.file, path: input.path)
             return ResolvedInput(path: input.path, file: decoded, origin: input.origin, isDistribution: input.isDistribution)
@@ -107,11 +123,13 @@ extension EngineJob {
     }
 
     func appendOutput(_ text: String, to name: String) throws {
+        try checkVirtualPathSpelling(name)
         let count = text.utf8.count
         guard io.files[name] != nil || io.files.count < 256 else { throw fail("Virtual output file count exceeds 256") }
         guard (io.files[name]?.utf8.count ?? 0) + count <= ProjectInputs.fileLimit,
               io.byteCount + count <= ProjectInputs.jobLimit else { throw fail("Virtual output limit exceeded: " + name) }
         io.files[name, default: ""].append(text)
+        io.pathSpellings[name] = name
         io.byteCount += count
         if let notify = io.onEvent { notify(.wroteVirtualFile(name)); try JobDeadline.check() }
     }
@@ -146,6 +164,7 @@ extension EngineJob {
         defer { inWriteExpansion = previousWriteMode }
         switch operation {
         case let .open(number, path):
+            try checkVirtualPathSpelling(path)
             guard !io.writers.contains(where: { $0.key != number && $0.value == path }) else {
                 throw fail("Two output streams cannot hold the same virtual file: " + path)
             }
@@ -157,6 +176,7 @@ extension EngineJob {
             }
             io.byteCount -= io.files[path]?.utf8.count ?? 0
             io.files[path] = ""
+            io.pathSpellings[path] = path
             io.writers[number] = path
         case let .close(number):
             io.writers.removeValue(forKey: number)

@@ -12,7 +12,9 @@ from compare_tex_document import ROOT, check, sha
 from serve_playground import reference_runtime
 
 FIXTURES = ROOT / 'Tests/Fixtures/expl-output-streams'
-BOUNDARIES = {'capacity-exhausted.tex': 'No room for a new',
+ORIGINAL_VALID_UNSUPPORTED = {'unicode-normalization-collision.tex'}
+BOUNDARIES = {'unicode-normalization-collision.tex': 'Canonically equivalent Unicode filenames are unsupported',
+              'capacity-exhausted.tex': 'No room for a new',
               'duplicate-new.tex': 'already defined',
               'filename-endcsname.tex': 'Unexpected endcsname in expl3 filename',
               'undefined-open.tex': 'Undefined control sequence',
@@ -73,6 +75,8 @@ def verify(cli, dist, wasm=None, keep=None):
             reference = original(source, runtime, directory / 'reference')
             keys = ['exit', 'terminal', 'logOnly', 'errors', 'files'] + (['dviSHA256'] if 'dviSHA256' in frozen else [])
             row = {'case': name, 'reference': reference,
+                   'classification': ('original-valid-unsupported' if name in ORIGINAL_VALID_UNSUPPORTED else
+                                      'original-invalid' if name in BOUNDARIES else 'supported'),
                    'referenceMatchesFrozen': reference == {key: frozen[key] for key in keys}}
             if name in BOUNDARIES:
                 native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist), '--font-profile',
@@ -126,6 +130,7 @@ def verify(cli, dist, wasm=None, keep=None):
             rows.append(row)
     return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
             'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'originalValidUnsupportedCases': sorted(ORIGINAL_VALID_UNSUPPORTED),
             'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
             'scope': 'iow_new/open/close with c and V variants, generated e/x open variants, virtual output files, slot reuse, names, scope, saved primitives, and assignment hooks. No shell access or host output paths are added.'}
 

@@ -116,6 +116,7 @@ struct TeXSourceTree {
     }
 
     func read(_ name: String) throws -> ResolvedInput? {
+        try ProjectInputs.checkPathSpelling((name as NSString).lastPathComponent, in: paths)
         var candidates = paths[(name as NSString).lastPathComponent] ?? []
         if name.contains("/") { candidates = candidates.filter { $0 == name || $0.hasSuffix("/" + name) } }
         guard !candidates.isEmpty else { return nil }
@@ -127,6 +128,13 @@ struct TeXSourceTree {
         }
         guard candidates.count == 1 else {
             throw BarenError("Ambiguous TeX distribution source '" + name + "': " + candidates.sorted().joined(separator: ", "))
+        }
+        if name.contains("/") {
+            let candidate = candidates[0]
+            let suffix = candidate.utf8.suffix(name.utf8.count)
+            guard suffix.elementsEqual(name.utf8) else {
+                throw BarenError("Canonically equivalent Unicode filenames are unsupported: " + name)
+            }
         }
         guard let file = try ProjectInputs.readDisk(candidates[0], root: root) else {
             throw BarenError("Indexed TeX source disappeared: " + candidates[0])
