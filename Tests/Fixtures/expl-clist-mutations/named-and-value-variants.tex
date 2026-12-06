@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe\def\l_values{a,{b,c}}
+\clist_put_right:NV\l_probe\l_values
+\clist_put_left:Nv\l_probe{l_values}
+\clist_put_right:ce{l_probe}{\l_values}
+\clist_put_left:co{l_probe}{\l_values}
+\typeout{BAREN-CLIST-MUT:variants=\meaning\l_probe}
+\clist_gset:cV{l_probe}\l_values
+\typeout{BAREN-CLIST-MUT:gset=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

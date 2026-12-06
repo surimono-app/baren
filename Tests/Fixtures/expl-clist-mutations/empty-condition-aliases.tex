@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\l_empty\c_empty_tl\def\l_full{x}
+\clist_if_empty:NT\l_empty{\typeout{BAREN-CLIST-MUT:empty}}
+\clist_if_empty:NF\l_full{\typeout{BAREN-CLIST-MUT:full}}
+\begingroup
+\long\def\tl_if_empty:NTF#1#2#3{#3}
+\clist_if_empty:NTF\l_empty{\typeout{BAREN-CLIST-MUT:captured}}{\typeout{BAREN-CLIST-MUT:wrong}}
+\clist_if_empty:cTF{l_empty}{\typeout{BAREN-CLIST-MUT:wrong}}{\typeout{BAREN-CLIST-MUT:current-named}}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{outside}
+\begingroup\globaldefs=1\clist_clear:N\l_probe\globaldefs=0\endgroup
+\typeout{BAREN-CLIST:globaldefs=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\keys_define:nn {probe} { present .code:n = {} }
+\let\savedhelper\@firstoftwo
+\long\def\@firstoftwo#1#2{#2}
+\edef\proberesult{\keys_if_exist:nnTF{probe}{present}{T}{F}}
+\let\@firstoftwo\savedhelper
+\typeout{BAREN-KEY-QUERY:first-helper=\proberesult}
+\let\savedhelper\@secondoftwo
+\long\def\@secondoftwo#1#2{#1}
+\edef\proberesult{\keys_if_exist:nnTF{probe}{absent}{T}{F}}
+\let\@secondoftwo\savedhelper
+\typeout{BAREN-KEY-QUERY:second-helper=\proberesult}
+\let\savedhelper\use:n
+\long\def\use:n#1{changed}
+\edef\proberesult{\keys_if_exist:nnT{probe}{present}{T}}
+\let\use:n\savedhelper
+\typeout{BAREN-KEY-QUERY:use-helper=\proberesult}
+\ExplSyntaxOff\makeatother
+\begin{document}\pagestyle{empty}A\end{document}

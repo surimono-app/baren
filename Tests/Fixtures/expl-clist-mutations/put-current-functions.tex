@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{a}
+\begingroup
+\protected\long\def\clist_set:Nn#1#2{\def#1{scratch}\typeout{BAREN-CLIST-MUT:set}}
+\protected\long\def\clist_concat:NNN#1#2#3{\edef#1{\unexpanded\expandafter{#2},\unexpanded\expandafter{#3}}\typeout{BAREN-CLIST-MUT:concat}}
+\clist_put_right:Nn\l_probe{ignored}
+\typeout{BAREN-CLIST-MUT:current=\l_probe}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\protected\long\def\tl_clear:N#1{\def#1{current-clear}}
+\protected\long\def\tl_new:N#1{\def#1{current-new}}
+\clist_clear_new:N\l_probe
+\clist_clear_new:N\l_created
+\typeout{BAREN-CLIST:current=\l_probe/\l_created}
+\protected\long\def\tl_clear_new:N#1{\def#1{current-wrapper-base}}
+\clist_clear_new:c{l_named}
+\typeout{BAREN-CLIST:named=\l_named}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

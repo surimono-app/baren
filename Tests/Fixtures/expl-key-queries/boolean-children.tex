@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\bool_new:N \l_probe_bool
+\keys_define:nn {probe} { flag .bool_set:N = \l_probe_bool }
+\typeout{BAREN-KEY-QUERY:true=\keys_if_exist:nnTF{probe}{flag/true}{T}{F}}
+\typeout{BAREN-KEY-QUERY:false=\keys_if_exist:nnTF{probe}{flag/false}{T}{F}}
+\typeout{BAREN-KEY-QUERY:unknown=\keys_if_exist:nnTF{probe}{flag/unknown}{T}{F}}
+\keys_set:nn{probe/flag}{true=ignored}
+\typeout{BAREN-KEY-QUERY:value=\bool_if:NTF\l_probe_bool{T}{F}}
+\keys_define:nn {probe} { flag .undefine: }
+\typeout{BAREN-KEY-QUERY:child=\keys_if_exist:nnTF{probe}{flag/false}{T}{F}}
+\keys_set:nn{probe/flag}{false}
+\typeout{BAREN-KEY-QUERY:reset=\bool_if:NTF\l_probe_bool{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

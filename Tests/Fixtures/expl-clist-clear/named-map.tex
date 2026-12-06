@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{one,{two,three},four}
+\clist_map_inline:cn{l_probe}{\typeout{BAREN-CLIST:item=#1}}
+\begingroup\protected\long\def\clist_map_inline:Nn#1#2{\typeout{BAREN-CLIST:current-map}}
+\clist_map_inline:cn{l_probe}{unused}\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a{same}\def\probe_b{same}\def\probe_c{other}
+\cs_if_eq:NNTF\probe_a\probe_b{\typeout{BAREN-EQ:same}}{\typeout{BAREN-EQ:wrong}}
+\cs_if_eq:NNTF\probe_a\probe_c{\typeout{BAREN-EQ:wrong}}{\typeout{BAREN-EQ:different}}
+\long\def\probe_b{same}
+\cs_if_eq:NNF\probe_a\probe_b{\typeout{BAREN-EQ:long-differs}}
+\protected\def\probe_b{same}
+\cs_if_eq:NNF\probe_a\probe_b{\typeout{BAREN-EQ:protected-differs}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_relax\relax\cs_if_eq:NNT\probe_relax\scan_stop:{\typeout{BAREN-EQ:relax-alias}}
+\let\probe_count\count\countdef\probe_register=0
+\cs_if_eq:NNF\probe_count\probe_register{\typeout{BAREN-EQ:primitive-register-differ}}
+\let\probe_alias\probe_register\cs_if_eq:NNT\probe_alias\probe_register{\typeout{BAREN-EQ:register-alias}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

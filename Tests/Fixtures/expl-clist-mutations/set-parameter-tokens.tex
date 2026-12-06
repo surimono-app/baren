@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe
+\clist_set:Nn\l_probe{#1,\probe_undefined,{{##}}}
+\typeout{BAREN-CLIST-MUT:parameters=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

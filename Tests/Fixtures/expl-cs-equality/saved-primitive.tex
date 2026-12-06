@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a{same}\def\probe_b{same}
+\let\probe_saved_ifx\ifx\let\ifx\relax
+\cs_if_eq:NNT\probe_a\probe_b{\typeout{BAREN-EQ:saved-ifx}}
+\let\ifx\probe_saved_ifx
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

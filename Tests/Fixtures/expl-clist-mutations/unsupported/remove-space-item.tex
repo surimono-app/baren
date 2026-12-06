@@ -1,0 +1,4 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{a,{~b~},c}\clist_remove_all:Nn\l_probe{~b~}\typeout{BAREN-CLIST-MUT:removed=\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a#1,#2;{#2/#1}\def\probe_b#1,#2;{#2/#1}
+\cs_if_eq:NNT\probe_a\probe_b{\typeout{BAREN-EQ:parameters-same}}
+\def\probe_b#1;#2,{#2/#1}
+\cs_if_eq:NNF\probe_a\probe_b{\typeout{BAREN-EQ:delimiter-differs}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

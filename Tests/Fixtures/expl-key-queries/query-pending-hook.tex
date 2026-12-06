@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.code:n={}}
+\def\hook{\typeout{BAREN-KEY-QUERY:hook}}
+\afterassignment\hook
+\typeout{BAREN-KEY-QUERY:query=\keys_if_exist:nnTF{probe}{a}{T}{F}}
+\count255=7\relax
+\ExplSyntaxOff
+\begin{document}Key query probe.\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { a .code:n = {} }
+\begingroup\globaldefs=1
+\keys_define:nn{probe}{a .undefine:}
+\endgroup
+\typeout{BAREN-KEY-QUERY:deleted=\keys_if_exist:nnTF{probe}{a}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

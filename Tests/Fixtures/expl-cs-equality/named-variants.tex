@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a{same}\def\probe_b{same}\def\probe_c{other}
+\cs_if_eq:cNT{probe_a}\probe_b{\typeout{BAREN-EQ:cN-true}}
+\cs_if_eq:cNF{probe_a}\probe_c{\typeout{BAREN-EQ:cN-false}}
+\cs_if_eq:NcT\probe_a{probe_b}{\typeout{BAREN-EQ:Nc-true}}
+\cs_if_eq:NcF\probe_a{probe_c}{\typeout{BAREN-EQ:Nc-false}}
+\cs_if_eq:ccT{probe_a}{probe_b}{\typeout{BAREN-EQ:cc-true}}
+\cs_if_eq:ccF{probe_a}{probe_c}{\typeout{BAREN-EQ:cc-false}}
+\cs_if_eq:cNTF{probe_a}\probe_c{\typeout{BAREN-EQ:wrong}}{\typeout{BAREN-EQ:cNTF}}
+\cs_if_eq:NcTF\probe_a{probe_b}{\typeout{BAREN-EQ:NcTF}}{\typeout{BAREN-EQ:wrong}}
+\cs_if_eq:ccTF{probe_a}{probe_b}{\typeout{BAREN-EQ:ccTF}}{\typeout{BAREN-EQ:wrong}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

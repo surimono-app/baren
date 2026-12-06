@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a{x}\def\probe_b{x}
+\clist_new:N\l_probe
+\clist_set:Nn\l_probe{x,\probe_a,\probe_b,\probe_a}
+\clist_remove_all:Nn\l_probe{\probe_a}
+\typeout{BAREN-CLIST-MUT:identity=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

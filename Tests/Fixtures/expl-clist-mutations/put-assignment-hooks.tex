@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\def\probe_second{\typeout{BAREN-CLIST-MUT:second=\l_probe}}
+\def\probe_first{\typeout{BAREN-CLIST-MUT:first=\l_probe}\afterassignment\probe_second}
+\afterassignment\probe_first
+\clist_put_right:Nn\l_probe{tail}
+\typeout{BAREN-CLIST-MUT:done=\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

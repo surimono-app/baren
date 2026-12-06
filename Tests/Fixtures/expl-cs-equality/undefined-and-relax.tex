@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_if_eq:NNTF\probe_undefined_a\probe_undefined_b{\typeout{BAREN-EQ:undefined-same}}{\typeout{BAREN-EQ:wrong}}
+\cs_if_eq:NNF\probe_undefined_a\scan_stop:{\typeout{BAREN-EQ:undefined-not-relax}}
+\cs_if_eq:ccT{probe_named_a}{probe_named_b}{\typeout{BAREN-EQ:named-relax-same}}
+\cs_if_eq:NcT\scan_stop:{probe_named_a}{\typeout{BAREN-EQ:created-relax}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "boolean-children.tex": {
+      "sha256": "6869d647e0bd31b668d729e11b3b175b4112d484701e846e4838069218b845ac",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:true=T",
+        "BAREN-KEY-QUERY:false=T",
+        "BAREN-KEY-QUERY:unknown=T",
+        "BAREN-KEY-QUERY:value=T",
+        "BAREN-KEY-QUERY:child=T",
+        "BAREN-KEY-QUERY:reset=F"
+      ],
+      "errors": []
+    },
+    "choice-children.tex": {
+      "sha256": "3b556d8eec70c49ad6a39a17f6e150e6735068d485e7261f94fdb5006b16ac1f",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:child=T",
+        "BAREN-KEY-QUERY:unknown-child=T",
+        "BAREN-KEY-QUERY:parent=F",
+        "BAREN-KEY-QUERY:child-remains=T",
+        "BAREN-KEY-QUERY:one=direct",
+        "BAREN-KEY-QUERY:child-deleted=F"
+      ],
+      "errors": []
+    },
+    "deletion-scope.tex": {
+      "sha256": "3cd6b13b21e3405c0642f92a655f39a6ee9348a58816e5ed66d8f596c60064dc",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:inside=F",
+        "BAREN-KEY-QUERY:new=",
+        "BAREN-KEY-QUERY:outside=T",
+        "BAREN-KEY-QUERY:value=old",
+        "BAREN-KEY-QUERY:missing=F"
+      ],
+      "errors": []
+    },
+    "existence.tex": {
+      "sha256": "6d55079789806c38c3495110df86df4f6e0c3c62bcd6a6dc7c322b7434530f72",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:empty=T",
+        "BAREN-KEY-QUERY:default-only=F",
+        "BAREN-KEY-QUERY:unknown=T",
+        "BAREN-KEY-QUERY:missing=F",
+        "BAREN-KEY-QUERY:true-branch",
+        "BAREN-KEY-QUERY:false-branch"
+      ],
+      "errors": []
+    },
+    "generated-choices.tex": {
+      "sha256": "0236b6a1afc1ddaba51beee899978be6abc0b4e6144684aa24ced77f04d7a0bf",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:one=T",
+        "BAREN-KEY-QUERY:choice=one/3/one",
+        "BAREN-KEY-QUERY:child=T",
+        "BAREN-KEY-QUERY:choice=one/3/one"
+      ],
+      "errors": []
+    },
+    "negative/afterassignment.tex": {
+      "sha256": "7e7e5b6beae3033e526c6ab481e09e79a959d9ebc7d8f15dc17291a48b9777e7",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:hook",
+        "BAREN-KEY-QUERY:deleted=F"
+      ],
+      "errors": []
+    },
+    "negative/deletion-value.tex": {
+      "sha256": "4cddb452aeb0ea427068d8ffffbd357e7e62394408e1e07603c2f6f1af4e7ceb",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Missing \\begin{document}."
+      ]
+    },
+    "negative/globaldefs.tex": {
+      "sha256": "980c424d9000d9746def2ef689c13a8553296c7846453f856b162c1680ef82c2",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:deleted=F"
+      ],
+      "errors": []
+    },
+    "paths.tex": {
+      "sha256": "40af460468fb383f7332da746d7ee7aae384afbf663ccbd9121b0d78d513b4da",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:literal=T",
+        "BAREN-KEY-QUERY:expanded=F",
+        "BAREN-KEY-QUERY:ne=F",
+        "BAREN-KEY-QUERY:literal-module-nn=F",
+        "BAREN-KEY-QUERY:literal-module-ne=T",
+        "BAREN-KEY-QUERY:macro-space=F",
+        "BAREN-KEY-QUERY:empty-module=F"
+      ],
+      "errors": []
+    },
+    "predicate-and-alias.tex": {
+      "sha256": "fa9a67a1594d331ee6f5878351f097fc1f7bb6719448e1733fad6a82ccd8ffe2",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:predicate=true",
+        "BAREN-KEY-QUERY:saved=T",
+        "BAREN-KEY-QUERY:independent-T",
+        "BAREN-KEY-QUERY:variant-current=F"
+      ],
+      "errors": []
+    },
+    "validation-reset.tex": {
+      "sha256": "b4cffee5dd6f5fd17f2ace1c9c5decd49a236e6f319fa927586314b7508e6511",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:reset="
+      ],
+      "errors": []
+    },
+    "undefined-query.tex": {
+      "sha256": "3935924ddc33d6951e1af8e3b651e92bfd3f70a715473433ca12ead172b8af19",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:undefined=F"
+      ],
+      "errors": []
+    },
+    "query-pending-hook.tex": {
+      "sha256": "872a97fa2997ca2900c7df44c8bdf0efaafad60ed2e93f6948698f7f8e6bde52",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:hook",
+        "BAREN-KEY-QUERY:query=T"
+      ],
+      "errors": []
+    },
+    "selector-helpers.tex": {
+      "sha256": "333b2fa713baf2a63e67fbf251d13a637647ebe7f37c110dd5423d1ed89e0f4f",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:first-helper=T",
+        "BAREN-KEY-QUERY:second-helper=F",
+        "BAREN-KEY-QUERY:use-helper=changed"
+      ],
+      "errors": []
+    }
+  }
+}

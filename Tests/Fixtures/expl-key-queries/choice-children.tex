@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { mode .choice:, mode/one .code:n = {\typeout{BAREN-KEY-QUERY:one=#1}}, mode/two .code:n = {} }
+\typeout{BAREN-KEY-QUERY:child=\keys_if_exist:nnTF{probe}{mode/one}{T}{F}}
+\typeout{BAREN-KEY-QUERY:unknown-child=\keys_if_exist:nnTF{probe}{mode/unknown}{T}{F}}
+\keys_define:nn {probe} { mode .undefine: }
+\typeout{BAREN-KEY-QUERY:parent=\keys_if_exist:nnTF{probe}{mode}{T}{F}}
+\typeout{BAREN-KEY-QUERY:child-remains=\keys_if_exist:nnTF{probe}{mode/one}{T}{F}}
+\keys_set:nn {probe/mode} {one=direct}
+\keys_define:nn {probe} { mode/one .undefine: }
+\typeout{BAREN-KEY-QUERY:child-deleted=\keys_if_exist:nnTF{probe}{mode/one}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

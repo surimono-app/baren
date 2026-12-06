@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{outside}
+\begingroup
+\clist_clear_new:N\l_probe
+\clist_clear_new:N\g_created
+\clist_gclear_new:c{g_named_created}
+\typeout{BAREN-CLIST:inside=\meaning\l_probe/\meaning\g_created/\meaning\g_named_created}
+\endgroup
+\typeout{BAREN-CLIST:outside=\l_probe/\meaning\g_created/\meaning\g_named_created}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

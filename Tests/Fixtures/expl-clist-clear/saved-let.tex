@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\let\probe_saved\let\let\let\relax
+\clist_clear:N\l_probe
+\tex_let:D\let\probe_saved
+\typeout{BAREN-CLIST:saved=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

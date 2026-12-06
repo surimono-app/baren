@@ -198,6 +198,7 @@ extension EngineJob {
     \long\def\exp_not:c#1{\expandafter\noexpand\csname#1\endcsname}
     \long\def\use:c#1{\csname#1\endcsname}
     \let\exp_after:wN\expandafter
+    \let\exp:w\romannumeral
     \let\scan_stop:\relax
     \long\def\exp_not:o#1{\unexpanded\expandafter{#1}}
 
@@ -611,8 +612,8 @@ extension EngineJob {
     \protected\def\prg_gset_eq_conditional:NNn{\baren@aliasconditional{global}}
     \protected\def\prg_generate_conditional_variant:Nnn{\baren@variantconditional}
     \chardef\exp_end:=0\relax
-    \def\prg_return_true:{\expandafter\@firstoftwo\romannumeral}
-    \def\prg_return_false:{\expandafter\@secondoftwo\romannumeral}
+    \def\prg_return_true:{\exp_after:wN\use_i:nn\exp:w}
+    \def\prg_return_false:{\exp_after:wN\use_ii:nn\exp:w}
     \long\def\use:n#1{#1}
     \protected\long\def\exp_args:Ncnx#1#2#3#4{\use:x{\noexpand#1\exp_not:c{#2}{\unexpanded{#3}}{#4}}}
     \protected\def\cs_undefine:N#1{\global\let#1\@undefined}

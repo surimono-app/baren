@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn { probe / nested } { first / key .code:n = {} }
+\def\module{probe/nested}
+\def\keyname{first/key}
+\typeout{BAREN-KEY-QUERY:literal=\keys_if_exist:nnTF{ probe / nested }{ first / key }{T}{F}}
+\typeout{BAREN-KEY-QUERY:expanded=\keys_if_exist:nnTF{\module}{\keyname}{T}{F}}
+\typeout{BAREN-KEY-QUERY:ne=\keys_if_exist:neTF{\module}{\keyname}{T}{F}}
+\typeout{BAREN-KEY-QUERY:literal-module-nn=\keys_if_exist:nnTF{probe/nested}{\keyname}{T}{F}}
+\typeout{BAREN-KEY-QUERY:literal-module-ne=\keys_if_exist:neTF{probe/nested}{\keyname}{T}{F}}
+\def\paddedmodule{~probe/nested~}
+\def\paddedkey{~first/key~}
+\typeout{BAREN-KEY-QUERY:macro-space=\keys_if_exist:nnTF{\paddedmodule}{\paddedkey}{T}{F}}
+\keys_define:nn {} { root .code:n = {} }
+\typeout{BAREN-KEY-QUERY:empty-module=\keys_if_exist:nnTF{}{root}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe
+\clist_set:Nn\l_probe{a,,{b,c},{},{{d}},{~e~},x{y},{{a}{b}},\probe_hold}
+\typeout{BAREN-CLIST-MUT:meaning=\meaning\l_probe}
+\clist_map_inline:Nn\l_probe{\typeout{BAREN-CLIST-MUT:item=\tl_to_str:n{#1}}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { a .code:n = {}, a .value_required:n = true }
+\keys_define:nn {probe} { a .undefine:, a .code:n = {\typeout{BAREN-KEY-QUERY:reset=#1}} }
+\keys_set:nn {probe} {a}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

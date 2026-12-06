@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { a .code:n = {} }
+\def\hook{\typeout{BAREN-KEY-QUERY:hook}}
+\afterassignment\hook
+\keys_define:nn{probe}{a .undefine:}
+\typeout{BAREN-KEY-QUERY:deleted=\keys_if_exist:nnTF{probe}{a}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

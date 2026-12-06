@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{outside}\def\g_probe{outside}
+\begingroup
+\clist_set:Nn\l_probe{local}
+\clist_gput_right:Nn\g_probe{global}
+\typeout{BAREN-CLIST-MUT:inside=\l_probe/\g_probe}
+\endgroup
+\typeout{BAREN-CLIST-MUT:outside=\l_probe/\g_probe}
+\begingroup\globaldefs=-1\clist_gset:Nn\g_probe{temporary}\endgroup
+\typeout{BAREN-CLIST-MUT:negative=\g_probe}
+\begingroup\globaldefs=1\clist_set:Nn\l_probe{kept}\globaldefs=0\endgroup
+\typeout{BAREN-CLIST-MUT:positive=\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

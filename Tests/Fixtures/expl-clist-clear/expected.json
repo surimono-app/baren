@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hooks.tex": {
+      "sha256": "20364dcfcd1c0030babac6fdc7b93f58149914e46d14962f079869bc077faf68",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:after=macro:->",
+        "BAREN-CLIST:named=macro:->"
+      ],
+      "errors": []
+    },
+    "captured-aliases.tex": {
+      "sha256": "8911864f805b056d77ce96025d27aebf006c662affe65fb1d01ec7495a74805b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:captured=macro:->",
+        "BAREN-CLIST:named=current-token-list/current-token-list"
+      ],
+      "errors": []
+    },
+    "clear-new-current-functions.tex": {
+      "sha256": "828352914b28f55a55dde69aa6de9f4e2b3a8301803aed470c08e607f149afc9",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:current=current-clear/current-new",
+        "BAREN-CLIST:named=current-wrapper-base"
+      ],
+      "errors": []
+    },
+    "clear-new-hooks.tex": {
+      "sha256": "e5e2a6a412fc07aaabbab82509f6f683be229b22e6c9dff8431fa6fb20691d1d",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:hook=macro:->",
+        "BAREN-CLIST:new-hook=macro:->",
+        "BAREN-CLIST:done=macro:->"
+      ],
+      "errors": []
+    },
+    "clear-new-scope.tex": {
+      "sha256": "c0a3b79bc2511a66ec17c46c84b6aac23998ae2d6f1d50cf5762189c0a1c1f57",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:inside=macro:->/macro:->/macro:->",
+        "BAREN-CLIST:outside=outside/macro:->/macro:->"
+      ],
+      "errors": []
+    },
+    "global-clear-alias.tex": {
+      "sha256": "80101188e37a32748529378d5328c126aca083e8071ba08eb34f7058a32f2c9b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:named=current-global",
+        "BAREN-CLIST:new=current-global"
+      ],
+      "errors": []
+    },
+    "named-map.tex": {
+      "sha256": "17f0d6c06f4828bad339b9ae82256a5db17b179dce3a68eff33bf9ebf81a6275",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:item=one",
+        "BAREN-CLIST:item=two,three",
+        "BAREN-CLIST:item=four",
+        "BAREN-CLIST:current-map"
+      ],
+      "errors": []
+    },
+    "negative/invalid-target.tex": {
+      "sha256": "156d935088a7c651d404098560d203e9f2cce88da3a2ede0adc29bdbaf714a1f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "25e7db29a1ac054cbbac371fbf2549639f2f6976a672f846a0f062e541f9062a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "positive-globaldefs.tex": {
+      "sha256": "45ffa4e6982efb111ad9bd227c1ecc72bf6b593619683f3dd0419b359db17942",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:globaldefs=macro:->"
+      ],
+      "errors": []
+    },
+    "protected-expansion.tex": {
+      "sha256": "22a7cbccaf8495e6bbf6fd3b0751b91ddccb268b640f48b78af7b1c838a4879b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:before=old",
+        "BAREN-CLIST:after=macro:->"
+      ],
+      "errors": []
+    },
+    "saved-let.tex": {
+      "sha256": "f1bf0769ec71602faf7f6bdf6c2e95b50968dc06725f621e774024dc3267d672",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:saved=macro:->"
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "d0e4028ddb18d8a9c12587e4f7e511f1c558f138a449efbc71622121d3bde1a5",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST:inside=macro:->",
+        "BAREN-CLIST:outside=a,b",
+        "BAREN-CLIST:global=macro:->",
+        "BAREN-CLIST:negative=restored"
+      ],
+      "errors": []
+    }
+  }
+}

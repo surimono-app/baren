@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { empty .code:n = {}, value .default:n = fallback, unknown .code:n = {} }
+\typeout{BAREN-KEY-QUERY:empty=\keys_if_exist:nnTF{probe}{empty}{T}{F}}
+\typeout{BAREN-KEY-QUERY:default-only=\keys_if_exist:nnTF{probe}{value}{T}{F}}
+\typeout{BAREN-KEY-QUERY:unknown=\keys_if_exist:nnTF{probe}{unknown}{T}{F}}
+\typeout{BAREN-KEY-QUERY:missing=\keys_if_exist:nnTF{probe}{missing}{T}{F}}
+\keys_if_exist:nnT{probe}{empty}{\typeout{BAREN-KEY-QUERY:true-branch}}
+\keys_if_exist:nnF{probe}{missing}{\typeout{BAREN-KEY-QUERY:false-branch}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

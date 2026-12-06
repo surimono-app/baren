@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{old}\def\g_named{old}
+\protected\long\def\tl_gclear:N#1{\gdef#1{current-global}}
+\protected\long\def\clist_gclear:N#1{\gdef#1{current-clist}}
+\clist_gclear:c{g_named}
+\typeout{BAREN-CLIST:named=\g_named}
+\let\g_probe\c_empty_tl
+\begingroup\clist_gclear_new:N\g_probe\endgroup
+\typeout{BAREN-CLIST:new=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

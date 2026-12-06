@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\cs_if_eq:NNTF#1#2#3#4{\typeout{BAREN-EQ:current-TF}#4}
+\cs_if_eq:ccTF{probe_a}{probe_b}{\typeout{BAREN-EQ:wrong}}{\typeout{BAREN-EQ:selected-false}}
+\long\def\cs_if_eq:NNT#1#2#3{\typeout{BAREN-EQ:current-T}#3}
+\cs_if_eq:NcT\probe_a{probe_b}{\typeout{BAREN-EQ:selected-true}}
+\long\def\cs_if_eq_p:NN#1#2{7}
+\typeout{BAREN-EQ:current-predicate=\cs_if_eq_p:cN{probe_a}\probe_b}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

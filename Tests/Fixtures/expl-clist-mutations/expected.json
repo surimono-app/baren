@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "concat-empty-and-alias.tex": {
+      "sha256": "b7c4387c180b0e53e8e1dd6836e27b1f0d203d8fac219ff1d0f1af864c795421",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:left-empty=a",
+        "BAREN-CLIST-MUT:right-empty=b",
+        "BAREN-CLIST-MUT:alias=a,b",
+        "BAREN-CLIST-MUT:both-empty=macro:->"
+      ],
+      "errors": []
+    },
+    "empty-condition-aliases.tex": {
+      "sha256": "45428f13a73d8b98ac72c313dbf0207e584d3fc2ecc2ea151e511cb7b1370fc9",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:empty",
+        "BAREN-CLIST-MUT:full",
+        "BAREN-CLIST-MUT:captured",
+        "BAREN-CLIST-MUT:current-named"
+      ],
+      "errors": []
+    },
+    "named-and-value-variants.tex": {
+      "sha256": "f5e265f7b5178c974b0ea3ee882ca9e61403efa59121d2d4272b25c4bf5e44e4",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:variants=macro:->a,{b,c},a,{b,c},a,{b,c},a,{b,c}",
+        "BAREN-CLIST-MUT:gset=macro:->a,{b,c}"
+      ],
+      "errors": []
+    },
+    "negative/invalid-target.tex": {
+      "sha256": "faaca929df5e98e23aa5e608355ab002562a5bf04eea4a5f14d81eee7b552bea",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/remove-parameter.tex": {
+      "sha256": "3808b22a7fcdaf69193ef93d639883f34aff1ebe8b5beb8ae7d87d37dc367813",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Parameters must be numbered consecutively."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "7f7bdaf3a964d9756dacad5fe3f8480d1cc9b86ab23ea75f14830921634fc37d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "put-assignment-hooks.tex": {
+      "sha256": "0157c6c82959adb84a684ec32c96134b2f975e922801967f3a3827c49caaed99",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:first=old",
+        "BAREN-CLIST-MUT:second=old,tail",
+        "BAREN-CLIST-MUT:done=old,tail"
+      ],
+      "errors": []
+    },
+    "put-current-functions.tex": {
+      "sha256": "b9fbf1103676aae91f6f0452b20dd7a407425b739179aa12e4e04fa9dcd3400c",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:set",
+        "BAREN-CLIST-MUT:concat",
+        "BAREN-CLIST-MUT:current=a,scratch"
+      ],
+      "errors": []
+    },
+    "put-hook-changes-source.tex": {
+      "sha256": "d8f512ca4d02dfeca76e800e3da4a4f8d34558dc51bacb0276314fdbea7b5331",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:hook=old",
+        "BAREN-CLIST-MUT:changed=changed,tail"
+      ],
+      "errors": []
+    },
+    "put-order.tex": {
+      "sha256": "1275bdbb2997c4754d5c0adcbeb2f23551d898c202c64b237116a8f7fcd1e601",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:order=macro:->x,y,a,b,c,{d,e},a"
+      ],
+      "errors": []
+    },
+    "remove-assignment-hook.tex": {
+      "sha256": "1fee7c0217886457b260f983efe4802b8078a255b9f9753af456e20ee6e43425",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:hook=a,b,a",
+        "BAREN-CLIST-MUT:after=c"
+      ],
+      "errors": []
+    },
+    "remove-occurrences.tex": {
+      "sha256": "27196d800f90b7cd42a421ec025a29e28bbb0c50eabaf95be2279320ed4d3ea6",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:removed=b,c",
+        "BAREN-CLIST-MUT:absent=b,c",
+        "BAREN-CLIST-MUT:empty=macro:->",
+        "BAREN-CLIST-MUT:still-empty=macro:->"
+      ],
+      "errors": []
+    },
+    "remove-scope.tex": {
+      "sha256": "dabb352ef2e3f79639b6b51982355fdd21a55a614bd018ec2564f89dca549911",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:scope=a,b,a/b",
+        "BAREN-CLIST-MUT:restored=b"
+      ],
+      "errors": []
+    },
+    "remove-token-identity.tex": {
+      "sha256": "a4319a6c0192cdbad51dbb04492c8531a1bfc5c9e8b5c2bc2881c34b6ffc34f1",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:identity=macro:->x,\\probe_b "
+      ],
+      "errors": []
+    },
+    "remove-value-variants.tex": {
+      "sha256": "030b04a206826c648576474f6a10acd275ddd0931a75929e71d832ca1ac8efdf",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:named-remove=b",
+        "BAREN-CLIST-MUT:expanded-remove=macro:->"
+      ],
+      "errors": []
+    },
+    "saved-latex-selectors.tex": {
+      "sha256": "ba70590145eda5d4892ca58687f8ecb6e21b0cd459c8322864534091a824615d",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:saved-selectors=b",
+        "BAREN-CLIST-MUT:empty-selectors"
+      ],
+      "errors": []
+    },
+    "scope-and-globaldefs.tex": {
+      "sha256": "f0a7e43b27b31338c7e55e34e999f8bed5d0b37ba9c901b4aa5a2a0cec90f1f4",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:inside=local/outside,global",
+        "BAREN-CLIST-MUT:outside=outside/outside,global",
+        "BAREN-CLIST-MUT:negative=outside,global",
+        "BAREN-CLIST-MUT:positive=kept"
+      ],
+      "errors": []
+    },
+    "set-normalization.tex": {
+      "sha256": "6f5e9208dd93049facd2128588397d4b859fdb89b7de95db7b7db4a324ff447d",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:meaning=macro:->a,{b,c},{},{{d}},{ e },x{y},{a}{b},\\probe_hold ",
+        "BAREN-CLIST-MUT:item=a",
+        "BAREN-CLIST-MUT:item=b,c",
+        "BAREN-CLIST-MUT:item=",
+        "BAREN-CLIST-MUT:item={d}",
+        "BAREN-CLIST-MUT:item= e ",
+        "BAREN-CLIST-MUT:item=x{y}",
+        "BAREN-CLIST-MUT:item={a}{b}",
+        "BAREN-CLIST-MUT:item=\\probe_hold "
+      ],
+      "errors": []
+    },
+    "set-parameter-tokens.tex": {
+      "sha256": "c1347fc9644766b8bcbc360ea55f97fcd73116b3bb585e2ec5b6fa2a7164bc5b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:parameters=macro:->##1,\\probe_undefined ,{{####}}"
+      ],
+      "errors": []
+    },
+    "unsupported/remove-comma-item.tex": {
+      "sha256": "b86659906650829a4453e360b1d9f889d3eb22931c40b51ba9839667fd2e648a",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:removed=a,d"
+      ],
+      "errors": []
+    },
+    "unsupported/remove-empty-item.tex": {
+      "sha256": "62196d67a5cab5d667eac3e4e9f5e4586e4232ca891b464ac9f2bdd9cf4e9737",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:removed=a,b"
+      ],
+      "errors": []
+    },
+    "unsupported/remove-space-item.tex": {
+      "sha256": "35581e806d73ea8bd85287440bf331b75508a2799544a1674424b3ceb41cc96f",
+      "exit": 0,
+      "trace": [
+        "BAREN-CLIST-MUT:removed=a,c"
+      ],
+      "errors": []
+    }
+  }
+}

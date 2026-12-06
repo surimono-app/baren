@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_a{a}\def\l_b{b}\let\l_empty\c_empty_tl
+\clist_concat:NNN\l_result\l_empty\l_a
+\typeout{BAREN-CLIST-MUT:left-empty=\l_result}
+\clist_concat:NNN\l_result\l_b\l_empty
+\typeout{BAREN-CLIST-MUT:right-empty=\l_result}
+\clist_concat:NNN\l_a\l_a\l_b
+\typeout{BAREN-CLIST-MUT:alias=\l_a}
+\clist_concat:ccc{l_result}{l_empty}{l_empty}
+\typeout{BAREN-CLIST-MUT:both-empty=\meaning\l_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

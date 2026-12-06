@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { mode .choices:nn = {one,two,one} {\typeout{BAREN-KEY-QUERY:choice=\l_keys_choice_tl/\int_use:N\l_keys_choice_int/#1}} }
+\typeout{BAREN-KEY-QUERY:one=\keys_if_exist:nnTF{probe}{mode/one}{T}{F}}
+\keys_set:nn{probe}{mode=one}
+\keys_define:nn {probe} { mode .undefine: }
+\typeout{BAREN-KEY-QUERY:child=\keys_if_exist:nnTF{probe}{mode/one}{T}{F}}
+\keys_set:nn {probe/mode} {one=direct}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

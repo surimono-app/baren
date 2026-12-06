@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe
+\clist_set:Nn\l_probe{a,b,a,c,a}
+\clist_remove_all:Nn\l_probe{a}
+\typeout{BAREN-CLIST-MUT:removed=\l_probe}
+\clist_remove_all:Nn\l_probe{missing}
+\typeout{BAREN-CLIST-MUT:absent=\l_probe}
+\clist_remove_all:Nn\l_probe{b}\clist_remove_all:Nn\l_probe{c}
+\typeout{BAREN-CLIST-MUT:empty=\meaning\l_probe}
+\clist_remove_all:Nn\l_probe{missing}
+\typeout{BAREN-CLIST-MUT:still-empty=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

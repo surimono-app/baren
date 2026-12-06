@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_a{same}\def\probe_b{same}\def\probe_c{other}
+\edef\probe_result{\cs_if_eq_p:NN\probe_a\probe_b/\cs_if_eq_p:NN\probe_a\probe_c}
+\typeout{BAREN-EQ:predicates=\probe_result}
+\typeout{BAREN-EQ:named=\cs_if_eq_p:cN{probe_a}\probe_b/\cs_if_eq_p:Nc\probe_a{probe_c}/\cs_if_eq_p:cc{probe_a}{probe_b}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

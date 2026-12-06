@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { a .code:n = {} }
+\bool_if:nTF {\keys_if_exist_p:nn{probe}{a}}{\typeout{BAREN-KEY-QUERY:predicate=true}}{\typeout{BAREN-KEY-QUERY:bad}}
+\let\saved\keys_if_exist:nnTF
+\def\keys_if_exist:nnTF#1#2#3#4{#4}
+\typeout{BAREN-KEY-QUERY:saved=\saved{probe}{a}{T}{F}}
+\keys_if_exist:nnT{probe}{a}{\typeout{BAREN-KEY-QUERY:independent-T}}
+\typeout{BAREN-KEY-QUERY:variant-current=\keys_if_exist:neTF{probe}{a}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

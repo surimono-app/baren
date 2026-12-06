@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\begingroup
+\clist_set:Nn\l_probe{a,b,a}
+\long\def\@firstoftwo#1#2{#2}
+\long\def\@secondoftwo#1#2{#1}
+\clist_remove_all:Nn\l_probe{a}
+\typeout{BAREN-CLIST-MUT:saved-selectors=\l_probe}
+\clist_clear:N\l_probe
+\clist_if_empty:NTF\l_probe{\typeout{BAREN-CLIST-MUT:empty-selectors}}{\typeout{BAREN-CLIST-MUT:wrong}}
+\endgroup
+\ExplSyntaxOff
+\makeatother
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe
+\clist_put_right:Nn\l_probe{a,b}
+\clist_put_right:Nn\l_probe{c,{d,e},a}
+\clist_put_left:Nn\l_probe{x,y}
+\clist_put_right:Nn\l_probe{,,}
+\typeout{BAREN-CLIST-MUT:order=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

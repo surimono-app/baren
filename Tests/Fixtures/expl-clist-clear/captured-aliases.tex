@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe_a{a}\def\l_probe_b{b}\def\l_probe_c{c}
+\let\probe_saved\tl_clear:N
+\protected\long\def\tl_clear:N#1{\def#1{current-token-list}}
+\clist_clear:N\l_probe_a
+\clist_clear:c{l_probe_b}
+\protected\long\def\clist_clear:N#1{\def#1{current-comma-list}}
+\clist_clear:c{l_probe_c}
+\let\tl_clear:N\probe_saved
+\typeout{BAREN-CLIST:captured=\meaning\l_probe_a}
+\typeout{BAREN-CLIST:named=\l_probe_b/\l_probe_c}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

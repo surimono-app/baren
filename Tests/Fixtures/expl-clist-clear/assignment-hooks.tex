@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\def\probe_after{\immediate\write16{BAREN-CLIST:after=\meaning\l_probe}}
+\afterassignment\probe_after\clist_clear:N\l_probe
+\def\probe_after{\immediate\write16{BAREN-CLIST:named=\meaning\l_probe_named}}
+\afterassignment\probe_after\clist_clear:c{l_probe_named}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{a,b}
+\begingroup\clist_clear:N\l_probe\typeout{BAREN-CLIST:inside=\meaning\l_probe}\endgroup
+\typeout{BAREN-CLIST:outside=\l_probe}
+\begingroup\global\clist_clear:N\l_probe\endgroup
+\typeout{BAREN-CLIST:global=\meaning\l_probe}
+\def\l_probe{restored}
+\begingroup\globaldefs=-1\global\clist_clear:N\l_probe\endgroup
+\typeout{BAREN-CLIST:negative=\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

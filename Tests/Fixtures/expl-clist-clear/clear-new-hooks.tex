@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\def\probe_hook{\typeout{BAREN-CLIST:hook=\meaning\l_probe}}
+\afterassignment\probe_hook
+\clist_clear_new:N\l_probe
+\def\probe_new_hook{\typeout{BAREN-CLIST:new-hook=\meaning\g_created}}
+\afterassignment\probe_new_hook
+\clist_clear_new:c{g_created}
+\typeout{BAREN-CLIST:done=\meaning\g_created}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{a,b,a}\def\l_value{a}
+\clist_remove_all:cV{l_probe}\l_value
+\typeout{BAREN-CLIST-MUT:named-remove=\l_probe}
+\clist_gremove_all:Ne\l_probe{\l_probe}
+\typeout{BAREN-CLIST-MUT:expanded-remove=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

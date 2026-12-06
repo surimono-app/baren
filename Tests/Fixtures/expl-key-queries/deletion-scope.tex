@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {probe} { a .code:n = {\typeout{BAREN-KEY-QUERY:value=#1}}, a .default:n = old }
+\begingroup
+\keys_define:nn {probe} { a .undefine: }
+\typeout{BAREN-KEY-QUERY:inside=\keys_if_exist:nnTF{probe}{a}{T}{F}}
+\keys_define:nn {probe} { a .code:n = {\typeout{BAREN-KEY-QUERY:new=#1}} }
+\keys_set:nn {probe} {a}
+\endgroup
+\typeout{BAREN-KEY-QUERY:outside=\keys_if_exist:nnTF{probe}{a}{T}{F}}
+\keys_set:nn {probe} {a}
+\keys_define:nn {probe} { missing .undefine: }
+\typeout{BAREN-KEY-QUERY:missing=\keys_if_exist:nnTF{probe}{missing}{T}{F}}
+\ExplSyntaxOff
+\begin{document}
+Key query probe.
+\end{document}

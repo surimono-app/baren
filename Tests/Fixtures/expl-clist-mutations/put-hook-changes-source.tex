@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\def\probe_hook{\typeout{BAREN-CLIST-MUT:hook=\l_probe}\def\l_probe{changed}}
+\afterassignment\probe_hook
+\clist_put_right:Nn\l_probe{tail}
+\typeout{BAREN-CLIST-MUT:changed=\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

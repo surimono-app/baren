@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_probe{old}
+\edef\probe_saved{\clist_clear:N\noexpand\l_probe}
+\typeout{BAREN-CLIST:before=\l_probe}
+\probe_saved
+\typeout{BAREN-CLIST:after=\meaning\l_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

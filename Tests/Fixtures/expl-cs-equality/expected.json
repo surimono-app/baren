@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "current-base.tex": {
+      "sha256": "5a15a1ede7a923762c4aaddbee347e0f10557bc880a7e2f26cf874f95e09bc65",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:current-TF",
+        "BAREN-EQ:selected-false",
+        "BAREN-EQ:current-T",
+        "BAREN-EQ:selected-true",
+        "BAREN-EQ:current-predicate=7"
+      ],
+      "errors": []
+    },
+    "macro-meaning.tex": {
+      "sha256": "a2a0ed863741a75d45360599e76a367e9a58761e03d6f6159430da4a472c9de6",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:same",
+        "BAREN-EQ:different",
+        "BAREN-EQ:long-differs",
+        "BAREN-EQ:protected-differs"
+      ],
+      "errors": []
+    },
+    "named-variants.tex": {
+      "sha256": "9d69ad36461af9288e8622242537bd603087343fc6bc1162c235dac289115053",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:cN-true",
+        "BAREN-EQ:cN-false",
+        "BAREN-EQ:Nc-true",
+        "BAREN-EQ:Nc-false",
+        "BAREN-EQ:cc-true",
+        "BAREN-EQ:cc-false",
+        "BAREN-EQ:cNTF",
+        "BAREN-EQ:NcTF",
+        "BAREN-EQ:ccTF"
+      ],
+      "errors": []
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "eaf6512dee4cfb8ce6a90fda2a0ac26b92d76d8a4dfc18c96be936b54a553988",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "parameter-meaning.tex": {
+      "sha256": "a95f7a202cdce39e97ebf0444d89291af39a1f8c312b77640ce023dfd2f0ec95",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:parameters-same",
+        "BAREN-EQ:delimiter-differs"
+      ],
+      "errors": []
+    },
+    "predicate-expansion.tex": {
+      "sha256": "cc3d5cb7b17c11d94d6191cf3d1f75bff2ecdbf97f17bfda8101d251aa4dbb18",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:predicates=\\c_true_bool /\\c_false_bool ",
+        "BAREN-EQ:named=\\c_true_bool /\\c_false_bool /\\c_true_bool "
+      ],
+      "errors": []
+    },
+    "primitive-and-register-alias.tex": {
+      "sha256": "68943ba44907f94e1f135273a2effd5f9649d3b49731c8c29e15bb661821260d",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:relax-alias",
+        "BAREN-EQ:primitive-register-differ",
+        "BAREN-EQ:register-alias"
+      ],
+      "errors": []
+    },
+    "saved-expansion-selectors.tex": {
+      "sha256": "5e400bf1338830656ba40e2b93666574aeba62653a5ff2125061f27d02126695",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:saved-selectors=same/different",
+        "BAREN-EQ:saved-expansion=same/different"
+      ],
+      "errors": []
+    },
+    "saved-primitive.tex": {
+      "sha256": "b1f233bdb8600102ff1344e973f464acff9b20eae1988977d88902d1654f3590",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:saved-ifx"
+      ],
+      "errors": []
+    },
+    "undefined-and-relax.tex": {
+      "sha256": "ddffd28aec8a2a8e6bd37f036463cfb7693d4d674c9872d28ac98dee0af161f7",
+      "exit": 0,
+      "trace": [
+        "BAREN-EQ:undefined-same",
+        "BAREN-EQ:undefined-not-relax",
+        "BAREN-EQ:named-relax-same",
+        "BAREN-EQ:created-relax"
+      ],
+      "errors": []
+    }
+  }
+}
