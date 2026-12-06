@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_source{{saved}}
+\long\def\probe_take#1{\immediate\write16{BAREN-EXP-SET:primitive=#1}}
+\let\probe_saved\expandafter\let\expandafter\relax
+\exp_last_unbraced:No\probe_take{\probe_source}
+\let\expandafter\probe_saved
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

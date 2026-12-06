@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\tl_new:N
+\def\probe_after{\immediate\write16{BAREN-KEY-TL:registration-hook}}
+\protected\long\def\tl_new:N#1{\probe_saved#1\afterassignment\probe_after}
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\let\tl_new:N\probe_saved
+\keys_set:nn{probe}{a=value}
+\typeout{BAREN-KEY-TL:registered=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

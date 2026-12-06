@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\g_probe\relax
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\typeout{BAREN-KEY-TL:created=\meaning\g_probe}
+\keys_set:nn{probe}{a}
+\typeout{BAREN-KEY-TL:implicit=\meaning\g_probe}
+\keys_set:nn{probe}{a={\q_nil}}
+\typeout{BAREN-KEY-TL:unexpanded=\meaning\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\globaldefs=1\relax
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\globaldefs=0\relax
+\endgroup
+\keys_set:nn{probe}{a=value}
+\typeout{BAREN-KEY-TL:globaldefs=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

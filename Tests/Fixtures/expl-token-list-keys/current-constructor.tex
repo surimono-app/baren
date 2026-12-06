@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\tl_new:N
+\protected\long\def\tl_new:N#1{\probe_saved#1\immediate\write16{BAREN-KEY-TL:new=\string#1}}
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe_a,b.tl_set:c=g_probe_b}
+\let\tl_new:N\probe_saved
+\typeout{BAREN-KEY-TL:created=\meaning\g_probe_a/\meaning\g_probe_b}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

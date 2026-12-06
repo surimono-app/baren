@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\def\probe_source{{A}{B}}
+\long\def\probe_take#1#2{\immediate\write16{BAREN-EXP-SET:arguments=\detokenize{#1}/\detokenize{#2}}}
+\exp_last_unbraced:No\probe_take{\probe_source}
+\exp_last_unbraced:No\probe_take{{\par}{\par}}
+\edef\probe_edef{\exp_last_unbraced:No\use_none:n{{\probe_never_defined}}ok}
+\typeout{BAREN-EXP-SET:edef=\probe_edef}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

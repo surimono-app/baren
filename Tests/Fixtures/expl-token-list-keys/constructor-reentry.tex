@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.code:n={\immediate\write16{BAREN-KEY-TL:old-key=#1}}}
+\let\probe_saved\tl_new:N
+\protected\long\def\tl_new:N#1{\keys_set:nn{probe}{a=creating}\probe_saved#1}
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\let\tl_new:N\probe_saved
+\keys_set:nn{probe}{a=stored}
+\typeout{BAREN-KEY-TL:new-key=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

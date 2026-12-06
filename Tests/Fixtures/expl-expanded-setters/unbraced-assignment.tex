@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_source{value}
+\def\probe_after{\immediate\write16{BAREN-EXP-SET:after=\meaning\probe_target}}
+\long\def\probe_take#1\q_stop{\immediate\write16{BAREN-EXP-SET:before=#1}}
+\afterassignment\probe_after
+\exp_last_unbraced:No\probe_take{\probe_source}\q_stop
+\def\probe_target{done}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

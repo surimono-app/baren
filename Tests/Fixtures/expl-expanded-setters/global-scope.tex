@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{outside}
+\begingroup\tl_gset:Nx\g_probe{inside}\endgroup
+\typeout{BAREN-EXP-SET:global=\g_probe}
+\begingroup\globaldefs=-1\tl_gset:Nx\g_probe{temporary}\typeout{BAREN-EXP-SET:local=\g_probe}\endgroup
+\typeout{BAREN-EXP-SET:restored=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

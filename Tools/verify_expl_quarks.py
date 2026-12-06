@@ -116,8 +116,12 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                 seed = json.loads(request.stdout)
             row['allChecksPass'] = comparison['status'] == 'exact' and row['referenceMatchesFrozen'] and row['nativeMatchesFrozen'] and row.get('wasmDocumentAndAuxiliaryEqual', True)
             rows.append(row)
+    unsupported = [row['case'] for row in boundaries if row['compatibility'] == 'unsupported-original-valid-input']
+    rejected = [row['case'] for row in boundaries if row['compatibility'] == 'both-rejected']
     return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
             'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'originalValidSupportedCases': len(rows), 'originalValidUnsupportedCases': unsupported,
+            'originalRejectedCases': rejected,
             'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
             'scope': scope or 'Public quark and scan construction, nil/no-value comparisons, their pinned variants, recursion stop/do/break functions, and delimiter helpers. Private kernel quark-function generators are not included.'}
 

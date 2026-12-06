@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{old}
+\def\probe_after{\immediate\write16{BAREN-INIT:after=\meaning\g_probe}}
+\afterassignment\probe_after\tl_gclear_new:c{g_probe}
+\def\probe_after{\immediate\write16{BAREN-INIT:new=\meaning\g_probe_new}}
+\afterassignment\probe_after\tl_gclear_new:c{g_probe_new}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

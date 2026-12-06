@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "constructor-context.tex": {
+      "sha256": "3ae22efdd3747877d79db691347d1da6d19b9e98855a37b45d5d562d549cf37c",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:context=probe/a/probe/a/before-key/before-value",
+        "BAREN-KEY-TL:restored=before-path/before-token-path/before-key/before-value"
+      ],
+      "errors": []
+    },
+    "constructor-path-change.tex": {
+      "sha256": "4925409f0aba42b433d85cfa6ff4d5a994251baeff268b868cd4641b8f8c0b9a",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:old-a=old",
+        "BAREN-KEY-TL:redirected=new"
+      ],
+      "errors": []
+    },
+    "constructor-reentry.tex": {
+      "sha256": "58bcd8371a8abb51386fea30a20fd51774478fb23713952b21ade28ec1e94348",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:old-key=creating",
+        "BAREN-KEY-TL:new-key=stored"
+      ],
+      "errors": []
+    },
+    "current-constructor.tex": {
+      "sha256": "e2b415076e782c91b5b521227851dc844554a8847d0df8969c4f078fc848ba0d",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:new=\\g_probe_a",
+        "BAREN-KEY-TL:new=\\g_probe_b",
+        "BAREN-KEY-TL:created=macro:->/macro:->"
+      ],
+      "errors": []
+    },
+    "current-setter.tex": {
+      "sha256": "bab42828c24b691bbc2ac2203fef88aba93cea3c488c53a5ccd558e7d9cebb23",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:setter=\\g_probe",
+        "BAREN-KEY-TL:value=value"
+      ],
+      "errors": []
+    },
+    "initial-default.tex": {
+      "sha256": "462a2820fbde87a8130656e13974e1a1aab84087afa322dd4cc38ec18827f270",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:initial=initial",
+        "BAREN-KEY-TL:default=fallback",
+        "BAREN-KEY-TL:explicit=explicit,a=b"
+      ],
+      "errors": []
+    },
+    "key-definition-scope.tex": {
+      "sha256": "b2a2125761f671ac61474f094e3737170888a5cee6d284c9121e4dc5b77e4d10",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:scope=outside/inside"
+      ],
+      "errors": []
+    },
+    "literal-target-declaration.tex": {
+      "sha256": "cb8d1d4a465838b6da908531c259e56923c539a83fa7e1e4fb88c4c4f2d33c99",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:literal-target-declared"
+      ],
+      "errors": []
+    },
+    "named-binding.tex": {
+      "sha256": "31155d96bd400fba40fe7121e5e6c1c5361b596469f9aa3970521e208e7a9661",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:first=macro:->\\probe_value ,a=b",
+        "BAREN-KEY-TL:second=undefined"
+      ],
+      "errors": []
+    },
+    "negative/after-define.tex": {
+      "sha256": "b59b9e6c9eb31756c0a6fce5a27b79736e61b3b2f9837e0dcc599ecf9131c57a",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:after=undefined",
+        "BAREN-KEY-TL:defined=macro:->"
+      ],
+      "errors": []
+    },
+    "negative/after-set.tex": {
+      "sha256": "5042ae052caf44ee08ea8518727c0194eb54fd5f024404dff61ce720028d220a",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:after=old",
+        "BAREN-KEY-TL:assigned=new"
+      ],
+      "errors": []
+    },
+    "negative/constructor-pending-hook.tex": {
+      "sha256": "2056c248e52851fc8e99ffb593931053e8007f3426c3628adcc1f2edaefdc134",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:registration-hook",
+        "BAREN-KEY-TL:registered=value"
+      ],
+      "errors": []
+    },
+    "negative/globaldefs.tex": {
+      "sha256": "c29d5d300c9d350bdab704d7048d7d737e77eda35c8f2c6a237d45e0a52007f9",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:globaldefs=value"
+      ],
+      "errors": []
+    },
+    "negative/invalid-target-application.tex": {
+      "sha256": "04433d88a81e6c0e5c680e55e717dd75944cbadc28f730d170d2861cc6b1cf4b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/setter-pending-hook.tex": {
+      "sha256": "bec5cd33099bb8a3b149304f0b947a86c3a2b83fdc0acfbec1e8adec23b1ffb0",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:hook=value",
+        "BAREN-KEY-TL:returned"
+      ],
+      "errors": []
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "8b7aac808ba54ea6f6273243d06c8b38fe0c6d35d049490a21a38d598ce8e33b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "relax-default.tex": {
+      "sha256": "f221ba7da8d7bfc4602b8e11b779df87ccb85cbc0553c6896e9abea6168b4e4a",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:created=macro:->",
+        "BAREN-KEY-TL:implicit=macro:->",
+        "BAREN-KEY-TL:unexpanded=macro:->\\q_nil "
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "a407e6c99ffd7c21ec88376f90c8210c06318f35c0b5d4077f0dd0e0b5831204",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:inside=inside/inside/inside/inside",
+        "BAREN-KEY-TL:outside=outside/inside/outside/inside"
+      ],
+      "errors": []
+    }
+  }
+}

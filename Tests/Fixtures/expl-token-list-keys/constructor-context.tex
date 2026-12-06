@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_keys_path_str{before-path}
+\def\l_keys_path_tl{before-token-path}
+\def\l_keys_key_str{before-key}
+\def\l_keys_value_tl{before-value}
+\let\probe_saved\tl_new:N
+\protected\long\def\tl_new:N#1{\immediate\write16{BAREN-KEY-TL:context=\l_keys_path_str/\l_keys_path_tl/\l_keys_key_str/\l_keys_value_tl}\probe_saved#1}
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\let\tl_new:N\probe_saved
+\typeout{BAREN-KEY-TL:restored=\l_keys_path_str/\l_keys_path_tl/\l_keys_key_str/\l_keys_value_tl}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

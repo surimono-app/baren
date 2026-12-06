@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{old}
+\begingroup\tl_gclear_new:c{g_probe}\tl_gclear_new:c{g_probe_new}\endgroup
+\typeout{BAREN-INIT:cleared=\meaning\g_probe/\meaning\g_probe_new}
+\def\g_probe{outside}
+\begingroup\globaldefs=-1\tl_gclear_new:c{g_probe}\tl_gclear_new:c{g_probe_temporary}\typeout{BAREN-INIT:inside=\meaning\g_probe/\meaning\g_probe_temporary}\endgroup
+\typeout{BAREN-INIT:restored=\g_probe/\meaning\g_probe_temporary}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

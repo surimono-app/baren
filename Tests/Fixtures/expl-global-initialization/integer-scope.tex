@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g_probe
+\g_probe=9
+\begingroup\int_gzero:N\g_probe\int_gincr:N\g_probe\endgroup
+\typeout{BAREN-INIT:global=\the\g_probe}
+\begingroup\globaldefs=-1\int_gzero:N\g_probe\int_gincr:N\g_probe\int_gincr:N\g_probe\typeout{BAREN-INIT:local=\the\g_probe}\endgroup
+\typeout{BAREN-INIT:restored=\the\g_probe}
+\typeout{BAREN-INIT:constants=\meaning\c_zero_int/\meaning\c_one_int}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

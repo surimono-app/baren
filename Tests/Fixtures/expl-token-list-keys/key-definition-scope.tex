@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.tl_set:N=\g_probe_outer}
+\begingroup
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe_inner}
+\keys_set:nn{probe}{a=inside}
+\endgroup
+\keys_set:nn{probe}{a=outside}
+\typeout{BAREN-KEY-TL:scope=\g_probe_outer/\g_probe_inner}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

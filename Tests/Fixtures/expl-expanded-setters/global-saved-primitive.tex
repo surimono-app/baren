@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_source{saved}
+\let\probe_xdef\xdef\let\probe_unexpanded\unexpanded
+\let\xdef\relax\let\unexpanded\relax
+\tl_gset:Nx\g_probe{\probe_source}
+\let\xdef\probe_xdef\let\unexpanded\probe_unexpanded
+\typeout{BAREN-EXP-SET:primitives=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

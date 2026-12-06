@@ -16,6 +16,16 @@ extension EngineJob {
     \cs_generate_variant:Nn\dim_new:N{c}
     \cs_generate_variant:Nn\skip_new:N{c}
     \cs_generate_variant:Nn\box_new:N{c}
+    \let\tex_global:D\global \let\tex_advance:D\advance
+    \global\chardef\c_zero_int=0\relax
+    \global\mathchardef\c_one_int=1\relax
+    \protected\long\def\int_gzero:N#1{\tex_global:D#1=\c_zero_int}
+    \protected\long\def\int_gincr:N#1{\tex_global:D\tex_advance:D#1\c_one_int}
+    \let\tl_if_exist:NTF\cs_if_exist:NTF
+    \protected\long\def\tl_gclear:N#1{\tex_global:D\tex_let:D#1\c_empty_tl}
+    \protected\long\def\tl_gclear_new:N#1{\tl_if_exist:NTF#1{\tl_gclear:N#1}{\tl_new:N#1}}
+    \cs_generate_variant:Nn\tl_gclear_new:N{c}
+    \cs_generate_variant:Nn\tl_gset:Nn{cn}
     \ExplSyntaxOff
     """#
 }

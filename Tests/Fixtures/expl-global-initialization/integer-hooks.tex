@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g_probe\g_probe=8
+\def\probe_after{\immediate\write16{BAREN-INIT:after=\the\g_probe}}
+\afterassignment\probe_after\int_gzero:N\g_probe
+\afterassignment\probe_after\int_gincr:N\g_probe
+\typeout{BAREN-INIT:done=\the\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g_probe\g_probe=9
+\let\probe_global\global\let\probe_advance\advance
+\let\global\relax\let\advance\relax
+\int_gzero:N\g_probe\int_gincr:N\g_probe
+\let\global\probe_global\let\advance\probe_advance
+\typeout{BAREN-INIT:primitives=\the\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

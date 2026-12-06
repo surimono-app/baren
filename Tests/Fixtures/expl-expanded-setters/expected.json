@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "global-assignment.tex": {
+      "sha256": "483d5455fe82a92c06a0534fc2a96093036d1cf2d6fda3f2338129fb38c654a6",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:after=old/macro:->\\tl_gset:Nn \\g_probe {new}",
+        "BAREN-EXP-SET:assigned=new"
+      ],
+      "errors": []
+    },
+    "global-current-base.tex": {
+      "sha256": "08440d7cc317812375def7ec363e5ef9f3a573722e9f7c6c3199f7a017daaeab",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:base=\\g_probe/expanded",
+        "BAREN-EXP-SET:current=expanded"
+      ],
+      "errors": []
+    },
+    "global-expansion.tex": {
+      "sha256": "fbdd7ce9f55ccd33b82c7e15959635922c8ec55d7965910bb74dcdbcbca76e5b",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:body=macro:->expanded/\\probe_protected /\\probe_undefined ",
+        "BAREN-EXP-SET:hash=macro:->##1"
+      ],
+      "errors": []
+    },
+    "global-saved-primitive.tex": {
+      "sha256": "5dcad46a2fdc73195e5d33169eebe855fd4a1dba232a448519e38e62d3e267d2",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:primitives=saved"
+      ],
+      "errors": []
+    },
+    "global-scope.tex": {
+      "sha256": "13ee86b7942147ee761cbe501630ac5a92ea28cc3e50dc624ee91e426f362dca",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:global=inside",
+        "BAREN-EXP-SET:local=temporary",
+        "BAREN-EXP-SET:restored=inside"
+      ],
+      "errors": []
+    },
+    "negative/global-single-parameter.tex": {
+      "sha256": "0da11541a1ddac98d86b90097656849c0f6354014365cde6e3b148696d60eeb4",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\l__exp_internal_tl."
+      ]
+    },
+    "negative/global-undefined.tex": {
+      "sha256": "cfcd9b70dbecf973e113822b9ceece65e23815dc3b529d1be02855daa13c6d86",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "unbraced-assignment.tex": {
+      "sha256": "8fcdbf90a27169cd7b2b5b8be066a73509152e54f91ab2ac808a451d2afa1592",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:before=value",
+        "BAREN-EXP-SET:after=macro:->done"
+      ],
+      "errors": []
+    },
+    "unbraced-once.tex": {
+      "sha256": "bf7711ed5f0acea30a3006c14d9bb37175fc2b24c57f7ae271107e6bc54820bf",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:tokens=\\probe_tail X",
+        "BAREN-EXP-SET:range=1/7",
+        "BAREN-EXP-SET:empty=\\probe_source "
+      ],
+      "errors": []
+    },
+    "unbraced-protected-long.tex": {
+      "sha256": "e00da33dd0371994e041419a7a1d1b7515d71f84f4afcdcb7a1a18be855d8b01",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:arguments=A/B",
+        "BAREN-EXP-SET:arguments=\\par /\\par ",
+        "BAREN-EXP-SET:edef=ok"
+      ],
+      "errors": []
+    },
+    "unbraced-saved-primitive.tex": {
+      "sha256": "f100e638534f644340cde0af52e3b9697de5cffd28b30dc3b82ce177afa46202",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXP-SET:primitive=saved"
+      ],
+      "errors": []
+    }
+  }
+}

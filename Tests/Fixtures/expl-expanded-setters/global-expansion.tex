@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_source{expanded}
+\protected\def\probe_protected{protected}
+\tl_gset:Nx\g_probe{\probe_source/\probe_protected/\exp_not:N\probe_undefined}
+\typeout{BAREN-EXP-SET:body=\meaning\g_probe}
+\tl_gset:Nx\g_probe_hash{##1}
+\typeout{BAREN-EXP-SET:hash=\meaning\g_probe_hash}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

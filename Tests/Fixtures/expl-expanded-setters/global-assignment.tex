@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{old}
+\def\probe_source{new}
+\def\probe_after{\immediate\write16{BAREN-EXP-SET:after=\g_probe/\meaning\l__exp_internal_tl}}
+\afterassignment\probe_after
+\tl_gset:Nx\g_probe{\probe_source}
+\typeout{BAREN-EXP-SET:assigned=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

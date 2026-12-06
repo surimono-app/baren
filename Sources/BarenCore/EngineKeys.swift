@@ -7,6 +7,7 @@ struct FormatKeyContext {
                             "l_keys_path_str", "l_keys_path_tl", "l_keys_value_tl"]
     let meanings: [TeXMeaning?]
     let choiceIndex: Int64
+    var rejectPendingAssignmentHook = false
 }
 
 struct FormatKey {
@@ -14,7 +15,7 @@ struct FormatKey {
         case code(TeXMacro)
         case unknown(TeXMacro)
         case lockedLoad
-        case tokenList(TeXSymbol)
+        case tokenList(TeXToken, global: Bool)
         case boolean(TeXSymbol, inverse: Bool, global: Bool)
         case legacyBoolean(TeXSymbol, inverse: Bool, global: Bool)
         case choice
@@ -128,6 +129,18 @@ extension EngineJob {
         try defineKey(module: module, name: key, property: property, raw: value)
     }
 
+    func registerTokenListKey() throws {
+        let global = try textArg() == "1"
+        let target = try nonspace("token-list key target")
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment is unsupported for token-list key registration")
+        }
+        let path = keyPath(module: "", name: try textValue([controlToken("l_keys_path_str")]))
+        // Initialization may call user code, including the previous definition
+        // of this key. Install the new action only after that code returns.
+        state.formatKeys[path.module, default: [:]][path.key, default: FormatKey()].action = .tokenList(target, global: global)
+    }
+
     func lockLoadKeys(_ module: String) {
         for name in state.loadKeysByDeclarationModule[module] ?? [] {
             let path = keyPath(module: module, name: name)
@@ -185,17 +198,46 @@ extension EngineJob {
             key.action = .legacyBoolean(target, inverse: property == "ifnot" || property.contains("_inverse"),
                                         global: property.contains("_gset"))
             key.fallback = symbolList("true", point)
-        case "tl_set:N", "store", "bool_set:N", "bool_gset:N", "bool_set_inverse:N", "bool_gset_inverse:N":
+        case "tl_set:N", "tl_gset:N", "tl_set:c", "tl_gset:c", "store":
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment is unsupported for token-list key declaration")
+            }
+            keyContexts.append(FormatKeyContext(meanings: FormatKeyContext.variables.map { state.definitions[.control($0)] },
+                                                choiceIndex: state.counts[39] ?? 0, rejectPendingAssignmentHook: true))
+            try push([controlToken("baren@restorekey")])
+            let fullPath = path.module.isEmpty ? path.key : path.module + "/" + path.key
+            // A constructor sees the declaration path. Other public key
+            // context values retain their enclosing values during definition.
+            setTokenMacro("l_keys_path_str", symbolList(fullPath, point))
+            setTokenMacro("l_keys_path_tl", symbolList(fullPath, point))
+            let target: TeXToken
+            if property.hasSuffix(":c") {
+                target = try scanArgument(value + [controlToken("endcsname")]) {
+                    let token = try scanControlName(deferBranchAt: nil)
+                    guard try self.raw() == nil else { throw fail("Unexpected token after token-list key name") }
+                    return token
+                }
+                if !isDefined(target.symbol) {
+                    assign(target.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+                }
+            } else {
+                guard value.count == 1 else { throw fail("A token-list key variable must be one token") }
+                // The original N property stores its token without requiring a
+                // control sequence until the key is actually assigned.
+                target = value[0]
+            }
+            let create = [controlToken("tl_if_exist:NF"), target] +
+                braceKeyArgument([controlToken("tl_new:N"), target])
+            let register = [controlToken("baren@definetlkey")] +
+                braceKeyArgument(symbolList(property.hasPrefix("tl_gset") ? "1" : "0", point)) + [target]
+            try push(create + register)
+            return
+        case "bool_set:N", "bool_gset:N", "bool_set_inverse:N", "bool_gset_inverse:N":
             guard value.count == 1 else { throw fail("A key variable must be one control sequence") }
             let target = try definitionTarget(value[0])
-            if property == "tl_set:N" || property == "store" {
-                if !isDefined(target) { assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil)), global: true) }
-                key.action = .tokenList(target)
-            } else {
-                if !isDefined(target) { assign(target, .characterConstant(0), global: true) }
-                key.action = .boolean(target, inverse: property.contains("_inverse:"), global: property.hasPrefix("bool_gset"))
-                key.fallback = symbolList("true", point)
-            }
+            if !isDefined(target) { assign(target, .characterConstant(0), global: true) }
+            key.action = .boolean(target, inverse: property.contains("_inverse:"), global: property.hasPrefix("bool_gset"))
+            key.fallback = symbolList("true", point)
         case "choice:":
             guard raw == nil else { throw fail("choice: does not take a value") }
             let parent = keyPath(module: "", name: path.module)
@@ -234,7 +276,11 @@ extension EngineJob {
     }
 
     func restoreKeyContext() throws {
-        guard let context = keyContexts.popLast() else { throw fail("Missing key execution context") }
+        guard let context = keyContexts.last else { throw fail("Missing key execution context") }
+        guard !context.rejectPendingAssignmentHook || afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment is unsupported for token-list key context restoration")
+        }
+        keyContexts.removeLast()
         for (name, meaning) in zip(FormatKeyContext.variables, context.meanings) {
             state.definitions[.control(name)] = meaning
         }
@@ -286,9 +332,14 @@ extension EngineJob {
             if loader.keyProcessingDepth > 0 {
                 messages.append("Package " + module + " has already been loaded: ignoring load-time option " + name)
             } else { throw fail("Key used outside its allowed phase: " + name) }
-        case .tokenList(let target):
-            let replacement = value.flatMap { $0.symbol.category == 6 ? [$0, $0] : [$0] }
-            assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: replacement, optionalFirst: nil)), global: false)
+        case .tokenList(let target, let global):
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment is unsupported for token-list key application")
+            }
+            keyContexts[keyContexts.count - 1].rejectPendingAssignmentHook = true
+            // Keep the declaration's target token and look up the current
+            // setter at use time, as the original generated key code does.
+            try push([controlToken(global ? "tl_gset:Nn" : "tl_set:Nn"), target] + braceKeyArgument(value))
         case .legacyBoolean(let target, let inverse, let global):
             let flag = try textValue(value)
             guard ["true", "false"].contains(flag) else { throw fail("Invalid boolean key value: " + flag) }

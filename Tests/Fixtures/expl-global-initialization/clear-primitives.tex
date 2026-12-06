@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\g_probe{old}
+\let\probe_global\global\let\probe_let\let
+\let\global\relax\let\let\relax
+\tl_gclear_new:c{g_probe}
+\tex_let:D\let\probe_let\let\global\probe_global
+\typeout{BAREN-INIT:cleared=\meaning\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

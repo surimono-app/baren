@@ -166,6 +166,8 @@ extension EngineJob {
     \protected\long\def\@expl@provides@generic@@wnnw#1\fi#2[#3]{\immediate\write-1{#1: #2 #3}}
     \ExplSyntaxOn
     \let\tex_edef:D\edef \let\tex_xdef:D\xdef
+    \let\__kernel_tl_gset:Nx\tex_xdef:D
+    \let\__kernel_exp_not:w\unexpanded
     \let\tex_def:D\def
     \let\tex_ifdefined:D\ifdefined \let\tex_ifx:D\ifx
     \let\tex_relax:D\relax \let\tex_else:D\else \let\tex_fi:D\fi
@@ -390,7 +392,7 @@ extension EngineJob {
     \protected\def\bool_gset_false:N#1{\cs_gset_eq:NN#1\c_false_bool}
     \def\bool_if:NTF#1{\ifodd#1\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
     \protected\long\def\tl_set:Nn#1#2{\edef#1{\unexpanded{#2}}}
-    \protected\long\def\tl_gset:Nn#1#2{\xdef#1{\unexpanded{#2}}}
+    \protected\long\def\tl_gset:Nn#1#2{\__kernel_tl_gset:Nx#1{\__kernel_exp_not:w{#2}}}
     \def\tl_use:N#1{#1}
     \let\tex_ifnum:D\ifnum \let\tex_numexpr:D\numexpr
     \protected\def\int_set:Nn#1#2{#1=\tex_numexpr:D#2\relax}

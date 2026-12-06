@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_tail{expanded-too-far}
+\def\probe_source{\probe_tail}
+\long\def\probe_take#1\q_stop{\immediate\write16{BAREN-EXP-SET:tokens=\detokenize{#1}}}
+\exp_last_unbraced:No\probe_take{\probe_source~X}\q_stop
+\def\probe_range{1-7}
+\def\probe_parse#1-#2\q_stop{\immediate\write16{BAREN-EXP-SET:range=#1/#2}}
+\exp_last_unbraced:No\probe_parse{\probe_range}\q_stop
+\long\def\probe_braced#1{\immediate\write16{BAREN-EXP-SET:empty=\detokenize{#1}}}
+\exp_last_unbraced:No\probe_braced{}{\probe_source}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.tl_set:N=\l_probe_a,b.tl_gset:N=\g_probe_b,c.tl_set:c=l_probe_c,d.tl_gset:c=g_probe_d}
+\keys_set:nn{probe}{a=outside,b=outside,c=outside,d=outside}
+\begingroup
+\keys_set:nn{probe}{a=inside,b=inside,c=inside,d=inside}
+\typeout{BAREN-KEY-TL:inside=\l_probe_a/\g_probe_b/\l_probe_c/\g_probe_d}
+\endgroup
+\typeout{BAREN-KEY-TL:outside=\l_probe_a/\g_probe_b/\l_probe_c/\g_probe_d}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "clear-hooks.tex": {
+      "sha256": "33f11dd0afa77cec8221493a7810da2d1ef829fdd4b5cbefdbebf454af90109c",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:after=macro:->",
+        "BAREN-INIT:new=macro:->"
+      ],
+      "errors": []
+    },
+    "clear-primitives.tex": {
+      "sha256": "a1c62cd8322f9b76e9ecfbf7d63cfb8bb87c680e17ce324d172285577fb7649b",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:cleared=macro:->"
+      ],
+      "errors": []
+    },
+    "clear-scope.tex": {
+      "sha256": "69ee5017b48c434743c716cebb4d06c462f34209e09078005903a9d6f5645495",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:cleared=macro:->/macro:->",
+        "BAREN-INIT:inside=macro:->/macro:->",
+        "BAREN-INIT:restored=outside/undefined"
+      ],
+      "errors": []
+    },
+    "integer-hooks.tex": {
+      "sha256": "6af7588a8a499fff966e247ce473bf9e009f471b9986d7ad11ba731b13a086ba",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:after=0",
+        "BAREN-INIT:after=1",
+        "BAREN-INIT:done=1"
+      ],
+      "errors": []
+    },
+    "integer-primitives.tex": {
+      "sha256": "bce449e285f19917af9fb0dd710a2bd540ca831b913b32e6dac2d7f62447b38d",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:primitives=1"
+      ],
+      "errors": []
+    },
+    "integer-protection.tex": {
+      "sha256": "cfd82573e96f461abbb15c7506653b9dad8fac97f29ea08fa682f4b5f5e5e68b",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:before=7",
+        "BAREN-INIT:after=1"
+      ],
+      "errors": []
+    },
+    "integer-scope.tex": {
+      "sha256": "663e1df047482be77be08ff1e16312025b5e926d361ee55f5383babd313c8c0f",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:global=1",
+        "BAREN-INIT:local=2",
+        "BAREN-INIT:restored=1",
+        "BAREN-INIT:constants=\\char\"0/\\mathchar\"1"
+      ],
+      "errors": []
+    },
+    "named-value.tex": {
+      "sha256": "2bd2f8830c0c5d6e2ccbf231d1b60fddcd5bed98e2a56546d1f3579d41b6223d",
+      "exit": 0,
+      "trace": [
+        "BAREN-INIT:value=macro:->\\probe_undefined ,####1",
+        "BAREN-INIT:setter=\\g_probe",
+        "BAREN-INIT:clearer=\\g_probe",
+        "BAREN-INIT:result=macro:->"
+      ],
+      "errors": []
+    },
+    "negative/integer-overflow.tex": {
+      "sha256": "6016c9341c919e08c6a8517795d968aaa2337a40937f0c0852c081ec22b594d0",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/invalid-integer-target.tex": {
+      "sha256": "f568bf45d2c84a0976622f3e4110f83d995b4bdf214229cca0bb375ec039d6c9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `the letter X'."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "bcd29f223c10df5461bd9adcc4d7b7cbf274670311bfe1a1ac8abbad885c9426",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    }
+  }
+}

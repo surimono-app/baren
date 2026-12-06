@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.tl_gset:c=g_probe,a.initial:n={initial},a.default:n={fallback}}
+\typeout{BAREN-KEY-TL:initial=\g_probe}
+\keys_set:nn{probe}{a}
+\typeout{BAREN-KEY-TL:default=\g_probe}
+\keys_set:nn{probe}{a={explicit,a=b}}
+\typeout{BAREN-KEY-TL:explicit=\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

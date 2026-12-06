@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\def\probe_after{\typeout{BAREN-KEY-TL:hook=\g_probe}}
+\let\probe_saved\tl_gset:Nn
+\protected\long\def\tl_gset:Nn#1#2{\probe_saved#1{#2}\afterassignment\probe_after}
+\keys_set:nn{probe}{a=value}
+\typeout{BAREN-KEY-TL:returned}
+\let\tl_gset:Nn\probe_saved
+\ExplSyntaxOff
+\begin{document}Token-list key audit.\end{document}

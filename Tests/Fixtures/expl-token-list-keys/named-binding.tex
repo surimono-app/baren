@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_name{g_probe_first}
+\keys_define:nn{probe}{a.tl_set:c=\probe_name}
+\def\probe_name{g_probe_second}
+\def\probe_value{expanded}
+\keys_set:nn{probe}{a={\probe_value,a=b}}
+\typeout{BAREN-KEY-TL:first=\meaning\g_probe_first}
+\typeout{BAREN-KEY-TL:second=\meaning\g_probe_second}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g_probe\g_probe=7
+\edef\probe_work{\int_gzero:N\g_probe\int_gincr:N\g_probe}
+\typeout{BAREN-INIT:before=\the\g_probe}
+\probe_work\typeout{BAREN-INIT:after=\the\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

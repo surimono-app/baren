@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_after{\immediate\write16{BAREN-KEY-TL:after=\meaning\g_probe}}
+\afterassignment\probe_after
+\keys_define:nn{probe}{a.tl_gset:N=\g_probe}
+\typeout{BAREN-KEY-TL:defined=\meaning\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

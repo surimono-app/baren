@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_name{g_probe}
+\tl_gset:cn{\probe_name}{\probe_undefined,##1}
+\typeout{BAREN-INIT:value=\meaning\g_probe}
+\let\probe_saved\tl_gset:Nn
+\protected\long\def\tl_gset:Nn#1#2{\immediate\write16{BAREN-INIT:setter=\string#1}\probe_saved#1{#2}}
+\tl_gset:cn{g_probe}{set}
+\let\tl_gset:Nn\probe_saved
+\let\probe_saved\tl_gclear_new:N
+\protected\long\def\tl_gclear_new:N#1{\immediate\write16{BAREN-INIT:clearer=\string#1}\probe_saved#1}
+\tl_gclear_new:c{g_probe}
+\let\tl_gclear_new:N\probe_saved
+\typeout{BAREN-INIT:result=\meaning\g_probe}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}
