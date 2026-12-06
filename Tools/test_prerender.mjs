@@ -15,6 +15,22 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('glyph Unicode metadata does not replace drawn text or alter static output', async () => {
+  const document = {version:1, units:'sp', producer:'baren-swift', pages:[{
+    widthSP:200*pt, heightSP:100*pt, runs:[
+      {text:'A',texFont:'cmr10',texSlot:65,xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:5*pt,fillRGB:0x123456},
+      {text:'fi',texFont:'cmr10',texSlot:12,xSP:6*pt,ySP:20*pt,sizeSP:10*pt,advanceSP:6*pt,link:'https://example.org'}
+    ]
+  }]};
+  const registered = {...document, pdfGlyphToUnicodeMappings:{
+    A:'D83DDE00', fi:'00580059', 'tfm:cmr10/A':null,
+    '</script><script>throw Error("metadata")</script>':'D800'
+  }};
+  const original = JSON.stringify(registered);
+  assert.equal(await prerenderHTML(wrap(registered)), await prerenderHTML(wrap(document)));
+  assert.equal(JSON.stringify(registered), original);
+});
+
 test('explicit PK origin moves only bitmap ink and preserves Page IR coordinates', async () => {
   const run = (font, slot, text, x) => ({text, texFont:font, texSlot:slot,
     xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});

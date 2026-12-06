@@ -542,7 +542,8 @@ struct ParagraphLayout {
         }
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
                             pages: pages, inputs: engine.inputs, messages: engine.messages + warnings,
-                            dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles)
+                            dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles,
+                            pdfGlyphToUnicodeMappings: engine.pdfGlyphToUnicodeMappings.isEmpty ? nil : engine.pdfGlyphToUnicodeMappings)
     }
 
     private mutating func recordMissingVirtualGlyph(_ slot: UInt8, face: BarenFontFace?, source: SourcePoint?) {

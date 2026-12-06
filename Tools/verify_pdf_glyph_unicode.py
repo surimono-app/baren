@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Compare explicit glyph registrations with frozen original DVI and PDF observations.
 
-The original PDF CMap is an oracle for registration semantics. Baren's HTML and
-WebKit PDF renderer do not yet use these registrations; their retained contents
-are checked separately by PDFGlyphUnicodeTests against the same fixture data.
+The original PDF CMap is an oracle for registration semantics. Baren retains the
+same explicit registrations in PageDocument metadata and its embedded HTML JSON.
+Drawing and WebKit PDF text extraction do not apply them yet. The metadata,
+physical DVI output, and native/Wasm results are checked independently below.
 """
 import argparse
 import json
@@ -170,6 +171,8 @@ def verify(cli, dist, wasm=None, keep=None):
                 document = json.loads((output / 'pages.json').read_bytes())
                 actual = [line for item in document['messages'] for line in item.splitlines()]
                 row['nativeMatchesFrozen'] = trace(actual) == frozen['trace'] and warnings(actual, native=True) == frozen['warnings']
+                row['nativeMappingsMatchFrozen'] = document.get('pdfGlyphToUnicodeMappings', {}) == frozen['mappings']
+                row['metadataAbsentWhenUnregistered'] = bool(frozen['mappings']) or 'pdfGlyphToUnicodeMappings' not in document
                 if wasm:
                     seed, portable = portable_result(cli, source, dist, wasm, directory)
                     auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
@@ -206,6 +209,7 @@ def verify(cli, dist, wasm=None, keep=None):
                     document = json.loads((output / 'pages.json').read_bytes())
                     actual = [line for item in document['messages'] for line in item.splitlines()]
                     row['nativeMatchesFrozen'] = trace(actual) == frozen['trace'] and warnings(actual, native=True) == frozen['warnings']
+                    row['nativeMappingsMatchFrozen'] = document.get('pdfGlyphToUnicodeMappings', {}).get('A') == frozen['originalCMR10DestinationForA']
                     if wasm:
                         _, portable = portable_result(cli, source, dist, wasm, directory)
                         auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
@@ -230,6 +234,11 @@ def verify(cli, dist, wasm=None, keep=None):
                 output = directory / 'physical/out'
                 document = json.loads((output / 'pages.json').read_bytes())
                 stock['nativeMatchesFrozen'] = trace(document['messages']) == expected['stockMappingInput']['trace']
+                mappings = document.get('pdfGlyphToUnicodeMappings', {})
+                stock['metadataRegistrationCount'] = len(mappings)
+                stock['nativeMappingsMatchFrozen'] = (len(mappings) == 5505
+                    and mappings.get('A') == '0041' and mappings.get('fi') == '00660069'
+                    and mappings.get('Omega') == '2126' and None not in mappings.values())
                 if wasm:
                     _, portable = portable_result(cli, source, dist, wasm, directory)
                     auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
@@ -243,10 +252,14 @@ def verify(cli, dist, wasm=None, keep=None):
 
     reference_ok = all(row['referenceMatchesFrozen'] and row.get('referencePDF', {}).get('matchesFrozen', False) for row in rows)
     reference_ok = reference_ok and all(row['referenceMatchesFrozen'] for row in boundaries + unsupported + completed) and stock.get('referenceMatchesFrozen', True)
-    native_ok = (all(row.get('nativeMatchesFrozen', False) and row['physicalOutput']['status'] == 'exact' for row in rows)
+    native_ok = (all(row.get('nativeMatchesFrozen', False) and row.get('nativeMappingsMatchFrozen', False)
+                     and row.get('metadataAbsentWhenUnregistered', False)
+                     and row['physicalOutput']['status'] == 'exact' for row in rows)
                  and all(row.get('nativeMatchesFrozen', False) for row in boundaries + unsupported)
-                 and all(row.get('nativeMatchesFrozen', False) and row['physicalOutput']['status'] == 'exact' for row in completed)
-                 and stock.get('nativeMatchesFrozen', False) and stock['physicalOutput']['status'] == 'exact') if cli else None
+                 and all(row.get('nativeMatchesFrozen', False) and row.get('nativeMappingsMatchFrozen', False)
+                         and row['physicalOutput']['status'] == 'exact' for row in completed)
+                 and stock.get('nativeMatchesFrozen', False) and stock.get('nativeMappingsMatchFrozen', False)
+                 and stock['physicalOutput']['status'] == 'exact') if cli else None
     wasm_ok = (all(row.get('wasmDocumentAndAuxiliaryEqual', False) for row in rows)
                and all(row.get('wasmDocumentAndAuxiliaryEqual', False) for row in completed)
                and all(row.get('wasmMatchesFrozen', False) for row in boundaries + unsupported)
@@ -258,7 +271,8 @@ def verify(cli, dist, wasm=None, keep=None):
             'allReferenceChecksPass': reference_ok, 'allNativeChecksPass': native_ok, 'allWasmChecksPass': wasm_ok,
             'allChecksPass': reference_ok and native_ok is not False and wasm_ok is not False,
             'allReferenceValidInputsCompleted': bool(native_ok and not unsupported) if cli else None,
-            'scope': expected['scope'] + ' Registrations from the supported final auxiliary replay persist in the compiler job. Renderer text extraction remains separate.'}
+            'originalScope': expected['scope'],
+            'scope': 'Explicit pdfTeX glyph registrations and supported final auxiliary replay, retained as raw hexadecimal strings or null suppressions in PageDocument metadata. Native/Wasm metadata and physical DVI output are compared. Dynamic HTML embeds the metadata; drawing and WebKit PDF text extraction do not yet apply it. Original PDF CMaps are registration oracles, not new Baren PDF output measurements.'}
 
 
 if __name__ == '__main__':

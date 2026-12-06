@@ -113,6 +113,11 @@ public struct PageDocument: Codable, Sendable {
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
     public internal(set) var dviHeaderFiles: [String]? = nil
+    /// Explicit pdfTeX glyph registrations from the final successful pass.
+    /// Destinations remain hexadecimal data; an explicit suppression is distinct
+    /// from an absent registration. Drawing and PDF text extraction do not apply
+    /// this table yet. Legacy documents and jobs without registrations omit it.
+    public internal(set) var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping]? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -304,7 +309,8 @@ public enum Baren {
             if !toolWarnings.isEmpty {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                         pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings,
-                                        dviHeaderFiles: document.dviHeaderFiles)
+                                        dviHeaderFiles: document.dviHeaderFiles,
+                                        pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }
@@ -346,15 +352,22 @@ public enum Baren {
     }
 
     private static func layout(_ result: EngineResult, job: EngineJob) throws -> PageDocument {
-        if let document = job.renderedDocument { return document }
-        if var layout = job.pageProbe {
+        var document: PageDocument
+        if let rendered = job.renderedDocument {
+            document = rendered
+        } else if var layout = job.pageProbe {
             // Transfer the live builder to avoid a second pass over rendered
             // pages or copy-on-write duplication of its page storage.
             job.pageProbe = nil
-            return try layout.build(result, fromEvent: job.pageProbeIndex)
+            document = try layout.build(result, fromEvent: job.pageProbeIndex)
+        } else {
+            var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true)
+            document = try layout.build(result)
         }
-        var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true)
-        return try layout.build(result)
+        // A page probe can finish before the final auxiliary replay. Publish
+        // the completed job's registrations, not the probe's earlier snapshot.
+        document.pdfGlyphToUnicodeMappings = result.pdfGlyphToUnicodeMappings.isEmpty ? nil : result.pdfGlyphToUnicodeMappings
+        return document
     }
 
     #if !os(WASI)

@@ -135,7 +135,8 @@ struct ReaderPageFrame {
         }
         return PageDocument(version: original.version, units: original.units, producer: original.producer,
                             pages: pages, inputs: original.inputs, messages: original.messages,
-                            dviHeaderFiles: original.dviHeaderFiles)
+                            dviHeaderFiles: original.dviHeaderFiles,
+                            pdfGlyphToUnicodeMappings: original.pdfGlyphToUnicodeMappings)
     }
 }
 

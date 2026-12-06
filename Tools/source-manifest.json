@@ -1036,14 +1036,14 @@
     },
     {
       "path": "Sources/BarenCore/DVIPaper.swift",
-      "bytes": 4001,
-      "sha256": "71d33a0725d4070bc29a234402e6ea85fc4420cad40ba1181cdfcd2f6b3df061",
+      "bytes": 4093,
+      "sha256": "974b3831f4582890ef68165306e685a461adf7ff28b2bdea89868cec503ce4dd",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 31046,
-      "sha256": "0cde710928e7992f9ecac9243ea3bed066e3b3d3b1fd0a25af426711176769e8",
+      "bytes": 31964,
+      "sha256": "1a35396c19cb1e1c2689aa7c090680cfe62836503b185127c1e6747263d7d37a",
       "mode": "100644"
     },
     {
@@ -1606,8 +1606,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 31670,
-      "sha256": "367b5c8552c39e4da2dcdf94d92d23402bd736c4bd1dc1d18862c05f5f49b011",
+      "bytes": 31739,
+      "sha256": "82eaaa692ab3c0ff7cf8a5d780e8248dde16f10d7f9a69bec363803c6474bd72",
       "mode": "100644"
     },
     {
@@ -1828,8 +1828,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 261674,
-      "sha256": "c4fcbebf3faef5081541541d8652dbd90bd62cfe1e1d578f4f9b58dc70124d11",
+      "bytes": 261812,
+      "sha256": "67ea3a3cddc726ad69baf47630c2fbe662a272c9abf279760ce74b6da83b76b7",
       "mode": "100644"
     },
     {
@@ -1911,9 +1911,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/PDFGlyphUnicodeMetadata.swift",
+      "bytes": 1670,
+      "sha256": "04cf58b6816521b4b51eed7375bc594db9eac1af93713f67960b74deb8ccb529",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/PDFPageMedia.swift",
-      "bytes": 2342,
-      "sha256": "abaae286242108cdcbfefcaacd8a21ead3771871b01c065e11fecbb378424313",
+      "bytes": 2433,
+      "sha256": "675595a3569af14bbfc13992ca4929d665664cd6f2ed34293f6b4ff1e57e36dc",
       "mode": "100644"
     },
     {
@@ -1984,8 +1990,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 11516,
-      "sha256": "69a5bba547ea2d088988bc390d914d1503c018b69eaae533141466dfd4f10b99",
+      "bytes": 11607,
+      "sha256": "d52ff5a54c02d2f34aa32c94daf54379d5250ec10df1d2c6b10d5a6c9c50adf7",
       "mode": "100644"
     },
     {
@@ -4068,6 +4074,12 @@
       "path": "Tests/BarenCoreTests/PDFCreationTimeTests.swift",
       "bytes": 592,
       "sha256": "c2b682fbbbbfed28d6539fa0b12cb89a9bdb47506dc4f56a81807d88499b2ef6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PDFGlyphUnicodeDocumentTests.swift",
+      "bytes": 9750,
+      "sha256": "5e0cb270bd91dcc82451922846f6cd82f5e90df947d4c7f20d1c74b7efd41527",
       "mode": "100644"
     },
     {
@@ -15538,8 +15550,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 20835,
-      "sha256": "9c9103245701e889e3b91ffda27dfc13a5dbd3d9f1af198dbabe3ba80e1702d3",
+      "bytes": 21673,
+      "sha256": "5625bf879722b2effd2dc81d2f44571e7b681dab938781a245ad06c37740d9bb",
       "mode": "100644"
     },
     {
@@ -15610,8 +15622,8 @@
     },
     {
       "path": "Tools/verify_pdf_glyph_unicode.py",
-      "bytes": 17151,
-      "sha256": "db9cf1b907e68255301e2aab2055552feca5a0ff4a0cb22fbccba0bcd0d1a1de",
+      "bytes": 18600,
+      "sha256": "810f3d17e81921182dc612c2d7aa1d2d03c555438d7a513811a30ee881974b83",
       "mode": "100644"
     },
     {
