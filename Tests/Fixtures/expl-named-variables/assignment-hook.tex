@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_after_tl{\typeout{BAREN-NAMED:after-tl=\meaning\g_probe_tl}}
+\afterassignment\probe_after_tl
+\tl_new:c{g_probe_tl}
+\def\probe_after_int{\typeout{BAREN-NAMED:after-int=\ifx\g_probe_int\relax relax\else other\fi}}
+\afterassignment\probe_after_int
+\int_new:c{g_probe_int}
+\typeout{BAREN-NAMED:integer-done=\number\g_probe_int}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Named assignment hooks.\end{document}

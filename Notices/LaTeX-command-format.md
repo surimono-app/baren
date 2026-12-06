@@ -57,7 +57,13 @@ Package and format date comparisons, key forwarding, declaration-time initial va
 
 The output-route selection and dependency-date checks in `EngineExplSyntax.swift` and `EngineExplBackend.swift` follow `l3sys.dtx` and `l3file.dtx`. `Npe`, `Npx`, `cpe`, and `cpx` function definitions are compared with `l3basics.dtx`. Baren's default dependency-mismatch diagnostic is adapted to avoid invoking an external command.
 
-`EngineExplIO.swift` adapts the immediate terminal and log output definitions from `l3file.dtx`. The `iow_now`, `iow_term`, and `iow_log` helpers remain ordinary TeX macros, including the temporary `newlinechar` assignment and restoration. Their integer constants follow the fixed reference format.
+`EngineExplIO.swift` adapts the stream allocation, opening, closing, and immediate terminal and log output definitions from `l3file.dtx`, sequence membership from `l3seq.dtx`, and flat property removal from `l3prop.dtx`. The public helpers remain ordinary TeX macros, including the temporary `newlinechar` assignment and restoration. Their integer constants and reserved streams follow the fixed reference format. Baren implements filename expansion with its own token scanner and retains its virtual filesystem access limits. Linked property removal reports an unsupported-operation diagnostic.
+
+`EngineExplQuark.swift` adapts quark creation and comparison, recursion delimiters, and scan-marker registration from `l3quark.dtx`, `l3basics.dtx`, and `l3tl.dtx`. The definitions retain ordinary TeX assignments and token delimiters. Duplicate scan-marker diagnostics use Baren's error reporting. These adaptations retain LPPL 1.3c or later.
+
+`EngineExplVariables.swift` supplies the named constructor variants from `l3tl.dtx`, `l3str.dtx`, `l3clist.dtx`, `l3seq.dtx`, `l3prop.dtx`, `l3bool.dtx`, `l3int.dtx`, `l3skip.dtx`, and `l3box.dtx`. The comma-list constructor retains the upstream token-list alias. These adaptations also retain LPPL 1.3c or later.
+
+`EngineExplExpansion.swift` adapts immediate expansion and argument selection or removal from `l3basics.dtx`. Left sequence insertion and access in `EngineExplSequences.swift` preserve the primitive assignment order from `l3seq.dtx`, including the points at which assignment callbacks can observe stream allocation and release. These adaptations retain LPPL 1.3c or later.
 
 The initial backend callback and its document-entry ordering follow `ltexpl.dtx` and `ltfiles.dtx` in the pinned LaTeX base format. Baren's first-page handling retains the standard `l3backend-dvips.pro` dependency as DVI metadata and emits it on the first classic DVI page. It does not execute arbitrary PostScript header files.
 

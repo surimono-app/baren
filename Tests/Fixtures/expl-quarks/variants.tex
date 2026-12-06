@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_nil{\q_nil}
+\def\probe_wrapper{\probe_nil}
+\def\probe_empty{}
+\let\probe_missing\q_no_value
+\typeout{BAREN-QUARK:variants=\quark_if_nil:VTF\probe_nil{T}{F}/\quark_if_nil:oTF{\probe_nil}{T}{F}/\quark_if_nil:oTF{\probe_wrapper}{T}{F}/\quark_if_nil:VTF\probe_empty{T}{F}}
+\typeout{BAREN-QUARK:variant-forms=[\quark_if_nil:VT\probe_nil{T}][\quark_if_nil:VF\probe_empty{F}][\quark_if_nil:oT{\probe_nil}{T}][\quark_if_nil:oF{\probe_empty}{F}]/\number\quark_if_nil_p:V\probe_nil/\number\quark_if_nil_p:o{\probe_nil}}
+\typeout{BAREN-QUARK:named=\quark_if_no_value:cTF{probe_missing}{T}{F}/[\quark_if_no_value:cT{probe_missing}{T}]/[\quark_if_no_value:cF{q_nil}{F}]/\number\quark_if_no_value_p:c{probe_missing}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Quark variants.\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\def\probe_protected{\typeout{BAREN-E:executed}}
+\edef\probe_stored{\use:e{\probe_protected}}
+\typeout{BAREN-E:protected=\meaning\probe_stored}
+\probe_stored
+\def\probe_source{unexpanded}
+\edef\probe_not{\use:e{\exp_not:N\probe_source}}
+\typeout{BAREN-E:not=\meaning\probe_not}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Protected tokens.\end{document}

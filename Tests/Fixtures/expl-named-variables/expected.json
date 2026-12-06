@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "sha256": "ec1c46673ae7dfeabc28ec2b1e973e471dd841c8e6b3b0a00f2f48338b29bfb8",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:after-tl=macro:->",
+        "BAREN-NAMED:after-int=relax",
+        "BAREN-NAMED:integer-done=0"
+      ],
+      "errors": []
+    },
+    "construction.tex": {
+      "sha256": "00dc05ac505ebb76e9835a98ca2a4982cab16b2422bdd1f57de045433fe5ef57",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:lists=T/T/T",
+        "BAREN-NAMED:sequence=macro:->\\s__seq ",
+        "BAREN-NAMED:property=macro:->\\s__prop \\__prop_chk:w ",
+        "BAREN-NAMED:registers=0/0/0.0pt/0.0pt/void"
+      ],
+      "errors": []
+    },
+    "current-base.tex": {
+      "sha256": "1956657eca99a19b80a6826f72d7f8441502accb0426f3386cf3d71ec890721b",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:token-list=current-token-list",
+        "BAREN-NAMED:comma-list=current-token-list",
+        "BAREN-NAMED:string=macro:->",
+        "BAREN-NAMED:string-redefined=current-string"
+      ],
+      "errors": []
+    },
+    "negative/duplicate-token-list.tex": {
+      "sha256": "2e1b35bb21a139c237e3b0520b8026973637fd7dd84fbc275a5d77cf0f1ce8e7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\g_probe_tl already defined."
+      ]
+    },
+    "negative/occupied-register.tex": {
+      "sha256": "8e0ef03136f42470f1af946057b4e504597386e7c1565c7f88208a901772abe0",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\g_probe_int already defined."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "6daecc7ee716f8649d1953c5fdc536dcdc9e76ff7529652072fd0be22acd32d9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "protection.tex": {
+      "sha256": "c2529ad5d0663ce3cd34175f59e816d6af76e8d9da3cb6f797b50f69d73fc605",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:before=F/F",
+        "BAREN-NAMED:after=T/T",
+        "BAREN-NAMED:protected-name=T"
+      ],
+      "errors": []
+    },
+    "relax-target.tex": {
+      "sha256": "f38182598ccf235e1465934e3c455fc15bc6a748bd3d14e4459548f048a63117",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:relax-replaced=macro:->/0"
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "66f8f12598014fb42d82fef2c296e0335b530311e5e030a3e3bedb114d938bfa",
+      "exit": 0,
+      "trace": [
+        "BAREN-NAMED:global=T/T",
+        "BAREN-NAMED:local-inside=T/T",
+        "BAREN-NAMED:local-outside=F/F"
+      ],
+      "errors": []
+    }
+  }
+}

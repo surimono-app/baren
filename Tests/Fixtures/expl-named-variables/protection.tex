@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\probe_later{\tl_new:c{g_probe_later_tl}\int_new:c{g_probe_later_int}}
+\typeout{BAREN-NAMED:before=\ifdefined\g_probe_later_tl T\else F\fi/\ifdefined\g_probe_later_int T\else F\fi}
+\probe_later
+\typeout{BAREN-NAMED:after=\ifdefined\g_probe_later_tl T\else F\fi/\ifdefined\g_probe_later_int T\else F\fi}
+\protected\def\probe_prefix{g_probe_protected_}
+\tl_new:c{\probe_prefix tl}
+\typeout{BAREN-NAMED:protected-name=\ifdefined\g_probe_protected_tl T\else F\fi}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Protected named creation.\end{document}

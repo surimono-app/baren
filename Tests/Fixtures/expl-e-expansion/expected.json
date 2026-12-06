@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-order.tex": {
+      "sha256": "eaab5547cd6f3edd07b61d625159b5450e01ddf18dd91ffa5a69f4f3e009a978",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:body-e",
+        "BAREN-E:before-assignment",
+        "BAREN-E:after-e",
+        "BAREN-E:after-x",
+        "BAREN-E:body-x",
+        "BAREN-E:no-temporary",
+        "BAREN-E:temporary=untouched"
+      ],
+      "errors": []
+    },
+    "expansion.tex": {
+      "sha256": "e5947d8bc07a040541b4fef85fcc001ae6126dbb2bf7bc3efb16e4060c8b4c95",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:expanded=first-second",
+        "BAREN-E:nested=outer-first-second",
+        "BAREN-E:empty=[]"
+      ],
+      "errors": []
+    },
+    "negative/invalid-prefix.tex": {
+      "sha256": "a68e16e0c6acc37bad56655972518483b8cb27770bc0e29667d46effd84bef01",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/undefined.tex": {
+      "sha256": "c55b3f937c4b5f14a67241d989635d044272ae11140525c906387b0f2375dcf9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "parameters.tex": {
+      "sha256": "b9493e82a4d4b9a8ed3d6b1e81d1ebbb44ddd99e1539d33c15e8c99dc972f328",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:parameter=(kept)",
+        "BAREN-E:x-parameter=[kept]",
+        "BAREN-E:outer=(kept)",
+        "BAREN-E:long=before\\par after"
+      ],
+      "errors": []
+    },
+    "prefix.tex": {
+      "sha256": "ec5e985e82821cc63c4e1a1424fd6f2cf451587decaf793834a6c5acad8a5cc6",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:global-prefix=global-definition"
+      ],
+      "errors": []
+    },
+    "protected.tex": {
+      "sha256": "19918b127491c6f1d840bce9f1650127a83b5de8d3171101905a762b1b68da58",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:protected=macro:->\\probe_protected ",
+        "BAREN-E:executed",
+        "BAREN-E:not=macro:->unexpanded"
+      ],
+      "errors": []
+    },
+    "saved-primitive.tex": {
+      "sha256": "1df2d3988adf6db4a92d196f241e45f0d24e217cbba7d1d51d669fde8bd71455",
+      "exit": 0,
+      "trace": [
+        "BAREN-E:saved-primitive"
+      ],
+      "errors": []
+    }
+  }
+}

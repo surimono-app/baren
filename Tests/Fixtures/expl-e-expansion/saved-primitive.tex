@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\expanded
+\def\expanded{\errmessage{Public expanded must not be called}}
+\use:e{\immediate\write16{BAREN-E:saved-primitive}}
+\let\expanded\probe_saved
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Saved expansion primitive.\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-USE:unexpanded=[\use_none:nn{\undefined}{\q_nil}]}
+\typeout{BAREN-USE:paragraph=[\use_none:nnn{before\par after}{\undefined}{\q_recursion_tail}]}
+\typeout{BAREN-USE:groups=[\use_none:nnnn{a{b}}{}{\q_nil}{{c}}]remaining}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Unexpanded long arguments.\end{document}

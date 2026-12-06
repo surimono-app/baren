@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_prefix{g_probe_}
+\tl_new:c{\probe_prefix tl}
+\str_new:c{\probe_prefix str}
+\clist_new:c{\probe_prefix clist}
+\seq_new:c{\probe_prefix seq}
+\prop_new:c{\probe_prefix prop}
+\bool_new:c{\probe_prefix bool}
+\int_new:c{\probe_prefix int}
+\dim_new:c{\probe_prefix dim}
+\skip_new:c{\probe_prefix skip}
+\box_new:c{\probe_prefix box}
+\typeout{BAREN-NAMED:lists=\tl_if_empty:NTF\g_probe_tl{T}{F}/\tl_if_empty:NTF\g_probe_str{T}{F}/\tl_if_empty:NTF\g_probe_clist{T}{F}}
+\typeout{BAREN-NAMED:sequence=\meaning\g_probe_seq}
+\typeout{BAREN-NAMED:property=\meaning\g_probe_prop}
+\typeout{BAREN-NAMED:registers=\number\g_probe_bool/\number\g_probe_int/\the\g_probe_dim/\the\g_probe_skip/\ifvoid\g_probe_box void\else occupied\fi}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Named variables.\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\def
+\let\def\relax
+\scan_new:N\s_probe_bound
+\let\def\probe_saved
+\typeout{BAREN-QUARK:rebound-def-scan=\meaning\s_probe_bound}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Saved scratch definition primitive.\end{document}

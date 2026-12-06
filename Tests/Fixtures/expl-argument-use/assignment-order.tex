@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_after{\typeout{BAREN-USE:after-assignment}}
+\afterassignment\probe_after
+\use_none:nnnn{\undefined}{\q_nil}{\par}{}
+\immediate\write16{BAREN-USE:before-assignment}
+\def\probe_assigned{done}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Argument use does not assign.\end{document}

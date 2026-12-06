@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_after_e{\typeout{BAREN-E:after-e}}
+\def\probe_after_x{\typeout{BAREN-E:after-x}}
+\afterassignment\probe_after_e
+\use:e{\immediate\write16{BAREN-E:body-e}}
+\immediate\write16{BAREN-E:before-assignment}
+\def\probe_assigned{done}
+\afterassignment\probe_after_x
+\use:x{\immediate\write16{BAREN-E:body-x}}
+\def\l__exp_internal_tl{untouched}
+\use:e{\immediate\write16{BAREN-E:no-temporary}}
+\typeout{BAREN-E:temporary=\l__exp_internal_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Expansion assignment order.\end{document}

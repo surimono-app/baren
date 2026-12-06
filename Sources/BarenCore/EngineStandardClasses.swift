@@ -368,7 +368,7 @@ extension EngineJob {
                 source += "\\def\\the\(bare){\\@arabic\\\(name)}\\def\\p@\(bare){}\\def\\cl@\(bare){}"
             }
         }
-        return source + "\n" + floatDefinitions + "\n" + floatAllocationDefinitions + "\n" + listItemDefinitions + "\n" + commandDefinitions + "\n" + footnoteDefinitions + "\n" + japaneseMathAlphabetDefinitions + "\n" + explSyntaxDefinitions + "\n" + explIODefinitions + "\n" + sockets + "\n" + referenceSocketDefinitions + "\n" + formatInitializationDefinitions
+        return source + "\n" + floatDefinitions + "\n" + floatAllocationDefinitions + "\n" + listItemDefinitions + "\n" + commandDefinitions + "\n" + footnoteDefinitions + "\n" + japaneseMathAlphabetDefinitions + "\n" + explSyntaxDefinitions + "\n" + explQuarkDefinitions + "\n" + explVariableDefinitions + "\n" + explExpansionDefinitions + "\n" + explIODefinitions + "\n" + sockets + "\n" + referenceSocketDefinitions + "\n" + formatInitializationDefinitions
     }()
 
     func cancelHeadingEveryPar() {

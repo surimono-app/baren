@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "arities.tex": {
+      "sha256": "312d4f31b352830200688c652eff0ca30fb57d7c9dd67b6f3cadffc9f1b15a43",
+      "exit": 0,
+      "trace": [
+        "BAREN-USE:two=[]C",
+        "BAREN-USE:three=[]D",
+        "BAREN-USE:four=[]E",
+        "BAREN-USE:five=[]F",
+        "BAREN-USE:six=[]G",
+        "BAREN-USE:seven=[]H",
+        "BAREN-USE:eight=[]I",
+        "BAREN-USE:nine=[]J"
+      ],
+      "errors": []
+    },
+    "assignment-order.tex": {
+      "sha256": "0e20d7e412ca68a4ccb0076769ff05bc9401d1ef93a336910675ea980a4742a8",
+      "exit": 0,
+      "trace": [
+        "BAREN-USE:before-assignment",
+        "BAREN-USE:after-assignment"
+      ],
+      "errors": []
+    },
+    "negative/invalid-prefix.tex": {
+      "sha256": "05244baa26ebe42ec78cda5e3b347948d2aeaa9365f45d88de45381969a4120a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\message'."
+      ]
+    },
+    "negative/outer.tex": {
+      "sha256": "25918a8b8f43939e28a6fa9caf7dcc2cce9d78a8c4d6e99e05017b6de479f966",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\use_none:nn."
+      ]
+    },
+    "prefix.tex": {
+      "sha256": "f6c90c236d24c4894544e16abe960a6c7d6fc0c52a48b4e1f77938cc21652f7f",
+      "exit": 0,
+      "trace": [
+        "BAREN-USE:global=global",
+        "BAREN-USE:long=before\\par after"
+      ],
+      "errors": []
+    },
+    "sequence.tex": {
+      "sha256": "1bbf88844ab15b11eb74dd62861814c81820084a88e49efee2fab6ca4347eb80",
+      "exit": 0,
+      "trace": [
+        "BAREN-USE:concatenate=leftright",
+        "BAREN-USE:reorder=secondfirst",
+        "BAREN-USE:empty=[right]/[first]",
+        "BAREN-USE:tokens=\\undefined \\q_nil ",
+        "BAREN-USE:long={group}before\\par after"
+      ],
+      "errors": []
+    },
+    "unexpanded-long.tex": {
+      "sha256": "eb9d40cc734451ad17cd9ebf3fd5c06dc1c9429989b94d205a6743c6731bb2df",
+      "exit": 0,
+      "trace": [
+        "BAREN-USE:unexpanded=[]",
+        "BAREN-USE:paragraph=[]",
+        "BAREN-USE:groups=[]remaining"
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-USE:concatenate=\use:nn{left}{right}}
+\typeout{BAREN-USE:reorder=\use_ii_i:nn{first}{second}}
+\typeout{BAREN-USE:empty=[\use:nn{}{right}]/[\use_ii_i:nn{first}{}]}
+\typeout{BAREN-USE:tokens=\expandafter\detokenize\expandafter{\use:nn{\undefined}{\q_nil}}}
+\typeout{BAREN-USE:long=\expandafter\detokenize\expandafter{\use_ii_i:nn{before\par after}{{group}}}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Argument order.\end{document}

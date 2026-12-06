@@ -166,6 +166,9 @@ extension EngineJob {
     \protected\long\def\@expl@provides@generic@@wnnw#1\fi#2[#3]{\immediate\write-1{#1: #2 #3}}
     \ExplSyntaxOn
     \let\tex_edef:D\edef \let\tex_xdef:D\xdef
+    \let\tex_def:D\def
+    \let\tex_ifdefined:D\ifdefined \let\tex_ifx:D\ifx
+    \let\tex_relax:D\relax \let\tex_else:D\else \let\tex_fi:D\fi
     \let\cs_set_nopar:Npe\tex_edef:D \let\cs_set_nopar:Npx\tex_edef:D
     \def\l__exp_internal_tl{}
     \let\tex_long:D\long \let\tex_protected:D\protected
@@ -253,7 +256,7 @@ extension EngineJob {
     \let\str_casefold:n\baren@strcasefold
     \cs_generate_variant:Nn\str_casefold:n{V}
     \protected\def\@@text@case@aux{\baren@textcaseaux}
-    \protected\def\cs_set:Npn{\long\def}
+    \protected\long\def\cs_set:Npn{\tex_long:D\tex_def:D}
     \protected\def\cs_gset:Npn{\long\gdef}
     \cs_generate_variant:Nn\cs_set:Npn{c}
     \cs_generate_variant:Nn\cs_gset:Npn{c}
@@ -269,7 +272,7 @@ extension EngineJob {
     \let\cs_set_protected:Npx\cs_set_protected:Npe
     \let\cs_gset_protected:Npx\cs_gset_protected:Npe
     \protected\long\def\__kernel_chk_if_free_cs:N#1{%
-      \ifdefined#1\ifx#1\relax\else\baren@checkfree#1\fi\fi}
+      \tex_ifdefined:D#1\tex_ifx:D#1\tex_relax:D\tex_else:D\baren@checkfree#1\tex_fi:D\tex_fi:D}
     \protected\long\def\cs_new:Npe#1{\__kernel_chk_if_free_cs:N#1\cs_gset:Npe#1}
     \protected\long\def\cs_new:Npx#1{\__kernel_chk_if_free_cs:N#1\cs_gset:Npx#1}
     \protected\long\def\cs_new_protected:Npe#1{\__kernel_chk_if_free_cs:N#1\cs_gset_protected:Npe#1}
@@ -465,7 +468,6 @@ extension EngineJob {
     \long\def\tl_if_eq_p:NN#1#2{\tl_if_eq:NNTF#1#2\c_true_bool\c_false_bool}
 
     \protected\def\prop_put_from_keyval:Nn{\baren@propkeyval}
-    \def\q_no_value{\q_no_value}
     \protected\def\prop_get:NnN{\baren@getprop}
     \protected\def\prop_get:NnNTF{\baren@getpropif}
     \protected\long\def\prop_get:NnNF#1#2#3{\prop_get:NnNTF#1{#2}#3{}}

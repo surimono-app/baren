@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_first{first}
+\def\probe_second{\probe_first-second}
+\edef\probe_result{\use:e{\probe_second}}
+\typeout{BAREN-E:expanded=\probe_result}
+\edef\probe_nested{\use:e{outer-\use:e{\probe_second}}}
+\typeout{BAREN-E:nested=\probe_nested}
+\typeout{BAREN-E:empty=[\use:e{}]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Expanded token use.\end{document}

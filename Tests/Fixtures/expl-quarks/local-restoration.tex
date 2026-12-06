@@ -1,0 +1,21 @@
+\documentclass{article}
+\ExplSyntaxOn
+\quark_new:N \q_probe
+\scan_new:N \s_probe
+\begingroup
+  \def\q_probe{local-quark}
+  \def\s_probe{local-scan}
+  \typeout{BAREN-QUARK:inside=\q_probe/\s_probe}
+\endgroup
+\typeout{BAREN-QUARK:restored=\meaning\q_probe/\meaning\s_probe}
+\begingroup
+  \globaldefs=-1\relax
+  \quark_new:N \q_probe_local
+  \scan_new:N \s_probe_local
+  \typeout{BAREN-QUARK:negative-inside=\meaning\q_probe_local/\meaning\s_probe_local}
+\endgroup
+\typeout{BAREN-QUARK:negative-outside=\meaning\q_probe_local/\meaning\s_probe_local}
+\scan_new:N \s_probe_local
+\typeout{BAREN-QUARK:registry-restored=\meaning\s_probe_local}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Local restoration.\end{document}

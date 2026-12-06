@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \global\use:e{\def\exp_not:N\probe_global{global-definition}}
+\endgroup
+\typeout{BAREN-E:global-prefix=\probe_global}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Expansion under a global prefix.\end{document}

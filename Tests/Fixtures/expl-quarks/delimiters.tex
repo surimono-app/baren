@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-QUARK:nil=\use_none_delimit_by_q_nil:w a{\q_nil}b\q_nil end}
+\typeout{BAREN-QUARK:stop=\use_none_delimit_by_q_stop:w a{\q_stop}b\q_stop end}
+\typeout{BAREN-QUARK:keep-nil=\use_i_delimit_by_q_nil:nw{keep}a{\q_nil}b\q_nil end}
+\typeout{BAREN-QUARK:keep-stop=\use_i_delimit_by_q_stop:nw{keep}a{\q_stop}b\q_stop end}
+\typeout{BAREN-QUARK:scan-stop=\use_none_delimit_by_s_stop:w a{\s_stop}b\s_stop end}
+\quark_new:N\q_probe_end
+\scan_new:N\s_probe_end
+\long\def\probe_scan:w#1\s_probe_end{\detokenize{#1}}
+\long\def\probe_quark:w#1\q_probe_end{\detokenize{#1}}
+\typeout{BAREN-QUARK:custom-scan=\probe_scan:w A{\s_probe_end}B\s_probe_end}
+\typeout{BAREN-QUARK:custom-quark=\probe_quark:w A{\q_probe_end}B\q_probe_end}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Token delimiters.\end{document}

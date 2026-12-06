@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \global\use_none:nn{discarded}{\undefined}\def\probe_global{global}
+\endgroup
+\long\use_none:nnn{discarded}{\q_nil}{\par}\def\probe_long#1{\detokenize{#1}}
+\typeout{BAREN-USE:global=\probe_global}
+\typeout{BAREN-USE:long=\probe_long{before\par after}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Assignment prefixes across argument use.\end{document}

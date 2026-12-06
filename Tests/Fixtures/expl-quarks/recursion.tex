@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\probe_walk_N#1{\quark_if_recursion_tail_stop:N#1[#1]\probe_walk_N}
+\long\def\probe_walk_n#1{\quark_if_recursion_tail_stop:n{#1}[\detokenize{#1}]\probe_walk_n}
+\typeout{BAREN-QUARK:walk-N=\probe_walk_N a b c\q_recursion_tail discarded\q_recursion_stop end}
+\typeout{BAREN-QUARK:walk-n=\probe_walk_n {a}{b}{c}\q_recursion_tail discarded\q_recursion_stop end}
+\let\probe_tail_alias\q_recursion_tail
+\typeout{BAREN-QUARK:alias-N=\quark_if_recursion_tail_stop_do:Nn\probe_tail_alias{stop}discarded\q_recursion_stop end}
+\typeout{BAREN-QUARK:alias-n=\quark_if_recursion_tail_stop_do:nn{\probe_tail_alias}{bad}continue}
+\typeout{BAREN-QUARK:do=\quark_if_recursion_tail_stop_do:nn{\q_recursion_tail}{stop}discarded{\q_recursion_stop}more\q_recursion_stop end}
+\def\probe_tail{\q_recursion_tail}
+\typeout{BAREN-QUARK:once=\quark_if_recursion_tail_stop_do:on{\probe_tail}{stop}discarded\q_recursion_stop end}
+\typeout{BAREN-QUARK:stop-once=\quark_if_recursion_tail_stop:o{\probe_tail}discarded\q_recursion_stop end}
+\long\def\probe_break:w#1!{break}
+\typeout{BAREN-QUARK:break-N=\quark_if_recursion_tail_break:NN\probe_tail_alias\probe_break:w discarded!end}
+\typeout{BAREN-QUARK:break-n=\quark_if_recursion_tail_break:nN{\q_recursion_tail}\probe_break:w discarded!end}
+\typeout{BAREN-QUARK:continue=\quark_if_recursion_tail_stop_do:Nn x{bad}\quark_if_recursion_tail_break:nN{{\q_recursion_tail}}\undefined end}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Terminated recursion.\end{document}

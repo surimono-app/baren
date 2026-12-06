@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-QUARK:registry=\expandafter\detokenize\expandafter{\g__scan_marks_tl}}
+\typeout{BAREN-QUARK:kernel-aliases=\if_meaning:w\s__fp\scan_stop: T\else: F\fi:/\if_meaning:w\s__template_stop\scan_stop: T\else: F\fi:}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Pinned scan identities.\end{document}

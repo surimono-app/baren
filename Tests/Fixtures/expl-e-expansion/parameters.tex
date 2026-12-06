@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\use:e{\exp_not:N\def\exp_not:N\probe_parameter#1{(#1)}}
+\typeout{BAREN-E:parameter=\probe_parameter{kept}}
+\use:x{\exp_not:N\def\exp_not:N\probe_x_parameter##1{[##1]}}
+\typeout{BAREN-E:x-parameter=\probe_x_parameter{kept}}
+\edef\probe_outer#1{\use:e{(#1)}}
+\typeout{BAREN-E:outer=\probe_outer{kept}}
+\long\def\probe_long#1{\detokenize{#1}}
+\typeout{BAREN-E:long=\use:e{\probe_long{before\par after}}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Expansion parameters.\end{document}

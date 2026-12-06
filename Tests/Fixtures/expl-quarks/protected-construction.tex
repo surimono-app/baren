@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\probe_stored{\quark_new:N\exp_not:N\q_probe_later\scan_new:N\exp_not:N\s_probe_later}
+\typeout{BAREN-QUARK:deferred=\meaning\q_probe_later/\meaning\s_probe_later}
+\probe_stored
+\typeout{BAREN-QUARK:executed=\meaning\q_probe_later/\meaning\s_probe_later}
+\let\probe_saved_gdef\gdef
+\def\gdef{\errmessage{Public gdef must not be called}}
+\quark_new:N\q_probe_saved
+\let\gdef\probe_saved_gdef
+\typeout{BAREN-QUARK:saved=\meaning\q_probe_saved}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Protected construction.\end{document}

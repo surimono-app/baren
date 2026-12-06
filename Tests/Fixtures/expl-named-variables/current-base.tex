@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_protected:Npn\tl_new:N#1{\gdef#1{current-token-list}}
+\cs_set_protected:Npn\clist_new:N#1{\gdef#1{current-comma-list}}
+\tl_new:c{g_probe_tl}
+\clist_new:c{g_probe_clist}
+\str_new:c{g_probe_str}
+\typeout{BAREN-NAMED:token-list=\g_probe_tl}
+\typeout{BAREN-NAMED:comma-list=\g_probe_clist}
+\typeout{BAREN-NAMED:string=\meaning\g_probe_str}
+\cs_set_protected:Npn\str_new:N#1{\gdef#1{current-string}}
+\str_new:c{g_probe_changed_str}
+\typeout{BAREN-NAMED:string-redefined=\g_probe_changed_str}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Current constructor lookup.\end{document}

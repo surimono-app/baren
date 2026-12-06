@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_alias\q_nil
+\def\probe_same{\q_nil}
+\long\def\probe_long{\q_nil}
+\def\probe_loop{\probe_loop}
+\typeout{BAREN-QUARK:N=\quark_if_nil:NTF\q_nil{T}{F}/\quark_if_nil:NTF\probe_alias{T}{F}/\quark_if_nil:NTF\probe_same{T}{F}/\quark_if_nil:NTF\probe_long{T}{F}/\quark_if_nil:NTF\probe_loop{T}{F}/\quark_if_nil:NTF\undefined{T}{F}}
+\typeout{BAREN-QUARK:n=\quark_if_nil:nTF{\q_nil}{T}{F}/\quark_if_nil:nTF{\probe_alias}{T}{F}/\quark_if_nil:nTF{{\q_nil}}{T}{F}/\quark_if_nil:nTF{~\q_nil}{T}{F}/\quark_if_nil:nTF{\q_nil~}{T}{F}/\quark_if_nil:nTF{\q_nil\q_nil}{T}{F}}
+\typeout{BAREN-QUARK:empty=\quark_if_nil:nTF{}{T}{F}/\quark_if_nil:nTF{{}}{T}{F}/\quark_if_nil:nTF{\undefined}{T}{F}/\quark_if_nil:nTF{\probe_loop}{T}{F}}
+\typeout{BAREN-QUARK:forms=[\quark_if_nil:NT\q_nil{T}][\quark_if_nil:NF\q_no_value{F}][\quark_if_nil:nT{\q_nil}{T}][\quark_if_nil:nF{}{F}]/\number\quark_if_nil_p:N\q_nil/\number\quark_if_nil_p:n{\q_nil}}
+\let\probe_missing\q_no_value
+\typeout{BAREN-QUARK:missing=\quark_if_no_value:NTF\probe_missing{T}{F}/\quark_if_no_value:nTF{\q_no_value}{T}{F}/\quark_if_no_value:nTF{\probe_missing}{T}{F}/\number\quark_if_no_value_p:N\q_nil/\number\quark_if_no_value_p:n{\q_no_value}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Nonexpanding comparisons.\end{document}

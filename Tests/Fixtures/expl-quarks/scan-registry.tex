@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \def\g__scan_marks_tl{{\s_probe_nested}}
+  \scan_new:N\s_probe_nested
+\endgroup
+\typeout{BAREN-QUARK:nested-registry=\meaning\s_probe_nested}
+\let\s_probe_alias\s_probe_nested
+\scan_new:N\s_probe_alias
+\typeout{BAREN-QUARK:alias-register=\meaning\s_probe_alias}
+\let\s_probe_distinct\s_probe_alias
+\scan_new:N\s_probe_distinct
+\typeout{BAREN-QUARK:distinct-register=\meaning\s_probe_distinct}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Scan registry identity.\end{document}

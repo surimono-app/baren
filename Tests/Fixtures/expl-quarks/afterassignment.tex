@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_after_quark{\typeout{BAREN-QUARK:after-quark=\meaning\q_probe}}
+\afterassignment\probe_after_quark
+\quark_new:N\q_probe
+\def\probe_after_scan{\typeout{BAREN-QUARK:after-scan=\meaning\s_probe}\def\__tl_tmp:w##1\s_probe{}}
+\afterassignment\probe_after_scan
+\scan_new:N\s_probe
+\typeout{BAREN-QUARK:after-scan-done=\meaning\s_probe}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Assignment order.\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\ifdefined
+\let\ifdefined\relax
+\quark_new:N\q_probe_bound
+\let\ifdefined\probe_saved
+\typeout{BAREN-QUARK:rebound-ifdefined=\meaning\q_probe_bound}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Saved definition predicate.\end{document}

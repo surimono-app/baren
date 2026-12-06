@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/lipsum/lipsum.sty": "1ac9e7892621c020cfb22f081821b11625eb93c7c32fa47fd3e32a31c072c9d4"
+    }
+  },
+  "cases": {
+    "afterassignment.tex": {
+      "sha256": "0e1bba103af7aeeba0943715087644db4d5900c83b649cd7c02f51e32612fb8b",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:after-quark=macro:->\\q_probe ",
+        "BAREN-QUARK:after-scan=undefined",
+        "BAREN-QUARK:after-scan-done=\\relax"
+      ],
+      "errors": []
+    },
+    "construction.tex": {
+      "sha256": "c91a7eb9c7ffee3875b1489f1a67545e57fb197606bba0a0152765cc06523827",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:quark=macro:->\\q_probe_a ",
+        "BAREN-QUARK:scan=\\relax",
+        "BAREN-QUARK:quarks=distinct",
+        "BAREN-QUARK:scans=same",
+        "BAREN-QUARK:one-step=macro:->\\q_probe_a ",
+        "BAREN-QUARK:relax-quark=macro:->\\q_probe_relax ",
+        "BAREN-QUARK:relax-scan=\\relax"
+      ],
+      "errors": []
+    },
+    "delimiters.tex": {
+      "sha256": "4c46adfa030fc1742260ade342c1d1e6002ffcb02b1a93a08dc71e39b29cbc7f",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:nil=end",
+        "BAREN-QUARK:stop=end",
+        "BAREN-QUARK:keep-nil=keepend",
+        "BAREN-QUARK:keep-stop=keepend",
+        "BAREN-QUARK:scan-stop=end",
+        "BAREN-QUARK:custom-scan=A{\\s_probe_end }B",
+        "BAREN-QUARK:custom-quark=A{\\q_probe_end }B"
+      ],
+      "errors": []
+    },
+    "local-restoration.tex": {
+      "sha256": "6dd9abeb7639f54a0bcc0cde22f9e0ea42b562b6330fb4d412ed4b914abc9f0b",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:inside=local-quark/local-scan",
+        "BAREN-QUARK:restored=macro:->\\q_probe /\\relax",
+        "BAREN-QUARK:negative-inside=macro:->\\q_probe_local /\\relax",
+        "BAREN-QUARK:negative-outside=undefined/undefined",
+        "BAREN-QUARK:registry-restored=\\relax"
+      ],
+      "errors": []
+    },
+    "negative/defined-scan.tex": {
+      "sha256": "3cf1025cbacd7f33fcff1825e05439d382e11add0693f11d538251ec3006ffcb",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\s_probe already defined."
+      ]
+    },
+    "negative/duplicate-quark.tex": {
+      "sha256": "893e15e46a25f15f04c2fd7544ce806ac4529e014c1146060afe02f2ea5ec377",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\q_probe already defined."
+      ]
+    },
+    "negative/duplicate-scan.tex": {
+      "sha256": "5947414d92b7c294ebe8c78f1a2bfd15ca995d60a992c3551eac929c79d4bdd5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Scan mark \\s_probe already defined."
+      ]
+    },
+    "negative/missing-recursion-stop.tex": {
+      "sha256": "f58a0de377557047060c39733fb78912ef5817f785f109bf223dfe485bea65e7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! File ended while scanning use of \\use_none_delimit_by_q_recursion_stop:w."
+      ]
+    },
+    "negative/reused-scan-name.tex": {
+      "sha256": "448dfe65896ecf679875da1b0200ddbab426f1bae1948096029fb1a706d1f2b8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Scan mark \\s_probe already defined."
+      ]
+    },
+    "nonexpanding-comparison.tex": {
+      "sha256": "c4e62a0535677f144d14d756dfb441e30ad36995b76d6cc60c2a816d72151558",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:N=T/T/T/F/F/F",
+        "BAREN-QUARK:n=T/F/F/F/T/F",
+        "BAREN-QUARK:empty=F/F/F/F",
+        "BAREN-QUARK:forms=[T][F][T][F]/1/1",
+        "BAREN-QUARK:missing=T/T/F/0/1"
+      ],
+      "errors": []
+    },
+    "protected-construction.tex": {
+      "sha256": "80f576364f34e218232c1d7223dd17de63f9d11f765a3b35fddf0d380bf53699",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:deferred=undefined/undefined",
+        "BAREN-QUARK:executed=macro:->\\q_probe_later /\\relax",
+        "BAREN-QUARK:saved=macro:->\\q_probe_saved "
+      ],
+      "errors": []
+    },
+    "recursion.tex": {
+      "sha256": "1da8f7c93de6d48525f4bd15d5b59c0c22307d62fb047463e9f738ba560deb31",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:walk-N=[a][b][c]end",
+        "BAREN-QUARK:walk-n=[a][b][c]end",
+        "BAREN-QUARK:alias-N=stopend",
+        "BAREN-QUARK:alias-n=continue",
+        "BAREN-QUARK:do=stopend",
+        "BAREN-QUARK:once=stopend",
+        "BAREN-QUARK:stop-once=end",
+        "BAREN-QUARK:break-N=breakend",
+        "BAREN-QUARK:break-n=breakend",
+        "BAREN-QUARK:continue=end"
+      ],
+      "errors": []
+    },
+    "scan-registry.tex": {
+      "sha256": "a9655c66c6e7c81382fd96de32487210f04caa7e35c03f0c2461789e87d4eeb3",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:nested-registry=\\relax",
+        "BAREN-QUARK:alias-register=\\relax",
+        "BAREN-QUARK:distinct-register=\\relax"
+      ],
+      "errors": []
+    },
+    "variants.tex": {
+      "sha256": "efd82858dcc9b40731616b77f7ccb91caa35b747f6fc716cc950ae62a387ce6e",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:variants=T/T/F/F",
+        "BAREN-QUARK:variant-forms=[T][F][T][F]/1/1",
+        "BAREN-QUARK:named=T/[T]/[F]/1"
+      ],
+      "errors": []
+    },
+    "negative/kernel-scan-name.tex": {
+      "sha256": "47154b7ef3915d9abafcf55252fc131031caefcb42bf9d73af445a1e31939abc",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Scan mark \\s__fp already defined."
+      ]
+    },
+    "negative/protected-undefined-target.tex": {
+      "sha256": "9fefae1917c2201789fc007ab290702a0370205852552298fcdfab9dc0f9d0c1",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "pinned-registry.tex": {
+      "sha256": "26fe6ae47c8c45c8e3dc9c338b8c1236b71d0e6154a1ee0362b711caa3f053b9",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:registry=\\s_stop \\s__quark \\s__cs_mark \\s__cs_stop \\s__tl_act_stop \\s__tl_nil \\s__tl_mark \\s__tl_stop \\s__str_mark \\s__str_stop \\s__seq \\s__seq_mark \\s__seq_stop \\s__int_mark \\s__int_stop \\s__bool_mark \\s__bool_stop \\s__clist_mark \\s__clist_stop \\s__char_stop \\s__token_mark \\s__token_stop \\s__peek_mark \\s__peek_stop \\s__prop_mark \\s__prop_stop \\s__prop \\s__msg_mark \\s__msg_stop \\s__iow_mark \\s__iow_stop \\s__file_stop \\s__dim_mark \\s__dim_stop \\s__skip_stop \\s__keyval_nil \\s__keyval_mark \\s__keyval_stop \\s__keyval_tail \\s__keys_nil \\s__keys_mark \\s__keys_stop \\s__fp \\s__fp_expr_mark \\s__fp_expr_stop \\s__fp_mark \\s__fp_stop \\s__fp_invalid \\s__fp_underflow \\s__fp_overflow \\s__fp_division \\s__fp_exact \\s__fp_tuple \\s__fp_symbolic \\s__sort_mark \\s__sort_stop \\s__str \\s__tl \\s__color_stop \\s__color_mark \\s__pdf_stop \\s__text_stop \\s__text_recursion_tail \\s__text_recursion_stop \\s__expl_stop \\s__hook_mark \\s__template_mark \\s__template_stop ",
+        "BAREN-QUARK:kernel-aliases=T/T"
+      ],
+      "errors": []
+    },
+    "rebound-ifdefined.tex": {
+      "sha256": "95323a4916ee86ffda4e70800fda7e037290628b72ce747aab65bc8952f50c0e",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:rebound-ifdefined=macro:->\\q_probe_bound "
+      ],
+      "errors": []
+    },
+    "rebound-ifx.tex": {
+      "sha256": "8fd3c5c46d2dce21523863e7859f259928d7ab9c48602d82895e5b34322cdadc",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:rebound-ifx=macro:->\\q_probe_bound "
+      ],
+      "errors": []
+    },
+    "rebound-def-scan.tex": {
+      "sha256": "204061853d7d2329eed832c3fc99629cd5efb5a8ea084facf5cc3ffe8b62abc6",
+      "exit": 0,
+      "trace": [
+        "BAREN-QUARK:rebound-def-scan=\\relax"
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \tl_new:c{g_probe_global_tl}
+  \int_new:c{g_probe_global_int}
+\endgroup
+\typeout{BAREN-NAMED:global=\ifdefined\g_probe_global_tl T\else F\fi/\ifdefined\g_probe_global_int T\else F\fi}
+\begingroup
+  \globaldefs=-1\relax
+  \tl_new:c{g_probe_local_tl}
+  \bool_new:c{g_probe_local_bool}
+  \typeout{BAREN-NAMED:local-inside=\ifdefined\g_probe_local_tl T\else F\fi/\ifdefined\g_probe_local_bool T\else F\fi}
+\endgroup
+\typeout{BAREN-NAMED:local-outside=\ifdefined\g_probe_local_tl T\else F\fi/\ifdefined\g_probe_local_bool T\else F\fi}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Named variable scope.\end{document}

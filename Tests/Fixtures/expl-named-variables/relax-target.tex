@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\g_probe_tl\relax
+\let\g_probe_int\relax
+\tl_new:c{g_probe_tl}
+\int_new:c{g_probe_int}
+\typeout{BAREN-NAMED:relax-replaced=\meaning\g_probe_tl/\number\g_probe_int}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Available relax targets.\end{document}

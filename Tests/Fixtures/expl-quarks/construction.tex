@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \quark_new:N \q_probe_a
+  \scan_new:N \s_probe_a
+\endgroup
+\quark_new:N \q_probe_b
+\scan_new:N \s_probe_b
+\typeout{BAREN-QUARK:quark=\meaning\q_probe_a}
+\typeout{BAREN-QUARK:scan=\meaning\s_probe_a}
+\typeout{BAREN-QUARK:quarks=\if_meaning:w\q_probe_a\q_probe_b same\else: distinct\fi:}
+\typeout{BAREN-QUARK:scans=\if_meaning:w\s_probe_a\s_probe_b same\else: distinct\fi:}
+\expandafter\let\expandafter\probe_expanded\q_probe_a
+\typeout{BAREN-QUARK:one-step=\meaning\probe_expanded}
+\let\q_probe_relax\relax
+\quark_new:N \q_probe_relax
+\let\s_probe_relax\relax
+\scan_new:N \s_probe_relax
+\typeout{BAREN-QUARK:relax-quark=\meaning\q_probe_relax}
+\typeout{BAREN-QUARK:relax-scan=\meaning\s_probe_relax}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Quarks and scan marks.\end{document}

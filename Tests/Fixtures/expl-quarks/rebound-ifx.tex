@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_saved\ifx
+\let\ifx\relax
+\quark_new:N\q_probe_bound
+\let\ifx\probe_saved
+\typeout{BAREN-QUARK:rebound-ifx=\meaning\q_probe_bound}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}Saved meaning predicate.\end{document}

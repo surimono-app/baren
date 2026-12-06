@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Compare quarks and scan marks with frozen original pdfTeX observations."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from compare_tex_document import ROOT, check, sha
+from serve_playground import reference_runtime
+
+FIXTURES = ROOT / 'Tests/Fixtures/expl-quarks'
+BOUNDARIES = {
+    'negative/duplicate-quark.tex': 'Control sequence already defined',
+    'negative/defined-scan.tex': 'Control sequence already defined',
+    'negative/duplicate-scan.tex': 'Scan mark',
+    'negative/reused-scan-name.tex': 'Scan mark',
+    'negative/kernel-scan-name.tex': 'Scan mark',
+    'negative/missing-recursion-stop.tex': 'Unexpected end of input while reading delimited macro argument',
+    'negative/protected-undefined-target.tex': 'Undefined control sequence',
+}
+
+
+def observed(messages, prefix='BAREN-QUARK:'):
+    return [line for message in messages for line in message.splitlines()
+            if line.startswith(prefix)]
+
+
+def original(source, runtime, directory, trace_prefix='BAREN-QUARK:'):
+    directory.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, directory / source.name)
+    executable, env = runtime
+    run = subprocess.run([executable, '-fmt=pdflatex', '-output-format=dvi', '-no-shell-escape',
+                          '-halt-on-error', '-interaction=nonstopmode', source.name],
+                         cwd=directory, env=env, capture_output=True, text=True, timeout=45)
+    console = run.stdout + run.stderr
+    (directory / 'console.txt').write_text(console)
+    return {'exit': run.returncode, 'trace': observed([console], trace_prefix),
+            'errors': [line for line in console.splitlines() if line.startswith('!')]}
+
+
+def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
+           trace_prefix='BAREN-QUARK:', scope=None):
+    expected = json.loads((fixtures / 'expected.json').read_bytes())
+    for name, digest in expected['reference']['sources'].items():
+        if sha(dist / name) != digest:
+            raise ValueError('Original source differs from frozen quark observations: ' + name)
+    for name, frozen in expected['cases'].items():
+        if sha(fixtures / name) != frozen['sha256']:
+            raise ValueError('Input differs from frozen observation: ' + name)
+    if {path.relative_to(fixtures).as_posix() for path in fixtures.rglob('*.tex')} != set(expected['cases']):
+        raise ValueError('Fixture inputs and frozen observations differ')
+    if not expected['cases'] or not set(boundary_reasons).issubset(expected['cases']):
+        raise ValueError('Missing fixture observations or rejection cases')
+    rows, boundaries, seed = [], [], None
+    with TemporaryDirectory(prefix='baren-quarks-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
+        work = keep or Path(temporary)
+        work.mkdir(parents=True, exist_ok=True)
+        runtime[1]['max_print_line'] = '4096'
+        for name in sorted(set(expected['cases']) - set(boundary_reasons)) + sorted(boundary_reasons):
+            source, frozen = fixtures / name, expected['cases'][name]
+            directory = work / Path(name).stem
+            reference = original(source, runtime, directory / 'reference', trace_prefix)
+            row = {'case': name, 'reference': reference,
+                   'referenceMatchesFrozen': reference == {key: frozen[key] for key in reference}}
+            if name in boundary_reasons:
+                native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist),
+                                         '--font-profile', 'computer-modern', '--emit', 'json',
+                                         '-o', str(directory / 'out')],
+                                        capture_output=True, text=True, timeout=45)
+                row.update(nativeExit=native.returncode, nativeDiagnostic=native.stderr.strip(),
+                           nativeMatchesExpected=native.returncode == 1 and boundary_reasons[name] in native.stderr,
+                           compatibility='both-rejected' if frozen['exit'] else 'unsupported-original-valid-input')
+                if wasm:
+                    if seed is None:
+                        raise ValueError('A successful request is needed for boundary dependencies')
+                    request = json.loads(json.dumps(seed))
+                    old = request['entry']
+                    for key in ('files', 'byteFiles', 'origins'):
+                        request.get(key, {}).pop(old, None)
+                    request['entry'] = name
+                    request['files'][name] = source.read_text()
+                    request.setdefault('origins', {})[name] = name
+                    path = directory / 'project.json'
+                    path.write_text(json.dumps(request))
+                    portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],
+                                              capture_output=True, text=True, timeout=45)
+                    diagnostic = portable.stdout + portable.stderr
+                    row.update(wasmExit=portable.returncode, wasmDiagnostic=diagnostic.strip(),
+                               wasmMatchesExpected=portable.returncode == 1 and boundary_reasons[name] in diagnostic)
+                row['allChecksPass'] = row['referenceMatchesFrozen'] and row['nativeMatchesExpected'] and row.get('wasmMatchesExpected', True)
+                boundaries.append(row)
+                continue
+            comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
+            row['output'] = comparison
+            if comparison['status'] not in ('exact', 'different'):
+                row['allChecksPass'] = False
+                rows.append(row)
+                continue
+            output = directory / 'physical/out'
+            document = json.loads((output / 'pages.json').read_bytes())
+            actual = observed(document['messages'], trace_prefix)
+            row.update(nativeTrace=actual, nativeMatchesFrozen=actual == frozen['trace'])
+            if wasm:
+                request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist),
+                                          '--font-profile', 'computer-modern'],
+                                         capture_output=True, timeout=45, check=True)
+                path = directory / 'project.json'
+                path.write_bytes(request.stdout)
+                portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],
+                                          capture_output=True, timeout=45, check=True)
+                value = json.loads(portable.stdout)
+                auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
+                row['wasmDocumentAndAuxiliaryEqual'] = value['document'] == document and value['auxiliary'] == auxiliary
+                seed = json.loads(request.stdout)
+            row['allChecksPass'] = comparison['status'] == 'exact' and row['referenceMatchesFrozen'] and row['nativeMatchesFrozen'] and row.get('wasmDocumentAndAuxiliaryEqual', True)
+            rows.append(row)
+    return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
+            'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
+            'scope': scope or 'Public quark and scan construction, nil/no-value comparisons, their pinned variants, recursion stop/do/break functions, and delimiter helpers. Private kernel quark-function generators are not included.'}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cli', required=True, type=Path)
+    parser.add_argument('--texmf-dist', type=Path, default=Path('/usr/share/texlive/texmf-dist'))
+    parser.add_argument('--wasm', type=Path)
+    parser.add_argument('--keep', type=Path)
+    args = parser.parse_args()
+    report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
+                    args.keep.resolve() if args.keep else None)
+    print(json.dumps(report, indent=2))
+    raise SystemExit(0 if report['allChecksPass'] else 1)
