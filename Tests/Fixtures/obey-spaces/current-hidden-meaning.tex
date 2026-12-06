@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\obsAlias\obeyspaces
+\expandafter\def\csname obeyspaces \endcsname{\typeout{BAREN-OBS:hidden-current}}
+\obsAlias
+\typeout{BAREN-OBS:cat=\the\catcode32}
+X
+\end{document}

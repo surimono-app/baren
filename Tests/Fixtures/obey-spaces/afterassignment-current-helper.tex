@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\obsHook{\typeout{BAREN-OBS:hook-cat=\the\catcode32}\def\obeyedspace{H}}
+{\afterassignment\obsHook\obeyspaces
+\typeout{BAREN-OBS:active=A B}A B}
+X
+\end{document}

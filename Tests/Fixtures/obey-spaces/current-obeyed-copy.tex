@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\obeyedspace{OLD}
+{\obeyspaces
+\def\obeyedspace{NEW}
+\typeout{BAREN-OBS:active=A B}
+\typeout{BAREN-OBS:helper=\obeyedspace}
+A B}
+X
+\end{document}

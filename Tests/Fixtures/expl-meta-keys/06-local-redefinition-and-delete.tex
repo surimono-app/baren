@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=outer}}
+{\keys_define:nn{source}{alias.meta:nn={target}{sink=inner}}\keys_set:nn{source}{alias}}
+\keys_set:nn{source}{alias}
+{\keys_define:nn{source}{alias.undefine:}\keys_if_exist:nnTF{source}{alias}{\typeout{META:deleted=no}}{\typeout{META:deleted=yes}}}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

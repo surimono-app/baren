@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:tokens=\tl_to_str:n{#1}}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink={#1}}}
+\keys_set:nn{source}{alias={A,B=C},alias=,alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

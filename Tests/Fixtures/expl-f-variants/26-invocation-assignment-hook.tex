@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newcount\probe_count
+\cs_new:Npn\probe_head:{7}
+\cs_new_protected:Npn\probe:nn#1#2{\probe_count=#2\relax}
+\cs_generate_variant:Nn\probe:nn{nf}
+\cs_new_protected:Npn\probe_after:{\typeout{FVAR:hook=\the\probe_count}}
+\afterassignment\probe_after:\probe:nf{}{\probe_head:}
+\typeout{FVAR:after=\the\probe_count}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:old=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink={#1}}}
+\keys_define:nn{source}{alias.bool_set:N=\l_probe_bool}
+\cs_new_eq:Nc\probe_actual:{key~code~>~source/alias}
+\cs_new_protected:Npn\probe_expected:#1{\__keys_choice_find:n{#1}}
+\ifx\probe_actual:\probe_expected:\typeout{META:code=choice}\else\typeout{META:code=different}\fi
+\keys_set:nn{source}{alias}
+\typeout{META:flag=\bool_if:NTF\l_probe_bool{true}{false}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

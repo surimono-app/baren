@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\cs_new_eq:NN\probe_set:\cs_set_protected:cpn
+\cs_set_protected:Npn\cs_set_protected:cpn#1{\probe_set:{#1/redirect}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink={#1}}}
+\cs_set_eq:NN\cs_set_protected:cpn\probe_set:
+\keys_if_exist:nnTF{source}{alias}{\typeout{META:alias=present}}{\typeout{META:alias=absent}}
+\keys_set:nn{source}{alias/redirect=X}
+\ExplSyntaxOff
+\begin{document}X\end{document}

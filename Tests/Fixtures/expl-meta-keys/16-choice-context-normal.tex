@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{mode.choices:nn={A,B}{\typeout{META:inner=\int_use:N\l_keys_choice_int}},read.code:n={\typeout{META:read=\int_use:N\l_keys_choice_int/\l_keys_key_str/\l_keys_path_str/#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{mode=B,read=inside},after.code:n={\typeout{META:after=\int_use:N\l_keys_choice_int/\l_keys_path_str}}}
+\keys_set:nn{source}{alias,after}
+\typeout{META:restored=\int_use:N\l_keys_choice_int/\l_keys_path_str}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\l_tmpa_tl{before}
+\keys_define:nn{target}{sink.code:n={\typeout{META:value=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink={\l_tmpa_tl}}}
+\tl_set:Nn\l_tmpa_tl{after}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

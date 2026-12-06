@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{unknown.code:n={\typeout{META:module=#1/\l_keys_key_str/\l_keys_path_str}},child/unknown.code:n={\typeout{META:child}}}
+\keys_define:nn{source}{alias.meta:nn={target}{child/missing=X}}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

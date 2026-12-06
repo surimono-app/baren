@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nnnn#1#2#3#4{\typeout{FVAR:value=[\tl_to_str:n{#2/#4}]}}
+\cs_new_eq:NN\probe_expnot:\exp_not:f
+\cs_set:Npn\exp_not:f#1{\exp_not:n{##1}}
+\cs_generate_variant:Nn\probe:nnnn{nfnf}
+\cs_set_eq:NN\exp_not:f\probe_expnot:
+\probe:nfnf{}{A}{}{B}
+\ExplSyntaxOff
+\begin{document}X\end{document}

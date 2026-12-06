@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\cs_new_eq:NN\probe_set:\cs_set_protected:cpn
+\cs_set_protected:Npn\cs_set_protected:cpn#1{\typeout{META:define=#1/\l_keys_path_str}\probe_set:{#1}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}
+\cs_set_eq:NN\cs_set_protected:cpn\probe_set:
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,269 @@
+{
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "engineSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/tabu/tabu.sty": "29ca9c74e9c623cc5b60e8993c8ca55bf3f2c0f52d67a7e3a83cca9910e60137"
+    },
+    "modes": [
+      "dvi",
+      "pdf"
+    ],
+    "observationRelease": "0.41.0"
+  },
+  "cases": {
+    "format-meanings.tex": {
+      "sha256": "935aaad32ed027bac6f8fc37e2ebc56230442a141f27f1f8623319d02b539091",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:space=macro:-> ",
+        "BAREN-OBS:obeyed=macro:-> ",
+        "BAREN-OBS:public=macro:->\\protect \\obeyspaces  ",
+        "BAREN-OBS:hidden=macro:->\\catcode `\\ \\active \\let  =\\obeyedspace ",
+        "BAREN-OBS:copied=yes"
+      ],
+      "errors": []
+    },
+    "initial-active-space.tex": {
+      "sha256": "703ddabc27a9e85b1109fef2c75a57c33c222e43cb06cdb28e6359545d744b1b",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:active=A B",
+        "BAREN-OBS:initial-copy=yes"
+      ],
+      "errors": []
+    },
+    "space-redefinition.tex": {
+      "sha256": "4a3357b02ac047e9d0603353fabaa0cc80474bf91471843cf1b0ad8ee2928f58",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:obeyed=macro:-> ",
+        "BAREN-OBS:active=A B",
+        "BAREN-OBS:space=S"
+      ],
+      "errors": []
+    },
+    "current-obeyed-copy.tex": {
+      "sha256": "ac63d793d39e419abd5183b58fc2feb52e42298f72ce9cad0249a87fdcf9c730",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:active=AOLDB",
+        "BAREN-OBS:helper=NEW"
+      ],
+      "errors": []
+    },
+    "saved-meaning-and-token.tex": {
+      "sha256": "1468cbd1ad056b107952ef1a629847629485a1dae3cf3773a6581afde97d62c2",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:inner=AOLDB",
+        "BAREN-OBS:saved=OLD",
+        "BAREN-OBS:tokens=A B"
+      ],
+      "errors": []
+    },
+    "reapply-current-helper.tex": {
+      "sha256": "f6b82dde4e0551adf8931cfc6657dfc947943da5e5ec2b037d97593d6df2178e",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:first=XAY",
+        "BAREN-OBS:second=XBY"
+      ],
+      "errors": []
+    },
+    "nested-scope.tex": {
+      "sha256": "e3ce9c7e124608fa5f744ca3f1e9bc68919a5d3291574c92196e9deec5d466d3",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:before=10",
+        "BAREN-OBS:outer=AOB",
+        "BAREN-OBS:inner=AIB",
+        "BAREN-OBS:restored=AOB",
+        "BAREN-OBS:inner-cat=13",
+        "BAREN-OBS:after=10"
+      ],
+      "errors": []
+    },
+    "globaldefs-positive.tex": {
+      "sha256": "e939ab5edec15fa67366f3829d8b9a0a3a6d7abe66be5b5fae8557308a9c93ef",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:inside=13",
+        "BAREN-OBS:outside=13",
+        "BAREN-OBS:active=AGB"
+      ],
+      "errors": []
+    },
+    "globaldefs-negative.tex": {
+      "sha256": "31d3053704e542805bcd29f0d69ebff6b711ce3041f5a8f9f4a5d3e36893beac",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:inside=13",
+        "BAREN-OBS:active=ALB",
+        "BAREN-OBS:outside=10"
+      ],
+      "errors": []
+    },
+    "global-prefix-first-assignment.tex": {
+      "sha256": "4ac14e336317dac689f683e60c61f3cdd5d39d7196bd0158fd8115fae62d8115",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:inside=ALB",
+        "BAREN-OBS:outside-cat=13",
+        "BAREN-OBS:outside-active=A B"
+      ],
+      "errors": []
+    },
+    "afterassignment-current-helper.tex": {
+      "sha256": "e875e9770cbdc6b8131d020170b102f5e9b0308332b5d6b187c2e3ca3a7bb75e",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:hook-cat=13",
+        "BAREN-OBS:active=AHB"
+      ],
+      "errors": []
+    },
+    "afterassignment-next-token.tex": {
+      "sha256": "331b4ec279ffb7d2694468d424cf21667c0d2abe3a7c9f6955df57d6ec2520e1",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:next=let",
+        "BAREN-OBS:active=A B"
+      ],
+      "errors": []
+    },
+    "saved-public-alias.tex": {
+      "sha256": "fbd2233f1d2d70d578f3d4da5fa65fec0465a5c6bd6aac1d0808b24a8305bbed",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:alias-cat=13",
+        "BAREN-OBS:replacement"
+      ],
+      "errors": []
+    },
+    "current-hidden-meaning.tex": {
+      "sha256": "06f2e750bce39644cd03732c65ef6a5056ca88ce32e549b5d06bcb8502a9a92b",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:hidden-current",
+        "BAREN-OBS:cat=10"
+      ],
+      "errors": []
+    },
+    "protected-expansion.tex": {
+      "sha256": "3cde70df3dacc7bfe01fe46cc43740fd56b75405ab46855f1dd9fc50f8c08911",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:saved=macro:->\\protect \\obeyspaces  ",
+        "BAREN-OBS:display=\\obeyspaces ",
+        "BAREN-OBS:cat=13"
+      ],
+      "errors": []
+    },
+    "edef-meaning.tex": {
+      "sha256": "1c07e3b9c656d97e5288a39627f756799c1a823022467ce24a86b228d193fa2d",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:saved=macro:->\\protect \\catcode `\\ \\active \\let  = "
+      ],
+      "errors": []
+    },
+    "pretokenized-and-late-input.tex": {
+      "sha256": "91e3e7632add4bdf88c6d9e5203bf2d4d0717359b04fdee5c07682570221ae5e",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:before=macro:->A B",
+        "BAREN-OBS:after=macro:->A  B",
+        "BAREN-OBS:before-width=1174189",
+        "BAREN-OBS:after-width=1392642"
+      ],
+      "errors": []
+    },
+    "multiple-spaces-hbox.tex": {
+      "sha256": "190f471179993abc874e5ab933c665a55631a5d47ba8cecb563e6fbf3257d0e4",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:width=2521317"
+      ],
+      "errors": []
+    },
+    "leading-vertical-spaces.tex": {
+      "sha256": "e76038c060acc83869123c0e751f699aef1633f0b8068a086e7cc63e68055cb6",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "control-word-spaces.tex": {
+      "sha256": "69b113cf50fc1c30166c9d016aaa36661ebe055c2dfad8d10e3b2f9c1bef5bcc",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:width=1829548"
+      ],
+      "errors": []
+    },
+    "lines-comments-tabs.tex": {
+      "sha256": "e2ede9452d0eaaeec036fd7fd65fd857cb2fe6912b91454a5306e2e67f95cd81",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:width=3458846"
+      ],
+      "errors": []
+    },
+    "breakable-paragraph.tex": {
+      "sha256": "f922a8e980681b0eeda1f4cc1605c5410dea9bf7fbf6141773d5695c285542bc",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "sentence-space-factor.tex": {
+      "sha256": "ca800bcbd5eabea9df0501803d180bc2404777597131f4f646258381df8beb4e",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:ordinary=1674811",
+        "BAREN-OBS:verbatim=1529175"
+      ],
+      "errors": []
+    },
+    "character-meaning-copy.tex": {
+      "sha256": "7e2f1ca167063452f671a403ea4298e0c16ee0242bfdfe3926b92918adc3f392",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:active=A B",
+        "BAREN-OBS:meaning=the letter Z"
+      ],
+      "errors": []
+    },
+    "tabu-saved-space-pattern.tex": {
+      "sha256": "4bd9b42b47b9044fa399546e42179e2118396ec82033518ccc58753fba71b7cf",
+      "exit": 0,
+      "trace": [
+        "BAREN-OBS:meaning=yes",
+        "BAREN-OBS:tokens=ANNB",
+        "BAREN-OBS:saved=A NB"
+      ],
+      "errors": []
+    },
+    "negative/undefined-helper.tex": {
+      "sha256": "caf8a80299667718d5d2c2f861ce0eeeea7f111a411759ec189c0d4b25016441",
+      "exit": 1,
+      "trace": [
+        "BAREN-OBS:category=13"
+      ],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/long-prefix.tex": {
+      "sha256": "63bcb57a94b36075204772c41dca9527b5804500bb24ce71f8cc7621e209980a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\long' or `\\outer' or `\\protected' with `\\catcode'."
+      ]
+    }
+  }
+}

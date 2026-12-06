@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\cs_set_protected:Npn\probe_hook:{\keys_if_exist:nnTF{source}{alias}{\typeout{META:hook=defined}}{\typeout{META:hook=undefined}}}
+\afterassignment\probe_hook:\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

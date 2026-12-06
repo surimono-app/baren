@@ -101,7 +101,7 @@ final class MacroBorrowTests: XCTestCase {
         }
         job.frames = []
         try job.macroCall(macro)
-        job.steps = 1_999_999
+        job.steps = EngineJob.baseStepLimit - 1
         XCTAssertThrowsError(try job.raw()) { error in
             XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
         }

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{missing=M,sink=X}}
+{\globaldefs=-1\relax\keys_set_known:nnN{source}{alias}\l_tmpa_clist\typeout{META:inside=\tl_to_str:V\l_tmpa_clist}}
+\typeout{META:after=\l_keys_path_str/\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff
+\begin{document}X\end{document}

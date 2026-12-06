@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_value{old}
+\cs_new:Npn\probe_head:{A\undefined_tail}
+\cs_new_protected:Npn\probe:nn#1#2{\def\probe_value{#2}}
+\cs_generate_variant:Nn\probe:nn{nf}
+{\global\probe:nf{}{\probe_head:}}
+\typeout{FVAR:outside=[\meaning\probe_value]}
+\ExplSyntaxOff
+\begin{document}X\end{document}

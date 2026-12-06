@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+  \cs_set:Npn \c__keys_code_root_str {my~code~>~}
+  \keys_define:nn{probe}{x.code:n={\typeout{META:value=#1}}}
+  \keys_set:nn{probe}{x=FOO}
+\group_end:
+\ExplSyntaxOff
+\begin{document}X\end{document}

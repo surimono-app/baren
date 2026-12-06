@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+{\globaldefs=1\relax\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

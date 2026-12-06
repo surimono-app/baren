@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\probe_tail:}\cs_new:Npn\probe_tail:{TAIL}
+\cs_new_protected:Npn\probe:nnnnn#1#2#3#4#5{\typeout{FVAR:value=[\tl_to_str:n{#2/#4/#5}]}}
+\cs_new_eq:NN\probe_expnot:\exp_not:o
+\cs_set:Npn\exp_not:o#1{\exp_not:n{forced-o}}
+\cs_generate_variant:Nn\probe:nnnnn{nfnof}
+\cs_set_eq:NN\exp_not:o\probe_expnot:
+\probe:nfnof{}{\probe_head:}{}{\probe_head:}{\probe_head:}
+\ExplSyntaxOff
+\begin{document}X\end{document}

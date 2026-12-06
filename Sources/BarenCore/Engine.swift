@@ -359,10 +359,14 @@ final class EngineJob {
     func fail(_ message: String, at origin: SourcePoint? = nil) -> EngineDiagnostic {
         EngineDiagnostic(point: origin ?? point, reason: message, inputStack: inputLocations())
     }
-    // Large macro packages execute while their definitions are read. Credit
-    // distinct source bytes only, so re-input of one file cannot buy more steps.
+    // Original key and argument helpers need more token reads than native
+    // adapters. Keep a useful baseline for short macro-heavy documents while
+    // retaining the existing absolute ceiling. Large packages earn additional
+    // credit from distinct source bytes only; re-input cannot buy more steps.
+    static let baseStepLimit = 4_000_000
+    static let maximumStepLimit = 8_000_000
     private var uniqueSourceBytes = 0
-    private var stepLimit = 2_000_000
+    private var stepLimit = EngineJob.baseStepLimit
     private static let outputLimit = 4_194_304
 
     // Copy the semantic scan cache together with the definitions it describes.
@@ -588,7 +592,8 @@ final class EngineJob {
         if seenInputs.insert(path).inserted {
             inputs.append(path)
             uniqueSourceBytes += byteCount
-            stepLimit = 2_000_000 + min(6_000_000, max(0, uniqueSourceBytes - 262_144) * 4)
+            stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
+                                                max(0, uniqueSourceBytes - 262_144) * 4)
         }
         let previous = makeAtLetter ? state.categories["@"] : nil
         if makeAtLetter { state.categories["@"] = 11 }

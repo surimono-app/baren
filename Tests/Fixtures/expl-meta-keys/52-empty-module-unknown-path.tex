@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{}{unknown.code:n={\typeout{META:root}},/unknown.code:n={\typeout{META:slash}}}
+\keys_define:nn{source}{alias.meta:nn={}{missing}}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

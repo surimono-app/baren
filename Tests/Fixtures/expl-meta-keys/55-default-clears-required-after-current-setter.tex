@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{alias.code:n={\typeout{META:old}},alias.value_required:n=true}
+\cs_new_eq:NN\probe_cpe:\cs_set_nopar:cpe
+\cs_set_protected:Npn\cs_set_nopar:cpe#1{
+  \cs_set_eq:NN\cs_set_nopar:cpe\probe_cpe:
+  \keys_set:nn{probe}{alias}
+  \probe_cpe:{#1}}
+\keys_define:nn{probe}{alias.default:n=default}
+\ExplSyntaxOff
+\begin{document}X\end{document}

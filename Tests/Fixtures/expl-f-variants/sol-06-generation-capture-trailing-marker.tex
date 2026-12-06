@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\undefined_tail}
+\cs_new_protected:Npn\probe:nnnn#1#2#3#4{\typeout{FVAR:value=[\tl_to_str:n{#2/#4}]}}
+
+\cs_set:Npn \exp_not:f #1 { \exp_not:n {##} }
+\cs_generate_variant:Nn\probe:nnnn{nfnf}
+\typeout{FVAR:generated}
+\ExplSyntaxOff
+\begin{document}X\end{document}

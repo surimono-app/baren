@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\obeyedspace{OLD}
+{\obeyspaces
+\global\let\obsSaved= %
+\gdef\obsTokens{A B}%
+\def\obeyedspace{NEW}%
+\typeout{BAREN-OBS:inner=\obsTokens}%
+}
+\typeout{BAREN-OBS:saved=\obsSaved}
+\typeout{BAREN-OBS:tokens=\obsTokens}
+\obsTokens X
+\end{document}

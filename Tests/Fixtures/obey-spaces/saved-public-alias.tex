@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\obsAlias\obeyspaces
+\def\obeyspaces{\typeout{BAREN-OBS:replacement}}
+{\obsAlias
+\typeout{BAREN-OBS:alias-cat=\the\catcode32}A B}
+\obeyspaces
+X
+\end{document}

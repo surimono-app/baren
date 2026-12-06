@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\undefined_tail}
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{FVAR:value=[\tl_to_str:n{#2}]}}
+\cs_generate_variant:Nn\probe:nn{nf}
+\cs_new_eq:NN\probe_saved:\probe:nf
+\cs_new_eq:NN\probe_adapter:\exp_args:Nnf
+\cs_set:Npn\exp_args:Nnf#1#2#3{#1{#2}{forced}}
+\probe:nf{}{\probe_head:}\probe_saved:{}{\probe_head:}
+\probe_adapter:\probe:nn{}{\probe_head:}
+\ExplSyntaxOff
+\begin{document}X\end{document}

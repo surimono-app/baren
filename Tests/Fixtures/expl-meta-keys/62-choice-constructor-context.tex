@@ -1,0 +1,18 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}
+  {read.code:n={\typeout{META:reentry=\l_keys_path_str/#1}}}
+\cs_new_eq:NN \probe_saved_cpn: \cs_set_protected:cpn
+\cs_set_protected:Npn \cs_set_protected:cpn #1
+  {
+    \typeout{META:definition=#1/\l_keys_path_str/\int_use:N\l_keys_choice_int}
+    \exp_args:Nne \keys_set:nn{probe}{read=\l_keys_path_str}
+    \probe_saved_cpn:{#1}
+  }
+\keys_define:nn{probe}
+  {mode.choices:nn={A,B}{\typeout{META:choice=\int_use:N\l_keys_choice_int}}}
+\cs_set_eq:NN \cs_set_protected:cpn \probe_saved_cpn:
+\keys_set:nn{probe}{mode=B}
+\typeout{META:restored=\int_use:N\l_keys_choice_int/\l_keys_path_str}
+\ExplSyntaxOff
+\begin{document}X\end{document}

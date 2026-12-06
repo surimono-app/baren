@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+  \cs_set:Npn \c__keys_code_root_str {my~code~>~}
+  \keys_define:nn{probe}{x.code:n={}}
+  \typeout{META:present=\keys_if_exist:nnTF{probe}{x}{yes}{no}}
+  \typeout{META:missing=\keys_if_exist:nnTF{probe}{missing}{yes}{no}}
+  \group_begin:
+    \cs_set:Npn \cs_if_exist:cTF #1 {\use_ii:nn}
+    \typeout{META:overridden=\keys_if_exist:nnTF{probe}{x}{yes}{no}}
+  \group_end:
+  \typeout{META:restored=\keys_if_exist:nnTF{probe}{x}{yes}{no}}
+\group_end:
+\typeout{META:outside=\keys_if_exist:nnTF{probe}{x}{yes}{no}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

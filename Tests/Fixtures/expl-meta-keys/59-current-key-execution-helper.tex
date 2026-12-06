@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}
+  {
+    direct.code:n = {\typeout{META:direct=#1}},
+    alias.meta:nn = {probe}{direct=#1}
+  }
+\cs_new_eq:NN \probe_saved_execute: \__keys_execute:no
+\cs_set:Npn \__keys_execute:no #1#2
+  {\typeout{META:helper=#1}\probe_saved_execute:{#1}{#2}}
+\keys_set:nn{probe}{alias=Q}
+\cs_set_eq:NN \__keys_execute:no \probe_saved_execute:
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "engineSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36"
+  },
+  "inputs": {
+    "main.tex": {
+      "sha256": "564fb0ab7e093666b9d091f1d83f7a61f345d4381b725037176d2d9eee7dead3"
+    },
+    "probea.sty": {
+      "sha256": "1846ebce05f9edee66c27f17885fdf9a04e64310795d9565a7fae204ec4dd3fa"
+    }
+  },
+  "modes": {
+    "dvi": {
+      "exit": 0,
+      "trace": [
+        "FVAR:value=65"
+      ],
+      "errors": []
+    },
+    "pdf": {
+      "exit": 0,
+      "trace": [
+        "FVAR:value=65"
+      ],
+      "errors": []
+    }
+  }
+}

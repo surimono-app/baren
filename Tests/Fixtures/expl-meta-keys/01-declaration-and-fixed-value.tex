@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1/\l_keys_key_str/\l_keys_path_str}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=fixed}}
+\typeout{META:declared}
+\keys_set:nn{source}{alias=ignored,alias=,alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

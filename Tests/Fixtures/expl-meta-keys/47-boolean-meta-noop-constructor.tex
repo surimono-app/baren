@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{source}{alias.bool_set:N=\l_probe_bool,alias.initial:n=false}
+\keys_define:nn{target}{sink.code:n={\typeout{META:target=#1}}}
+\cs_new_eq:NN\probe_set:\cs_set_protected:cpn
+\cs_set_protected:Npn\cs_set_protected:cpn#1#2#3#4{}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}
+\cs_set_eq:NN\cs_set_protected:cpn\probe_set:
+\keys_set:nn{source}{alias}
+\typeout{META:value=\bool_if:NTF\l_probe_bool{true}{false}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

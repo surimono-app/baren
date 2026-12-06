@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\str_set:Nn \l__keys_inherit_str {OUTER}
+\keys_define:nn{probe}
+  {
+    mode.choice:,
+    mode/A.code:n = {\typeout{META:choice=A/\l_keys_path_tl/\l_keys_key_tl}},
+    mode.initial:n = A
+  }
+\typeout{META:inherit=\l__keys_inherit_str}
+\str_clear:N \l__keys_inherit_str
+\ExplSyntaxOff
+\begin{document}X\end{document}

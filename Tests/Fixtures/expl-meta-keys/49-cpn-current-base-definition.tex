@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_base:\cs_set_protected:Npn
+\cs_set_protected:Npn\cs_set_protected:Npn#1{\typeout{META:base=\token_to_str:N#1}\probe_base:#1}
+\cs_set_protected:cpn{probe_result:}#1{\typeout{META:value=#1}}
+\cs_set_eq:NN\cs_set_protected:Npn\probe_base:
+\probe_result:{X}
+\ExplSyntaxOff
+\begin{document}X\end{document}

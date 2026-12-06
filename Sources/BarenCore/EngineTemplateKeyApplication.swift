@@ -25,7 +25,7 @@ extension EngineJob {
     \cs_gset_nopar:Npe\c__keys_inherit_root_str{\tl_to_str:n{key~inherit~>~}}
     \cs_generate_variant:Nn\cs_set_nopar:Npe{c}
     \cs_new_protected:Npn\__baren_keys_boolean_default:{
-     \cs_set_nopar:cpe{\c__keys_default_root_str\l_keys_path_str}{\exp_not:n{true}}}
+     \__baren_keys_default_set:nn{true}{1}}
     \prg_new_conditional:Npnn\__keys_quark_if_no_value:N#1{TF}{
      \if_meaning:w\q__keys_no_value#1\prg_return_true:\else:\prg_return_false:\fi:}
     \cs_new_protected:Npn \__keys_set:nnnnNn #1#2#3#4#5#6

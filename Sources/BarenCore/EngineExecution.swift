@@ -10,6 +10,10 @@ import Foundation
 extension EngineJob {
     static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
         "baren@fpparse", "baren@fpdecimal",
+        "baren@executeunknownkey", "baren@checkkeyhook",
+        "baren@executepresentkey", "baren@executelegacyunknown",
+        "baren@requirekeyvalue",
+        "baren@finalizekeydefault",
         "(",")","mathchoice","over","atop","above","overwithdelims","atopwithdelims","abovewithdelims","overline","underline",
         "displaystyle","textstyle","scriptstyle","scriptscriptstyle",
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
@@ -1368,6 +1372,12 @@ extension EngineJob {
         case "baren@setmetakeys": try readMetaFormatKeys()
         case "baren@knownkeydefault": try prepareKnownKeyDefault()
         case "baren@executepreparedknownkey": try executePreparedKnownKey()
+        case "baren@executeunknownkey": try executePreparedUnknownKey()
+        case "baren@checkkeyhook": try checkKeyAssignmentHook()
+        case "baren@executepresentkey": try executePreparedPresentKey()
+        case "baren@executelegacyunknown": try executeLegacyUnknownKey()
+        case "baren@requirekeyvalue": try requireCurrentKeyValue()
+        case "baren@finalizekeydefault": try finalizeCurrentKeyDefault()
         case "baren@emitwarning": try emitExplWarning()
         case "baren@applykey", "baren@applyknownkey": try applyFormatKey(knownOnly: name == "baren@applyknownkey")
         case "baren@restorekey": try restoreKeyContext()

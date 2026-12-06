@@ -1,0 +1,557 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-declaration-and-fixed-value.tex": {
+      "sha256": "9f0ce293b96025434d75ee330ec62809d3177bc5a04ad85248b463bdd1f5b7b9",
+      "exit": 0,
+      "trace": [
+        "META:declared",
+        "META:sink=fixed/sink/target/sink",
+        "META:sink=fixed/sink/target/sink",
+        "META:sink=fixed/sink/target/sink"
+      ],
+      "errors": []
+    },
+    "02-parameter-and-grouped-delimiters.tex": {
+      "sha256": "da03dcf7f8850996a8a71068f56de718a1c1378c6f56749c58c0c646f93cce1a",
+      "exit": 0,
+      "trace": [
+        "META:tokens=A,B=C",
+        "META:tokens=",
+        "META:tokens="
+      ],
+      "errors": []
+    },
+    "03-delayed-value.tex": {
+      "sha256": "095bcff8911278fd93b67c326a810ac0700785b554d58f8384a4a7afca5ec908",
+      "exit": 0,
+      "trace": [
+        "META:value=after"
+      ],
+      "errors": []
+    },
+    "04-literal-module-tokens.tex": {
+      "sha256": "eab25ad98cb918b2a410608046962a58c4cd5f636333def4a3172461017d3616",
+      "exit": 0,
+      "trace": [
+        "META:literal-module=X"
+      ],
+      "errors": []
+    },
+    "05-parameter-in-module.tex": {
+      "sha256": "b8275e283dfee04624a23dcfdc46e07eae6e2621a6ee65500a1a98ee42fcab18",
+      "exit": 0,
+      "trace": [
+        "META:target=X"
+      ],
+      "errors": []
+    },
+    "06-local-redefinition-and-delete.tex": {
+      "sha256": "7a0c726274464d329364c0a06db3ccf32e948f6481e33cfb6cb49bd9a4db291a",
+      "exit": 0,
+      "trace": [
+        "META:sink=inner",
+        "META:sink=outer",
+        "META:deleted=yes",
+        "META:sink=outer"
+      ],
+      "errors": []
+    },
+    "07-current-code-meaning.tex": {
+      "sha256": "f4f66af5f79dd5442c0388352c002586b16b9347947378a15f858bc2e89e1619",
+      "exit": 0,
+      "trace": [
+        "META:replacement=inner",
+        "META:target=outer",
+        "META:target=saved"
+      ],
+      "errors": []
+    },
+    "08-current-definition-helper.tex": {
+      "sha256": "115fb3f19ea84f607df6c7de4c411f732a6228e4b6936cc727c1a1678acff651",
+      "exit": 0,
+      "trace": [
+        "META:define=key code > source/alias/source/alias",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "09-current-definition-helper-prior-code.tex": {
+      "sha256": "d2be5df90f00550b4384e076cea8d3013b951ec36fb932ada40185a5e3cc623a",
+      "exit": 0,
+      "trace": [
+        "META:prior=exists",
+        "META:new=X"
+      ],
+      "errors": []
+    },
+    "10-current-parser-at-use.tex": {
+      "sha256": "e1688482ac3e550bf7bee240bd266e6c5e8662d1bcc9e73fc432302b5cd8669b",
+      "exit": 0,
+      "trace": [
+        "META:parse=alias=X",
+        "META:parse=sink={X}",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "11-current-parser-at-declaration.tex": {
+      "sha256": "e534d915676a30a64fa1f52d8a4ee58667a27664a719bd10230dda7c3d7a11fd",
+      "exit": 0,
+      "trace": [
+        "META:parse=alias.meta:nn={target}{sink=X}",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "12-active-meta-delimiters.tex": {
+      "sha256": "10b1c07c44993f099ae81a53f9ef929a1ba014c7828ea13aade398631bbdc111",
+      "exit": 0,
+      "trace": [
+        "META:a=one",
+        "META:b=two"
+      ],
+      "errors": []
+    },
+    "13-known-unknown-order.tex": {
+      "sha256": "cb878bd65b483a6216eb4024c24c58b7fbca0c2cc2789d6633a1cd9a9884f398",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:unused=outer={O},missing={I},bare,empty={},last={L}"
+      ],
+      "errors": []
+    },
+    "14-known-full-paths.tex": {
+      "sha256": "6a6060884d25a603f4c4754534d7e4dcf674d579fffafb3520d67c3f93ee95a7",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:unused=source/outer={O},target/missing={I},source/last={L}"
+      ],
+      "errors": []
+    },
+    "15-nested-meta-known.tex": {
+      "sha256": "26fd6dcb8a452c4ad171d12e377ccdcd3d485af21c70b83cecab67210347b566",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:unused=outer={O},before={B},inside={I},after={A},last={L}"
+      ],
+      "errors": []
+    },
+    "16-choice-context-normal.tex": {
+      "sha256": "515f5b6f6d09504019cbc42de3e2d48ddba1347e6f5147e148e3bb2da72afaec",
+      "exit": 0,
+      "trace": [
+        "META:inner=2",
+        "META:read=2/read/target/read/inside",
+        "META:after=2/source/after",
+        "META:restored=0/"
+      ],
+      "errors": []
+    },
+    "17-custom-unknown-normal.tex": {
+      "sha256": "18456a2c821532c368f1e9f15a3f79712d222af08542ebc00dfa8c00bad320ed",
+      "exit": 0,
+      "trace": [
+        "META:unknown=missing/target/missing/A,B"
+      ],
+      "errors": []
+    },
+    "18-recover-unknown-error.tex": {
+      "sha256": "aaef46a556387092f0073ef433c219e86d7528166e49f40120a970af93c1b374",
+      "exit": 0,
+      "trace": [
+        "META:error=keys/unknown/target/missing/target",
+        "META:sink=X",
+        "META:after=A/source/after"
+      ],
+      "errors": []
+    },
+    "19-boolean-loadtime-replacement.tex": {
+      "sha256": "64b92afb5f9074e193e652bbad266df2be019f3013351cddb37c7f4745cb76ce",
+      "exit": 0,
+      "trace": [
+        "META:locked=debug/probe/debug/",
+        "META:locked=debug/probe/debug/",
+        "META:bool=false"
+      ],
+      "errors": []
+    },
+    "20-extra-property-tokens.tex": {
+      "sha256": "d6378f4321b4a01febca1ac6108f0e646941571e07e323dad0266b9158dde928",
+      "exit": 0,
+      "trace": [
+        "META:tail",
+        "META:declared",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "21-empty-module-and-list.tex": {
+      "sha256": "e3caa89e066179b40623917948333733310fbf04a3986f643a0886ee4d84e12f",
+      "exit": 0,
+      "trace": [
+        "META:root=X",
+        "META:done"
+      ],
+      "errors": []
+    },
+    "22-value-parameter-token.tex": {
+      "sha256": "6e196bff258644e031a85794ce5f479fbc5650822434e507b06fa069b605a6cc",
+      "exit": 0,
+      "trace": [
+        "META:tokens=##1"
+      ],
+      "errors": []
+    },
+    "24-known-negative-globaldefs.tex": {
+      "sha256": "6f86e56c712a62e591348c574e4ed546067a4b8e841b44d82e4d635e429c1606",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:inside=missing={M}",
+        "META:after=/"
+      ],
+      "errors": []
+    },
+    "25-definition-positive-globaldefs.tex": {
+      "sha256": "126d6a6a9df0928ec14cf47bb747847bb735557d5ed3f4b0db90466071db26db",
+      "exit": 0,
+      "trace": [
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "26-definition-negative-globaldefs.tex": {
+      "sha256": "244f730068017e42ac05a469a6df0d457f10818cc1a075d86782c61459c22986",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:outer=absent"
+      ],
+      "errors": []
+    },
+    "28-definition-assignment-hook.tex": {
+      "sha256": "71b570f41e4980df8b559dbffb27d5b5506d2f9f7cb8b94a9a9a4e28e74aa00e",
+      "exit": 0,
+      "trace": [
+        "META:hook=undefined",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "29-normal-assignment-hook.tex": {
+      "sha256": "fcf6c57604b2a959e073430b8f98be7d488f5b30e08fd16d46a4c8022cfa5d4a",
+      "exit": 0,
+      "trace": [
+        "META:hook=",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "30-missing-property-value.tex": {
+      "sha256": "b19a46359214e63685a9c592febde0b43f0bcb42ed2d2dfc47ac3edda2bf51b5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: The property '.meta:nn' requires a value."
+      ]
+    },
+    "31-missing-second-argument.tex": {
+      "sha256": "6fb0c839d821acc7447b92f23e3153110af46f6f5daf7cf3b56781e9beef4362",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Missing \\begin{document}."
+      ]
+    },
+    "32-invalid-parameter-number.tex": {
+      "sha256": "0d256e2ba009aef6ea8c377004d77cfa5624645759604c95f016a5630791aa10",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\key code > source/alias."
+      ]
+    },
+    "33-current-internal-reentry.tex": {
+      "sha256": "e19526fb482177b1c53674595ff2193565203112d0be6c6452e90fbe02861113",
+      "exit": 0,
+      "trace": [
+        "META:module=source",
+        "META:module=target",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "34-known-current-parser.tex": {
+      "sha256": "4bc6401ac9ed3b55f7ef8779ca6e77febaf92d482b0f82f74e327ab27447561b",
+      "exit": 0,
+      "trace": [
+        "META:parse=alias",
+        "META:parse=missing=M,sink=X",
+        "META:sink=X",
+        "META:unused=missing={M}"
+      ],
+      "errors": []
+    },
+    "37-known-positive-globaldefs-writes.tex": {
+      "sha256": "c4a28ba9b13ea54fc660aef2a367a84e962c0558a81b8e674f9ca873e0382946",
+      "exit": 0,
+      "trace": [
+        "META:sink=X",
+        "META:inside=missing={M}",
+        "META:after=/missing={M}"
+      ],
+      "errors": []
+    },
+    "38-normal-positive-globaldefs-writes.tex": {
+      "sha256": "33eb641456cd4be49658c5c41f19574311a5dfd6a1f122ec44c3f63de117bb31",
+      "exit": 0,
+      "trace": [
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "39-meta-then-token-list-code-meaning.tex": {
+      "sha256": "916254bb439e71d3908e043e71ee1d19cc46cad50c83f9ecbcb5b80ad577b2ef",
+      "exit": 0,
+      "trace": [
+        "META:stored=direct"
+      ],
+      "errors": []
+    },
+    "41-current-helper-redirected-code.tex": {
+      "sha256": "2553d112f4f5a793d8dfbfe0bd5651a8dc1e29b6891a4019fbe3ae0600abe976",
+      "exit": 0,
+      "trace": [
+        "META:alias=absent",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "42-current-helper-before-boolean-replacement.tex": {
+      "sha256": "0cc39cda36d032d7dde15732704d8abef20e2cdba9100432e9578c7b3547a5cb",
+      "exit": 0,
+      "trace": [
+        "META:prior=present",
+        "META:sink=X"
+      ],
+      "errors": []
+    },
+    "43-normal-no-value-rule-and-default.tex": {
+      "sha256": "58a6a7794be8b9f635fb0de18ac126b4c7c74665326d2c7fbf9a1124b790a886",
+      "exit": 0,
+      "trace": [
+        "META:value=default",
+        "META:value="
+      ],
+      "errors": []
+    },
+    "44-current-code-existence-predicate.tex": {
+      "sha256": "ab06d2b96c27c92b392ec99af9355e3e8feea66aa1638cea518ce441277fa5d7",
+      "exit": 0,
+      "trace": [
+        "META:unused=alias"
+      ],
+      "errors": []
+    },
+    "45-token-list-meta-noop-constructor.tex": {
+      "sha256": "bd4e9ab1f812584bda0f911125528e7ea575c875ccbf32074a49407633e24e46",
+      "exit": 0,
+      "trace": [
+        "META:value=Y"
+      ],
+      "errors": []
+    },
+    "46-choice-meta-noop-constructor.tex": {
+      "sha256": "564e0577177100fcc67869257c2bd1c47c044368f919e3e7df274aa94ec9e03d",
+      "exit": 0,
+      "trace": [
+        "META:choice=B"
+      ],
+      "errors": []
+    },
+    "47-boolean-meta-noop-constructor.tex": {
+      "sha256": "eafbb17a5326e9e5f1a5552f84bfc66eb0349640c46be0ede0ca75b2d67ea357",
+      "exit": 0,
+      "trace": [
+        "META:value=true"
+      ],
+      "errors": []
+    },
+    "48-meta-then-boolean-code-identity.tex": {
+      "sha256": "8e0f89243efd274f3bf1318ecb9bab1dbf628b4fd8de4074825122e080225be0",
+      "exit": 0,
+      "trace": [
+        "META:code=choice",
+        "META:flag=true"
+      ],
+      "errors": []
+    },
+    "49-cpn-current-base-definition.tex": {
+      "sha256": "7441ab960daeaf7ff6300e8c03dc9f67a2ba73e971aa70ac815364b8755a1bfe",
+      "exit": 0,
+      "trace": [
+        "META:base=\\probe_result:",
+        "META:value=X"
+      ],
+      "errors": []
+    },
+    "50-saved-cpn-current-base.tex": {
+      "sha256": "2ec32828e3385deddc547a3b0e3f2ff0039e1f9eb42635af77b45fe6b9f5bc6a",
+      "exit": 0,
+      "trace": [
+        "META:base=\\probe_result:",
+        "META:value=saved"
+      ],
+      "errors": []
+    },
+    "51-typed-required-after-current-constructor.tex": {
+      "sha256": "2a76f846cb4d6f37d24096086ccda0af3def6518d397cadd8e39953e8216136c",
+      "exit": 0,
+      "trace": [
+        "META:old=",
+        "META:value=7"
+      ],
+      "errors": []
+    },
+    "52-empty-module-unknown-path.tex": {
+      "sha256": "2f718c208ba283bfa4fb4b08ed4a9b87aac5f61cb008f0d9c3a448f61d9d8495",
+      "exit": 0,
+      "trace": [
+        "META:slash"
+      ],
+      "errors": []
+    },
+    "53-nested-name-unknown-module.tex": {
+      "sha256": "b4dc13308d2db64a9914ce381c430b676e14591429d080582d6536e1899677ea",
+      "exit": 0,
+      "trace": [
+        "META:child"
+      ],
+      "errors": []
+    },
+    "54-boolean-default-after-current-constructor.tex": {
+      "sha256": "ec722608869d102c85d2aeb6fceb7d6f04a2babd1850a61fd5dcb922034cc351",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: The key 'probe/alias' requires a value."
+      ]
+    },
+    "55-default-clears-required-after-current-setter.tex": {
+      "sha256": "f0ad36697438bda1b14296a28c493cd14e5e2abdd68f1e729343c956fd4e93e3",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: The key 'probe/alias' requires a value."
+      ]
+    },
+    "56-constructor-changes-globaldefs.tex": {
+      "sha256": "a3e9c8ee842801952579bd19e07b082f9e889cf29da7e767aedc63e5e00b8dbe",
+      "exit": 0,
+      "trace": [
+        "META:value=7"
+      ],
+      "errors": []
+    },
+    "58-constructor-hook-observes-module.tex": {
+      "sha256": "7487c3d9fedfccb37c62379c54ce9ed2e299589e98e79b4ee9f503564a10917a",
+      "exit": 0,
+      "trace": [
+        "META:hook=probe/probe/alias",
+        "META:value=7"
+      ],
+      "errors": []
+    },
+    "59-current-key-execution-helper.tex": {
+      "sha256": "e395594e13855546848162af27374794cb73be4d10e309cf9dc3875837b1d471",
+      "exit": 0,
+      "trace": [
+        "META:helper=probe/alias",
+        "META:helper=probe/direct",
+        "META:direct=Q"
+      ],
+      "errors": []
+    },
+    "60-current-key-code-root.tex": {
+      "sha256": "c20ca71edcc22a7b9a214f41e26fc9a30cbd02d45a66de6f36fc6473b0261f60",
+      "exit": 0,
+      "trace": [
+        "META:value=FOO"
+      ],
+      "errors": []
+    },
+    "61-choice-initial-context.tex": {
+      "sha256": "c19bba3d86e964b958025ae0bb4225644c3dadf23a661c689ec434c18de32be0",
+      "exit": 0,
+      "trace": [
+        "META:choice=A/probe/mode/mode",
+        "META:inherit=OUTER"
+      ],
+      "errors": []
+    },
+    "62-choice-constructor-context.tex": {
+      "sha256": "e7abd945e9127bd37d489367814c7752ce88a0a68854948eb583e947ba26dd6e",
+      "exit": 0,
+      "trace": [
+        "META:definition=key code > probe/mode/probe/mode/0",
+        "META:reentry=probe/read/probe/mode",
+        "META:definition=key code > probe/mode/unknown/probe/mode/0",
+        "META:reentry=probe/read/probe/mode",
+        "META:definition=key code > probe/mode/A/probe/mode/1",
+        "META:reentry=probe/read/probe/mode",
+        "META:definition=key code > probe/mode/B/probe/mode/2",
+        "META:reentry=probe/read/probe/mode",
+        "META:choice=2",
+        "META:restored=0/"
+      ],
+      "errors": []
+    },
+    "63-long-key-list-completes.tex": {
+      "sha256": "d1fbb061bfe2756efa7de9149fb545d02c89b95c4db5d19ed312b08f8bb0f968",
+      "exit": 0,
+      "trace": [
+        "META:completed=2500"
+      ],
+      "errors": []
+    },
+    "64-choice-nested-parameter-markers.tex": {
+      "sha256": "1ce75568fff238562c9f8b5f30ef6ba4267b8a682a67a2c3fe617e704a1161a5",
+      "exit": 0,
+      "trace": [
+        "META:choice=B/argument=Z"
+      ],
+      "errors": []
+    },
+    "65-choice-rejected-double-markers.tex": {
+      "sha256": "b578395be29306c36583faa0517fa0348f16c17ca539e5e238b11f0b0929088e",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\probe_nested: doesn't match its definition."
+      ]
+    },
+    "66-current-key-query-predicate.tex": {
+      "sha256": "29a712e2d8658d6d85556b9972829b4d8a26db0d00a6d7fa108aa14eff47e80f",
+      "exit": 0,
+      "trace": [
+        "META:present=yes",
+        "META:missing=no",
+        "META:overridden=no",
+        "META:restored=yes",
+        "META:outside=no"
+      ],
+      "errors": []
+    }
+  }
+}

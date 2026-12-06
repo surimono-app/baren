@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\protected@edef\obsSaved{\obeyspaces}
+\typeout{BAREN-OBS:saved=\meaning\obsSaved}
+\typeout{BAREN-OBS:display=\obeyspaces}
+{\obsSaved
+\typeout{BAREN-OBS:cat=\the\catcode32}A B}
+X
+\end{document}

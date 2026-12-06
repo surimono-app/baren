@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_generate_variant:Nn\probe:nn{nf}
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{FVAR:value=[\tl_to_str:n{#2}]}}
+\edef\probe_result:{\probe:nf{}{A}}
+\typeout{FVAR:edef=\meaning\probe_result:}\probe_result:
+\ExplSyntaxOff
+\begin{document}X\end{document}

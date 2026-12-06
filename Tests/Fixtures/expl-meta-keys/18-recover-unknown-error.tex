@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{missing=M,sink=X},after.code:n={\typeout{META:after=#1/\l_keys_path_str}}}
+\cs_new_eq:NN\probe_error:\msg_error:nnee
+\cs_set_protected:Npn\msg_error:nnee#1#2#3#4{\typeout{META:error=#1/#2/#3/#4}}
+\keys_set:nn{source}{alias,after=A}
+\cs_set_eq:NN\msg_error:nnee\probe_error:
+\ExplSyntaxOff
+\begin{document}X\end{document}

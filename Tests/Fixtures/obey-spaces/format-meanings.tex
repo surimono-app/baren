@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\typeout{BAREN-OBS:space=\meaning\space}
+\typeout{BAREN-OBS:obeyed=\meaning\obeyedspace}
+\typeout{BAREN-OBS:public=\meaning\obeyspaces}
+\expandafter\let\expandafter\obsHidden\csname obeyspaces \endcsname
+\typeout{BAREN-OBS:hidden=\meaning\obsHidden}
+\ifx\space\obeyedspace\typeout{BAREN-OBS:copied=yes}\else\typeout{BAREN-OBS:copied=no}\fi
+X
+\end{document}

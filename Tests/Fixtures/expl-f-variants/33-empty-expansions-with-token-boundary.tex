@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_empty:{}
+\cs_new_protected:Npn\probe:n#1{\typeout{FVAR:value=[\tl_to_str:n{#1}]}}
+\cs_generate_variant:Nn\probe:n{f}
+\probe:f{}\probe:f{\probe_empty:}\probe:f{\probe_empty:\probe_empty: A\undefined_tail}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{unknown.code:n={\typeout{META:unknown=\l_keys_key_str/\l_keys_path_str/\tl_to_str:n{#1}}}}
+\keys_define:nn{source}{alias.meta:nn={target}{missing={#1}}}
+\keys_set:nn{source}{alias={A,B}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

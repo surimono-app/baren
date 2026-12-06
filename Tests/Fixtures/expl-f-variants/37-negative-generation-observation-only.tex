@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nn#1#2{}
+{\globaldefs=-1\relax\cs_generate_variant:Nn\probe:nn{nf}
+\ifdefined\probe:nf\immediate\write16{FVAR:inside=defined}\else\immediate\write16{FVAR:inside=undefined}\fi
+\ifx\probe:nf\relax\immediate\write16{FVAR:inside=relax}\else\immediate\write16{FVAR:inside=other}\fi}
+\ifdefined\probe:nf\typeout{FVAR:outside=defined}\else\typeout{FVAR:outside=undefined}\fi
+\ExplSyntaxOff
+\begin{document}X\end{document}

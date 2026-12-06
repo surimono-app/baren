@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+{\globaldefs=-1\relax\def\obeyedspace{L}\global\obeyspaces
+\typeout{BAREN-OBS:inside=\the\catcode32}
+\typeout{BAREN-OBS:active=A B}}
+\typeout{BAREN-OBS:outside=\the\catcode32}
+X
+\end{document}

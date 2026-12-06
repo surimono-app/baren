@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\cs_new_eq:NN\probe_parse:\keyval_parse:NNn
+\cs_set_protected:Npn\keyval_parse:NNn#1#2#3{\typeout{META:parse=\tl_to_str:n{#3}}\probe_parse:#1#2{#3}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}
+\cs_set_eq:NN\keyval_parse:NNn\probe_parse:
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{alias.code:n={\typeout{META:old=#1}}}
+\cs_new_eq:NN\probe_cpn:\cs_set_protected:cpn
+\cs_set_protected:Npn\cs_set_protected:cpn#1{
+  \cs_set_eq:NN\cs_set_protected:cpn\probe_cpn:
+  \keys_set:nn{probe}{alias}
+  \probe_cpn:{#1}}
+\keys_define:nn{probe}{alias.int_set:N=\l_tmpa_int}
+\keys_set:nn{probe}{alias=7}
+\typeout{META:value=\int_use:N\l_tmpa_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

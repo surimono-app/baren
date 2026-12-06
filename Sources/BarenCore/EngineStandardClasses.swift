@@ -410,6 +410,8 @@ extension EngineJob {
             templateCodeDefinitions,
             templateInstanceDefinitions,
             templateKeyApplicationDefinitions,
+            explMetaKeyDefinitions,
+            explFExpansionDefinitions,
             sockets,
             referenceSocketDefinitions,
             formatInitializationDefinitions,

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{FVAR:value=[\tl_to_str:n{#2}]}}
+\cs_new_protected:Npn\probe_after:{\ifdefined\probe:nf\typeout{FVAR:hook=defined}\else\typeout{FVAR:hook=undefined}\fi}
+\afterassignment\probe_after:\cs_generate_variant:Nn\probe:nn{nf}
+\probe:nf{}{A\undefined_tail}
+\ExplSyntaxOff
+\begin{document}X\end{document}

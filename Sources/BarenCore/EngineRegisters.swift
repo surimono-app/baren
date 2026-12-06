@@ -347,7 +347,17 @@ extension EngineJob {
             }
             guard spelling.unicodeScalars.count == 1, let scalar = spelling.unicodeScalars.first
                 else { throw fail("Expected a single-character constant") }
-            if let trailing = try nextExpanded(deferBranchAt: depth), !isScannedSpace(trailing) { try putBackExpanded(trailing) }
+            if let trailing = try nextExpanded(deferBranchAt: depth) {
+                // TeX expands this lookahead before deciding whether to eat a
+                // space. An undefined control sequence must fail here, even
+                // if a surrounding f expansion later protects the remainder.
+                // A token explicitly protected by noexpand remains untouched.
+                if trailing.symbol != .loaderBoundary, !trailing.protected, !trailing.frozenRelax,
+                   !isDefined(trailing.symbol) {
+                    throw fail("Undefined control sequence " + trailing.symbol.notation, at: trailing.point)
+                }
+                if !isScannedSpace(trailing) { try putBackExpanded(trailing) }
+            }
             if engineProfile == .pTeX, (character.symbol.category ?? 0) >= 16 {
                 return (sign * PTeXCharacters.internalCode(Int(scalar.value)), nil)
             }

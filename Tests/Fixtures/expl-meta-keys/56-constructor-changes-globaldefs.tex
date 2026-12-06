@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{alias.code:n={},alias.value_forbidden:n=true}
+\cs_new_eq:NN\probe_cpn:\cs_set_protected:cpn
+\group_begin:
+\cs_set_protected:Npn\cs_set_protected:cpn#1{
+  \cs_set_eq:NN\cs_set_protected:cpn\probe_cpn:
+  \globaldefs=1\relax\probe_cpn:{#1}}
+\keys_define:nn{probe}{alias.int_set:N=\l_tmpa_int}
+\globaldefs=0\relax
+\group_end:
+\keys_set:nn{probe}{alias=7}
+\typeout{META:value=\int_use:N\l_tmpa_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

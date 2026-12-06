@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_out:n#1{\typeout{FVAR:value=[#1]}}
+\cs_new_protected:Npn\probe:nnnn#1#2#3#4{\typeout{FVAR:unexpected}}
+\cs_generate_variant:Nn\probe:nnnn{nfnf}
+\cs_new_eq:NN\probe_expanded:\tex_expanded:D
+\cs_set:Npn\tex_expanded:D#1{\probe_out:n{forced}}
+\probe:nfnf{}{A}{}{B}
+\let\tex_expanded:D\probe_expanded:
+\ExplSyntaxOff
+\begin{document}X\end{document}

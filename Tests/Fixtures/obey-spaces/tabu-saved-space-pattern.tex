@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+{\obeyspaces
+\global\let\obsSP= %
+\gdef\obsTokens{ }}
+\ifx\obsSP\space\typeout{BAREN-OBS:meaning=yes}\else\typeout{BAREN-OBS:meaning=no}\fi
+\def\obeyedspace{N}
+{\obeyspaces
+\typeout{BAREN-OBS:tokens=A\obsTokens B}
+\typeout{BAREN-OBS:saved=A\obsSP B}}
+X
+\end{document}

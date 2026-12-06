@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:n#1{\typeout{FVAR:value=[\tl_to_str:n{#1}]}}
+\cs_generate_variant:Nn\probe:n{f}
+\probe:f{\iftrue\expandafter\use_i:nn\else\expandafter\use_ii:nn\fi{A\undefined_tail}{B\undefined_tail}}
+\probe:f{\iffalse\expandafter\use_i:nn\else\expandafter\use_ii:nn\fi{A\undefined_tail}{B\undefined_tail}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

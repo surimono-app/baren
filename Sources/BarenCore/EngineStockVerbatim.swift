@@ -5,6 +5,13 @@
 // live TeX input stream, including for delimiters and preserved spaces.
 extension EngineJob {
     static let stockVerbatimDefinitions = ##"""
+\global\let\obeyedspace\space
+\begingroup
+\catcode`\ =\active%
+\gdef\obeyspaces{\catcode`\ \active\let =\obeyedspace}%
+\global\let =\space%
+\endgroup
+\MakeRobust\obeyspaces
 \def\dospecials{\do\ \do\\\do\{\do\}\do\$\do\&\do\#\do\^\do\_\do\%\do\~}
 \begingroup
 \catcode`\^^M=\active%

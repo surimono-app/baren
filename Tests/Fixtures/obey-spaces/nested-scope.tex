@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\typeout{BAREN-OBS:before=\the\catcode32}
+{\def\obeyedspace{O}\obeyspaces
+\typeout{BAREN-OBS:outer=A B}
+{\def\obeyedspace{I}\obeyspaces
+\typeout{BAREN-OBS:inner=A B}}
+\typeout{BAREN-OBS:restored=A B}
+\typeout{BAREN-OBS:inner-cat=\the\catcode32}}
+\typeout{BAREN-OBS:after=\the\catcode32}
+X
+\end{document}

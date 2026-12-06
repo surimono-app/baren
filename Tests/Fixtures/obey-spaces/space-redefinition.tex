@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\space{S}
+\typeout{BAREN-OBS:obeyed=\meaning\obeyedspace}
+{\obeyspaces\typeout{BAREN-OBS:active=A B}A B}
+\typeout{BAREN-OBS:space=\space}
+X
+\end{document}

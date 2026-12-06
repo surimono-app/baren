@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nnnn#1#2#3#4{}
+\cs_new_eq:NN\saved:\exp_not:f
+\cs_set_eq:NN\exp_not:f\string
+\cs_generate_variant:Nn\probe:nnnn{nfnf}
+\cs_set_eq:NN\exp_not:f\saved:
+\typeout{FVAR:after-generation}
+\ExplSyntaxOff
+\begin{document}X\end{document}

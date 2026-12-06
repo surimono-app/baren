@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\l_probe_module_tl{before}
+\keys_define:nn{\l_probe_module_tl}{sink.code:n={\typeout{META:literal-module=#1}}}
+\keys_define:nn{before}{sink.code:n={\typeout{META:expanded-module=#1}}}
+\keys_define:nn{source}{alias.meta:nn={\l_probe_module_tl}{sink=X}}
+\tl_set:Nn\l_probe_module_tl{after}
+\keys_set:nn{source}{alias}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\obsHook#1{\ifx#1\let\typeout{BAREN-OBS:next=let}\else\typeout{BAREN-OBS:next=other}\fi#1}
+{\afterassignment\obsHook\obeyspaces
+\typeout{BAREN-OBS:active=A B}A B}
+X
+\end{document}

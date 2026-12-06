@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\probe_tail:}
+\cs_new:Npn\probe_tail:{TAIL}
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{FVAR:values=[\tl_to_str:n{#1}]/[\tl_to_str:n{#2}]}}
+\cs_generate_variant:Nn\probe:nn{xf}
+\cs_new_protected:Npn\probe_after:{\typeout{FVAR:hook}}
+\afterassignment\probe_after:\probe:xf{\probe_head:}{\probe_head:}
+\ExplSyntaxOff
+\begin{document}X\end{document}

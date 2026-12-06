@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\undefined_tail}
+\cs_new_protected:Npn\probe:nnnnnnnnn#1#2#3#4#5#6#7#8#9{\typeout{FVAR:ninth=[\tl_to_str:n{#9}]}}
+\cs_generate_variant:Nn\probe:nnnnnnnnn{nnnnnnnnf}
+\probe:nnnnnnnnf{1}{2}{3}{4}{5}{6}{7}{8}{\probe_head:}
+\ExplSyntaxOff
+\begin{document}X\end{document}

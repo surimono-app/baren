@@ -18,6 +18,13 @@ extension EngineJob {
                 guard state.globalDefinitions == 0 else {
                     throw fail("Nonzero globaldefs is unsupported during expl3 x variant generation")
                 }
+            } else if prefix.contains("f") {
+                guard afterAssignmentToken == nil else {
+                    throw fail("Pending afterassignment is unsupported during expl3 f variant generation")
+                }
+                guard state.globalDefinitions == 0 else {
+                    throw fail("Nonzero globaldefs is unsupported during expl3 f variant generation")
+                }
             }
             guard prefix.count <= signature.count else {
                 throw fail("Variant signature is longer than its base: " + String(prefix))
@@ -25,7 +32,7 @@ extension EngineJob {
             guard let last = prefix.indices.last(where: { prefix[$0] != signature[$0] }) else { continue }
             for index in 0...last where prefix[index] != signature[index] {
                 let valid = (signature[index] == "N" && prefix[index] == "c") ||
-                            (signature[index] == "n" && "exoVv".contains(prefix[index]))
+                            (signature[index] == "n" && "exfoVv".contains(prefix[index]))
                 guard valid else { throw fail("Unsupported expl3 variant: " + String(signature) + " to " + String(prefix)) }
             }
             let variant = String(prefix) + String(signature.dropFirst(prefix.count))
@@ -34,7 +41,9 @@ extension EngineJob {
             // The format permits forward declarations. The wrapper must look
             // up the base at use time, including after a later redefinition.
             let adapter = controlToken("exp_args:N" + String(prefix[...last]))
-            if !isDefined(adapter.symbol) {
+            let adapterIsFree = prefix[...last].contains("f")
+                ? availableForDefinition(adapter.symbol) : !isDefined(adapter.symbol)
+            if adapterIsFree {
                 try defineArgumentAdapter(adapter, bases: signature, prefix: prefix, last: last)
             }
             let protected: Bool
@@ -188,6 +197,10 @@ extension EngineJob {
     private func defineArgumentAdapter(_ name: TeXToken, bases: [Character], prefix: [Character], last: Int) throws {
         // TeX macros take at most nine parameters including the target function.
         guard last < 8 else { throw fail("An argument adapter may convert at most eight arguments") }
+        if prefix[...last].contains("f") {
+            try defineFrontExpansionArgumentAdapter(name, bases: bases, prefix: prefix, last: last)
+            return
+        }
         let marker = TeXToken(symbol: .character("#", 6), point: point)
         func parameter(_ number: Int) -> [TeXToken] { [marker] + symbolList(String(number), point) }
         var call = [controlToken("noexpand")] + parameter(1)

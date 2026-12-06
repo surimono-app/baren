@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\begingroup
+\catcode`\ =13\relax
+\global\let\obsActive= %
+\typeout{BAREN-OBS:active=A B}
+\endgroup
+\ifx\obsActive\space\typeout{BAREN-OBS:initial-copy=yes}\else\typeout{BAREN-OBS:initial-copy=no}\fi
+X
+\end{document}

@@ -50,8 +50,8 @@ final class LiteralRunTests: XCTestCase {
     func testStepLimitStopsAtUsualRawTokenAcrossACancellationCheckpoint() throws {
         let line = String(repeating: "A", count: 4096) + #"\bye"#
         let job = EngineJob(project: .memory(["main.tex": .text(line)]))
-        job.steps = 1_999_990
-        job.cancellationCheckAt = 1_999_995
+        job.steps = EngineJob.baseStepLimit - 10
+        job.cancellationCheckAt = EngineJob.baseStepLimit - 5
         XCTAssertThrowsError(try job.run("main.tex")) { error in
             guard let diag = error as? EngineDiagnostic else { return XCTFail("Expected a TeX diagnostic") }
             XCTAssertEqual(diag.reason, "TeX execution limit exceeded")

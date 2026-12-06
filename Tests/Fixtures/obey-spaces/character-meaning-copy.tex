@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\obeyedspace=Z
+{\obeyspaces
+\global\let\obsActive= %
+\typeout{BAREN-OBS:active=A B}A B}
+\typeout{BAREN-OBS:meaning=\meaning\obsActive}
+X
+\end{document}

@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\def\obsBefore{A  B}
+{\obeyspaces
+\def\obsAfter{A  B}%
+\typeout{BAREN-OBS:before=\meaning\obsBefore}%
+\typeout{BAREN-OBS:after=\meaning\obsAfter}%
+\setbox0\hbox{\obsBefore}\typeout{BAREN-OBS:before-width=\number\wd0}%
+\setbox1\hbox{\obsAfter}\typeout{BAREN-OBS:after-width=\number\wd1}%
+\box0\box1}
+X
+\end{document}

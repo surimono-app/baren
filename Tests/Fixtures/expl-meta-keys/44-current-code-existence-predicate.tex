@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink=X}}
+\cs_new_eq:NN\probe_exists:\cs_if_exist:cTF
+\cs_set:Npn\cs_if_exist:cTF#1{\str_if_eq:nnTF{#1}{\c__keys_code_root_str\l_keys_path_str}{\use_ii:nn}{\probe_exists:{#1}}}
+\keys_set_known:nnN{source}{alias}\l_tmpa_clist
+\cs_set_eq:NN\cs_if_exist:cTF\probe_exists:
+\typeout{META:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff
+\begin{document}X\end{document}

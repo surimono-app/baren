@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:old=#1}}}
+\keys_define:nn{source}{alias.meta:nn={target}{sink={#1}}}
+\keys_define:nn{source}{alias.tl_set:N=\l_tmpa_tl}
+\keys_set:nn{source}{alias=normal}
+\use:c{key~code~>~source/alias}{direct}
+\typeout{META:stored=\tl_to_str:V\l_tmpa_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

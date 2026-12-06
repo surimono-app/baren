@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe/load-time}{debug.bool_set:N=\l_probe_debug_bool,debug.initial:n=false}
+\keys_define:nn{probe}{debug.code:n={\typeout{META:locked=\l_keys_key_str/\l_keys_path_str/\tl_to_str:n{#1}}},load-time/debug.meta:nn={probe}{debug}}
+\keys_set:nn{probe/load-time}{debug=false,debug}
+\typeout{META:bool=\bool_if:NTF\l_probe_debug_bool{true}{false}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

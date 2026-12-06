@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_value{old}
+\cs_new_protected:Npn\probe_local:nn#1#2{\def\probe_value{#2}}
+\cs_new_protected:Npn\probe_global:nn#1#2{\gdef\probe_value{#2}}
+\cs_generate_variant:Nn\probe_local:nn{nf}\cs_generate_variant:Nn\probe_global:nn{nf}
+{\globaldefs=1\relax\probe_local:nf{}{global}\globaldefs=0\relax}
+\typeout{FVAR:positive=\probe_value}
+{\globaldefs=-1\relax\probe_global:nf{}{local}\immediate\write16{FVAR:inside=\probe_value}}
+\typeout{FVAR:negative=\probe_value}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:target=#1}}}
+\keys_define:nn{source}{alias.meta:nn={#1}{sink=X}}
+\keys_set:nn{source}{alias=target}
+\ExplSyntaxOff
+\begin{document}X\end{document}

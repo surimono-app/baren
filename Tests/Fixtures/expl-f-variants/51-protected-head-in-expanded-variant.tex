@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_head:{P\undefined_tail}
+\cs_new:Npn\probe:nn#1#2{\tl_to_str:n{#2}}
+\cs_generate_variant:Nn\probe:nn{nf}
+\edef\probe_result:{\probe:nf{}{\probe_head:}}
+\typeout{FVAR:edef=\meaning\probe_result:}
+\ExplSyntaxOff
+\begin{document}X\end{document}

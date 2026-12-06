@@ -4,7 +4,13 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 **This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
 
-## Current prototype: 0.40.0
+## Current prototype: 0.41.0
+
+The standard `obeyspaces` command retains the original active-space definition and its robust public wrapper. Fixed reference tests cover helper replacement, saved aliases, grouping, assignment callbacks, prefixes, previously tokenized spaces, line and comment handling, space factors, and line breaking. This command is distinct from the nonbreaking spaces used by the stock verbatim environment.
+
+Meta keys can forward values to a different key module with `.meta:nn`. Key declarations and assignments use the original key-value parser, and generated key actions remain ordinary protected control sequences. The verified paths preserve current code constructors and existence checks, saved aliases, local restoration, defaults, nested forwarding, and typed, token-list, choice, and boolean actions. The key adapter still diagnoses the recorded assignment-hook and nonzero `globaldefs` contexts; this bounded interface does not establish support for an entire package that uses meta keys.
+
+Short macro-heavy documents now have a baseline allowance of four million token-processing steps, so a fixed list of 2,500 key assignments can execute the original helpers. The absolute allowance remains capped at eight million steps, including credit for distinct input bytes. Cancellation is still checked every 1,024 steps, and token-allocation, stack and output limits are unchanged. This is a bounded compatibility allowance, not a claim that key execution is faster; inputs that reach the allowance can consume more CPU before stopping.
 
 Math-glue variables support construction, constants, local/global assignments, value copies, addition, subtraction, evaluation, and existence tests. Reserved register identities, allocation order, and assignment callbacks are compared with the original format. Floating-point variables also support finite scalar literal assignment and decimal conversion. Decimal rounding retains sixteen significant digits with ties-to-even, signed zero and scientific notation. The bounded interface preserves the tested current parser, setter and decimal-helper definitions, saved aliases, grouping and assignment callbacks. General arithmetic, functions, nonfinite values, tuples and configurable overflow/underflow handling remain unsupported.
 
@@ -40,7 +46,7 @@ Package initialization also supports global integer zeroing and incrementing, cr
 
 The supported expl3 file operations resolve names inside the virtual project, maintain the current file context across nested inputs, and record loaded files. They include default `.tex` suffix lookup for package data such as `lipsum.ltd.tex`. This is a bounded implementation of TeX file lookup. It does not provide an unrestricted host filesystem or the complete Kpathsea search language. Canonically equivalent Unicode filenames with different UTF-8 spellings are explicitly rejected when they would alias a known virtual path.
 
-Protected `x` argument variants remain available. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported. Successful small fixtures and accepted package initialization do not imply that an entire package or manuscript is supported.
+The `f` argument variants expand the front of an argument until the original TeX stopping rule leaves its remaining tokens unchanged. They preserve current function and adapter lookup, saved aliases, and the distinction between predefined adapters and protection helpers captured when a new adapter is generated. Mixed `c/e/o/x/V/f` arguments use the original f continuation; a full expansion is not substituted for it. Protected `x` argument variants remain available. Captured argument parameters and group delimiters are validated before an adapter is installed. Converting a ninth argument, or generating an `f` or `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported. Successful small fixtures and accepted package initialization do not imply that an entire package or manuscript is supported.
 
 The original engine accepts some assignment-prefix combinations that this prototype still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
 
@@ -183,7 +189,7 @@ swift test --build-system native --package-path Examples/reader-session-sdk -j 1
 
 Most Swift tests use bundled fixtures. Some independent reference comparisons require an installed TeX Live tree and `pdftex`; those tests skip when their stated prerequisites are absent. The WASI host test also skips its real-compiler case until a module is supplied. A skipped reference comparison is not a compatibility pass.
 
-The optional `verify_expl_x_variants.py`, `verify_expl_immediate_output.py`, and `verify_pdf_glyph_unicode.py` tools compare a supplied native executable and optional WebAssembly module against frozen original-engine observations. Run each tool in `Tools` with `--help` for its arguments. They require the specific TeX sources recorded by their fixtures; the glyph comparison also checks the reference executable and format hashes and requires `pypdf`. A different TeX installation may require a separately reviewed set of reference observations.
+The optional `verify_expl_x_variants.py`, `verify_expl_f_variants.py`, `verify_expl_immediate_output.py`, and `verify_pdf_glyph_unicode.py` tools compare a supplied native executable and optional WebAssembly module against frozen original-engine observations. Run each tool in `Tools` with `--help` for its arguments. They require the specific TeX sources recorded by their fixtures; the glyph comparison also checks the reference executable and format hashes and requires `pypdf`. A different TeX installation may require a separately reviewed set of reference observations.
 
 On memory-constrained build hosts, start with `-j 1`. Swift 6.4.3 can also reduce compiler memory with the following optional test invocation:
 

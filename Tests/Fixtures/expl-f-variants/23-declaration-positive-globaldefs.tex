@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{FVAR:value=[\tl_to_str:n{#2}]}}
+{\globaldefs=1\relax\cs_generate_variant:Nn\probe:nn{nf}\globaldefs=0\relax}
+\probe:nf{}{A\undefined_tail}
+\ExplSyntaxOff
+\begin{document}X\end{document}

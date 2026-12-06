@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{sink.code:n={\typeout{META:sink=#1}}}
+\keys_define:nn{middle}{alias.meta:nn={target}{inside=I,sink={#1}}}
+\keys_define:nn{source}{alias.meta:nn={middle}{before=B,alias={#1},after=A}}
+\keys_set_known:nnN{source}{outer=O,alias=X,last=L}\l_tmpa_clist
+\typeout{META:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff
+\begin{document}X\end{document}

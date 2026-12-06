@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{target}{a.code:n={\typeout{META:a=#1}},b.code:n={\typeout{META:b=#1}}}
+\group_begin:
+\char_set_catcode_active:N\,\char_set_catcode_active:N\=
+\cs_gset_protected:Npn\probe_active:{\keys_define:nn{source}{alias.meta:nn={target}{a=one,b=two}}\keys_set:nn{source}{alias}}
+\group_end:
+\probe_active:
+\ExplSyntaxOff
+\begin{document}X\end{document}

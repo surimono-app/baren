@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\setbox0\hbox{\obeyspaces A	  B
+C% removed
+  D}
+\typeout{BAREN-OBS:width=\number\wd0}
+\box0 X
+\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_head:{A\probe_tail:}
+\cs_new:Npn\probe_tail:{TAIL}
+\tl_new:N\l_probe_tl\tl_set:Nn\l_probe_tl{V\undefined_tail}
+\cs_new_protected:Npn\probe:Nnnnn#1#2#3#4#5{\typeout{FVAR:c=\token_to_str:N#1}\typeout{FVAR:args=[\tl_to_str:n{#2}]/[\tl_to_str:n{#3}]/[\tl_to_str:n{#4}]/[\tl_to_str:n{#5}]}}
+\cs_generate_variant:Nn\probe:Nnnnn{ceoVf}
+\probe:ceoVf{probe_named:}{\int_eval:n{2+3}}{\probe_head:}\l_probe_tl{\probe_head:}
+\ExplSyntaxOff
+\begin{document}X\end{document}
