@@ -2,7 +2,7 @@
 """Verify an unchanged lipsum paragraph with original DVI and native/Wasm output.
 
 Compilation, paragraph content, dependency identity, physical layout, auxiliary
-convergence, and portable output are reported separately. This one document does
+completion, and portable output are reported separately. This one document does
 not establish support for every lipsum command, option, or sentence range.
 """
 import argparse
@@ -120,6 +120,10 @@ def verify(cli, dist, wasm=None, keep=None):
             row.update(nativeCompleted=True, native=actual, nativeAuxiliaryStatus=auxiliary['status'],
                        nativeAuxiliaryPasses=auxiliary['passes'],
                        nativeAuxiliaryStable=auxiliary['status'] == 'stable' and not auxiliary['unresolved'],
+                       nativeAuxiliaryComplete=(auxiliary['status'] in ('singlePass', 'stable')
+                           and not auxiliary['unresolved'] and not auxiliary.get('unstableFiles')),
+                       nativeAuxiliaryUnresolved=auxiliary['unresolved'],
+                       nativeAuxiliaryFileCount=len(auxiliary['files']),
                        nativeParagraphMatchesFrozen=(
                            actual['paragraphLettersSHA256'] == expected['referenceDocument']['paragraphLettersSHA256']
                            and actual['paragraphLetterCount'] == expected['referenceDocument']['paragraphLetterCount']
@@ -152,7 +156,7 @@ def verify(cli, dist, wasm=None, keep=None):
                     row['wasmDocumentAndAuxiliaryEqual'] = False
             row['allChecksPass'] = all(row.get(field, False) for field in (
                 'referenceMatchesFrozen', 'referenceWarningMatchesFrozen', 'referenceDependenciesUnchanged',
-                'stagedInputUnchanged', 'nativeAuxiliaryStable', 'nativeParagraphMatchesFrozen',
+                'stagedInputUnchanged', 'nativeAuxiliaryComplete', 'nativeParagraphMatchesFrozen',
                 'nativePhysicalMatchesFrozen', 'nativeWarningMatchesFrozen', 'portableEntryUnchanged',
                 'nativeDependenciesUnchanged')) and comparison['status'] == 'exact' and row.get('wasmDocumentAndAuxiliaryEqual', True)
         report['cases'].append(row)
@@ -162,7 +166,7 @@ def verify(cli, dist, wasm=None, keep=None):
     report['scope'] = ('One byte-identical article document invoking lipsum[1], with the original lipsum package, '
                        'l3keys2e package, and lipsum.ltd.tex data. The reference format uses English patterns and '
                        'preserves the original unavailable-Latin warning. Full paragraph content, physical DVI fields, '
-                       'input identity, auxiliary convergence, and native/Wasm equality are independent checks. '
+                       'input identity, auxiliary completion and raw status, and native/Wasm equality are independent checks. '
                        'Other paragraph ranges, sentence selection, package options, PDF output, and arbitrary documents are not inferred.')
     return report
 

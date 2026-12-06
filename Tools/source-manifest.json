@@ -610,8 +610,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 11976,
-      "sha256": "fa18dbb2641f878887c246623754b3dbe79083834c26b61ebf597fe8825e3056",
+      "bytes": 14115,
+      "sha256": "73bf388ba8b510c79afd14cd07953cbe069a9dd7e207ac6e3359902f93d55044",
       "mode": "100644"
     },
     {
@@ -904,8 +904,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 13900,
-      "sha256": "3cf2534a37e2d68b4460ddf6d9781ae113255c1174249f1294720c846255e092",
+      "bytes": 16556,
+      "sha256": "ab27fe27355e081954a402aebdff3424db08e1b891fa44ffa58983c66d4bb5ca",
       "mode": "100644"
     },
     {
@@ -935,7 +935,7 @@
     {
       "path": "Sources/BarenCLI/main.swift",
       "bytes": 19917,
-      "sha256": "42795263e2d0472e26a469513d3de06a488cd22c3757e568f396c6782b381a05",
+      "sha256": "8657897b2b26c7ff6840b734cdb03c81222f4a6f98ba89d809d9b494e46a6d2a",
       "mode": "100644"
     },
     {
@@ -16648,8 +16648,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 4950,
-      "sha256": "e45de6c766fbcbae6dfb7a0aa0f50ddf340c8f8e0333c5a05519f28a3a02796a",
+      "bytes": 6411,
+      "sha256": "9f877eefbb8bced45aa1791bbc58ab705e5dbe3c8e09a784039d668c323c9eeb",
       "mode": "100644"
     },
     {
@@ -17008,8 +17008,8 @@
     },
     {
       "path": "Tools/verify_lipsum_package.py",
-      "bytes": 11010,
-      "sha256": "c2d02b34f345a8c2a5fe8810cf5f59ae6668e7b63790a3d201d61c954971f402",
+      "bytes": 11368,
+      "sha256": "1170c0fe34be184e0b95b1947ddbf7d57dd5e8e0b1a01124eef363e403854cb6",
       "mode": "100755"
     },
     {
@@ -17027,7 +17027,7 @@
     {
       "path": "Web/app.js",
       "bytes": 27550,
-      "sha256": "edf0a4159621cd37f23dfa46fd84d32a71ddcd6a826ea44fba270343dfcc19c0",
+      "sha256": "1e7451bd929383e0e4cd101f1ec7eadd1f6279e922f54e06eb0349eee0d9082d",
       "mode": "100644"
     },
     {

@@ -4,9 +4,21 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 **This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
 
-## Current prototype: 0.37.0
+## Current prototype: 0.38.0
 
-This version extends the expl3 initialization needed by real packages. It adds quark and scan-marker creation, non-expanding comparisons and recursion delimiters, named variable constructors, immediate `use:e` expansion, and the argument helpers used during package loading. These operations preserve the tested assignment order, grouping, saved primitive identities, and current base definitions.
+This version adds the comma-list operations and key queries used while packages process their options. Clearing, normalization, concatenation, left/right insertion, empty tests, and simple-item removal retain the tested grouping and assignment order. Control-sequence equality uses the saved primitive meaning comparison. Removing an empty, comma-containing, fully grouped, or space-edged item remains explicitly unsupported.
+
+Key queries distinguish literal arguments from expanded variants. Deleting a key removes that key's action, default, and validation metadata while preserving independent child keys. Generated choices and boolean children remain separately addressable, including after their parent is removed. Pending assignment callbacks and nonzero `globaldefs` remain explicit unsupported boundaries in the modeled key parser.
+
+Package options are compared against the unmodified `l3keys2e` package, including class/local ordering, package-only processing, default values, existing unknown handlers, and rejected unknown local options. Boolean constructors and child setters use their current definitions; choice values retain their unexpanded tokens and can contain path separators. Empty-module root keys and leading-slash keys remain distinct.
+
+Paragraph expansion supports integer value-copy assignments, minimum/maximum selection, comparisons and bounded ascending/descending iteration; string value-copy assignments; lazy boolean conjunction and disjunction; missing optional-argument predicates; and protected variable-value extraction. Numeric scanners consume control sequences that are aliases of spaces. A zero step and arithmetic overflow produce diagnostics, and long iterations remain subject to the existing execution budget.
+
+The bounded expl3 error and warning interfaces stringify literal message arguments and expand the specified variants before interpolation. Errors stop compilation; warnings retain canonical message text and allow compilation to continue. Message redirection, terminal-width formatting, and warnings under a pending assignment callback remain outside this interface.
+
+A fixed, unchanged article containing `\lipsum[1]` now completes with the original `lipsum` package and paragraph data. Its dedicated comparison checks all paragraph letters and classic DVI fields against the original engine, as well as input identity, auxiliary completion, and native/Wasm equality. This one document does not establish support for other paragraph ranges, sentence selection, or arbitrary package options.
+
+Package initialization also supports quark and scan-marker creation, non-expanding comparisons and recursion delimiters, named variable constructors, immediate `use:e` expansion, and argument helpers. These operations preserve the tested assignment order, grouping, saved primitive identities, and current base definitions.
 
 Output streams support `iow_new:N`, `iow_open:Nn`, `iow_close:N`, and their supported name/value variants. A new stream starts at the terminal destination, receives a numbered slot when opened, and returns that slot to the reusable pool when closed. Immediate output retains separate file, terminal, and log destinations. Unicode filenames, repeated opening and closing, assignment callbacks, and slot exhaustion have fixed reference tests. All file access remains inside the compiler's virtual project.
 
@@ -20,7 +32,7 @@ Protected `x` argument variants remain available. Converting a ninth argument, o
 
 The original engine accepts some assignment-prefix combinations that this prototype still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
 
-Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Registrations made during the supported final auxiliary-file replay now survive that replay. Failed replay does not publish partial glyph-table changes, and diagnostics share the job's transcript budget. These registrations are not yet applied to page JSON, HTML, or WebKit PDF text extraction.
+Explicit `pdfglyphtounicode` registrations are retained per compiler job in `EngineResult` and optional `PageDocument` metadata. The metadata survives page JSON and dynamic HTML output. `explicitPDFGlyphUnicodeMapping(for:texFont:)` resolves explicit font-specific overrides and suppressions without inferring missing entries. Registrations made during the supported final auxiliary-file replay survive that replay; a failed replay does not publish partial changes. Drawing and WebKit PDF text extraction do not apply this table. Static prerender removes the input metadata after producing the unchanged drawing.
 
 The preloaded LaTeX backend callback follows document-start hook order. The standard dvips `l3backend-dvips.pro` dependency is retained in `PageDocument.dviHeaderFiles` and emitted on the first classic DVI page. Other header files and executable first-page hook operations remain unsupported.
 
