@@ -4,6 +4,14 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 **This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
 
+## Current prototype: 0.36.0
+
+This version adds protected `x` argument variants for supported expl3 functions and conditionals. It preserves definition-time expansion, assignment hooks at invocation, current base definitions, and mixed `e`/`x` parameter tokens. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported.
+
+Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Invalid spelling and an out-of-range numeric registration have distinct behavior. These registrations are not yet applied to page JSON, HTML, or WebKit PDF output; registration during the final auxiliary-file replay reports an unsupported-operation diagnostic.
+
+Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources to reduce compilation memory. All 198 original files and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
+
 ## Build and try it
 
 The verified development toolchain is Swift 6.4.3 on Linux. Native compilation uses Swift Package Manager and has no remote Swift package dependencies. The examples that are separate Swift packages require Swift 6.0 or later. macOS application integration and Apple WebKit printing are not covered by the Linux checks.
@@ -123,7 +131,7 @@ On memory-constrained build hosts, start with `-j 1`. Swift 6.4.3 can also reduc
 
 ```sh
 swift test --build-system native -j 1 -Xswiftc -gnone \
-  -Xswiftc -disable-batch-mode -Xswiftc -no-emit-module-separately
+ 
 ```
 
 The [Tools guide](Tools/README.md) describes the included generators and comparison helpers. Generated font and Unicode resources are already included; rebuilding them is optional and requires the specified upstream inputs. Preserve fixed reference expectations when changing the compiler. Add a small reproducer and compare against the relevant upstream behavior for new compatibility work.

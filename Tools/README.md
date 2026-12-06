@@ -47,3 +47,9 @@ Resource files are checked in so that ordinary builds do not need a font toolcha
 | `generate_unicode_case_tables.py` | Unicode 16.0.0 case data for the implemented expl3 behavior. |
 
 `companion_display.py` and `cork_encoding.py` are shared implementation helpers. Font regeneration uses tools such as FontTools with Brotli support for WOFF2, METAFONT, and TeX utilities depending on the resource family; each generator specifies the actual inputs it needs. The complete original EC distribution in `Notices/EC` and `Sources/BarenCore/Resources` is a redistribution requirement, not a build cache.
+
+## Embedded Core resource checks
+
+Run `python3 Tools/generate_packed_resources.py --check` to verify every original Core resource against `Notices/MANIFEST-CoreResources.json` and check the generated Swift representation. Generation preserves the original font, metric, and mapping bytes and their component licenses. `python3 -m unittest discover -s Tools` includes an independent Base64 decoding comparison and rejection of changed original bytes.
+
+The optional compatibility tools `verify_expl_x_variants.py` and `verify_pdf_glyph_unicode.py` compare a supplied `--cli` and optional `--wasm` with a fixed original TeX Live tree. The glyph comparison additionally requires `pypdf`. Read each tool's `--help` for its inputs; missing or changed original dependencies are not compatibility passes.
