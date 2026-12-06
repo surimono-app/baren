@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=10\relax\def\value{VALUE}
+\def\after{\immediate\write16{BAREN-AFTER}}
+\afterassignment\after\iow_term:e{BAREN-E=\value}
+\immediate\write16{BAREN-BETWEEN-E}\count0=7\relax
+\afterassignment\after\iow_term:x{BAREN-X=\value}
+\immediate\write16{BAREN-BETWEEN-X}\count0=8\relax
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "cases": {
+    "basic.tex": {
+      "sha256": "6c7e0033d102ec0abf76d89c2bd18e7ec35df30748e02a80319f3a4fe1dc81d5",
+      "exit": 0,
+      "terminal": [
+        "BAREN-N=\\probe ",
+        "BAREN-E=EXPANDED",
+        "BAREN-X=EXPANDED",
+        "BAREN-NOW=\\undefined "
+      ],
+      "logOnly": [
+        "BAREN-LOG-N=\\probe ",
+        "BAREN-LOG-E=EXPANDED",
+        "BAREN-LOG-X=EXPANDED"
+      ],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "newline.tex": {
+      "sha256": "7a2509cf9af4c4e86298b47eb0200737b95781119f58c8e44f1aa2b8f4ddcf89",
+      "exit": 0,
+      "terminal": [
+        "BAREN-LINE=one",
+        "BAREN-LINE=two",
+        "BAREN-RESTORED=64"
+      ],
+      "logOnly": [
+        "BAREN-LOG-LINE=one",
+        "BAREN-LOG-LINE=two"
+      ],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "after-unchanged.tex": {
+      "sha256": "81b0fea5acdc3a75b3a5328d0ffdf1c431e8434eeaaeacdb0cfeb0ec38fb6591",
+      "exit": 0,
+      "terminal": [
+        "BAREN-WRITE=unchanged",
+        "BAREN-BETWEEN",
+        "BAREN-AFTER=10",
+        "BAREN-END"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "02830e501a0d4053d769f112d9b796ad692856a7493db7e5791d91cccf524a00"
+    },
+    "after-changed.tex": {
+      "sha256": "a86e2356688ee958339273c3386fbec6e0c5a33f9ae9a11122fa58caf18507b8",
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER=10",
+        "BAREN-WRITE=changed",
+        "BAREN-BETWEEN=64",
+        "BAREN-END"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "02830e501a0d4053d769f112d9b796ad692856a7493db7e5791d91cccf524a00"
+    },
+    "variants-after.tex": {
+      "sha256": "e7257fa3a6b7f3edd6f80fd8b558d07b2593ec1bdb91bcc0cfe1089a82ef7371",
+      "exit": 0,
+      "terminal": [
+        "BAREN-E=VALUE",
+        "BAREN-BETWEEN-E",
+        "BAREN-AFTER",
+        "BAREN-AFTER",
+        "BAREN-X=VALUE",
+        "BAREN-BETWEEN-X"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "eb124489e8f2ab77637441a8484ebb5dba61c72a3572f5b271e9bafcc27041a0"
+    },
+    "globaldefs.tex": {
+      "sha256": "d9aa7cf3ac47f72bf09b6e5009c98126fc6626c17095da172892cd520a75ebb9",
+      "exit": 0,
+      "terminal": [
+        "BAREN-GLOBAL=write",
+        "BAREN-GLOBAL-AFTER=46",
+        "BAREN-LOCAL=write",
+        "BAREN-LOCAL-AFTER=64"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "saved-primitives.tex": {
+      "sha256": "777216770c32622ac153316b06f5efae7e5bb18889569badfdb6f4415fbc4ae8",
+      "exit": 0,
+      "terminal": [
+        "BAREN-ALIASES=retained",
+        "BAREN-RESTORED=46"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "redefined-use-x.tex": {
+      "sha256": "7013ddc6236b6babce337cb4c7e0e671bfa467cf8a9d2f206bbc8ae154831260",
+      "exit": 0,
+      "terminal": [
+        "BAREN-USEX=intercept",
+        "BAREN-USEX=intercept",
+        "BAREN-E=works",
+        "BAREN-N=works"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "file-stream.tex": {
+      "sha256": "5cd6a518414433b97b56c1baae8e2b9ee0579c4de18e4a8b2d7457e8958052ca",
+      "exit": 0,
+      "terminal": [
+        "BAREN-FILE=written"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "file": "BAREN-FILE-N=\\probe \nBAREN-FILE-E=EXPANDED\nBAREN-FILE-X=EXPANDED\n",
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "constants-one-step.tex": {
+      "sha256": "d57ed3fdeeed58aa2f928f4b08fbd0679feb95980fcb009c8f9c7ea42ab32bdb",
+      "exit": 0,
+      "terminal": [
+        "BAREN-CONSTANTS=\\count34/\\mathchar\"10",
+        "BAREN-VALUES=-1/16",
+        "BAREN-CAPTURE=46",
+        "BAREN-INT-USE=\\the"
+      ],
+      "logOnly": [],
+      "errors": [],
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
+    },
+    "undefined-e.tex": {
+      "sha256": "21ff7897585a6a05fb47d3a8ce3f692de4d3fbdd626642ef385c17a31abcfce1",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "global-prefix-equal.tex": {
+      "sha256": "f3ec17a037cb796fa628655acc040db07bbc1f3f593b63d7d3252a999926ad80",
+      "exit": 1,
+      "terminal": [],
+      "logOnly": [],
+      "errors": [
+        "! You can't use a prefix with `\\immediate'."
+      ]
+    }
+  },
+  "reference": {
+    "binarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newwrite\out\immediate\openout\out=iow.txt\relax
+\def\probe{EXPANDED}
+\iow_now:Nn\out{BAREN-FILE-N=\probe}
+\iow_now:Ne\out{BAREN-FILE-E=\probe}
+\iow_now:Nx\out{BAREN-FILE-X=\probe}
+\immediate\closeout\out
+\iow_term:n{BAREN-FILE=written}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

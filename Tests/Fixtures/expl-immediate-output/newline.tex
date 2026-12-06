@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=64\relax
+\iow_term:n{BAREN-LINE=one^^JBAREN-LINE=two}
+\immediate\write16{BAREN-RESTORED=\the\newlinechar}
+\iow_log:n{BAREN-LOG-LINE=one^^JBAREN-LOG-LINE=two}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

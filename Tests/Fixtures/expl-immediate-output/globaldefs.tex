@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=64\relax
+{\newlinechar=46\relax\globaldefs=1\relax\iow_term:n{BAREN-GLOBAL=write}}
+\immediate\write16{BAREN-GLOBAL-AFTER=\the\newlinechar}
+\newlinechar=64\relax
+{\newlinechar=46\relax\globaldefs=-1\relax\iow_term:n{BAREN-LOCAL=write}}
+\immediate\write16{BAREN-LOCAL-AFTER=\the\newlinechar}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

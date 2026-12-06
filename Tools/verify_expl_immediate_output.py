@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Compare immediate expl3 writes with frozen terminal, log, file, and DVI results."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from compare_tex_document import ROOT, check, sha
+from serve_playground import reference_runtime
+
+FIXTURES = ROOT / 'Tests/Fixtures/expl-immediate-output'
+BOUNDARIES = {'undefined-e.tex': 'Undefined control sequence',
+              'global-prefix-equal.tex': 'Invalid assignment after global prefix'}
+
+
+def observed(messages):
+    return [line for message in messages for line in message.splitlines()
+            if line.startswith('BAREN-') and not line.startswith('BAREN-PAPER-SP=')]
+
+
+def original(source, runtime, directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, directory / source.name)
+    tex, env = runtime
+    run = subprocess.run([tex, '-fmt=pdflatex', '-output-format=dvi', '-no-shell-escape',
+                          '-halt-on-error', '-interaction=nonstopmode', source.name],
+                         cwd=directory, env=env, capture_output=True, text=True, timeout=90)
+    console = run.stdout + run.stderr
+    (directory / 'console.txt').write_text(console)
+    terminal = observed([console])
+    remaining = Counter(terminal)
+    log_only = []
+    for line in observed([(directory / (source.stem + '.log')).read_text()]):
+        if remaining[line]:
+            remaining[line] -= 1
+        else:
+            log_only.append(line)
+    result = {'exit': run.returncode, 'terminal': terminal, 'logOnly': log_only,
+              'errors': [line for line in console.splitlines() if line.startswith('!')]}
+    if (directory / 'iow.txt').is_file(): result['file'] = (directory / 'iow.txt').read_text()
+    return result
+
+
+def verify(cli, dist, wasm=None, keep=None):
+    expected = json.loads((FIXTURES / 'expected.json').read_bytes())
+    for name, digest in expected['reference']['sources'].items():
+        if sha(dist / name) != digest:
+            raise ValueError('Original source differs from frozen immediate-output observations: ' + name)
+    for name, frozen in expected['cases'].items():
+        if sha(FIXTURES / name) != frozen['sha256']:
+            raise ValueError('Input differs from frozen observation: ' + name)
+    rows, boundaries, seed = [], [], None
+    with TemporaryDirectory(prefix='baren-expl-output-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
+        work = keep or Path(temporary)
+        work.mkdir(parents=True, exist_ok=True)
+        runtime[1]['max_print_line'] = '4096'
+        for name in sorted(set(expected['cases']) - set(BOUNDARIES)) + sorted(BOUNDARIES):
+            source, frozen = FIXTURES / name, expected['cases'][name]
+            directory = work / source.stem
+            reference = original(source, runtime, directory / 'reference')
+            keys = ['exit', 'terminal', 'logOnly', 'errors'] + (['file'] if 'file' in frozen else [])
+            row = {'case': name, 'reference': reference,
+                   'referenceMatchesFrozen': reference == {key: frozen[key] for key in keys}}
+            if name in BOUNDARIES:
+                native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist), '--font-profile',
+                                         'computer-modern', '--emit', 'json', '-o', str(directory / 'out')],
+                                        capture_output=True, text=True, timeout=90)
+                row.update(nativeExit=native.returncode, nativeDiagnostic=native.stderr.strip(),
+                           nativeMatchesExpected=native.returncode == 1 and BOUNDARIES[name] in native.stderr)
+                if wasm:
+                    if seed is None: raise ValueError('A successful request is needed for boundary dependencies')
+                    request = json.loads(json.dumps(seed))
+                    old = request['entry']
+                    for key in ('files', 'byteFiles', 'origins'): request.get(key, {}).pop(old, None)
+                    request['entry'] = name
+                    request['files'][name] = source.read_text()
+                    request.setdefault('origins', {})[name] = name
+                    path = directory / 'project.json'
+                    path.write_text(json.dumps(request))
+                    portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],
+                                              capture_output=True, text=True, timeout=90)
+                    diagnostic = portable.stdout + portable.stderr
+                    row.update(wasmExit=portable.returncode, wasmDiagnostic=diagnostic.strip(),
+                               wasmMatchesExpected=portable.returncode == 1 and BOUNDARIES[name] in diagnostic)
+                row['allChecksPass'] = row['referenceMatchesFrozen'] and row['nativeMatchesExpected'] and row.get('wasmMatchesExpected', True)
+                boundaries.append(row)
+                continue
+            comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
+            row['output'] = comparison
+            if comparison['status'] not in ('exact', 'different'):
+                row['allChecksPass'] = False
+                rows.append(row)
+                continue
+            output = directory / 'physical/out'
+            document = json.loads((output / 'pages.json').read_bytes())
+            auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
+            actual = {'terminal': observed(document['messages']), 'logOnly': observed(auxiliary.get('logOnly') or [])}
+            if 'file' in frozen: actual['file'] = auxiliary['files'].get('iow.txt')
+            row['native'] = actual
+            row['nativeMatchesFrozen'] = actual == {key: frozen[key] for key in actual}
+            if wasm:
+                request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist), '--font-profile', 'computer-modern'],
+                                         capture_output=True, timeout=90, check=True)
+                path = directory / 'project.json'
+                path.write_bytes(request.stdout)
+                portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],
+                                          capture_output=True, timeout=90, check=True)
+                value = json.loads(portable.stdout)
+                row['wasmDocumentAndAuxiliaryEqual'] = value['document'] == document and value['auxiliary'] == auxiliary
+                seed = json.loads(request.stdout)
+            row['allChecksPass'] = comparison['status'] == 'exact' and row['referenceMatchesFrozen'] and row['nativeMatchesFrozen'] and row.get('wasmDocumentAndAuxiliaryEqual', True)
+            rows.append(row)
+    return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
+            'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
+            'scope': 'Immediate iow_now:Nn/Ne/Nx and iow_term/iow_log n/e/x, with original newlinechar and assignment semantics. Stream allocation APIs are not added.'}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cli', required=True, type=Path)
+    parser.add_argument('--texmf-dist', type=Path, default=Path('/usr/share/texlive/texmf-dist'))
+    parser.add_argument('--wasm', type=Path)
+    parser.add_argument('--keep', type=Path)
+    args = parser.parse_args()
+    report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
+                    args.keep.resolve() if args.keep else None)
+    print(json.dumps(report, indent=2))
+    raise SystemExit(0 if report['allChecksPass'] else 1)

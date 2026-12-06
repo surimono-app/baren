@@ -390,7 +390,7 @@ extension EngineJob {
     \protected\long\def\tl_gset:Nn#1#2{\xdef#1{\unexpanded{#2}}}
     \def\tl_use:N#1{#1}
     \protected\def\int_set:Nn#1#2{#1=\numexpr#2\relax}
-    \def\int_use:N#1{\the#1}
+    \let\int_use:N\the
     \let\s__seq\relax \let\s__prop\relax
     \def\c_empty_seq{\s__seq} \def\c_empty_prop{\s__prop\__prop_chk:w}
     \protected\def\seq_new:N#1{\cs_new_eq:NN#1\c_empty_seq}

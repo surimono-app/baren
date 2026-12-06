@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe{EXPANDED}
+\iow_term:n{BAREN-N=\probe}
+\iow_term:e{BAREN-E=\probe}
+\iow_term:x{BAREN-X=\probe}
+\iow_now:Nn\c_term_iow{BAREN-NOW=\undefined}
+\iow_log:n{BAREN-LOG-N=\probe}
+\iow_log:e{BAREN-LOG-E=\probe}
+\iow_log:x{BAREN-LOG-X=\probe}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

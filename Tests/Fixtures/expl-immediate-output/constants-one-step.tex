@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\immediate\write16{BAREN-CONSTANTS=\meaning\c_log_iow/\meaning\c_term_iow}
+\immediate\write16{BAREN-VALUES=\int_use:N\c_log_iow/\int_use:N\c_term_iow}
+\newlinechar=46\relax
+\expandafter\def\expandafter\captured\expandafter{\int_use:N\newlinechar}
+\newlinechar=64\relax
+\immediate\write16{BAREN-CAPTURE=\captured}
+\immediate\write16{BAREN-INT-USE=\meaning\int_use:N}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

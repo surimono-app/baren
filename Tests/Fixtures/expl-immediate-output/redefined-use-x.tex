@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+{\protected\long\def\use:x#1{\immediate\write16{BAREN-USEX=intercept}}
+\iow_term:x{BAREN-UNEXPECTED}
+\iow_now:Nx\c_term_iow{BAREN-UNEXPECTED}
+\iow_term:e{BAREN-E=works}
+\iow_term:n{BAREN-N=works}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

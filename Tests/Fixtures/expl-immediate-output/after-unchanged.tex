@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=10\relax
+\def\after{\immediate\write16{BAREN-AFTER=\the\newlinechar}}
+\afterassignment\after\iow_term:n{BAREN-WRITE=unchanged}
+\immediate\write16{BAREN-BETWEEN}\count0=7\relax
+\immediate\write16{BAREN-END}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

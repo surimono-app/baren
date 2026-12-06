@@ -57,6 +57,8 @@ Package and format date comparisons, key forwarding, declaration-time initial va
 
 The output-route selection and dependency-date checks in `EngineExplSyntax.swift` and `EngineExplBackend.swift` follow `l3sys.dtx` and `l3file.dtx`. `Npe`, `Npx`, `cpe`, and `cpx` function definitions are compared with `l3basics.dtx`. Baren's default dependency-mismatch diagnostic is adapted to avoid invoking an external command.
 
+`EngineExplIO.swift` adapts the immediate terminal and log output definitions from `l3file.dtx`. The `iow_now`, `iow_term`, and `iow_log` helpers remain ordinary TeX macros, including the temporary `newlinechar` assignment and restoration. Their integer constants follow the fixed reference format.
+
 All definitions ported from these LaTeX3 sources retain LPPL 1.3c or later. Baren maintains the adaptations.
 
 ## pLaTeX-derived portions

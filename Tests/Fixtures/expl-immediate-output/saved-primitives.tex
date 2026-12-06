@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=46\relax
+{\let\write\relax\let\immediate\relax\let\newlinechar\relax\let\the\relax
+\iow_term:n{BAREN-ALIASES=retained}}
+\immediate\write16{BAREN-RESTORED=\the\newlinechar}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}
