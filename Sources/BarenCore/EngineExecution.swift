@@ -35,7 +35,7 @@ extension EngineJob {
     ]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
-        if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
+        if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
         return Self.builtins.contains(name) || (fontProfile == .computerModern && EncodedTextSymbol.commandNames.contains(name))
@@ -703,6 +703,8 @@ extension EngineJob {
         case "penalty":
             let penalty = Int64(try integer())
             if try !buildExplicitOutput(at: t.point, adding: .penalty(penalty)) { emit(.penalty(penalty, t.point)) }
+        case "pdfglyphtounicode" where engineProfile.usesPDFTeXPrimitives:
+            try registerPDFGlyphToUnicode()
         case _ where isIntegerParameter(name):
             try scanOptionalEquals()
             try writeIntegerParameter(name, Int64(integer()), global: global)

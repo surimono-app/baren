@@ -183,6 +183,9 @@ final class EngineJob {
     var protectedNext = false
     var afterGroupTokens: [Int: [TeXToken]] = [:]
     var afterAssignmentToken: TeXToken?
+    // Glyph registrations are global to this job, independent of TeX groups
+    // and globaldefs. They do not consume the afterassignment token.
+    var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     var longNext = false
     var seenInputs: Set<String> = []
     enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
@@ -686,6 +689,7 @@ final class EngineJob {
                                             pages: document.pages, inputs: inputs, messages: messages + warnings)
         }
         if !didFinishContents { try finishContents() }
+        result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         return result
     }
 

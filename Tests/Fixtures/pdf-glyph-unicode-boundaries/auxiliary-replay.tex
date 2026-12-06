@@ -1,0 +1,11 @@
+\documentclass{article}
+\pdfcompresslevel=0\pdfobjcompresslevel=0\pdfgentounicode=1
+\ifnum\pdfoutput>0\pdfmapfile{=cm.map}\fi
+\pdfglyphtounicode{A}{0041}
+\begin{document}\pagestyle{empty}
+\makeatletter
+\@starttoc{toc}
+\immediate\write\@auxout{\string\pdfglyphtounicode{A}{0042}}
+\makeatother
+\typeout{BAREN-AUX=queued}
+\noindent A\end{document}

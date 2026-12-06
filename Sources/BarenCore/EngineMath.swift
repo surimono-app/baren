@@ -417,6 +417,7 @@ extension EngineJob {
                 }
                 capturedBoxes.append(box)
             } else if let name, Self.primitiveAssignments.contains(name) || name == "tabskip" || isIntegerParameter(name) || state.dimensions[name] != nil ||
+                        (engineProfile.usesPDFTeXPrimitives && name == "pdfglyphtounicode") ||
                         ["global", "protected", "long", "outer", "relax", "glb@settings", "aftergroup", "afterassignment", "wd", "ht", "dp", "setcounter", "addtocounter", "ref", "pageref", "label", "baren@recordlabel", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
                 try execute(token)
                 continue

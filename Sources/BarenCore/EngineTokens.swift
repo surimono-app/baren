@@ -162,6 +162,10 @@ public struct EngineResult: Sendable {
     public var events: [EngineEvent]
     public var inputs: [String]
     public var messages: [String]
+    /// Explicit glyph registrations executed by this job, including font keys
+    /// such as "tfm:cmr10/A". This does not seed a format's implicit mappings.
+    /// PageDocument JSON, HTML, and WebKit PDF output do not yet consume it.
+    public var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     // The public event replay uses the expansions captured at each original shipout.
     var packedRunningHeads: [Int: BarenPage] = [:]
     var packedColumnTopGlues: [TeXGlue] = []

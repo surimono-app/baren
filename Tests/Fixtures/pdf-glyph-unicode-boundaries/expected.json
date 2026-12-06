@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "reference": {
+    "executable": "/usr/bin/pdftex",
+    "binarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36",
+    "texmfDist": "/usr/share/texlive/texmf-dist",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/generic/pdftex/glyphtounicode.tex": "395e568c1f4db5e89013e6aa4aac22a668b543256a20b4349436070356870851",
+      "fonts/map/dvips/amsfonts/cm.map": "fe2bdcbf7d33fd3e63443c3ee19d84abaaf2d9cff88593799b0f354e53c06df8",
+      "fonts/type1/public/amsfonts/cm/cmr10.pfb": "fdcede8794018df5f2b58f0905fb20a2b418ed8f67b73ee12445855dfbe5b1be"
+    },
+    "environment": {
+      "SOURCE_DATE_EPOCH": "1735689600",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "MKTEXFMT": "0"
+    }
+  },
+  "cases": {
+    "auxiliary-replay.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX=queued"
+      ],
+      "warnings": [],
+      "errors": [],
+      "sha256": "aa21cca2048ab7e4c26b417ef4594b64090f152a04c3f6e1823e7a396a5706d9",
+      "originalCMR10DestinationForA": "0042",
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec",
+      "nativeDiagnostic": "Glyph-to-Unicode registration during auxiliary replay is unsupported",
+      "compatibility": "unsupported-original-valid-input"
+    }
+  }
+}

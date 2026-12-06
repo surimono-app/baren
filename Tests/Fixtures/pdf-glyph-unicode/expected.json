@@ -1,0 +1,1079 @@
+{
+  "schema": 1,
+  "reference": {
+    "executable": "/usr/bin/pdftex",
+    "binarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36",
+    "texmfDist": "/usr/share/texlive/texmf-dist",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/generic/pdftex/glyphtounicode.tex": "395e568c1f4db5e89013e6aa4aac22a668b543256a20b4349436070356870851",
+      "fonts/map/dvips/amsfonts/cm.map": "fe2bdcbf7d33fd3e63443c3ee19d84abaaf2d9cff88593799b0f354e53c06df8",
+      "fonts/type1/public/amsfonts/cm/cmr10.pfb": "fdcede8794018df5f2b58f0905fb20a2b418ed8f67b73ee12445855dfbe5b1be"
+    },
+    "environment": {
+      "SOURCE_DATE_EPOCH": "1735689600",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "MKTEXFMT": "0"
+    }
+  },
+  "cases": {
+    "math-registration.tex": {
+      "sha256": "3c48431e7ac300e539068becfaf608728ac21576ac42187a0ea2f3e8759a67d6",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "36d910186bb9ddc85eaf8817e24ef6b2e1f34f7897b1ed58c11cd3fc336489df",
+      "originalPDF_SHA256": "fa4e52510e09a1e40aeb58d5e94da81f2f3d421cfc27e6a144133a04e0b347c2"
+    },
+    "first-argument-unbraced.tex": {
+      "sha256": "cf92a18a6ea80b339cda6ffa4d68595abb4e7c497266739cbb8e64eeffd3e1c5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing { inserted."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Expected opening brace of pdfglyphtounicode"
+    },
+    "second-argument-unbraced.tex": {
+      "sha256": "2b81b4e56563be0247c765611354a347b5c0e1edb1f29b6a607df1083bed566d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing { inserted."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Expected opening brace of pdfglyphtounicode"
+    },
+    "short-leading-space.tex": {
+      "sha256": "c3c4a6891bc4900d8447797cd55cf7ce84ae1af1e32c4e60827e055b2e70cf82",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "short-trailing-space.tex": {
+      "sha256": "b12b7b4e6ed87ad7b7cb54536e2e9b760725f9482ad8fc974e48b64ea11714d8",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "short-both-spaces.tex": {
+      "sha256": "87093b0d870b23e36aef57b0a2a37b056be7607e05198fd7e3a107060ce706c3",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "invalid-leading-space.tex": {
+      "sha256": "ec52a1902731d73a7d500497f0cab541e77f412fa58e6a2c1cc66413734f04c4",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "invalid-trailing-space.tex": {
+      "sha256": "dbc82566709958d9df4b26940444dc2249644a39083ff6fdfd03bffe2655762e",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `XYZ '"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "lowercase-trailing-space.tex": {
+      "sha256": "ac2aa963848fe2bf792389751477585fa3d63a21a670a5e7de561fdd3b4b2be6",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `00e9 '"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "zero.tex": {
+      "sha256": "6ac825b99c2bd3a62765c86b111c0b59f91d1e81aff61336739a747fdf59364f",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0000",
+      "mappings": {
+        "A": "0000"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "2921dd1e6da602972c809390e70529f306c5483513d05940685674b8010fca98"
+    },
+    "leading-zeroes.tex": {
+      "sha256": "cf59d9161a7a2b95f720fc3eb7f362b2be12ad0ea4074cd86c6afe7bdfde0f78",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "huge-value.tex": {
+      "sha256": "ec6409abee306dfe79184aeb2dc82c987e57c4e276452a38dcf9ef30a2a07676",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: FFFFFFFFFFFFFFFF"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "multi-range.tex": {
+      "sha256": "f81c2d30452c980c80d7d72d53790cd46f9a6f1cf7ac93c7bad3a63d1c0edaa8",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "1100000042",
+      "mappings": {
+        "A": "1100000042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "ae89a1a18e5d255224371a6d68000e58fc51fd527f7f17f4ab74c13787ffac1d"
+    },
+    "multi-one-digit.tex": {
+      "sha256": "d53ae3d02b0a227c6aa9e59ec69bd6255a53cccd895be957fbf4afd35e8fa093",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "42",
+      "mappings": {
+        "A": "42"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "a09d233fc55b8a196575708d3abbcbc97a968e9b0c62f8dd31d6ceb3721666a6"
+    },
+    "only-name-spaces.tex": {
+      "sha256": "6ef5c39d7e5b1f6e04f2e9fb7405237dde803cdcb8883f3877411d04f9544920",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {
+        " ": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "macro-braces.tex": {
+      "sha256": "3966062e118593e24d9f915c556d49b6e1c453f239a96fdc843b9cef82ddc686",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "opening-relax.tex": {
+      "sha256": "9427c5351571ce7d57ae636755847a5f0fab2dc49b1090ec123f1df7232845e5",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "token-register.tex": {
+      "sha256": "49844be3fb16d74b7cd9172d7d0a31fd6dfa2f982c19ce2e81c9594892a4ed91",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "noexpanded-undefined.tex": {
+      "sha256": "171e21fa34e36eb64fe9523084289a0654c3205c14239884ae800228e980dba0",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `\\undefined '"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "unexpanded-text.tex": {
+      "sha256": "60b3da126f5bd7755fac45e932bc5f8834a61393d673645f81569f82fcb5969f",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "escaped-protected.tex": {
+      "sha256": "7d9d614031cf13686d337f00a272ccc2701e7a5a033c25f37378a5d018418449",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `value '"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "saved-alias.tex": {
+      "sha256": "596bb1e6c77db2dfeee3191ba19c7e7f632f8b3cb01c1f67050a98890a1cfc8a",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "invalid-afterassignment.tex": {
+      "sha256": "9d4f377b35abdd7bc71fe87b7d1d9422f6d2139365961250fb53ae7fe0f3be46",
+      "exit": 0,
+      "trace": [
+        "BAREN-BETWEEN",
+        "BAREN-AFTER",
+        "BAREN-POSTCOUNT",
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "83f966ad51b85488791133759d603f510150157415a6ac25a0c6ce64b7984960",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "text-run-boundary.tex": {
+      "sha256": "e45f5b7ad6d63b0e4065b2082ffb740899311c1ab8d24105b5c31d72a5769045",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {
+        "fi": "00460049"
+      },
+      "originalDVI_SHA256": "634f9f227a9830cfb247bf1d3f8851f2d8cc73e06755335e73687b5b2f9e01a3",
+      "originalPDF_SHA256": "29290f86c9fad171a75dae3bbd0f8ba012201b45c109e8a3601e71cdf4f9ff5f"
+    },
+    "simple.tex": {
+      "sha256": "34171c710c4c1c322e839b29a41ee6e00e32f0be69b4f1ac046db11b357b6c57",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "short.tex": {
+      "sha256": "6fd1275ac6f313a2b5bc24e512a5d0dbf0719cc3d2ba4e8ff67706f905d9abd1",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "lowercase.tex": {
+      "sha256": "823c17b02e679cae2d99367338a99117be442d977683d8fd56cde2baa67df59e",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `00e9'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "sequence.tex": {
+      "sha256": "56beaf49c6af524330ff233197215c21517b4f86706ed976d5002f85faa4956b",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "00420043",
+      "mappings": {
+        "A": "00420043"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "980d1f3a3bc0dd8bc1f9897e6b7f861b63d8c9463f01e584e73e8ab7949403ba"
+    },
+    "concatenated.tex": {
+      "sha256": "b1ebcf3155646c3023a95e50413de93e284b0144ec46ddaf84358beb3cc72c27",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 420043"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "astral.tex": {
+      "sha256": "4274a1b14f451799028a1b18e2285a34965e1a78e9fe313e261354f7eb1b5c8d",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "D83DDE00",
+      "mappings": {
+        "A": "D83DDE00"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "ee667eb6d0f6d0a40dc00571c97d1a91ac440da5d827bb59e0d7e417e1e79d1c"
+    },
+    "surrogate.tex": {
+      "sha256": "77a7f57f8c58f3f8de4d74945c725993947f6deb823bb7bd6a61ca128c313413",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "D800",
+      "mappings": {
+        "A": "D800"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "31d9a7cbc181709910c50c098ce1323f76b720bc0fa9011ecc0af07f4a927223"
+    },
+    "maximum.tex": {
+      "sha256": "08ad75a4d8da22e5a5251d15c71be7e6a24192df551963b148841c93c1db817e",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "DBFFDFFF",
+      "mappings": {
+        "A": "DBFFDFFF"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "f9e1838a16996e48e5e065e91999420de43548a43da30774ebee0f4795476c92"
+    },
+    "out-of-range.tex": {
+      "sha256": "4fdd1aacb8486f70807c3acae118b04aeab8a6dc23be3846a8e0a7172748c6fc",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "negative.tex": {
+      "sha256": "70cdecacdb9af5d5719d79dee6e224a76df984016c11dc9d11ba93ad9c6d4050",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `-1'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "leading-plus.tex": {
+      "sha256": "1e347aaf940b24b6a592992c531582d4d46061d24260f3513ae057449720a990",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `+0042'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "hex-prefix.tex": {
+      "sha256": "32958e5c5f9080e2ccae7092d9d9374ccbe0997a3b108cc1ffcfa0ca92f0b4bc",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `0x0042'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "empty.tex": {
+      "sha256": "5da6b857e2b0b70dc203b00199bcb3c45022e4e5c7d0e9bbb374ed3b433a5d10",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "bad-hex.tex": {
+      "sha256": "ccc5e7d6e952b6fcf859f45c3f5b0c68cda0d6715e6f61287a97f572855bf802",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "one-space.tex": {
+      "sha256": "8b518af3f2724a2f43e627b85af1dba26e8509aaa47adf1d9431afa819b9472c",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "leading-space.tex": {
+      "sha256": "655c055ff2c5f805925f5a8084927d2fac6e24f14008659c6bbe17b522237b42",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "multi-short.tex": {
+      "sha256": "eca074a02af82caa17a7828fc640f8372d9b954cf0f5c383fb8c869432444fef",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "4243",
+      "mappings": {
+        "A": "4243"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "fe2b7f301ffb7f6008262a0bf24eca466a1729b8aea1802232b8a833cbb8996d"
+    },
+    "multi-astral.tex": {
+      "sha256": "3c893e35d7f6913249fc7c2150f29c8469917cd4b5bdbba367d812b65639f27e",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "1F6000042",
+      "mappings": {
+        "A": "1F6000042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "b7bcdb290a50fe4d40fa6526e4188f25432632b3f4591caed159488547961d9d"
+    },
+    "odd-length.tex": {
+      "sha256": "1854fc53fcb222a79fe838ae20fe1e53d195a9e45ccb6779778facdf2376a4f2",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "D8C8DC04",
+      "mappings": {
+        "A": "D8C8DC04"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "8b460a5f45135eb5fa4de482c5f9672cf94ae67dd7867c5abdba4544f470ae9c"
+    },
+    "junk-suffix.tex": {
+      "sha256": "f523caad168d42278ab6f9f229c67af4e1346a3b53e8ec74639b32d796769043",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `0042XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "junk-second.tex": {
+      "sha256": "46a97b40582d7c1f2c09788c2b735508482d2705cce7a00e6a10fbd2ffe7755d",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `0042 XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "mixed-space.tex": {
+      "sha256": "85cab0ebac88979581b0778c325fd0166f2720832f7cf1c460b1d9ca2e549056",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "00420043",
+      "mappings": {
+        "A": "00420043"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "980d1f3a3bc0dd8bc1f9897e6b7f861b63d8c9463f01e584e73e8ab7949403ba"
+    },
+    "group.tex": {
+      "sha256": "7239a91884e873ecf15d97a748acc8ad16cf19c19cbea4db141d4fb80e09b9fa",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0043",
+      "mappings": {
+        "A": "0043"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "b60a1809fda88d24bcbf932c53b232edf286840d1fe8e804569e571eb7f0988a"
+    },
+    "globaldefs-negative.tex": {
+      "sha256": "841cd950936fd0f566ff885be9e2a44e552f94cbff7ddfe6de611bb0fd40b6ff",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0043",
+      "mappings": {
+        "A": "0043"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "b60a1809fda88d24bcbf932c53b232edf286840d1fe8e804569e571eb7f0988a"
+    },
+    "global-prefix.tex": {
+      "sha256": "b17d0409d323c5035956b79d77a626594af414bd509858a655bae1976f792d8e",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\pdfglyphtounicode'."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Invalid assignment after global prefix"
+    },
+    "long-prefix.tex": {
+      "sha256": "fb27da08b8d79b3f6b0b45b40ec9b5e3eea6c5053584ac851827f8aed0cd7310",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\pdfglyphtounicode'."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Expected a macro definition after long prefix"
+    },
+    "outer-prefix.tex": {
+      "sha256": "fd41513bd02bda99347d70e36a27e89ff65590c5279f295bd99fd3d66cb2cff1",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\pdfglyphtounicode'."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Expected a macro definition after long prefix"
+    },
+    "protected-prefix.tex": {
+      "sha256": "e4ab1d240950e59d21a03adb27a62db8c0afa7250de87121c516c666b5b50b10",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\pdfglyphtounicode'."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Expected a macro definition after long prefix"
+    },
+    "afterassignment.tex": {
+      "sha256": "d9e0cf1ecacd3a4eed693e8a3d7ad69e4e0185af8064cda923233faa890ffddc",
+      "exit": 0,
+      "trace": [
+        "BAREN-BETWEEN",
+        "BAREN-AFTER",
+        "BAREN-POSTCOUNT",
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "83f966ad51b85488791133759d603f510150157415a6ac25a0c6ce64b7984960",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "immediate.tex": {
+      "sha256": "5acf352871bf73d33bc0d0d77935951f7891d24dbefbab20085d3521c054cf36",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "expanded.tex": {
+      "sha256": "b9c2ceb469cf0e8738f60c1f8b1a65bf03c907f8b37c9e82e121edfd0292ce04",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "tfm-specific.tex": {
+      "sha256": "524287f89839726db27df455e90cf239a09b9eb44511dc6617c2fe9ffc226f41",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0043",
+      "mappings": {
+        "A": "0042",
+        "tfm:cmr10/A": "0043"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "b60a1809fda88d24bcbf932c53b232edf286840d1fe8e804569e571eb7f0988a"
+    },
+    "rejected-overwrite.tex": {
+      "sha256": "173ea2e2efc09056ccecd56a1cf7da61e12b4ebc99a71b9d286c444a71cfcf0a",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `XYZ'"
+      ],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "empty-name.tex": {
+      "sha256": "5cd2f2894b8c80217a400a88ed8faae830d2b4a556be7148a1c5f2e560d81455",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `' => `0042'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "name-space.tex": {
+      "sha256": "b6dcda9c34a24f234ea85b866d48273fdf3f2ca7de4cc084534047e0f941563a",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {
+        " A ": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "name-group.tex": {
+      "sha256": "1f3ccd5bd103f21bd435546d7304df707bde7bda16eb4c365be209183cfc0940",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {
+        "{A}": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "value-group.tex": {
+      "sha256": "f9cbd58714df42c11329408d1282899cf20040b5bcbc8d114658adc6b9694cfa",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `{0042}'"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "protected-macro.tex": {
+      "sha256": "d044a2bcf95d701e05a3a05da8daa5870319f5f379009cfc6e97d93a006828d4",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "invalid parameter(s): `A' => `\\value '"
+      ],
+      "originalCMR10DestinationForA": "0041",
+      "mappings": {},
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "dd725a1718c57cf346f7cba1c23caff2c024686bf6031756ca3a4bf19e7e3397"
+    },
+    "undefined-macro.tex": {
+      "sha256": "02ab1e32f9e723b0b3b70ec9b114c6f432cef4593d29ec9856573ab2ec62b314",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "warnings": [],
+      "nativeDiagnostic": "Undefined control sequence"
+    },
+    "meaning-alias.tex": {
+      "sha256": "fe5c5cdbe04d691fca2f06a03f31b08fc86c99a802d65e4b0e190d9b7941e909",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING=\\pdfglyphtounicode",
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "range-overwrite.tex": {
+      "sha256": "6704b4ce6864ba30d6d31dd3357824bfb632efa43d5ccabff5ec07c913da88af",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "range-then-valid.tex": {
+      "sha256": "71fdb2b7b2e23ae9b4e9b5b8b589479694eac74ce7640b923d049fac0b401b94",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "d1cbd224e46ced278353b884568750beff929747486582242353b2ddf5a1feec"
+    },
+    "range-then-invalid.tex": {
+      "sha256": "e8618d50d22de4c69f51577f3c5ed82d0d32a10ff330b18042ac99f9865ace32",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000",
+        "invalid parameter(s): `A' => `XYZ'"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "tfm-range.tex": {
+      "sha256": "f4ed238d927a5969c61f363723837330cba55a3a797db92ee75bf6277e3fe9da",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": "0042",
+        "tfm:cmr10/A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "range-global.tex": {
+      "sha256": "e0a726a5d1b6530c06bd08c1b1a0194b318f530bb7e933e8b082b65f67e09c2a",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "641f174e3bbad7184394c70b3d59783afd64f9a93a2df1c6db8982c63d7e233f",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "range-afterassignment.tex": {
+      "sha256": "d302d219a21a9678e3c106f3df824308d5d58de0e944b09b7c036f1d9f58479a",
+      "exit": 0,
+      "trace": [
+        "BAREN-BETWEEN",
+        "BAREN-AFTER",
+        "BAREN-POSTCOUNT",
+        "BAREN-DONE"
+      ],
+      "errors": [],
+      "warnings": [
+        "value out of range [0,10FFFF]: 110000"
+      ],
+      "originalCMR10DestinationForA": null,
+      "mappings": {
+        "A": null
+      },
+      "originalDVI_SHA256": "83f966ad51b85488791133759d603f510150157415a6ac25a0c6ce64b7984960",
+      "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    }
+  },
+  "stockMappingInput": {
+    "sha256": "e499f488d7661f5ee022a0f46b5c9e591d6d3d4812f5bde2f93d55083302eefd",
+    "trace": [
+      "BAREN-GLYPH=stock/0"
+    ]
+  },
+  "scope": "Explicit registrations in PDFTeX DVI profiles. Original PDF CMaps observe registration values; Baren exposes retained values through EngineResult.pdfGlyphToUnicodeMappings. PageDocument JSON, HTML and WebKit PDF output do not yet consume these registrations. A null mapping explicitly suppresses that glyph after a range-invalid numeric registration. No implicit format-preloaded glyph table or automatic uniXXXX glyph inference is exposed."
+}
