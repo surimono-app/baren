@@ -130,8 +130,7 @@ Most Swift tests use bundled fixtures. Some independent reference comparisons re
 On memory-constrained build hosts, start with `-j 1`. Swift 6.4.3 can also reduce compiler memory with the following optional test invocation:
 
 ```sh
-swift test --build-system native -j 1 -Xswiftc -gnone \
- 
+swift test --build-system native -j 1 -Xswiftc -gnone
 ```
 
 The [Tools guide](Tools/README.md) describes the included generators and comparison helpers. Generated font and Unicode resources are already included; rebuilding them is optional and requires the specified upstream inputs. Preserve fixed reference expectations when changing the compiler. Add a small reproducer and compare against the relevant upstream behavior for new compatibility work.
