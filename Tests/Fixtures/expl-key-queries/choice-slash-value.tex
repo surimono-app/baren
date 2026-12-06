@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{mode.choices:nn={a/b,c}{\typeout{BAREN-KEY-QUERY:choice=\l_keys_choice_tl/\int_use:N\l_keys_choice_int/#1}},mode/unknown.code:n={\typeout{BAREN-KEY-QUERY:unknown=\tl_to_str:n{#1}}}}
+\keys_set:nn{probe}{mode=a/b}
+\keys_set:nn{probe/mode/a}{b=direct}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\bool_new:N\l_probe_bool
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\keys_define:nn{probe}{flag.undefine:}
+\let\savedsetter\bool_set_true:N
+\protected\long\def\bool_set_true:N#1{\typeout{BAREN-KEY-QUERY:current-bool-setter}\tex_let:D#1=\c_false_bool}
+\keys_set:nn{probe/flag}{true=ignored}
+\let\bool_set_true:N\savedsetter
+\typeout{BAREN-KEY-QUERY:bool=\bool_if:NTF\l_probe_bool{T}{F}}
+\ExplSyntaxOff\makeatother
+\begin{document}\pagestyle{empty}A\end{document}

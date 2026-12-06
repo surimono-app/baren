@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedconstructor\bool_new:N
+\protected\long\def\bool_new:N#1{\typeout{BAREN-KEY-QUERY:constructor}\savedconstructor#1}
+\def\probe_hook{\typeout{BAREN-KEY-QUERY:outer-hook-target=\ifdefined\l_probe_bool T\else F\fi}}
+\afterassignment\probe_hook
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\let\bool_new:N\savedconstructor
+\typeout{BAREN-KEY-QUERY:final=\bool_if:NTF\l_probe_bool{T}{F}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

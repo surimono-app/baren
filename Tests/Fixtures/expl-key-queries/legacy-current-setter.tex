@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\keys_define:nn{probe}{flag.legacy_if_set:n=probe_flag}
+\keys_define:nn{probe}{flag.undefine:}
+\let\savedsetter\legacy_if_set_true:n
+\protected\long\def\legacy_if_set_true:n#1{\typeout{BAREN-KEY-QUERY:current-legacy-setter}\cs_set_eq:cc{if#1}{iffalse}}
+\keys_set:nn{probe/flag}{true=ignored}
+\let\legacy_if_set_true:n\savedsetter
+\typeout{BAREN-KEY-QUERY:legacy=\ifprobe_flag T\else F\fi}
+\ExplSyntaxOff\makeatother
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn {} { root.code:n = {\typeout{BAREN-KEY-QUERY:root=#1}},
+  /root.code:n = {\typeout{BAREN-KEY-QUERY:slash=#1}},
+  //root.code:n = {\typeout{BAREN-KEY-QUERY:double=#1}} }
+\keys_set:nn {} { root=A, /root=B, //root=C }
+\typeout{BAREN-KEY-QUERY:slash-exists=\keys_if_exist:nnTF{}{root}{T}{F}}
+\typeout{BAREN-KEY-QUERY:double-exists=\keys_if_exist:nnTF{}{/root}{T}{F}}
+{\keys_define:nn {} {/root.undefine:}
+ \typeout{BAREN-KEY-QUERY:slash-deleted=\keys_if_exist:nnTF{}{root}{T}{F}}
+ \keys_set:nn {} {root=D,//root=E}}
+\keys_set:nn {} {/root=F}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

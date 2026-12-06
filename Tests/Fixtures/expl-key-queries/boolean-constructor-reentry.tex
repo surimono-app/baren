@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{flag.code:n={\typeout{BAREN-KEY-QUERY:old=#1}}}
+\let\savedconstructor\bool_new:N
+\protected\long\def\bool_new:N#1{
+\typeout{BAREN-KEY-QUERY:constructor-begin}
+\keys_set:nn{probe}{flag=inside-constructor}
+\keys_define:nn{probe}{flag.code:n={\typeout{BAREN-KEY-QUERY:constructor-code=##1}}}
+\savedconstructor#1
+\typeout{BAREN-KEY-QUERY:constructor-end}}
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\let\bool_new:N\savedconstructor
+\keys_set:nn{probe}{flag=true}
+\typeout{BAREN-KEY-QUERY:final=\bool_if:NTF\l_probe_bool{T}{F}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -45,11 +45,20 @@ final class ExplKeyQueryTests: XCTestCase {
 
     func testExistingCodeAndUnknownDoNotImplyOtherKeys() throws { try compare("existence.tex") }
     func testLiteralPathsAndSecondArgumentExpansion() throws { try compare("paths.tex") }
+    func testRootAndLeadingSlashKeysRemainIndependent() throws { try compare("root-paths.tex") }
     func testDeletionAndRedefinitionRespectGroups() throws { try compare("deletion-scope.tex") }
     func testDeletionClearsValidationMetadata() throws { try compare("validation-reset.tex") }
     func testChoiceChildrenOutliveParentDeletion() throws { try compare("choice-children.tex") }
     func testGeneratedChoicesRemainIndependentAndLastDuplicateWins() throws { try compare("generated-choices.tex") }
     func testBooleanChildrenExistAndIgnoreTheirValue() throws { try compare("boolean-children.tex") }
+    func testBooleanChildrenCallTheCurrentSetter() throws { try compare("boolean-current-setter.tex") }
+    func testLegacyChildrenCallTheCurrentSetter() throws { try compare("legacy-current-setter.tex") }
+    func testBooleanDeclarationCallsTheCurrentConstructor() throws { try compare("boolean-current-constructor.tex") }
+    func testBooleanConstructorSeesOldKeyAndReturnsBeforeRegistration() throws { try compare("boolean-constructor-reentry.tex") }
+    func testBooleanDeclarationCallsTheCurrentExistenceFunction() throws { try compare("boolean-current-existence.tex") }
+    func testConstructorAssignmentHookRunsBeforeBooleanKeyRegistration() throws { try compare("boolean-constructor-hook.tex") }
+    func testChoiceValuesAreStringifiedAndTrimmedWithoutExpansion() throws { try compare("choice-value-tokens.tex") }
+    func testSlashChoicesUseCanonicalPathsThroughParentAndChild() throws { try compare("choice-slash-value.tex") }
     func testPredicateAliasesAndCurrentVariantBases() throws { try compare("predicate-and-alias.tex") }
     func testSelectorsUseTheCurrentExpl3Helpers() throws { try compare("selector-helpers.tex") }
     func testUndefinedNamesAreStringifiedWithoutExpansion() throws { try compare("undefined-query.tex") }
@@ -57,6 +66,9 @@ final class ExplKeyQueryTests: XCTestCase {
 
     func testReferenceRejectedPropertyValue() throws {
         try reject(["negative/deletion-value.tex": "undefine: does not take a value"])
+    }
+    func testOuterAssignmentHookOnBooleanDeclarationRemainsUnsupported() throws {
+        try reject(["negative/boolean-declaration-hook.tex": "Pending afterassignment is unsupported for boolean key declaration"])
     }
     func testOriginalValidParserHooksRemainExplicitlyUnsupported() throws {
         try reject([

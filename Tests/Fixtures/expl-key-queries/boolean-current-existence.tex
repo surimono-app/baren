@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedexists\bool_if_exist:NF
+\protected\long\def\bool_if_exist:NF#1#2{\typeout{BAREN-KEY-QUERY:current-existence}\savedexists#1{#2}}
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\let\bool_if_exist:NF\savedexists
+\keys_set:nn{probe}{flag=false}
+\typeout{BAREN-KEY-QUERY:final=\bool_if:NTF\l_probe_bool{T}{F}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

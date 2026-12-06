@@ -155,6 +155,109 @@
         "BAREN-KEY-QUERY:use-helper=changed"
       ],
       "errors": []
+    },
+    "root-paths.tex": {
+      "sha256": "1a8fce3bf18af5582e39451a0c85e4348ed9329236c11c9a5d69596160099d4d",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:root=A",
+        "BAREN-KEY-QUERY:slash=B",
+        "BAREN-KEY-QUERY:double=C",
+        "BAREN-KEY-QUERY:slash-exists=T",
+        "BAREN-KEY-QUERY:double-exists=T",
+        "BAREN-KEY-QUERY:slash-deleted=F",
+        "BAREN-KEY-QUERY:root=D",
+        "BAREN-KEY-QUERY:double=E",
+        "BAREN-KEY-QUERY:slash=F"
+      ],
+      "errors": []
+    },
+    "boolean-current-setter.tex": {
+      "sha256": "279a9e5530837df9ad1f7d8099e49f3804e898727b9985812e9d0a72552b41c1",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:current-bool-setter",
+        "BAREN-KEY-QUERY:bool=F"
+      ],
+      "errors": []
+    },
+    "legacy-current-setter.tex": {
+      "sha256": "aaf64a85f7c193bbeab3acb6cea356342ddaf0797785cba14dd67da23f6732b9",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:current-legacy-setter",
+        "BAREN-KEY-QUERY:legacy=F"
+      ],
+      "errors": []
+    },
+    "boolean-current-constructor.tex": {
+      "sha256": "0e48ee4e5f761018af975079ec10ce41f9a435c52c53fb02cfb9dfc49cfc3dde",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:current-constructor",
+        "BAREN-KEY-QUERY:constructed=F"
+      ],
+      "errors": []
+    },
+    "boolean-constructor-reentry.tex": {
+      "sha256": "f5c66c0039bb1ac8e373230724de24f97e806955a72dbdcb2decc8b92549991a",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:constructor-begin",
+        "BAREN-KEY-QUERY:old=inside-constructor",
+        "BAREN-KEY-QUERY:constructor-end",
+        "BAREN-KEY-QUERY:final=T"
+      ],
+      "errors": []
+    },
+    "boolean-current-existence.tex": {
+      "sha256": "9d82ffa5c1a11fac9070292dc0e4442d1995947403401522201327106fcf4081",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:current-existence",
+        "BAREN-KEY-QUERY:final=F"
+      ],
+      "errors": []
+    },
+    "boolean-constructor-hook.tex": {
+      "sha256": "696da4d1c62ae331c09af97f865f78cf5c93c761ab65ff397e096a888810b930",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:constructor-begin",
+        "BAREN-KEY-QUERY:inner-hook-target=F",
+        "BAREN-KEY-QUERY:old=inside-hook",
+        "BAREN-KEY-QUERY:constructor-end",
+        "BAREN-KEY-QUERY:final=T"
+      ],
+      "errors": []
+    },
+    "choice-value-tokens.tex": {
+      "sha256": "9697cc1b7922001ca6a80c151d520cf56bf6928b3f4da4d5e4eeda8d47de0ca8",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:unknown=\\selection ",
+        "BAREN-KEY-QUERY:one"
+      ],
+      "errors": []
+    },
+    "choice-slash-value.tex": {
+      "sha256": "8940f02b1d4df934e7228e36b202c621e240455abe883e0e92771adce05aa270",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:choice=a/b/1/a/b",
+        "BAREN-KEY-QUERY:choice=a/b/1/a/b"
+      ],
+      "errors": []
+    },
+    "negative/boolean-declaration-hook.tex": {
+      "sha256": "db09e8feea39318d9879329c4bf34186c90d7429a0aa963e531609aad13c4061",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-QUERY:outer-hook-target=F",
+        "BAREN-KEY-QUERY:constructor",
+        "BAREN-KEY-QUERY:final=F"
+      ],
+      "errors": []
     }
   }
 }

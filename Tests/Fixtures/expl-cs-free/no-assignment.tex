@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\count255=0\relax
+\def\probe_hook{\typeout{BAREN-CS-FREE:hook-count=\number\count255}}
+\afterassignment\probe_hook
+\cs_if_free:cTF{probe_missing}{}{\typeout{BAREN-CS-FREE:wrong}}
+\count255=4\relax
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

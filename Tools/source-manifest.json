@@ -1174,8 +1174,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 95274,
-      "sha256": "98849968c13c08ebf83d3d26db83df7e612b0dec39de9f61e4002ee57c011874",
+      "bytes": 95357,
+      "sha256": "b8f65d7e9bfbaadf4245cb89c85f6a8b723d21bb6a3f0fd079043583f19fee7e",
       "mode": "100644"
     },
     {
@@ -1188,6 +1188,12 @@
       "path": "Sources/BarenCore/EngineExplBoolean.swift",
       "bytes": 4771,
       "sha256": "408f0746e409035cd9b86f6473bd0bb8a135b7082cfc02d70627dcb76e62cdd3",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplCSFree.swift",
+      "bytes": 1747,
+      "sha256": "7b276b285adbffa3828a2164b88a1bb89b4ec3fda8d00b29fbc046f1c976a5ff",
       "mode": "100644"
     },
     {
@@ -1230,6 +1236,12 @@
       "path": "Sources/BarenCore/EngineExplIO.swift",
       "bytes": 9497,
       "sha256": "0f195cc3900b8f53b4bf51f692c6922ebceca6ed77268dc3440bf976128c3e56",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplKeyProperties.swift",
+      "bytes": 1085,
+      "sha256": "38eb0041ea75cf9041b91e89f687a0ecedd95da45316a3049d431af7f3f2a7c2",
       "mode": "100644"
     },
     {
@@ -1414,8 +1426,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKeys.swift",
-      "bytes": 22455,
-      "sha256": "27d3136bbc6919e01c14df22b5a7e8e054600925a294b5462e70dee2be98bee0",
+      "bytes": 24498,
+      "sha256": "a317d2b6087bf27b3db7b030591ddeadad0ced139278883183f843948662a666",
       "mode": "100644"
     },
     {
@@ -1588,8 +1600,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardClasses.swift",
-      "bytes": 25141,
-      "sha256": "b731722225cca3d1b5f60ded9a5c114f9057c128e0de9b31de8422b3ce8c3de0",
+      "bytes": 25216,
+      "sha256": "ecd7d1e436ff5f534b15a4bd71d0eccd4a0503b6d30775b6ff668b433326174b",
       "mode": "100644"
     },
     {
@@ -3615,6 +3627,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/ExplCSFreeTests.swift",
+      "bytes": 2461,
+      "sha256": "8c9ade01b11599294dff71230cf5cd59be90be0c1f44dcc070f8174914a43537",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/ExplClistClearTests.swift",
       "bytes": 3044,
       "sha256": "12c109941748384dd3818cace7286af79f24286f6ef2a9d0441f821ecb4a7128",
@@ -3688,8 +3706,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplKeyQueryTests.swift",
-      "bytes": 3569,
-      "sha256": "d663f33b3103d49181c9593355e0d2bb6748eefc487892edc66cb284c7a5ff3e",
+      "bytes": 4823,
+      "sha256": "9921569aaa00da830fd2cfe6224642d0101bf477e484f6164afbcb8eed1249b8",
       "mode": "100644"
     },
     {
@@ -6951,6 +6969,48 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/expl-cs-free/current-stop.tex",
+      "bytes": 435,
+      "sha256": "9fce0a765f99bc0fcd59bb1b8e51768e0be187bd30a6819639bb7bb4b0d5b098",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/expected.json",
+      "bytes": 2199,
+      "sha256": "cf6cdce52fdf8c1ab6d7fa01be074169be79add13b4e806c467ee02cba19cb2d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/meaning.tex",
+      "bytes": 831,
+      "sha256": "c5ebdbc80d00b2c28d6eae1a4de9935702f1c30925a8080cb0ca003a364435f6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/name-expansion.tex",
+      "bytes": 380,
+      "sha256": "3a7a0cc9afb575c18860e7ab3c0f5acae12142f046efba35f09b22131aad7f0a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/negative/undefined-name.tex",
+      "bytes": 119,
+      "sha256": "b090decf4a13dc0c67df4c4ca9c99fdd2a27c2e44acd0a80a39f6175e608ace8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/no-assignment.tex",
+      "bytes": 298,
+      "sha256": "19f839443c750c9b26e542e9bcede7b0c6a95583e08ca0f52d1b38dc0fb4373b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free/saved-primitives.tex",
+      "bytes": 497,
+      "sha256": "dea78351c9b4646f7b16476bb656c3c91b9ee582c6b9c84e7c5c0a78179aaccb",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/expl-dependency/callback-condition-depth.tex",
       "bytes": 460,
       "sha256": "08527829dc2f10456474784cd8cf7522c9e8d4ed063cad8af3b82527f7653b0f",
@@ -7755,9 +7815,51 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/expl-key-queries/boolean-constructor-hook.tex",
+      "bytes": 683,
+      "sha256": "696da4d1c62ae331c09af97f865f78cf5c93c761ab65ff397e096a888810b930",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/boolean-constructor-reentry.tex",
+      "bytes": 659,
+      "sha256": "f5c66c0039bb1ac8e373230724de24f97e806955a72dbdcb2decc8b92549991a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/boolean-current-constructor.tex",
+      "bytes": 448,
+      "sha256": "0e48ee4e5f761018af975079ec10ce41f9a435c52c53fb02cfb9dfc49cfc3dde",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/boolean-current-existence.tex",
+      "bytes": 424,
+      "sha256": "9d82ffa5c1a11fac9070292dc0e4442d1995947403401522201327106fcf4081",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/boolean-current-setter.tex",
+      "bytes": 524,
+      "sha256": "279a9e5530837df9ad1f7d8099e49f3804e898727b9985812e9d0a72552b41c1",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/expl-key-queries/choice-children.tex",
       "bytes": 753,
       "sha256": "3b556d8eec70c49ad6a39a17f6e150e6735068d485e7261f94fdb5006b16ac1f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/choice-slash-value.tex",
+      "bytes": 374,
+      "sha256": "8940f02b1d4df934e7228e36b202c621e240455abe883e0e92771adce05aa270",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/choice-value-tokens.tex",
+      "bytes": 351,
+      "sha256": "9697cc1b7922001ca6a80c151d520cf56bf6928b3f4da4d5e4eeda8d47de0ca8",
       "mode": "100644"
     },
     {
@@ -7774,8 +7876,8 @@
     },
     {
       "path": "Tests/Fixtures/expl-key-queries/expected.json",
-      "bytes": 4863,
-      "sha256": "9d9472f0bd7c3fc9f2ec7e6c702a607731d53c624f62d0ae431f60100284cda0",
+      "bytes": 8095,
+      "sha256": "98ecf31d38826aec46a8e7344dbe9f931eae5151a55c84cc6e677e683814cc0a",
       "mode": "100644"
     },
     {
@@ -7785,9 +7887,21 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/expl-key-queries/legacy-current-setter.tex",
+      "bytes": 516,
+      "sha256": "aaf64a85f7c193bbeab3acb6cea356342ddaf0797785cba14dd67da23f6732b9",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/expl-key-queries/negative/afterassignment.tex",
       "bytes": 316,
       "sha256": "7e7e5b6beae3033e526c6ab481e09e79a959d9ebc7d8f15dc17291a48b9777e7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/negative/boolean-declaration-hook.tex",
+      "bytes": 502,
+      "sha256": "db09e8feea39318d9879329c4bf34186c90d7429a0aa963e531609aad13c4061",
       "mode": "100644"
     },
     {
@@ -7818,6 +7932,12 @@
       "path": "Tests/Fixtures/expl-key-queries/query-pending-hook.tex",
       "bytes": 286,
       "sha256": "872a97fa2997ca2900c7df44c8bdf0efaafad60ed2e93f6948698f7f8e6bde52",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-key-queries/root-paths.tex",
+      "bytes": 656,
+      "sha256": "1a8fce3bf18af5582e39451a0c85e4348ed9329236c11c9a5d69596160099d4d",
       "mode": "100644"
     },
     {
@@ -16005,6 +16125,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_expl_cs_free.py",
+      "bytes": 1309,
+      "sha256": "4e2f13726288396bde80374dc6853d8084dcbe3ba04a3aee966f8c6584f000e3",
+      "mode": "100755"
+    },
+    {
       "path": "Tools/verify_expl_e_expansion.py",
       "bytes": 1440,
       "sha256": "3215a72caa21c7f5ecc25646c735ba9e9522d9f11896970a30a306f447277d44",
@@ -16036,8 +16162,8 @@
     },
     {
       "path": "Tools/verify_expl_key_queries.py",
-      "bytes": 1643,
-      "sha256": "8b0eb9c7bfd306ab8161b716f3157f7a85d81a5e561ae38e9dd9e1896a02a0d6",
+      "bytes": 1758,
+      "sha256": "c7fa5784e822fb661f4b3640afd527733f61eae69e12467bcf63dea3692c599b",
       "mode": "100644"
     },
     {

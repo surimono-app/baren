@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_suffix{full}\def\probe_full{x}
+\cs_if_free:cF{probe_\probe_suffix}{\typeout{BAREN-CS-FREE:expanded-name}}
+\begingroup
+\long\def\cs_if_free:NTF#1#2#3{#3}
+\cs_if_free:cTF{probe_missing}{\typeout{BAREN-CS-FREE:independent-named}}{\typeout{BAREN-CS-FREE:wrong}}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

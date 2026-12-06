@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_full{x}\def\probe_empty{}\let\probe_relax\relax
+\cs_if_free:NT\probe_missing{\typeout{BAREN-CS-FREE:missing-N}}
+\cs_if_free:cT{probe_missing}{\typeout{BAREN-CS-FREE:missing-c}}
+\ifcsname probe_missing\endcsname\typeout{BAREN-CS-FREE:wrong}\else\typeout{BAREN-CS-FREE:not-created}\fi
+\cs_if_free:NT\probe_relax{\typeout{BAREN-CS-FREE:relax-N}}
+\cs_if_free:cT{probe_relax}{\typeout{BAREN-CS-FREE:relax-c}}
+\cs_if_free:NF\probe_full{\typeout{BAREN-CS-FREE:full}}
+\cs_if_free:cF{probe_empty}{\typeout{BAREN-CS-FREE:empty}}
+\cs_if_free:cF{relax}{\typeout{BAREN-CS-FREE:wrong}}
+\cs_if_free:cF{def}{\typeout{BAREN-CS-FREE:primitive}}
+\typeout{BAREN-CS-FREE:predicate=\cs_if_free_p:N\probe_missing/\cs_if_free_p:c{probe_full}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

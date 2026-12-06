@@ -12,6 +12,7 @@ BOUNDARIES = {
     'negative/deletion-value.tex': 'undefine: does not take a value',
     'negative/afterassignment.tex': 'Pending afterassignment is unsupported for key deletion',
     'negative/globaldefs.tex': 'Nonzero globaldefs is unsupported',
+    'negative/boolean-declaration-hook.tex': 'Pending afterassignment is unsupported for boolean key declaration',
 }
 
 

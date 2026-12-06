@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "current-stop.tex": {
+      "sha256": "9fce0a765f99bc0fcd59bb1b8e51768e0be187bd30a6819639bb7bb4b0d5b098",
+      "exit": 0,
+      "trace": [
+        "BAREN-CS-FREE:missing-N",
+        "BAREN-CS-FREE:missing-c",
+        "BAREN-CS-FREE:current-stop-N",
+        "BAREN-CS-FREE:current-stop-c"
+      ],
+      "errors": []
+    },
+    "meaning.tex": {
+      "sha256": "c5ebdbc80d00b2c28d6eae1a4de9935702f1c30925a8080cb0ca003a364435f6",
+      "exit": 0,
+      "trace": [
+        "BAREN-CS-FREE:missing-N",
+        "BAREN-CS-FREE:missing-c",
+        "BAREN-CS-FREE:not-created",
+        "BAREN-CS-FREE:relax-N",
+        "BAREN-CS-FREE:relax-c",
+        "BAREN-CS-FREE:full",
+        "BAREN-CS-FREE:empty",
+        "BAREN-CS-FREE:primitive",
+        "BAREN-CS-FREE:predicate=\\c_true_bool /\\c_false_bool "
+      ],
+      "errors": []
+    },
+    "name-expansion.tex": {
+      "sha256": "3a7a0cc9afb575c18860e7ab3c0f5acae12142f046efba35f09b22131aad7f0a",
+      "exit": 0,
+      "trace": [
+        "BAREN-CS-FREE:expanded-name",
+        "BAREN-CS-FREE:independent-named"
+      ],
+      "errors": []
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "b090decf4a13dc0c67df4c4ca9c99fdd2a27c2e44acd0a80a39f6175e608ace8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "no-assignment.tex": {
+      "sha256": "19f839443c750c9b26e542e9bcede7b0c6a95583e08ca0f52d1b38dc0fb4373b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CS-FREE:hook-count=4"
+      ],
+      "errors": []
+    },
+    "saved-primitives.tex": {
+      "sha256": "dea78351c9b4646f7b16476bb656c3c91b9ee582c6b9c84e7c5c0a78179aaccb",
+      "exit": 0,
+      "trace": [
+        "BAREN-CS-FREE:saved=missing/full/relax"
+      ],
+      "errors": []
+    }
+  }
+}

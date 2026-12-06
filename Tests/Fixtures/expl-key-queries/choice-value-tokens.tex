@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\selection{one}
+\keys_define:nn{probe}{mode.choice:,mode/one.code:n={\typeout{BAREN-KEY-QUERY:one}},mode/unknown.code:n={\typeout{BAREN-KEY-QUERY:unknown=\tl_to_str:n{#1}}}}
+\keys_set:nn{probe}{mode=\selection}
+\keys_set:nn{probe}{mode={~one~}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\def\probe_full{x}\let\probe_relax\relax
+\begingroup
+\long\def\@firstoftwo#1#2{#2}\long\def\@secondoftwo#1#2{#1}
+\let\ifdefined\relax\let\ifx\relax\let\ifcsname\relax
+\xdef\probe_result{\cs_if_free:NTF\probe_missing{missing}{wrong}/\cs_if_free:cTF{probe_full}{wrong}{full}/\cs_if_free:cTF{probe_relax}{relax}{wrong}}
+\endgroup
+\typeout{BAREN-CS-FREE:saved=\probe_result}
+\ExplSyntaxOff\makeatother\begin{document}\pagestyle{empty}A\end{document}

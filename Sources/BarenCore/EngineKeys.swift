@@ -16,7 +16,6 @@ struct FormatKey {
         case unknown(TeXMacro)
         case lockedLoad
         case tokenList(TeXToken, global: Bool)
-        case fixedBoolean(TeXSymbol, value: Bool, global: Bool, legacy: Bool)
         case choice
         case invalidChoice
         case invalidBoolean
@@ -64,7 +63,7 @@ extension EngineJob {
 
     func formatKey(module: String, name: String) -> FormatKey? {
         let path = keyPath(module: module, name: name)
-        return state.formatKeys[path.module]?[path.key]
+        return state.formatKeys[path.storageModule]?[path.key]
     }
 
     func expandFormatKeyExistence() throws {
@@ -73,15 +72,19 @@ extension EngineJob {
         let module = try spellTokens(argument())
         let name = try spellTokens(argument())
         let path = keyPath(module: "", name: module + "/" + name)
-        let key = state.formatKeys[path.module]?[path.key]
+        let key = state.formatKeys[path.storageModule]?[path.key]
         let exists = key?.action != nil && key?.canonicalPath == path.full
         try push([controlToken(exists ? "use_i:nn" : "use_ii:nn")])
     }
 
-    private func keyPath(module: String, name: String) -> (module: String, key: String, full: String) {
+    private func keyPath(module: String, name: String) -> (module: String, key: String, full: String, storageModule: String) {
         let path = (module.isEmpty ? name : module + "/" + name)
             .split(separator: "/", omittingEmptySubsequences: false).map { trimTeXWhitespace($0, includeNewlines: false) }
-        return (path.dropLast().joined(separator: "/"), path.last ?? "", path.joined(separator: "/"))
+        let parent = path.dropLast().joined(separator: "/")
+        // Keep a root key and a leading-slash key in distinct namespaces.
+        // Both have an empty parent string, but only the latter has a slash.
+        let storage = path.count > 1 ? "/" + parent : ""
+        return (parent, path.last ?? "", path.joined(separator: "/"), storage)
     }
 
     private func keyMacro(_ body: [TeXToken]) throws -> TeXMacro {
@@ -152,14 +155,36 @@ extension EngineJob {
         let path = keyPath(module: "", name: try textValue([controlToken("l_keys_path_str")]))
         // Initialization may call user code, including the previous definition
         // of this key. Install the new action only after that code returns.
-        state.formatKeys[path.module, default: [:]][path.key, default: FormatKey()].action = .tokenList(target, global: global)
-        state.formatKeys[path.module]?[path.key]?.canonicalPath = path.full
+        state.formatKeys[path.storageModule, default: [:]][path.key, default: FormatKey()].action = .tokenList(target, global: global)
+        state.formatKeys[path.storageModule]?[path.key]?.canonicalPath = path.full
+    }
+
+    func registerBooleanKey() throws {
+        let flags = try textArg()
+        let target = try nonspace("boolean key target")
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment is unsupported for boolean key registration")
+        }
+        let path = keyPath(module: "", name: try textValue([controlToken("l_keys_path_str")]))
+        var key = state.formatKeys[path.storageModule]?[path.key] ?? FormatKey()
+        key.canonicalPath = path.full
+        let children = try initializeChoiceKey(&key, module: "", name: path.full)
+        for flag in [true, false] {
+            let value = flag != flags.contains("i")
+            let setter = "bool_" + (flags.contains("g") ? "g" : "")
+                + "set_" + (value ? "true" : "false") + ":N"
+            setChoiceAction(.code(try keyMacro([controlToken(setter), target])),
+                            module: children, name: flag ? "true" : "false")
+        }
+        setChoiceAction(.invalidBoolean, module: children, name: "unknown")
+        key.fallback = symbolList("true", point)
+        state.formatKeys[path.storageModule, default: [:]][path.key] = key
     }
 
     func lockLoadKeys(_ module: String) {
         for name in state.loadKeysByDeclarationModule[module] ?? [] {
             let path = keyPath(module: module, name: name)
-            state.formatKeys[path.module]?[path.key]?.action = .lockedLoad
+            state.formatKeys[path.storageModule]?[path.key]?.action = .lockedLoad
         }
     }
 
@@ -184,16 +209,17 @@ extension EngineJob {
         try validateBody(body, parameters: 2)
         let macro = TeXMacro(prefix: [], delimiters: [[], []], body: body, optionalFirst: nil, isLong: true)
         let path = keyPath(module: module, name: "unknown")
-        state.formatKeys[path.module, default: [:]][path.key, default: FormatKey()].action = .unknown(macro)
-        state.formatKeys[path.module]?[path.key]?.canonicalPath = path.full
+        state.formatKeys[path.storageModule, default: [:]][path.key, default: FormatKey()].action = .unknown(macro)
+        state.formatKeys[path.storageModule]?[path.key]?.canonicalPath = path.full
     }
 
     private func defineKey(module: String, name: String, property: String, raw: [TeXToken]?) throws {
         guard !name.isEmpty else { throw fail("Empty key name") }
         let path = keyPath(module: module, name: name)
-        var key = state.formatKeys[path.module]?[path.key] ?? FormatKey()
+        var key = state.formatKeys[path.storageModule]?[path.key] ?? FormatKey()
         key.canonicalPath = path.full
         let value = keyValue(raw ?? [])
+        var afterDefinition: [TeXToken] = []
         switch property {
         case "undefine:":
             guard raw == nil else { throw fail("undefine: does not take a value") }
@@ -202,7 +228,7 @@ extension EngineJob {
             }
             // l3keys deletes the code, default and validation metadata for
             // this exact key. Child keys remain independent definitions.
-            state.formatKeys[path.module]?.removeValue(forKey: path.key)
+            state.formatKeys[path.storageModule]?.removeValue(forKey: path.key)
             return
         case "code:n", "code":
             key.action = .code(try keyMacro(value))
@@ -213,23 +239,23 @@ extension EngineJob {
             if flag == "true" { state.keysPassedToPackages.insert(path.key) }
             else { state.keysPassedToPackages.remove(path.key) }
         case "if", "ifnot", "legacy_if_set:n", "legacy_if_gset:n", "legacy_if_set_inverse:n", "legacy_if_gset_inverse:n":
-            let suffix = try textValue(value)
-            let target = TeXSymbol.control("if" + suffix)
-            if !isDefined(target) {
-                assign(target, .alias(.control("iffalse")), global: false)
-                for flag in ["true", "false"] {
-                    setTokenMacro(suffix + flag, [controlToken("let"), controlToken("if" + suffix), controlToken("if" + flag)])
-                }
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment is unsupported for boolean key declaration")
             }
             let children = try initializeChoiceKey(&key, module: module, name: name)
             let inverse = property == "ifnot" || property.contains("_inverse")
             for flag in [true, false] {
-                setChoiceAction(.fixedBoolean(target, value: flag != inverse,
-                    global: property.contains("_gset"), legacy: true),
-                    module: children, name: flag ? "true" : "false")
+                let setter = "legacy_if_" + (property.contains("_gset") ? "g" : "")
+                    + "set_" + (flag != inverse ? "true" : "false") + ":n"
+                setChoiceAction(.code(try keyMacro([controlToken(setter)] + braceKeyArgument(value))),
+                                module: children, name: flag ? "true" : "false")
             }
             setChoiceAction(.invalidBoolean, module: children, name: "unknown")
             key.fallback = symbolList("true", point)
+            let targetName = symbolList("if", point) + value
+            // Legacy keys install their child code before calling newif.
+            afterDefinition = [controlToken("cs_if_exist:cF")] + braceKeyArgument(targetName)
+                + braceKeyArgument([controlToken("exp_args:Nc"), controlToken("newif")] + braceKeyArgument(targetName))
         case "tl_set:N", "tl_gset:N", "tl_set:c", "tl_gset:c", "store":
             guard afterAssignmentToken == nil else {
                 throw fail("Pending afterassignment is unsupported for token-list key declaration")
@@ -237,7 +263,7 @@ extension EngineJob {
             keyContexts.append(FormatKeyContext(meanings: FormatKeyContext.variables.map { state.definitions[.control($0)] },
                                                 choiceIndex: state.counts[39] ?? 0, rejectPendingAssignmentHook: true))
             try push([controlToken("baren@restorekey")])
-            let fullPath = path.module.isEmpty ? path.key : path.module + "/" + path.key
+            let fullPath = path.full
             // A constructor sees the declaration path. Other public key
             // context values retain their enclosing values during definition.
             setTokenMacro("l_keys_path_str", symbolList(fullPath, point))
@@ -266,16 +292,26 @@ extension EngineJob {
             return
         case "bool_set:N", "bool_gset:N", "bool_set_inverse:N", "bool_gset_inverse:N":
             guard value.count == 1 else { throw fail("A key variable must be one control sequence") }
-            let target = try definitionTarget(value[0])
-            if !isDefined(target) { assign(target, .characterConstant(0), global: true) }
-            let children = try initializeChoiceKey(&key, module: module, name: name)
-            for flag in [true, false] {
-                setChoiceAction(.fixedBoolean(target, value: flag != property.contains("_inverse:"),
-                    global: property.hasPrefix("bool_gset"), legacy: false),
-                    module: children, name: flag ? "true" : "false")
+            guard afterAssignmentToken == nil else {
+                throw fail("Pending afterassignment is unsupported for boolean key declaration")
             }
-            setChoiceAction(.invalidBoolean, module: children, name: "unknown")
-            key.fallback = symbolList("true", point)
+            let target = value[0]
+            _ = try definitionTarget(target)
+            keyContexts.append(FormatKeyContext(meanings: FormatKeyContext.variables.map { state.definitions[.control($0)] },
+                                                choiceIndex: state.counts[39] ?? 0, rejectPendingAssignmentHook: true))
+            try push([controlToken("baren@restorekey")])
+            setTokenMacro("l_keys_path_str", symbolList(path.full, point))
+            setTokenMacro("l_keys_path_tl", symbolList(path.full, point))
+            // Constructors and existence helpers are ordinary replaceable
+            // functions. The old key stays visible until they return.
+            let create = [controlToken("bool_if_exist:NF"), target]
+                + braceKeyArgument([controlToken("bool_new:N"), target])
+            let flags = (property.hasPrefix("bool_gset") ? "g" : "")
+                + (property.contains("_inverse:") ? "i" : "")
+            let register = [controlToken("baren@defineboolkey")]
+                + braceKeyArgument(symbolList(flags, point)) + [target]
+            try push(create + register)
+            return
         case "choice:":
             guard raw == nil else { throw fail("choice: does not take a value") }
             _ = try initializeChoiceKey(&key, module: module, name: name)
@@ -309,13 +345,14 @@ extension EngineJob {
             else { state.loadKeysByDeclarationModule[module]?.remove(name) }
         default: throw fail("Unsupported key property: " + property)
         }
-        state.formatKeys[path.module, default: [:]][path.key] = key
+        state.formatKeys[path.storageModule, default: [:]][path.key] = key
+        try push(afterDefinition)
     }
 
     private func initializeChoiceKey(_ key: inout FormatKey, module: String, name: String) throws -> String {
         let path = keyPath(module: module, name: name)
         let parent = keyPath(module: "", name: path.module)
-        guard state.formatKeys[parent.module]?[parent.key]?.isChoice != true else {
+        guard state.formatKeys[parent.storageModule]?[parent.key]?.isChoice != true else {
             throw fail("Nested choice key: " + name)
         }
         key.action = .choice
@@ -326,10 +363,10 @@ extension EngineJob {
 
     private func setChoiceAction(_ action: FormatKey.Action, module: String, name: String) {
         let path = keyPath(module: module, name: name)
-        var child = state.formatKeys[path.module]?[path.key] ?? FormatKey()
+        var child = state.formatKeys[path.storageModule]?[path.key] ?? FormatKey()
         child.action = action
         child.canonicalPath = path.full
-        state.formatKeys[path.module, default: [:]][path.key] = child
+        state.formatKeys[path.storageModule, default: [:]][path.key] = child
     }
 
     func restoreKeyContext() throws {
@@ -348,7 +385,7 @@ extension EngineJob {
         let module = try textArg(), name = try textArg(), specified = try textArg() == "1"
         let supplied = try argument()
         let path = keyPath(module: module, name: name)
-        let keys = state.formatKeys[path.module]
+        let keys = state.formatKeys[path.storageModule]
         let known = keys?[path.key]?.action != nil
         if knownOnly && !known { return }
         let key = known ? keys?[path.key] : keys?["unknown"]
@@ -366,16 +403,16 @@ extension EngineJob {
         let keyString = symbolList(path.key, point)
         setTokenMacro("l_keys_key_str", keyString)
         setTokenMacro("l_keys_key_tl", keyString)
-        let fullPath = path.module.isEmpty ? path.key : path.module + "/" + path.key
+        let fullPath = path.full
         setTokenMacro("l_keys_path_str", symbolList(fullPath, point))
         setTokenMacro("l_keys_value_tl", value.flatMap { $0.symbol.category == 6 ? [$0, $0] : [$0] })
         // l3keys executes a choice child with the parent key's public context.
         // #1 receives the original tokens, including in a custom unknown arm.
         var chosen = action
         if case .choice = action {
-            let spelling = try textValue(value)
-            let children = state.formatKeys[fullPath]
-            guard let selected = children?[spelling]?.action ?? children?["unknown"]?.action else {
+            let spelling = try spellTokens(value)
+            guard let selected = formatKey(module: fullPath, name: spelling)?.action
+                    ?? formatKey(module: fullPath, name: "unknown")?.action else {
                 throw fail("Unsupported choice for " + name + ": " + spelling)
             }
             chosen = selected
@@ -397,9 +434,6 @@ extension EngineJob {
             // Keep the declaration's target token and look up the current
             // setter at use time, as the original generated key code does.
             try push([controlToken(global ? "tl_gset:Nn" : "tl_set:Nn"), target] + braceKeyArgument(value))
-        case .fixedBoolean(let target, let value, let global, let legacy):
-            if legacy { assign(target, .alias(.control(value ? "iftrue" : "iffalse")), global: global) }
-            else { assign(target, .characterConstant(value ? 1 : 0), global: global) }
         case .invalidBoolean:
             throw fail("Invalid boolean key value: " + (try textValue(value)))
         case .invalidChoice:
