@@ -1067,6 +1067,48 @@
       },
       "originalDVI_SHA256": "83f966ad51b85488791133759d603f510150157415a6ac25a0c6ce64b7984960",
       "originalPDF_SHA256": "76621d671adda68401f5c8a20f9b4f3d7e22bb6feeae6afe3b6ac757bb52a07a"
+    },
+    "aliased-opening.tex": {
+      "sha256": "d213dc02816c9a3bc67037e88a4050445ed829f329f43f1d4db7f42853d4fa34",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "warnings": [],
+      "errors": [],
+      "originalCMR10DestinationForA": "0042",
+      "mappings": {
+        "A": "0042"
+      },
+      "reviewRegression": true
+    },
+    "nul-glyph-name.tex": {
+      "sha256": "c8f94ef4854ff06267b5cfbf822648c7e142f16cf6fc5bd3b20393d89456966c",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "warnings": [],
+      "errors": [],
+      "originalCMR10DestinationForA": "005A",
+      "mappings": {
+        "A": "005A"
+      },
+      "reviewRegression": true
+    },
+    "nul-value.tex": {
+      "sha256": "2ee58194b9c0549298b08981d2a8590059d72c53e3a7e209fbe8c30102d261b5",
+      "exit": 0,
+      "trace": [
+        "BAREN-DONE"
+      ],
+      "warnings": [],
+      "errors": [],
+      "originalCMR10DestinationForA": "0059",
+      "mappings": {
+        "A": "0059"
+      },
+      "reviewRegression": true
     }
   },
   "stockMappingInput": {

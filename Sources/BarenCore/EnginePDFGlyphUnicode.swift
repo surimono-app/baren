@@ -73,11 +73,20 @@ extension EngineJob {
         while primitiveName(opening) == "relax" {
             opening = try expandedOperand("opening brace of pdfglyphtounicode")
         }
-        guard opening.symbol.category == 1 || primitiveName(opening) == "bgroup" else {
+        let aliasedOpeningBrace: Bool
+        if case .alias(let symbol)? = getMeaning(opening) {
+            aliasedOpeningBrace = symbol.category == 1
+        } else {
+            aliasedOpeningBrace = false
+        }
+        guard opening.symbol.category == 1 || primitiveName(opening) == "bgroup" || aliasedOpeningBrace else {
             throw fail("Expected opening brace of pdfglyphtounicode")
         }
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
-        return try spellDiagnosticTokens(expandedListBody(use: .diagnostic, balanced: true))
+        let text = try spellDiagnosticTokens(expandedListBody(use: .diagnostic, balanced: true))
+        // pdfTeX passes both arguments to its mapping table as C strings.
+        // Tokens following a NUL are scanned but do not belong to the key or value.
+        return String(decoding: text.utf8.prefix(while: { $0 != 0 }), as: UTF8.self)
     }
 }
