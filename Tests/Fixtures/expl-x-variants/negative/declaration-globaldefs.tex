@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_decl:nn#1#2{\typeout{BAREN-XVAR:declaration-call=#2}}
+\begingroup
+\globaldefs=-1
+\cs_generate_variant:Nn\probe_decl:nn{nx}
+\ifdefined\probe_decl:nx\typeout{BAREN-XVAR:negative-globaldefs=defined}\else\typeout{BAREN-XVAR:negative-globaldefs=absent}\fi
+\endgroup
+\ExplSyntaxOff
+\begin{document}X\end{document}

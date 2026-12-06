@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_nine:nnnnnnnnn#1#2#3#4#5#6#7#8#9{\typeout{BAREN-XVAR:ninth=#9}}
+\cs_generate_variant:Nn\probe_nine:nnnnnnnnn{nnnnnnnnx}
+\probe_nine:nnnnnnnnx{1}{2}{3}{4}{5}{6}{7}{8}{9}
+\ExplSyntaxOff
+\begin{document}X\end{document}

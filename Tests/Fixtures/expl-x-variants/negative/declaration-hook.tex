@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_decl:nn#1#2{\typeout{BAREN-XVAR:declaration-call=#2}}
+\def\probeAfter{\typeout{BAREN-XVAR:declaration-hook=fired}}
+\afterassignment\probeAfter
+\cs_generate_variant:Nn\probe_decl:nn{nx}
+\probe_decl:nx{}{A}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{BAREN-XVAR:args=[\detokenize{#1}]/[\detokenize{#2}]}}
+\cs_generate_variant:Nn\probe:nn{ex,xe}
+\let\reviewOriginalUse\use:x
+\protected\long\def\use:x#1{\typeout{BAREN-XVAR:usex=intercepted}\reviewOriginalUse{#1}}
+\exp_args:Nx\typeout{BAREN-XVAR:nx=called}
+\exp_args:Nxx\probe:nn{A}{B}
+\probe:ex{C}{D}
+\let\use:x\reviewOriginalUse
+\ExplSyntaxOff
+\begin{document}X\end{document}

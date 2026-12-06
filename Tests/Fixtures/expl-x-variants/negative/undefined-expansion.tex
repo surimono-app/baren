@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_bad:nn#1#2{}
+\cs_generate_variant:Nn\probe_bad:nn{nx}
+\probe_bad:nx{}{\undefinedExpansion}
+\ExplSyntaxOff
+\begin{document}X\end{document}

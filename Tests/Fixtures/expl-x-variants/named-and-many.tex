@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_named:Nnn#1#2#3{\typeout{BAREN-XVAR:named=\string#1/#2/#3}}
+\cs_generate_variant:Nn\probe_named:Nnn{cnx,Nnx}
+\def\probeValue{A}
+\probe_named:cnx{probeTarget}{N}{\probeValue}
+\probe_named:Nnx\probeTarget{N}{\probeValue}
+\cs_new_protected:Npn\probe_many:nnnnnnnn#1#2#3#4#5#6#7#8{
+ \typeout{BAREN-XVAR:many=#1/#2/#3/#4/#5/#6/#7/#8}}
+\cs_generate_variant:Nn\probe_many:nnnnnnnn{nnnnnnnx}
+\probe_many:nnnnnnnx{1}{2}{3}{4}{5}{6}{7}{\probeValue}
+\ExplSyntaxOff
+\begin{document}X\end{document}

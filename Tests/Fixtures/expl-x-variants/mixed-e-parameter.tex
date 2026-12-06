@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe:nn#1#2{\typeout{BAREN-XVAR:args=[\detokenize{#1}]/[\detokenize{#2}]}}
+\cs_generate_variant:Nn\probe:nn{ex,xe}
+\probe:ex{#1}{A}
+\ExplSyntaxOff
+\begin{document}X\end{document}

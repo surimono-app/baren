@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "frozenAtUTC": "2026-12-05T15:41:41.942194+00:00",
+  "scope": "Original pdfTeX observations. Ninth-argument conversion and x-variant generation under pending afterassignment or nonzero globaldefs are explicit implementation boundaries.",
+  "sources": {
+    "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+    "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+    "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+    "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+    "tex/latex/l3packages/l3keys2e/l3keys2e.sty": "398d7473dc78453a2d4f0d97c33d6ec279e9e8bce71a6cb19dd54f35885a3b6c"
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "sha256": "cad5ac362528382e19a9e39f1352582dc0b020fd99144541a86d8c741c277e7b",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:hook=fired",
+        "BAREN-XVAR:call=N/A",
+        "BAREN-XVAR:after-call",
+        "BAREN-XVAR:stored=yes",
+        "BAREN-XVAR:call=local/B",
+        "BAREN-XVAR:restored=yes"
+      ],
+      "errors": []
+    },
+    "conditional-forms.tex": {
+      "sha256": "00670613834276cf82a30c12047d4920a4f814c0a1a277083c26704fe072da63",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:T=selected",
+        "BAREN-XVAR:F=selected",
+        "BAREN-XVAR:TF=true",
+        "BAREN-XVAR:TF=false"
+      ],
+      "errors": []
+    },
+    "mixed-arguments.tex": {
+      "sha256": "0c90e2720ccc6bfb38f17b953dee9b5b6a41c5bf312ed5ddf272cccc857acbab",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:args=[\\probeA ]/[B]/[C]",
+        "BAREN-XVAR:args=[A]/[\\probeB ]/[C]",
+        "BAREN-XVAR:args=[A]/[B]/[\\probeC ]",
+        "BAREN-XVAR:args=[A]/[B]/[\\probeC ]",
+        "BAREN-XVAR:args=[A]/[B]/[\\probeC ]",
+        "BAREN-XVAR:args=[A]/[\\probeB ]/[C]",
+        "BAREN-XVAR:args=[A]/[\\probeB ]/[C]"
+      ],
+      "errors": []
+    },
+    "named-and-many.tex": {
+      "sha256": "6910894c2d44edc9210a7f9699e171157f3c9b925793d265c4c2ece570deb419",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:named=\\probeTarget/N/A",
+        "BAREN-XVAR:named=\\probeTarget/N/A",
+        "BAREN-XVAR:many=1/2/3/4/5/6/7/A"
+      ],
+      "errors": []
+    },
+    "negative/bare-parameter.tex": {
+      "sha256": "dd049780e0abe485d924facde194f0f791e4d41a89da4bbe16d16a6b0c1938d1",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\l__exp_internal_tl."
+      ]
+    },
+    "negative/invalid-conversion.tex": {
+      "sha256": "16f06c9af561fd974ca5ed68483170fff8ed30341ad69481fe08fc362187d8db",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Variant form 'Nx' deprecated for base form '\\probe_bad:NN'. One"
+      ]
+    },
+    "negative/ninth-conversion.tex": {
+      "sha256": "8ccf6ae30ba148fdff525231707e0553f3c82e755a256675e58aafbaeeb1b1f8",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:ninth=9"
+      ],
+      "errors": []
+    },
+    "negative/undefined-expansion.tex": {
+      "sha256": "b2f7fe94d97a1c2fc1393f9c02b4e860baa4c3321ea1317488688b17ecd82e53",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "package-input.tex": {
+      "sha256": "6bd562b7d320ab64fe182e285c7a15a1eaa8c05985e801dee853e66c55604db0",
+      "exit": 0,
+      "trace": [
+        "NEXT036:PACKAGE=loaded"
+      ],
+      "errors": []
+    },
+    "parameter-and-long.tex": {
+      "sha256": "c2d9548b1888de9ac10c76335fd3339ab538c057a58c0087abe749dd1f8d1d74",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:tokens=N/##1",
+        "BAREN-XVAR:tokens=N/##",
+        "BAREN-XVAR:tokens={nested}\\par /\\par {nested}",
+        "BAREN-XVAR:tokens=\\undefinedUnexpanded /\\undefinedKept A"
+      ],
+      "errors": []
+    },
+    "pinned-conditional-T.tex": {
+      "sha256": "369d15c0038b408b225818ef1575481c9948c57eade442da7cfa39887ac460c8",
+      "exit": 0,
+      "trace": [
+        "NEXT036:T=selected"
+      ],
+      "errors": []
+    },
+    "pinned-conditional-TF.tex": {
+      "sha256": "245cd88ccb798673495f82fe976216467cc48039ad1e9eab4b34b6723e0316c1",
+      "exit": 0,
+      "trace": [
+        "NEXT036:TF=true",
+        "NEXT036:TF=false"
+      ],
+      "errors": []
+    },
+    "predefined-and-primitives.tex": {
+      "sha256": "10409e7d41b1e8469392f0cb20a33402efe1b2860f4e6697694ee389fbac8f9f",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:predefined-hook=fired",
+        "BAREN-XVAR:predefined=A",
+        "BAREN-XVAR:predefined-hook=fired",
+        "BAREN-XVAR:pair=A/A",
+        "BAREN-XVAR:predefined=A"
+      ],
+      "errors": []
+    },
+    "protection.tex": {
+      "sha256": "a044b330a4d82496d605abd5a1bbad8f21a24bfdc30d4f25ecde3068f2b1abf2",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:x-kept=yes",
+        "BAREN-XVAR:e-expanded=yes",
+        "BAREN-XVAR:protected-token=\\probeProtected A",
+        "BAREN-XVAR:protected-base=yes"
+      ],
+      "errors": []
+    },
+    "redefinition-and-scope.tex": {
+      "sha256": "70eafaf7de7b4dd97ff561f7faf0c75c2a5396daae923b545bd198ff0aaf8e5b",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:current=first/A",
+        "BAREN-XVAR:current=second/A",
+        "BAREN-XVAR:forward=A",
+        "BAREN-XVAR:existing=kept"
+      ],
+      "errors": []
+    },
+    "negative/declaration-hook.tex": {
+      "sha256": "30e5e6e33648e06476122233454dafb874fdc87336cb381b891e8151eeeac1d5",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:declaration-hook=fired",
+        "BAREN-XVAR:declaration-call=A"
+      ],
+      "errors": []
+    },
+    "negative/declaration-globaldefs.tex": {
+      "sha256": "1eca661a8d0ee195a817ba563e49b12aa46c1e6455b0cc86427d0aa08632b24c",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:negative-globaldefs=defined"
+      ],
+      "errors": []
+    },
+    "mixed-e-parameter.tex": {
+      "sha256": "354a41e1bd65670da0517b3626e263504f7d3c3647aa472cdc93b3f9ea630179",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:args=[##1]/[A]"
+      ],
+      "errors": []
+    },
+    "mixed-e-double-parameter.tex": {
+      "sha256": "d34339c2d1a9214b1b70c2fbe8dfa81b7f5d10e2584da2900e96b5edc0ac9ea7",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:args=[####]/[A]"
+      ],
+      "errors": []
+    },
+    "usex-override.tex": {
+      "sha256": "c7e94fd9a81029da6251f6117bde4e297ad20ee87059e3f03eded8dc1aa7c852",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:usex=intercepted",
+        "BAREN-XVAR:nx=called",
+        "BAREN-XVAR:usex=intercepted",
+        "BAREN-XVAR:args=[A]/[B]",
+        "BAREN-XVAR:usex=intercepted",
+        "BAREN-XVAR:args=[C]/[D]"
+      ],
+      "errors": []
+    },
+    "prefixed-usex.tex": {
+      "sha256": "06d6e18d13ac0bff7d78fcf1b039ab3a316a7bdf62377ceec974bfa1557fab7b",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:prefix=global",
+        "BAREN-XVAR:prefix=long"
+      ],
+      "errors": []
+    }
+  },
+  "additionalDeclarationBoundaryFreezeAtUTC": "2026-12-05T15:56:00.725038+00:00",
+  "reviewRegressionFreezeAtUTC": "2026-12-05T16:00:30.465132+00:00",
+  "reviewRegressionSourceScope": "The use:x override is restored before document initialization so the probe observes only the three explicit calls."
+}

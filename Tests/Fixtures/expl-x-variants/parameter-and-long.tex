@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_tokens:nn#1#2{\typeout{BAREN-XVAR:tokens=\detokenize{#1}/\detokenize{#2}}}
+\cs_generate_variant:Nn\probe_tokens:nn{nx}
+\probe_tokens:nx{N}{\unexpanded{#1}}
+\probe_tokens:nx{N}{##}
+\probe_tokens:nx{{nested}\par}{\unexpanded{\par{nested}}}
+\def\probeValue{A}
+\probe_tokens:nx{\undefinedUnexpanded}{\noexpand\undefinedKept\probeValue}
+\ExplSyntaxOff
+\begin{document}X\end{document}

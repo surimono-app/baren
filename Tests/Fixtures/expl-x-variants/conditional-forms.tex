@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probeValue{alpha}
+\prg_generate_conditional_variant:Nnn\str_if_eq:nn{nx}{T,F,TF}
+\str_if_eq:nxT{alpha}{\probeValue}{\typeout{BAREN-XVAR:T=selected}}
+\str_if_eq:nxF{beta}{\probeValue}{\typeout{BAREN-XVAR:F=selected}}
+\str_if_eq:nxTF{alpha}{\probeValue}{\typeout{BAREN-XVAR:TF=true}}{\undefinedFalseBranch}
+\str_if_eq:nxTF{beta}{\probeValue}{\undefinedTrueBranch}{\typeout{BAREN-XVAR:TF=false}}
+\str_if_eq:nxT{beta}{\probeValue}{\undefinedUnselectedBranch}
+\ExplSyntaxOff
+\begin{document}X\end{document}

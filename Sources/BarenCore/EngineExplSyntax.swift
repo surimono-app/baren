@@ -166,6 +166,8 @@ extension EngineJob {
     \protected\long\def\@expl@provides@generic@@wnnw#1\fi#2[#3]{\immediate\write-1{#1: #2 #3}}
     \ExplSyntaxOn
     \let\tex_edef:D\edef \let\tex_xdef:D\xdef
+    \let\cs_set_nopar:Npe\tex_edef:D \let\cs_set_nopar:Npx\tex_edef:D
+    \def\l__exp_internal_tl{}
     \let\tex_long:D\long \let\tex_protected:D\protected
     \let\tex_endinput:D\endinput
     \let\tl_trim_spaces:n\baren@trimspaces
@@ -211,9 +213,9 @@ extension EngineJob {
     \long\def\bool_if:nT#1#2{\bool_if:nTF{#1}{#2}{}}
     \long\def\bool_if:nF#1{\bool_if:nTF{#1}{}}
     \long\def\bool_if_p:n#1{\bool_if:nTF{#1}\c_true_bool\c_false_bool}
-    \protected\long\def\exp_args:Nx#1#2{\baren@useexpanded{\noexpand#1{#2}}}
-    \protected\long\def\exp_args:NNx#1#2#3{\baren@useexpanded{\noexpand#1\noexpand#2{#3}}}
-    \protected\long\def\use:x#1{\baren@useexpanded{#1}}
+    \protected\long\def\exp_args:Nx#1#2{\use:x{\noexpand#1{#2}}}
+    \protected\long\def\exp_args:NNx#1#2#3{\use:x{\noexpand#1\noexpand#2{#3}}}
+    \protected\long\def\use:x#1{\cs_set_nopar:Npx\l__exp_internal_tl{#1}\l__exp_internal_tl}
     \long\def\exp_args:Ne#1#2{\expandafter#1\expanded{{#2}}}
     \let\exp_args:NV\baren@expNV
     \protected\def\cs_generate_variant:Nn{\baren@makevariant}
@@ -574,7 +576,7 @@ extension EngineJob {
     \let\use_none:n\@gobble
     \long\def\exp_args:No#1#2{\expandafter#1\expandafter{#2}}
     \long\def\exp_args:Nc#1#2{\expandafter#1\csname#2\endcsname}
-    \protected\long\def\exp_args:Nxx#1#2#3{\expanded{\noexpand#1{#2}{#3}}}
+    \protected\long\def\exp_args:Nxx#1#2#3{\use:x{\noexpand#1{#2}{#3}}}
     \protected\long\def\tl_if_eq:nnTF#1#2{\begingroup\tl_set:Nn\baren@tlleft{#1}\tl_set:Nn\baren@tlright{#2}\ifx\baren@tlleft\baren@tlright\endgroup\expandafter\@firstoftwo\else\endgroup\expandafter\@secondoftwo\fi}
     \protected\long\def\tl_if_eq:nnT#1#2#3{\tl_if_eq:nnTF{#1}{#2}{#3}{}}
     \protected\def\clist_map_variable:nNn{\baren@mapclistvar}
@@ -607,7 +609,7 @@ extension EngineJob {
     \def\prg_return_true:{\expandafter\@firstoftwo\romannumeral}
     \def\prg_return_false:{\expandafter\@secondoftwo\romannumeral}
     \long\def\use:n#1{#1}
-    \protected\long\def\exp_args:Ncnx#1#2#3#4{\baren@useexpanded{\noexpand#1\exp_not:c{#2}{\unexpanded{#3}}{#4}}}
+    \protected\long\def\exp_args:Ncnx#1#2#3#4{\use:x{\noexpand#1\exp_not:c{#2}{\unexpanded{#3}}{#4}}}
     \protected\def\cs_undefine:N#1{\global\let#1\@undefined}
     \cs_generate_variant:Nn\cs_undefine:N{c}
     \prg_new_conditional:Nnn\cs_if_exist:N{p,T,F,TF}{

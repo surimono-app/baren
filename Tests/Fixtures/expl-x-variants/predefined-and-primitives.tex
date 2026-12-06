@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_predefined:n#1{\typeout{BAREN-XVAR:predefined=#1}}
+\cs_new_protected:Npn\probe_pair:nn#1#2{\typeout{BAREN-XVAR:pair=#1/#2}}
+\cs_generate_variant:Nn\probe_pair:nn{xx}
+\def\probeValue{A}
+\def\probeAfter{\typeout{BAREN-XVAR:predefined-hook=fired}}
+\afterassignment\probeAfter\exp_args:Nx\probe_predefined:n{\probeValue}
+\afterassignment\probeAfter\probe_pair:xx{\probeValue}{\probeValue}
+\let\probeOriginalEdef\edef
+\def\edef{\undefinedPrimitiveOverride}
+\exp_args:Nx\probe_predefined:n{\probeValue}
+\let\edef\probeOriginalEdef
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \baren_next:nnT #1#2#3 {\str_if_eq:nnT {#1}{#2}{#3}}
+\cs_generate_variant:Nn \baren_next:nnT { nx }
+\cs_new:Npn \baren_next_value: { alpha }
+\baren_next:nxT {alpha}{\baren_next_value:}{\iow_term:n{NEXT036:T=selected}}
+\ExplSyntaxOff
+\begin{document}Next variant probe.\end{document}

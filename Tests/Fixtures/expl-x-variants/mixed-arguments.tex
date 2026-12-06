@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probeA{A}\def\probeB{B}\def\probeC{C}
+\cs_new_protected:Npn\probe_capture:nnn#1#2#3{
+  \typeout{BAREN-XVAR:args=[\detokenize{#1}]/[\detokenize{#2}]/[\detokenize{#3}]}}
+\cs_generate_variant:Nn\probe_capture:nnn{nxx,xnx,xxn,exn,oxn,Vnx,vnx}
+\probe_capture:nxx{\probeA}{\probeB}{\probeC}
+\probe_capture:xnx{\probeA}{\probeB}{\probeC}
+\probe_capture:xxn{\probeA}{\probeB}{\probeC}
+\probe_capture:exn{\probeA}{\probeB}{\probeC}
+\probe_capture:oxn{\probeA}{\probeB}{\probeC}
+\probe_capture:Vnx\probeA{\probeB}{\probeC}
+\probe_capture:vnx{probeA}{\probeB}{\probeC}
+\ExplSyntaxOff
+\begin{document}X\end{document}

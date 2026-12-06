@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_current:nn#1#2{\typeout{BAREN-XVAR:current=first/#2}}
+\begingroup\cs_generate_variant:Nn\probe_current:nn{nx}\endgroup
+\def\probeValue{A}
+\probe_current:nx{}{\probeValue}
+\cs_set_protected:Npn\probe_current:nn#1#2{\typeout{BAREN-XVAR:current=second/#2}}
+\probe_current:nx{}{\probeValue}
+\cs_generate_variant:Nn\probe_forward:nn{nx}
+\cs_new_protected:Npn\probe_forward:nn#1#2{\typeout{BAREN-XVAR:forward=#2}}
+\probe_forward:nx{}{\probeValue}
+\cs_new_protected:Npn\probe_existing:nx#1#2{\typeout{BAREN-XVAR:existing=kept}}
+\cs_new_protected:Npn\probe_existing:nn#1#2{\undefinedReplacement}
+\cs_generate_variant:Nn\probe_existing:nn{nx}
+\probe_existing:nx{}{}
+\ExplSyntaxOff
+\begin{document}X\end{document}

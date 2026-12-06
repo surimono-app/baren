@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\probe_hook:nn#1#2{\typeout{BAREN-XVAR:call=#1/#2}}
+\cs_generate_variant:Nn\probe_hook:nn{nx}
+\def\probeValue{A}
+\def\probeAfter{\typeout{BAREN-XVAR:hook=fired}}
+\afterassignment\probeAfter
+\probe_hook:nx{N}{\probeValue}
+\typeout{BAREN-XVAR:after-call}
+\def\probeExpected{\probe_hook:nn{N}{A}}
+\typeout{BAREN-XVAR:stored=\ifx\l__exp_internal_tl\probeExpected yes\else no\fi}
+\begingroup
+\probe_hook:nx{local}{B}
+\endgroup
+\typeout{BAREN-XVAR:restored=\ifx\l__exp_internal_tl\probeExpected yes\else no\fi}
+\ExplSyntaxOff
+\begin{document}X\end{document}

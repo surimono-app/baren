@@ -1,6 +1,6 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
-// Construct expandable wrappers from the base signature. Only arguments up to
+// Construct expansion wrappers from the base signature. Only arguments up to
 // the last conversion are scanned; the base reads its remaining arguments.
 extension EngineJob {
     func declareExplVariants() throws {
@@ -11,13 +11,21 @@ extension EngineJob {
         let signature = Array(name[name.index(after: colon)...])
         for tokens in try splitKeys(argument(), on: ",") where !tokens.isEmpty {
             let prefix = Array(try spellTokens(tokens))
+            if prefix.contains("x") {
+                guard afterAssignmentToken == nil else {
+                    throw fail("Pending afterassignment is unsupported during expl3 x variant generation")
+                }
+                guard state.globalDefinitions == 0 else {
+                    throw fail("Nonzero globaldefs is unsupported during expl3 x variant generation")
+                }
+            }
             guard prefix.count <= signature.count else {
                 throw fail("Variant signature is longer than its base: " + String(prefix))
             }
             guard let last = prefix.indices.last(where: { prefix[$0] != signature[$0] }) else { continue }
             for index in 0...last where prefix[index] != signature[index] {
                 let valid = (signature[index] == "N" && prefix[index] == "c") ||
-                            (signature[index] == "n" && "eoVv".contains(prefix[index]))
+                            (signature[index] == "n" && "exoVv".contains(prefix[index]))
                 guard valid else { throw fail("Unsupported expl3 variant: " + String(signature) + " to " + String(prefix)) }
             }
             let variant = String(prefix) + String(signature.dropFirst(prefix.count))
@@ -30,7 +38,8 @@ extension EngineJob {
                 try defineArgumentAdapter(adapter, bases: signature, prefix: prefix, last: last)
             }
             let protected: Bool
-            if case .macro(let macro)? = getMeaning(base) { protected = macro.isProtected }
+            if prefix[...last].contains("x") { protected = true }
+            else if case .macro(let macro)? = getMeaning(base) { protected = macro.isProtected }
             else { protected = false }
             let body = [adapter, base]
             assign(target, .macro(TeXMacro(prefix: [], delimiters: [],
@@ -188,7 +197,13 @@ extension EngineJob {
             switch (bases[index], prefix[index]) {
             case ("N", "N"): call += quoted
             case ("n", "n"): call += braceKeyArgument(quoted)
-            case ("n", "e"): call += braceKeyArgument(arg)
+            case ("n", "e"):
+                // Finish e expansion before the outer adapter expansion. In an
+                // x adapter this also preserves literal parameter characters
+                // when the surrounding expanded definition validates its body.
+                call += braceKeyArgument([controlToken("unexpanded"), controlToken("expanded")]
+                                         + braceKeyArgument(braceKeyArgument(arg)))
+            case ("n", "x"): call += braceKeyArgument(arg)
             case ("n", "o"):
                 call += braceKeyArgument([controlToken("unexpanded"), controlToken("expandafter")] + braceKeyArgument(arg))
             case ("n", "V"):
@@ -207,9 +222,13 @@ extension EngineJob {
             default: throw fail("Unsupported expl3 variant: " + String(bases) + " to " + String(prefix))
             }
         }
-        let body = [controlToken("expanded")] + braceKeyArgument(call)
+        // x expansion uses an actual expanded definition with TeX scope. This keeps
+        // assignment hooks, parameter markers, and the saved expansion token
+        // list observable; e expansion remains fully expandable.
+        let usesDefinition = prefix[...last].contains("x")
+        let body = [controlToken(usesDefinition ? "use:x" : "expanded")] + braceKeyArgument(call)
         let adapter = TeXMacro(prefix: [], delimiters: Array(repeating: [], count: last + 2), body: body,
-                               optionalFirst: nil, isLong: true)
+                               optionalFirst: nil, isLong: true, isProtected: usesDefinition)
         assign(name.symbol, .macro(adapter), global: true)
     }
 }

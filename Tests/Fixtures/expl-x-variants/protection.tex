@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probeValue{A}
+\cs_new:Npn\probe_expand:nn#1#2{[#1][#2]}
+\cs_generate_variant:Nn\probe_expand:nn{nx,ne}
+\edef\probeSaved{\probe_expand:nx{N}{\probeValue}}
+\def\probeExpected{\probe_expand:nx{N}{A}}
+\typeout{BAREN-XVAR:x-kept=\ifx\probeSaved\probeExpected yes\else no\fi}
+\edef\probeSaved{\probe_expand:ne{N}{\probeValue}}
+\def\probeExpected{[N][A]}
+\typeout{BAREN-XVAR:e-expanded=\ifx\probeSaved\probeExpected yes\else no\fi}
+\protected\def\probeProtected{P}
+\cs_new_protected:Npn\probe_show:nn#1#2{\typeout{BAREN-XVAR:protected-token=\detokenize{#2}}}
+\cs_generate_variant:Nn\probe_show:nn{nx}
+\probe_show:nx{}{\probeProtected\probeValue}
+\cs_new_protected:Npn\probe_base:nn#1#2{}
+\cs_generate_variant:Nn\probe_base:nn{nx}
+\edef\probeSaved{\probe_base:nx{N}{\probeValue}}
+\def\probeExpected{\probe_base:nx{N}{A}}
+\typeout{BAREN-XVAR:protected-base=\ifx\probeSaved\probeExpected yes\else no\fi}
+\ExplSyntaxOff
+\begin{document}X\end{document}

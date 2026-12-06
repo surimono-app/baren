@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \baren_next:nnTF #1#2#3#4 {\str_if_eq:nnTF {#1}{#2}{#3}{#4}}
+\cs_generate_variant:Nn \baren_next:nnTF { nx }
+\cs_new:Npn \baren_next_value: { alpha }
+\baren_next:nxTF {alpha}{\baren_next_value:}{\iow_term:n{NEXT036:TF=true}}{\iow_term:n{NEXT036:TF=unexpected}}
+\baren_next:nxTF {beta}{\baren_next_value:}{\iow_term:n{NEXT036:TF=unexpected}}{\iow_term:n{NEXT036:TF=false}}
+\ExplSyntaxOff
+\begin{document}Next variant probe.\end{document}
