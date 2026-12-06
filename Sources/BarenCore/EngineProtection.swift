@@ -109,7 +109,7 @@ extension EngineJob {
 
     private static let suppressedExpandableNames: Set<String> = [
         "tabular","endtabular","detokenize","pdfcreationdate","unexpanded","scantokens","eTeXrevision","baren@propitem","baren@propin","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentbool","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@expnnv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux",
-        "ifydir","iftdir","ifmdir","baren@keyexists","baren@clistsanitize","baren@clistwrap",
+        "ifydir","iftdir","ifmdir","baren@keyvalerror","baren@keyexists","baren@clistsanitize","baren@clistwrap",
         "string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifdefined","ifnum","ifx",
         "fontname","jobname","ifeof","ifdim","ifcase","ifodd","or","else","fi","number","the","arabic","roman","Roman",
         "alph","Alph","@arabic","@roman","@Roman","@alph","@Alph","value",
@@ -139,7 +139,7 @@ extension EngineJob {
         if ["jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji"].contains(name), engineProfile.isJapanese { return true }
         if ["ptexrevision", "uptexrevision"].contains(name), engineProfile == .pTeX { return true }
         return Self.suppressedExpandableNames.contains(name) || name == "unless" || conditionalCode(name) != nil
-            || !(isBuiltin(name) || engineProfile.hasJapanesePrimitive(name) || name == "skewchar" || Self.glueParameterNames.contains(name)
+            || !(isBuiltin(name) || engineProfile.hasJapanesePrimitive(name) || ["hyphenchar", "skewchar"].contains(name) || Self.glueParameterNames.contains(name)
                  || isIntegerParameter(name) || state.dimensions[name] != nil)
     }
 }

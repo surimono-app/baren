@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_full:{value}
+\def\probe_hook:{\typeout{BAREN-EXISTS:hook=\the\count255}}
+\afterassignment\probe_hook:
+\cs_if_exist:cTF{probe_full:}{\relax}{\errmessage{Wrong branch}}
+\cs_if_exist:cF{probe_missing:}{\relax}
+\count255=37\relax
+\typeout{BAREN-EXISTS:after-hook=\the\count255}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

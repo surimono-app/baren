@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_old_fp
+\fp_set_eq:NN\l_old_fp\c_inf_fp
+\edef\held{\fp_zero:N\l_old_fp}
+\typeout{BAREN-FP:protected=\meaning\held}
+\ifx\l_old_fp\c_inf_fp\typeout{BAREN-FP:no-assignment-in-edef}\fi
+\edef\held{\fp_new:N\noexpand\l_uncreated_fp}
+\typeout{BAREN-FP:new-protected=\meaning\held}
+\ifdefined\l_uncreated_fp\else\typeout{BAREN-FP:not-created-in-edef}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

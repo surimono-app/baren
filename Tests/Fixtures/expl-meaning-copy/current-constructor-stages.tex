@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\saved_constructor\cs_new_eq:NN
+\begingroup
+\protected\long\def\__kernel_chk_if_free_cs:N#1{\typeout{BAREN-MEANING:checker=\string#1}}
+\protected\long\def\cs_set_eq:NN#1#2{\def#1{current-setter}}
+\saved_constructor\g_new\undefined_source
+\cs_new_eq:cN{g_named}\undefined_source
+\endgroup
+\typeout{BAREN-MEANING:direct=\g_new}
+\typeout{BAREN-MEANING:named=\g_named}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

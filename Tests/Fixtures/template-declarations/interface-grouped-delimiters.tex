@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\DeclareTemplateInterface{probe}{groups}{0}{{{a,b}}:{tokenlist}=A,x:function{{12}}=#1,y:choice{{yes,no}}=yes,z:instance{{other}}=sample}
+\ReviewDump{types}{template~key~types~>~probe/groups}
+\ReviewDump{defaults}{template~defaults~>~probe/groups}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

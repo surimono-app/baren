@@ -18,7 +18,8 @@ struct NFSSSelectionKey: Hashable {
 }
 
 struct NFSSFamilySetup {
-    var hyphen = 45
+    // An omitted assignment leaves an already loaded physical font intact.
+    var hyphen: Int?
     var skew: UInt8?
 }
 
@@ -223,6 +224,16 @@ extension EngineJob {
         return result
     }
 
+    private func initializedNFSSFont(_ name: String, size: Int64, setup: NFSSFamilySetup) -> NFSSPhysicalFont {
+        // NFSS's family setup changes the shared physical font, even when
+        // that font already has another selector. Font parameters are global.
+        // A substitution only reuses its target; it must not repeat setup.
+        let instance = FontInstance(name: name, size: size)
+        if let value = setup.hyphen { fontHyphenCharacters[instance] = value }
+        return NFSSPhysicalFont(name: name, sizeSP: size,
+                                hyphen: fontHyphenCharacters[instance, default: 45], skew: setup.skew)
+    }
+
     private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>) throws -> NFSSPhysicalFont {
         let fields = descriptor.split(separator: "/").map(String.init)
         guard fields.count == 4, !seen.contains(descriptor), seen.count < 16 else {
@@ -254,18 +265,18 @@ extension EngineJob {
                 let whole = String(parts[0])
                 let fraction = parts.count == 2 ? String(parts[1]) : ""
                 let suffix = (whole.count < 2 ? "0" : "") + whole + String((fraction + "00").prefix(2))
-                return NFSSPhysicalFont(name: target + suffix, sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+                return initializedNFSSFont(target + suffix, size: size, setup: setup)
             }
             if mode == "gen" {
-                return NFSSPhysicalFont(name: target + nfssSizeString(size), sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+                return initializedNFSSFont(target + nfssSizeString(size), size: size, setup: setup)
             }
             guard mode == "sfixed" || mode == "fixed" else {
                 throw fail("Unsupported NFSS size function: " + String(mode))
             }
             let metrics = try MathFont.declaredMetrics(named: target)
-            return NFSSPhysicalFont(name: target, sizeSP: metrics.designSizeSP, hyphen: setup.hyphen, skew: setup.skew)
+            return initializedNFSSFont(target, size: metrics.designSizeSP, setup: setup)
         }
-        return NFSSPhysicalFont(name: String(expression), sizeSP: size, hyphen: setup.hyphen, skew: setup.skew)
+        return initializedNFSSFont(String(expression), size: size, setup: setup)
     }
 
     /// Resolve chained size labels and nearest-design substitutions for both Latin and Japanese NFSS faces.

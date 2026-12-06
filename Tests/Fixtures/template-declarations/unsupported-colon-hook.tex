@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\tl_set:Nn\l_tmpa_tl{a:b}\def\ReviewHook{}
+\use:e{\exp_not:N\afterassignment\exp_not:N\ReviewHook\exp_not:N\tl_replace_all:Nnn\exp_not:N\l_tmpa_tl{:}{\token_to_str:N :}}
+\typeout{BAREN-TEMPLATE:replacement=\l_tmpa_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

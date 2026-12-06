@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\protected\long\def\tl_set_eq:NN#1#2{\def#1{wrong}}
+\fp_set_eq:NN\l_copy_fp\c_inf_fp
+\ifx\l_copy_fp\c_inf_fp\typeout{BAREN-FP:captured-copy}\fi
+\protected\long\def\fp_set_eq:NN#1#2{\def#1{current-copy}}
+\fp_zero:N\l_copy_fp
+\fp_set_eq:cN{l_named_fp}\c_inf_fp
+\typeout{BAREN-FP:current-zero=\l_copy_fp}
+\typeout{BAREN-FP:current-named-copy=\l_named_fp}
+\endgroup
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

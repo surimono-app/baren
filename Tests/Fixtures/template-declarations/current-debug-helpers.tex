@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\begingroup
+\protected\long\def\debug_suspend:{\typeout{BAREN-TEMPLATE:suspend}}
+\protected\long\def\debug_resume:{\typeout{BAREN-TEMPLATE:resume}}
+\DeclareTemplateInterface{probe}{debug}{0}{x:tokenlist=A}
+\endgroup
+\ReviewDump{defaults}{template~defaults~>~probe/debug}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

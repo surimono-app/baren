@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\g_saved_fp
+\begingroup
+\def\global{\typeout{BAREN-FP:wrong-global}}
+\def\let{\typeout{BAREN-FP:wrong-let}}
+\fp_gset_eq:NN\g_saved_fp\c_minus_inf_fp
+\endgroup
+\ifx\g_saved_fp\c_minus_inf_fp\typeout{BAREN-FP:saved-primitives}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

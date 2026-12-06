@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-MUSKIP:allocation-counter=\the\count13}
+\typeout{BAREN-MUSKIP:zero=\meaning\c_zero_muskip/\the\c_zero_muskip}
+\typeout{BAREN-MUSKIP:max=\meaning\c_max_muskip/\the\c_max_muskip}
+\typeout{BAREN-MUSKIP:tmp=\meaning\l_tmpa_muskip/\meaning\l_tmpb_muskip/\meaning\g_tmpa_muskip/\meaning\g_tmpb_muskip}
+\muskip_new:N\l_probe_next_muskip
+\typeout{BAREN-MUSKIP:next=\meaning\l_probe_next_muskip}
+\muskip_set:Nn\l_tmpa_muskip{2mu}
+\typeout{BAREN-MUSKIP:scratch=\the\l_tmpa_muskip/\the\l_tmpb_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

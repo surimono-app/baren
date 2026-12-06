@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\begingroup\NewTemplateType{global}{1}\endgroup
+\begingroup\globaldefs=-1\relax\NewTemplateType{local}{2}\endgroup
+\typeout{BAREN-TEMPLATE:global=\prop_item:Nn\g__template_type_prop{global}}
+\prop_if_in:NnTF\g__template_type_prop{local}{\typeout{BAREN-TEMPLATE:wrong-local}}{\typeout{BAREN-TEMPLATE:local-gone}}
+\__template_declare_type:nn{global}{4}
+\typeout{BAREN-TEMPLATE:legacy-overwrite=\prop_item:Nn\g__template_type_prop{global}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

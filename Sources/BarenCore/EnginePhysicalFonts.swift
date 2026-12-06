@@ -17,6 +17,10 @@ extension EngineJob {
         try scanOptionalEquals()
         var name = try fileArgument()
         if name.hasSuffix(".tfm") { name.removeLast(4) }
+        try definePhysicalFont(name, selector: selector, global: global)
+    }
+
+    func definePhysicalFont(_ name: String, selector: TeXSymbol, global: Bool) throws {
         var size = try physicalFont(name).metrics.designSizeSP
         if try glueKeyword("at") { size = try readDimension() }
         else if try glueKeyword("scaled") {

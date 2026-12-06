@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_set:nnn{kernel}{command-already-defined}{CUSTOM-CHECKER-ERROR:~#1}
+\def\review_target{occupied}
+\cs_new_eq:NN\review_target\relax
+\ExplSyntaxOff
+\begin{document}A\end{document}

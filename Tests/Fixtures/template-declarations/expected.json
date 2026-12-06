@@ -1,0 +1,487 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "afterassignment-interface.tex": {
+      "sha256": "cd5932091ec683c770eba4f7f2f6d72f1ab78bdc3f9cb6e61743ea0fb84babcd",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:hook=macro:->",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {A}"
+      ],
+      "errors": []
+    },
+    "afterassignment-type.tex": {
+      "sha256": "2717614e9a27758c7d169290fbec02d70344b46ac66167fa4f9a1124fea3866f",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:hook=3",
+        "BAREN-TEMPLATE:arity=4"
+      ],
+      "errors": []
+    },
+    "current-public-helpers.tex": {
+      "sha256": "273f92e042afdaf179a897968bb7aeb6cf871693d3a371f8d1f4a084f3f84e6f",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:type=probe/7",
+        "BAREN-TEMPLATE:interface=probe/text/7/x:real=1"
+      ],
+      "errors": []
+    },
+    "custom-value-type.tex": {
+      "sha256": "fe0fa6b335de81e3d0fe4c2362104aacfa35e60be8e878df09f3de245a4e8896",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:custom=\\undefined ",
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {custom}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {stored:\\undefined }"
+      ],
+      "errors": []
+    },
+    "empty-interface.tex": {
+      "sha256": "c99c545390ed8cab89e11976e7e830f2ca02630e973fd1d6585e19d641c09cec",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w ",
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w ",
+        "BAREN-TEMPLATE:order=macro:->\\s__seq "
+      ],
+      "errors": []
+    },
+    "interface-all-types.tex": {
+      "sha256": "bababbe34334afdb66214baca3cf0b80b0deb935c6b23205525c60f4834e1832",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn boolean\\s__prop {boolean}\\__prop_pair:wn choice\\s__prop {choice{a,b}}\\__prop_pair:wn commalist\\s__prop {commalist}\\__prop_pair:wn function\\s__prop {function{1}}\\__prop_pair:wn instance\\s__prop {instance{other}}\\__prop_pair:wn integer\\s__prop {integer}\\__prop_pair:wn length\\s__prop {length}\\__prop_pair:wn muskip\\s__prop {muskip}\\__prop_pair:wn real\\s__prop {real}\\__prop_pair:wn skip\\s__prop {skip}\\__prop_pair:wn tokenlist\\s__prop {tokenlist}\\__prop_pair:wn nodefault\\s__prop {tokenlist}\\__prop_pair:wn empty\\s__prop {tokenlist}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn boolean\\s__prop {true}\\__prop_pair:wn choice\\s__prop {a}\\__prop_pair:wn commalist\\s__prop {a,{b,c}}\\__prop_pair:wn function\\s__prop {##1}\\__prop_pair:wn instance\\s__prop {named}\\__prop_pair:wn integer\\s__prop {1+2}\\__prop_pair:wn length\\s__prop {3pt+\\unknownlength }\\__prop_pair:wn muskip\\s__prop {2muplus1fil}\\__prop_pair:wn real\\s__prop {\\unknownreal }\\__prop_pair:wn skip\\s__prop {1ptplus2fil}\\__prop_pair:wn tokenlist\\s__prop {\\undefined {a,b}}\\__prop_pair:wn empty\\s__prop {}",
+        "BAREN-TEMPLATE:order=macro:->\\s__seq \\__seq_item:n {boolean}\\__seq_item:n {choice}\\__seq_item:n {commalist}\\__seq_item:n {function}\\__seq_item:n {instance}\\__seq_item:n {integer}\\__seq_item:n {length}\\__seq_item:n {muskip}\\__seq_item:n {real}\\__seq_item:n {skip}\\__seq_item:n {tokenlist}\\__seq_item:n {nodefault}\\__seq_item:n {empty}"
+      ],
+      "errors": []
+    },
+    "interface-group.tex": {
+      "sha256": "9769bfc745504f4adca47cf4f6fa7f305170bc2f0d2bce642e86c6640d75979d",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:global=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {inner}",
+        "BAREN-TEMPLATE:inside=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {temporary}",
+        "BAREN-TEMPLATE:local-only"
+      ],
+      "errors": []
+    },
+    "interface-key-normalization.tex": {
+      "sha256": "cd25b0cfc2a5e20a85acabb86fdb940c7388884e6c8008a1aa2484b62fb24b70",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a:b\\s__prop {tokenlist}\\__prop_pair:wn c,d\\s__prop {tokenlist}\\__prop_pair:wn x\\s__prop {function{2}}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a:b\\s__prop {value}\\__prop_pair:wn c,d\\s__prop {x=y}\\__prop_pair:wn x\\s__prop {##2##1}"
+      ],
+      "errors": []
+    },
+    "interface-replace.tex": {
+      "sha256": "f33c565d8bbb5ec489fa893ce46308005a2b97f6928824a9f8b1fc0fca6acd16",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn b\\s__prop {muskip}\\__prop_pair:wn c\\s__prop {choice{no,yes}}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn b\\s__prop {3mu}\\__prop_pair:wn c\\s__prop {yes}",
+        "BAREN-TEMPLATE:order=macro:->\\s__seq \\__seq_item:n {b}\\__seq_item:n {c}"
+      ],
+      "errors": []
+    },
+    "interface-type-expansion.tex": {
+      "sha256": "a129ac99a3ad60fa49dfec79ffc33988191640e5f325f710497c01a1a7074363",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {tokenlist}\\__prop_pair:wn y\\s__prop {choice{a,b}}\\__prop_pair:wn z\\s__prop {function{2}}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {\\ReviewArgument }\\__prop_pair:wn y\\s__prop {a}\\__prop_pair:wn z\\s__prop {##2##1}"
+      ],
+      "errors": []
+    },
+    "interface-unvalidated-defaults.tex": {
+      "sha256": "43375363d672453ad485e02561e9f4be1cbd53786eddc6b8e54f3d52f26d99ef",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {invalid}\\__prop_pair:wn b\\s__prop {wrong}\\__prop_pair:wn c\\s__prop {3pt}\\__prop_pair:wn d\\s__prop {foo}\\__prop_pair:wn e\\s__prop {maybe}\\__prop_pair:wn f\\s__prop {maybe}\\__prop_pair:wn g\\s__prop {##9}\\__prop_pair:wn h\\s__prop {missing}",
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {integer}\\__prop_pair:wn b\\s__prop {length}\\__prop_pair:wn c\\s__prop {muskip}\\__prop_pair:wn d\\s__prop {real}\\__prop_pair:wn e\\s__prop {boolean}\\__prop_pair:wn f\\s__prop {choice{yes,no}}\\__prop_pair:wn g\\s__prop {function{-1}}\\__prop_pair:wn h\\s__prop {instance{missing}}"
+      ],
+      "errors": []
+    },
+    "negative-arity.tex": {
+      "sha256": "f7d6939ab100bfb5316ad20a4a454f3c4732277ea56a0f18cb7071edcf0fae59",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Template type 'probe' takes 1 argument(s)."
+      ]
+    },
+    "negative-choice-argument.tex": {
+      "sha256": "f12f8bb97e432647de8383dc4714b1a603006dc8e0a70f9ff491f97bb18059de",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key type 'choice' requires an argument on line 4."
+      ]
+    },
+    "negative-duplicate-key.tex": {
+      "sha256": "3f6760e5caec7074272d8353858a8e9c2b85ee1563b6e76b3cceb7a84ec01603",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Key 'x' appears twice in interface definition on line"
+      ]
+    },
+    "negative-duplicate-type.tex": {
+      "sha256": "0b8c3217aa6401a1b29fefa7f950bce4e8102baf4f436c70eb3b77e31646378a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Template type 'probe' already defined."
+      ]
+    },
+    "negative-empty-key.tex": {
+      "sha256": "7b91419e65ec1e839afed9c37c49556e2073786de600c78ffd40d328d78d4790",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'empty-key-name' for module 'template'."
+      ]
+    },
+    "negative-function-argument.tex": {
+      "sha256": "02446c540b5f99da0f6278a083c5584566311f6554f858a51c7dbbbb4083f4f5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key type 'function' requires an argument on line"
+      ]
+    },
+    "negative-instance-argument.tex": {
+      "sha256": "4acf1adb667415dc8d2d0807609af8dc068a4dd66b303f7553f21e7335df3af0",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key type 'instance' requires an argument on line"
+      ]
+    },
+    "negative-missing-keytype.tex": {
+      "sha256": "ce981fccd77a3eb9653e545da72c27668f77f127e261c6caadbea7e772ae85d8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key 'x' is missing a key-type on line 4."
+      ]
+    },
+    "negative-reserved-choice.tex": {
+      "sha256": "66f44bfb58933ba17699dc8c97b05aa262d7ddc2f14562d7c07917953120e6c3",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'choice-unknown-reserved' for module"
+      ]
+    },
+    "negative-type-minus.tex": {
+      "sha256": "04351c3f36254ea64b5c871c5841910e7a59dffe1ceb144ba6bf471fb404db40",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Bad number of arguments for template type 'probe'."
+      ]
+    },
+    "negative-type-ten.tex": {
+      "sha256": "3d797e1b9fe1b33f97090ef735e0fdeb83c720bc1195b7b4679d4ad7cef318fb",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Bad number of arguments for template type 'probe'."
+      ]
+    },
+    "negative-unknown-keytype.tex": {
+      "sha256": "b72e14cf42c5dc737303b4a688e1dd37c88009ce7465af42c55bbc618df19233",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key-type 'unknown' is unknown."
+      ]
+    },
+    "negative-unknown-type.tex": {
+      "sha256": "9992484501767e4823bd28bb7a143a49d649181df68e0bef08989f9c92b0de01",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The template type 'missing' is unknown."
+      ]
+    },
+    "reserved-and-type.tex": {
+      "sha256": "6d8c06eaf1f785c147dbb9c23c447fcd3154410a0c9e4f562c702e00b2f72234",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:tmp=\\count130",
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn probe\\s__prop {3}",
+        "BAREN-TEMPLATE:counts=0/9"
+      ],
+      "errors": []
+    },
+    "unsupported-code.tex": {
+      "sha256": "261ba2fdb5270a01427536f64940cd9b48fe792c9dfeea8540a5859890fd056b",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "grouped-types-and-overwrite.tex": {
+      "sha256": "25f64ecc226561faeba736bb44482b4959b0250b80ace445a9dcabfa149a3df2",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:global=1",
+        "BAREN-TEMPLATE:local-gone",
+        "BAREN-TEMPLATE:legacy-overwrite=4"
+      ],
+      "errors": []
+    },
+    "positive-globaldefs.tex": {
+      "sha256": "059d6904879a5c53a621ba23f70cb6e81b4d17d6bab088712be2419e06e20bce",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {tokenlist}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {kept}",
+        "BAREN-TEMPLATE:scratch=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {kept}"
+      ],
+      "errors": []
+    },
+    "protected-public.tex": {
+      "sha256": "408116a47dea3c0f98b8a72db49618853c0f1488cccd086c5c17aca5dd1ce346",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:protected=macro:->\\NewTemplateType {probe}{1}\\DeclareTemplateInterface {probe}{text}{1}{x:function1=##1}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {##1}"
+      ],
+      "errors": []
+    },
+    "recover-duplicate-key.tex": {
+      "sha256": "82b5f81fdc761276024ba46f3d7bfde118e1e9847a83fb38ca5e0f92ebb5dc0f",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:recovered=template/duplicate-key-interface/x",
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {integer}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {2}",
+        "BAREN-TEMPLATE:order=macro:->\\s__seq \\__seq_item:n {x}"
+      ],
+      "errors": []
+    },
+    "implicit-type-arguments.tex": {
+      "sha256": "ae31d1a2bbdb5fb045d0b2bb772a1af50f83de40060b61577fd358c520e1d643",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {choice{YES}}\\__prop_pair:wn y\\s__prop {function{12}}\\__prop_pair:wn z\\s__prop {instance{other}}"
+      ],
+      "errors": []
+    },
+    "negative-extra-equals.tex": {
+      "sha256": "1739b7b99d9882dc2a482f81e81d53a4e8d439dbdfb02219e3974fad3a8bd2de",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "negative-expandable-choice-type.tex": {
+      "sha256": "0795f14981a4a5787b814bb07b2184821bc30c72c44e979695e4b80cb934d350",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The key-type '\\ReviewType ' is unknown."
+      ]
+    },
+    "interface-grouped-delimiters.tex": {
+      "sha256": "cc9c7a25e48f4d7089bfe9d9280edb59b93b11b96f5358d695b68aa88e84765b",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn {a,b}\\s__prop {tokenlist}\\__prop_pair:wn x\\s__prop {function{12}}\\__prop_pair:wn y\\s__prop {choice{yes,no}}\\__prop_pair:wn z\\s__prop {instance{other}}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn {a,b}\\s__prop {A}\\__prop_pair:wn x\\s__prop {##1}\\__prop_pair:wn y\\s__prop {yes}\\__prop_pair:wn z\\s__prop {sample}"
+      ],
+      "errors": []
+    },
+    "current-info-handlers.tex": {
+      "sha256": "d840232c66e71b26dac726a3cd902e85927d013ee27eb4ea2e1c3d21df768ed6",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:info=template/declare-type/probe/3",
+        "BAREN-TEMPLATE:info=template/declare-template-interface/probe/text",
+        "BAREN-TEMPLATE:arity=4",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn y\\s__prop {B}"
+      ],
+      "errors": []
+    },
+    "active-comma.tex": {
+      "sha256": "176c30d59a834ab0881514a9bae41eb9abcdd2f43c1b92b2b318eda765fb619b",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {tokenlist}\\__prop_pair:wn b\\s__prop {tokenlist}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {A}"
+      ],
+      "errors": []
+    },
+    "active-equals.tex": {
+      "sha256": "7d031ebba5564dbb5f74379589b00d245678ac2c7a494cae09d7c71366b72003",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {tokenlist}\\__prop_pair:wn b\\s__prop {tokenlist}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {A}\\__prop_pair:wn b\\s__prop {B}"
+      ],
+      "errors": []
+    },
+    "current-keyval-helper.tex": {
+      "sha256": "ff478f8e141e801442853994231554678d8a0805b0d27494bf0d2053911e087b",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:helper-called",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn forced\\s__prop {changed}"
+      ],
+      "errors": []
+    },
+    "parser-recovery-order.tex": {
+      "sha256": "cbbc70d156abab0e6ca10e9fea532c43defe484137c9683f308e59fc5d602831",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:types=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {tokenlist}\\__prop_pair:wn b\\s__prop {tokenlist}",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn a\\s__prop {A}\\__prop_pair:wn b\\s__prop {B}"
+      ],
+      "errors": []
+    },
+    "seq-map-expansion.tex": {
+      "sha256": "2d019720e9a6618a191f54769d5b50a6f5e9c5a69f9172fb4e960f327df2960c",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:expanded=macro:->[one][two][three][four][five]"
+      ],
+      "errors": []
+    },
+    "seq-map-nesting.tex": {
+      "sha256": "b15ef5000de9bb28a704550af5f21e86df5ca4ea5c662d8c651eba45c6c74d86",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:outer=a",
+        "BAREN-TEMPLATE:inner=x",
+        "BAREN-TEMPLATE:outer=b",
+        "BAREN-TEMPLATE:inner=x",
+        "BAREN-TEMPLATE:outer=c",
+        "BAREN-TEMPLATE:inner=x",
+        "BAREN-TEMPLATE:outer=d",
+        "BAREN-TEMPLATE:inner=x",
+        "BAREN-TEMPLATE:outer=e",
+        "BAREN-TEMPLATE:inner=x"
+      ],
+      "errors": []
+    },
+    "prop-get-put-scope.tex": {
+      "sha256": "f75eab36276391f2241da0875ba303474deb86c6b8e79e53547023879dc4d36c",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:inside=macro:->inner",
+        "BAREN-TEMPLATE:outside=macro:->outer",
+        "BAREN-TEMPLATE:absent=macro:->\\q_no_value "
+      ],
+      "errors": []
+    },
+    "keyval-expansion.tex": {
+      "sha256": "62df0a161e3dec3166dcbdf3598e089996e298f904f52d72f32d5123a8006cb6",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:keyval-protected=macro:->\\ReviewKey {a}\\ReviewPair {b}{c,d}",
+        "BAREN-TEMPLATE:keyval-alias",
+        "BAREN-TEMPLATE:key=one",
+        "BAREN-TEMPLATE:pair=prefix/two/three"
+      ],
+      "errors": []
+    },
+    "keyval-blank-allowed.tex": {
+      "sha256": "43a0b4e69464af5dae0377ba411160eb293352ed0edb9c0f8da4b35f52f8ccfb",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:pair=/value",
+        "BAREN-TEMPLATE:key=",
+        "BAREN-TEMPLATE:pair=normal/second"
+      ],
+      "errors": []
+    },
+    "negative-keyval-blank.tex": {
+      "sha256": "342753def7532f4c578acd7c42b2816b85c4105e142b3630b4231c0f6c20b438",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "current-seq-helper.tex": {
+      "sha256": "de8579d0a5dbc059069c99a3dd5e89eee54c4e7835624b3c927d8162e06fbe2c",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:map=\\__template_split_keytype_arg_aux:n",
+        "BAREN-TEMPLATE:map=\\__template_parse_keys_elt_aux:n"
+      ],
+      "errors": []
+    },
+    "current-clist-helper.tex": {
+      "sha256": "a9b70994314d92d1d6a2c05d84528c3d514b2174577ea7507a90a5a4035174d2",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:clist=unknown"
+      ],
+      "errors": []
+    },
+    "unsupported-token-replacement.tex": {
+      "sha256": "c8e555a37cdf5919648d4ff8e8c404032ec24d95683aa8ea543727bb734405ba",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:replacement=xbc"
+      ],
+      "errors": []
+    },
+    "unsupported-colon-hook.tex": {
+      "sha256": "a9d62d5e8056b93d9a45142c6cbae56c6ac678358201a83a19c6fe13547e57bd",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:replacement=a:b"
+      ],
+      "errors": []
+    },
+    "current-debug-helpers.tex": {
+      "sha256": "67cee2aac0c4092bacbf8f3538ae5d765b4d1eceac2c07d33f01384ad7d16662",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:suspend",
+        "BAREN-TEMPLATE:resume",
+        "BAREN-TEMPLATE:suspend",
+        "BAREN-TEMPLATE:resume",
+        "BAREN-TEMPLATE:defaults=macro:->\\s__prop \\__prop_chk:w \\__prop_pair:wn x\\s__prop {A}"
+      ],
+      "errors": []
+    },
+    "current-range-helper.tex": {
+      "sha256": "eccad1831e15c19de636384d9233c998ee08d3e3b582c55112f34e1b11160a62",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:range=0<=\\l__template_tmp_int <=9",
+        "BAREN-TEMPLATE:arity=12"
+      ],
+      "errors": []
+    },
+    "integer-comparison-chains.tex": {
+      "sha256": "8ff7f71a76b8bf94580422a05413f41ee4d158d081d87b843c5f2c156105ee3f",
+      "exit": 0,
+      "trace": [
+        "BAREN-TEMPLATE:chain=yes",
+        "BAREN-TEMPLATE:equal=yes",
+        "BAREN-TEMPLATE:greater=yes",
+        "BAREN-TEMPLATE:false=no",
+        "BAREN-TEMPLATE:predicate=\\c_true_bool "
+      ],
+      "errors": []
+    }
+  }
+}

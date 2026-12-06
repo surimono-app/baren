@@ -1,0 +1,17 @@
+\documentclass{article}
+\font\rawtypewriter=cmtt10
+\begin{document}
+\typeout{BAREN-TT:initial=\the\hyphenchar\font;null=\the\hyphenchar\nullfont;raw=\the\hyphenchar\rawtypewriter;unset=\the\hyphenchar\textfont15}
+{\ttfamily\typeout{BAREN-TT:tt=\the\hyphenchar\font;raw=\the\hyphenchar\rawtypewriter}}
+\typeout{BAREN-TT:restored=\the\hyphenchar\font;raw=\the\hyphenchar\rawtypewriter}
+\setbox0=\hbox{$x$}
+\typeout{BAREN-TT:math=\the\hyphenchar\textfont0,\the\hyphenchar\textfont1,\the\hyphenchar\textfont2,\the\hyphenchar\scriptfont1}
+\let\readhyphen\hyphenchar\let\currentfont\font
+\let\readskew\skewchar
+\count255=\readhyphen\currentfont\relax
+\typeout{BAREN-TT:aliases=\the\count255;expression=\the\numexpr\hyphenchar\rawtypewriter+2\relax;skew=\the\readskew\textfont1}
+\typeout{BAREN-TT:noexpand=\the\noexpand\hyphenchar\font}
+\ttfamily\fontfamily{cmr}
+\typeout{BAREN-TT:pending=\the\hyphenchar\font}
+\selectfont\typeout{BAREN-TT:selected=\the\hyphenchar\font}
+X\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\long\def\msg_expandable_error:nn#1#2{}
+\DeclareTemplateInterface{probe}{recovered}{0}{a:tokenlist=A,broken=two=equals,b:tokenlist=B}
+\ReviewDump{types}{template~key~types~>~probe/recovered}
+\ReviewDump{defaults}{template~defaults~>~probe/recovered}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

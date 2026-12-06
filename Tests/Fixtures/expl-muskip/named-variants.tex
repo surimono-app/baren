@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_suffix:{named}
+\muskip_new:c { l_probe_\probe_suffix: _muskip }
+\l_probe_named_muskip=5mu plus 2fil minus 1fill\relax
+\typeout{BAREN-MUSKIP-NEW:named=\the\l_probe_named_muskip}
+\let\probe_saved_named:c\muskip_new:c
+\begingroup
+\protected\def\muskip_new:N#1{\gdef#1{current-base}}
+\probe_saved_named:c{l_probe_changed_muskip}
+\typeout{BAREN-MUSKIP-NEW:current=\l_probe_changed_muskip}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

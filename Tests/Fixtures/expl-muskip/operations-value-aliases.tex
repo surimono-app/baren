@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:N\l_probe_a_muskip
+\muskip_set:Nn\l_probe_a_muskip{3mu plus 4fil}
+\ifx\muskip_use:N\dim_use:N\typeout{BAREN-MUSKIP:value-N=same}\fi
+\ifx\muskip_use:c\dim_use:c\typeout{BAREN-MUSKIP:value-c=same}\fi
+\begingroup
+\long\def\dim_use:c#1{changed}
+\typeout{BAREN-MUSKIP:saved-value=\muskip_use:c{l_probe_a_muskip}}
+\endgroup
+\newdimen\probe_width
+\probe_width=1.5pt\relax
+\typeout{BAREN-MUSKIP:dimension-value=\dim_use:c{probe_width}}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

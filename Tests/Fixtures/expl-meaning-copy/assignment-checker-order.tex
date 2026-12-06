@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\source{old}
+\begingroup
+\protected\long\def\__kernel_chk_if_free_cs:N#1{\def\source{checked}}
+\def\hook{\typeout{BAREN-MEANING:hook=\source}\def\source{hooked}}
+\afterassignment\hook\cs_new_eq:NN\g_copy\source
+\typeout{BAREN-MEANING:source=\source}\endgroup
+\typeout{BAREN-MEANING:target=\g_copy}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

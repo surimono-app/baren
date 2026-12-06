@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\review_source{replacement}
+\def\review_target{occupied}
+\begingroup
+\protected\long\def\msg_error:nnee#1#2#3#4{\typeout{BAREN-CHECKER:message=#1/#2/#3/#4}}
+\cs_new_eq:NN\review_target\review_source
+\typeout{BAREN-CHECKER:inside=\review_target}
+\endgroup
+\typeout{BAREN-CHECKER:outside=\review_target}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

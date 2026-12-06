@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}\NewTemplateType{probe}{1}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

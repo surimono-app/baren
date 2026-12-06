@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\review_target{occupied}\def\review_source{old}
+\begingroup
+\protected\long\def\msg_error:nnee#1#2#3#4{\def\review_source{message}}
+\def\review_hook{\typeout{BAREN-CHECKER:hook=\review_source}\def\review_source{hooked}}
+\afterassignment\review_hook\cs_new_eq:NN\review_target\review_source
+\typeout{BAREN-CHECKER:inside=\review_target}\endgroup
+\typeout{BAREN-CHECKER:outside=\review_target}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

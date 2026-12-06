@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\begingroup
+\protected\long\def\msg_info:nnnV#1#2#3#4{\typeout{BAREN-TEMPLATE:info=#1/#2/#3/\the#4}#4=4\relax}
+\NewTemplateType{probe}{3}
+\protected\long\def\msg_info:nnnn#1#2#3#4{\typeout{BAREN-TEMPLATE:info=#1/#2/#3/#4}}
+\DeclareTemplateInterface{probe}{text}{4}{x:tokenlist=A}
+\DeclareTemplateInterface{probe}{text}{4}{y:tokenlist=B}
+\endgroup
+\typeout{BAREN-TEMPLATE:arity=\prop_item:Nn\g__template_type_prop{probe}}
+\ReviewDump{defaults}{template~defaults~>~probe/text}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

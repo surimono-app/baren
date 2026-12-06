@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{BAREN-INFO:~original~#1.}
+\msg_info:nnn{probe}{test}{before}
+\begingroup\msg_set:nnn{probe}{test}{BAREN-INFO:~changed~#1.}
+\msg_info:nnn{probe}{test}{inside}\endgroup
+\msg_info:nnn{probe}{test}{after}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

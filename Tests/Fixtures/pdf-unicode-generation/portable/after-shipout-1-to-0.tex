@@ -1,0 +1,12 @@
+\documentclass{article}
+\pdfcompresslevel=0\pdfobjcompresslevel=0
+\ifnum\pdfoutput>0\pdfmapfile{=cm.map}\fi
+\pdfglyphtounicode{A}{03A9}
+\begin{document}\pagestyle{empty}
+\pdfgentounicode=1
+\typeout{BAREN-GEN-BEFORE-SHIPOUT=\the\pdfgentounicode}
+\noindent A\clearpage
+\typeout{BAREN-GEN-AFTER-SHIPOUT=\the\pdfgentounicode}
+\pdfgentounicode=0
+\typeout{BAREN-GEN-FINAL=\the\pdfgentounicode}
+\end{document}

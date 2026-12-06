@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "checker-current-free.tex": {
+      "sha256": "38324a9580773a97cfeb3d08e269764288c112b879f3c150b762ea268772a811",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:free-check=\\review_target",
+        "BAREN-CHECKER:inside=replacement",
+        "BAREN-CHECKER:outside=replacement"
+      ],
+      "errors": []
+    },
+    "checker-current-message.tex": {
+      "sha256": "2f468b95b223a368e074fd62bb25506af94319b611417de4f8ad2d7c9891f2f7",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:message=kernel/command-already-defined/\\review_target/macro:->occupied",
+        "BAREN-CHECKER:inside=replacement",
+        "BAREN-CHECKER:outside=replacement"
+      ],
+      "errors": []
+    },
+    "checker-current-scan-stop.tex": {
+      "sha256": "0d6f3bd6f3ddcff8b99ecb0d61f47cb8f2a867267eef285e5c5607aa8cb98c66",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:inside=replacement",
+        "BAREN-CHECKER:outside=replacement"
+      ],
+      "errors": []
+    },
+    "constructors-current-free.tex": {
+      "sha256": "cef27fb383649f0a08466501e2d62927ad6cd183a357369c53d16ace7e35ecdb",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:free=\\review_fp",
+        "BAREN-CHECKER:free=\\review_mu",
+        "BAREN-CHECKER:fp-zero",
+        "BAREN-CHECKER:mu=0.0mu",
+        "BAREN-CHECKER:fp-global",
+        "BAREN-CHECKER:mu-global=\\muskip17"
+      ],
+      "errors": []
+    },
+    "current-token-formatters.tex": {
+      "sha256": "c2c97c6923d92bf6da0edea1c50b623ef5050995be103668627e03fe896d2eb3",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:message=kernel/command-already-defined/formatted-name/formatted-meaning"
+      ],
+      "errors": []
+    },
+    "message-assignment-hook.tex": {
+      "sha256": "f946b288b724b238f5797574e5f7951a59170d795c98a6dc969cd85cda4f0eff",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:hook=message",
+        "BAREN-CHECKER:inside=hooked",
+        "BAREN-CHECKER:outside=hooked"
+      ],
+      "errors": []
+    },
+    "negative/defined-target.tex": {
+      "sha256": "6edb61155caa95f24753bccbf35f1a71f79d137fcffea2ef98c361d3976e6a34",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\review_target already defined."
+      ]
+    },
+    "negative/message-template.tex": {
+      "sha256": "2d2f65ea822cee5e537cbc89e9f5bae01d3542aa715d0fc8471b5be7449cd60d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: CUSTOM-CHECKER-ERROR: \\review_target"
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "4abe477547b33c2334b94d3b6e403944b91632a96fcee4b3328de8350d61b743",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "no-assignment.tex": {
+      "sha256": "f20bd27bbde4434d675e048ed11eef78094da1cf965a9cc28facf20b44d19404",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:hook-count=7",
+        "BAREN-CHECKER:not-created"
+      ],
+      "errors": []
+    },
+    "protected-and-named.tex": {
+      "sha256": "562fb237a8db213c60a7c6f42ffeb83ec14dd9df8fc3572cd25fb2b409227c97",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:protected=macro:->\\__kernel_chk_if_free_cs:N \\review_missing ",
+        "BAREN-CHECKER:current-n=\\review_expanded"
+      ],
+      "errors": []
+    },
+    "saved-token-formatters.tex": {
+      "sha256": "c06f468e8ca80e031eabc3d374d30e93680f12b68c48a1cde48c5c1432d3f426",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:message=kernel/command-already-defined/\\review_target/macro:->occupied"
+      ],
+      "errors": []
+    }
+  }
+}

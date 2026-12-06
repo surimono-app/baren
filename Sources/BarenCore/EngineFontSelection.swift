@@ -160,6 +160,26 @@ extension EngineJob {
         return font.size == font.metrics.designSizeSP ? font.name : font.name + " at " + printScaled(font.size)
     }
 
+    // A font's hyphen character belongs to the loaded physical instance,
+    // not to the current NFSS request or the group which selected it.
+    func fontHyphenCharacter(deferBranchAt depth: Int?) throws -> Int {
+        let token = try expandedOperand("font for hyphenchar", deferBranchAt: depth)
+        if primitiveName(token) == "nullfont" { return 45 }
+        let font: FontInstance
+        if case .textFont(let selected)? = getMeaning(token) {
+            font = selected
+        } else if let register = primitiveName(token), ["textfont", "scriptfont", "scriptscriptfont"].contains(register) {
+            guard let selected = try selectedMathFamily(register, depth: depth) else { return 45 }
+            font = FontInstance(name: selected.name, size: selected.size)
+        } else if primitiveName(token) == "font" {
+            let selected = try selectedTextFont()
+            font = FontInstance(name: selected.name, size: selected.size)
+        } else {
+            throw fail("Hyphenchar inspection requires a selected text or math font")
+        }
+        return fontHyphenCharacters[font, default: 45]
+    }
+
     // NFSS configures skew characters while loading math families. Querying
     // these loaded fonts is independent of assigning an arbitrary skewchar.
     func mathFamilySkewCharacter(deferBranchAt depth: Int?) throws -> Int {

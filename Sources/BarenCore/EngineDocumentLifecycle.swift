@@ -34,7 +34,12 @@ extension EngineJob {
         try checkHookCompilationValueProtection()
         documentInitializationStarted = true
         beginningDocument = true
-        try push([controlToken("@expl@sys@load@backend@@"), controlToken("baren@begindocument")])
+        // External LaTeX classes reset the active face after the before hook
+        // and before backend loading. The compact built-in Baren class keeps
+        // the preamble's physical font as part of its separate input contract.
+        var initialization = [controlToken("@expl@sys@load@backend@@"), controlToken("baren@begindocument")]
+        if loader.loaded["baren.cls"] == nil { initialization.insert(controlToken("reset@font"), at: 0) }
+        try push(initialization)
         try useNamedHookOnce("begindocument/before")
     }
 

@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "source": "LaTeX format fonttext.ltx loading ot1cmtt.fd before document classes and packages",
+  "cases": {
+    "cache.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:before=cmtt10",
+        "BAREN-TT:cached=cmtt10",
+        "BAREN-TT:new=cmtt9 at 11.0pt"
+      ],
+      "sourceSHA256": "b97d11914348e20b8479a1a939e224e2ea332d88007cd9b48fd2f3bd5e8006da",
+      "error": "",
+      "sha256": "b97d11914348e20b8479a1a939e224e2ea332d88007cd9b48fd2f3bd5e8006da",
+      "errors": []
+    },
+    "definitions.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:family=original",
+        "BAREN-TT:shape=m/n",
+        "BAREN-TT:shape=m/it",
+        "BAREN-TT:shape=m/sl",
+        "BAREN-TT:shape=m/sc",
+        "BAREN-TT:shape=m/ui",
+        "BAREN-TT:shape=bx/n",
+        "BAREN-TT:shape=bx/it",
+        "BAREN-TT:shape=bx/sl",
+        "BAREN-TT:shape=bx/ui"
+      ],
+      "sourceSHA256": "8fc64de7852b3b6a1925d6f349db59dbec587266c4c2942752824ce5065b76ef",
+      "error": "",
+      "sha256": "8fc64de7852b3b6a1925d6f349db59dbec587266c4c2942752824ce5065b76ef",
+      "errors": []
+    },
+    "negative/unknown-family.tex": {
+      "exit": 1,
+      "trace": [],
+      "sourceSHA256": "249504c7a2bf51060e4a496a3cfd6bbe406e07171223f563f7397109e41e8afa",
+      "error": "! LaTeX Error: Font family `OT1+barenunknown' unknown. l.2 ...Shape{OT1}{barenunknown}{m}{n}{<->cmtt10}{}",
+      "sha256": "249504c7a2bf51060e4a496a3cfd6bbe406e07171223f563f7397109e41e8afa",
+      "errors": [
+        "! LaTeX Error: Font family `OT1+barenunknown' unknown."
+      ]
+    },
+    "redeclare.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:font=cmtt9 at 10.0pt;hyphen=-1"
+      ],
+      "sourceSHA256": "9d9621aa3a093a0324f666076fb6b907ff48dbdc3a9b5140f18176e1ea89fbe4",
+      "error": "",
+      "sha256": "9d9621aa3a093a0324f666076fb6b907ff48dbdc3a9b5140f18176e1ea89fbe4",
+      "errors": []
+    },
+    "scope.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:font=cmtt9 at 10.0pt",
+        "BAREN-TT:restored=cmr/m/n"
+      ],
+      "sourceSHA256": "17bb4abc3421c5839b396083b051d2e502f28f3757a2c2514455493af6ea440f",
+      "error": "",
+      "sha256": "17bb4abc3421c5839b396083b051d2e502f28f3757a2c2514455493af6ea440f",
+      "errors": []
+    },
+    "setup.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:hyphen=45"
+      ],
+      "sourceSHA256": "f09c3e6381e78e31f1314dbac26ac69863527c9f3e5aa568d5e80667c4a86d94",
+      "error": "",
+      "sha256": "f09c3e6381e78e31f1314dbac26ac69863527c9f3e5aa568d5e80667c4a86d94",
+      "errors": []
+    },
+    "shadow.tex": {
+      "exit": 0,
+      "trace": [],
+      "sourceSHA256": "1099f1bd5073bfb63e8b4ccda69a5e5ef9762c2fa81a3ca9f1f2c3c605b809b4",
+      "error": "",
+      "sha256": "1099f1bd5073bfb63e8b4ccda69a5e5ef9762c2fa81a3ca9f1f2c3c605b809b4",
+      "errors": []
+    },
+    "sizes.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:font=cmtt8 at 5.0pt;hyphen=-1",
+        "BAREN-TT:width=2.65628pt",
+        "BAREN-TT:font=cmtt8;hyphen=-1",
+        "BAREN-TT:width=4.25006pt",
+        "BAREN-TT:font=cmtt9;hyphen=-1",
+        "BAREN-TT:width=4.72495pt",
+        "BAREN-TT:font=cmtt10;hyphen=-1",
+        "BAREN-TT:width=5.24995pt",
+        "BAREN-TT:font=cmtt10 at 10.95pt;hyphen=-1",
+        "BAREN-TT:width=5.74869pt",
+        "BAREN-TT:font=cmtt12;hyphen=-1",
+        "BAREN-TT:width=6.175pt",
+        "BAREN-TT:font=cmtt12 at 14.4pt;hyphen=-1",
+        "BAREN-TT:width=7.40999pt"
+      ],
+      "sourceSHA256": "39d0b6bccc1ad3a09b1ff20e815bc1b374fb57def630add714244dcbbf30bbba",
+      "error": "",
+      "sha256": "39d0b6bccc1ad3a09b1ff20e815bc1b374fb57def630add714244dcbbf30bbba",
+      "errors": []
+    },
+    "substitution.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:bold=cmtt10;hyphen=-1",
+        "BAREN-TT:bold-slanted=cmtt12;hyphen=-1"
+      ],
+      "sourceSHA256": "98635e72ae3cd133f705ee4337cdc46b73d2ea25b0cba8b0e8b93a296bca10ad",
+      "error": "",
+      "sha256": "98635e72ae3cd133f705ee4337cdc46b73d2ea25b0cba8b0e8b93a296bca10ad",
+      "errors": []
+    },
+    "unsupported/italic.tex": {
+      "exit": 0,
+      "trace": [],
+      "sourceSHA256": "6670f6316ee4f9051be9a376dd589a0e7d26f7ca9085529797fcb8b6ecde530a",
+      "error": "",
+      "sha256": "6670f6316ee4f9051be9a376dd589a0e7d26f7ca9085529797fcb8b6ecde530a",
+      "errors": []
+    },
+    "unsupported/sc.tex": {
+      "exit": 0,
+      "trace": [],
+      "sourceSHA256": "a6a26d8958f1b347b2aa97fe542c4e56ad012f65ef341502004c4710c462dc7a",
+      "error": "",
+      "sha256": "a6a26d8958f1b347b2aa97fe542c4e56ad012f65ef341502004c4710c462dc7a",
+      "errors": []
+    },
+    "hyphen-inspection.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:initial=45;null=45;raw=45;unset=45",
+        "BAREN-TT:tt=-1;raw=-1",
+        "BAREN-TT:restored=45;raw=-1",
+        "BAREN-TT:math=45,45,45,45",
+        "BAREN-TT:aliases=45;expression=1;skew=127",
+        "BAREN-TT:noexpand=45",
+        "BAREN-TT:pending=-1",
+        "BAREN-TT:selected=45"
+      ],
+      "sha256": "510c64c1d7447fc0b5f98114542349b75629fa8df238528ec2da04897cc11170",
+      "errors": []
+    },
+    "hyphen-shared.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:loaded=-1;larger=45",
+        "BAREN-TT:inside=45;alias=45",
+        "BAREN-TT:global=45;alias=45",
+        "BAREN-TT:substituted=45",
+        "BAREN-TT:cached=45",
+        "BAREN-TT:scaled=-1;large=-1;small=45"
+      ],
+      "sha256": "938d89eabb273cd27b0c581644609aa319939c0a2afc6bb3d96b9111fd35f8e4",
+      "errors": []
+    },
+    "empty-family-setup.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:before=-1",
+        "BAREN-TT:after=-1"
+      ],
+      "sha256": "405c1900b1189265e7b12de37d0f30744efcf0fdcb9347c237b1081ea0143943",
+      "errors": []
+    },
+    "skew-only-family-setup.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:before=-1",
+        "BAREN-TT:after=-1"
+      ],
+      "sha256": "c31370c76ce98fe6b8634f8dd8bd9f3a9ab3448c01e7ce24bfa7f15c697dbcb8",
+      "errors": []
+    },
+    "header-font-state.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:setup=-1"
+      ],
+      "sha256": "6d486c34af19f593ba18da31f9f9b8e3102815e10465e33d64341365edd67cbb",
+      "errors": []
+    },
+    "header-font-mutation.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:setup=-1",
+        "BAREN-TT:after-shipout=45"
+      ],
+      "sha256": "67f846ccf41fddab2a338e9cdc002a2ef889d5ca255dbe368c69a0706eb5d7c8",
+      "errors": []
+    },
+    "cached-hyphen-render.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:current=45"
+      ],
+      "sha256": "1a8e73dfa2c266c960c976b299d0cfa768a127fd9c1963532e2398f42e10ddf4",
+      "errors": []
+    },
+    "header-hyphen-render.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:setup=-1",
+        "BAREN-TT:after-shipout=45"
+      ],
+      "sha256": "ce4f9c2f4d084322d5588c4cd7b96098fffe67ae1c04a837871bbbb09f125354",
+      "errors": []
+    },
+    "document-font-reset.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:before=cmtt/m/n/cmtt10/0",
+        "BAREN-TT:begin=cmr/m/n/cmr10/1",
+        "BAREN-TT:body=cmr/m/n/cmr10/1"
+      ],
+      "errors": [],
+      "sha256": "c78e160245e029e06878fba504c146568291d92b7bead4a919e8a8ac45b365a7"
+    },
+    "document-font-defaults.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-TT:before=cmr/m/n/cmr10/0",
+        "BAREN-TT:begin=cmtt/m/n/cmtt10/1",
+        "BAREN-TT:body=cmtt/m/n/cmtt10/1"
+      ],
+      "errors": [],
+      "sha256": "54d7477d2582dd06b0132d3dfe68a5c4d861714d85ee2b832c14ea36fb275746"
+    }
+  },
+  "dependencies": {
+    "fonttext.ltx": {
+      "bytes": 3317,
+      "sha256": "0db8597fc49853369a5b986884c7d0fec20246962b587799ae988e54d176cdae"
+    },
+    "ot1cmtt.fd": {
+      "bytes": 2909,
+      "sha256": "614deabbbd3914169a17c9b0ad8d0885fef679db0d7ffe0ebb0ff2d30798cca4"
+    },
+    "latex.ltx": {
+      "bytes": 678018,
+      "sha256": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "engine": {
+    "path": "/usr/bin/pdftex",
+    "sha256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)"
+  },
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "format": "LaTeX2e 2024-11-01 patch level2",
+    "sources": {
+      "tex/latex/base/fonttext.ltx": "0db8597fc49853369a5b986884c7d0fec20246962b587799ae988e54d176cdae",
+      "tex/latex/base/ot1cmtt.fd": "614deabbbd3914169a17c9b0ad8d0885fef679db0d7ffe0ebb0ff2d30798cca4",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  }
+}

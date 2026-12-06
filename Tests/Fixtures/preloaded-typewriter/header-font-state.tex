@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\font\shared=cmtt10
+{\ttfamily\typeout{BAREN-TT:setup=\the\hyphenchar\shared}}
+\def\query{H:\the\hyphenchar\shared}
+\def\ps@barenprobe{\def\@oddhead{\hbox{}\query\rightmark\hfil\thepage}\let\@evenhead\@oddhead\def\@oddfoot{}\let\@evenfoot\@oddfoot}
+\pagestyle{barenprobe}
+\begin{document}
+B:\the\hyphenchar\shared
+\end{document}

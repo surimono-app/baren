@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:N \l_probe_first_muskip
+\muskip_new:N \l_probe_second_muskip
+\typeout{BAREN-MUSKIP-NEW:first=\the\l_probe_first_muskip}
+\typeout{BAREN-MUSKIP-NEW:second=\the\l_probe_second_muskip}
+\ifx\l_probe_first_muskip\l_probe_second_muskip
+  \typeout{BAREN-MUSKIP-NEW:distinct=no}
+\else
+  \typeout{BAREN-MUSKIP-NEW:distinct=yes}
+\fi
+\l_probe_first_muskip = 3mu plus 1mu minus 2mu\relax
+\typeout{BAREN-MUSKIP-NEW:value=\the\l_probe_first_muskip}
+\typeout{BAREN-MUSKIP-NEW:other=\the\l_probe_second_muskip}
+\let\l_probe_relax_muskip\relax
+\muskip_new:N \l_probe_relax_muskip
+\typeout{BAREN-MUSKIP-NEW:relax-name=\the\l_probe_relax_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

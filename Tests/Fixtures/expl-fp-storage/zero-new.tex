@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_zero_new:N\l_fresh_fp
+\ifx\l_fresh_fp\c_zero_fp\typeout{BAREN-FP:fresh-zero}\fi
+\fp_set_eq:NN\l_fresh_fp\c_nan_fp
+\begingroup\fp_zero_new:N\l_fresh_fp
+\ifx\l_fresh_fp\c_zero_fp\typeout{BAREN-FP:existing-local-zero}\fi\endgroup
+\ifx\l_fresh_fp\c_nan_fp\typeout{BAREN-FP:existing-restored}\fi
+\begingroup\fp_gzero_new:N\l_fresh_fp\endgroup
+\ifx\l_fresh_fp\c_zero_fp\typeout{BAREN-FP:existing-global-zero}\fi
+\begingroup\fp_gzero_new:c{g_fresh_fp}\endgroup
+\ifx\g_fresh_fp\c_zero_fp\typeout{BAREN-FP:fresh-global-zero}\fi
+\fp_zero_new:c{g_fresh_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}\DeclareTemplateInterface{probe}{implicit}{0}{x:choiceYES=YES,y:function12=#1,z:instanceother=sample}
+\ReviewDump{types}{template~key~types~>~probe/implicit}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

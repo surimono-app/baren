@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_test_fp
+\typeout{BAREN-FP:zero=\meaning\l_test_fp}
+\typeout{BAREN-FP:minus-zero=\meaning\c_minus_zero_fp}
+\typeout{BAREN-FP:inf=\meaning\c_inf_fp}
+\typeout{BAREN-FP:minus-inf=\meaning\c_minus_inf_fp}
+\typeout{BAREN-FP:nan=\meaning\c_nan_fp}
+\ifx\l_test_fp\c_zero_fp\typeout{BAREN-FP:new-is-zero}\fi
+\ifx\l_tmpa_fp\c_zero_fp\typeout{BAREN-FP:local-temp-is-zero}\fi
+\ifx\g_tmpb_fp\c_zero_fp\typeout{BAREN-FP:global-temp-is-zero}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

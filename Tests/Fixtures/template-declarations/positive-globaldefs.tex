@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\begingroup\globaldefs=1\relax\DeclareTemplateInterface{probe}{positive}{0}{x:tokenlist=kept}\endgroup
+\ReviewDump{types}{template~key~types~>~probe/positive}
+\ReviewDump{defaults}{template~defaults~>~probe/positive}
+\typeout{BAREN-TEMPLATE:scratch=\meaning\l__template_values_prop}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

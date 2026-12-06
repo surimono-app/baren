@@ -8,7 +8,19 @@ extension EngineJob {
         let hexadecimal = Array("0123456789ABCDEF").map(String.init).joined(separator: #"\or "#)
         var lines = [fontSubstitutionDefinitions, fontEncodingDefinitions, textCompositeDefinitions, declaredTextFontDefinitions, #"\def\hexnumber@#1{\ifcase\number#1 "# + hexadecimal + #"\fi}"#]
         lines.append(##"\chardef\%=37 \chardef\&=38 \chardef\#=35"##)
-        lines.append(#"\count13=9 \def\newmuskip{\baren@allocate{13}\muskipdef{0}}"#)
+        // The original format reserves these registers before user input.
+        // Keep their identities without running allocation during bootstrap.
+        lines.append(#"""
+        \ExplSyntaxOn
+        \mathchardef\e@alloc@top=32767
+        \def\newmuskip{\e@alloc\muskip\muskipdef{\count13}\m@ne\e@alloc@top}
+        \muskipdef\c_zero_muskip=10 \c_zero_muskip=0mu
+        \muskipdef\c_max_muskip=11 \c_max_muskip=16383.99999mu
+        \muskipdef\l_tmpa_muskip=12 \muskipdef\l_tmpb_muskip=13
+        \muskipdef\g_tmpa_muskip=14 \muskipdef\g_tmpb_muskip=15
+        \muskipdef\l__template_tmp_muskip=16 \count13=16
+        \ExplSyntaxOff
+        """#)
         lines += [#"\countdef\interdisplaylinepenalty=139 \interdisplaylinepenalty=100 \chardef\sixt@@n=16"#,
                   #"\def\newhelp#1#2{\newtoks#1#1\expandafter{\csname#2\endcsname}}"#,
                   #"\def\equation{$$\refstepcounter{equation}}\def\endequation{\eqno\hbox{\@eqnnum}$$\@ignoretrue}"#,

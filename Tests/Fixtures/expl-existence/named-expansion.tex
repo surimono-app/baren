@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_suffix:{expanded}
+\expandafter\def\csname probe_\probe_suffix:\endcsname{value}
+\cs_if_exist:cT{probe_\probe_suffix:}{\typeout{BAREN-EXISTS:expanded=T}}
+\cs_if_exist:cF{probe_missing_\probe_suffix:}{\typeout{BAREN-EXISTS:expanded-missing=F}}
+\ifcsname probe_missing_\probe_suffix:\endcsname\typeout{BAREN-EXISTS:missing-created=yes}\else\typeout{BAREN-EXISTS:missing-created=no}\fi
+\cs_if_exist:cF{}{\typeout{BAREN-EXISTS:empty-name=F}}
+\ifcsname\endcsname\typeout{BAREN-EXISTS:empty-created=yes}\else\typeout{BAREN-EXISTS:empty-created=no}\fi
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \globaldefs=1\relax
+  \muskip_new:N\l_probe_global_muskip
+  \l_probe_global_muskip=7mu\relax
+  \globaldefs=0\relax
+\endgroup
+\typeout{BAREN-MUSKIP-NEW:global-value=\the\l_probe_global_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "active-and-character.tex": {
+      "sha256": "1b33f8f5539ce64b650eb9acda4eb18361c856d6596749323ad8718df75e679b",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:active-missing=F",
+        "BAREN-EXISTS:active-defined=T",
+        "BAREN-EXISTS:character=T"
+      ],
+      "errors": []
+    },
+    "alias-identity.tex": {
+      "sha256": "09f0721bd236a5ce34ca790ede4a479b06c29d0f46539c9a01f778fd87ce26fe",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:mu-N=same",
+        "BAREN-EXISTS:mu-c=same",
+        "BAREN-EXISTS:mu-p=same",
+        "BAREN-EXISTS:fp-N=same",
+        "BAREN-EXISTS:fp-c=same",
+        "BAREN-EXISTS:str-N=same",
+        "BAREN-EXISTS:str-c=same",
+        "BAREN-EXISTS:tl-N=same",
+        "BAREN-EXISTS:tl-F=same",
+        "BAREN-EXISTS:clist-F=same",
+        "BAREN-EXISTS:bool-c=same"
+      ],
+      "errors": []
+    },
+    "current-stop.tex": {
+      "sha256": "5b707a5ab79e3f1bac7296a8ce20e35487ea383d35044746167fc1d3005cbb9a",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:relax-now=N",
+        "BAREN-EXISTS:relax-now=c",
+        "BAREN-EXISTS:same-now=N",
+        "BAREN-EXISTS:same-now=c",
+        "BAREN-EXISTS:missing=N",
+        "BAREN-EXISTS:missing=c"
+      ],
+      "errors": []
+    },
+    "meanings.tex": {
+      "sha256": "2e5307bd892c424a4bb9d95e0229d304ec90c795ddf86d49080868ce2520a536",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:full=T",
+        "BAREN-EXISTS:empty=T",
+        "BAREN-EXISTS:relax=F",
+        "BAREN-EXISTS:missing=F",
+        "BAREN-EXISTS:register=T",
+        "BAREN-EXISTS:primitive=T",
+        "BAREN-EXISTS:named-full=T",
+        "BAREN-EXISTS:named-relax=F",
+        "BAREN-EXISTS:named-missing=F",
+        "BAREN-EXISTS:predicates=\\c_true_bool /\\c_false_bool /\\c_false_bool "
+      ],
+      "errors": []
+    },
+    "named-expansion.tex": {
+      "sha256": "af845a2a1612f0b12c5b6e380dbd9ab3d013265dabd8a085f1e12f83ddb54e49",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:expanded=T",
+        "BAREN-EXISTS:expanded-missing=F",
+        "BAREN-EXISTS:missing-created=no",
+        "BAREN-EXISTS:empty-name=F",
+        "BAREN-EXISTS:empty-created=no"
+      ],
+      "errors": []
+    },
+    "named-independent.tex": {
+      "sha256": "35f98f8671f3b9681a209ef067df6792c96de49eefed7ff05f7e82a467d9c450",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:current-N=T",
+        "BAREN-EXISTS:mu-current-N=T",
+        "BAREN-EXISTS:fp-current-N=T",
+        "BAREN-EXISTS:independent-T=yes",
+        "BAREN-EXISTS:independent-F=yes",
+        "BAREN-EXISTS:independent-p=\\c_true_bool ",
+        "BAREN-EXISTS:saved-mu=yes",
+        "BAREN-EXISTS:saved-fp=yes",
+        "BAREN-EXISTS:saved-str=yes"
+      ],
+      "errors": []
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "bce809f25fc51d9e6f2a9446c22a684d59488e8c246fd3981e4a9be7e1551d6e",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "no-assignment.tex": {
+      "sha256": "9a56a4716347b7816ca01cebbe1b344cf13eb68d68d1672e0172047353797316",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:hook=37",
+        "BAREN-EXISTS:after-hook=37"
+      ],
+      "errors": []
+    },
+    "saved-primitives.tex": {
+      "sha256": "e1e704d0ca51e27163a85163ae16db1181d376dfb64963b69f15ea67cfb5dfc3",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXISTS:saved=full/named/relax/missing"
+      ],
+      "errors": []
+    }
+  }
+}

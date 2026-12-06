@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\hook{\ifx\l_hook_fp\c_zero_fp\typeout{BAREN-FP:created-before-hook}\fi}
+\afterassignment\hook\fp_new:N\l_hook_fp
+\def\hook{\ifx\l_hook_fp\c_inf_fp\typeout{BAREN-FP:copied-before-hook}\fi}
+\afterassignment\hook\fp_set_eq:NN\l_hook_fp\c_inf_fp
+\def\hook{\ifx\l_hook_fp\c_zero_fp\typeout{BAREN-FP:zeroed-before-hook}\fi}
+\afterassignment\hook\fp_zero_new:N\l_hook_fp
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

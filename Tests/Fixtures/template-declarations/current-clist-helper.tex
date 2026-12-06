@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{probe}{0}
+\let\ReviewClist\clist_if_in:NnT
+\protected\long\def\clist_if_in:NnT#1#2#3{\typeout{BAREN-TEMPLATE:clist=#2}\ReviewClist#1{#2}{#3}}
+\DeclareTemplateInterface{probe}{simple}{0}{a:choice{red,blue}=red}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

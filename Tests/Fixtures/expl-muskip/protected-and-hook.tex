@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\probe_delayed:{\muskip_new:N\noexpand\l_probe_delayed_muskip}
+\ifdefined\l_probe_delayed_muskip
+  \typeout{BAREN-MUSKIP-NEW:edef-allocated=yes}
+\else
+  \typeout{BAREN-MUSKIP-NEW:edef-allocated=no}
+\fi
+\probe_delayed:
+\typeout{BAREN-MUSKIP-NEW:delayed-value=\the\l_probe_delayed_muskip}
+\def\probe_hook:{
+  \ifdefined\l_probe_hook_muskip
+    \typeout{BAREN-MUSKIP-NEW:hook-target=defined}
+  \else
+    \typeout{BAREN-MUSKIP-NEW:hook-target=undefined}
+  \fi
+}
+\afterassignment\probe_hook:
+\muskip_new:N\l_probe_hook_muskip
+\typeout{BAREN-MUSKIP-NEW:hook-result=\the\l_probe_hook_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\def\expected{\hyphenchar\font\m@ne}
+\expandafter\ifx\csname OT1+cmtt\endcsname\expected
+  \typeout{BAREN-TT:family=original}\else\typeout{BAREN-TT:family=wrong}\fi
+\def\checkshape#1#2{\ifcsname OT1/cmtt/#1/#2\endcsname
+  \typeout{BAREN-TT:shape=#1/#2}\else\typeout{BAREN-TT:missing=#1/#2}\fi}
+\checkshape{m}{n}\checkshape{m}{it}\checkshape{m}{sl}\checkshape{m}{sc}\checkshape{m}{ui}
+\checkshape{bx}{n}\checkshape{bx}{it}\checkshape{bx}{sl}\checkshape{bx}{ui}
+\begin{document}X\end{document}

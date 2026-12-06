@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "saved WebKit PDF regression fixture",
+  "freshPrint": false,
+  "rawPrintAvailable": false,
+  "sourceFiles": {
+    "Examples/reader-code/main.tex": "8db3a6c0af3fc040de4053924de58f2e509818532f968bce7a6531aa506afa48",
+    "Examples/reader-code/ot1cmtt.fd": "614deabbbd3914169a17c9b0ad8d0885fef679db0d7ffe0ebb0ff2d30798cca4"
+  },
+  "files": {
+    "pages.json": {
+      "sha256": "7952bd940c18b94ed0b0621324b38506a4c1141405a34498aea45f51dfff7ec4",
+      "bytes": 21756
+    },
+    "reader-code.pdf": {
+      "sha256": "887de9c935c8d3368e2ff02d62d00a3eee2a42cfa191b7c407d7ebbf935661f6",
+      "bytes": 28923
+    },
+    "reader-layout.json": {
+      "sha256": "bf1657d488f5c6b9c22d540c9762e616ddd1a596c651d54357ec73d99c68d7af",
+      "bytes": 146
+    }
+  },
+  "limitations": [
+    "This saved final PDF has already received the existing ligature normalization.",
+    "The exact original print command and WebKit version are unavailable.",
+    "The fixture verifies PDF post-processing and does not establish a new end-to-end printing result."
+  ],
+  "fontLicenses": "Sources/BarenCore/Resources/AMS-Fonts-OFL.txt"
+}

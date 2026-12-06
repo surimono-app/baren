@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\font\shared=cmtt10
+{\ttfamily\typeout{BAREN-TT:setup=\the\hyphenchar\shared}}
+\DeclareFontFamily{OT1}{cmtt}{\hyphenchar\font45}
+\DeclareFontShape{OT1}{cmtt}{m}{probe}{<->cmtt10}{}
+\def\query{\usefont{OT1}{cmtt}{m}{probe}H:\the\hyphenchar\shared}
+\def\ps@barenprobe{\def\@oddhead{\hbox{}\query\rightmark\hfil\thepage}\let\@evenhead\@oddhead\def\@oddfoot{}\let\@evenfoot\@oddfoot}
+\pagestyle{barenprobe}
+\begin{document}
+B:\the\hyphenchar\shared
+\clearpage
+\typeout{BAREN-TT:after-shipout=\the\hyphenchar\shared}
+C:\the\hyphenchar\shared
+\end{document}

@@ -74,7 +74,9 @@ extension EngineJob {
         "global", "long", "protected", "outer", "relax", "ignorespaces", "par", "indent", "noindent",
         "immediate", " ", "%", "#", "$", "&", "_", "{", "}", "quad", "qquad",
         "normalfont", "rmfamily", "sffamily", "ttfamily", "bfseries", "mdseries", "itshape", "slshape", "scshape", "upshape",
-        "fontencoding", "fontfamily", "fontseries", "fontshape", "selectfont", "baren@fontrequest",
+        // The Japanese format's usefont selects the same local roman face
+        // through romanencoding before its ordinary family/series/shape steps.
+        "fontencoding", "romanencoding", "fontfamily", "fontseries", "fontshape", "selectfont", "baren@fontrequest",
         "baren@selectfontafterrequest", "baren@updatesize", "baren@declaredaccent",
         "href", "hyperlink", "hypertarget", "special"
     ]

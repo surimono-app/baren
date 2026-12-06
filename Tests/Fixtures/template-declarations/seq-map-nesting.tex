@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\seq_new:N\l_review_a_seq\seq_new:N\l_review_b_seq
+\seq_put_right:Nn\l_review_a_seq{a}\seq_put_right:Nn\l_review_a_seq{b}\seq_put_right:Nn\l_review_a_seq{c}\seq_put_right:Nn\l_review_a_seq{d}\seq_put_right:Nn\l_review_a_seq{e}
+\seq_put_right:Nn\l_review_b_seq{x}\seq_put_right:Nn\l_review_b_seq{y}
+\long\def\ReviewInner#1{\typeout{BAREN-TEMPLATE:inner=#1}\seq_map_break:}
+\long\def\ReviewOuter#1{\typeout{BAREN-TEMPLATE:outer=#1}\seq_map_function:NN\l_review_b_seq\ReviewInner}
+\seq_map_function:NN\l_review_a_seq\ReviewOuter
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

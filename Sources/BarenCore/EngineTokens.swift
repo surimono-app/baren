@@ -165,8 +165,11 @@ public struct EngineResult: Sendable {
     /// Explicit glyph registrations executed by this job, including font keys
     /// such as "tfm:cmr10/A". This does not seed a format's implicit mappings.
     /// PageDocument and its embedded HTML JSON retain this table as metadata.
-    /// Drawing and WebKit PDF text extraction do not yet apply it.
+    /// Drawing leaves it unchanged; the supported WebKit bridge applies it to
+    /// PDF text maps when original glyph identities can be verified.
     public var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
+    /// Final raw pdfgentounicode value. The format default (1) is omitted.
+    public var pdfGenerateUnicode: Int64? = nil
     // The public event replay uses the expansions captured at each original shipout.
     var packedRunningHeads: [Int: BarenPage] = [:]
     var packedColumnTopGlues: [TeXGlue] = []

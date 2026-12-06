@@ -39,6 +39,7 @@ extension EngineJob {
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
                             pages: pages, inputs: document.inputs, messages: document.messages,
                             dviHeaderFiles: document.dviHeaderFiles,
-                            pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings)
+                            pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
+                            pdfGenerateUnicode: document.pdfGenerateUnicode)
     }
 }

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\begingroup
+\protected\long\def\__template_define_type:nn#1#2{\typeout{BAREN-TEMPLATE:type=#1/#2}}
+\protected\long\def\__template_declare_template_keys:nnnn#1#2#3#4{\typeout{BAREN-TEMPLATE:interface=#1/#2/#3/\detokenize{#4}}}
+\NewTemplateType{probe}{7}\DeclareTemplateInterface{probe}{text}{7}{x:real=1}
+\endgroup
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

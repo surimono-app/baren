@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\source{new}\def\target{old}
+\begingroup\cs_set_eq:NN\target\source\typeout{BAREN-MEANING:local=\target}\endgroup
+\typeout{BAREN-MEANING:restored=\target}
+\begingroup\globaldefs=-1\relax\cs_gset_eq:NN\target\source\cs_new_eq:NN\g_negative\source\endgroup
+\typeout{BAREN-MEANING:negative-restored=\target}
+\ifdefined\g_negative\else\typeout{BAREN-MEANING:negative-new-local}\fi
+\begingroup\globaldefs=1\relax\cs_set_eq:NN\target\source\endgroup
+\typeout{BAREN-MEANING:positive-global=\target}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_full:{value}
+\let\probe_relax:\relax
+\begingroup
+\let\ifdefined\relax
+\let\ifcsname\relax
+\let\ifx\relax
+\def\relax{changed}
+\xdef\probe_result:{\cs_if_exist:NTF\probe_full:{full}{wrong}/\cs_if_exist:cTF{probe_full:}{named}{wrong}/\cs_if_exist:cTF{probe_relax:}{wrong}{relax}/\cs_if_exist:cTF{probe_missing:}{wrong}{missing}}
+\endgroup
+\typeout{BAREN-EXISTS:saved=\probe_result:}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_source{original}
+\begingroup
+\protected\long\def\cs_set_eq:NN#1#2{\def#1{current-setter}}
+\cs_gset_eq:NN\g_direct\l_source
+\cs_gset_eq:Nc\g_named_source{l_source}
+\cs_gset_eq:cc{g_named_both}{l_source}
+\endgroup
+\typeout{BAREN-MEANING:global=\g_direct/\g_named_source/\g_named_both}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

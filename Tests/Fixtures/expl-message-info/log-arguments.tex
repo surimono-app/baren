@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnnn{probe}{test}{BAREN-INFO:~[#1]/[#2]/[#3]/[#4].}{}
+\def\word{expanded}\protected\def\kept{hidden}
+\msg_info:nnn{probe}{test}{\word}
+\msg_info:nnee{probe}{test}{\word}{\int_eval:n{2+3}}
+\msg_info:nnee{probe}{test}{\kept}{literal}
+\msg_info:nnnnnn{probe}{test}{a}{b}{c}{d}
+\msg_info:nn{probe}{test}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

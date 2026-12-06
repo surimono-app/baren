@@ -85,6 +85,196 @@ POLICY = (
 )
 
 
+def glyph_unicode_plan(html):
+    """Resolve explicit glyph registrations without changing the visible text.
+
+    Only the generated JSON blocks are read; input JavaScript is never executed
+    by this adapter. A verified original glyph name and a unique display-font
+    variant are required for each affected run.
+    """
+    document = re.search(r'<script\s+type="application/json"\s+id="baren-document"'
+                         r'(?:\s+data-bitmap-origin="[^"]*")?>(.*?)</script>', html, re.S)
+    if not document:
+        return None
+    ir = json.loads(document[1])
+    generation = ir.get('pdfGenerateUnicode', 1)
+    if type(generation) is not int or not -2_147_483_647 <= generation <= 2_147_483_647:
+        raise ValueError('Invalid final PDF Unicode generation setting')
+    if generation <= 0:
+        raise ValueError('WebKit PDF output does not support disabling ToUnicode generation (pdfgentounicode <= 0)')
+    registrations = ir.get('pdfGlyphToUnicodeMappings')
+    if not registrations:
+        return None
+    if not isinstance(registrations, dict) or len(registrations) > 100_000:
+        raise ValueError('Invalid explicit PDF glyph registration table')
+    for name, value in registrations.items():
+        if not isinstance(name, str) or not name:
+            raise ValueError('Invalid explicit PDF glyph name')
+        if value is not None:
+            if (not isinstance(value, str) or not re.fullmatch(r'[0-9A-F]+', value)
+                    or len(value) % 4 or len(value) > 4096):
+                raise ValueError('PDF glyph destination is not supported UTF-16BE: ' + name)
+            try:
+                bytes.fromhex(value).decode('utf-16-be')
+            except UnicodeError as exc:
+                raise ValueError('PDF glyph destination is not supported UTF-16BE: ' + name) from exc
+    catalog_match = re.search(r'<script>window\.BarenCM=(.*?);</script>', html, re.S)
+    catalog = json.loads(catalog_match[1]) if catalog_match else {}
+    if not isinstance(catalog, dict):
+        raise ValueError('Invalid PDF glyph font catalog')
+    generic = any(not key.startswith('tfm:') for key in registrations)
+    fonts = {}
+    marks = re.compile(r'[\u0300-\u0304\u0306-\u0308\u030a-\u030c\u0327\u20d7]+$')
+    for page in ir.get('pages', []):
+        for run in page.get('runs', []):
+            name = run.get('texFont')
+            if not name:
+                if generic and run.get('text', '').strip():
+                    raise ValueError('Explicit PDF glyph mappings require a verified TeX font for every text run')
+                continue
+            relevant = generic or any(key.startswith('tfm:' + name + '/') for key in registrations)
+            if not relevant:
+                continue
+            face = catalog.get(name, {})
+            names, slots = face.get('glyphNames'), face.get('slots')
+            if not isinstance(names, list) or not isinstance(slots, list) or len(names) != len(slots):
+                raise ValueError('Original PDF glyph names are unavailable for TeX font: ' + name)
+            slot = run.get('texSlot')
+            if type(slot) is not int or not 0 <= slot < len(names):
+                raise ValueError('Invalid TeX slot for explicit PDF glyph mapping: ' + name)
+            glyph = names[slot]
+            specific = 'tfm:' + name + '/' + glyph
+            key = specific if specific in registrations else glyph
+            if key not in registrations:
+                continue
+            mapping = slots[slot]
+            text = run.get('text', '')
+            base = marks.sub('', text)
+            if text != base and base not in mapping and base in ('i', 'j'):
+                dotless = {'i': 'ı', 'j': 'ȷ'}[base]
+                if dotless in mapping:
+                    base = dotless
+            variant = mapping.get(base)
+            if type(variant) is not int or variant < 0 or not text:
+                raise ValueError('Explicit PDF glyph mapping is unavailable for a path-only glyph: ' + name + '/' + glyph)
+            family = face.get('id', '') + 'v' + str(variant)
+            if not re.fullmatch(r'Baren[A-Za-z0-9]+v[0-9]+', family):
+                raise ValueError('Invalid generated PDF font identity')
+            plan = fonts.setdefault(family, {'texFont': name, 'destinations': {}, 'glyphs': {}})
+            if plan['texFont'] != name:
+                raise ValueError('Ambiguous generated PDF font identity: ' + family)
+            # Each generated variant has at most one glyph per Unicode value.
+            # Include the logical ligature spelling as well as its presentation
+            # form so already-normalized WebKit PDFs can be checked independently.
+            sources = []
+            for char, selected in mapping.items():
+                if selected != variant:
+                    continue
+                if char == ' ':
+                    # The generated font reserves U+0020 for inferred glue,
+                    # independently of a TeX slot that also denotes space.
+                    raise ValueError('Explicit mapping of the synthetic PDF space is unsupported')
+                hexadecimal = char.encode('utf-16-be').hex().upper()
+                target = registrations[key]
+                if hexadecimal in plan['destinations'] and plan['destinations'][hexadecimal] != target:
+                    raise ValueError('Ambiguous PDF glyph destination in ' + family)
+                plan['destinations'][hexadecimal] = target
+                sources.append(hexadecimal)
+            plan['glyphs'][str(slot)] = sorted(sources)
+    return {'fonts': fonts}
+
+
+def rewrite_glyph_cmap(cmap, destinations, *, normalize_ligatures=False, matched_sources=None):
+    """Rewrite only ToUnicode entries, using their original Unicode destination.
+
+    WebKit's font program, glyph codes, advances and page streams are untouched.
+    Suppression removes the CMap entry; it does not hide the painted glyph or
+    promise that a PDF consumer will not infer text from another font table.
+    """
+    counts = {'mapped': 0, 'suppressed': 0}
+    seen = set()
+    ligatures = {f'{0xFB00 + i:04X}': text.encode('utf-16-be').hex().upper()
+                 for i, text in enumerate(('ff', 'fi', 'fl', 'ffi', 'ffl'))}
+
+    def convert(match):
+        declared, kind, body = int(match[1]), match[2], match[3]
+        clean = re.sub(rb'%[^\r\n]*', b'', body)
+        entries = []
+        if kind == b'bfchar':
+            pattern = rb'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>'
+            rows = list(re.finditer(pattern, clean))
+            if re.sub(pattern, b'', clean).strip() or len(rows) != declared:
+                raise ValueError('Unsupported WebKit ToUnicode bfchar block')
+            entries = [(row[1], row[2]) for row in rows]
+        else:
+            pattern = rb'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|(\[[^\]]*\]))'
+            rows = list(re.finditer(pattern, clean))
+            if re.sub(pattern, b'', clean).strip() or len(rows) != declared:
+                raise ValueError('Unsupported WebKit ToUnicode bfrange block')
+            for row in rows:
+                first, last = int(row[1], 16), int(row[2], 16)
+                length = last - first + 1
+                if len(row[1]) != len(row[2]) or not 0 < length <= 65536:
+                    raise ValueError('Invalid WebKit ToUnicode source range')
+                if row[4] is not None:
+                    array = row[4][1:-1]
+                    values = re.findall(rb'<([0-9A-Fa-f]+)>', array)
+                    if re.sub(rb'<[0-9A-Fa-f]+>', b'', array).strip() or len(values) != length:
+                        raise ValueError('Invalid WebKit ToUnicode destination array')
+                else:
+                    initial, width = int(row[3], 16), len(row[3])
+                    if initial + length - 1 >= 16 ** width:
+                        raise ValueError('Overflow in WebKit ToUnicode destination range')
+                    values = [f'{initial+i:0{width}X}'.encode() for i in range(length)]
+                entries.extend((f'{first+i:0{len(row[1])}X}'.encode(), value)
+                               for i, value in enumerate(values))
+        if len(entries) > 65536:
+            raise ValueError('WebKit ToUnicode mapping limit exceeded')
+        changed, output = False, []
+        for source, destination in entries:
+            if len(source) % 2 or not 0 < len(source) <= 8 or len(destination) % 2:
+                raise ValueError('Unsupported WebKit ToUnicode code width')
+            canonical = source.upper()
+            if canonical in seen:
+                raise ValueError('Duplicate WebKit ToUnicode source code')
+            seen.add(canonical)
+            value = destination.decode('ascii').upper()
+            if value in destinations:
+                if matched_sources is not None:
+                    matched_sources.add(value)
+                target = destinations[value]
+                if target is None:
+                    counts['suppressed'] += 1
+                    changed = True
+                    continue
+                counts['mapped'] += 1
+            else:
+                target = ligatures.get(value, value) if normalize_ligatures else value
+            changed |= target != value
+            output.append(b'<' + source + b'> <' + target.encode('ascii') + b'>')
+        if not changed:
+            return match[0]
+        return b'\n'.join(str(len(output[i:i+100])).encode() + b' beginbfchar\n'
+                          + b'\n'.join(output[i:i+100]) + b'\nendbfchar'
+                          for i in range(0, len(output), 100))
+
+    block = re.compile(rb'(\d+)\s+begin(bfchar|bfrange)\b(.*?)\bend\2\b', re.S)
+    # Do not accept a valid prefix while silently ignoring an incomplete,
+    # nested, or differently terminated mapping block later in the stream.
+    masked = re.sub(rb'%[^\r\n]*', lambda m: b' ' * len(m[0]), cmap)
+    remaining = block.sub(b'', masked)
+    if re.search(rb'\b(?:begin|end)(?:bfchar|bfrange)\b', remaining):
+        raise ValueError('Incomplete WebKit ToUnicode mapping block')
+    parts, cursor = [], 0
+    for match in block.finditer(masked):
+        parts.append(cmap[cursor:match.start()])
+        parts.append(convert([cmap[match.start():match.end()], match[1], match[2],
+                              cmap[match.start(3):match.end(3)]]))
+        cursor = match.end()
+    parts.append(cmap[cursor:])
+    return b''.join(parts), counts
+
+
 def paper_mm(pages, width, height):
     """Convert measured CSS pixels to physical dimensions for GTK's print backend."""
     if (width is None) != (height is None):
@@ -146,9 +336,10 @@ def render(source, target, width, height, timeout, *, inspect_selection=True):
     os.environ['GTK_PRINT_BACKENDS'] = 'file'
     os.environ['LC_ALL'] = 'C.UTF-8'
     os.environ['LANGUAGE'] = 'C'
+    html = source.read_text(encoding='utf-8')
+    unicode_plan = glyph_unicode_plan(html)
     GLib, Gtk, WebKit2, version = load_gtk()
     Gtk.Settings.get_default().set_property('gtk-print-backends', 'file')
-    html = source.read_text(encoding='utf-8')
     view = WebKit2.WebView(
         web_context=WebKit2.WebContext.new_ephemeral(),
         default_content_security_policy=POLICY,
@@ -269,6 +460,8 @@ def render(source, target, width, height, timeout, *, inspect_selection=True):
         if b'%%EOF' not in pdf.read():
             raise RuntimeError("Print output lacks a PDF end marker")
     report.update(engine='WebKitGTK', version=version, elapsed_seconds=round(time.monotonic()-started, 4))
+    if unicode_plan is not None:
+        report['pdf_glyph_unicode_plan'] = unicode_plan
     return report
 
 
@@ -307,33 +500,88 @@ def logical_ligatures(cmap):
     return re.sub(rb'\bbeginbfrange\b.*?\bendbfrange\b', bfrange, cmap, flags=re.S)
 
 
-def restore_ligatures(writer):
-    from pypdf.generic import DecodedStreamObject, NameObject
-    seen = set()
-    for page in writer.pages:
-        resources = page.get('/Resources')
-        fonts = resources.get_object().get('/Font') if resources else None
-        if not fonts:
+def pdf_fonts(writer):
+    """Visit shared page and form font dictionaries once, including Type 0 fonts."""
+    seen_resources, seen_fonts = set(), set()
+    pending = [page.get('/Resources') for page in writer.pages]
+    while pending:
+        reference = pending.pop()
+        if reference is None:
             continue
-        for ref in fonts.get_object().values():
-            font = ref.get_object()
-            descriptor = font.get('/FontDescriptor')
-            if not descriptor or id(font) in seen:
-                continue
-            seen.add(id(font))
-            name = str(descriptor.get_object().get('/FontName', ''))
-            cmap = font.get('/ToUnicode')
-            # All these generated catalogs map TeX ligature slots to the
-            # corresponding source letters. Keep other PDF fonts untouched.
-            generated = r'/(?:[A-Z]{6}\+)?Baren(?:(?:Forms|LM)\d+|(?:Termes|LocalNimbus)ptm[rb][ciob]?7t)v\d+'
-            if not re.fullmatch(generated, name) or not cmap:
-                continue
-            before = cmap.get_object().get_data()
+        resources = reference.get_object()
+        if id(resources) in seen_resources:
+            continue
+        seen_resources.add(id(resources))
+        if len(seen_resources) > 16_384:
+            raise ValueError('PDF resource traversal limit exceeded')
+        fonts = resources.get('/Font')
+        if fonts:
+            for reference in fonts.get_object().values():
+                font = reference.get_object()
+                if id(font) not in seen_fonts:
+                    seen_fonts.add(id(font))
+                    yield font
+        objects = resources.get('/XObject')
+        if objects:
+            for reference in objects.get_object().values():
+                form = reference.get_object()
+                if form.get('/Subtype') == '/Form':
+                    pending.append(form.get('/Resources'))
+
+
+def restore_ligatures(writer, unicode_plan=None):
+    from pypdf.generic import DecodedStreamObject, NameObject
+    plans = unicode_plan.get('fonts', {}) if unicode_plan is not None else {}
+    used = set()
+    matched = {family: set() for family in plans}
+    summary = {'fonts': 0, 'mapped': 0, 'suppressed': 0}
+    for font in pdf_fonts(writer):
+        descriptor = font.get('/FontDescriptor')
+        if not descriptor and font.get('/Subtype') == '/Type0':
+            descendants = font.get('/DescendantFonts')
+            if descendants and len(descendants) == 1:
+                descriptor = descendants[0].get_object().get('/FontDescriptor')
+        name = str(descriptor.get_object().get('/FontName', '')) if descriptor else str(font.get('/BaseFont', ''))
+        family = re.sub(r'^/(?:[A-Z]{6}\+)?', '', name)
+        cmap = font.get('/ToUnicode')
+        # All these generated catalogs map TeX ligature slots to the
+        # corresponding source letters. Keep other PDF fonts untouched.
+        generated = bool(re.fullmatch(r'Baren(?:(?:Forms|LM)\d+|(?:Termes|LocalNimbus)ptm[rb][ciob]?7t)v\d+', family))
+        plan = plans.get(family)
+        if plan is None and not generated:
+            continue
+        if not cmap:
+            if plan is not None:
+                raise ValueError('Explicit glyph registration requires a PDF ToUnicode map: ' + family)
+            continue
+        before = cmap.get_object().get_data()
+        if plan is not None:
+            after, counts = rewrite_glyph_cmap(before, plan['destinations'], normalize_ligatures=generated,
+                                               matched_sources=matched[family])
+            used.add(family)
+            if counts['mapped'] or counts['suppressed']:
+                summary['fonts'] += 1
+            summary['mapped'] += counts['mapped']
+            summary['suppressed'] += counts['suppressed']
+        else:
             after = logical_ligatures(before)
-            if after != before:
-                replacement = DecodedStreamObject()
-                replacement.set_data(after)
-                font[NameObject('/ToUnicode')] = writer._add_object(replacement)
+        if after != before:
+            replacement = DecodedStreamObject()
+            replacement.set_data(after)
+            font[NameObject('/ToUnicode')] = writer._add_object(replacement)
+    if missing := set(plans) - used:
+        raise ValueError('Registered display fonts are missing from PDF: ' + ', '.join(sorted(missing)))
+    for family, plan in plans.items():
+        # A single physical font can be split across several PDF subsets.
+        # Require every used registered glyph across the whole family, with
+        # any one of its equivalent presentation/logical spellings sufficient.
+        groups = plan.get('glyphs')
+        if groups is None:
+            groups = {key: [key] for key in plan['destinations']}
+        if absent := [slot for slot, sources in groups.items() if not matched[family].intersection(sources)]:
+            raise ValueError('Registered glyphs could not be identified in PDF font: '
+                             + family + ' (slots ' + ', '.join(sorted(absent)) + ')')
+    return summary
 
 
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
@@ -363,7 +611,9 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             raise ValueError('Non-link PDF annotations are unsupported by the WebKit page adapter')
     writer = PdfWriter()
     writer.append(doc)
-    restore_ligatures(writer)
+    glyph_summary = restore_ligatures(writer, report.get('pdf_glyph_unicode_plan'))
+    if 'pdf_glyph_unicode_plan' in report:
+        report['pdf_glyph_unicode_applied'] = glyph_summary
     destinations = {}
     tops = []
     for index, (page, measured) in enumerate(zip(writer.pages,pages)):

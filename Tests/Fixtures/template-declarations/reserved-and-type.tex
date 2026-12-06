@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\typeout{BAREN-TEMPLATE:tmp=\meaning\l__template_tmp_int}
+\NewTemplateType{probe}{2+1}
+\typeout{BAREN-TEMPLATE:types=\meaning\g__template_type_prop}
+\NewTemplateType{zero}{0}\NewTemplateType{nine}{9}
+\typeout{BAREN-TEMPLATE:counts=\prop_item:Nn\g__template_type_prop{zero}/\prop_item:Nn\g__template_type_prop{nine}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

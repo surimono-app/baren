@@ -115,9 +115,13 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var dviHeaderFiles: [String]? = nil
     /// Explicit pdfTeX glyph registrations from the final successful pass.
     /// Destinations remain hexadecimal data; an explicit suppression is distinct
-    /// from an absent registration. Drawing and PDF text extraction do not apply
-    /// this table yet. Legacy documents and jobs without registrations omit it.
+    /// from an absent registration. Drawing does not apply this table; the
+    /// supported WebKit bridge uses it for verified PDF text-map entries.
+    /// Legacy documents and jobs without registrations omit it.
     public internal(set) var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping]? = nil
+    /// Final raw pdfgentounicode value, after the final auxiliary replay.
+    /// The format default (1) is omitted, preserving legacy JSON documents.
+    public internal(set) var pdfGenerateUnicode: Int64? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -310,7 +314,8 @@ public enum Baren {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                         pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings,
                                         dviHeaderFiles: document.dviHeaderFiles,
-                                        pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings)
+                                        pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
+                                        pdfGenerateUnicode: document.pdfGenerateUnicode)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }
@@ -367,6 +372,7 @@ public enum Baren {
         // A page probe can finish before the final auxiliary replay. Publish
         // the completed job's registrations, not the probe's earlier snapshot.
         document.pdfGlyphToUnicodeMappings = result.pdfGlyphToUnicodeMappings.isEmpty ? nil : result.pdfGlyphToUnicodeMappings
+        document.pdfGenerateUnicode = result.pdfGenerateUnicode
         return document
     }
 

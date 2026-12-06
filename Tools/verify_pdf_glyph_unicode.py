@@ -3,8 +3,9 @@
 
 The original PDF CMap is an oracle for registration semantics. Baren retains the
 same explicit registrations in PageDocument metadata and its embedded HTML JSON.
-Drawing and WebKit PDF text extraction do not apply them yet. The metadata,
-physical DVI output, and native/Wasm results are checked independently below.
+Drawing does not apply them. The bounded WebKit text-map bridge is verified
+separately; metadata, physical DVI output, and native/Wasm results are checked
+independently below.
 """
 import argparse
 import json

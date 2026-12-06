@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\bool_set_true:N\l__kernel_keyval_allow_blank_keys_bool
+\long\def\ReviewKey#1{\typeout{BAREN-TEMPLATE:key=\detokenize{#1}}}
+\long\def\ReviewPair#1#2{\typeout{BAREN-TEMPLATE:pair=\detokenize{#1}/\detokenize{#2}}}
+\keyval_parse:NNn\ReviewKey\ReviewPair{=value,{},normal=second}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

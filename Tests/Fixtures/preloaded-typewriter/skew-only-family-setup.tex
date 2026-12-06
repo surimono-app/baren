@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\usefont{OT1}{cmtt}{m}{n}
+\typeout{BAREN-TT:before=\the\hyphenchar\font}
+\DeclareFontFamily{OT1}{cmtt}{\skewchar\font45}
+\DeclareFontShape{OT1}{cmtt}{m}{probe}{<->cmtt10}{}
+\fontshape{probe}\selectfont
+\typeout{BAREN-TT:after=\the\hyphenchar\font}
+\begin{document}X\end{document}

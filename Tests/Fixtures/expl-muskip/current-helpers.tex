@@ -1,0 +1,20 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\let\probe_saved_new:N\muskip_new:N
+\let\probe_saved_check:N\__kernel_chk_if_free_cs:N
+\let\probe_saved_allocator:N\newmuskip
+\protected\def\__kernel_chk_if_free_cs:N#1{
+  \typeout{BAREN-MUSKIP-NEW:checker=current}
+  \probe_saved_check:N#1
+}
+\protected\def\newmuskip#1{
+  \typeout{BAREN-MUSKIP-NEW:allocator=current}
+  \probe_saved_allocator:N#1
+}
+\let\muskip_new:N\relax
+\probe_saved_new:N\l_probe_saved_muskip
+\typeout{BAREN-MUSKIP-NEW:saved-wrapper=\the\l_probe_saved_muskip}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

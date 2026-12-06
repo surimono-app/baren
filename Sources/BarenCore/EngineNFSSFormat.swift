@@ -29,6 +29,28 @@ extension EngineJob {
         \endgroup
         \baren@substitution{#1}{#2}{#3}{#4}%
       \fi}
+    \def\baren@documentfontdefaults{%
+      \fontencoding\encodingdefault
+      \edef\f@family{\familydefault}%
+      \edef\f@series{\seriesdefault}%
+      \edef\f@shape{\shapedefault}}
+    """# + preloadedTypewriterDefinitions
+
+    // fonttext.ltx loads ot1cmtt.fd into the LaTeX format before a class or
+    // package is read. Keep those declarations observable to packages such as
+    // bold-extra, including the unsupported physical faces: declaring a shape
+    // does not mean its font has been selected or can be rendered.
+    static let preloadedTypewriterDefinitions = #"""
+    \DeclareFontFamily{OT1}{cmtt}{\hyphenchar\font\m@ne}
+    \DeclareFontShape{OT1}{cmtt}{m}{n}{<5><6><7><8>cmtt8<9>cmtt9<10><10.95>cmtt10<12><14.4><17.28><20.74><24.88>cmtt12}{}
+    \DeclareFontShape{OT1}{cmtt}{m}{it}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmitt10}{}
+    \DeclareFontShape{OT1}{cmtt}{m}{sl}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmsltt10}{}
+    \DeclareFontShape{OT1}{cmtt}{m}{sc}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmtcsc10}{}
+    \DeclareFontShape{OT1}{cmtt}{m}{ui}{<->ssub*cmtt/m/it}{}
+    \DeclareFontShape{OT1}{cmtt}{bx}{n}{<->ssub*cmtt/m/n}{}
+    \DeclareFontShape{OT1}{cmtt}{bx}{it}{<->ssub*cmtt/m/it}{}
+    \DeclareFontShape{OT1}{cmtt}{bx}{sl}{<->ssub*cmtt/m/n}{}
+    \DeclareFontShape{OT1}{cmtt}{bx}{ui}{<->ssub*cmtt/m/it}{}
     """#
 
     // Keep the original OT1 accent as the non-composite fallback. Install

@@ -1,0 +1,25 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+  \muskip_new:N \l_probe_group_muskip
+  \l_probe_group_muskip = 4mu\relax
+  \typeout{BAREN-MUSKIP-NEW:group-value=\the\l_probe_group_muskip}
+\endgroup
+\ifdefined\l_probe_group_muskip
+  \typeout{BAREN-MUSKIP-NEW:group-name=defined}
+  \typeout{BAREN-MUSKIP-NEW:outer-value=\the\l_probe_group_muskip}
+\else
+  \typeout{BAREN-MUSKIP-NEW:group-name=undefined}
+\fi
+\begingroup
+  \globaldefs=-1\relax
+  \muskip_new:N \l_probe_local_muskip
+  \typeout{BAREN-MUSKIP-NEW:forced-local=\the\l_probe_local_muskip}
+\endgroup
+\ifdefined\l_probe_local_muskip
+  \typeout{BAREN-MUSKIP-NEW:forced-local-outside=defined}
+\else
+  \typeout{BAREN-MUSKIP-NEW:forced-local-outside=undefined}
+\fi
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

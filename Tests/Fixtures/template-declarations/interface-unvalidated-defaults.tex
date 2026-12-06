@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\DeclareTemplateInterface{probe}{deferred}{0}{a:integer=invalid,b:length=wrong,c:muskip=3pt,d:real=foo,e:boolean=maybe,f:choice{yes,no}=maybe,g:function{-1}=#9,h:instance{missing}=missing}
+\ReviewDump{defaults}{template~defaults~>~probe/deferred}
+\ReviewDump{types}{template~key~types~>~probe/deferred}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

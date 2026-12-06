@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\usefont{OT1}{cmtt}{m}{n}
+\DeclareFontFamily{OT1}{cmtt}{\hyphenchar\font45}
+\DeclareFontShape{OT1}{cmtt}{m}{probe}{<->cmtt10}{}
+\fontshape{probe}\selectfont
+\fontshape{n}\selectfont
+\begin{document}
+\usefont{OT1}{cmtt}{m}{n}
+\typeout{BAREN-TT:current=\the\hyphenchar\font}
+\hsize=25pt\rightskip=0pt plus1fil\parindent=0pt\noindent ABC\-DEF\par
+\end{document}

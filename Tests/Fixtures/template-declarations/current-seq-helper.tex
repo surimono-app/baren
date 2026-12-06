@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{probe}{0}
+\let\ReviewMap\seq_map_function:NN
+\protected\long\def\seq_map_function:NN#1#2{\typeout{BAREN-TEMPLATE:map=\string#2}\ReviewMap#1#2}
+\DeclareTemplateInterface{probe}{simple}{0}{a:choice{red,blue}=red}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

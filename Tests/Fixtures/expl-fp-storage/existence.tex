@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_exist_fp
+\fp_if_exist:NT\l_exist_fp{\typeout{BAREN-FP:exists-N}}
+\fp_if_exist:cT{l_exist_fp}{\typeout{BAREN-FP:exists-c}}
+\fp_if_exist:NF\l_missing_fp{\typeout{BAREN-FP:missing-N}}
+\fp_if_exist:cF{l_missing_fp}{\typeout{BAREN-FP:missing-c}}
+\fp_if_exist:NTF\l_missing_fp{\typeout{BAREN-FP:wrong}}{\typeout{BAREN-FP:missing-branch}}
+\typeout{BAREN-FP:predicates=\fp_if_exist_p:N\l_exist_fp/\fp_if_exist_p:c{l_missing_fp}}
+\let\l_relax_fp\relax
+\fp_if_exist:NTF\l_relax_fp{\typeout{BAREN-FP:wrong}}{\typeout{BAREN-FP:relax-is-free}}
+\def\l_macro_fp{not-a-number}
+\fp_if_exist:cT{l_macro_fp}{\typeout{BAREN-FP:any-defined-control}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

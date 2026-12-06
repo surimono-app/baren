@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_number_fp
+\fp_set:Nn\l_number_fp{1.25+2.75}
+\typeout{BAREN-FP:expression=\fp_to_decimal:N\l_number_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

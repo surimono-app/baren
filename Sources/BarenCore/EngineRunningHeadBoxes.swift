@@ -115,7 +115,20 @@ extension EngineJob {
         }
         guard let layout = child.pageProbe else { throw fail("Missing running head box") }
         guard stored.writes.isEmpty, child.io.pending.isEmpty else { throw fail("Stream I/O inside a running head is unsupported") }
-        return try layout.storedBoxPage(stored, role: "header")
+        let packed = try layout.storedBoxPage(stored, role: "header")
+        // Loading a physical font changes its global parameters, including
+        // when the load occurs in a header. Commit only a completed child;
+        // failed probes and independent compilation jobs keep their state.
+        fontHyphenCharacters = child.fontHyphenCharacters
+        selectedLatinFonts = child.selectedLatinFonts
+        let active = try selectedTextFont()
+        let instance = FontInstance(name: active.name, size: active.size)
+        let allowed = (0...255).contains(fontHyphenCharacters[instance, default: 45])
+        if emittedFontHyphenation[state.font.face, default: true] != allowed {
+            emit(.fontHyphenation(state.font.face, allowed: allowed))
+            emittedFontHyphenation[state.font.face] = allowed
+        }
+        return packed
     }
 
     func caseMathEnd(for token: TeXToken) -> TeXToken? {

@@ -1,0 +1,20 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\count13=100\relax
+\def\probe_hook:{
+  \typeout{BAREN-MUSKIP-NEW:hook-number=\the\count13}
+  \ifdefined\l_probe_hook_muskip
+    \typeout{BAREN-MUSKIP-NEW:hook-target=defined}
+  \else
+    \typeout{BAREN-MUSKIP-NEW:hook-target=undefined}
+  \fi
+  \count13=103\relax
+}
+\afterassignment\probe_hook:
+\muskip_new:N\l_probe_hook_muskip
+\typeout{BAREN-MUSKIP-NEW:allocated=\meaning\l_probe_hook_muskip}
+\typeout{BAREN-MUSKIP-NEW:allocation-number=\the\allocationnumber}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "sha256": "8a4b2a2f2dd84aa6e6dfec998ee6d512d8bc25bb9da4a119415f4e9202adbdcd",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:created-before-hook",
+        "BAREN-FP:copied-before-hook",
+        "BAREN-FP:zeroed-before-hook"
+      ],
+      "errors": []
+    },
+    "captured-copy-and-current-zero.tex": {
+      "sha256": "d642eb35c94c4334c0bef57ec79a74a5a6dce3e88e88470626057989871db932",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:captured-copy",
+        "BAREN-FP:current-zero=current-copy",
+        "BAREN-FP:current-named-copy=current-copy"
+      ],
+      "errors": []
+    },
+    "copy-source-meaning.tex": {
+      "sha256": "98abf5384e615697b7268ace24f926ea91ce0bfe0517c414f5f0460c80475eee",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:copy=\\protected\\long macro:#1->#1+payload",
+        "BAREN-FP:undefined-source-preserved",
+        "BAREN-FP:relax-target-reused"
+      ],
+      "errors": []
+    },
+    "current-constructor.tex": {
+      "sha256": "2d290d41eb346cf39a4a7ebd232fee521206d8c62d6c3699a26d691575105a51",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:current-constructor=replacement/replacement",
+        "BAREN-FP:current-zero=rebound-zero"
+      ],
+      "errors": []
+    },
+    "current-zero-new-branches.tex": {
+      "sha256": "c87734baec8ba7fe9315a3d06b06599d24e45076f8d1fb4e8686050553329feb",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:existing=zero-branch",
+        "BAREN-FP:missing=new-branch"
+      ],
+      "errors": []
+    },
+    "existence.tex": {
+      "sha256": "f2b681af97bf8e0ff86f8ad3348013010d8023aa682c903a710b6cac28566520",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:exists-N",
+        "BAREN-FP:exists-c",
+        "BAREN-FP:missing-N",
+        "BAREN-FP:missing-c",
+        "BAREN-FP:missing-branch",
+        "BAREN-FP:predicates=\\c_true_bool /\\c_false_bool ",
+        "BAREN-FP:relax-is-free",
+        "BAREN-FP:any-defined-control"
+      ],
+      "errors": []
+    },
+    "named-variants.tex": {
+      "sha256": "694d7ea019abe99ba08d6906bd5155612ab2d7d9b8e9669938a7be2531c2841a",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:named=macro:->\\s__fp \\__fp_chk:w 22\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:named-global-copy",
+        "BAREN-FP:named-zero",
+        "BAREN-FP:named-global-zero"
+      ],
+      "errors": []
+    },
+    "negative/duplicate.tex": {
+      "sha256": "132428a36b3b00e83a2dd55edc37a6c0cbe801908782a7fa281cd6d9e5fad3cc",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_duplicate_fp already defined."
+      ]
+    },
+    "negative/invalid-target.tex": {
+      "sha256": "3a437f6f7e31b91277a6ce0ce075358de1a1a368156dbfdcbadad13c7de9ef4a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence A already defined."
+      ]
+    },
+    "negative/reserved-temp.tex": {
+      "sha256": "87d36903c9d006cb7797453f09d830fddcb6138a0b06bc4b8ad4de17121142cb",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_tmpa_fp already defined."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "0a41204d68986de5e67625b3d6d019026abf5b375a2ff6e0683c79e51deb4e84",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "new-and-constants.tex": {
+      "sha256": "54866036f9e9804b5ed5fc187902033f99ee1f93e1c8b77864ce11f297712922",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:zero=macro:->\\s__fp \\__fp_chk:w 00\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:minus-zero=macro:->\\s__fp \\__fp_chk:w 02\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:inf=macro:->\\s__fp \\__fp_chk:w 20\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:minus-inf=macro:->\\s__fp \\__fp_chk:w 22\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:nan=macro:->\\s__fp \\__fp_chk:w 31\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:new-is-zero",
+        "BAREN-FP:local-temp-is-zero",
+        "BAREN-FP:global-temp-is-zero"
+      ],
+      "errors": []
+    },
+    "saved-primitives.tex": {
+      "sha256": "c9f78d07b80db57e67524afc36975ad8dba4c1ccd9cecf964add343ec75490d6",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:saved-primitives"
+      ],
+      "errors": []
+    },
+    "scope-and-globaldefs.tex": {
+      "sha256": "e58cb48497ec202c714a2bf1947167692943f2ca39ecff08d3cd1be1e9a74ed9",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:local=macro:->\\s__fp \\__fp_chk:w 20\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:restored=macro:->\\s__fp \\__fp_chk:w 00\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:global=macro:->\\s__fp \\__fp_chk:w 02\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:negative=macro:->\\s__fp \\__fp_chk:w 31\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:negative-restored=macro:->\\s__fp \\__fp_chk:w 02\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:new-local-with-negative-globaldefs",
+        "BAREN-FP:positive-globaldefs=macro:->\\s__fp \\__fp_chk:w 00\\s__fp_exact \\__fp_sep: "
+      ],
+      "errors": []
+    },
+    "unsupported-decimal.tex": {
+      "sha256": "5fa3ce366bf0f69ce8e007dc7440d7057a2a7b370fc64f9f73694d23f8557d1f",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:decimal=0"
+      ],
+      "errors": []
+    },
+    "unsupported-expression.tex": {
+      "sha256": "bcaaa7826a48453a51cb486240e3291e2984f9f57bef554b2e597bc9a25bc20f",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:expression=4"
+      ],
+      "errors": []
+    },
+    "zero-new.tex": {
+      "sha256": "b36f200de96876e80f4ab69d9cdbba0e7e0cde49449ab15841c82736ce00c1d8",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:fresh-zero",
+        "BAREN-FP:existing-local-zero",
+        "BAREN-FP:existing-restored",
+        "BAREN-FP:existing-global-zero",
+        "BAREN-FP:fresh-global-zero"
+      ],
+      "errors": []
+    },
+    "negative/protected-undefined-target.tex": {
+      "sha256": "dd757d2b8127e6829fdf51c2d3aa758d5a12415450464a4d13e07142f7e6a9f3",
+      "exit": 1,
+      "trace": [
+        "BAREN-FP:protected=macro:->\\fp_zero:N \\s__fp \\__fp_chk:w 20\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:no-assignment-in-edef"
+      ],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "protected-storage.tex": {
+      "sha256": "d230bc0d068175da2bfbfc4942fe541cac36a2637454ca75548a48f5f650a332",
+      "exit": 0,
+      "trace": [
+        "BAREN-FP:protected=macro:->\\fp_zero:N \\s__fp \\__fp_chk:w 20\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FP:no-assignment-in-edef",
+        "BAREN-FP:new-protected=macro:->\\fp_new:N \\l_uncreated_fp ",
+        "BAREN-FP:not-created-in-edef"
+      ],
+      "errors": []
+    }
+  }
+}

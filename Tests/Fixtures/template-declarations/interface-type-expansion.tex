@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\def\ReviewType{tokenlist}\def\ReviewArgument{a,b}\def\ReviewArity{2}
+\DeclareTemplateInterface{probe}{expanded}{0}{x:\ReviewType=\ReviewArgument,y:choice{\ReviewArgument}=a,z:function\ReviewArity=#2#1}
+\ReviewDump{types}{template~key~types~>~probe/expanded}
+\ReviewDump{defaults}{template~defaults~>~probe/expanded}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

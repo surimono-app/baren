@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\edef\ReviewDeferred{\NewTemplateType{probe}{1}\DeclareTemplateInterface{probe}{text}{1}{x:function1=##1}}
+\typeout{BAREN-TEMPLATE:protected=\meaning\ReviewDeferred}
+\ReviewDeferred
+\ReviewDump{defaults}{template~defaults~>~probe/text}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\probe_relax:\relax
+\def\probe_full:{value}
+\begingroup
+\def\scan_stop:{value}
+\cs_if_exist:NT\probe_relax:{\typeout{BAREN-EXISTS:relax-now=N}}
+\cs_if_exist:cT{probe_relax:}{\typeout{BAREN-EXISTS:relax-now=c}}
+\cs_if_exist:NF\probe_full:{\typeout{BAREN-EXISTS:same-now=N}}
+\cs_if_exist:cF{probe_full:}{\typeout{BAREN-EXISTS:same-now=c}}
+\cs_if_exist:NF\probe_missing:{\typeout{BAREN-EXISTS:missing=N}}
+\cs_if_exist:cF{probe_missing:}{\typeout{BAREN-EXISTS:missing=c}}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

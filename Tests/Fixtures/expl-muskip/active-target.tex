@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\catcode`!=13\relax
+\muskip_new:N!
+!=4mu plus 2fil\relax
+\typeout{BAREN-MUSKIP-NEW:active=\the!}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

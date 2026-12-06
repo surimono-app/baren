@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\let\probe_saved_check:N\__kernel_chk_if_free_cs:N
+\protected\def\__kernel_chk_if_free_cs:N#1{
+  \probe_saved_check:N#1
+  \count255=12\relax
+}
+\def\probe_hook:{\typeout{BAREN-MUSKIP-NEW:hook-checker=\the\count255}}
+\afterassignment\probe_hook:
+\muskip_new:N\l_probe_checker_muskip
+\typeout{BAREN-MUSKIP-NEW:checker-result=\the\l_probe_checker_muskip}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

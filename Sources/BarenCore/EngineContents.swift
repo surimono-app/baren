@@ -113,6 +113,7 @@ extension EngineJob {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
         pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
+        state.pdfIntegerParameters.generateUnicode = replay.state.pdfIntegerParameters.generateUnicode
         messages += replay.messages
         io.logOnly += replay.io.logOnly
         io.transcriptBytes = replay.io.transcriptBytes

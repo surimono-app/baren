@@ -1,0 +1,23 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:N\l_probe_a_muskip
+\muskip_new:N\l_probe_b_muskip
+\muskip_set:Nn\l_probe_b_muskip{4mu}
+\def\probe_hook:{\typeout{BAREN-MUSKIP:hook=\the\l_probe_a_muskip}\l_probe_b_muskip=9mu\relax}
+\afterassignment\probe_hook:
+\muskip_set:Nn\l_probe_a_muskip{2mu plus 1fil}
+\typeout{BAREN-MUSKIP:after-set=\the\l_probe_a_muskip/\the\l_probe_b_muskip}
+\afterassignment\probe_hook:
+\muskip_set_eq:NN\l_probe_a_muskip\l_probe_b_muskip
+\typeout{BAREN-MUSKIP:after-copy=\the\l_probe_a_muskip/\the\l_probe_b_muskip}
+\afterassignment\probe_hook:
+\muskip_add:Nn\l_probe_a_muskip{1mu}
+\afterassignment\probe_hook:
+\muskip_sub:Nn\l_probe_a_muskip{2mu}
+\afterassignment\probe_hook:
+\muskip_zero:N\l_probe_a_muskip
+\afterassignment\probe_hook:
+\muskip_const:Nn\c_probe_muskip{3mu}
+\typeout{BAREN-MUSKIP:after-const=\the\c_probe_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

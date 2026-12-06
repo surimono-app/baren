@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\targetname{l_named_fp}
+\fp_new:c{\targetname}
+\fp_set_eq:cN{l_named_fp}\c_minus_inf_fp
+\fp_set_eq:Nc\l_copy_fp{l_named_fp}
+\fp_gset_eq:cc{g_copy_fp}{l_copy_fp}
+\typeout{BAREN-FP:named=\meaning\l_copy_fp}
+\ifx\g_copy_fp\c_minus_inf_fp\typeout{BAREN-FP:named-global-copy}\fi
+\fp_zero:c{l_named_fp}\fp_gzero:c{g_copy_fp}
+\ifx\l_named_fp\c_zero_fp\typeout{BAREN-FP:named-zero}\fi
+\ifx\g_copy_fp\c_zero_fp\typeout{BAREN-FP:named-global-zero}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

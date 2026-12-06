@@ -24,7 +24,7 @@ extension EngineJob {
         "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@maptl","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@documentbool","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
         "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
-        "hyphenation","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
+        "hyphenation","hyphenchar","skewchar","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
@@ -32,7 +32,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
@@ -965,6 +965,7 @@ extension EngineJob {
         case "baren@fontrequest": try requestFont(spread: argument(), size: argument(), baseline: argument())
         case "bfseries", "mdseries", "itshape", "slshape", "scshape", "upshape", "normalfont":
             try selectTextDeclaration(name)
+            if name == "normalfont" { try useNamedHook(name) }
             if engineProfile.isJapanese && pageProfileActive {
                 if name == "normalfont" {
                     requestKanjiField("family", value: "mc")
@@ -1180,9 +1181,16 @@ extension EngineJob {
             // A class may choose its body size only through this entry hook.
             // The built-in Baren profile has its own fixed defaults.
             let normal = controlToken("normalsize")
+            let resetsClassFont = loader.loaded["baren.cls"] == nil
             if getMeaning(normal) != nil { try push([normal, controlToken("baren@normalfontsize")]) }
+            else if resetsClassFont { try push([controlToken("selectfont"), controlToken("baren@normalfontsize")]) }
             else { try push([controlToken("baren@normalfontsize")]) }
-            if try textValue([controlToken("familydefault")]) != "cmr" { try push([controlToken("normalfont")]) }
+            // process@table resets the request even for the default cmr
+            // family, without invoking the separate normalfont hook.
+            if resetsClassFont { try push([controlToken("baren@documentfontdefaults")]) }
+            else if try textValue([controlToken("familydefault")]) != "cmr" {
+                try push([controlToken("normalfont")])
+            }
             try beginReferences()
         case "baren@endcheck":
             if hasNamedEndHook {
@@ -1330,6 +1338,8 @@ extension EngineJob {
         case "baren@declareconditional": try declareExplConditional()
         case "baren@aliasconditional": try aliasExplConditionals()
         case "baren@variantconditional": try variantExplConditionals()
+        case "baren@templatecolon": try normalizeTemplateColons()
+        case "baren@templateflat": try checkTemplateFlatProperty()
         case "baren@propkeyval": try putPropertyKeyValues()
         case "baren@getprop", "baren@getpropif": try getProperty(conditional: name == "baren@getpropif")
         case "baren@seqaccess", "baren@seqaccessif": try accessSequenceElement(conditional: name == "baren@seqaccessif")

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-checker-order.tex": {
+      "sha256": "a7aae96cf64c6fa28d6d12fb1929a854bc68deabfc25b7d6b9aabd764767313c",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:hook=checked",
+        "BAREN-MEANING:source=hooked",
+        "BAREN-MEANING:target=hooked"
+      ],
+      "errors": []
+    },
+    "current-constructor-stages.tex": {
+      "sha256": "2956deaf347465e97d2e464a712423672a75e549feb9918f693ffec8936c6ff9",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:checker=\\g_new",
+        "BAREN-MEANING:checker=\\g_named",
+        "BAREN-MEANING:direct=current-setter",
+        "BAREN-MEANING:named=current-setter"
+      ],
+      "errors": []
+    },
+    "current-global-setter.tex": {
+      "sha256": "fc4ed696c0d70c55630ff041c325386846864b4ff855f1f209310aa219ba32d5",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:global=current-setter/current-setter/current-setter"
+      ],
+      "errors": []
+    },
+    "fp-constructor-inherits-stages.tex": {
+      "sha256": "02fa8d711c9f43ebbf3512484d3803651d1f3cf0d636adfee0718c5f91eadd35",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:fp-checker",
+        "BAREN-MEANING:fp-result=custom-fp"
+      ],
+      "errors": []
+    },
+    "negative/defined-target.tex": {
+      "sha256": "e9f1ff66a6811f52d6f94bd908cec90cac3d5a59adbd7188bba2a4bf05e7b03b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\occupied already defined."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "c881d4fb7d977ad4b9083f5c02fc829545ccb5d84011c4bb8a9ed325388c7a23",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "saved-primitives.tex": {
+      "sha256": "9f1a845d114af6d3c00edad748f1eb44d642f16fb8ad5a50fd9a71d175588621",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:global=kept/kept"
+      ],
+      "errors": []
+    },
+    "scope-and-globaldefs.tex": {
+      "sha256": "1118fbadd5690ad0d58e1d835c6d564a39b020feb7617842bf2f5cc724b65132",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:local=new",
+        "BAREN-MEANING:restored=old",
+        "BAREN-MEANING:negative-restored=old",
+        "BAREN-MEANING:negative-new-local",
+        "BAREN-MEANING:positive-global=new"
+      ],
+      "errors": []
+    },
+    "variants-and-source-meaning.tex": {
+      "sha256": "00fffea905bac53fbc9b4b944eae5dab8e6e2987c54d1f1507f0bfc6adee137c",
+      "exit": 0,
+      "trace": [
+        "BAREN-MEANING:new-variants-equal",
+        "BAREN-MEANING:value=\\protected\\long macro:#1->#1:end",
+        "BAREN-MEANING:undefined-copy",
+        "BAREN-MEANING:relax-reuse"
+      ],
+      "errors": []
+    }
+  }
+}

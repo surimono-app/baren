@@ -10,6 +10,9 @@ extension EngineJob {
         let alphabetFamilies: [String: Int]
         let alphabetCommands: Set<String>
         let preambleOnly: [TeXSymbol]
+        let fontShapeSpecifications: [String: String]
+        let latinFamilySetupTokens: [String: [TeXToken]]
+        let latinFontAdjustments: Set<String>
     }
 
     private static let kernelConditionals: Result<KernelDefinitions, Error> = Result {
@@ -322,7 +325,10 @@ extension EngineJob {
         }
         return KernelDefinitions(state: kernel.state, alphabetFaces: kernel.alphabetFaces,
                                  alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
-                                 preambleOnly: kernel.preambleOnly)
+                                 preambleOnly: kernel.preambleOnly,
+                                 fontShapeSpecifications: kernel.fontShapeSpecifications,
+                                 latinFamilySetupTokens: kernel.latinFamilySetupTokens,
+                                 latinFontAdjustments: kernel.latinFontAdjustments)
     }
 
     private static let initialFormat: Result<TeXState, Error> = Result {
@@ -334,6 +340,11 @@ extension EngineJob {
         state.numberedDimensions.merge(kernel.numberedDimensions) { current, _ in current }
         state.glues[.numbered(253)] = kernel.glues[.numbered(253)]
         state.glues[.parameter("splittopskip")] = kernel.glues[.parameter("splittopskip")]
+        // Preloaded math-glue constants carry values as well as register names.
+        // Each job receives its own value-semantic copy of these registers.
+        for (register, value) in kernel.glues {
+            if case .muNumbered = register { state.glues[register] = value }
+        }
         return state
     }
 
@@ -358,6 +369,11 @@ extension EngineJob {
         // The begin-document hook disables the registered control sequences,
         // while aliases saved earlier retain their original macro bodies.
         preambleOnly = kernel.preambleOnly
+        // Preloaded NFSS declarations carry both their TeX meaning and the
+        // physical selection metadata, with a separate copy for each job.
+        fontShapeSpecifications = kernel.fontShapeSpecifications
+        latinFamilySetupTokens = kernel.latinFamilySetupTokens
+        latinFontAdjustments = kernel.latinFontAdjustments
         state.clock = EngineClock.start()
         state.pdfCreationTime = jobPDFTime
         state.categories.profile = engineProfile

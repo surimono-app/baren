@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\prop_new:N\l_review_prop\tl_new:N\l_review_tl
+\prop_put:Nnn\l_review_prop{key}{outer}
+\begingroup\globaldefs=-1\relax\prop_gput:Nnn\l_review_prop{key}{inner}\prop_get:NnN\l_review_prop{key}\l_review_tl
+\typeout{BAREN-TEMPLATE:inside=\meaning\l_review_tl}\endgroup
+\prop_get:NnN\l_review_prop{key}\l_review_tl\typeout{BAREN-TEMPLATE:outside=\meaning\l_review_tl}
+\prop_get:NnN\l_review_prop{absent}\l_review_tl\typeout{BAREN-TEMPLATE:absent=\meaning\l_review_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

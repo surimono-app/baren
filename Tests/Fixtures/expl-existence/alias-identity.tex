@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\ifx\muskip_if_exist:NTF\cs_if_exist:NTF\typeout{BAREN-EXISTS:mu-N=same}\fi
+\ifx\muskip_if_exist:cTF\cs_if_exist:cTF\typeout{BAREN-EXISTS:mu-c=same}\fi
+\ifx\muskip_if_exist_p:c\cs_if_exist_p:c\typeout{BAREN-EXISTS:mu-p=same}\fi
+\ifx\fp_if_exist:NTF\cs_if_exist:NTF\typeout{BAREN-EXISTS:fp-N=same}\fi
+\ifx\fp_if_exist:cTF\cs_if_exist:cTF\typeout{BAREN-EXISTS:fp-c=same}\fi
+\ifx\str_if_exist:NTF\cs_if_exist:NTF\typeout{BAREN-EXISTS:str-N=same}\fi
+\ifx\str_if_exist:cTF\cs_if_exist:cTF\typeout{BAREN-EXISTS:str-c=same}\fi
+\ifx\tl_if_exist:NTF\cs_if_exist:NTF\typeout{BAREN-EXISTS:tl-N=same}\fi
+\ifx\tl_if_exist:NF\cs_if_exist:NF\typeout{BAREN-EXISTS:tl-F=same}\fi
+\ifx\clist_if_exist:NF\cs_if_exist:NF\typeout{BAREN-EXISTS:clist-F=same}\fi
+\ifx\bool_if_exist:cTF\cs_if_exist:cTF\typeout{BAREN-EXISTS:bool-c=same}\fi
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

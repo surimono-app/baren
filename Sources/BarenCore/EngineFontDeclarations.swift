@@ -152,7 +152,8 @@ extension EngineJob {
             state.font.declaredSizeSP = physical.sizeSP
             let face = try declaredTextFace(physical.name, family: family)
             if state.font.face != face { state.font.pending = true }
-            let mayHyphenate = (0...255).contains(physical.hyphen)
+            let instance = FontInstance(name: physical.name, size: physical.sizeSP)
+            let mayHyphenate = (0...255).contains(fontHyphenCharacters[instance, default: physical.hyphen])
             if emittedFontHyphenation[face, default: true] != mayHyphenate {
                 emit(.fontHyphenation(face, allowed: mayHyphenate))
                 emittedFontHyphenation[face] = mayHyphenate

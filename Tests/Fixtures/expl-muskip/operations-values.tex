@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:N\l_probe_a_muskip
+\muskip_new:N\l_probe_b_muskip
+\muskip_const:Nn\c_probe_muskip{3mu plus 1fil minus 2mu}
+\muskip_set:Nn\l_probe_a_muskip{(2mu plus 1fil minus .5mu)*3/2+1mu plus 2mu minus 1mu}
+\typeout{BAREN-MUSKIP:expression=\muskip_use:N\l_probe_a_muskip}
+\typeout{BAREN-MUSKIP:constant=\muskip_use:N\c_probe_muskip}
+\muskip_set_eq:NN\l_probe_b_muskip\l_probe_a_muskip
+\muskip_set:Nn\l_probe_a_muskip{5mu}
+\typeout{BAREN-MUSKIP:copied=\muskip_use:N\l_probe_b_muskip}
+\muskip_add:Nn\l_probe_b_muskip{2mu plus 1fill minus .5mu}
+\typeout{BAREN-MUSKIP:added=\muskip_use:N\l_probe_b_muskip}
+\muskip_sub:Nn\l_probe_b_muskip{1mu plus .5fill minus 1mu}
+\typeout{BAREN-MUSKIP:subtracted=\muskip_use:N\l_probe_b_muskip}
+\edef\probe_eval:{\muskip_eval:n{(9mu plus 2fil minus 3mu)/3}}
+\typeout{BAREN-MUSKIP:evaluated=\probe_eval:}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

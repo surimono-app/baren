@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\protected\long\def\__kernel_chk_if_free_cs:N#1{\typeout{BAREN-MEANING:fp-checker}}
+\protected\long\def\cs_set_eq:NN#1#2{\def#1{custom-fp}}
+\fp_new:N\g_fp_created
+\endgroup
+\typeout{BAREN-MEANING:fp-result=\g_fp_created}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

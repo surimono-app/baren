@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\review_fp{occupied-fp}\def\review_mu{occupied-mu}
+\begingroup
+\protected\long\def\cs_if_free:NF#1#2{\typeout{BAREN-CHECKER:free=\string#1}}
+\fp_new:N\review_fp
+\muskip_new:N\review_mu
+\ifx\review_fp\c_zero_fp\typeout{BAREN-CHECKER:fp-zero}\fi
+\typeout{BAREN-CHECKER:mu=\the\review_mu}
+\endgroup
+\ifx\review_fp\c_zero_fp\typeout{BAREN-CHECKER:fp-global}\fi
+\typeout{BAREN-CHECKER:mu-global=\meaning\review_mu}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

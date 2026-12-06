@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{3}
+\DeclareTemplateInterface{probe}{all}{3}{
+boolean: boolean=true,choice: choice{a,b}=a,commalist: commalist={a,{b,c}},
+function: function1={#1},instance: instance{other}=named,integer: integer=1+2,
+length: length=3pt+\unknownlength,muskip: muskip=2mu plus1fil,
+real: real=\unknownreal,skip: skip=1pt plus2fil,tokenlist: tokenlist={\undefined{a,b}},
+nodefault: tokenlist,empty: tokenlist=}
+\ReviewDump{types}{template~key~types~>~probe/all}
+\ReviewDump{defaults}{template~defaults~>~probe/all}
+\ReviewDump{order}{template~key~order~>~probe/all}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

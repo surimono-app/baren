@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\review_hook{\typeout{BAREN-CHECKER:hook-count=\the\count200}}
+\count200=0\relax
+\afterassignment\review_hook
+\__kernel_chk_if_free_cs:N\review_missing
+\count200=7\relax
+\ifdefined\review_missing\typeout{BAREN-CHECKER:wrong-created}\else\typeout{BAREN-CHECKER:not-created}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

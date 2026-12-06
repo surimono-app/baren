@@ -1,0 +1,22 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\begingroup
+\let\probe_saved_allocate:\e@alloc
+\let\probe_saved_check:\e@ch@ck
+\def\e@alloc#1#2#3#4#5#6{
+  \typeout{BAREN-MUSKIP-NEW:allocator-helper=current}
+  \probe_saved_allocate:#1#2{#3}#4#5#6
+}
+\def\e@ch@ck#1#2#3#4{
+  \typeout{BAREN-MUSKIP-NEW:limit-helper=current}
+  \probe_saved_check:{#1}{#2}{#3}#4
+}
+\count13=99\relax
+\mathchardef\e@alloc@top=101\relax
+\muskip_new:N\l_probe_current_muskip
+\typeout{BAREN-MUSKIP-NEW:low-limit=\meaning\l_probe_current_muskip}
+\endgroup
+\ExplSyntaxOff
+\makeatother
+\begin{document}Probe.\end{document}

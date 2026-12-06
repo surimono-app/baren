@@ -1,0 +1,32 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:c{l_probe_a_muskip}
+\muskip_new:c{l_probe_b_muskip}
+\muskip_const:cn{c_probe_muskip}{4mu plus 1fill}
+\tl_set:Nn\l_tmpa_tl{2mu plus 3fil}
+\muskip_set:NV\l_probe_a_muskip\l_tmpa_tl
+\muskip_set:cn{l_probe_b_muskip}{1mu}
+\muskip_add:cn{l_probe_b_muskip}{2mu}
+\muskip_sub:cn{l_probe_b_muskip}{.5mu}
+\typeout{BAREN-MUSKIP:variant-values=\muskip_use:c{l_probe_a_muskip}/\muskip_use:c{l_probe_b_muskip}}
+\muskip_set:cV{l_probe_b_muskip}\l_tmpa_tl
+\muskip_set_eq:cN{l_probe_a_muskip}\c_probe_muskip
+\muskip_set_eq:Nc\l_probe_b_muskip{l_probe_a_muskip}
+\muskip_set_eq:cc{l_probe_a_muskip}{c_probe_muskip}
+\typeout{BAREN-MUSKIP:variant-copy=\muskip_use:c{l_probe_a_muskip}/\muskip_use:c{l_probe_b_muskip}}
+\begingroup
+\muskip_gset:NV\l_probe_a_muskip\l_tmpa_tl
+\muskip_gset:cV{l_probe_b_muskip}\l_tmpa_tl
+\muskip_gset:cn{l_probe_a_muskip}{6mu}
+\muskip_gadd:cn{l_probe_a_muskip}{2mu}
+\muskip_gsub:cn{l_probe_a_muskip}{1mu}
+\muskip_gset_eq:cN{l_probe_b_muskip}\l_probe_a_muskip
+\muskip_gset_eq:Nc\l_probe_a_muskip{l_probe_b_muskip}
+\muskip_gset_eq:cc{l_probe_b_muskip}{l_probe_a_muskip}
+\endgroup
+\typeout{BAREN-MUSKIP:variant-global=\the\l_probe_a_muskip/\the\l_probe_b_muskip}
+\muskip_zero:c{l_probe_a_muskip}
+\begingroup\muskip_gzero:c{l_probe_b_muskip}\endgroup
+\typeout{BAREN-MUSKIP:variant-zero=\the\l_probe_a_muskip/\the\l_probe_b_muskip}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

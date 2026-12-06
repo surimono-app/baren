@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\catcode`!=13\relax
+\cs_if_exist:NF!{\typeout{BAREN-EXISTS:active-missing=F}}
+\def!{value}
+\cs_if_exist:NT!{\typeout{BAREN-EXISTS:active-defined=T}}
+\cs_if_exist:NT a{\typeout{BAREN-EXISTS:character=T}}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

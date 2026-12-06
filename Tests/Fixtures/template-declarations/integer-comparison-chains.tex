@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\typeout{BAREN-TEMPLATE:chain=\int_compare:nTF{0<=2+1<=9}{yes}{no}}
+\typeout{BAREN-TEMPLATE:equal=\int_compare:nTF{2*3=6==6!=7}{yes}{no}}
+\typeout{BAREN-TEMPLATE:greater=\int_compare:nTF{9>4>=4>0}{yes}{no}}
+\typeout{BAREN-TEMPLATE:false=\int_compare:nTF{3<2<\undefined}{yes}{no}}
+\typeout{BAREN-TEMPLATE:predicate=\int_compare_p:n{1<2}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\review_target{occupied}
+\begingroup
+\def\string{wrong-string}\def\meaning{wrong-meaning}
+\protected\long\def\msg_error:nnee#1#2#3#4{\typeout{BAREN-CHECKER:message=#1/#2/#3/#4}}
+\__kernel_chk_if_free_cs:N\review_target
+\endgroup
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

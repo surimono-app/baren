@@ -237,6 +237,12 @@ def build(folder, target):
             family = 2
         parts = part_characters(RES / (name + ".tfm")) if name.startswith("cmex") else {}
         resources[name] = display_face(name, font_id, glyphs, encoding, family, parts, math_symbols, ams_aliases)
+        # Keep the source Type 1 encoding names separately from Unicode aliases.
+        # The generated CFF programs deliberately use slotN glyph names; PDF
+        # text mappings need the original names (for example A or fi) instead.
+        # Only this catalog has this source-name contract: virtual and bitmap
+        # display catalogs require their own original-encoding provenance.
+        resources[name]["glyphNames"] = list(encoding)
     (target / "cm-display.json").write_text(json.dumps(resources, separators=(",", ":"), ensure_ascii=True) + "\n")
     return inputs
 

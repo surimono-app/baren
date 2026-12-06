@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\begingroup\DeclareTemplateInterface{probe}{scoped}{0}{x:tokenlist=inner}\endgroup
+\ReviewDump{global}{template~defaults~>~probe/scoped}
+\begingroup\globaldefs=-1\relax
+\DeclareTemplateInterface{probe}{temporary}{0}{x:tokenlist=temporary}
+\ReviewDump{inside}{template~defaults~>~probe/temporary}
+\endgroup
+\ifcsname template~defaults~>~probe/temporary\endcsname\typeout{BAREN-TEMPLATE:wrong-outside}\else\typeout{BAREN-TEMPLATE:local-only}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

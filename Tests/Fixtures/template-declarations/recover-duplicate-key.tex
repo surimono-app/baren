@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\begingroup
+\protected\long\def\msg_error:nnV#1#2#3{\typeout{BAREN-TEMPLATE:recovered=#1/#2/#3}}
+\DeclareTemplateInterface{probe}{duplicate}{0}{x:integer=1,x:real=2}
+\endgroup
+\ReviewDump{types}{template~key~types~>~probe/duplicate}
+\ReviewDump{defaults}{template~defaults~>~probe/duplicate}
+\ReviewDump{order}{template~key~order~>~probe/duplicate}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

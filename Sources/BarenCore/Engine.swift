@@ -123,6 +123,7 @@ final class EngineJob {
     var latinFamilySetupTokens: [String: [TeXToken]] = [:]
     var latinFontAdjustments: Set<String> = []
     var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
+    var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
     var latinFamilySetups: [String: NFSSFamilySetup] = [:]
     var declaredMathSizes: [Int64: NFSSMathSizes] = [:]
@@ -367,6 +368,7 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
+        fontHyphenCharacters = parent.fontHyphenCharacters
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
 
@@ -693,6 +695,7 @@ final class EngineJob {
         }
         if !didFinishContents { try finishContents() }
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
+        result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
         result.dviHeaderFiles = dviHeaderFiles
         return result
     }
@@ -1137,6 +1140,9 @@ final class EngineJob {
             return true
         case "baren@clistwrap":
             try expandExplClistWrap()
+            return true
+        case "baren@keyvalerror":
+            try expandExplKeyValueError()
             return true
         case "baren@keyexists":
             try expandFormatKeyExistence()

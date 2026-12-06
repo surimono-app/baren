@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_source{kept}
+\begingroup
+\def\global{\typeout{BAREN-MEANING:wrong-global}}
+\def\let{\typeout{BAREN-MEANING:wrong-let}}
+\cs_set_eq:NN\l_copied\l_source
+\cs_gset_eq:NN\g_copied\l_source
+\cs_new_eq:NN\g_created\l_source
+\endgroup
+\typeout{BAREN-MEANING:global=\g_copied/\g_created}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

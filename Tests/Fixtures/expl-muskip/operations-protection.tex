@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\muskip_new:N\l_probe_a_muskip
+\edef\probe_delayed:{\muskip_set:Nn\noexpand\l_probe_a_muskip{3mu}}
+\typeout{BAREN-MUSKIP:before-delayed=\the\l_probe_a_muskip}
+\probe_delayed:
+\typeout{BAREN-MUSKIP:after-delayed=\the\l_probe_a_muskip}
+\edef\probe_eval:{\muskip_eval:n{2mu+3mu}}
+\typeout{BAREN-MUSKIP:expanded=\probe_eval:}
+\edef\probe_named:{\muskip_use:c{l_probe_a_muskip}}
+\typeout{BAREN-MUSKIP:expanded-name=\probe_named:}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\l_review_seq
+\seq_put_right:Nn\l_review_seq{one}\seq_put_right:Nn\l_review_seq{two}\seq_put_right:Nn\l_review_seq{three}\seq_put_right:Nn\l_review_seq{four}\seq_put_right:Nn\l_review_seq{five}
+\long\def\ReviewExpand#1{[#1]}
+\edef\ReviewResult{\seq_map_function:NN\l_review_seq\ReviewExpand}
+\typeout{BAREN-TEMPLATE:expanded=\meaning\ReviewResult}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

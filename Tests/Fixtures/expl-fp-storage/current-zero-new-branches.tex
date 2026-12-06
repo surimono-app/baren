@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\protected\long\def\fp_new:N#1{\def#1{new-branch}}
+\protected\long\def\fp_zero:N#1{\def#1{zero-branch}}
+\fp_zero_new:N\l_fresh_fp
+\fp_zero_new:N\l_fresh_fp
+\typeout{BAREN-FP:existing=\l_fresh_fp}
+\fp_zero_new:c{l_second_fp}
+\typeout{BAREN-FP:missing=\l_second_fp}
+\endgroup
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

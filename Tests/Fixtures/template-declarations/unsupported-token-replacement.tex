@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\tl_set:Nn\l_tmpa_tl{abc}\tl_replace_all:Nnn\l_tmpa_tl{a}{x}
+\typeout{BAREN-TEMPLATE:replacement=\l_tmpa_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,350 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "allocation.tex": {
+      "sha256": "fe545f5dfdcd545f18915b1cab60cc5bfb514a7fd27975de9bc571de3570bb4f",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:first=0.0mu",
+        "BAREN-MUSKIP-NEW:second=0.0mu",
+        "BAREN-MUSKIP-NEW:distinct=yes",
+        "BAREN-MUSKIP-NEW:value=3.0mu plus 1.0mu minus 2.0mu",
+        "BAREN-MUSKIP-NEW:other=0.0mu",
+        "BAREN-MUSKIP-NEW:relax-name=0.0mu"
+      ],
+      "errors": []
+    },
+    "allocator-hook.tex": {
+      "sha256": "5450eece98430ce57d576c1ef8545fa80d6ace0311057a5d98276b28859a37ae",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:hook-number=101",
+        "BAREN-MUSKIP-NEW:hook-target=undefined",
+        "BAREN-MUSKIP-NEW:allocated=\\muskip103",
+        "BAREN-MUSKIP-NEW:allocation-number=103"
+      ],
+      "errors": []
+    },
+    "checker-assignment.tex": {
+      "sha256": "dcd407e048870193e1676e262a35a8a9ad2d7f02025733a20e87df6aea2f8781",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:hook-checker=12",
+        "BAREN-MUSKIP-NEW:checker-result=0.0mu"
+      ],
+      "errors": []
+    },
+    "current-helpers.tex": {
+      "sha256": "662229c787ed40ae27516e339f13e0bbe3df7068ac6eafdc348cd02f242450a8",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:checker=current",
+        "BAREN-MUSKIP-NEW:allocator=current",
+        "BAREN-MUSKIP-NEW:saved-wrapper=0.0mu"
+      ],
+      "errors": []
+    },
+    "last-register.tex": {
+      "sha256": "35839d3a3f879f889c3a0c7fac42a315956f4095e43de0110049d5d395b49c93",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:last-number=\\muskip32766",
+        "BAREN-MUSKIP-NEW:last-value=0.0mu"
+      ],
+      "errors": []
+    },
+    "named-variants.tex": {
+      "sha256": "fd03d3cc43cb1fdd8a60b062f0f4529c71da49f98e3d7e6f5b9ceb37ff75ed42",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:named=5.0mu plus 2.0fil minus 1.0fill",
+        "BAREN-MUSKIP-NEW:current=current-base"
+      ],
+      "errors": []
+    },
+    "negative/allocation-limit.tex": {
+      "sha256": "2777eeb39403b84b4da98b46e13c4e5fcb2dc3f93eed799c454b2a3075715b53",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! No room for a new \\muskip."
+      ]
+    },
+    "negative/duplicate-register.tex": {
+      "sha256": "39fa371b777ed38277976b60a3ea4077924721c340d8387b3e9bd5980fa2b543",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_probe_duplicate_muskip already defined."
+      ]
+    },
+    "negative/existing-macro.tex": {
+      "sha256": "1f7f97f72159651053913d6efe20cf85fa3012cddeec8ad078a9bcf394ecd0f2",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_probe_existing_muskip already defined."
+      ]
+    },
+    "negative/named-duplicate.tex": {
+      "sha256": "a8f70df7f6bf3cf321a719d8a203c951a3885e3d292489df3b6f3d3cae75f3c1",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_probe_duplicate_muskip already defined."
+      ]
+    },
+    "negative/operations-division-zero.tex": {
+      "sha256": "c3c07999cc70db64afe9b5c0062a55dff2587b5dd8e1d29a1f02617c8e09554f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/operations-duplicate-constant.tex": {
+      "sha256": "540acc6fbc410b973e3f6f4a2cd50455e7913b4fc5259e0be96b4ea917ca5e55",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\c_probe_muskip already defined."
+      ]
+    },
+    "negative/operations-overflow.tex": {
+      "sha256": "05eaeef6f64926e3262689e0011069968ab508f31ca5446f3bb882decaa8e9c1",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Dimension too large."
+      ]
+    },
+    "negative/operations-undefined-source.tex": {
+      "sha256": "fca50de42a16463c26a512dac427bc8364ff15556d2eca38583d46057cd12b82",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/operations-unit-mismatch.tex": {
+      "sha256": "5b77b4222795544706d4a3efd893b643f8013088d4ca305d8ae64b25ca34a926",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal unit of measure (mu inserted)."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "0f43e9d109642537fa835615b24463f6e0a11d691665da18ca7cdba321f040ec",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "operations-current-helpers.tex": {
+      "sha256": "45be7e81f3457935edb1fbbd6c4f361046c0eebf0637a555819bd7cfb3450d63",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:current-set=8.0mu",
+        "BAREN-MUSKIP:current-zero=2.0mu",
+        "BAREN-MUSKIP:current-eval=11.0mu"
+      ],
+      "errors": []
+    },
+    "operations-existence.tex": {
+      "sha256": "fe02fc75e28e6ebb5be17bdfbd7a5027528767e6503df6fef9312d3214968a51",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:existing=T",
+        "BAREN-MUSKIP:missing=F",
+        "BAREN-MUSKIP:macro=T",
+        "BAREN-MUSKIP:relax=F",
+        "BAREN-MUSKIP:named=T",
+        "BAREN-MUSKIP:named-missing=F",
+        "BAREN-MUSKIP:named-macro=T",
+        "BAREN-MUSKIP:predicate=T",
+        "BAREN-MUSKIP:named-predicate=F",
+        "BAREN-MUSKIP:name-created=no",
+        "BAREN-MUSKIP:saved-test=T"
+      ],
+      "errors": []
+    },
+    "operations-hooks.tex": {
+      "sha256": "f93013dd6f02e998c91f2c55dd603e2e4cdb0902377925367948bf8db9f5ca1e",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:hook=2.0mu plus 1.0fil",
+        "BAREN-MUSKIP:after-set=2.0mu plus 1.0fil/9.0mu",
+        "BAREN-MUSKIP:hook=9.0mu",
+        "BAREN-MUSKIP:after-copy=9.0mu/9.0mu",
+        "BAREN-MUSKIP:hook=10.0mu",
+        "BAREN-MUSKIP:hook=8.0mu",
+        "BAREN-MUSKIP:hook=0.0mu",
+        "BAREN-MUSKIP:hook=0.0mu",
+        "BAREN-MUSKIP:after-const=3.0mu"
+      ],
+      "errors": []
+    },
+    "operations-protection.tex": {
+      "sha256": "471ec94782d3890a18135cbf82e1b7224276f6005a8a6064f414ffd3dbfbf788",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:before-delayed=0.0mu",
+        "BAREN-MUSKIP:after-delayed=3.0mu",
+        "BAREN-MUSKIP:expanded=5.0mu",
+        "BAREN-MUSKIP:expanded-name=3.0mu"
+      ],
+      "errors": []
+    },
+    "operations-reserved.tex": {
+      "sha256": "971034d53e71cf88eaf433b216859dae861ef9e00b9fcb156a50cda9c6dc24e9",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:allocation-counter=16",
+        "BAREN-MUSKIP:zero=\\muskip10/0.0mu",
+        "BAREN-MUSKIP:max=\\muskip11/16383.99998mu",
+        "BAREN-MUSKIP:tmp=\\muskip12/\\muskip13/\\muskip14/\\muskip15",
+        "BAREN-MUSKIP:next=\\muskip17",
+        "BAREN-MUSKIP:scratch=2.0mu/0.0mu"
+      ],
+      "errors": []
+    },
+    "operations-saved-primitives.tex": {
+      "sha256": "65cdf33aef5de03b3f0f44cf32983b1132bb037105724e3a6ff831df37a8ddbd",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:saved=6.0mu",
+        "BAREN-MUSKIP:saved-name=6.0mu",
+        "BAREN-MUSKIP:saved-outside=6.0mu"
+      ],
+      "errors": []
+    },
+    "operations-scope.tex": {
+      "sha256": "42d5901bdc165ba081ad393e07ce756b59dadf2fb8dbe135dc08425a6c27a5dc",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:inside=7.0mu/7.0mu",
+        "BAREN-MUSKIP:outside=4.0mu/7.0mu",
+        "BAREN-MUSKIP:global=6.0mu plus 2.0fil/8.0mu",
+        "BAREN-MUSKIP:forced-local=2.0mu/0.0mu",
+        "BAREN-MUSKIP:restored=6.0mu plus 2.0fil/8.0mu",
+        "BAREN-MUSKIP:forced-global=0.0mu/9.0mu"
+      ],
+      "errors": []
+    },
+    "operations-values.tex": {
+      "sha256": "acc60091f0c8199cf7ad994635c023b4899a956f93fed8d666733621615ab72e",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:expression=4.0mu plus 1.5fil minus 1.75mu",
+        "BAREN-MUSKIP:constant=3.0mu plus 1.0fil minus 2.0mu",
+        "BAREN-MUSKIP:copied=4.0mu plus 1.5fil minus 1.75mu",
+        "BAREN-MUSKIP:added=6.0mu plus 1.0fill minus 2.25mu",
+        "BAREN-MUSKIP:subtracted=5.0mu plus 0.5fill minus 1.25mu",
+        "BAREN-MUSKIP:evaluated=3.0mu plus 0.66667fil minus 1.0mu"
+      ],
+      "errors": []
+    },
+    "operations-variants.tex": {
+      "sha256": "8343bd36128ec0603aca762dfec6f1d8cd2b0a10583988ff2acbee2d871fa633",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:variant-values=2.0mu plus 3.0fil/2.5mu",
+        "BAREN-MUSKIP:variant-copy=4.0mu plus 1.0fill/4.0mu plus 1.0fill",
+        "BAREN-MUSKIP:variant-global=7.0mu/7.0mu",
+        "BAREN-MUSKIP:variant-zero=0.0mu/0.0mu"
+      ],
+      "errors": []
+    },
+    "operations-zero-new.tex": {
+      "sha256": "39976c1f5d53e51137fcd36a14d2c3e8bb6ac79303bb5616e787b020af4018b7",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:created=0.0mu",
+        "BAREN-MUSKIP:cleared=0.0mu",
+        "BAREN-MUSKIP:restored=7.0mu",
+        "BAREN-MUSKIP:global-zero=0.0mu/0.0mu",
+        "BAREN-MUSKIP:relax-new=0.0mu"
+      ],
+      "errors": []
+    },
+    "positive-globaldefs.tex": {
+      "sha256": "e8827cfab679f48fb6e6e9b216d78a8fa3ac013d7aacfb2fb22153e228777076",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:global-value=7.0mu"
+      ],
+      "errors": []
+    },
+    "protected-and-hook.tex": {
+      "sha256": "4f3d73231a2b033405c8de638c49c1dcfd74c5a5524e713cce91ad6a2a3b16a4",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:edef-allocated=no",
+        "BAREN-MUSKIP-NEW:delayed-value=0.0mu",
+        "BAREN-MUSKIP-NEW:hook-target=undefined",
+        "BAREN-MUSKIP-NEW:hook-result=0.0mu"
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "a19c1f1ea2404b383e2c9d5bb49c4959dcbf31707495f8cf2fac90a4acfa133f",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:group-value=4.0mu",
+        "BAREN-MUSKIP-NEW:group-name=defined",
+        "BAREN-MUSKIP-NEW:outer-value=0.0mu",
+        "BAREN-MUSKIP-NEW:forced-local=0.0mu",
+        "BAREN-MUSKIP-NEW:forced-local-outside=undefined"
+      ],
+      "errors": []
+    },
+    "allocator-current.tex": {
+      "sha256": "b4796af2dc278277861a003aaceb5886a2f93e92b9c2ce43d6d84f36e83c5a86",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:allocator-helper=current",
+        "BAREN-MUSKIP-NEW:limit-helper=current",
+        "BAREN-MUSKIP-NEW:low-limit=\\muskip100"
+      ],
+      "errors": []
+    },
+    "active-target.tex": {
+      "sha256": "cb49e2ddc8bdbd0aaaedc788f2d70ee7982dd261012cc693b9de12bff4d11b7f",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP-NEW:active=4.0mu plus 2.0fil"
+      ],
+      "errors": []
+    },
+    "operations-job-values.tex": {
+      "sha256": "a997a10e2996eee8976587fee631b1c74711dfce6a27008f9ae0a2e3d2571d59",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:job-max=12.0mu",
+        "BAREN-MUSKIP:job-scratch=7.0mu plus 1.0fil"
+      ],
+      "errors": []
+    },
+    "operations-value-aliases.tex": {
+      "sha256": "bb7b1234952163a67e1a210cf160f7b615a16cb666b5e269d1b0295ef2c0db86",
+      "exit": 0,
+      "trace": [
+        "BAREN-MUSKIP:value-N=same",
+        "BAREN-MUSKIP:value-c=same",
+        "BAREN-MUSKIP:saved-value=3.0mu plus 4.0fil",
+        "BAREN-MUSKIP:dimension-value=1.5pt"
+      ],
+      "errors": []
+    }
+  }
+}

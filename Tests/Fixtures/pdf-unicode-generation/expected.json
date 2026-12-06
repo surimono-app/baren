@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "scope": "Original pdfTeX PDF-mode semantics; frozen inputs and font ToUnicode observations, not WebKit acceptance.",
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "engineSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36",
+    "inputs": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244",
+      "fonts/type1/public/amsfonts/cm/cmr10.pfb": "fdcede8794018df5f2b58f0905fb20a2b418ed8f67b73ee12445855dfbe5b1be",
+      "fonts/map/dvips/amsfonts/cm.map": "fe2bdcbf7d33fd3e63443c3ee19d84abaaf2d9cff88593799b0f354e53c06df8"
+    }
+  },
+  "registration": {
+    "A": "03A9"
+  },
+  "cases": {
+    "final-0.tex": {
+      "classification": "original-valid",
+      "sha256": "d4f0f6d7d952ee51e7ce0fb6f7f8dd70a6fdecee30dc269d7b2e1ebf418f5651",
+      "finalGenerateUnicode": 0,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=0",
+        "BAREN-GEN-AFTER-SHIPOUT=0",
+        "BAREN-GEN-FINAL=0"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "final-1.tex": {
+      "classification": "original-valid",
+      "sha256": "f1de53d6809250d7aba36780d3c5988ba2efc21c53c54d87580ad95e2cdb8fb6",
+      "finalGenerateUnicode": 1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=1",
+        "BAREN-GEN-AFTER-SHIPOUT=1",
+        "BAREN-GEN-FINAL=1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "final--1.tex": {
+      "classification": "original-valid",
+      "sha256": "563900c06be9add515a2468ccd123f397d35cb757e9e64fd15a513ec74e5a966",
+      "finalGenerateUnicode": -1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=-1",
+        "BAREN-GEN-AFTER-SHIPOUT=-1",
+        "BAREN-GEN-FINAL=-1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "final-2.tex": {
+      "classification": "original-valid",
+      "sha256": "f7efe431f3064e73e8599a642eab854295f6f31b1285671a4717107dcc94462a",
+      "finalGenerateUnicode": 2,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=2",
+        "BAREN-GEN-AFTER-SHIPOUT=2",
+        "BAREN-GEN-FINAL=2"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "after-shipout-0-to-1.tex": {
+      "classification": "original-valid",
+      "sha256": "ef440363d379b980285d4e5869d8318907f8785dc0fcad056dd646586ab14e6e",
+      "finalGenerateUnicode": 1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=0",
+        "BAREN-GEN-AFTER-SHIPOUT=0",
+        "BAREN-GEN-FINAL=1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "after-shipout-1-to-0.tex": {
+      "classification": "original-valid",
+      "sha256": "5f938a0e3ff5146bcd1aaee5adbd17d2e0d0cc9d0497b0440f9762e4c59bbbd0",
+      "finalGenerateUnicode": 0,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=1",
+        "BAREN-GEN-AFTER-SHIPOUT=1",
+        "BAREN-GEN-FINAL=0"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "after-shipout--1-to-2.tex": {
+      "classification": "original-valid",
+      "sha256": "fb5c06fbd454e9ee5a94b31b75c3717a4383275deed0420587490bac90899fb6",
+      "finalGenerateUnicode": 2,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=-1",
+        "BAREN-GEN-AFTER-SHIPOUT=-1",
+        "BAREN-GEN-FINAL=2"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "after-shipout-2-to--1.tex": {
+      "classification": "original-valid",
+      "sha256": "75390173326b0e4a6a795fb0c2d08c5847abd8ca04d749c1c3e8bee28ee1ae32",
+      "finalGenerateUnicode": -1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=2",
+        "BAREN-GEN-AFTER-SHIPOUT=2",
+        "BAREN-GEN-FINAL=-1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "group-outer-1-inner-0.tex": {
+      "classification": "original-valid",
+      "sha256": "5595e2a9196be65905eb9754f23942eaf73e45f13ba1469a4fb578a622b75379",
+      "finalGenerateUnicode": 1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=0",
+        "BAREN-GEN-AFTER-SHIPOUT=0",
+        "BAREN-GEN-FINAL=1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "group-outer-0-inner-1.tex": {
+      "classification": "original-valid",
+      "sha256": "0c1dfbf1382f52a48fd8f730b212f01f11724885bdc98bdfeddc8f7fa5a8d228",
+      "finalGenerateUnicode": 0,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=1",
+        "BAREN-GEN-AFTER-SHIPOUT=1",
+        "BAREN-GEN-FINAL=0"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "group-outer-2-inner--1.tex": {
+      "classification": "original-valid",
+      "sha256": "8e556fade5bc7cc40a380a122c57ca5c12f982f4105dd980b767377a9236418d",
+      "finalGenerateUnicode": 2,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=-1",
+        "BAREN-GEN-AFTER-SHIPOUT=-1",
+        "BAREN-GEN-FINAL=2"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "5bbf1f16adb7b19400e433c02b932fbebc35dcf56019b683c72b0cc1f044af98"
+    },
+    "group-outer--1-inner-2.tex": {
+      "classification": "original-valid",
+      "sha256": "5181fb99ae8aad9fd57bf1dad641354ae3aff2d7b1ac75fcfa18c5aedd0071c0",
+      "finalGenerateUnicode": -1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=2",
+        "BAREN-GEN-AFTER-SHIPOUT=2",
+        "BAREN-GEN-FINAL=-1"
+      ],
+      "exit": 0,
+      "pageCount": 1,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A"
+      ],
+      "originalPDFSHA256": "7bd6eb71ca39eff7014a51ccf5b8b29f734b02a587dd8b065af01b6f1afc2464"
+    },
+    "two-pages-0-to-1.tex": {
+      "classification": "original-valid",
+      "sha256": "61e18303b0c14ebc5df31bb404d6d3eb7e20ab8ddc0312b6d042942aceb5e6fd",
+      "finalGenerateUnicode": 1,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=0",
+        "BAREN-GEN-AFTER-SHIPOUT=0",
+        "BAREN-GEN-BEFORE-SHIPOUT=1",
+        "BAREN-GEN-AFTER-SHIPOUT=1",
+        "BAREN-GEN-FINAL=1"
+      ],
+      "exit": 0,
+      "pageCount": 2,
+      "hasToUnicode": true,
+      "originalCMR10DestinationForA": "03A9",
+      "extractedText": [
+        "\u03a9",
+        "\u03a9"
+      ],
+      "originalPDFSHA256": "57308d61399af91e55992fe6eaee4f7461dfe3debb439b036dda1642fd794546"
+    },
+    "two-pages-1-to-0.tex": {
+      "classification": "original-valid",
+      "sha256": "d068c873fff28ce27ff98ed86540b28f6d7c0a2ff068fd2f0c5cf2ce34a8fb3f",
+      "finalGenerateUnicode": 0,
+      "trace": [
+        "BAREN-GEN-BEFORE-SHIPOUT=1",
+        "BAREN-GEN-AFTER-SHIPOUT=1",
+        "BAREN-GEN-BEFORE-SHIPOUT=0",
+        "BAREN-GEN-AFTER-SHIPOUT=0",
+        "BAREN-GEN-FINAL=0"
+      ],
+      "exit": 0,
+      "pageCount": 2,
+      "hasToUnicode": false,
+      "originalCMR10DestinationForA": null,
+      "extractedText": [
+        "A",
+        "A"
+      ],
+      "originalPDFSHA256": "95000eed1464c015d8509fe000835e4da2f6eaac6bff92bef0ef4b38e97a6107"
+    }
+  }
+}

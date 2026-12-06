@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\protected\long\def\keyval_parse:NNn#1#2#3{\typeout{BAREN-TEMPLATE:helper-called}#2{forced:tokenlist}{changed}}
+\DeclareTemplateInterface{probe}{callback}{0}{original:tokenlist=value}
+\ReviewDump{defaults}{template~defaults~>~probe/callback}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

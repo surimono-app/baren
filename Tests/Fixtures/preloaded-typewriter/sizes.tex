@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\inspect#1{\begingroup\fontsize{#1}{15}\usefont{OT1}{cmtt}{m}{n}%
+\typeout{BAREN-TT:font=\fontname\font;hyphen=\the\hyphenchar\font}%
+\setbox0=\hbox{M}\typeout{BAREN-TT:width=\the\wd0}\endgroup}
+\begin{document}
+\inspect{5}\inspect{8}\inspect{9}\inspect{10}\inspect{10.95}\inspect{12}\inspect{14.4}
+X\end{document}

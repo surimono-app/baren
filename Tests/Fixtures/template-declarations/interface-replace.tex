@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\DeclareTemplateInterface{probe}{same}{0}{a:integer=1,b:tokenlist=B}
+\DeclareTemplateInterface{probe}{same}{0}{b:muskip=3mu,c:choice{no,yes}=yes}
+\ReviewDump{types}{template~key~types~>~probe/same}
+\ReviewDump{defaults}{template~defaults~>~probe/same}
+\ReviewDump{order}{template~key~order~>~probe/same}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

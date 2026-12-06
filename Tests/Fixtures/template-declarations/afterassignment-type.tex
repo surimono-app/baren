@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\def\ReviewHook{\typeout{BAREN-TEMPLATE:hook=\the\l__template_tmp_int}\l__template_tmp_int=4\relax}
+\afterassignment\ReviewHook\NewTemplateType{probe}{3}
+\typeout{BAREN-TEMPLATE:arity=\prop_item:Nn\g__template_type_prop{probe}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

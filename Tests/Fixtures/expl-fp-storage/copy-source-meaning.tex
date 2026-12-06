@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\long\def\source#1{#1+payload}
+\fp_set_eq:NN\l_copied_fp\source
+\typeout{BAREN-FP:copy=\meaning\l_copied_fp}
+\fp_set_eq:NN\l_copied_fp\not_defined
+\ifdefined\l_copied_fp\else\typeout{BAREN-FP:undefined-source-preserved}\fi
+\let\l_active_fp\relax\fp_new:N\l_active_fp
+\ifx\l_active_fp\c_zero_fp\typeout{BAREN-FP:relax-target-reused}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

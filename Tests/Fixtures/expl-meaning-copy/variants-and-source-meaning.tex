@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\long\def\l_source#1{#1:end}
+\cs_new_eq:cN{g_a}\l_source
+\cs_new_eq:Nc\g_b{l_source}
+\cs_new_eq:cc{g_c}{l_source}
+\ifx\g_a\g_b\ifx\g_b\g_c\typeout{BAREN-MEANING:new-variants-equal}\fi\fi
+\cs_set_eq:cN{l_d}\g_a
+\cs_set_eq:Nc\l_e{g_b}
+\cs_set_eq:cc{l_f}{g_c}
+\typeout{BAREN-MEANING:value=\meaning\l_f}
+\cs_set_eq:NN\l_d\not_defined
+\ifdefined\l_d\else\typeout{BAREN-MEANING:undefined-copy}\fi
+\let\l_reuse\relax\cs_new_eq:NN\l_reuse\g_a
+\ifx\l_reuse\g_a\typeout{BAREN-MEANING:relax-reuse}\fi
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

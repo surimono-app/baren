@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "catalog-scope.tex": {
+      "sha256": "514764a20473ab2d93ed66a4c405ff1f6d66f1ae73d906b3c2e035ae404553cc",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": [
+        "BAREN-INFO: original before.",
+        "BAREN-INFO: changed inside.",
+        "BAREN-INFO: original after."
+      ]
+    },
+    "log-arguments.tex": {
+      "sha256": "02e9a4dced70b52bc157a861d8b596f4471830665f91a7533d00ecda330bb6d4",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": [
+        "BAREN-INFO: [\\word ]/[]/[]/[].",
+        "BAREN-INFO: [expanded]/[5]/[]/[].",
+        "BAREN-INFO: [\\kept ]/[literal]/[]/[].",
+        "BAREN-INFO: [a]/[b]/[c]/[d].",
+        "BAREN-INFO: []/[]/[]/[]."
+      ]
+    },
+    "protected-and-aliases.tex": {
+      "sha256": "5f872fd8a0c79c45f8147a508edffa2c7949a2e505c908b9cfd8f922a8e7bc74",
+      "exit": 0,
+      "trace": [
+        "BAREN-INFO-TRACE:protected=\\msg_info:nn {probe}{missing}",
+        "BAREN-INFO-TRACE:args=probe/test/[A]/[]/[]/[]",
+        "BAREN-INFO-TRACE:args=probe/test/[value]/[5]/[]/[]"
+      ],
+      "errors": [],
+      "logFragments": []
+    },
+    "unknown-message.tex": {
+      "sha256": "225fc29dbe9ffdf851a94982326a7d054eb64ed4e0c38a2c6eb885ac22edb331",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'missing' for module 'probe'."
+      ],
+      "logFragments": []
+    },
+    "unsupported-redirection.tex": {
+      "sha256": "a0f1acff0a0576dd084c4c5d3c292961af28342b0d98cf6a3422104884ddee12",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": []
+    }
+  }
+}

@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\saved_new\fp_new:N
+\begingroup
+\protected\long\def\cs_new_eq:NN#1#2{\def#1{replacement}}
+\saved_new\l_dynamic_fp
+\fp_new:c{l_named_dynamic_fp}
+\typeout{BAREN-FP:current-constructor=\l_dynamic_fp/\l_named_dynamic_fp}
+\endgroup
+\begingroup\def\c_zero_fp{rebound-zero}
+\fp_new:N\g_rebound_fp\endgroup
+\typeout{BAREN-FP:current-zero=\g_rebound_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

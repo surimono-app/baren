@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}
+\def\ReviewHook{\typeout{BAREN-TEMPLATE:hook=\meaning\l__template_tmp_tl}\def\l__template_tmp_tl{1}}
+\afterassignment\ReviewHook\DeclareTemplateInterface{probe}{hooked}{0}{a:tokenlist=A}
+\ReviewDump{defaults}{template~defaults~>~probe/hooked}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

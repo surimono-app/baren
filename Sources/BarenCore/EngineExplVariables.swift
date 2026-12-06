@@ -15,6 +15,10 @@ extension EngineJob {
     \cs_generate_variant:Nn\int_new:N{c}
     \cs_generate_variant:Nn\dim_new:N{c}
     \cs_generate_variant:Nn\skip_new:N{c}
+    % Resolve both helpers when called, including through a saved wrapper.
+    \protected\long\def\muskip_new:N#1{
+      \__kernel_chk_if_free_cs:N#1\cs:w newmuskip\cs_end:#1}
+    \cs_generate_variant:Nn\muskip_new:N{c}
     \cs_generate_variant:Nn\box_new:N{c}
     \let\tex_global:D\global \let\tex_advance:D\advance
     \global\chardef\c_zero_int=0\relax

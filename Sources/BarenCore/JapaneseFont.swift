@@ -104,6 +104,13 @@ extension EngineJob {
         try scanOptionalEquals()
         var name = try fileArgument()
         if name.hasSuffix(".tfm") { name.removeLast(4) }
+        // pTeX's ordinary font primitive also loads Latin TFM fonts. Keep
+        // explicit jfont/tfont declarations on the Japanese metric path.
+        if command == "font", fontProfile == .computerModern,
+           let face = BarenFontFace(rawValue: name), face.hasDeclaredSize {
+            try definePhysicalFont(name, selector: target, global: global)
+            return
+        }
         guard JapaneseFontSelection.supports(name, in: engineProfile) else { throw fail("Unsupported Japanese metric file " + name) }
         let designSize = JapaneseFontSelection(name: name, sizeSP: 655360).designSizeSP
         var size = designSize

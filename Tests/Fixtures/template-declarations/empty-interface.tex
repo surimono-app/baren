@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\NewTemplateType{probe}{0}\DeclareTemplateInterface{probe}{empty}{0}{}
+\ReviewDump{defaults}{template~defaults~>~probe/empty}
+\ReviewDump{types}{template~key~types~>~probe/empty}
+\ReviewDump{order}{template~key~order~>~probe/empty}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

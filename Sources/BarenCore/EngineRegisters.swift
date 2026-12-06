@@ -152,6 +152,7 @@ extension EngineJob {
         case "sfcode":
             let code = try categoryOperand(deferBranchAt: depth).value
             return state.spaceFactorCodes[code] ?? defaultSpaceFactorCode(code)
+        case "hyphenchar": return try fontHyphenCharacter(deferBranchAt: depth)
         case "skewchar": return try mathFamilySkewCharacter(deferBranchAt: depth)
         case "spacefactor":
             guard !inWriteExpansion else { throw fail("Space factor is undefined during write expansion") }

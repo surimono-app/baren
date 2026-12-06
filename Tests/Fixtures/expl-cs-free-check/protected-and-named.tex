@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\review_deferred{\__kernel_chk_if_free_cs:N\noexpand\review_missing}
+\typeout{BAREN-CHECKER:protected=\meaning\review_deferred}
+\review_deferred
+\begingroup
+\def\review_name{review_expanded}
+\protected\long\def\__kernel_chk_if_free_cs:N#1{\typeout{BAREN-CHECKER:current-n=\string#1}}
+\__kernel_chk_if_free_cs:c{\review_name}
+\endgroup
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

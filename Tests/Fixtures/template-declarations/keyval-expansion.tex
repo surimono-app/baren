@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\ReviewDump#1#2{\typeout{BAREN-TEMPLATE:#1=\expandafter\meaning\csname#2\endcsname}}
+\long\def\ReviewKey#1{[key:#1]}
+\long\def\ReviewPair#1#2{[pair:#1/#2]}
+\edef\ReviewParsed{\keyval_parse:NNn\ReviewKey\ReviewPair{a,b={c,d}}}
+\typeout{BAREN-TEMPLATE:keyval-protected=\meaning\ReviewParsed}
+\ifx\keyval_parse:NNn\keyval_parse:nnn\typeout{BAREN-TEMPLATE:keyval-alias}\fi
+\long\def\ReviewKeyLog#1{\typeout{BAREN-TEMPLATE:key=#1}}
+\long\def\ReviewPairLog#1#2#3{\typeout{BAREN-TEMPLATE:pair=#1/#2/#3}}
+\keyval_parse:nnn{\ReviewKeyLog}{\ReviewPairLog{prefix}}{one,two=three}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}
