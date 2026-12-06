@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Baren 0.36 prototype · Typesetting Studio</title>
+<style>
+@font-face{font-family:BarenJPMincho;src:url(data:font/woff2;base64,__BAREN_JP_FONT__) format("woff2");font-display:block}
+@font-face{font-family:BarenJPGothic;src:url(data:font/woff2;base64,__BAREN_JP_GOTHIC__) format("woff2");font-display:block}
+@font-face{font-family:BarenRoman;font-style:oblique;src:url(data:font/ttf;base64,__SLANTED_FONT__) format("truetype");font-display:block}
+@font-face{font-family:BarenRoman;font-weight:700;src:url(data:font/ttf;base64,__BOLD_FONT__) format("truetype");font-display:block}
+@font-face{font-family:BarenRoman;src:url(data:font/otf;base64,__FONT__) format("opentype");font-display:swap}
+:root{color-scheme:light;--ink:#1d352d;--forest:#23483c;--paper:#fcfbf6;--line:#c8cec1;--muted:#52645b;--dark:#1a2b24;--accent:#ab593e;--page-width:480px}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#eeeee6;color:var(--ink)}body{font:15px/1.55 system-ui,-apple-system,"Noto Sans JP",sans-serif}
+header{background:#193e34;color:#f7f4df;border-bottom:5px solid #c48a60}
+.mast{max-width:1280px;margin:auto;display:flex;align-items:baseline;gap:24px;padding:20px 32px 17px}.brand{font:normal 64px/.98 BarenRoman,Georgia,serif;letter-spacing:-.06em}h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.08em}
+main{max-width:1280px;margin:22px auto 35px;padding:0 30px}.modes,.tools,.files,.sheet-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}button,.btn,select{font:inherit;font-size:14px;color:var(--ink);background:var(--paper);border:1px solid #abb6a9;border-radius:5px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true],.primary{background:var(--forest);color:white;border-color:var(--forest)}button:hover,.btn:hover{border-color:#224b3a}button:disabled,.btn:has(input:disabled){cursor:default;opacity:.5}button:focus-visible,.btn:focus-within,select:focus-visible,textarea:focus-visible{outline:3px solid #cc7b51;outline-offset:2px}
+label.btn{position:relative}.btn input{position:absolute;width:1px;height:1px;opacity:0}.caption{font-size:14px;color:var(--muted);min-height:1.7em;margin:8px 0 14px}.grid{display:grid;grid-template-columns:minmax(255px, .82fr) minmax(330px,1.18fr);gap:14px;align-items:start}
+.panel{min-width:0;border:1px solid var(--line);background:#faf9f3}.panelhead{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--line);min-height:54px;padding:11px 16px}.panelhead h2{font-size:17px;margin:0}.panelhead span{font-size:12px;color:var(--muted)}.files{padding:8px 12px;background:#e5e7dc;border-bottom:1px solid var(--line);gap:5px}
+.files button{font:12px ui-monospace,"SFMono-Regular",Consolas,monospace;padding:5px 8px;background:#f9faf2}.files button[aria-pressed=true]{background:#263c31;color:white}.edit{width:100%;display:block;border:0;resize:vertical;min-height:365px;outline-offset:-3px!important;padding:15px;background:#20352b;color:#f0f2df;line-height:1.6;font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:13px;tab-size:2;overflow:auto}.edit[readonly]{background:#e9ede2;color:#293f33}
+.tools{padding:10px 12px}.tools button,.tools label{font-size:13px}.meta{margin:0 12px 12px;font-size:12px;color:var(--muted);min-height:1.4em;overflow-wrap:anywhere}#status,#proof-note{margin:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.statusbox{padding:10px 14px;border-top:1px solid var(--line)}.statusbox[data-error=true]{background:#f7e6df;color:#823a26}
+.sheet-actions{justify-content:flex-end}.sheet-actions button{padding:4px 8px;font-size:13px}.stage{min-height:318px;max-height:75vh;overflow:auto;padding:19px 12px;display:grid;gap:14px;align-content:start;background:#d8ded1}.page{background:white;position:relative;box-shadow:0 2px 8px #172b1725;margin:0 auto;overflow:hidden}.stageframe{margin:0 auto;max-width:100%;position:relative;flex-shrink:0}.stageframe .page{margin:0;transform-origin:top left}.page svg{width:100%;height:100%;display:block}.page text{font-family:BarenRoman,serif;font-kerning:none;font-variant-ligatures:none}.details{padding:9px 13px;color:var(--muted);font-size:12px;min-height:39px;border-top:1px solid var(--line)}#placeholder{margin:3rem auto;text-align:center;color:#526559;font-size:14px}#licenses{margin:21px 0;color:var(--muted);font-size:12px}#licenses summary{cursor:pointer}#notices{padding:12px;background:var(--paper);max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere} .nojs{color:#9c402a}
+#readerPanel{padding:9px 14px;border-bottom:1px solid var(--line);font-size:14px}#readerPanel summary{cursor:pointer;font-weight:600}.reader-option{display:block;margin:10px 0}.reader-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:8px 12px}#readerFields{border:1px solid var(--line);margin:0;padding:8px 10px 12px}#readerFields legend,.reader-grid label{font-size:12px}.reader-grid input{display:block;margin-top:2px;width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:3px;font:inherit;font-variant-numeric:tabular-nums}.reader-grid input:focus-visible{outline:2px solid #ab593e}
+[hidden]{display:none!important}
+@media(max-width:900px){main{padding:0 15px}.mast{padding:16px}.brand{font-size:54px}.grid{grid-template-columns: minmax(270px,.86fr) minmax(300px,1.14fr)}}
+@media(max-width:665px){.mast{gap:16px}.brand{font-size:49px}h1{font-size:17px}main{margin-top:14px;padding:0 9px}.grid{grid-template-columns:1fr}.edit{min-height:230px}.stage{max-height:66vh}.modes button{font-size:13px;padding:6px 8px}.panelhead{padding:8px 11px;min-height:43px}}
+@media print{html,body,main,.grid,.preview,.stage,.stageframe{margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:white!important;display:block!important;height:auto!important;width:auto!important;max-height:none!important;max-width:none!important;overflow:visible!important}header,#licenses,.modes,.caption,.project,.panelhead,.statusbox,.details,.nojs,#placeholder{display:none!important}.stageframe{break-after:page;page-break-after:always}.stageframe:last-child{break-after:auto;page-break-after:auto}.page{transform:none!important;box-shadow:none;margin:0;break-inside:avoid}.page svg{display:block}}
+.tools .btn{position:relative;overflow:hidden}.tools .btn input[type=file]{top:0;left:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.page{--baren-paper-ink:#17251e;--baren-link-ink:#185a59;color:var(--baren-paper-ink)}.page a{color:var(--baren-link-ink)}
+@media print{.page{--baren-paper-ink:#000;--baren-link-ink:#000}}
+</style></head><body><header><div class="mast"><span class="brand">Baren</span><h1>Typesetting Studio · 0.36 prototype</h1></div></header><main>
+<noscript><p class="nojs">Enable JavaScript to compose documents in this editor.</p></noscript>
+<nav class="modes" aria-label="Compilation mode"><button id="mode-swift" type="button">Swift / WebAssembly</button><button id="mode-local" type="button">Local reference LaTeX</button><button id="mode-proof" type="button">Reference samples</button></nav>
+<p class="caption" id="caption"></p>
+<p class="caption">Examples: <a href="#reader-layout" target="_blank" rel="noopener">Reader layout</a> · <a href="#reader-columns" target="_blank" rel="noopener">Two columns</a> · <a href="#reader-code" target="_blank" rel="noopener">Source code</a> · <a href="#reader-times" target="_blank" rel="noopener">Times faces</a> · <a href="#compact-handout" target="_blank" rel="noopener">Compact handout</a></p>
+<p class="caption">Japanese: <a href="#platex-proof" target="_blank" rel="noopener">pLaTeX chapters</a> · <a href="#japanese-chapters" target="_blank" rel="noopener">upLaTeX chapters</a> · <a href="#japanese-inline-math" target="_blank" rel="noopener">Inline math</a> · <a href="#japanese-paragraphs" target="_blank" rel="noopener">Paragraphs</a> · <a href="#japanese-boxes" target="_blank" rel="noopener">Horizontal boxes</a></p>
+<p class="caption">Document features: <a href="#bibliography" target="_blank" rel="noopener">Bibliography</a> · <a href="#contents" target="_blank" rel="noopener">Contents</a> · <a href="#references" target="_blank" rel="noopener">Cross-references</a> · <a href="#linebreaks" target="_blank" rel="noopener">Line breaking</a> · <a href="#display-glue" target="_blank" rel="noopener">Display spacing</a></p>
+<p class="caption">Fonts and classes: <a href="#computer-modern" target="_blank" rel="noopener">Computer Modern</a> · <a href="#latin-modern" target="_blank" rel="noopener">Latin Modern</a> · <a href="#font-sizes" target="_blank" rel="noopener">Font sizes</a> · <a href="#class-options" target="_blank" rel="noopener">Class options</a></p>
+<div class="grid"><section class="project panel"><div class="panelhead"><h2 id="sourceTitle">Source</h2><span id="fileCount"></span></div>
+<div class="files" role="group" aria-label="Files to edit" id="tabs"></div>
+<textarea class="edit" id="source" spellcheck="false" wrap="off" autocapitalize="off" aria-label="Source contents"></textarea>
+<details id="readerPanel" hidden><summary>Reader layout</summary>
+<label class="reader-option"><input type="checkbox" id="readerEnabled"> Set paper size, margins, and text scale</label>
+<fieldset id="readerFields" disabled><legend>Horizontal paper layout</legend><div class="reader-grid">
+<label>Paper width (mm)<input id="readerWidth" type="number" min="0" step="any" required></label>
+<label>Paper height (mm)<input id="readerHeight" type="number" min="0" step="any" required></label>
+<label>Text scale (%)<input id="readerScale" type="number" min="80" step="1" max="200" required></label>
+<label>Top margin (mm)<input id="readerTop" type="number" min="0" step="any" required></label>
+<label>Right margin (mm)<input id="readerRight" type="number" min="0" step="any" required></label>
+<label>Bottom margin (mm)<input id="readerBottom" type="number" min="0" step="any" required></label>
+<label>Left margin (mm)<input id="readerLeft" type="number" min="0" step="any" required></label>
+</div><label class="reader-option"><input type="checkbox" id="readerCompact"> Use compact chapter spacing and reserve folio clearance for handouts</label></fieldset></details>
+<div class="tools"><button id="compile" class="primary">Compile</button><button id="cancel" hidden>Cancel</button>
+<label id="moduleLabel" class="btn">Open Wasm<input id="module" type="file" accept=".wasm"></label>
+<label id="openLabel" class="btn">Add files<input id="open" type="file" multiple accept=".tex,.cls,.sty,.clo,.def,.cfg,.fd,.ldf,.ltx,.txt,.aux,.toc,.ind,.bbl,.bib,.bst"></label>
+<button id="export">Save project</button><label id="importLabel" class="btn">Open project<input type="file" id="import" accept=".json"></label>
+<button id="a">A · 300 pt</button><button id="b">B · 240 pt</button></div>
+<p class="meta" id="engine"></p>
+<div class="statusbox" id="statusbox"><p id="status" aria-live="polite"></p></div></section>
+<section class="preview panel"><div class="panelhead"><h2>Pages</h2><div class="sheet-actions"><span id="proof-note"></span><button id="aux" hidden>Auxiliary files</button><button id="save" disabled>Page JSON</button><button id="print" disabled>Print</button></div></div>
+<div class="stage" id="pages"><p id="placeholder">Composed pages appear here.</p></div><div class="details" id="details">Select a character to inspect its position and advance width.</div>
+</section></div><details id="licenses"><summary>Source code and licenses</summary><p id="source-download" hidden><button type="button" id="source-zip">Save the corresponding SwiftPM source (ZIP)</button></p><pre id="notices"></pre></details></main>
+<!-- __FONT_LICENSE__ -->
+<script id="compiler-source" type="application/octet-stream">__SOURCE_ZIP__</script>
+<script id="assets" type="application/json">__ASSETS__</script>
+<script>window.BarenCM=__BAREN_CM_DISPLAY__;</script><script>__RENDERER__</script>
+<script>__APP__</script>
+</body></html>

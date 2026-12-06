@@ -1,0 +1,12 @@
+\catcode`\{=1 \catcode`\}=2
+\jfont\mincho=upjisr-h at 14pt
+\jfont\smallmincho=upjisr-h at 10pt
+\baselineskip=24pt
+\autospacing
+\kanjiskip=0pt plus .4pt minus .2pt
+\hbox{\mincho 「日本語の組版」を試す。}
+\hbox{\smallmincho 行の先頭・中点・句読点。}
+\setbox0=\hbox{\mincho 日本語}
+\immediate\write16{BOX-WIDTH-SP=\number\wd0}
+\box0
+\end

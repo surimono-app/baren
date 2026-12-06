@@ -118,6 +118,18 @@ node Tools/run_wasm.cjs project.json .build/browser/baren.wasm
 
 The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_PATH` can select the SDK installation directory. A WebAssembly binary is not required for native builds and is not included in the source tree. Keep the [runtime license notices](Notices/Wasm/Sources.md) with any distributed WebAssembly executable.
 
+## Browser editor
+
+The English browser editor supports source editing, project import/export, reader layout controls, live page previews, auxiliary files, and printing. Build its self-contained HTML after compiling the WebAssembly target:
+
+```sh
+python3 Tools/build_playground.py --wasm .build/browser/baren.wasm
+```
+
+Open `.build/browser/Baren-Playground.html` in a browser with WebAssembly, workers, and gzip `DecompressionStream` support. Compilation runs in the browser worker. The HTML includes its fonts, examples, license notices, original font archives, and a byte-verified corresponding-source ZIP. It can also be built without `--wasm`; use **Open Wasm** to select a compiled module later.
+
+Japanese examples deliberately retain their original manuscript text. The optional local reference mode uses an explicitly enabled local TeX server. See the [browser editor guide](Web/README.md) for dependencies and source-manifest maintenance.
+
 ## Tests and resource generation
 
 The Python checks and generators require Python 3.10 or later. The Node.js checks use its built-in test runner. Native Swift builds do not require either tool.

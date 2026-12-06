@@ -1,0 +1,7 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{fieldhead}[2026/12/02 Running head]
+\newcommand\fieldmark{FIELD A}
+\font\fieldtitle=barenroman at 9pt
+\def\ps@field{\def\@oddhead{\fieldtitle\fieldmark\hfil}\let\@evenhead\@oddhead
+              \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+\endinput

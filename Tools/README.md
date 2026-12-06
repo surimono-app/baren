@@ -14,7 +14,7 @@ These tools support the native library, the WebAssembly host, independent refere
 | `classic_dvi.py` | Run a local `dvips` and `ps2pdf` print path for Baren's bounded DVI output. |
 | `serve_playground.py` | Provide a loopback server for caller-supplied HTML and optional trusted TeX reference compilation. Its `reference_runtime` helper also serves the reference tests. |
 
-The source tree does not include a generated playground HTML file. To use the loopback server, provide your own compatible HTML with `--html`. Reference compilation is opt-in and requires a local TeX Live installation. It runs a separate TeX executable and is not part of Baren's runtime compiler.
+`build_playground.py` builds the English browser editor from the checked-in `Web` sources. Its default output is `.build/browser/Baren-Playground.html`; pass `--wasm` to embed a compiled module. The [editor guide](../Web/README.md) describes the offline runtime and corresponding-source manifest. To use the loopback server, select the generated page with `--html`. Reference compilation is opt-in and requires a local TeX Live installation. It runs a separate TeX executable and is not part of Baren's runtime compiler.
 
 ## Independent comparisons
 

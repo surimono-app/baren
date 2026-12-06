@@ -1,0 +1,9 @@
+\documentclass{baren}
+\newcounter{example}
+\begin{document}
+See example \ref{target} on page \pageref{target}.\par
+\href{#target}{Jump to example}
+\newpage
+\refstepcounter{example}\label{target}Example \arabic{example}.\par
+This page is the destination.
+\end{document}

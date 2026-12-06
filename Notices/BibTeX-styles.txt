@@ -6,7 +6,7 @@ Copyright (C) 1984, 1985, 1988, 2010 Howard Trickey and Oren Patashnik.
 The original files carry permission for unlimited copying and redistribution
 of the unmodified file and the naming requirement for changes.
 
-Those style files are supplied by a separately installed TeX distribution,
-not by this source tree. The Swift BST interpreter in BarenCore is a separate
-implementation. Original standard styles are available from CTAN:
+Unmodified copies are included in Examples/bibliography. Their original notices
+and naming restrictions remain in force; the root MIT license does not replace
+them. The Swift BST interpreter in BarenCore is a separate implementation. Original standard styles are available from CTAN:
 https://ctan.org/pkg/bibtex

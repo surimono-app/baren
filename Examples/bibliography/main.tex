@@ -1,0 +1,17 @@
+\documentclass{baren}
+\makeatletter
+\newcounter{bibnumber}
+\newenvironment{thebibliography}[1]{%
+  \par\noindent{\bfseries References}\par
+  \def\@listctr{bibnumber}\setcounter{bibnumber}{0}%
+  \def\item{\@ifnextchar[{\sample@named}{\sample@number}}%
+}{\par}
+\def\sample@number{\refstepcounter{bibnumber}\par\noindent[\arabic{bibnumber}]\quad}
+\def\sample@named[#1]{\par\noindent\hbox{#1}\quad}
+\def\newblock{\ }
+\makeatother
+\bibliographystyle{plain}
+\begin{document}
+First cited: Lamport \cite{lamport}. Next: Knuth \cite{knuth}.
+\bibliography{library}
+\end{document}
