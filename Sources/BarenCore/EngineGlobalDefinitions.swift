@@ -40,6 +40,6 @@ extension EngineJob {
             "baren@onceplainfont", "baren@plainfont", "baren@checkplainfolio", "baren@checkoncefolio",
             "settowidth", "settoheight", "settodepth",
             "DeclareKeys", "SetKeys", "ProcessKeyOptions", "DeclareUnknownKeyHandler", "baren@definekeys",
-            "baren@setkeys", "baren@setknownkeys", "baren@definekey", "baren@definetlkey", "baren@applykey", "baren@applyknownkey"
+            "baren@setkeys", "baren@setknownkeys", "baren@definekey", "baren@definetlkey", "baren@definetypedkey", "baren@applykey", "baren@applyknownkey"
         ]
 }

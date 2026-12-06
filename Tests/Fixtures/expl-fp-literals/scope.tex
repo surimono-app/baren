@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{1}
+{\fp_set:Nn\l_probe_fp{2}\typeout{BAREN-FPL:local=\fp_use:N\l_probe_fp}}
+\typeout{BAREN-FPL:restored=\fp_use:N\l_probe_fp}
+{\fp_gset:Nn\l_probe_fp{3}}
+\typeout{BAREN-FPL:global=\fp_use:N\l_probe_fp}
+{\globaldefs=1\fp_set:Nn\l_probe_fp{4}}
+\typeout{BAREN-FPL:globaldefs=\fp_use:N\l_probe_fp}
+{\globaldefs=-1\fp_gset:Nn\l_probe_fp{5}}
+\typeout{BAREN-FPL:forcedlocal=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

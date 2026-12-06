@@ -1,0 +1,360 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:callback=2.5",
+        "BAREN-FPL:after=2.5"
+      ],
+      "errors": [],
+      "sha256": "f8d353be756b9e28e92068d62fc3ee824ddf3c53610abde189931030a1071960"
+    },
+    "constant-copy.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:copy=1.25",
+        "BAREN-FPL:zero=0",
+        "BAREN-FPL:negativezero=-0"
+      ],
+      "errors": [],
+      "sha256": "fd99a2e8ba0145bbcfde622a2afaa47fd942cdd873c3347dbe8f863cba1011db"
+    },
+    "current-parser.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:current=-0"
+      ],
+      "errors": [],
+      "sha256": "6dc5478b31491c275628c65860ce76f17f5cfccf9d549f66d2478f0c69487c3e"
+    },
+    "current-setter.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:setter",
+        "BAREN-FPL:value=1.5"
+      ],
+      "errors": [],
+      "sha256": "e5badecbf600368d910d47d0c53b34112e31fe8a12705c9040973e5a43b30e69"
+    },
+    "expression-reader.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:literal=-0.125",
+        "BAREN-FPL:eval=0.05",
+        "BAREN-FPL:var=1.25"
+      ],
+      "errors": [],
+      "sha256": "a1019639b133147bc821db5d82f91a2620f8220a5dad240662d541543e0dc4be"
+    },
+    "literals.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:0=0|\\s__fp \\__fp_chk:w 00\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FPL:1=-0|\\s__fp \\__fp_chk:w 02\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FPL:2=0|\\s__fp \\__fp_chk:w 00\\s__fp_exact \\__fp_sep: ",
+        "BAREN-FPL:3=1|\\s__fp \\__fp_chk:w 10{1}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:4=-1|\\s__fp \\__fp_chk:w 12{1}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:5=0.5|\\s__fp \\__fp_chk:w 10{0}{5000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:6=1|\\s__fp \\__fp_chk:w 10{1}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:7=1.25|\\s__fp \\__fp_chk:w 10{1}{1250}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:8=1000|\\s__fp \\__fp_chk:w 10{4}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:9=0.001|\\s__fp \\__fp_chk:w 10{-2}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:10=-0.000123|\\s__fp \\__fp_chk:w 12{-3}{1230}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:11=1234567890123456|\\s__fp \\__fp_chk:w 10{16}{1234}{5678}{9012}{3456}\\__fp_sep: ",
+        "BAREN-FPL:12=12345678901234570|\\s__fp \\__fp_chk:w 10{17}{1234}{5678}{9012}{3457}\\__fp_sep: ",
+        "BAREN-FPL:13=1.234567890123456|\\s__fp \\__fp_chk:w 10{1}{1234}{5678}{9012}{3456}\\__fp_sep: ",
+        "BAREN-FPL:14=1.234567890123456|\\s__fp \\__fp_chk:w 10{1}{1234}{5678}{9012}{3456}\\__fp_sep: ",
+        "BAREN-FPL:15=10|\\s__fp \\__fp_chk:w 10{2}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:16=-10|\\s__fp \\__fp_chk:w 12{2}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:17=1.000000000000001|\\s__fp \\__fp_chk:w 10{1}{1000}{0000}{0000}{0001}\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "6683d12bb7aea3b9f760ae327aee44193386e1f6133972b029a6e933bc502570"
+    },
+    "macros-and-copy.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:first=1.25",
+        "BAREN-FPL:copy=3",
+        "BAREN-FPL:protected=4.5"
+      ],
+      "errors": [],
+      "sha256": "63b90a90abdfa7b8ece00f8f76ea87ada3763cb54db3d56e7d7c9c659b974a16"
+    },
+    "negative/duplicate.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_probe_fp already defined."
+      ],
+      "sha256": "dd84ee6c921dce1073d38965e73479c1b6acd7d9edfd5d001b7721afdbaa2bfa"
+    },
+    "negative/invalid.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "sha256": "ed4255053be0b05ff2a17238d05844d37e6859956e3ad431d669455f9579823f"
+    },
+    "negative/undefined.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "sha256": "62da8f434974457cce0669d7e384de611b8ed098c63b591fadc8c75cec3e50c4"
+    },
+    "protected-assignment.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:before=0",
+        "BAREN-FPL:after=9"
+      ],
+      "errors": [],
+      "sha256": "c80785382432219931d84e19a2b77d1a676b615b22216879f04c92617cbfc990"
+    },
+    "range.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:0=\\s__fp \\__fp_chk:w 10{9999}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:1=\\s__fp \\__fp_chk:w 10{10000}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:2=\\s__fp \\__fp_chk:w 10{-9997}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:3=\\s__fp \\__fp_chk:w 10{-9998}{1000}{0000}{0000}{0000}\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "9b321ee8f20143c6b59ecd94eb5513f9d679b95a0a1ebc2d171aa47f55fda437"
+    },
+    "saved-primitives.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:saved=0.75",
+        "BAREN-FPL:current=changed"
+      ],
+      "errors": [],
+      "sha256": "60ab7ad187e3426575d1ed2c7050455bd3838df863735633b018ed88d4668edc"
+    },
+    "scope.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:local=2",
+        "BAREN-FPL:restored=1",
+        "BAREN-FPL:global=3",
+        "BAREN-FPL:globaldefs=4",
+        "BAREN-FPL:forcedlocal=4"
+      ],
+      "errors": [],
+      "sha256": "d1f0f3e9f78f9d06305e4a1aac995eff1e8f232920108ec8656d0bf70c322f35"
+    },
+    "signed-spaced.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:0=1",
+        "BAREN-FPL:1=-1",
+        "BAREN-FPL:2=-1",
+        "BAREN-FPL:3=12",
+        "BAREN-FPL:4=0.01",
+        "BAREN-FPL:5=1000",
+        "BAREN-FPL:6=0"
+      ],
+      "errors": [],
+      "sha256": "a2522822091ee37b44fc22718c51a169c1129c9943f933b7e70b09288356353b"
+    },
+    "unsupported/arithmetic.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:stored=\\s__fp \\__fp_chk:w 10{1}{4000}{0000}{0000}{0000}\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "c9ff09bfb0b6135207a640460d0b80086998ad8c11cdf84b2a754f36d86e5839"
+    },
+    "unsupported/function.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:stored=\\s__fp \\__fp_chk:w 10{0}{8414}{7098}{4807}{8965}\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "93bb1a97c269477b40ded8b8bc024df266446faf7e9214ece411257b38393d96"
+    },
+    "unsupported/infinite.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:stored=\\s__fp \\__fp_chk:w 20\\s__fp_exact \\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "4808235eb2b17b21e5e8af5894aab28cd8a53fef8035a70385ef1d9d078b7f0a"
+    },
+    "unsupported/nan.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:stored=\\s__fp \\__fp_chk:w 31\\s__fp_exact \\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "97eb290feabaf87ccc52e727c8676745db61502a3a38229da94e027ab11d018a"
+    },
+    "unsupported/tuple.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:stored=\\s__fp_tuple \\__fp_tuple_chk:w {\\s__fp \\__fp_chk:w 10{1}{1000}{0000}{0000}{0000}\\__fp_sep: \\s__fp \\__fp_chk:w 10{1}{2000}{0000}{0000}{0000}\\__fp_sep: }\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "4e7479b7eed1f4795e2a9080069a4859150d6751a94b9a88f09e3c07c4351869"
+    },
+    "variants.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:NV=2.75",
+        "BAREN-FPL:cn=-3.125",
+        "BAREN-FPL:cV=2.75",
+        "BAREN-FPL:const=0.125"
+      ],
+      "errors": [],
+      "sha256": "845ca38e4497898bd4ce677e15591955688771d8b8306459d330c4003336882b"
+    },
+    "negative/overflow.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "sha256": "3d410a48fe29ff739d95fe6168044945a9cbe93172cf1bdf1b3958095ae2fee4"
+    },
+    "unsupported/nan-decimal.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "sha256": "db57b88d257ec36a89f0d7e3e1dee0036d9f080a5f4f124b612d35107008e473"
+    },
+    "unsupported/nonfinite-decimal.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ],
+      "sha256": "964c797ef7665a583a93a7be0dff27c5db8a036fd1b6d4eba0e4d2fe246e31cd"
+    },
+    "unsupported/underflow.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:value=0"
+      ],
+      "errors": [],
+      "sha256": "96b96990ae65d0f8b44bfd887d5c18e736409bcf293c60f59a0b87f45b9dde17"
+    },
+    "negative/token-constant-duplicate.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Control sequence \\c_probe_value_tl already defined."
+      ],
+      "sha256": "29dcbbee98b26dc1dd2f005168edc54108ef5968b13ee3716892d5ad97596817"
+    },
+    "token-constant-assignment-hook.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:callback=undefined",
+        "BAREN-FPL:after=2.5"
+      ],
+      "errors": [],
+      "sha256": "f3ee956386e3a7da1e55b9b91e78d07250d00ac90936576957460391da5521d3"
+    },
+    "token-constant-current-base.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:base",
+        "BAREN-FPL:value=1.25"
+      ],
+      "errors": [],
+      "sha256": "02c77e68beca7a49f1a28876a698995ae5691ae93087269beca4ed44fe34c866"
+    },
+    "token-constants-expanded.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:expanded=1.25",
+        "BAREN-FPL:global=9",
+        "BAREN-FPL:protected=\\protectedvalue ",
+        "BAREN-FPL:value=7"
+      ],
+      "errors": [],
+      "sha256": "697e2b6580e4709d72056c586ee02ea13ff11932a87e9cd795ec6ea92d5853d9"
+    },
+    "character-categories.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:digit=1.25",
+        "BAREN-FPL:period=1.25",
+        "BAREN-FPL:minus=-1.25",
+        "BAREN-FPL:plus=1.25",
+        "BAREN-FPL:exponent=125",
+        "BAREN-FPL:uppercase-exponent=125"
+      ],
+      "errors": [],
+      "sha256": "16026c28c3448d0d7ba5cc9c0bbeaf79c64cfdff8d555ae6d11f272780fb47fc"
+    },
+    "current-decimal-helper.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:current=changed",
+        "BAREN-FPL:literal=changed",
+        "BAREN-FPL:saved=changed"
+      ],
+      "errors": [],
+      "sha256": "2983e6a99d37e8a4aa7758dd6d8cb32735fe627a34370d42b21101d1d6afb1fe"
+    },
+    "negative/exponent-overflow-negative.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Number too big."
+      ],
+      "sha256": "5346210a889f6e8d955a00e2a0f0f37229b279d71ada4df7dd4d807a70fb400c"
+    },
+    "negative/exponent-overflow-positive.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Number too big."
+      ],
+      "sha256": "f402f2de635c339dc8667d3af86ad02a617991533dbd8e85b03a19b3a41e4d8e"
+    },
+    "rounding-boundaries.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:0=\\s__fp \\__fp_chk:w 10{-10000}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:1=\\s__fp \\__fp_chk:w 10{-10000}{1000}{0000}{0000}{0000}\\__fp_sep: ",
+        "BAREN-FPL:2=\\s__fp \\__fp_chk:w 10{1}{1000}{0000}{0000}{0001}\\__fp_sep: "
+      ],
+      "errors": [],
+      "sha256": "d63cdd8706d5e53e3d7f5bd3a0c3fb11279dc7facd0503133bba7872052c50cd"
+    },
+    "space-alias.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:alias=12"
+      ],
+      "errors": [],
+      "sha256": "b348fd846b8ba40227f049ab8190762cd516097c453a513d1c3908811ea13321"
+    },
+    "zero-large-exponent.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-FPL:0=0",
+        "BAREN-FPL:1=-0",
+        "BAREN-FPL:2=-0"
+      ],
+      "errors": [],
+      "sha256": "5bc45ddd5a4217f2212f5fc1c451658098d7e199643b7283f21e9af89117da63"
+    }
+  }
+}

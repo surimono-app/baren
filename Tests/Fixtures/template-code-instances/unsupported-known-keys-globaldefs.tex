@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_value_tl\tl_new:N\l_probe_unused_tl
+\keys_define:nn{known}{value.tl_set:N=\l_probe_value_tl}
+{\globaldefs=1\relax\keys_set_known:nnN{known}{value=inside,missing=M}\l_probe_unused_tl}
+\typeout{NEXT-TEMPLATE:global=\tl_to_str:V\l_probe_value_tl/\tl_to_str:V\l_probe_unused_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

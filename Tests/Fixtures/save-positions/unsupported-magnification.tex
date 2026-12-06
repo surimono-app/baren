@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\mag=1200
+\begin{document}\noindent\here{scaled}X\end{document}

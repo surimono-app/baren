@@ -1,0 +1,23 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{nested}{0}
+\DeclareTemplateInterface{nested}{inner}{0}{value:tokenlist=inner}
+\DeclareTemplateInterface{nested}{outer}{0}{value:tokenlist=outer}
+\DeclareTemplateCode{nested}{inner}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:inner=\tl_to_str:V\l_probe_value_tl}}
+\DeclareTemplateCode{nested}{outer}{0}{value=\l_probe_value_tl}
+ {\AssignTemplateKeys
+  \typeout{NEXT-TEMPLATE:outer-start=\tl_to_str:V\l_probe_value_tl}
+  {\UseInstance{nested}{inner}}
+  \typeout{NEXT-TEMPLATE:after-grouped-inner=\tl_to_str:V\l_probe_value_tl}
+  \UseInstance{nested}{inner}
+  \typeout{NEXT-TEMPLATE:after-inner=\tl_to_str:V\l_probe_value_tl}
+  \tl_set:Nn\l_probe_value_tl{manual}
+  \AssignTemplateKeys
+  \typeout{NEXT-TEMPLATE:reapply=\tl_to_str:V\l_probe_value_tl}}
+\DeclareInstance{nested}{inner}{inner}{}
+\DeclareInstance{nested}{outer}{outer}{}
+\UseInstance{nested}{outer}
+\ExplSyntaxOff
+\begin{document}X\end{document}

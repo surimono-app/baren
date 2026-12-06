@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\clist_new:N\l_probe_clist
+\typeout{NEXT-TEMPLATE:empty=\clist_count:N\l_probe_clist/\clist_use:Nnnn\l_probe_clist{T}{M}{L}}
+\clist_set:Nn\l_probe_clist{A}
+\typeout{NEXT-TEMPLATE:one=\clist_count:N\l_probe_clist/\clist_use:Nnnn\l_probe_clist{T}{M}{L}}
+\clist_set:Nn\l_probe_clist{A,B}
+\typeout{NEXT-TEMPLATE:two=\clist_count:N\l_probe_clist/\clist_use:Nnnn\l_probe_clist{T}{M}{L}}
+\clist_set:Nn\l_probe_clist{A,{B,C},D,E}
+\typeout{NEXT-TEMPLATE:four=\clist_count:N\l_probe_clist/\clist_use:Nnnn\l_probe_clist{T}{M}{L}}
+\typeout{NEXT-TEMPLATE:int-case=\int_case:nnTF{2+1}{{1}{one}{3}{three}{3}{later}}{+true}{false}}
+\typeout{NEXT-TEMPLATE:int-case-missing=\int_case:nnF{7}{{1}{one}}{fallback}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

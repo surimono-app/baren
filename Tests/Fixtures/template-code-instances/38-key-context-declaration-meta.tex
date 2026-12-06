@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_probe_value_int
+\cs_new_eq:NN\probe_set:\int_set:Nn
+\cs_set_protected:Npn\int_set:Nn#1#2{\typeout{NEXT-TEMPLATE:setter=\token_to_str:N#1}\probe_set:#1{#2}}
+\keys_define:nn{typed}{value.int_set:N=\l_probe_value_int,alias.meta:n={value=#1}}
+\keys_set:nn{typed}{alias=12}
+\cs_set_eq:NN\int_set:Nn\probe_set:
+\typeout{NEXT-TEMPLATE:meta=\int_use:N\l_probe_value_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

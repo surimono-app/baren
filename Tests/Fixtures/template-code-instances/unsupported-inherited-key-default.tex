@@ -1,0 +1,7 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{parent}{flag.code:n={},flag.default:n=kept}
+\keys_define:nn{child}{flag.code:n={\typeout{NEXT-TEMPLATE:value=#1}}}
+\cs_new:cpn{key~inherit~>~child}{parent}
+\keys_set_known:nnN{child}{flag}\l_tmpa_clist
+\typeout{NEXT-TEMPLATE:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff\begin{document}A\end{document}

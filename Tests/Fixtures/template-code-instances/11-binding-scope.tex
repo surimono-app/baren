@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_local_tl
+\tl_new:N\g_probe_global_tl
+\tl_set:Nn\l_probe_local_tl{outer-local}
+\tl_gset:Nn\g_probe_global_tl{outer-global}
+\NewTemplateType{binding}{0}
+\DeclareTemplateInterface{binding}{base}{0}
+ {local:tokenlist=inner-local,global:tokenlist=inner-global}
+\DeclareTemplateCode{binding}{base}{0}
+ {local=\l_probe_local_tl,global=global\g_probe_global_tl}
+ {\immediate\write16{NEXT-TEMPLATE:inside=\tl_to_str:V\l_probe_local_tl/\tl_to_str:V\g_probe_global_tl}}
+\DeclareInstance{binding}{saved}{base}{}
+{\UseInstance{binding}{saved}}
+\typeout{NEXT-TEMPLATE:after=\tl_to_str:V\l_probe_local_tl/\tl_to_str:V\g_probe_global_tl}
+\tl_gset:Nn\g_probe_global_tl{reset-global}
+{\globaldefs=-1\relax\UseInstance{binding}{saved}}
+\typeout{NEXT-TEMPLATE:after-negative=\tl_to_str:V\l_probe_local_tl/\tl_to_str:V\g_probe_global_tl}
+{\globaldefs=1\relax\UseInstance{binding}{saved}}
+\typeout{NEXT-TEMPLATE:after-positive=\tl_to_str:V\l_probe_local_tl/\tl_to_str:V\g_probe_global_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

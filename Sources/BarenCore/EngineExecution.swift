@@ -9,6 +9,7 @@ import Foundation
 
 extension EngineJob {
     static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
+        "baren@fpparse", "baren@fpdecimal",
         "(",")","mathchoice","over","atop","above","overwithdelims","atopwithdelims","abovewithdelims","overline","underline",
         "displaystyle","textstyle","scriptstyle","scriptscriptstyle",
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
@@ -21,10 +22,10 @@ extension EngineJob {
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
-        "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@maptl","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@documentbool","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
+        "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@maptl","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@documentbool","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@definetypedkey","baren@templateregex","baren@setmetakeys","baren@knownkeydefault","baren@executepreparedknownkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
         "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
-        "hyphenation","hyphenchar","skewchar","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
+        "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
@@ -591,6 +592,7 @@ extension EngineJob {
             let box = try expandedOperand("leader box")
             switch primitiveName(box) {
             case "hbox": try openHorizontalBox(leader: true, at: t.point)
+            case "box", "copy": try appendStoredLeader(remove: primitiveName(box) == "box", at: t.point)
             case "hrule", "vrule":
                 var height: Int64? = primitiveName(box) == "hrule" ? 26_214 : nil
                 var depth: Int64? = primitiveName(box) == "hrule" ? 0 : nil
@@ -1323,6 +1325,7 @@ extension EngineJob {
                 try outputCommand(command, immediate: true, at: t.point)
             } else { try push([operand]) }
         case "openout","write","closeout": try outputCommand(name, immediate: false, at: t.point)
+        case "pdfsavepos": try appendSavedPosition(at: t.point)
         case "par":
             if !preamble && horizontalBoxGroups.isEmpty && measuredGroups.isEmpty {
                 _ = try buildExplicitOutput(at: t.point)
@@ -1360,6 +1363,11 @@ extension EngineJob {
         case "baren@definekey": try defineFormatKey()
         case "baren@definetlkey": try registerTokenListKey()
         case "baren@defineboolkey": try registerBooleanKey()
+        case "baren@definetypedkey": try registerTypedVariableKey()
+        case "baren@templateregex": try matchTemplateAssignmentToken()
+        case "baren@setmetakeys": try readMetaFormatKeys()
+        case "baren@knownkeydefault": try prepareKnownKeyDefault()
+        case "baren@executepreparedknownkey": try executePreparedKnownKey()
         case "baren@emitwarning": try emitExplWarning()
         case "baren@applykey", "baren@applyknownkey": try applyFormatKey(knownOnly: name == "baren@applyknownkey")
         case "baren@restorekey": try restoreKeyContext()

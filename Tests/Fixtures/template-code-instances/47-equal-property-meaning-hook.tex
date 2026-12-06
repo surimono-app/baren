@@ -1,0 +1,7 @@
+\documentclass{article}\ExplSyntaxOn
+\prop_new:N\l_probe_a_prop\prop_new:N\l_probe_b_prop
+\int_new:N\l_probe_int\int_set:Nn\l_probe_int{1}
+\def\callback{\typeout{NEXT-TEMPLATE:callback=\int_use:N\l_probe_int}}
+\afterassignment\callback\prop_set_eq:NN\l_probe_a_prop\l_probe_b_prop
+\int_set:Nn\l_probe_int{2}
+\ExplSyntaxOff\begin{document}A\end{document}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{copy}{0}
+\DeclareTemplateInterface{copy}{base}{0}{value:tokenlist=first}
+\DeclareTemplateCode{copy}{base}{0}{value=\l_probe_value_tl}{\typeout{NEXT-TEMPLATE:value=\tl_to_str:V\l_probe_value_tl}}
+\DeclareInstance{copy}{first}{base}{}
+\DeclareInstanceCopy{copy}{second}{first}
+\EditInstance{copy}{first}{value=edited}
+\UseInstance{copy}{first}\UseInstance{copy}{second}
+\IfInstanceExistsTF{copy}{first}{\typeout{NEXT-TEMPLATE:exists=true}}{\typeout{NEXT-TEMPLATE:exists=false}}
+\IfInstanceExistsT{copy}{second}{\typeout{NEXT-TEMPLATE:exists-T}}
+\IfInstanceExistsF{copy}{absent}{\typeout{NEXT-TEMPLATE:absent-F}}
+{\DeclareInstanceCopy{copy}{local}{second}\UseInstance{copy}{local}}
+\IfInstanceExistsF{copy}{local}{\typeout{NEXT-TEMPLATE:local=gone}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

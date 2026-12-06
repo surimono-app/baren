@@ -30,10 +30,8 @@ extension EngineJob {
         tracksFootnoteShipouts = true
         let note = try packVerticalBox(.insertion)
         guard let layout = pageProbe else { throw fail("Missing footnote material") }
-        let writes = try note.writes.map { id in
-            guard let operation = io.storedWrites[id] else { throw fail("Missing stored footnote write") }
-            return try queueOperation(operation, stored: false)
-        }
+        let replacements = try copyStoredOperations(note.writes, stored: false)
+        let writes = note.writes.map { replacements[$0]! }
         // A single box has no interior vertical breakpoint. Longer notes can
         // contain several lines, whose insertion may require a partial split.
         let bodyBoxes = note.verticalList?.reduce(0) { count, node in
@@ -42,7 +40,10 @@ extension EngineJob {
             default: return count
             }
         } ?? 0
-        let page = try layout.storedBoxPage(note, role: "footnote")
+        var page = try layout.storedBoxPage(note, role: "footnote")
+        for index in page.rules.indices {
+            if let id = page.rules[index].deferredIO { page.rules[index].deferredIO = replacements[id] }
+        }
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
                                             skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0, singleBox: bodyBoxes <= 1, writes: writes, source: point)))
     }

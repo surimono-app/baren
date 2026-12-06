@@ -1,0 +1,485 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": {
+      "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+      "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)"
+    },
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/generic/tex-ini-files/pdftexconfig.tex": "87102cd6fa7307afb808406b50201758809fd0b0b98d4fcd01ccfd540812336f"
+    }
+  },
+  "cases": {
+    "basic.tex": {
+      "sha256": "f89b4e057d81bb909ad2b93a465f3ea6de555ad9ea81e6f9f36abce1cfaaf070",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:before-page:0,0",
+        "BAREN-POS:A:8799518,46515936",
+        "BAREN-POS:B:10077471,46515936",
+        "BAREN-POS:after-page:10077471,46515936"
+      ],
+      "errors": []
+    },
+    "copied-boxes.tex": {
+      "sha256": "cdc2b07c1c1c8755e3aec77cb932072fd1be27a02a0a55fe05a0c4d1bd9ad862",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:stored:0,0",
+        "BAREN-POS:box:8799518,46515936",
+        "BAREN-POS:box:10601759,46515936",
+        "BAREN-POS:box:8799518,44943072",
+        "BAREN-POS:after-page:8799518,44943072"
+      ],
+      "errors": []
+    },
+    "columns.tex": {
+      "sha256": "b7905a034a13fbe41acaafb768e17327fef86cb72ed29548cede950792fc9834",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:between-columns:0,0",
+        "BAREN-POS:left:4736286,46515936",
+        "BAREN-POS:right:20432158,46515936",
+        "BAREN-POS:after-physical-page:20432158,46515936"
+      ],
+      "errors": []
+    },
+    "float.tex": {
+      "sha256": "5d16961b7dc927f72e3ce53834ccb5b747d6223730c47892b4da5df57e634493",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:body:8799518,46515936",
+        "BAREN-POS:bottom-float:8799518,11585184",
+        "BAREN-POS:after-page:8799518,11585184"
+      ],
+      "errors": []
+    },
+    "leaders.tex": {
+      "sha256": "cfcf534ecd33eeb783a1fa95b3152717b687f4f85abc28773efeb4b136ec4c63",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:after-page:0,0"
+      ],
+      "errors": []
+    },
+    "math.tex": {
+      "sha256": "d1484e662c1625c1c6822e0e03091d965c132281d3c552c7ca677d9e17a38ca0",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:math:20291756,45074144",
+        "BAREN-POS:after-page:20291756,45074144"
+      ],
+      "errors": []
+    },
+    "media.tex": {
+      "sha256": "e78594ff929a042df3180235e809ecf3c3324852c164f194db0dcd6e751bb066",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:page1:9913630,22395618",
+        "BAREN-POS:after-page1:9913630,22395618",
+        "BAREN-POS:page2:9913630,28949218",
+        "BAREN-POS:after-page2:9913630,28949218"
+      ],
+      "errors": []
+    },
+    "media-zero.tex": {
+      "sha256": "68bdc00476b21c951f92c4eb2101d2b82bda56fa51b832a4adda22d289c5a7c2",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:page1:8799518,42091806",
+        "BAREN-POS:after-page1:8799518,42091806"
+      ],
+      "errors": []
+    },
+    "immediate-prefix.tex": {
+      "sha256": "0f6530918ebb8eb801495a1f84a7234029219838b24cfb6400a561fa14fb6fe4",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:before-page:0,0",
+        "BAREN-POS:position:9291039,46515936",
+        "BAREN-POS:after-page:9291039,46515936"
+      ],
+      "errors": []
+    },
+    "no-shipout.tex": {
+      "sha256": "e3678783aa1dde55f7dbcf1f91af6d3a6f77ebc0f9650c03888db8ccb2da2cdb",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:stored:0,0"
+      ],
+      "errors": []
+    },
+    "aliases-group.tex": {
+      "sha256": "23241558ed3985aeb2a4f52c5f1b98592eee8f9dbef868152768e0b3fe4c3d31",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:alias:8799518,46515936",
+        "BAREN-POS:inside:8799518,46515936",
+        "BAREN-POS:outside:8799518,46515936",
+        "BAREN-POS:integers:8799518,46515943",
+        "BAREN-POS:saved:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "columns-height.tex": {
+      "sha256": "113db7c1e4d8fe500f1d4483869b14a9296bf3173a5e661e5ca0fb4cef7b8adf",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:between-columns:0,0",
+        "BAREN-POS:left-height:8799518,37010146",
+        "BAREN-POS:right-height:20432158,37010146",
+        "BAREN-POS:after-page:20432158,37010146"
+      ],
+      "errors": []
+    },
+    "copied-math.tex": {
+      "sha256": "0cf0906a028dec910fead7498b13e3249b0d8730d152ac80da9fd93f7160dd47",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:stored:0,0",
+        "BAREN-POS:inside-box:9174074,46515936",
+        "BAREN-POS:inside-box:11349804,46188256",
+        "BAREN-POS:inside-box:9174074,45612996",
+        "BAREN-POS:inside-box:11349804,45612996",
+        "BAREN-POS:after-page:11349804,45612996"
+      ],
+      "errors": []
+    },
+    "footnote.tex": {
+      "sha256": "a607ecae1d5260d6095d9c794f511f1c25bb4958e2fff0cbc18380946d1f79fc",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:body:8799518,46515936",
+        "BAREN-POS:footnote:9802234,11130166",
+        "BAREN-POS:after-page:9802234,11130166"
+      ],
+      "errors": []
+    },
+    "inline-math-spacing.tex": {
+      "sha256": "7f82e314e7fa8374102a0683dc5510a1db753317709d5a353fc167a2f05d920d",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:start:8799518,46515936",
+        "BAREN-POS:before-plus:9145934,46515936",
+        "BAREN-POS:after-plus:9801292,46515936",
+        "BAREN-POS:end:11385599,46515936",
+        "BAREN-POS:numerator:9162433,45987540",
+        "BAREN-POS:denominator:9135531,45503510",
+        "BAREN-POS:script:10650831,45967329",
+        "BAREN-POS:after-page:10650831,45967329"
+      ],
+      "errors": []
+    },
+    "leader-math.tex": {
+      "sha256": "3dd62ec311e8ff51ccdff351e2e2dc13277b2bb90f8bad7cef8c21725f7a4214",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:after-page:0,0"
+      ],
+      "errors": []
+    },
+    "math-choice.tex": {
+      "sha256": "dc2c28e6e54d989f6640d5cd510a3236b5855897e98a66bd134f8b1a17b3f823",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:text:9080776,46515936",
+        "BAREN-POS:after-page:9080776,46515936"
+      ],
+      "errors": []
+    },
+    "negative-global-prefix.tex": {
+      "sha256": "5e36bf397e5e4278a85b8f34e4440af5760721cbfb7fe9a0cdf169fa6ef16ca8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `\\pdfsavepos'."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! You can't use a prefix with `\\pdfsavepos'.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      }
+    },
+    "shipout-height.tex": {
+      "sha256": "26b556426383a51889035cb64acbc2dd08a3bdf370ad12d4e9c54d1ccb623f0b",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:late-height:8799518,30456546",
+        "BAREN-POS:after-first:8799518,30456546",
+        "BAREN-POS:grouped-height:8799518,37010146",
+        "BAREN-POS:after-group:8799518,37010146",
+        "BAREN-POS:restored-height:8799518,30456546"
+      ],
+      "errors": []
+    },
+    "vertical-list.tex": {
+      "sha256": "003f191877aff15b471bd5085f014f770d6fa71ee7bc15f6b26c801cfb4a426b",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:before-first:8799518,47171296",
+        "BAREN-POS:after-first:8799518,46515936",
+        "BAREN-POS:after-skip:8799518,45729504",
+        "BAREN-POS:after-last:8799518,44943072",
+        "BAREN-POS:after-page:8799518,44943072"
+      ],
+      "errors": []
+    },
+    "leader-forms.tex": {
+      "sha256": "77f2062f6f2eeb1469f3c2a05c4764f10c1304d9c097b7531fea71644e580ba7",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:void",
+        "BAREN-POS:after:0,0"
+      ],
+      "errors": []
+    },
+    "vertical-breaks.tex": {
+      "sha256": "15760b2581fa5b57a1d041247c107443f5728a6318edd8adb007c3decdacbc7f",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:top:8799518,47171296",
+        "BAREN-POS:A:8799518,46515936",
+        "BAREN-POS:skip-A:8799518,45729504",
+        "BAREN-POS:B:8799518,46515936",
+        "BAREN-POS:skip-B:8799518,45729504",
+        "BAREN-POS:C:8799518,46515936",
+        "BAREN-POS:skip-C:8799518,45729504",
+        "BAREN-POS:D:8799518,46515936",
+        "BAREN-POS:after:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "vertical-depth.tex": {
+      "sha256": "ca7b16003e05b65b14491021bec42413d9c669a55bc2dda350776f658a013db4",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:top:8799518,47171296",
+        "BAREN-POS:depth:8799518,46388505",
+        "BAREN-POS:skip:8799518,45929753",
+        "BAREN-POS:last:8799518,45143321",
+        "BAREN-POS:after:8799518,45143321"
+      ],
+      "errors": []
+    },
+    "vertical-stretch.tex": {
+      "sha256": "125790bb4b5b40ebc265ed81eb70ba032d50e618350b3f3505aab6b68a65b863",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:top:8799518,47171296",
+        "BAREN-POS:before-fill:8799518,46515936",
+        "BAREN-POS:after-fill:8799518,44287712",
+        "BAREN-POS:before-second-fill:8799518,43501280",
+        "BAREN-POS:after-second-fill:8799518,41273056",
+        "BAREN-POS:after-page:8799518,41273056"
+      ],
+      "errors": []
+    },
+    "write-order.tex": {
+      "sha256": "e6f4a9af44872e4c21cf7a17b41303c907ad80af872c353f090c5b8f74c5f844",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:before-first:0,0",
+        "BAREN-POS:first:9291039,46515936",
+        "BAREN-POS:before-second:9291039,46515936",
+        "BAREN-POS:second:9618719,46515936",
+        "BAREN-POS:after:9618719,46515936"
+      ],
+      "errors": []
+    },
+    "inline-text-boundaries.tex": {
+      "sha256": "6e2f4858fced6aa98a50fcbcaab65167439bc5644ed3e648d007d3ffcef6903d",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:f:8999768,46515936",
+        "BAREN-POS:A:9891787,46515936",
+        "BAREN-POS:second-f:10802011,46515936",
+        "BAREN-POS:after:10802011,46515936"
+      ],
+      "errors": []
+    },
+    "unsupported-magnification.tex": {
+      "sha256": "4214905d152f2b4833e8d82158f687bb67bc5ef5c585af3766b6c5fc3f485c67",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:scaled:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "leaders-visible.tex": {
+      "sha256": "75bb8047ab14ab01673a098dacbdb242c6a39d809e26301b8cdf38eca8ed5bf6",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:before:8799518,46515936",
+        "BAREN-POS:after-first:12376694,46515936",
+        "BAREN-POS:after-second:12376694,45729504",
+        "BAREN-POS:after-page:11748644,44943072"
+      ],
+      "errors": []
+    },
+    "unsupported-headings-positions.tex": {
+      "sha256": "ff41ce391acc1a4f4d9f60c76e7c96b46aa6bc6af1d89734febcb7185eb94bb6",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:header:8799518,48809696",
+        "BAREN-POS:body:8799518,46515936",
+        "BAREN-POS:after:8799518,46515936",
+        "BAREN-POS:header:8799518,48809696"
+      ],
+      "errors": []
+    },
+    "leaders-copied-box.tex": {
+      "sha256": "c63a57aafa538642bafba63f290db158d8c7f3682793d3b6f90bfbe59a28e84f",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:end-box:11748644,46515936",
+        "BAREN-POS:end-box:15981180,46515936",
+        "BAREN-POS:end-box:11748644,45729504",
+        "BAREN-POS:end-box:16126810,45729504",
+        "BAREN-POS:after-page:16126810,45729504"
+      ],
+      "errors": []
+    },
+    "leaders-footnote.tex": {
+      "sha256": "5b5e2983dfb31e59e0c772f6d8875d396c349ce39bfd64a1c88e4ccc960b1061",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:body:8799518,46515936",
+        "BAREN-POS:note-end:12554786,11130166",
+        "BAREN-POS:after-page:12554786,11130166"
+      ],
+      "errors": []
+    },
+    "leaders-unboxed.tex": {
+      "sha256": "64a32d04e5ad560549a549aa757ef82a50eef3d5e13188a539aa7c990910994d",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:initial:0,0",
+        "BAREN-POS:end-box:11748644,46515936",
+        "BAREN-POS:end-box:15680812,46515936",
+        "BAREN-POS:after-page:15680812,46515936"
+      ],
+      "errors": []
+    },
+    "leader-realign-after-unbox.tex": {
+      "sha256": "7758c3ec4e7943111cfa6d2f3450d225c356369eed81107177b49a7b73cb1475",
+      "tracePrefix": "PROBE:",
+      "exit": 0,
+      "trace": [
+        "PROBE:position:9127198,46515936",
+        "PROBE:after:9127198,46515936"
+      ],
+      "errors": []
+    },
+    "leader-realign-in-copied-hbox.tex": {
+      "sha256": "70724dffa4313d96bd72e50c76db746ca6de01f6716f0c36e394f14c27249ae8",
+      "tracePrefix": "PROBE:",
+      "exit": 0,
+      "trace": [
+        "PROBE:position:9127198,46515936",
+        "PROBE:position:10929439,46515936",
+        "PROBE:after:10929439,46515936"
+      ],
+      "errors": []
+    },
+    "leader-unbox-visible-at-paragraph-start.tex": {
+      "sha256": "c82689d5c195bfa9ba68531217a1f15f46fec6007e842a147cc0d26f4a8f9a12",
+      "tracePrefix": "PROBE:",
+      "exit": 0,
+      "trace": [
+        "PROBE:position:9127198,46515936",
+        "PROBE:after:9127198,46515936"
+      ],
+      "errors": []
+    },
+    "whatsits-internal-vertical-box.tex": {
+      "sha256": "1eb2ca47ff9cc5792801ea61bccf295440f14e656eb419316d3121b4f8ffd17f",
+      "tracePrefix": "PROBE:",
+      "exit": 0,
+      "trace": [
+        "PROBE:top:8799518,47160372",
+        "PROBE:bottom:8799518,46515936",
+        "PROBE:after:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "only-horizontal-node.tex": {
+      "sha256": "3d3b57d6ae21c2d9a3809071d8127c3b27a2fe9d4bb332f588efb3645e2f840f",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:only:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "only-vertical-node.tex": {
+      "sha256": "2346cc43d34a5fd6b288120e2de30ad574c5d8b73a43b74dbd67d85e41b5e3ec",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "save-only-box.tex": {
+      "sha256": "23025fcc8ee9717359ec1d5f062e4ef5c3656c9456961aac8676112f8e30d0c5",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:after:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "save-only-math.tex": {
+      "sha256": "2b21e887b5e51f081af8f3e20363419c1af3315fbc4dc0b34ceefd7d3be576ac",
+      "exit": 0,
+      "trace": [
+        "BAREN-POS:only:8799518,46515936",
+        "BAREN-POS:after:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "vertical-tail-at-break.tex": {
+      "sha256": "4f247cf2e3bc98b6ea6ee80546fc37554adcb3740c038d679b200a39546d2ec6",
+      "tracePrefix": "PROBE:",
+      "exit": 0,
+      "trace": [
+        "PROBE:tail:8799518,47171296",
+        "PROBE:second:8799518,46515936",
+        "PROBE:after:8799518,46515936"
+      ],
+      "errors": []
+    },
+    "vertical-tail-at-break-only-markers.tex": {
+      "sha256": "2a52246493176f04b1cd4386f27135696e1d38c33f9f0990411ced6d72413097",
+      "exit": 0,
+      "trace": [
+        "PROBE:after:0,0"
+      ],
+      "errors": [],
+      "tracePrefix": "PROBE:"
+    },
+    "vertical-tail-at-break-only-markers-end.tex": {
+      "sha256": "1522a168f907745e6061ea4835bf7368869b923901bef26d58b9a3b5accfefc6",
+      "exit": 0,
+      "trace": [
+        "PROBE:after:0,0"
+      ],
+      "errors": [],
+      "tracePrefix": "PROBE:"
+    }
+  }
+}

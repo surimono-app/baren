@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_generate_from_arg_count:NNnn\probe_zero:\cs_new:Npn{0}{zero}
+\cs_generate_from_arg_count:cNnn{probe_nine:nnnnnnnnn}\cs_new:Npn{9}{#9/#1/#5}
+\cs_generate_from_arg_count:Ncnn\probe_two:nn{cs_new:Npn}{2}{#2:#1}
+\typeout{NEXT-TEMPLATE:zero=\probe_zero:,nine=\probe_nine:nnnnnnnnn{1}{2}{3}{4}{5}{6}{7}{8}{9},two=\probe_two:nn{A}{B}}
+\cs_set_protected:Npn\msg_error:nnee#1#2#3#4{\typeout{NEXT-TEMPLATE:error=#1/#2/#3/#4}}
+\cs_generate_from_arg_count:NNnn\probe_bad:\cs_set:Npn{10}{unused}
+\cs_if_exist:NF\probe_bad:{\typeout{NEXT-TEMPLATE:invalid=undefined}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

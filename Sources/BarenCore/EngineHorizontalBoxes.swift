@@ -33,6 +33,19 @@ extension EngineJob {
         }
     }
 
+    func appendStoredLeader(remove: Bool, at source: SourcePoint) throws {
+        let index = try countIndex()
+        let box = state.boxes[index]
+        if remove { takeBox(index) }
+        let glue = try scanLeaderGlue()
+        // A void box contributes no leader node. A nonvoid box keeps its
+        // packed dimensions and is replicated by the existing leader packer.
+        guard let box else { return }
+        emit(.beginHorizontalBox(.to(box.width), leader: true, source))
+        try appendStoredBox(box, at: source)
+        emit(.endHorizontalBox(glue))
+    }
+
     // The standard dotted contents macro takes its spacing from the math
     // symbol font (family 2), even though the dot itself is a text glyph.
     func contentsMathKern() throws -> Int64 {

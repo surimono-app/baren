@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{--1}\typeout{BAREN-FPL:0=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{+-1}\typeout{BAREN-FPL:1=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{-+1}\typeout{BAREN-FPL:2=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1~2}\typeout{BAREN-FPL:3=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1~e~-~2}\typeout{BAREN-FPL:4=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1E3}\typeout{BAREN-FPL:5=\fp_to_decimal:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{0e9000}\typeout{BAREN-FPL:6=\fp_to_decimal:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

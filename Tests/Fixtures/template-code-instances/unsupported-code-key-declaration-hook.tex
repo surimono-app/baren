@@ -1,0 +1,5 @@
+\documentclass{article}\ExplSyntaxOn
+\def\callback{\keys_if_exist:nnTF{probe}{x}{\typeout{NEXT-TEMPLATE:callback=defined}}{\typeout{NEXT-TEMPLATE:callback=undefined}}}
+\afterassignment\callback\keys_define:nn{probe}{x .code:n={\typeout{NEXT-TEMPLATE:key=#1}}}
+\keys_set:nn{probe}{x=1}
+\ExplSyntaxOff\begin{document}A\end{document}

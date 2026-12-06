@@ -25,7 +25,6 @@ BOUNDARIES = {
     'negative-type-ten.tex': 'Bad number of arguments',
     'negative-unknown-keytype.tex': 'key-type',
     'negative-unknown-type.tex': 'is unknown',
-    'unsupported-code.tex': 'Template code execution is unsupported',
     'unsupported-colon-hook.tex': 'pending assignment hook',
     'unsupported-token-replacement.tex': 'outside template colon normalization',
 }
@@ -40,6 +39,6 @@ if __name__ == '__main__':
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
                     trace_prefix='BAREN-TEMPLATE:',
-                    scope='Template type creation and legacy declaration helper, argument counts, declaration-time interface metadata for eleven key types, literal default tokens, grouping and globaldefs, interface redeclaration, key order, current public helpers, chained integer comparisons, debug callbacks and custom value handlers. Template code and instance execution remain explicitly unsupported. The original key-value parser and current helper calls are retained. The low-level token replacement adapter only normalizes template colons and diagnoses other patterns or a pending assignment hook.')
+                    scope='Template type creation and legacy declaration helper, argument counts, declaration-time interface metadata for eleven key types, literal default tokens, grouping and globaldefs, interface redeclaration, key order, current public helpers, chained integer comparisons, debug callbacks and custom value handlers. The previously unsupported declaration-only input is now accepted; code execution and instance semantics are covered by the separate template-code-instances corpus. The original key-value parser and current helper calls are retained. The low-level token replacement adapter only normalizes template colons and diagnoses other patterns or a pending assignment hook.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

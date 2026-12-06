@@ -105,7 +105,7 @@ extension GlyphRun {
 }
 extension PageRule {
     func offset(byX dx: Int64, y dy: Int64) -> PageRule {
-        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, pgf: pgf, dviPaper: dviPaper)
+        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, pgf: pgf, dviPaper: dviPaper, deferredIO: deferredIO, savesPosition: savesPosition)
     }
 }
 extension PageAnchor {

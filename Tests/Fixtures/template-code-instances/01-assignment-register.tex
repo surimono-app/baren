@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\__template_assignments_push:n { \typeout{NEXT-TEMPLATE:pop=outer} }
+\__template_assignments_pop:
+{ \__template_assignments_push:n { \typeout{NEXT-TEMPLATE:pop=inner} }
+  \__template_assignments_pop: }
+\__template_assignments_pop:
+\__template_assignments_pop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

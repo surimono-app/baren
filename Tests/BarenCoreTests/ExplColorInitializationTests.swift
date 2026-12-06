@@ -99,10 +99,10 @@ final class ExplColorInitializationTests: XCTestCase {
         }
     }
 
-    func testPredefinedStringVariantAndCommaListScopeRemainUnsupported() throws {
-        XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: files("variant-v-scope.tex"))) { error in
-            XCTAssertTrue(String(describing: error).contains("Undefined control sequence \\tl_to_str:V"))
-        }
+    func testPredefinedStringVariantAndCommaListScopeMatchFrozenOriginal() throws {
+        let name = "variant-v-scope.tex"
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: files(name))
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-") }, try expected(name))
     }
 
     func testMacroExpandedFilenameKeepsPrimitiveInputReturnSemantics() throws {

@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{copy}{0}
+\DeclareTemplateInterface{copy}{base}{0}{value:tokenlist=initial}
+\DeclareTemplateCode{copy}{base}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:old-code=\tl_to_str:V\l_probe_value_tl}}
+\DeclareInstance{copy}{before}{base}{}
+\EditTemplateDefaults{copy}{base}{value=changed}
+\DeclareInstance{copy}{after}{base}{}
+\DeclareTemplateCopy{copy}{copied}{base}
+\DeclareInstance{copy}{copied-instance}{copied}{}
+\UseInstance{copy}{before}
+\UseInstance{copy}{after}
+\EditInstance{copy}{before}{value=edited}
+\UseInstance{copy}{before}
+\DeclareTemplateCode{copy}{base}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:new-code=\tl_to_str:V\l_probe_value_tl}}
+\UseInstance{copy}{before}
+\UseInstance{copy}{copied-instance}
+\ExplSyntaxOff
+\begin{document}X\end{document}

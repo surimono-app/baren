@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{1e9998}\typeout{BAREN-FPL:0=\tl_to_str:V\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1e9999}\typeout{BAREN-FPL:1=\tl_to_str:V\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1e-9998}\typeout{BAREN-FPL:2=\tl_to_str:V\l_probe_fp}
+\fp_set:Nn\l_probe_fp{1e-9999}\typeout{BAREN-FPL:3=\tl_to_str:V\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_hook{\typeout{NEXT-TEMPLATE:hook}}\afterassignment\probe_hook\regex_match:nnTF{\c{AssignTemplateKeys}}{\AssignTemplateKeys}{\typeout{NEXT-TEMPLATE:regex=match}}{}
+\ExplSyntaxOff
+\begin{document}X\end{document}

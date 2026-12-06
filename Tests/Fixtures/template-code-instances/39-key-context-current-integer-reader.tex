@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{typed}{value.code:n={\typeout{NEXT-TEMPLATE:value=#1}}}
+\cs_new_eq:NN\probe_read:\int_use:N
+\cs_set:Npn\int_use:N#1{\ifx#1\l_keys_choice_int17\else\probe_read:#1\fi}
+\keys_set:nn{typed}{value=read}
+\cs_set_eq:NN\int_use:N\probe_read:
+\typeout{NEXT-TEMPLATE:restored-choice=\int_use:N\l_keys_choice_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

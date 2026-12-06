@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\cs_new_eq:NN\saved_set:Nn\fp_set:Nn
+\cs_set:Npn\__fp_parse:n#1{\c_minus_zero_fp}
+\saved_set:Nn\l_probe_fp{123}
+\typeout{BAREN-FPL:current=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

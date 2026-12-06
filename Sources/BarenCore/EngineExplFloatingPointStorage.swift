@@ -3,7 +3,7 @@
 // l3kernel 2025-01-18. See Notices/LaTeX-command-format.md.
 extension EngineJob {
     // Floating-point variables retain the original token representation. These
-    // storage operations deliberately do not parse or evaluate expressions.
+    // storage operations preserve meaning independently of literal conversion.
     static let explFloatingPointStorageDefinitions = #"""
     \ExplSyntaxOn
     \let\__fp_sep:\right
@@ -45,5 +45,5 @@ extension EngineJob {
     \fp_new:N\g_tmpa_fp
     \fp_new:N\g_tmpb_fp
     \ExplSyntaxOff
-    """#
+    """# + explFloatingPointLiteralDefinitions
 }

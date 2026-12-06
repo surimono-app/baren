@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{recover}{0}
+\DeclareTemplateInterface{recover}{base}{0}{value:tokenlist=default}
+\DeclareTemplateCode{recover}{base}{0}{value=\l_probe_value_tl}{\typeout{NEXT-TEMPLATE:value=\tl_to_str:V\l_probe_value_tl}}
+\cs_set_protected:Npn\msg_error:nnn#1#2#3{\typeout{NEXT-TEMPLATE:error=#1/#2/#3}}
+\DeclareInstance{recover}{unknown}{base}{unknown=bad,value=known}
+\UseInstance{recover}{unknown}
+\DeclareInstance{recover}{missing}{base}{value}
+\IfInstanceExistsTF{recover}{missing}{\typeout{NEXT-TEMPLATE:missing=present}}{\typeout{NEXT-TEMPLATE:missing=absent}}
+\UseTemplate{recover}{base}{value}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{PROBE:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{PROBE:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}
+
+\setbox0=\hbox{\kern1pt\leaders\hbox to5pt{\pdfsavepos\vrule width1pt height1pt\hss}\hskip5pt}
+\noindent\hbox{\kern4pt\unhcopy0X\write16{PROBE:position:\the\pdflastxpos,\the\pdflastypos}}\par
+\clearpage\report{after}Y
+
+\end{document}

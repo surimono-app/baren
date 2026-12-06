@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_exists:\int_if_exist:NF
+\cs_set:Npn\int_if_exist:NF#1#2{\typeout{NEXT-TEMPLATE:existence=\token_to_str:N#1}\probe_exists:#1{#2}}
+\cs_new_eq:NN\probe_new:\int_new:N
+\cs_set_protected:Npn\int_new:N#1{\typeout{NEXT-TEMPLATE:constructor=\token_to_str:N#1}\probe_new:#1}
+\keys_define:nn{typed}{value.int_set:N=\l_probe_value_int}
+\cs_new_eq:NN\probe_set:\int_set:Nn
+\cs_set_protected:Npn\int_set:Nn#1#2{\typeout{NEXT-TEMPLATE:setter=\token_to_str:N#1}\probe_set:#1{#2}}
+\keys_set:nn{typed}{value=2+3}
+\typeout{NEXT-TEMPLATE:value=\int_use:N\l_probe_value_int}
+\cs_set_eq:NN\int_if_exist:NF\probe_exists:
+\cs_set_eq:NN\int_new:N\probe_new:
+\cs_set_eq:NN\int_set:Nn\probe_set:
+\ExplSyntaxOff
+\begin{document}X\end{document}

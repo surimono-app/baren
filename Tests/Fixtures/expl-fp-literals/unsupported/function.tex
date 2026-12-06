@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{sin(1)}\typeout{BAREN-FPL:stored=\tl_to_str:V\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

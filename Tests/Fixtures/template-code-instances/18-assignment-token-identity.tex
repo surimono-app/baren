@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{identity}{0}
+\DeclareTemplateInterface{identity}{alias}{0}{value:tokenlist=assigned}
+\cs_new_eq:NN\probe_assign:\AssignTemplateKeys
+\DeclareTemplateCode{identity}{alias}{0}{value=\l_probe_value_tl}{\typeout{NEXT-TEMPLATE:before-alias=\tl_to_str:V\l_probe_value_tl}\probe_assign:}
+\DeclareInstance{identity}{saved}{alias}{}
+\tl_set:Nn\l_probe_value_tl{seed}\UseInstance{identity}{saved}
+\DeclareTemplateInterface{identity}{named}{0}{value:tokenlist=named}
+\DeclareTemplateCode{identity}{named}{0}{value=\l_probe_value_tl}{\typeout{NEXT-TEMPLATE:before-csname=\tl_to_str:V\l_probe_value_tl}\csname AssignTemplateKeys\endcsname}
+\DeclareInstance{identity}{named}{named}{}
+\tl_set:Nn\l_probe_value_tl{seed}\UseInstance{identity}{named}
+\ExplSyntaxOff
+\begin{document}X\end{document}

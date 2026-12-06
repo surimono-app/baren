@@ -60,7 +60,7 @@ extension EngineJob {
     // the physical text area after e.g. a newgeometry or restoregeometry page break.
     func emitColumnOrigin() {
         // DVI positions the driver origin at one physical inch, rounded to the nearest sp.
-        let inch: Int64 = 4_736_287
+        let inch = PageCoordinateOrigin.physicalOneInchSP
         let odd = inch + state.dimensions["oddsidemargin", default: 0] + state.dimensions["hoffset", default: 0]
         let twoSided = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
         let even = twoSided ? inch + state.dimensions["evensidemargin", default: 0] + state.dimensions["hoffset", default: 0] : odd

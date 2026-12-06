@@ -1,0 +1,10 @@
+\documentclass{article}\ExplSyntaxOn
+\NewTemplateType{probe}{0}
+\DeclareTemplateInterface{probe}{base}{0}{flag:boolean=false}
+\DeclareTemplateCode{probe}{base}{0}{flag=\l_probe_bool}{}
+\cs_new_eq:NN\probe_previous_setter:N\bool_set_true:N
+\cs_set_protected:Npn\bool_set_true:N#1{\typeout{NEXT-TEMPLATE:set=\token_to_str:N#1}\probe_previous_setter:N#1}
+\SetTemplateKeys{probe}{base}{flag}
+\cs_set_eq:NN\bool_set_true:N\probe_previous_setter:N
+\bool_if:NTF\l_probe_bool{\typeout{NEXT-TEMPLATE:flag=true}}{\typeout{NEXT-TEMPLATE:flag=false}}
+\ExplSyntaxOff\begin{document}A\end{document}

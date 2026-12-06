@@ -115,11 +115,7 @@ final class TemplateDeclarationTests: XCTestCase {
         }
     }
 
-    func testTemplateCodeIsAnExplicitUnsupportedBoundary() throws {
-        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
-            files: ["main.tex": input("unsupported-code.tex"), "probe.cls": ""])) { error in
-            XCTAssertTrue(String(describing: error).contains("Template code execution is unsupported"),
-                          String(describing: error))
-        }
-    }
+    // Keep the previously unsupported input and its original observation
+    // unchanged as code declarations become supported.
+    func testPreviouslyUnsupportedCodeDeclaration() throws { try compare("unsupported-code.tex") }
 }

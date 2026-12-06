@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\tl_set:Nn\l_tmpa_tl{2.75}
+\fp_set:NV\l_probe_fp\l_tmpa_tl
+\typeout{BAREN-FPL:NV=\fp_to_decimal:N\l_probe_fp}
+\fp_set:cn{l_probe_fp}{-3.125}
+\typeout{BAREN-FPL:cn=\fp_to_decimal:c{l_probe_fp}}
+\fp_set:cV{l_probe_fp}\l_tmpa_tl
+\typeout{BAREN-FPL:cV=\fp_use:c{l_probe_fp}}
+\fp_gset:cV{l_probe_fp}\l_tmpa_tl
+\fp_const:cn{c_probe_fp}{.125}
+\typeout{BAREN-FPL:const=\fp_use:N\c_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

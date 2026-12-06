@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\textheight=30pt\flushbottom
+\begin{document}\here{top}\noindent A\par\here{A}\vskip12pt\here{skip-A}\noindent B\par\here{B}\vskip12pt\here{skip-B}\noindent C\par\here{C}\vskip12pt\here{skip-C}\noindent D\par\here{D}\clearpage\report{after}E\end{document}

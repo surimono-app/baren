@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{PROBE:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{PROBE:#1:\the\pdflastxpos,\the\pdflastypos}}
+\textheight=30pt\flushbottom
+\begin{document}
+\hbox{A}\vskip0pt plus1fil\penalty-1000\here{tail}\vskip60pt
+\AtEndDocument{\report{after}}
+
+\end{document}

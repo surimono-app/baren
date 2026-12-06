@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\cs_new:Npn\probe_dynamic:{2}
+\NewTemplateType{deferred}{0}
+\DeclareTemplateInterface{deferred}{base}{0}{value:real=\probe_dynamic:}
+\DeclareTemplateCode{deferred}{base}{0}{value=\l_probe_value_fp}
+ {\typeout{NEXT-TEMPLATE:value=\fp_to_decimal:N\l_probe_value_fp}}
+\DeclareInstance{deferred}{saved}{base}{}
+\typeout{NEXT-TEMPLATE:instance=declared}
+\cs_set:Npn\probe_dynamic:{3}
+\UseInstance{deferred}{saved}
+\cs_set:Npn\probe_dynamic:{4}
+\UseInstance{deferred}{saved}
+\ExplSyntaxOff
+\begin{document}X\end{document}

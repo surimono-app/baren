@@ -318,14 +318,6 @@ extension EngineJob {
     \msg_new:nnn{template}{missing-keytype}{The~key~'#1'~is~missing~a~key-type.}
     \msg_new:nnn{template}{declare-type}{Declaring~template~type~'#1'~taking~#2~argument(s).}
     \msg_new:nnn{template}{declare-template-interface}{Declaring~interface~for~template~'#2'~of~template~type~'#1'.}
-    \protected\long\def\DeclareTemplateCode#1#2#3#4#5{
-      \errmessage{Template~code~execution~is~unsupported:~DeclareTemplateCode}}
-    \protected\long\def\UseTemplate#1#2#3{
-      \errmessage{Template~code~execution~is~unsupported:~UseTemplate}}
-    \protected\long\def\DeclareInstance#1#2#3#4{
-      \errmessage{Template~instances~are~unsupported:~DeclareInstance}}
-    \protected\long\def\UseInstance#1#2{
-      \errmessage{Template~instances~are~unsupported:~UseInstance}}
     \ExplSyntaxOff
     """#
 }

@@ -1,0 +1,26 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{insertion}{0}
+\DeclareTemplateInterface{insertion}{auto}{0}{value:tokenlist=automatic}
+\DeclareTemplateCode{insertion}{auto}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:auto=\tl_to_str:V\l_probe_value_tl}}
+\DeclareTemplateInterface{insertion}{manual}{0}{value:tokenlist=manual}
+\DeclareTemplateCode{insertion}{manual}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:before-explicit=\tl_to_str:V\l_probe_value_tl}
+  \AssignTemplateKeys
+  \typeout{NEXT-TEMPLATE:after-explicit=\tl_to_str:V\l_probe_value_tl}}
+\DeclareTemplateInterface{insertion}{nested}{0}{value:tokenlist=nested}
+\DeclareTemplateCode{insertion}{nested}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:before-group=\tl_to_str:V\l_probe_value_tl}
+  {\AssignTemplateKeys\typeout{NEXT-TEMPLATE:inside-group=\tl_to_str:V\l_probe_value_tl}}
+  \typeout{NEXT-TEMPLATE:after-group=\tl_to_str:V\l_probe_value_tl}}
+\DeclareInstance{insertion}{auto}{auto}{}
+\DeclareInstance{insertion}{manual}{manual}{}
+\DeclareInstance{insertion}{nested}{nested}{}
+\tl_set:Nn\l_probe_value_tl{seed}
+\UseInstance{insertion}{auto}
+\UseInstance{insertion}{manual}
+\UseInstance{insertion}{nested}
+\ExplSyntaxOff
+\begin{document}X\end{document}

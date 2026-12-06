@@ -244,6 +244,7 @@ final class EngineJob {
     var knownBoxMaterials: [Int: StoredHorizontalBox] = [:]
     var measuredGroups: [Int: BoxMeasurement] = [:]
     var fixedMagnification: Int64?
+    var savedPosition = TeXSavedPosition()
     var quantityExpressionDepth = 0
     var dimensionBranchDepth: Int?
     var integerScanDepth = 0
@@ -368,6 +369,7 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
+        savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
@@ -1131,6 +1133,12 @@ final class EngineJob {
             }
             guard primitiveName(token) == "font" else { throw fail("Fontname requires the selected text font") }
             try push(symbolList(try selectedFontName(), p))
+            return true
+        case "baren@fpparse":
+            try expandFloatingPointLiteral()
+            return true
+        case "baren@fpdecimal":
+            try expandFloatingPointDecimal()
             return true
         case "baren@clistsanitize":
             try expandExplClistSanitize()

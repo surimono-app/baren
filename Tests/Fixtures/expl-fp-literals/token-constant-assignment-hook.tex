@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\cs_new:Npn\numbervalue{2.5}
+\def\callback{\cs_if_exist:NTF\c_probe_value_tl{\typeout{BAREN-FPL:callback=defined}}{\typeout{BAREN-FPL:callback=undefined}}}
+\afterassignment\callback\tl_const:Nx\c_probe_value_tl{\numbervalue}
+\fp_set:NV\l_probe_fp\c_probe_value_tl
+\typeout{BAREN-FPL:after=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

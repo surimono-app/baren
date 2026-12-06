@@ -1,0 +1,725 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-assignment-register.tex": {
+      "sha256": "382429d4592a839e744df093631ae89e8958e8f60c03872156197d712524a2b9",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:pop=outer",
+        "NEXT-TEMPLATE:pop=inner",
+        "NEXT-TEMPLATE:pop=outer",
+        "NEXT-TEMPLATE:pop=outer"
+      ],
+      "errors": []
+    },
+    "02-declaration-scope.tex": {
+      "sha256": "c0b33d1a3e6914886f94d4a0d43d267cb745ef8d9b818ea06fbf741bcfb468f7",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:code-value=local",
+        "NEXT-TEMPLATE:type=present",
+        "NEXT-TEMPLATE:code=present",
+        "NEXT-TEMPLATE:instance=absent",
+        "NEXT-TEMPLATE:allocated-variable=present",
+        "NEXT-TEMPLATE:code-value=initial"
+      ],
+      "errors": []
+    },
+    "03-defaults-and-copy.tex": {
+      "sha256": "9aedc29343961d444a369a31168361369cca9387d088e8a45e5eec3bc706b39d",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:old-code=initial",
+        "NEXT-TEMPLATE:old-code=changed",
+        "NEXT-TEMPLATE:old-code=edited",
+        "NEXT-TEMPLATE:new-code=edited",
+        "NEXT-TEMPLATE:old-code=changed"
+      ],
+      "errors": []
+    },
+    "04-deferred-real-value.tex": {
+      "sha256": "c5fcfce53dea99b82d7d23bc7ed476a2f7f8a094ca2067faebcdb04300ebbec4",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:instance=declared",
+        "NEXT-TEMPLATE:value=3",
+        "NEXT-TEMPLATE:value=4"
+      ],
+      "errors": []
+    },
+    "05-deferred-invalid-real.tex": {
+      "sha256": "d9ddaeec0bca0cc703e694fc0121e3738b11fa5080fcaf17529157dbad1b4766",
+      "exit": 1,
+      "trace": [
+        "NEXT-TEMPLATE:invalid-instance=declared"
+      ],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "06-assignment-insertion.tex": {
+      "sha256": "6bca8a5bdaaa0595c355438bbc17d73023a5d08acf02c80b8e859d8ba210d53e",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:auto=automatic",
+        "NEXT-TEMPLATE:before-explicit=automatic",
+        "NEXT-TEMPLATE:after-explicit=manual",
+        "NEXT-TEMPLATE:before-group=manual",
+        "NEXT-TEMPLATE:inside-group=nested",
+        "NEXT-TEMPLATE:after-group=manual"
+      ],
+      "errors": []
+    },
+    "07-nested-instances.tex": {
+      "sha256": "b559ebf7d2c14f8e8f67dfa9844df9ab6bdd41993dc2ebd197dcd38d697a625e",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:outer-start=outer",
+        "NEXT-TEMPLATE:inner=inner",
+        "NEXT-TEMPLATE:after-grouped-inner=outer",
+        "NEXT-TEMPLATE:inner=inner",
+        "NEXT-TEMPLATE:after-inner=inner",
+        "NEXT-TEMPLATE:reapply=inner"
+      ],
+      "errors": []
+    },
+    "08-recover-binding-errors.tex": {
+      "sha256": "9e93b0a38aab81da2770c1b402c4e8b851d4beb915692a3e787c5e1d5b5863d6",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:error=template/unknown-key/unknown",
+        "NEXT-TEMPLATE:error=template/key-not-implemented/missing/base/recover",
+        "NEXT-TEMPLATE:first-variable=present",
+        "NEXT-TEMPLATE:unknown-variable=absent",
+        "NEXT-TEMPLATE:code-after-errors=present",
+        "NEXT-TEMPLATE:stored-variable=\\l_probe_first_tl ",
+        "NEXT-TEMPLATE:missing-mapping=absent"
+      ],
+      "errors": []
+    },
+    "09-instance-globaldefs.tex": {
+      "sha256": "490a3d1ccc8a4f2e5048344d0247755c402d5dbaa9ce03b107e87cf47e64b5fe",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=positive",
+        "NEXT-TEMPLATE:value=negative",
+        "NEXT-TEMPLATE:negative-instance=absent",
+        "NEXT-TEMPLATE:restored-value=positive"
+      ],
+      "errors": []
+    },
+    "10-key-order-reference.tex": {
+      "sha256": "993915b5e75c9bf2c93d209bc38fecf1254b3e49a09679caa53bc0d8d2c88b34",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:values=7,7",
+        "NEXT-TEMPLATE:values=9,9"
+      ],
+      "errors": []
+    },
+    "11-binding-scope.tex": {
+      "sha256": "2603d3eebde6f37134e5db2c81f657dfdca47103e30ca556c6496c2f451c9393",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:inside=inner-local/inner-global",
+        "NEXT-TEMPLATE:after=outer-local/inner-global",
+        "NEXT-TEMPLATE:inside=inner-local/inner-global",
+        "NEXT-TEMPLATE:after-negative=outer-local/reset-global",
+        "NEXT-TEMPLATE:inside=inner-local/inner-global",
+        "NEXT-TEMPLATE:after-positive=inner-local/inner-global"
+      ],
+      "errors": []
+    },
+    "12-scalar-key-types.tex": {
+      "sha256": "8d079a191408ae347df1c691245628ca1c43284f9fd4344a27bd8a65718d66c6",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:flag=true",
+        "NEXT-TEMPLATE:items=a/b,c/d",
+        "NEXT-TEMPLATE:number=7,size=1.00003pt",
+        "NEXT-TEMPLATE:math=2.0mu plus 1.0fil,space=3.0pt minus 1.0pt",
+        "NEXT-TEMPLATE:literal=\\probe_dynamic: "
+      ],
+      "errors": []
+    },
+    "13-choice-function-arguments.tex": {
+      "sha256": "f223d0f40575d760800653e325ea91f33b92025580d3b45a7927ef41e8d35fd7",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:choice=b",
+        "NEXT-TEMPLATE:arguments=X/Y,hook=Y:X",
+        "NEXT-TEMPLATE:choice=unknown",
+        "NEXT-TEMPLATE:arguments=A/B,hook=A+B"
+      ],
+      "errors": []
+    },
+    "14-instance-key-type.tex": {
+      "sha256": "2fbe1ad19a65c278c64e38bc0aa107fe3118157c6f909ece38035401af8c2067",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:child=child/argument"
+      ],
+      "errors": []
+    },
+    "15-instance-copy-existence.tex": {
+      "sha256": "e2aa803f97c683960157e2082c81f106b79154a2ca4f19e658370014ba03fbcc",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=edited",
+        "NEXT-TEMPLATE:value=first",
+        "NEXT-TEMPLATE:exists=true",
+        "NEXT-TEMPLATE:exists-T",
+        "NEXT-TEMPLATE:absent-F",
+        "NEXT-TEMPLATE:value=first",
+        "NEXT-TEMPLATE:local=gone"
+      ],
+      "errors": []
+    },
+    "16-inline-use-template.tex": {
+      "sha256": "67411516fa9d73c616d4b19ce5ebcd6973deac6f4754fe8e9b8fe06008bcaf56",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=direct/A",
+        "NEXT-TEMPLATE:value=embedded/B"
+      ],
+      "errors": []
+    },
+    "17-current-code-helpers.tex": {
+      "sha256": "8445590ad59f1ac41026d69638c18921fe6be6cd5ed832bec30e30ab8305cf06",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:keyval",
+        "NEXT-TEMPLATE:keys=template/helpers/base",
+        "NEXT-TEMPLATE:regex",
+        "NEXT-TEMPLATE:arity=0",
+        "NEXT-TEMPLATE:current-setter",
+        "NEXT-TEMPLATE:value=initial"
+      ],
+      "errors": []
+    },
+    "18-assignment-token-identity.tex": {
+      "sha256": "6db68b512c1e632c80a4722d74dacc21e6db55dee1130c96768c5a9a9357dee7",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:before-alias=assigned",
+        "NEXT-TEMPLATE:before-csname=named"
+      ],
+      "errors": []
+    },
+    "19-set-template-keys.tex": {
+      "sha256": "88ba9e6285766aaef208428f4a80297c5b28745b9a3d1c2b246fdde98e4dfcb5",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:keys=9/2.0pt/3.0mu/4.0pt/b+c/B"
+      ],
+      "errors": []
+    },
+    "20-recover-instance-values.tex": {
+      "sha256": "d9cd31e20597aa6a33997967498f5fb75c13a751aeedab53ef4e9de2f31a33b3",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:error=template/unknown-key/unknown",
+        "NEXT-TEMPLATE:value=known",
+        "NEXT-TEMPLATE:error=template/key-no-value/value",
+        "NEXT-TEMPLATE:missing=absent",
+        "NEXT-TEMPLATE:error=template/key-no-value/value",
+        "NEXT-TEMPLATE:value=default"
+      ],
+      "errors": []
+    },
+    "negative-malformed-binding.tex": {
+      "sha256": "878897f8a28c8b1d6fa19cf31f365123f2ffa7f05608e5a29f8e7bf808c2ba59",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Incorrect variable description 'twotokens'."
+      ]
+    },
+    "negative-missing-binding.tex": {
+      "sha256": "1cf6b0422747780a227484f845c0c1ccdf726f8b1580c9bed9580209061c1544",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Key 'value' has no implementation on line 3."
+      ]
+    },
+    "negative-type-mismatch.tex": {
+      "sha256": "741b8b855c87707078c0d25ea085248a62ca8b71cc71f7dba84643dabd7456e3",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: Template types 'first' and 'second' do not agree."
+      ]
+    },
+    "negative-unknown-code.tex": {
+      "sha256": "b0d1a0dc641ba954a0f73c5b4f7ba635af0f9659d29c426ee921451420340ba9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The template 'missing' of type 'code' is unknown or"
+      ]
+    },
+    "negative-unknown-instance.tex": {
+      "sha256": "bc89c327e9014b5da6059a6a96c1426efe21b4e437adc6ecff384735859f8fbf",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX template Error: The instance 'missing' of type 'absent' is unknown."
+      ]
+    },
+    "unsupported-general-regex.tex": {
+      "sha256": "cca3fc23817af89c467036ad6e40e14e05f00e1c1ae16591648a59cc44ac2add",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:regex=match"
+      ],
+      "errors": []
+    },
+    "unsupported-regex-assignment-hook.tex": {
+      "sha256": "a6ea8b72b2e7d310d059ce24d52b84601088f52158c97a8cc27c0ff67b35c546",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:hook",
+        "NEXT-TEMPLATE:regex=match"
+      ],
+      "errors": []
+    },
+    "21-delayed-integer-and-hooks.tex": {
+      "sha256": "d6298f8bedd7800399f5c188ef5d72cc5a1faf0494aca9129d2666baa58d2a42",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=7",
+        "NEXT-TEMPLATE:hook-value=7",
+        "NEXT-TEMPLATE:value=9"
+      ],
+      "errors": []
+    },
+    "22-boolean-key-reference.tex": {
+      "sha256": "bf25c3d66025b12cac9c8494541e0bf43f21ceda11f436cb13bea99761c8c634",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:boolean=T/T",
+        "NEXT-TEMPLATE:after=T/F"
+      ],
+      "errors": []
+    },
+    "23-generator-arguments.tex": {
+      "sha256": "e4991db7e61b187fa4a2aa789eedec399e714d3de2d6243a55ab9d543b4b8e1e",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:zero=zero,nine=9/1/5,two=B:A",
+        "NEXT-TEMPLATE:error=kernel/bad-number-of-arguments/\\probe_bad:/10",
+        "NEXT-TEMPLATE:invalid=undefined"
+      ],
+      "errors": []
+    },
+    "25-key-properties-scope.tex": {
+      "sha256": "c64fd747554f90170db07c6802025f57ead34f6a5462c0bece8b5ddf04e4a62b",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:inside=7/3.0pt/a+b,c",
+        "NEXT-TEMPLATE:outside=2/3.0pt/"
+      ],
+      "errors": []
+    },
+    "negative-missing-required-key-value.tex": {
+      "sha256": "f5c72d00d8044c541a276dab7d2035ff188451dec2a0b888a7222e7294bf5a4d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: The key 'typed/value' requires a value."
+      ]
+    },
+    "unsupported-code-positive-globaldefs.tex": {
+      "sha256": "80cf4c0820cd9c07320e80be5faaa0855228045a7a51b1b31ebf1334763f6fa5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "unsupported-key-property-assignment-hook.tex": {
+      "sha256": "ae62dc2e7f5d839eda22057bccd0ff222182026e1c998976818dd178aa285a54",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:hook"
+      ],
+      "errors": []
+    },
+    "27-current-key-property-helpers-scoped.tex": {
+      "sha256": "80cdb5c63b2efb551af4b720156d26cccfbb4fcb3ccab614952e407cbad40766",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:existence=\\l_probe_value_int",
+        "NEXT-TEMPLATE:constructor=\\l_probe_value_int",
+        "NEXT-TEMPLATE:setter=\\l_probe_value_int",
+        "NEXT-TEMPLATE:setter=\\l_keys_choice_int",
+        "NEXT-TEMPLATE:value=5"
+      ],
+      "errors": []
+    },
+    "28-conditional-prop-get-current-setter-scoped.tex": {
+      "sha256": "ff7372f1dfd8405c4aad466833197b0b8f0602b13de53a652d64e111b0453cbb",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:setter=\\l_probe_result_tl",
+        "NEXT-TEMPLATE:found=value",
+        "NEXT-TEMPLATE:missing=value"
+      ],
+      "errors": []
+    },
+    "29-known-keys-return-unused.tex": {
+      "sha256": "e6c664b82c8768a3ee0bc0792ad141e1d0a3ca910b08cd2ddc2c50db4f92210a",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:known=7,unused=bad={a,b},bare,empty={}"
+      ],
+      "errors": []
+    },
+    "30-known-keys-nesting.tex": {
+      "sha256": "5cf91d57b6ff8d68c69b5c821d5054727a2d116fc8635e9f683e8a4b5d273ca1",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:before=outer/run/R",
+        "NEXT-TEMPLATE:inner=inside/bad={I}",
+        "NEXT-TEMPLATE:after=outer/run/R",
+        "NEXT-TEMPLATE:outer-unused=before={B},after={A}"
+      ],
+      "errors": []
+    },
+    "31-current-known-key-helpers.tex": {
+      "sha256": "a4f3f450b9a84443cbd5f5b4bee904c2122b613841b1558d740b708ea5a5d495",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:known-helper",
+        "NEXT-TEMPLATE:known-parser",
+        "NEXT-TEMPLATE:value=B,unused=missing={C}"
+      ],
+      "errors": []
+    },
+    "32-known-keys-active-delimiters.tex": {
+      "sha256": "209e79cbea84c35325d43fb9dab32bf30fcd8446e61bbc3d711805d26b698875",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:active=8/missing={M}"
+      ],
+      "errors": []
+    },
+    "33-known-keys-full-paths.tex": {
+      "sha256": "f1e849fdefe4843ff29b830f93d593e5e8e3433d50604ef3f204a1d178f7d29f",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:paths=root/module/missing={M},root/module/bare"
+      ],
+      "errors": []
+    },
+    "34-known-keys-current-context-restoration.tex": {
+      "sha256": "1953512e5b4cc31920642a59942b2204f64333b2e7a8fcb532e501c60170df2e",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:setter=\\l_probe_value_int/path=known/value",
+        "NEXT-TEMPLATE:second=X",
+        "NEXT-TEMPLATE:setter=\\l_keys_choice_int/path="
+      ],
+      "errors": []
+    },
+    "35-key-property-constructor-order.tex": {
+      "sha256": "89c51be300b956bec0740a406b2fdef56632fe956e6263f681fabec58f66bbb5",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:construct-path=typed/value",
+        "NEXT-TEMPLATE:old-key=before",
+        "NEXT-TEMPLATE:new-value=11"
+      ],
+      "errors": []
+    },
+    "unsupported-known-keys-assignment-hook.tex": {
+      "sha256": "52ac467f1aa310e862bfb0ea5e120891f0b00a732f88beaa161564d4772e4975",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:hook"
+      ],
+      "errors": []
+    },
+    "unsupported-known-keys-relative-prefix.tex": {
+      "sha256": "fdb5519454a8ca9c67391dc84c371144e3714a636a284f24c2c648273a8fbfa9",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:relative=module/missing={M}"
+      ],
+      "errors": []
+    },
+    "36-clist-joining-and-int-cases.tex": {
+      "sha256": "3f94dfb91bb47ff2d170719598cde46cfb5e26d022f3b4c9e9bb3038981bf4b5",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:empty=0/",
+        "NEXT-TEMPLATE:one=1/A",
+        "NEXT-TEMPLATE:two=2/ATB",
+        "NEXT-TEMPLATE:four=4/AMB,CMDLE",
+        "NEXT-TEMPLATE:int-case=three+true",
+        "NEXT-TEMPLATE:int-case-missing=fallback"
+      ],
+      "errors": []
+    },
+    "unsupported-known-key-default-value.tex": {
+      "sha256": "5126b24c31ea7714128d6b8467cb0a7cfac08df34835ce4b849a7db971cd4bb9",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:default=default"
+      ],
+      "errors": []
+    },
+    "unsupported-known-keys-globaldefs.tex": {
+      "sha256": "42bd5588e6c50681a22bba3874429030cce1e87cce631a57ae31106abbe4a4de",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:global=inside/missing={M}"
+      ],
+      "errors": []
+    },
+    "37-deferred-invalid-declaration.tex": {
+      "sha256": "acb5340fc8b0b9f7d5b2ef91c81b2ec70da76bc72bc9506561bd203f53426b08",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:invalid-instance=declared-without-evaluation"
+      ],
+      "errors": []
+    },
+    "38-key-context-declaration-meta.tex": {
+      "sha256": "fc49f6ea0d7ce334404068dc4652f9d79b0c082b3e7bc7368fa833490038a6bd",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:setter=\\l_keys_choice_int",
+        "NEXT-TEMPLATE:setter=\\l_probe_value_int",
+        "NEXT-TEMPLATE:setter=\\l_keys_choice_int",
+        "NEXT-TEMPLATE:meta=12"
+      ],
+      "errors": []
+    },
+    "39-key-context-current-integer-reader.tex": {
+      "sha256": "c651b6b4d1ae66003cfc5d0d3ee33a45ff89321d70ed8191eac98355e681bfee",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=read",
+        "NEXT-TEMPLATE:restored-choice=17"
+      ],
+      "errors": []
+    },
+    "40-known-keys-negative-globaldefs.tex": {
+      "sha256": "7f6cf2f0211299b666754f59f917ccb745ac229c1fd02e5af7894ed7cc328bdb",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:inside=inside/missing={M}",
+        "NEXT-TEMPLATE:outside=outer/previous"
+      ],
+      "errors": []
+    },
+    "41-known-keys-value-variant.tex": {
+      "sha256": "dc3d61ac68506fb525772f14991f55a4603d643c00a4d7c46b12e629018996e0",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:variant=variant/missing={one,two}"
+      ],
+      "errors": []
+    },
+    "42-current-register-constructors.tex": {
+      "sha256": "47f2574a2c9685ea342d18d3a1dc4af6d1f7a578b666e2a3ad90682b089dba7b",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:checker=\\l_probe_number_int",
+        "NEXT-TEMPLATE:checker=\\l_probe_size_dim",
+        "NEXT-TEMPLATE:checker=\\l_probe_space_skip",
+        "NEXT-TEMPLATE:checker=\\template vars > constructors/base",
+        "NEXT-TEMPLATE:values=1/2.0pt/3.0pt"
+      ],
+      "errors": []
+    },
+    "43-meta-known-unknown.tex": {
+      "sha256": "4aab757e9b990505035e2169c50e9cad25d589b295e9c44f2c21f4cfb097c9c9",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:good=2",
+        "NEXT-TEMPLATE:unused=missing={1}"
+      ],
+      "errors": []
+    },
+    "44-boolean-bare-template.tex": {
+      "sha256": "ebdd227f66a38be9081205490840248d7554776efa00442706f9258f2d9fce95",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:flag=true"
+      ],
+      "errors": []
+    },
+    "45-boolean-bare-current-setter.tex": {
+      "sha256": "149974f9c8478d243f02b5c7ec487ca53ebe97f2a37f5a6e049ebf0a5369cb00",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:set=\\l__keys_only_known_bool",
+        "NEXT-TEMPLATE:set=\\l__keys_no_value_bool",
+        "NEXT-TEMPLATE:set=\\l_probe_bool",
+        "NEXT-TEMPLATE:flag=true"
+      ],
+      "errors": []
+    },
+    "46-known-meta-globaldefs.tex": {
+      "sha256": "6a8839c3a110ab781d2f4657bd516f8b550b82f9801e0996ce1fd252659e23cd",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:x=1",
+        "NEXT-TEMPLATE:inside=before",
+        "NEXT-TEMPLATE:after=before"
+      ],
+      "errors": []
+    },
+    "47-equal-property-meaning-hook.tex": {
+      "sha256": "543e58aa2674a97ab02ca71d46350d1aeb44397cc6bdff3f726e49855ff74dea",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:callback=2"
+      ],
+      "errors": []
+    },
+    "48-choice-context-across-list.tex": {
+      "sha256": "d2bb698c7836f323d93b594d33bbeaa3444aff97d7ed89544139889e8d25e35c",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:choice=2",
+        "NEXT-TEMPLATE:read=2",
+        "NEXT-TEMPLATE:after=0"
+      ],
+      "errors": []
+    },
+    "49-choice-unknown-without-value.tex": {
+      "sha256": "012f0652195329db1f5349173f4604f2265842898b3dff89f8e9e5013b8d1a32",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:unknown=",
+        "NEXT-TEMPLATE:unused="
+      ],
+      "errors": []
+    },
+    "50-boolean-default-current-helper.tex": {
+      "sha256": "ab7a4f7d8ea281a9caf5a79738ee8855b8675480a14689519e8650c84e80ed16",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:eq=\\l_keys_value_tl/from=key default > probe/flag",
+        "NEXT-TEMPLATE:first=true",
+        "NEXT-TEMPLATE:second=false"
+      ],
+      "errors": []
+    },
+    "unsupported-code-key-declaration-hook.tex": {
+      "sha256": "03bf173c6069fe488319ed488e70f38e59ab88141c22734bf14a6a2bdd03f67a",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:callback=undefined",
+        "NEXT-TEMPLATE:key=1"
+      ],
+      "errors": []
+    },
+    "unsupported-key-declaration-globaldefs.tex": {
+      "sha256": "f7fefb1c93b689e2ca803b57723d09b7b7a85874b9137c0f4a29332b436116a4",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:registered"
+      ],
+      "errors": []
+    },
+    "unsupported-key-list-assignment-hook.tex": {
+      "sha256": "8fc4d0bd8d90d72da8e102fa828f68c8c2bb366d7bfb749902cb744a3ab9a7d3",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:hook=",
+        "NEXT-TEMPLATE:key=1"
+      ],
+      "errors": []
+    },
+    "unsupported-normal-keys-inside-returned-keys.tex": {
+      "sha256": "b23e314742401af13ec6a5899837852aa088318ba4ad99473877fa2d3beedd40",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:inner=A",
+        "NEXT-TEMPLATE:unused=missing={B}"
+      ],
+      "errors": []
+    },
+    "unsupported-ordinary-keys-globaldefs.tex": {
+      "sha256": "09d08bff1bc0829901c09c4652215a11fcaad13db2e10143dbd48b525cf504e1",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:key=a",
+        "NEXT-TEMPLATE:inside=before",
+        "NEXT-TEMPLATE:after=before"
+      ],
+      "errors": []
+    },
+    "51-boolean-default-replaces-required.tex": {
+      "sha256": "688e7e1d8c6db2f2ee1965007db37ce83f704b4b5ccc92458ebfbae95d53e333",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:flag=true"
+      ],
+      "errors": []
+    },
+    "52-meta-key-current-parser.tex": {
+      "sha256": "f4498bc0f683da3358889ae01ab1feab2acfb9488cc698d8d51b79823d5d2258",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:parse=meta,good=2",
+        "NEXT-TEMPLATE:parse=missing=1",
+        "NEXT-TEMPLATE:good=2",
+        "NEXT-TEMPLATE:unused=missing={1}"
+      ],
+      "errors": []
+    },
+    "unsupported-inherited-key-default.tex": {
+      "sha256": "82fb825a1c279c4efba287df894abd385f893111ec7aa8c9b1af1781962edfd3",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:value=kept",
+        "NEXT-TEMPLATE:unused="
+      ],
+      "errors": []
+    },
+    "53-boolean-default-key-deletion.tex": {
+      "sha256": "9d06c35f55a37354fe932f78855cf1013cac70981c79a4347ced2c24f7a0a593",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:default=absent",
+        "NEXT-TEMPLATE:value=[]",
+        "NEXT-TEMPLATE:unused="
+      ],
+      "errors": []
+    },
+    "54-boolean-default-local-deletion.tex": {
+      "sha256": "7c0c3b673735591410bf9f0e79332c9d5c54a1f9921f986d404fcf06357de530",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:inside=absent",
+        "NEXT-TEMPLATE:outside=present",
+        "NEXT-TEMPLATE:flag=true"
+      ],
+      "errors": []
+    },
+    "55-constructor-context-across-declarations.tex": {
+      "sha256": "f9f2fa786964aa141770e2705f836f374839ee0531e867d0807c4779d5de2955",
+      "exit": 0,
+      "trace": [
+        "NEXT-TEMPLATE:after-tl=7",
+        "NEXT-TEMPLATE:after-int=8",
+        "NEXT-TEMPLATE:after-bool=9",
+        "NEXT-TEMPLATE:after=0"
+      ],
+      "errors": []
+    }
+  }
+}

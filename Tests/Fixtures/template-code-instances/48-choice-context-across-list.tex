@@ -1,0 +1,8 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{
+  mode .choices:nn={A,B}{\typeout{NEXT-TEMPLATE:choice=\int_use:N\l_keys_choice_int}},
+  read .code:n={\typeout{NEXT-TEMPLATE:read=\int_use:N\l_keys_choice_int}}
+}
+\keys_set:nn{probe}{mode=B,read=ok}
+\typeout{NEXT-TEMPLATE:after=\int_use:N\l_keys_choice_int}
+\ExplSyntaxOff\begin{document}A\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}\ExplSyntaxOn
+\int_new:N\l_probe_int
+{\globaldefs=1\relax\keys_define:nn{probe}{x .int_set:N=\l_probe_int}}
+\keys_if_exist:nnTF{probe}{x}{\typeout{NEXT-TEMPLATE:registered}}{\typeout{NEXT-TEMPLATE:missing}}
+\ExplSyntaxOff\begin{document}A\end{document}

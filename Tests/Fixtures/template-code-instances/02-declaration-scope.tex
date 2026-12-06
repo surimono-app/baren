@@ -1,0 +1,23 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+{
+  \NewTemplateType{scope}{0}
+  \DeclareTemplateInterface{scope}{base}{0}{value:tokenlist=initial}
+  \DeclareTemplateCode{scope}{base}{0}{value=\l_probe_value_tl}
+    {\typeout{NEXT-TEMPLATE:code-value=\tl_to_str:V\l_probe_value_tl}}
+  \DeclareInstance{scope}{local}{base}{value=local}
+  \UseInstance{scope}{local}
+}
+\prop_if_in:NnTF\g__template_type_prop{scope}
+ {\typeout{NEXT-TEMPLATE:type=present}}{\typeout{NEXT-TEMPLATE:type=absent}}
+\cs_if_exist:cTF{template~code~>~scope/base}
+ {\typeout{NEXT-TEMPLATE:code=present}}{\typeout{NEXT-TEMPLATE:code=absent}}
+\cs_if_exist:cTF{template~instance~>~scope/local}
+ {\typeout{NEXT-TEMPLATE:instance=present}}{\typeout{NEXT-TEMPLATE:instance=absent}}
+\cs_if_exist:NTF\l_probe_value_tl
+ {\typeout{NEXT-TEMPLATE:allocated-variable=present}}{\typeout{NEXT-TEMPLATE:allocated-variable=absent}}
+\DeclareInstance{scope}{outer}{base}{}
+\UseInstance{scope}{outer}
+\ExplSyntaxOff
+\begin{document}X\end{document}

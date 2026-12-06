@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}
+\setbox0=\hbox{$x\here{inside-box}+y$}\report{stored}
+\noindent\copy0\kern10pt\lower5pt\copy0\par
+\noindent\unhcopy0\kern10pt\box0\par\clearpage\report{after-page}C\end{document}

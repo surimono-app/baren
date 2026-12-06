@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_probe_value_int
+\tl_new:N\l_probe_unused_tl
+\keys_define:nn{known}{value.int_set:N=\l_probe_value_int}
+\keys_set_known:nnN{known}{bad={a,b},value=7,bare,empty=}\l_probe_unused_tl
+\typeout{NEXT-TEMPLATE:known=\int_use:N\l_probe_value_int,unused=\tl_to_str:V\l_probe_unused_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

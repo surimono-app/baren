@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{function}{2}
+\DeclareTemplateInterface{function}{base}{2}{mode:choice{a,b}=a,hook:function{2}={#1:#2}}
+\DeclareTemplateCode{function}{base}{2}
+ {mode={a={\typeout{NEXT-TEMPLATE:choice=a}},b={\typeout{NEXT-TEMPLATE:choice=b}},unknown={\typeout{NEXT-TEMPLATE:choice=unknown}}},hook=\probe_hook:nn}
+ {\typeout{NEXT-TEMPLATE:arguments=#1/#2,hook=\probe_hook:nn{#2}{#1}}}
+\DeclareInstance{function}{saved}{base}{mode=b}
+\UseInstance{function}{saved}{X}{Y}
+\UseTemplate{function}{base}{mode=other,hook={#2+#1}}{A}{B}
+\ExplSyntaxOff
+\begin{document}X\end{document}

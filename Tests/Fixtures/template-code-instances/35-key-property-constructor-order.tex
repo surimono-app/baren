@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{typed}{value.code:n={\typeout{NEXT-TEMPLATE:old-key=#1}}}
+\cs_new_eq:NN\probe_new:\int_new:N
+\cs_set_protected:Npn\int_new:N#1{\typeout{NEXT-TEMPLATE:construct-path=\l_keys_path_str}\keys_set:nn{typed}{value=before}\probe_new:#1}
+\keys_define:nn{typed}{value.int_set:N=\l_probe_value_int}
+\cs_set_eq:NN\int_new:N\probe_new:
+\keys_set:nn{typed}{value=11}\typeout{NEXT-TEMPLATE:new-value=\int_use:N\l_probe_value_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

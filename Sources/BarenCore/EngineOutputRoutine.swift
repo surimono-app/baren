@@ -118,7 +118,7 @@ struct StandardOutputEntryScope {
 struct StandardOutputTransition {
     var penalty: Int64?
     var ships: Bool
-    var writes: [(id: Int, page: Int64, marks: TeXMarkSnapshot)]
+    var writes: [ShippedTeXOperation]
     var columnDimensions: (height: Int64, room: Int64)? = nil
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil

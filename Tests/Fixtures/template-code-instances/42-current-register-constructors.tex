@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{constructors}{0}
+\DeclareTemplateInterface{constructors}{base}{0}{number:integer=1,size:length=2pt,space:skip=3pt}
+\cs_new_eq:NN\probe_check:\__kernel_chk_if_free_cs:N
+\cs_set_protected:Npn\__kernel_chk_if_free_cs:N#1{\typeout{NEXT-TEMPLATE:checker=\token_to_str:N#1}\probe_check:#1}
+\DeclareTemplateCode{constructors}{base}{0}{number=\l_probe_number_int,size=\l_probe_size_dim,space=\l_probe_space_skip}{\typeout{NEXT-TEMPLATE:values=\int_use:N\l_probe_number_int/\dim_use:N\l_probe_size_dim/\skip_use:N\l_probe_space_skip}}
+\cs_set_eq:NN\__kernel_chk_if_free_cs:N\probe_check:
+\DeclareInstance{constructors}{saved}{base}{}
+\UseInstance{constructors}{saved}
+\ExplSyntaxOff
+\begin{document}X\end{document}

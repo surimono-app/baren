@@ -17,6 +17,9 @@ struct StoredHorizontalBox {
     var mathDirection = false
     let material: Int
     let writes: [Int]
+    // Unboxing can realign a leader that produced no tile in the packed box.
+    // Keep its original nodes available without scheduling them at shipout.
+    var rawWrites: [Int] = []
     var precedingPenalty: Int64 = 0
     var verticalList: [PackedVerticalNode]? = nil
     var strutRule: (height: Int64, depth: Int64)? = nil
@@ -55,11 +58,7 @@ extension EngineJob {
         knownBoxMaterials[box.material] = box
         // Each occurrence has its own shipout. The unexpanded write tokens
         // belong to the stored box until it enters the page (possibly twice).
-        var copies: [Int: Int] = [:]
-        for id in box.writes {
-            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
-            copies[id] = try queueOperation(operation, stored: storesBoxWrites)
-        }
+        let copies = try copyStoredOperations(box.writes, stored: storesBoxWrites)
         if box.contentOffset != 0 {
             var part = PositionedRegisterBox(material: box.material, width: box.width, height: box.height, depth: box.depth,
                                              shift: box.contentOffset, writes: copies)
@@ -74,11 +73,7 @@ extension EngineJob {
         let index = try countIndex()
         guard let box = state.boxes[index] else { return }
         guard box.verticalList == nil else { throw fail("Cannot unbox a vertical box into a horizontal list") }
-        var copies: [Int: Int] = [:]
-        for id in box.writes {
-            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
-            copies[id] = try queueOperation(operation, stored: storesBoxWrites)
-        }
+        let copies = try copyStoredOperations(box.writes + box.rawWrites, stored: storesBoxWrites)
         if remove { takeBox(index) }
         if let rule = box.strutRule {
             emit(.verticalRule(width: 0, height: rule.height, depth: rule.depth, point))
@@ -166,7 +161,7 @@ extension EngineJob {
         // A box detached from the current paragraph is no longer scheduled
         // for this page. Retain its operations as stored box material so a
         // later copy, unbox or shifted insertion can create new shipout IDs.
-        for id in box.writes {
+        for id in box.writes + box.rawWrites {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
             guard io.storedWrites[id] != nil else { throw fail("Missing detached box write operation") }
         }
@@ -194,11 +189,12 @@ extension EngineJob {
         try advanceLayoutProbe()
         guard let measured = pageProbe?.measuredBox else { throw fail("Cannot pack horizontal math material") }
         let writes = pageProbe?.measuredWrites ?? []
-        for write in writes {
+        let rawWrites = pageProbe?.measuredRawWrites ?? []
+        for write in writes + rawWrites {
             if let operation = io.pending.removeValue(forKey: write) { io.storedWrites[write] = operation }
             guard io.storedWrites[write] != nil else { throw fail("Missing captured box write operation") }
         }
-        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes,
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes, rawWrites: rawWrites,
                                    width: measured.width, height: measured.height, depth: measured.depth)
     }
 
@@ -208,7 +204,8 @@ extension EngineJob {
         try advanceLayoutProbe()
         guard let box = pageProbe?.measuredBox else { throw fail("Missing stored horizontal box") }
         let writes = pageProbe?.measuredWrites ?? []
-        storeBox(StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes, width: box.width, height: box.height,
+        storeBox(StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes,
+                                     rawWrites: pageProbe?.measuredRawWrites ?? [], width: box.width, height: box.height,
                                      depth: box.depth), in: register, global: global)
     }
 }

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{0e10000000}\typeout{BAREN-FPL:0=\fp_use:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{-0e2147483647}\typeout{BAREN-FPL:1=\fp_use:N\l_probe_fp}
+\fp_set:Nn\l_probe_fp{-0e-2147483647}\typeout{BAREN-FPL:2=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

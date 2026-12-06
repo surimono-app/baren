@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\def\callback{\typeout{BAREN-FPL:callback=\fp_use:N\l_probe_fp}}
+\afterassignment\callback\fp_set:Nn\l_probe_fp{2.5}
+\typeout{BAREN-FPL:after=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -227,6 +227,7 @@ extension EngineJob {
     \let\exp_args:NV\baren@expNV
     \protected\def\cs_generate_variant:Nn{\baren@makevariant}
     \protected\def\cs_generate_variant:cn#1{\expandafter\cs_generate_variant:Nn\csname#1\endcsname}
+    \cs_generate_variant:Nn\tl_to_str:n{V}
     \protected\def\ExpandArgs#1{\csname exp_args:N#1\endcsname}
     \let\exp_args:Nnnv\baren@expnnv
     \protected\def\tl_map_inline:nn{\baren@maptl}

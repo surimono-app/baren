@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}\report{initial}\noindent\leaders\hbox{X\here{direct}}\hskip40pt\par
+\setbox0=\hbox{$a\here{math}$}\noindent\leaders\box0\hskip40pt\par\ifvoid0\typeout{BAREN-POS:void}\else\typeout{BAREN-POS:kept}\fi
+\clearpage\report{after}C\end{document}

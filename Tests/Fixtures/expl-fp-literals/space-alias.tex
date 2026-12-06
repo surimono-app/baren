@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\def\makespacetoken#1{\let\myspace=~#1}\makespacetoken{~}
+\fp_set:Nn\l_probe_fp{1\myspace2}
+\typeout{BAREN-FPL:alias=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

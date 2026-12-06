@@ -1,0 +1,6 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{meta .meta:n={x=1}, x .code:n={\immediate\write16{NEXT-TEMPLATE:x=#1}}}
+\tl_set:Nn\l_keys_key_tl{before}
+{\globaldefs=1\relax\keys_set_known:nnN{probe}{meta}\l_tmpa_clist\immediate\write16{NEXT-TEMPLATE:inside=\l_keys_key_tl}}
+\typeout{NEXT-TEMPLATE:after=\l_keys_key_tl}
+\ExplSyntaxOff\begin{document}A\end{document}

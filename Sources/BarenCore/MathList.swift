@@ -74,6 +74,7 @@ indirect enum MathItem {
     case delimited(MathDelimiterCode, [MathItem], MathDelimiterCode)
     case rule(width: Int64, height: Int64, depth: Int64)
     case space(MathSpace), penalty(Int64), discretionary(DiscretionaryLists)
+    case deferredIO(DeferredMathOperation)
 
     func mathCharacter(includingScripts: Bool) -> (Int, UInt8)? {
         switch self {
@@ -125,6 +126,7 @@ struct MathParser {
     var discretionaries: [DiscretionaryLists] = []
     var arrayFormats: [MathArrayFormat] = []
     var scannedGlues: [ScannedMathGlue] = []
+    var deferredOperations: [DeferredMathOperation] = []
     private(set) var glueIndex = 0
     private(set) var arrayBoundary: String? = nil
     var index = 0
@@ -180,6 +182,12 @@ struct MathParser {
                     let id = try mathCode(maximum: 4095)
                     guard discretionaries.indices.contains(id) else { throw error("Unknown discretionary list") }
                     list.append(.discretionary(discretionaries[id]))
+                    continue
+                }
+                if name == "barenio" {
+                    let index = try mathCode(maximum: 65_535)
+                    guard deferredOperations.indices.contains(index) else { throw error("Unknown deferred math operation") }
+                    list.append(.deferredIO(deferredOperations[index]))
                     continue
                 }
                 if name == "penalty" {

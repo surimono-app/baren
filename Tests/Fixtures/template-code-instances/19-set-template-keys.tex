@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{keys}{0}
+\DeclareTemplateInterface{keys}{base}{0}{number:integer=1,size:length=1pt,math:muskip=1mu,space:skip=1pt,items:commalist=a,literal:tokenlist=A}
+\DeclareTemplateCode{keys}{base}{0}{number=\l_probe_number_int,size=\l_probe_size_dim,math=\l_probe_math_muskip,space=\l_probe_space_skip,items=\l_probe_items_clist,literal=\l_probe_literal_tl}{}
+\SetTemplateKeys{keys}{base}{number=9,size=2pt,math=3mu,space=4pt,items={b,c},literal=B,unknown=ignored}
+\typeout{NEXT-TEMPLATE:keys=\int_use:N\l_probe_number_int/\dim_use:N\l_probe_size_dim/\muskip_use:N\l_probe_math_muskip/\skip_use:N\l_probe_space_skip/\clist_use:Nn\l_probe_items_clist{+}/\tl_to_str:V\l_probe_literal_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

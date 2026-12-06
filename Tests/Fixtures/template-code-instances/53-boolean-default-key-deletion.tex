@@ -1,0 +1,8 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\keys_define:nn{probe}{flag.undefine:}
+\cs_if_exist:cTF{key~default~>~probe/flag}{\typeout{NEXT-TEMPLATE:default=present}}{\typeout{NEXT-TEMPLATE:default=absent}}
+\keys_define:nn{probe}{flag.code:n={\typeout{NEXT-TEMPLATE:value=[#1]}}}
+\keys_set_known:nnN{probe}{flag}\l_tmpa_clist
+\typeout{NEXT-TEMPLATE:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff\begin{document}A\end{document}

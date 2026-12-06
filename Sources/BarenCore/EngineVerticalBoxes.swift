@@ -60,11 +60,7 @@ extension EngineJob {
     }
 
     private func positioned(_ box: StoredHorizontalBox, shift: Int64, stored: Bool) throws -> PositionedRegisterBox {
-        var writes: [Int: Int] = [:]
-        for id in box.writes {
-            guard let operation = io.storedWrites[id] else { throw fail("Missing stored write operation") }
-            writes[id] = try queueOperation(operation, stored: stored)
-        }
+        let writes = try copyStoredOperations(box.writes, stored: stored)
         return PositionedRegisterBox(material: box.material, width: box.width, height: box.height,
                                      depth: box.depth, shift: shift + box.contentOffset, writes: writes)
     }

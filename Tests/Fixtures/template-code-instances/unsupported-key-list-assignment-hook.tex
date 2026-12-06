@@ -1,0 +1,5 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{x .code:n={\typeout{NEXT-TEMPLATE:key=#1}}}
+\def\callback{\typeout{NEXT-TEMPLATE:hook=\l_keys_key_tl}}
+\afterassignment\callback\keys_set:nn{probe}{x=1}
+\ExplSyntaxOff\begin{document}A\end{document}

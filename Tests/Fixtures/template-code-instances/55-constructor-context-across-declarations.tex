@@ -1,0 +1,16 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{read.code:n={\typeout{NEXT-TEMPLATE:#1=\int_use:N\l_keys_choice_int}}}
+\cs_new_eq:NN\probe_tl_new:N\tl_new:N
+\cs_set_protected:Npn\tl_new:N#1{\probe_tl_new:N#1\int_set:Nn\l_keys_choice_int{7}}
+\keys_define:nn{probe}{text.tl_set:N=\l_probe_text_tl,read.initial:n=after-tl}
+\cs_set_eq:NN\tl_new:N\probe_tl_new:N
+\cs_new_eq:NN\probe_int_new:N\int_new:N
+\cs_set_protected:Npn\int_new:N#1{\probe_int_new:N#1\int_set:Nn\l_keys_choice_int{8}}
+\keys_define:nn{probe}{number.int_set:N=\l_probe_number_int,read.initial:n=after-int}
+\cs_set_eq:NN\int_new:N\probe_int_new:N
+\cs_new_eq:NN\probe_bool_new:N\bool_new:N
+\cs_set_protected:Npn\bool_new:N#1{\probe_bool_new:N#1\int_set:Nn\l_keys_choice_int{9}}
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_flag_bool,read.initial:n=after-bool}
+\cs_set_eq:NN\bool_new:N\probe_bool_new:N
+\typeout{NEXT-TEMPLATE:after=\int_use:N\l_keys_choice_int}
+\ExplSyntaxOff\begin{document}A\end{document}

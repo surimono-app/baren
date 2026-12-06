@@ -8,7 +8,7 @@ enum NumericRegister {
 }
 
 extension EngineJob {
-    private func isScannedSpace(_ token: TeXToken) -> Bool {
+    func isScannedSpace(_ token: TeXToken) -> Bool {
         if token.symbol.category == 10 { return true }
         if case .alias(let original)? = getMeaning(token) { return original.category == 10 }
         return false
@@ -102,6 +102,9 @@ extension EngineJob {
         if case .characterConstant(let code)? = getMeaning(token) { return code }
         if case .japaneseCharacterConstant(let code)? = getMeaning(token) { return code }
         switch primitiveName(token) {
+        case "pdflastxpos", "pdflastypos":
+            try synchronizeFileIO()
+            return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)
         case "interactionmode": return state.interactionMode
         case "lastpenalty":
             if inWriteExpansion { return 0 }

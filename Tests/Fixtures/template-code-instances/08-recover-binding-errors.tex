@@ -1,0 +1,25 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{recover}{0}
+\DeclareTemplateInterface{recover}{base}{0}
+ {first:tokenlist=A,missing:integer=3}
+\cs_set_protected:Npn\msg_error:nnn#1#2#3
+ {\typeout{NEXT-TEMPLATE:error=#1/#2/#3}}
+\cs_set_protected:Npn\msg_error:nnnnn#1#2#3#4#5
+ {\typeout{NEXT-TEMPLATE:error=#1/#2/#3/#4/#5}}
+\DeclareTemplateCode{recover}{base}{0}
+ {first=\l_probe_first_tl,unknown=\l_probe_unknown_tl}{}
+\cs_if_exist:NTF\l_probe_first_tl
+ {\typeout{NEXT-TEMPLATE:first-variable=present}}{\typeout{NEXT-TEMPLATE:first-variable=absent}}
+\cs_if_exist:NTF\l_probe_unknown_tl
+ {\typeout{NEXT-TEMPLATE:unknown-variable=present}}{\typeout{NEXT-TEMPLATE:unknown-variable=absent}}
+\cs_if_exist:cTF{template~code~>~recover/base}
+ {\typeout{NEXT-TEMPLATE:code-after-errors=present}}{\typeout{NEXT-TEMPLATE:code-after-errors=absent}}
+\prop_get:cnN{template~vars~>~recover/base}{first}\l_tmpa_tl
+\typeout{NEXT-TEMPLATE:stored-variable=\tl_to_str:V\l_tmpa_tl}
+\prop_get:cnN{template~vars~>~recover/base}{missing}\l_tmpa_tl
+\quark_if_no_value:NTF\l_tmpa_tl
+ {\typeout{NEXT-TEMPLATE:missing-mapping=absent}}{\typeout{NEXT-TEMPLATE:missing-mapping=present}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

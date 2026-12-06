@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_unused_tl
+\keys_set_known:nnnN{root/module}{missing=M,bare}{}\l_probe_unused_tl
+\typeout{NEXT-TEMPLATE:paths=\tl_to_str:V\l_probe_unused_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

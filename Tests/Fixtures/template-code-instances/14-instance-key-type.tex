@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{child}{1}
+\DeclareTemplateInterface{child}{base}{1}{label:tokenlist=child}
+\DeclareTemplateCode{child}{base}{1}{label=\l_probe_label_tl}
+ {\typeout{NEXT-TEMPLATE:child=\tl_to_str:V\l_probe_label_tl/#1}}
+\DeclareInstance{child}{saved}{base}{}
+\NewTemplateType{parent}{0}
+\DeclareTemplateInterface{parent}{base}{0}{child:instance{child}=saved}
+\DeclareTemplateCode{parent}{base}{0}{child=\probe_child:}{\probe_child:{argument}}
+\DeclareInstance{parent}{saved}{base}{}
+\UseInstance{parent}{saved}
+\ExplSyntaxOff
+\begin{document}X\end{document}

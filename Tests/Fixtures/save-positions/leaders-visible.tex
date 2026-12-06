@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}\report{initial}
+\setbox0=\hbox{X\here{hidden-text}}\setbox1=\hbox{$a\here{hidden-math}$}
+\noindent\here{before}A\leaders\copy0\hskip40pt B\here{after-first}\par
+\noindent A\leaders\copy1\hskip40pt B\here{after-second}\par
+\noindent\hbox{A\leaders\hbox{X\here{hidden-direct}}\hskip40pt B}\par
+\clearpage\report{after-page}C\end{document}

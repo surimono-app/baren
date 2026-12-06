@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}
+\pdfpageheight=0pt
+\noindent\here{page1}X\clearpage\report{after-page1}C\end{document}

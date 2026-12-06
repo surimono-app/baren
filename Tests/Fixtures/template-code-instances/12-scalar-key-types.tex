@@ -1,0 +1,20 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{scalar}{0}
+\DeclareTemplateInterface{scalar}{base}{0}{
+ flag:boolean=true,items:commalist={a,{b,c},d},number:integer=3+4,
+ size:length=1pt+2sp,math:muskip=2mu plus 1fil,space:skip=3pt minus 1pt,
+ literal:tokenlist=\probe_dynamic:}
+\DeclareTemplateCode{scalar}{base}{0}{
+ flag=\l_probe_flag_bool,items=\l_probe_items_clist,number=\l_probe_number_int,
+ size=\l_probe_size_dim,math=\l_probe_math_muskip,space=\l_probe_space_skip,
+ literal=\l_probe_literal_tl}{
+ \bool_if:NTF\l_probe_flag_bool{\typeout{NEXT-TEMPLATE:flag=true}}{\typeout{NEXT-TEMPLATE:flag=false}}
+ \typeout{NEXT-TEMPLATE:items=\clist_use:Nn\l_probe_items_clist{/}}
+ \typeout{NEXT-TEMPLATE:number=\int_use:N\l_probe_number_int,size=\dim_use:N\l_probe_size_dim}
+ \typeout{NEXT-TEMPLATE:math=\muskip_use:N\l_probe_math_muskip,space=\skip_use:N\l_probe_space_skip}
+ \typeout{NEXT-TEMPLATE:literal=\tl_to_str:V\l_probe_literal_tl}}
+\DeclareInstance{scalar}{saved}{base}{}
+\UseInstance{scalar}{saved}
+\ExplSyntaxOff
+\begin{document}X\end{document}

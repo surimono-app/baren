@@ -63,8 +63,10 @@ final class ExplFloatingPointStorageTests: XCTestCase {
         }
     }
 
-    func testStorageDoesNotPretendToEvaluateFloatingPointExpressions() throws {
-        let cases = ["unsupported-expression.tex": "fp_set:Nn", "unsupported-decimal.tex": "fp_to_decimal:N"]
+    func testFormerDecimalBoundaryNowReadsStoredZero() throws { try compare("unsupported-decimal.tex") }
+
+    func testStorageDoesNotPretendToEvaluateGeneralFloatingPointExpressions() throws {
+        let cases = ["unsupported-expression.tex": "fp_set:Nn"]
         for (name, command) in cases {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
                 files: ["main.tex": input(name), "probe.cls": ""])) { error in

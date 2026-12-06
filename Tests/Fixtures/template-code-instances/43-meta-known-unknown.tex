@@ -1,0 +1,5 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{meta .meta:n={missing=1}, good .code:n={\typeout{NEXT-TEMPLATE:good=#1}}}
+\keys_set_known:nnN{probe}{meta,good=2}\l_tmpa_clist
+\typeout{NEXT-TEMPLATE:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff\begin{document}A\end{document}

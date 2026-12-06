@@ -160,7 +160,9 @@ extension EngineJob {
         guard !isPackingRunningHead else {
             throw fail("Math font state inside a running head is unsupported", at: start)
         }
-        guard !preamble || !measuredGroups.isEmpty else { throw fail("Math before begin of document") }
+        guard !preamble || !measuredGroups.isEmpty || (storesBoxWrites && delimiter.inline) else {
+            throw fail("Math before begin of document")
+        }
         guard !inMathMode, saved.count < 512 else { throw fail("Nested math or group limit exceeded") }
         let depth = saved.count
         beginGroup(.mathShift, semi: true)
@@ -200,6 +202,7 @@ extension EngineJob {
         var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
         var scannedGlues: [ScannedMathGlue] = []
         var capturedBoxes: [MathBox] = []
+        var deferredOperations: [DeferredMathOperation] = []
         var nestedLists = 0
         // A mathchoice opens four consecutive subsidiary lists at this depth.
         var remainingChoices: [Int: Int] = [:]
@@ -304,6 +307,7 @@ extension EngineJob {
                 geometry.capturedBoxes = capturedBoxes
                 geometry.discretionaries = discretionaries
                 geometry.scannedGlues = scannedGlues
+                geometry.deferredOperations = deferredOperations
                 geometry.equationNumber = number
                 if alignedDisplay {
                     guard source.isEmpty else { throw fail("Material after display alignment is unsupported") }
@@ -330,7 +334,19 @@ extension EngineJob {
             }
 
             var fragment: String
-            if name == "discretionary" || name == "-" {
+            if name == "pdfsavepos" || name == "write" || name == "openout" || name == "closeout" {
+                let id: Int
+                if name == "pdfsavepos" { id = try appendSavedPosition(at: token.point, emitNode: false) }
+                else {
+                    guard let captured = try outputCommand(name!, immediate: false, at: token.point, emitNode: false) else {
+                        throw fail("Missing deferred math operation")
+                    }
+                    id = captured
+                }
+                guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
+                fragment = "\\barenio " + String(deferredOperations.count) + " "
+                deferredOperations.append(.init(id: id, savesPosition: name == "pdfsavepos"))
+            } else if name == "discretionary" || name == "-" {
                 guard discretionaries.count < 4096 else { throw fail("Too many discretionary lists in a formula") }
                 fragment = "\\barendisc " + String(discretionaries.count) + " "
                 let lists = name == "-" ? implicitDiscretionary(at: token.point) : try readDiscretionary(at: token.point)
@@ -409,6 +425,8 @@ extension EngineJob {
                 let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
                 fragment = kind + String(capturedBoxes.count) + " "
                 var box = try layout.mathBox(captured)
+                let replacements = try copyStoredOperations(captured.writes, stored: storesBoxWrites)
+                box.remapDeferredOperations(replacements)
                 if shift != 0 {
                     for i in box.runs.indices { box.runs[i].ySP += shift }
                     for i in box.rules.indices { box.rules[i].ySP += shift }

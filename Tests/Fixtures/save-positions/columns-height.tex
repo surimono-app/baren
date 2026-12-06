@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}\twocolumn\pdfpageheight=500pt
+\noindent\here{left-height}A\newpage\report{between-columns}\pdfpageheight=700pt
+\noindent\here{right-height}B\clearpage\report{after-page}C\end{document}

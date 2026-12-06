@@ -150,9 +150,7 @@ private extension Word {
         guard !replacements.isEmpty else { return self }
         var copy = self
         for index in copy.fragments.indices {
-            if case .write(let old) = copy.fragments[index].mark, let new = replacements[old] {
-                copy.fragments[index].mark = .write(new)
-            }
+            copy.fragments[index].remapDeferredOperations(replacements)
         }
         for (index, span) in packedSpans { copy.packedSpans[index] = span.remappingWrites(replacements) }
         return copy
@@ -269,6 +267,9 @@ struct ParagraphLayout {
     // this same paragraph use it without waiting for another input event.
     var restoreStandardOutputMaximumDepth: (() throws -> Int64)?
     private var pendingIO: [Int: [Int]] = [:]
+    // A vertical whatsit can fall between two glues rather than on a line's
+    // baseline. Its own cumulative glue prefix determines the final offset.
+    private var verticalIOFlex: [Int: PageFlex] = [:]
 
     mutating func takeStandardOutputTransitions() -> [StandardOutputTransition] {
         let records = standardOutputTransitions
@@ -321,6 +322,7 @@ struct ParagraphLayout {
     private var rawStoredBoxes: [Int: Word] = [:]
     private var storedFragmentCount = 0
     private(set) var measuredWrites: [Int] = []
+    private(set) var measuredRawWrites: [Int] = []
     private(set) var measuredDiscretionaryNodes: Int?
     private var measuredBoxDepth = 0
     private(set) var measuredBox: (width: Int64, height: Int64, depth: Int64)?
@@ -795,8 +797,8 @@ struct ParagraphLayout {
             addMark(.pgf(instruction), source: source)
         case let .dviPaperSpecial(instruction, source):
             addMark(.dviPaper(instruction), source: source)
-        case let .deferredIO(id):
-            addMark(.write(id), source: SourcePoint(file: "", line: 0, column: 0))
+        case let .deferredIO(id, savesPosition):
+            addMark(savesPosition ? .savePosition(id) : .write(id), source: SourcePoint(file: "", line: 0, column: 0))
         case let .inlineAnchor(id, source):
             if measuredBoxDepth > 0 { addMark(.anchor(id), source: source); break }
             guard !id.isEmpty, anchorNames.insert(id).inserted else {
@@ -1271,7 +1273,7 @@ struct ParagraphLayout {
                 word.fragments += content.fragments
             } else {
                 for var fragment in content.fragments {
-                    if case .write(let id) = fragment.mark, let copy = writes[id] { fragment.mark = .write(copy) }
+                    fragment.remapDeferredOperations(writes)
                     word.fragments.append(fragment)
                 }
             }
@@ -1454,9 +1456,10 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
+        pendingIO[page, default: []].append(contentsOf: math.deferredOperationIDs)
     }
 
     private mutating func placeMath(_ source: String, at point: SourcePoint, skips: DisplaySkips? = nil,
@@ -1670,7 +1673,13 @@ struct ParagraphLayout {
         } else if needPage || pages.isEmpty {
             pendingMarks.append(mark)
         } else {
-            placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
+            if let id = mark.deferredOperationID {
+                let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
+                verticalIOFlex[id] = (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
+                placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
+            } else {
+                placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
+            }
             glueBreakAllowed = true
         }
     }
@@ -1693,7 +1702,15 @@ struct ParagraphLayout {
         case .footnote(let note): lineFootnotes.append(note)
         case .float(let box): lineFloats.append(box)
         case .pageMark(let mark): runningMarks[page, default: []].append(mark)
-        case .write(let id): pendingIO[page, default: []].append(id)
+        case .write(let id), .savePosition(let id):
+            pendingIO[page, default: []].append(id)
+            pages[page].trackPaintOrder()
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            let savesPosition: Bool
+            if case .savePosition = mark { savesPosition = true } else { savesPosition = false }
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0,
+                                              deferredIO: id, savesPosition: savesPosition))
         case .anchor(let id): pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
         }
     }
@@ -1971,8 +1988,16 @@ struct ParagraphLayout {
             let start = boxes[i].start
             let end = i + 1 < boxCount ? boxes[i + 1].start : cut
             for k in start.runs..<end.runs { pages[page].runs[k] = pages[page].runs[k].offset(byX: 0, y: dy) }
-            for k in start.rules..<end.rules { pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy) }
+            for k in start.rules..<end.rules {
+                if let id = pages[page].rules[k].deferredIO, verticalIOFlex[id] != nil { continue }
+                pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
+            }
             for k in start.anchors..<end.anchors { pages[page].anchors[k] = pages[page].anchors[k].offset(byX: 0, y: dy) }
+        }
+        for k in 0..<cut.rules {
+            guard let id = pages[page].rules[k].deferredIO, let prefix = verticalIOFlex[id] else { continue }
+            let dy = try columnTopGlue.widthSP + adjustment.offset(beforeBody + prefix)
+            pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
         }
     }
 
@@ -2042,6 +2067,34 @@ struct ParagraphLayout {
         outputCompleted = true
         clearPageHistory()
         needPage = true
+        // Whatsits alone do not start a new page. Keep a carried prefix on
+        // the contribution list until an actual box arrives; a later glue,
+        // clearpage, or end of input must not manufacture an empty sheet.
+        if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
+           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil }) {
+            let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
+            var prefix: [LayoutMark] = []
+            for step in order {
+                switch step.kind {
+                case "rule":
+                    let rule = remainingRules[step.index - cut.rules]
+                    if let id = rule.deferredIO {
+                        prefix.append(rule.savesPosition ? .savePosition(id) : .write(id))
+                        verticalIOFlex.removeValue(forKey: id)
+                    } else if let special = rule.pgf { prefix.append(.pgf(special)) }
+                    else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
+                case "colorPush": prefix.append(.color(.push(step.index)))
+                case "colorPop": prefix.append(.color(.pop))
+                case "colorSet": prefix.append(.color(.set(step.index)))
+                default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
+                }
+            }
+            prefix.append(contentsOf: remainingAnchors.map { .anchor($0.id) })
+            prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
+            pendingMarks.insert(contentsOf: prefix, at: 0)
+            previousLine = nil
+            return nil
+        }
         for note in carriedNotes { try admitFootnote(note) }
         try ensurePage()
         let next = pages.count - 1
@@ -2062,7 +2115,26 @@ struct ParagraphLayout {
             })
         }
         pages[next].runs.append(contentsOf: remainingRuns.map { $0.offset(byX: horizontalOffset, y: offset) })
-        pages[next].rules.append(contentsOf: remainingRules.map { $0.offset(byX: horizontalOffset, y: offset) })
+        // Whatsits before the first carried box precede the new topskip.
+        // TeX discards intervening leading glue while retaining those nodes;
+        // moving them relative to the old box baseline would retain that glue.
+        let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainingRules.count
+        var leadingVerticalIDs: Set<Int> = []
+        for (position, rule) in remainingRules.enumerated() {
+            if position < leadingRules, let id = rule.deferredIO, verticalIOFlex[id] != nil {
+                pages[next].rules.append(rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP))
+                verticalIOFlex[id] = PageFlex()
+                leadingVerticalIDs.insert(id)
+            } else { pages[next].rules.append(rule.offset(byX: horizontalOffset, y: offset)) }
+        }
+        if cut.boxes > 0, let first {
+            let newFirstFlex = try topFlex()
+            for rule in remainingRules {
+                if let id = rule.deferredIO, !leadingVerticalIDs.contains(id), let prefix = verticalIOFlex[id] {
+                    verticalIOFlex[id] = prefix - first.cumulativeFlex + newFirstFlex
+                }
+            }
+        }
         pages[next].anchors.append(contentsOf: remainingAnchors.map { $0.offset(byX: horizontalOffset, y: offset) })
         pendingIO[next, default: []].append(contentsOf: remainingWrites)
         runningMarks[next, default: []].append(contentsOf: remainingMarks)
@@ -2290,10 +2362,6 @@ struct ParagraphLayout {
                 pages[index] = first.page
             }
         }
-        standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
-            writes: writes.map { (id: $0, page: pageNumber, marks: outputMarks) },
-            pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
-            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0))
         let headings: [RunningMark] = marks.compactMap { if case .running(let value) = $0 { return value }; return nil }
         let firstRight = headings.first?.right ?? lastRunningMark.right
         for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
@@ -2354,6 +2422,19 @@ struct ParagraphLayout {
                 pages[index].appendRun(run)
             }
         }
+        let locations = try pages[index].takeDeferredLocations()
+        var occurrences: [Int: Int] = [:]
+        let shipped = writes.map { id -> ShippedTeXOperation in
+            let occurrence = occurrences[id, default: 0]
+            occurrences[id] = occurrence + 1
+            let position = locations[id].flatMap { $0.indices.contains(occurrence) ? $0[occurrence] : nil }
+            return ShippedTeXOperation(id: id, page: pageNumber, marks: outputMarks,
+                                       xSP: position?.x, ySP: position?.y)
+        }
+        standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
+            writes: shipped,
+            pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
+            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
         onceStyle = nil
@@ -2414,7 +2495,12 @@ struct ParagraphLayout {
         // (also used by onecolumn). Like a real deferred write it can precede
         // a legal break at topskip, even on a page with no visible text.
         if !pendingMarks.isEmpty || clearPageWritePending {
-            for mark in pendingMarks { placeMark(mark, at: left, y: top) }
+            for mark in pendingMarks {
+                if let id = mark.deferredOperationID {
+                    verticalIOFlex[id] = PageFlex()
+                    placeMark(mark, at: left, y: top - firstBaselineOffset)
+                } else { placeMark(mark, at: left, y: top) }
+            }
             pendingMarks.removeAll(keepingCapacity: true)
             clearPageWritePending = false
             if usesTopSkip && openFloat == nil && capturingColumnHeading == nil {
@@ -2796,8 +2882,9 @@ struct ParagraphLayout {
         guard storedFragmentCount <= 1_000_000 else { throw EngineDiagnostic(point: point, reason: "Stored box material limit exceeded") }
         storedBoxes[id] = content
         rawStoredBoxes[id] = raw
-        let writes = content.fragments.compactMap { if case .write(let value) = $0.mark { return value }; return nil }
-        lastTakenHorizontalBox = (StoredHorizontalBox(id: id, material: id, writes: writes, width: content.width,
+        let writes = content.fragments.flatMap(\.deferredOperationIDs)
+        lastTakenHorizontalBox = (StoredHorizontalBox(id: id, material: id, writes: writes,
+                                                       rawWrites: raw?.fragments.flatMap(\.storedOperationIDs) ?? [], width: content.width,
                                                        height: content.height, depth: content.depth), material)
         word.fragments.removeSubrange(start...)
         word.packedSpans = word.packedSpans.filter { $0.key < start }
@@ -2864,7 +2951,7 @@ struct ParagraphLayout {
                 if let span = content.packedSpans[index] {
                     let first = word.fragments.count
                     for var part in content.fragments[index ..< index + span.count] {
-                        if case .write(let old) = part.mark, let new = writes[old] { part.mark = .write(new) }
+                        part.remapDeferredOperations(writes)
                         word.fragments.append(part)
                         word.width += part.width
                     }
@@ -2879,7 +2966,7 @@ struct ParagraphLayout {
                 }
                 var fragment = content.fragments[index]
                 index += 1
-                if case .write(let old) = fragment.mark, let new = writes[old] { fragment.mark = .write(new) }
+                fragment.remapDeferredOperations(writes)
                 if let penalty = fragment.horizontalPenalty {
                     // Unboxing exposes the original node to the paragraph;
                     // forced and permitted breaks must re-enter its breaker.
@@ -2894,8 +2981,17 @@ struct ParagraphLayout {
                     lastHorizontalGlue = glue
                     continue
                 }
-                guard fragment.japanese == nil, fragment.leader == nil, !fragment.endsJapaneseBox else {
-                    throw EngineDiagnostic(point: point, reason: "Unpacking Japanese material or leaders into a paragraph is unsupported")
+                if let leader = fragment.leader {
+                    word.leaderPrefixExtents[word.fragments.count] = (word.height, word.depth)
+                    word.fragments.append(fragment)
+                    word.width += fragment.width
+                    word.height = max(word.height, leader.height - fragment.shiftedBaselineSP)
+                    word.depth = max(word.depth, leader.depth + fragment.shiftedBaselineSP)
+                    lastHorizontalGlue = fragment.flexGlue
+                    continue
+                }
+                guard fragment.japanese == nil, !fragment.endsJapaneseBox else {
+                    throw EngineDiagnostic(point: point, reason: "Unpacking Japanese material into a paragraph is unsupported")
                 }
                 var height: Int64 = 0, depth: Int64 = 0
                 if let glyph = fragment.encodedGlyph { height = glyph.height; depth = glyph.depth }
@@ -2922,7 +3018,7 @@ struct ParagraphLayout {
             for (start, span) in content.packedSpans { word.packedSpans[first + start] = span.remappingWrites(writes) }
             word.boxNestingDepth = max(word.boxNestingDepth, content.boxNestingDepth)
             for var fragment in content.fragments {
-                if case .write(let old) = fragment.mark, let new = writes[old] { fragment.mark = .write(new) }
+                fragment.remapDeferredOperations(writes)
                 word.fragments.append(fragment)
             }
             word.width += content.width
@@ -2954,7 +3050,8 @@ struct ParagraphLayout {
                 rawStoredBoxes[id] = raw
             }
             storedBoxes[id] = word
-            measuredWrites = word.fragments.compactMap { if case .write(let id) = $0.mark { return id }; return nil }
+            measuredWrites = word.fragments.flatMap(\.deferredOperationIDs)
+            measuredRawWrites = open.rawBox?.fragments.flatMap(\.storedOperationIDs) ?? []
         }
         word = open.outerWord
         horizontalMode = open.wasHorizontal
@@ -3011,13 +3108,13 @@ struct ParagraphLayout {
         for var fragment in word.fragments {
             fragment.resolveRule(height: stored.height, depth: stored.depth)
             switch fragment.mark {
-            case .color, .pgf, .dviPaper:
+            case .color, .pgf, .dviPaper, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             default: break
             }
             if role == "footnote" {
-                if case .write = fragment.mark { continue }
+                if fragment.mark?.deferredOperationID != nil { continue }
                 if case .anchor = fragment.mark {
                     try output.drawFragment(fragment, at: x, role: role)
                     continue
@@ -3046,7 +3143,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         return box
     }
@@ -3060,7 +3157,7 @@ struct ParagraphLayout {
         guard word.boxNestingDepth < 512 else {
             throw EngineDiagnostic(point: open.source, reason: "Stored horizontal box nesting limit exceeded (512 levels)")
         }
-        if word.boxNestingDepth >= 64, word.fragments.contains(where: { if case .write = $0.mark { return true }; return false }) {
+        if word.boxNestingDepth >= 64, word.fragments.contains(where: { $0.mark?.deferredOperationID != nil }) {
             throw EngineDiagnostic(point: open.source, reason: "Stored horizontal box nesting with deferred writes exceeds 64 levels")
         }
         let natural = word.width
@@ -3826,6 +3923,13 @@ struct ParagraphLayout {
     private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
+        // A leader is still a glue node. TeX replaces the final paragraph
+        // glue with its terminating fill, so an unretained tail tile must not
+        // paint, contribute its height, or execute its nested whatsits.
+        if horizontalBoxes.isEmpty, let tail = word.fragments.last,
+           tail.leader != nil, tail.flexGlue != nil {
+            try consume(.removeLastGlue(tail.source))
+        }
         // A trailing literal space is removed by \par. The preceding JFM
         // boundary survives on the shipped line and participates in justification.
         if word.fragments.isEmpty, let tail = word.retainedJapaneseTail, !words.isEmpty {
@@ -4211,7 +4315,7 @@ extension ParagraphLayout {
             enclosing.storedFragmentCount += line.fragments.count
             guard enclosing.storedFragmentCount <= 1_000_000 else { throw BarenError("Stored box material limit exceeded") }
             enclosing.storedBoxes[id] = line
-            let writes = line.fragments.compactMap { if case .write(let id) = $0.mark { return id }; return nil }
+            let writes = line.fragments.flatMap(\.deferredOperationIDs)
             enclosing.measuredParagraphLines.append(StoredHorizontalBox(id: id, material: id, writes: writes,
                 precedingPenalty: packedParagraphPenalties[index], width: line.width, height: line.height, depth: line.depth))
         }

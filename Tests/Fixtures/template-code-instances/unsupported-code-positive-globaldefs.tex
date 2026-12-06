@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{global}{0}\DeclareTemplateInterface{global}{base}{0}{value:tokenlist=A}
+{\globaldefs=1\relax\DeclareTemplateCode{global}{base}{0}{value=\l_probe_value_tl}{}}
+\cs_if_exist:cT{template~code~>~global/base}{\typeout{NEXT-TEMPLATE:code=global}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

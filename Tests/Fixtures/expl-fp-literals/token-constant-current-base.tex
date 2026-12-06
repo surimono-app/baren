@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\cs_new_eq:NN\savedconst:Nn\tl_const:Nn
+\cs_new_eq:NN\savedvariant:Nx\tl_const:Nx
+\cs_set_protected:Npn\tl_const:Nn#1#2{\typeout{BAREN-FPL:base}\savedconst:Nn#1{#2}}
+\savedvariant:Nx\c_current_value_tl{1.25}
+\cs_set_eq:NN\tl_const:Nn\savedconst:Nn
+\fp_set:NV\l_probe_fp\c_current_value_tl
+\typeout{BAREN-FPL:value=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

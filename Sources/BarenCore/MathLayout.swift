@@ -71,7 +71,7 @@ struct MathLayout {
                 continue
             }
             switch item {
-            case .penalty, .discretionary:
+            case .penalty, .discretionary, .deferredIO:
                 atoms.append((item, .ordinary, style, cramped, true))
                 breaksPair = true
                 continue
@@ -126,6 +126,14 @@ struct MathLayout {
                 hasFirstNode = true
             }
             if case .penalty(let value) = atom.item { appendPenalty(value); continue }
+            if case .deferredIO(let operation) = atom.item {
+                result.addRule(MathRule(xSP: result.widthSP, ySP: 0, widthSP: 0, heightSP: 0,
+                                        deferredIO: operation.id, savesPosition: operation.savesPosition))
+                breaks?.hasNucleus = true
+                // A whatsit is not an atom: it neither changes adjacent atom
+                // classes nor contributes inter-atom space or box dimensions.
+                continue
+            }
             if case .space(let space) = atom.item, pendingDisplacement {
                 switch space {
                 case .fixed, .mu:
@@ -262,6 +270,7 @@ struct MathLayout {
     func box(_ item: MathItem, style: MathStyle, cramped: Bool) throws -> MathBox {
         let em = size(style)
         switch item {
+        case .deferredIO: throw BarenError("A deferred math operation cannot be used as an operand")
         case .discretionary: throw BarenError("A discretionary cannot be used as a math operand")
         case .penalty: throw BarenError("A math penalty cannot be used as an operand")
         case .style: throw BarenError("A math style cannot be used as an operand")

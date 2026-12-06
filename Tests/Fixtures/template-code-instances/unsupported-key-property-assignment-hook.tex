@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_hook{\typeout{NEXT-TEMPLATE:hook}}\afterassignment\probe_hook\keys_define:nn{typed}{value.int_set:N=\l_probe_value_int}
+\ExplSyntaxOff
+\begin{document}X\end{document}

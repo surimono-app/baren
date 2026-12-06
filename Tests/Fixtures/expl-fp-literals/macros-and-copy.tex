@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\cs_new:Npn\sfpvalue{1.25}
+\fp_set:Nn\l_probe_fp{\sfpvalue}
+\typeout{BAREN-FPL:first=\fp_to_decimal:N\l_probe_fp}
+\cs_set:Npn\sfpvalue{3}
+\fp_set:Nn\l_probe_fp{\sfpvalue}
+\fp_set:Nn\l_other_fp{\l_probe_fp}
+\typeout{BAREN-FPL:copy=\fp_to_decimal:N\l_other_fp}
+\cs_new_protected:Npn\protectedvalue{4.5}
+\fp_set:Nn\l_probe_fp{\protectedvalue}
+\typeout{BAREN-FPL:protected=\fp_to_decimal:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

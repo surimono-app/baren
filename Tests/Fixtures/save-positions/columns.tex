@@ -1,0 +1,8 @@
+\documentclass[twocolumn]{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}
+\report{initial}
+\noindent\here{left}Left\newpage\report{between-columns}
+\noindent\here{right}Right\clearpage\report{after-physical-page}C\end{document}

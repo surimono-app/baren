@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{typed}{local.int_set:c=l_probe_local_int,global.dim_gset:N=\g_probe_global_dim,items.clist_set:c=l_probe_items_clist}
+\int_set:Nn\l_probe_local_int{2}\dim_gset:Nn\g_probe_global_dim{1pt}
+{\keys_set:nn{typed}{local=7,global=3pt,items={a,{b,c}}}
+ \typeout{NEXT-TEMPLATE:inside=\int_use:N\l_probe_local_int/\dim_use:N\g_probe_global_dim/\clist_use:Nn\l_probe_items_clist{+}}}
+\typeout{NEXT-TEMPLATE:outside=\int_use:N\l_probe_local_int/\dim_use:N\g_probe_global_dim/\clist_use:Nn\l_probe_items_clist{+}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

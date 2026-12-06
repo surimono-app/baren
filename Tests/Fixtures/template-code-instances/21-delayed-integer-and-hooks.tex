@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_number:{2}
+\NewTemplateType{delay}{0}
+\DeclareTemplateInterface{delay}{base}{0}{value:integer=\probe_number:}
+\DeclareTemplateCode{delay}{base}{0}{value=\l_probe_value_int}{\typeout{NEXT-TEMPLATE:value=\int_use:N\l_probe_value_int}}
+\DeclareInstance{delay}{saved}{base}{}
+\cs_set:Npn\probe_number:{7}\UseInstance{delay}{saved}
+\cs_set:Npn\probe_number:{9}
+\cs_new:Npn\probe_after:{\typeout{NEXT-TEMPLATE:hook-value=\int_use:N\l_probe_value_int}}
+\afterassignment\probe_after:\UseInstance{delay}{saved}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\edef\kept{\fp_set:Nn\noexpand\l_probe_fp{9}}
+\typeout{BAREN-FPL:before=\fp_use:N\l_probe_fp}
+\kept
+\typeout{BAREN-FPL:after=\fp_use:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

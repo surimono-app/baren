@@ -27,6 +27,8 @@ public struct MathRule: Sendable, Equatable {
     public let heightSP: Int64
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
+    var deferredIO: Int? = nil
+    var savesPosition = false
 }
 
 /// In an inline formula, TeX exposes the glue between outer math atoms to
@@ -116,6 +118,7 @@ public struct MathParameters: Equatable, Sendable {
     var capturedBoxes: [MathBox] = []
     var discretionaries: [DiscretionaryLists] = []
     var scannedGlues: [ScannedMathGlue] = []
+    var deferredOperations: [DeferredMathOperation] = []
     var equationNumber: EquationNumber?
     var arrayFormats: [MathArrayFormat] = []
     var requestedFontSizeSP: Int64?
@@ -234,7 +237,7 @@ public enum DisplayMath {
         guard !parameters.usesComputerModern || MathLayout.stockSizes[sizeSP] != nil || parameters.requestedFontSizeSP != nil else {
             throw BarenError("Unsupported Computer Modern math base size; expected a declared NFSS size between 5 and 24.88 pt")
         }
-        var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues)
+        var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues, deferredOperations: parameters.deferredOperations)
         let list = try parser.row(depth: 0, until: .end)
         return try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters).row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
     }

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{boolean}{0}
+\DeclareTemplateInterface{boolean}{base}{0}{first:boolean=true,second:boolean=\KeyValue{first}}
+\DeclareTemplateCode{boolean}{base}{0}{first=global\g_probe_first_bool,second=\l_probe_second_bool}{
+ \typeout{NEXT-TEMPLATE:boolean=\bool_if:NTF\g_probe_first_bool{T}{F}/\bool_if:NTF\l_probe_second_bool{T}{F}}}
+\DeclareInstance{boolean}{saved}{base}{}
+{\UseInstance{boolean}{saved}}
+\typeout{NEXT-TEMPLATE:after=\bool_if:NTF\g_probe_first_bool{T}{F}/\bool_if:NTF\l_probe_second_bool{T}{F}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\textheight=90pt\flushbottom
+\begin{document}\here{top}\noindent A\par\here{before-fill}\vskip0pt plus1fil\here{after-fill}\noindent B\par\here{before-second-fill}\vskip0pt plus1fil\here{after-second-fill}\penalty-10000\report{after-page}C\end{document}

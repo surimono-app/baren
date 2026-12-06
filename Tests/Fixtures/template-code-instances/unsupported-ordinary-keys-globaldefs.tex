@@ -1,0 +1,6 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{x .code:n={\immediate\write16{NEXT-TEMPLATE:key=#1}}}
+\tl_set:Nn\l_keys_key_tl{before}
+{\globaldefs=1\relax\keys_set:nn{probe}{x=a}\immediate\write16{NEXT-TEMPLATE:inside=\l_keys_key_tl}}
+\typeout{NEXT-TEMPLATE:after=\l_keys_key_tl}
+\ExplSyntaxOff\begin{document}A\end{document}

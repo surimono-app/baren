@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+{\catcode`\?=3\relax\lccode`\?=50\relax\lowercase{\fp_set:Nn\l_probe_fp{1.?5}}\typeout{BAREN-FPL:digit=\fp_use:N\l_probe_fp}}
+{\catcode`\?=3\relax\lccode`\?=46\relax\lowercase{\fp_set:Nn\l_probe_fp{1?25}}\typeout{BAREN-FPL:period=\fp_use:N\l_probe_fp}}
+{\catcode`\?=3\relax\lccode`\?=45\relax\lowercase{\fp_set:Nn\l_probe_fp{?1.25}}\typeout{BAREN-FPL:minus=\fp_use:N\l_probe_fp}}
+{\catcode`\?=3\relax\lccode`\?=43\relax\lowercase{\fp_set:Nn\l_probe_fp{?1.25}}\typeout{BAREN-FPL:plus=\fp_use:N\l_probe_fp}}
+{\catcode`\?=3\relax\lccode`\?=101\relax\lowercase{\fp_set:Nn\l_probe_fp{1.25?2}}\typeout{BAREN-FPL:exponent=\fp_use:N\l_probe_fp}}
+{\catcode`\?=3\relax\lccode`\?=69\relax\lowercase{\fp_set:Nn\l_probe_fp{1.25?2}}\typeout{BAREN-FPL:uppercase-exponent=\fp_use:N\l_probe_fp}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

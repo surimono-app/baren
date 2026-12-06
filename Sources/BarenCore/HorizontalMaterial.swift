@@ -30,7 +30,15 @@ enum LayoutMark {
     case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
     case write(Int)
+    case savePosition(Int)
     case anchor(String)
+
+    var deferredOperationID: Int? {
+        switch self {
+        case .write(let id), .savePosition(let id): return id
+        default: return nil
+        }
+    }
 }
 
 struct HorizontalLeader {
@@ -168,13 +176,18 @@ struct HorizontalLeaderPacking {
         for index in 0..<count {
             if index.isMultiple(of: 256) { try JobDeadline.check() }
             if next != cursor { result.append(Fragment(text: "", source: point, link: nil, size: size, width: next - cursor)) }
-            // TeX suppresses writes in repeated leader boxes. Anchors cannot
-            // name multiple page positions and are unsupported in this profile.
-            for fragment in leader.fragments {
+            // TeX suppresses stream writes in leader boxes, but each physical
+            // copy still executes save-position nodes. Anchors remain unsupported.
+            for var fragment in leader.fragments {
                 if let mark = fragment.mark {
-                    if case .write = mark { continue }
-                    throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
+                    switch mark {
+                    case .write: continue
+                    case .savePosition: break
+                    default:
+                        throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
+                    }
                 }
+                fragment.suppressDeferredMathWrites()
                 result.append(fragment)
             }
             cursor = next + contentWidth

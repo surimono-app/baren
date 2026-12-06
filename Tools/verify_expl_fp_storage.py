@@ -15,7 +15,6 @@ BOUNDARIES = {
     'negative/undefined-name.tex': 'Invalid csname token',
     'negative/protected-undefined-target.tex': 'Undefined control sequence',
     'unsupported-expression.tex': 'fp_set:Nn',
-    'unsupported-decimal.tex': 'fp_to_decimal:N',
 }
 
 if __name__ == '__main__':
@@ -27,6 +26,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
-                    trace_prefix='BAREN-FP:', scope='Original floating-point variable construction, token-preserving value copies, zeroing, existence tests, named variants, current and captured helpers, grouping, globaldefs and assignment callbacks. Arithmetic and decimal formatting are explicitly unsupported.')
+                    trace_prefix='BAREN-FP:', scope='Original floating-point variable construction, token-preserving value copies, zeroing, existence tests, named variants, current and captured helpers, grouping, globaldefs and assignment callbacks. The unchanged former decimal boundary now reads stored zero. General arithmetic remains explicitly unsupported; finite literal assignment and decimal formatting have a separate verifier.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{globals}{0}
+\DeclareTemplateInterface{globals}{base}{0}{value:tokenlist=initial}
+\DeclareTemplateCode{globals}{base}{0}{value=\l_probe_value_tl}
+ {\typeout{NEXT-TEMPLATE:value=\tl_to_str:V\l_probe_value_tl}}
+{\globaldefs=1\relax\DeclareInstance{globals}{positive}{base}{value=positive}}
+\UseInstance{globals}{positive}
+{\globaldefs=-1\relax\DeclareInstance{globals}{negative}{base}{value=negative}
+ \UseInstance{globals}{negative}}
+\cs_if_exist:cTF{template~instance~>~globals/negative}
+ {\typeout{NEXT-TEMPLATE:negative-instance=present}}{\typeout{NEXT-TEMPLATE:negative-instance=absent}}
+\typeout{NEXT-TEMPLATE:restored-value=\tl_to_str:V\l_probe_value_tl}
+\ExplSyntaxOff
+\begin{document}X\end{document}

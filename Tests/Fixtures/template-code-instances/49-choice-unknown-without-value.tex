@@ -1,0 +1,5 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{c .choice:, c / unknown .code:n={\typeout{NEXT-TEMPLATE:unknown=#1}}}
+\keys_set_known:nnN{probe}{c}\l_tmpa_clist
+\typeout{NEXT-TEMPLATE:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff\begin{document}A\end{document}

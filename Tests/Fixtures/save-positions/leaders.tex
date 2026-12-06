@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}
+\report{initial}
+\setbox0=\hbox{X\here{leader}}
+\noindent\leaders\copy0\hskip40pt\par
+\newpage\report{after-page}C\end{document}

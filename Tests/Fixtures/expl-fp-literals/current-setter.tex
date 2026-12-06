@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\cs_new_eq:NN\saved_setter:Nn\__kernel_tl_set:Nx
+\cs_set_protected:Npn\__kernel_tl_set:Nx#1#2{\typeout{BAREN-FPL:setter}\saved_setter:Nn#1{#2}}
+\fp_set:Nn\l_probe_fp{1.5}
+\typeout{BAREN-FPL:value=\fp_use:N\l_probe_fp}
+\cs_set_eq:NN\__kernel_tl_set:Nx\saved_setter:Nn
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

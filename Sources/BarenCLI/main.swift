@@ -7,7 +7,7 @@ import Glibc
 import Darwin
 #endif
 
-private let version = "0.39.0-prototype"
+private let version = "0.40.0-prototype"
 let help = """
 Baren \(version) · experimental Swift typesetter
   baren build FILE.tex [-o DIRECTORY] [--max-passes 1...8] [--emit html,json,pdf,dvi] [--texmf DIRECTORY]

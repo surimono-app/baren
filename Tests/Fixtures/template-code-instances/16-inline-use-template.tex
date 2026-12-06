@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{inline}{1}
+\DeclareTemplateInterface{inline}{base}{1}{value:tokenlist=default}
+\DeclareTemplateCode{inline}{base}{1}{value=\l_probe_value_tl}{\typeout{NEXT-TEMPLATE:value=\tl_to_str:V\l_probe_value_tl/#1}}
+\UseTemplate{inline}{base}{value=direct}{A}
+\UseInstance{inline}{\UseTemplate{inline}{base}{value=embedded}}{B}
+\ExplSyntaxOff
+\begin{document}X\end{document}

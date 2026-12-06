@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\prop_new:N\l_probe_prop\prop_put:Nnn\l_probe_prop{key}{value}
+\tl_new:N\l_probe_result_tl
+\cs_new_eq:NN\probe_set:\tl_set:Nn
+\cs_set_protected:Npn\tl_set:Nn#1#2{\typeout{NEXT-TEMPLATE:setter=\token_to_str:N#1}\probe_set:#1{#2}}
+\prop_get:NnNTF\l_probe_prop{key}\l_probe_result_tl{\typeout{NEXT-TEMPLATE:found=\l_probe_result_tl}}{}
+\prop_get:NnNTF\l_probe_prop{missing}\l_probe_result_tl{}{\typeout{NEXT-TEMPLATE:missing=\l_probe_result_tl}}
+\cs_set_eq:NN\tl_set:Nn\probe_set:
+\ExplSyntaxOff
+\begin{document}X\end{document}

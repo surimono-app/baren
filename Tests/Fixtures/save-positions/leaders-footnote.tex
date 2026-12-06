@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}\noindent\here{body}Body\footnote{A\leaders\hbox{X\here{hidden}}\hskip40pt B\write16{BAREN-POS:note-end:\the\pdflastxpos,\the\pdflastypos}}\clearpage\report{after-page}C\end{document}

@@ -19,6 +19,7 @@ final class TeXFileState {
         case write(Int, [TeXToken])
         case label(Int, String, ReferenceState.PendingLabel)
         case contents(ContentsRecord)
+        case savePosition
     }
     struct Deferred {
         let operation: Operation
@@ -92,25 +93,44 @@ extension EngineJob {
         if io.shippingPage == nil { try advanceLayoutProbe() }
     }
 
-    func applyShippedIO(_ nodes: [(id: Int, page: Int64, marks: TeXMarkSnapshot)]) throws {
+    func applyShippedIO(_ nodes: [ShippedTeXOperation]) throws {
         guard !nodes.isEmpty else { return }
         let oldPoint = point
         let oldMarks = activeOutputMarks
         defer { io.shippingPage = nil; point = oldPoint; activeOutputMarks = oldMarks }
+        var remaining: [Int: Int] = [:]
+        for node in nodes { remaining[node.id, default: 0] += 1 }
         for node in nodes {
-            guard let saved = io.pending.removeValue(forKey: node.id) else { throw fail("Unknown deferred stream operation") }
+            guard let saved = io.pending[node.id] else { throw fail("Unknown deferred stream operation") }
+            remaining[node.id, default: 0] -= 1
+            // The same save-position node can be traversed repeatedly in a
+            // leader. Stream writes are suppressed there; positions are not.
+            if case .savePosition = saved.operation {
+                if remaining[node.id] == 0 { io.pending.removeValue(forKey: node.id) }
+            } else { io.pending.removeValue(forKey: node.id) }
             point = saved.point
             io.shippingPage = node.page
             activeOutputMarks = node.marks
-            try performFileOperation(saved.operation)
+            if case .savePosition = saved.operation {
+                try saveShippedPosition(x: node.xSP, y: node.ySP)
+            } else {
+                try performFileOperation(saved.operation)
+            }
         }
     }
 
-    func fileOperation(_ operation: TeXFileState.Operation, immediate: Bool, at source: SourcePoint) throws {
+    @discardableResult
+    func fileOperation(_ operation: TeXFileState.Operation, immediate: Bool, at source: SourcePoint,
+                       emitNode: Bool = true) throws -> Int? {
         try checkRunningHeadIO(at: source)
-        if immediate { try performFileOperation(operation); return }
+        if immediate { try performFileOperation(operation); return nil }
         let id = try queueOperation(.init(operation: operation, point: source), stored: storesBoxWrites)
-        emit(.deferredIO(id))
+        if emitNode {
+            let savesPosition: Bool
+            if case .savePosition = operation { savesPosition = true } else { savesPosition = false }
+            emit(.deferredIO(id, savesPosition: savesPosition))
+        }
+        return id
     }
 
     func queueOperation(_ operation: TeXFileState.Deferred, stored: Bool) throws -> Int {
@@ -120,6 +140,18 @@ extension EngineJob {
         if stored { io.storedWrites[id] = operation }
         else { io.pending[id] = operation }
         return id
+    }
+
+    // Repeated save-position nodes in a packed leader retain one identity
+    // within the copied list. Allocate once per original identity, then let
+    // the caller preserve every occurrence in physical traversal order.
+    func copyStoredOperations(_ identifiers: [Int], stored: Bool) throws -> [Int: Int] {
+        var replacements: [Int: Int] = [:]
+        for id in identifiers where replacements[id] == nil {
+            guard let operation = io.storedWrites[id] else { throw fail("Missing stored stream operation") }
+            replacements[id] = try queueOperation(operation, stored: stored)
+        }
+        return replacements
     }
 
     func appendOutput(_ text: String, to name: String) throws {
@@ -163,6 +195,8 @@ extension EngineJob {
         inWriteExpansion = true
         defer { inWriteExpansion = previousWriteMode }
         switch operation {
+        case .savePosition:
+            throw fail("A saved position requires a physical shipout location")
         case let .open(number, path):
             try checkVirtualPathSpelling(path)
             guard !io.writers.contains(where: { $0.key != number && $0.value == path }) else {
@@ -222,7 +256,9 @@ extension EngineJob {
         catch let error as BarenError { throw fail(error.description) }
     }
 
-    func outputCommand(_ name: String, immediate: Bool, at source: SourcePoint) throws {
+    @discardableResult
+    func outputCommand(_ name: String, immediate: Bool, at source: SourcePoint,
+                       emitNode: Bool = true) throws -> Int? {
         try checkRunningHeadIO(at: source)
         let operation: TeXFileState.Operation
         switch name {
@@ -238,7 +274,7 @@ extension EngineJob {
             operation = try .write(number, groupBody())
         default: throw fail("Expected openout, write or closeout")
         }
-        try fileOperation(operation, immediate: immediate, at: source)
+        return try fileOperation(operation, immediate: immediate, at: source, emitNode: emitNode)
     }
 
     func openInputStream() throws {

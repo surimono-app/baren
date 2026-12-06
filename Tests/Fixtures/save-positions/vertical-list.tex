@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\begin{document}\here{before-first}
+\noindent A\par\here{after-first}\vskip12pt\here{after-skip}
+\noindent B\par\here{after-last}\clearpage\report{after-page}C\end{document}

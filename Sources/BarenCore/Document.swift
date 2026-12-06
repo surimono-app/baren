@@ -45,6 +45,10 @@ public struct PageRule: Codable, Sendable {
     // float and page-break translations as a rule. Resolve it before export.
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
+    // Nonpainting shipout nodes use the same translations as surrounding ink.
+    // They are removed before a page is exported and are never JSON metadata.
+    var deferredIO: Int? = nil
+    var savesPosition = false
     enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB }
 }
 

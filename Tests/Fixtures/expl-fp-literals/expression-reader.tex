@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\typeout{BAREN-FPL:literal=\fp_to_decimal:n{-.125}}
+\typeout{BAREN-FPL:eval=\fp_eval:n{5e-2}}
+\fp_set:Nn\l_probe_fp{1.25}
+\typeout{BAREN-FPL:var=\fp_eval:n{\l_probe_fp}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

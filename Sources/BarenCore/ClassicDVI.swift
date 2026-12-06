@@ -28,7 +28,7 @@ private struct ClassicDVIWriter {
     var y: Int64 = 0
     var maxWidth: Int64 = 0
     var maxHeight: Int64 = 0
-    let oneInchSP: Int64 = 4_736_287
+    let oneInchSP = PageCoordinateOrigin.physicalOneInchSP
     let units: [UInt8] = [1, 131, 146, 192, 28, 59, 0, 0, 0, 0, 3, 232]
 
     func error(_ message: String) -> BarenError { BarenError("Classic DVI: " + message) }

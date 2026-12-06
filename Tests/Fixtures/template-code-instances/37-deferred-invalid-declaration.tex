@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewTemplateType{invalid}{0}
+\DeclareTemplateInterface{invalid}{base}{0}{value:real=notanumber}
+\DeclareTemplateCode{invalid}{base}{0}{value=\l_probe_value_fp}{}
+\DeclareInstance{invalid}{saved}{base}{}
+\typeout{NEXT-TEMPLATE:invalid-instance=declared-without-evaluation}
+\ExplSyntaxOff
+\begin{document}X\end{document}

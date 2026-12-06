@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_const:Nn\c_probe_fp{1.25}
+\fp_set_eq:NN\l_probe_fp\c_probe_fp
+\typeout{BAREN-FPL:copy=\fp_use:N\l_probe_fp}
+\fp_zero:N\l_probe_fp
+\typeout{BAREN-FPL:zero=\fp_use:N\l_probe_fp}
+\typeout{BAREN-FPL:negativezero=\fp_to_decimal:N\c_minus_zero_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

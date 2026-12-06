@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+
+\NewTemplateType{order}{0}
+\DeclareTemplateInterface{order}{base}{0}{first:integer=2,second:integer=\KeyValue{first}}
+\DeclareTemplateCode{order}{base}{0}{first=\l_probe_first_int,second=\l_probe_second_int}
+ {\typeout{NEXT-TEMPLATE:values=\int_use:N\l_probe_first_int,\int_use:N\l_probe_second_int}}
+\DeclareInstance{order}{saved}{base}{second=\KeyValue{first},first=7}
+\UseInstance{order}{saved}
+\DeclareInstance{order}{later}{base}{first=9}
+\UseInstance{order}{later}
+\ExplSyntaxOff
+\begin{document}X\end{document}

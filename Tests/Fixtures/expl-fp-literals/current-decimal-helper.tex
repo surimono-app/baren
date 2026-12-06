@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\fp_new:N\l_probe_fp
+\fp_set:Nn\l_probe_fp{1}
+\cs_new_eq:NN\saved_decimal:N\fp_use:N
+\cs_set:Npn\__fp_to_decimal:w\s__fp\__fp_chk:w#1\__fp_sep:{changed}
+\typeout{BAREN-FPL:current=\fp_use:N\l_probe_fp}
+\typeout{BAREN-FPL:literal=\fp_eval:n{1.25}}
+\cs_set:Npn\fp_to_decimal:N#1{public}
+\typeout{BAREN-FPL:saved=\saved_decimal:N\l_probe_fp}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{meta.meta:n={missing=1},good.code:n={\typeout{NEXT-TEMPLATE:good=#1}}}
+\cs_new_eq:NN\probe_parse:NNn\keyval_parse:NNn
+\cs_set_protected:Npn\keyval_parse:NNn#1#2#3{\typeout{NEXT-TEMPLATE:parse=\detokenize{#3}}\probe_parse:NNn#1#2{#3}}
+\keys_set_known:nnN{probe}{meta,good=2}\l_tmpa_clist
+\cs_set_eq:NN\keyval_parse:NNn\probe_parse:NNn
+\typeout{NEXT-TEMPLATE:unused=\tl_to_str:V\l_tmpa_clist}
+\ExplSyntaxOff\begin{document}A\end{document}

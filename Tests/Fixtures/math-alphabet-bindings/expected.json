@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/amsfonts/euscript.sty": "8281bcb8a516e0b4468b7a7e620fc266a7852f3dd0aa744f7860fde14b095141",
+      "tex/latex/jknapltx/mathrsfs.sty": "6d2238466f0dac4e47571bc31d8a2bcbf8b3609cb2bfc2c25343e0878eb5bc43"
+    }
+  },
+  "cases": {
+    "alphabet-to-symbol.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "3747821a70589eeda90dee4d6a08383d4bb59594f8d1258d40e84b855c94a9f5",
+      "paintedFonts": [
+        "cmr10"
+      ]
+    },
+    "euscript-mathrsfs-load.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:packages-loaded"
+      ],
+      "errors": [],
+      "sha256": "cbd1daa80dbe1c25332ea25581aa002ac0237068fa8036dfee9f687b818b8e67",
+      "paintedFonts": [
+        "cmr10"
+      ]
+    },
+    "negative/ordinary-math-alphabet.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Command `\\Probe' already defined."
+      ],
+      "sha256": "8a1bb5ed480588713ce8871135ad378cd065ba51b54996cae27ab1a292a2a820"
+    },
+    "negative/private-implementation.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Command `\\Probe' already defined."
+      ],
+      "sha256": "6d0732c934d98047b9d5d1dc3100e8828f3cacc5922e962a164e583f298441ae"
+    },
+    "negative/unknown-symbol.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown symbol font `unknown'."
+      ],
+      "sha256": "b2139089582e1178b40ec2237e56fa4990964e4cb455546752852af6bdb27b56"
+    },
+    "new-symbol.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "f2a505281b47cf999c09566f34ba1648a595949a4eba3c02ed90851d11f82897",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "ordinary-replacement.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "b9f7eb08cd9630c0a909d7ac88b844a3ac6b41934858969e78ab385f74ddf4ab",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "public-command-replaced.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "dbdfc76384f42f72922c37e8ced6d041c949cdd8a6013af06f41509c5b6e5230",
+      "paintedFonts": [
+        "cmr10"
+      ]
+    },
+    "repeated-symbol.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "a08a07b114cc282ef94e2beb7210fafb63d3836b739ae825778519a5cda92a28",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "robust-replacement.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "2df10bff94f86bd11b6f50eef338a935bf1998a61ac2938f035a414251d8dd75",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "symbol-to-alphabet.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "d62995ee25a34bf07f698c116cdfa36f76436000c1398b51b7692fe2d5699395",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "unsupported/set-symbol-alphabet.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "20f3be0c5cf2ef639fda8ff3317aff75dc7b9a694abb8c3f0b5b15a8007297a9",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "used-alphabet-redeclare.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "66e52a5be86a49a5a4418fc99a84b151422c4a6655579a7c4b59a41673b21910",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "wrapper-replacement.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "55e63121fe942d4ea0db0c296a9a6f7065ae48004853c88250d383803aa130c3",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "redeclaration-resets-bold.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "77f3d35fa3ffb11e9326ad17af8d9818cf3c0ae382df74b0c564e392ef980646",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "set-used-alphabet.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "c7b847ae6c1a6850d791df91cd5467b1f55c7ae8d0c26b18e6f8789c285dbeef",
+      "paintedFonts": [
+        "cmss10"
+      ]
+    },
+    "shared-family-isolation.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "ea432ac817c564db9832fa83dd9de79e747332f727535d302235aeaa6ed74653",
+      "paintedFonts": [
+        "cmr10",
+        "cmss10"
+      ]
+    },
+    "negative/unboxed-preamble.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Missing \\begin{document}."
+      ],
+      "sha256": "f94e3425999f13f7059415341d69f46aea51c8f0639cbc390cc5c97bf2240a1f"
+    },
+    "preamble-box-keeps-original-font.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "e1b19079a888c08f050182690789d68a11a9fd777d792c802a066b57a4dac34a",
+      "paintedFonts": [
+        "cmr10",
+        "cmss10"
+      ]
+    },
+    "public-wrapper-preserved.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-MA:ready"
+      ],
+      "errors": [],
+      "sha256": "a390e8279653a7e7c02cc0eafb0f658234b77f4e71ecae02d346c395f1a44680",
+      "paintedFonts": [
+        "cmmi10"
+      ]
+    },
+    "negative/private-alphabet-replaced.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Command `\\Probe' already defined."
+      ],
+      "sha256": "413377fd42917e57e670edad56dae6bf4fff1dc4c0d51c71676dd8f0e16d954c"
+    }
+  }
+}

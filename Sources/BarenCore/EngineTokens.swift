@@ -78,7 +78,7 @@ public enum EngineEvent: Sendable {
     case pgfSpecial(PGFSpecial, SourcePoint)
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)
     case pageStyleInk(Int)
-    case deferredIO(Int)
+    case deferredIO(Int, savesPosition: Bool = false)
     case inlineAnchor(String, SourcePoint)
     case pageNumber(Int64, localDepth: Int?)
     case pageNumberFormat(PageNumberFormat?)

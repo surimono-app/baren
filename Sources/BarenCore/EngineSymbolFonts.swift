@@ -22,6 +22,11 @@ extension EngineJob {
         return next
     }
 
+    private func hasCurrentMathAlphabetSelector(_ name: String) -> Bool {
+        guard case .macro(let macro)? = getMeaning(controlToken(name + " ")) else { return false }
+        return macro.body.contains { $0.symbol == .control("baren@mathalphabet") }
+    }
+
     func declareSymbolFont(_ setVersion: Bool) throws {
         guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
         let name = try textArg(), version = setVersion ? try textArg() : "normal"
@@ -43,18 +48,58 @@ extension EngineJob {
         let name = try register(argument()), target = TeXSymbol.control(name)
         if command == "DeclareSymbolFontAlphabet" {
             let family = try mathFamily(named: textArg())
+            // The kernel tests the generated private name with two spaces,
+            // rather than rejecting an ordinary public wrapper such as the
+            // one installed by euscript's mathscr option. Keep the independent
+            // math-alphabet registration and symbol-font binding distinct.
+            let checked = TeXSymbol.control(name + "  ")
+            if alphabetFaces[name] == nil {
+                if !isDefined(checked) {
+                    assign(checked, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+                }
+                guard availableForDefinition(checked) || hasCurrentMathAlphabetSelector(name) else {
+                    throw fail("Math alphabet already defined: " + name)
+                }
+            }
+            alphabetFaces.removeValue(forKey: name)
             alphabetFamilies[name] = family
         } else {
             let version = command == "SetMathAlphabet" ? try textArg() : "normal"
             let face = try readMathFace()
             guard ["normal","bold"].contains(version) else { throw fail("Unknown math version: " + version) }
             if command == "SetMathAlphabet" && alphabetFaces[name] == nil {
+                if alphabetFamilies[name] != nil {
+                    throw fail("SetMathAlphabet on a symbol-font alphabet is unsupported: " + name)
+                }
                 throw fail("Undefined math alphabet: " + name)
             }
-            alphabetFaces[name, default: [:]][version] = face
-            if command == "SetMathAlphabet" { return }
+            if command == "SetMathAlphabet" {
+                alphabetFaces[name, default: [:]][version] = face
+                if let index = alphabetFamilies[name] {
+                    if version == "normal" { symbolFaces[index] = face }
+                    else { boldSymbolFaces[index] = face }
+                }
+                return
+            }
+            let wasAvailable = availableForDefinition(target)
+            guard wasAvailable || hasCurrentMathAlphabetSelector(name) else {
+                throw fail("Math alphabet already defined: " + name)
+            }
+            let preserveWrapper = !wasAvailable && alphabetFaces[name] != nil
+            if alphabetFaces[name] != nil, let index = alphabetFamilies[name] {
+                // An independently allocated alphabet may already have been
+                // used in a preamble box. Rebind that family without changing
+                // another alphabet that shares a declared symbol font.
+                symbolFaces[index] = face
+                boldSymbolFaces[index] = face
+            } else {
+                alphabetFamilies.removeValue(forKey: name)
+            }
+            alphabetFaces[name] = ["normal": face, "bold": face]
+            // Redeclaring an independent alphabet changes its font versions.
+            // The original format leaves a user-replaced public wrapper intact.
+            if preserveWrapper { return }
         }
-        guard availableForDefinition(target) || alphabetCommands.contains(name) else { throw fail("Math alphabet already defined: " + name) }
         alphabetCommands.insert(name)
         let argument = TeXToken(symbol: .character("#", 6), point: point)
         let one = TeXToken(symbol: .character("1", 12), point: point)

@@ -1,0 +1,11 @@
+\documentclass{article}\ExplSyntaxOn
+\keys_define:nn{probe}{flag.bool_set:N=\l_probe_bool}
+\cs_new_eq:NN\probe_set_eq:Nc\tl_set_eq:Nc
+\cs_set_protected:Npn\tl_set_eq:Nc#1#2{\typeout{NEXT-TEMPLATE:eq=\token_to_str:N#1/from=#2}\probe_set_eq:Nc#1{#2}}
+\keys_set_known:nnN{probe}{flag}\l_tmpa_clist
+\cs_set_eq:NN\tl_set_eq:Nc\probe_set_eq:Nc
+\bool_if:NTF\l_probe_bool{\typeout{NEXT-TEMPLATE:first=true}}{\typeout{NEXT-TEMPLATE:first=false}}
+\cs_set:cpn{key~default~>~probe/flag}{false}
+\keys_set_known:nnN{probe}{flag}\l_tmpa_clist
+\bool_if:NTF\l_probe_bool{\typeout{NEXT-TEMPLATE:second=true}}{\typeout{NEXT-TEMPLATE:second=false}}
+\ExplSyntaxOff\begin{document}A\end{document}

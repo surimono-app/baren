@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\report#1{\typeout{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\here#1{\pdfsavepos\write16{BAREN-POS:#1:\the\pdflastxpos,\the\pdflastypos}}
+\let\SavePosition\pdfsavepos\let\SavedX\pdflastxpos\let\SavedY\pdflastypos
+\begin{document}\report{initial}
+{\noindent\SavePosition\write16{BAREN-POS:alias:\the\SavedX,\the\SavedY}X\newpage\report{inside}}
+\report{outside}\count250=\SavedX\count251=\numexpr\SavedY+7\relax
+\typeout{BAREN-POS:integers:\number\count250,\number\count251}
+\let\pdfsavepos\relax\def\pdflastxpos{wrong}\def\pdflastypos{wrong}
+\noindent\SavePosition\write16{BAREN-POS:saved:\the\SavedX,\the\SavedY}Y\end{document}

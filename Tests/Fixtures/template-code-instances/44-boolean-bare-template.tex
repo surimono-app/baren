@@ -1,0 +1,7 @@
+\documentclass{article}\ExplSyntaxOn
+\NewTemplateType{probe}{0}
+\DeclareTemplateInterface{probe}{base}{0}{flag:boolean=false}
+\DeclareTemplateCode{probe}{base}{0}{flag=\l_probe_bool}{}
+\SetTemplateKeys{probe}{base}{flag}
+\bool_if:NTF\l_probe_bool{\typeout{NEXT-TEMPLATE:flag=true}}{\typeout{NEXT-TEMPLATE:flag=false}}
+\ExplSyntaxOff\begin{document}A\end{document}
