@@ -10,7 +10,15 @@ This version extends the expl3 initialization needed by real packages. It adds q
 
 Output streams support `iow_new:N`, `iow_open:Nn`, `iow_close:N`, and their supported name/value variants. A new stream starts at the terminal destination, receives a numbered slot when opened, and returns that slot to the reusable pool when closed. Immediate output retains separate file, terminal, and log destinations. Unicode filenames, repeated opening and closing, assignment callbacks, and slot exhaustion have fixed reference tests. All file access remains inside the compiler's virtual project.
 
+Token-list keys support local and global assignments through `N` and `c` targets. Named targets are resolved when declared, while constructors and setters use their current definitions. Pending assignment callbacks and nonzero `globaldefs` remain explicit unsupported boundaries in the modeled key parser. The immediate and expanded helpers also include `exp_last_unbraced:No` and `tl_gset:Nx`.
+
+Package initialization also supports global integer zeroing and incrementing, creating or clearing a global token list, and setting a token list by name. Integer overflow still reports Baren's explicit arithmetic diagnostic; it is not silently wrapped.
+
+The supported expl3 file operations resolve names inside the virtual project, maintain the current file context across nested inputs, and record loaded files. They include default `.tex` suffix lookup for package data such as `lipsum.ltd.tex`. This is a bounded implementation of TeX file lookup. It does not provide an unrestricted host filesystem or the complete Kpathsea search language. Canonically equivalent Unicode filenames with different UTF-8 spellings are explicitly rejected when they would alias a known virtual path.
+
 Protected `x` argument variants remain available. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported. Successful small fixtures and accepted package initialization do not imply that an entire package or manuscript is supported.
+
+The original engine accepts some assignment-prefix combinations that this prototype still rejects, including a global prefix passing through `use:e` and `relax`. Verification reports distinguish original-valid unsupported inputs from inputs rejected by both engines.
 
 Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Registrations made during the supported final auxiliary-file replay now survive that replay. Failed replay does not publish partial glyph-table changes, and diagnostics share the job's transcript budget. These registrations are not yet applied to page JSON, HTML, or WebKit PDF text extraction.
 

@@ -610,8 +610,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 11243,
-      "sha256": "613d4779827826db6ed72e12c7d69a07bc4047b1f1d5a69fedf73cc3d808aeab",
+      "bytes": 11976,
+      "sha256": "fa18dbb2641f878887c246623754b3dbe79083834c26b61ebf597fe8825e3056",
       "mode": "100644"
     },
     {
@@ -904,8 +904,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12450,
-      "sha256": "303f153d38bdc6a1197a1e4dc391bd9d0fe1e196eb7f6cecc863849134936629",
+      "bytes": 13900,
+      "sha256": "3cf2534a37e2d68b4460ddf6d9781ae113255c1174249f1294720c846255e092",
       "mode": "100644"
     },
     {
