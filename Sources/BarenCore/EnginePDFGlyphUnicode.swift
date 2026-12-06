@@ -11,9 +11,6 @@ public enum PDFGlyphUnicodeMapping: Equatable, Sendable {
 
 extension EngineJob {
     func registerPDFGlyphToUnicode() throws {
-        guard !refs.replayingAuxiliary else {
-            throw fail("Glyph-to-Unicode registration during auxiliary replay is unsupported")
-        }
         let glyph = try pdfGlyphUnicodeGeneralText()
         let rawValue = try pdfGlyphUnicodeGeneralText()
         var bytes = Array(rawValue.utf8.drop(while: { $0 == 32 }))
@@ -22,8 +19,8 @@ extension EngineJob {
         // An invalid spelling still reports any trailing spaces verbatim.
         guard !glyph.isEmpty, !bytes.isEmpty,
               bytes.allSatisfy({ $0 == 32 || (48...57).contains($0) || (65...70).contains($0) }) else {
-            messages.append("ToUnicode warning: invalid parameter(s): `" + glyph + "' => `"
-                            + String(decoding: bytes, as: UTF8.self) + "'")
+            try recordTranscript("ToUnicode warning: invalid parameter(s): `" + glyph + "' => `"
+                                 + String(decoding: bytes, as: UTF8.self) + "'")
             return
         }
         while bytes.last == 32 { bytes.removeLast() }
@@ -48,8 +45,8 @@ extension EngineJob {
             // Unlike a malformed spelling, an out-of-range numeric value
             // replaces an existing entry with an explicit suppression.
             pdfGlyphToUnicodeMappings[glyph] = .suppressed
-            messages.append("ToUnicode warning: value out of range [0,10FFFF]: "
-                            + String(value, radix: 16, uppercase: true))
+            try recordTranscript("ToUnicode warning: value out of range [0,10FFFF]: "
+                                 + String(value, radix: 16, uppercase: true))
             return
         }
         let hexadecimal: String

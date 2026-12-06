@@ -1120,8 +1120,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineContents.swift",
-      "bytes": 5577,
-      "sha256": "09ad3ec1e1f02eced7c2ee14d927c630b0188782ce614d30b886dbdadda268c3",
+      "bytes": 6139,
+      "sha256": "9203adf8240e94dda2a65e91b03e816290fac254196809fc77b3853ac5c937de",
       "mode": "100644"
     },
     {
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFGlyphUnicode.swift",
-      "bytes": 4564,
-      "sha256": "68731e321a08193c3000d59d23c46a302f5b72804a8b20ff88abc6e9c438cec6",
+      "bytes": 4433,
+      "sha256": "0458cf13704ba1e5ef4344989b0760f7ef311f3c02966a727e12c3a615dbe77a",
       "mode": "100644"
     },
     {
@@ -4042,8 +4042,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFGlyphUnicodeTests.swift",
-      "bytes": 7931,
-      "sha256": "978df43cadabfa378f037855da7c50d3ad965606fa951033d9f8172e55460958",
+      "bytes": 12073,
+      "sha256": "bc95674e2cedb2ae63829e60b92d47ff50e7e4140a830344443ef9dc6d45e421",
       "mode": "100644"
     },
     {
@@ -11811,6 +11811,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/pdf-glyph-unicode-boundaries/supported.json",
+      "bytes": 426,
+      "sha256": "3f5191ab3e7c33401c634be522413ca62f6c1ce432f583d40b0de1f634b0a25f",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/pdf-glyph-unicode/afterassignment.tex",
       "bytes": 364,
       "sha256": "d9e0cf1ecacd3a4eed693e8a3d7ad69e4e0185af8064cda923233faa890ffddc",
@@ -14998,8 +15004,8 @@
     },
     {
       "path": "Tools/verify_pdf_glyph_unicode.py",
-      "bytes": 15260,
-      "sha256": "8c79a978185a8096439d83d9061b0973fad41a0905c7de4b119ee45303a222d9",
+      "bytes": 17151,
+      "sha256": "db9cf1b907e68255301e2aab2055552feca5a0ff4a0cb22fbccba0bcd0d1a1de",
       "mode": "100644"
     },
     {

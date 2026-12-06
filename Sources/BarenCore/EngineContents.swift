@@ -87,9 +87,14 @@ extension EngineJob {
         // records written through a user-supplied output stream or macro.
         let replay = EngineJob(project: project, fontProfile: fontProfile, engineProfile: engineProfile)
         replay.inheritTeXState(from: self)
+        // pdfTeX's glyph table is global to the job, including the final aux
+        // input. Start with the current table so an invalid registration keeps
+        // its previous value. Commit the child only after a successful replay.
+        replay.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         replay.state.categories["@"] = 11
         replay.io.entry = io.entry
         replay.io.inherited = io.inherited.merging(io.files) { _, current in current }
+        replay.io.transcriptBytes = io.transcriptBytes
         replay.refs.initialLists = refs.initialLists
         replay.refs.replayingAuxiliary = true
         replay.frames = [TeXFrame(TeXReader(file: io.auxPath, text: aux), restoreAt: nil)]
@@ -107,5 +112,9 @@ extension EngineJob {
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
+        pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
+        messages += replay.messages
+        io.logOnly += replay.io.logOnly
+        io.transcriptBytes = replay.io.transcriptBytes
     }
 }

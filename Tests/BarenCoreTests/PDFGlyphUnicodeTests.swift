@@ -63,14 +63,90 @@ final class PDFGlyphUnicodeTests: XCTestCase {
                        ["A": .destination(hexadecimal: "0042")])
     }
 
-    func testAuxiliaryReplayStopsBeforeDiscardingPersistentRegistrations() throws {
+    func testAuxiliaryReplayRetainsPersistentRegistrations() throws {
         let path = fixtures.deletingLastPathComponent()
             .appendingPathComponent("pdf-glyph-unicode-boundaries/auxiliary-replay.tex")
         let source = try String(contentsOf: path, encoding: .utf8)
             .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
-        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])) { error in
-            XCTAssertEqual((error as? EngineDiagnostic)?.reason,
-                           "Glyph-to-Unicode registration during auxiliary replay is unsupported")
+        let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(output.auxiliary.status, .stable)
+        XCTAssertTrue(output.auxiliary.files["main.aux"]?.contains(#"\pdfglyphtounicode{A}{0042}"#) == true)
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(result.pdfGlyphToUnicodeMappings["A"], .destination(hexadecimal: "0042"))
+    }
+
+    private func replayJob(_ auxiliary: String) -> EngineJob {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        job.io.entry = "main.tex"
+        job.refs.initialLists = ["main.toc": ""]
+        job.io.files["main.aux"] = auxiliary
+        job.pdfGlyphToUnicodeMappings = ["A": .destination(hexadecimal: "0042"),
+                                        "tfm:cmr10/A": .destination(hexadecimal: "0043")]
+        return job
+    }
+
+    func testReplayInheritsUnchangedMappingsAndPreservesInvalidRegistration() throws {
+        let job = replayJob(#"\pdfglyphtounicode{A}{00ff}\pdfglyphtounicode{fi}{0066 0069}"#)
+        try job.finishContents()
+        XCTAssertEqual(job.pdfGlyphToUnicodeMappings["A"], .destination(hexadecimal: "0042"))
+        XCTAssertEqual(job.pdfGlyphToUnicodeMappings["tfm:cmr10/A"], .destination(hexadecimal: "0043"))
+        XCTAssertEqual(job.pdfGlyphToUnicodeMappings["fi"], .destination(hexadecimal: "00660069"))
+        XCTAssertEqual(job.messages, ["ToUnicode warning: invalid parameter(s): `A' => `00ff'"])
+    }
+
+    func testReplayRegistrationsRemainGlobalAcrossAuxiliaryGroups() throws {
+        let job = replayJob(#"{\pdfglyphtounicode{A}{1F600}\pdfglyphtounicode{tfm:cmr10/A}{110000}}"#)
+        try job.finishContents()
+        XCTAssertEqual(job.pdfGlyphToUnicodeMappings["A"], .destination(hexadecimal: "D83DDE00"))
+        XCTAssertEqual(job.pdfGlyphToUnicodeMappings["tfm:cmr10/A"], .suppressed)
+        XCTAssertEqual(job.messages, ["ToUnicode warning: value out of range [0,10FFFF]: 110000"])
+    }
+
+    func testFailedReplayDoesNotPublishPartialGlyphUpdatesOrWarnings() throws {
+        for suffix in [#"\undefinedAuxiliaryCommand"#, #"\begingroup"#, "unexpected text"] {
+            let job = replayJob(#"\pdfglyphtounicode{A}{110000}"# + suffix)
+            let before = job.pdfGlyphToUnicodeMappings
+            XCTAssertThrowsError(try job.finishContents())
+            XCTAssertEqual(job.pdfGlyphToUnicodeMappings, before)
+            XCTAssertTrue(job.messages.isEmpty)
+            XCTAssertEqual(job.io.transcriptBytes, 0)
+        }
+    }
+
+    func testReplayDiagnosticsKeepDestinationsAndShareTheJobTranscriptBudget() throws {
+        let source = #"\immediate\write16{terminal}\immediate\write-1{log}"#
+        let job = replayJob(source)
+        job.messages = ["before"]
+        job.io.logOnly = ["previous log"]
+        job.io.transcriptBytes = 21
+        try job.finishContents()
+        XCTAssertEqual(job.messages, ["before", "terminal"])
+        XCTAssertEqual(job.io.logOnly, ["previous log", "log"])
+        XCTAssertGreaterThan(job.io.transcriptBytes, 21)
+
+        let limited = replayJob(#"\pdfglyphtounicode{A}{0044}\immediate\write16{XY}"#)
+        limited.io.transcriptBytes = ProjectInputs.jobLimit - 2
+        let before = limited.pdfGlyphToUnicodeMappings
+        XCTAssertThrowsError(try limited.finishContents()) { error in
+            XCTAssertTrue(String(describing: error).contains("Stream transcript limit exceeded"))
+        }
+        XCTAssertEqual(limited.pdfGlyphToUnicodeMappings, before)
+        XCTAssertEqual(limited.io.transcriptBytes, ProjectInputs.jobLimit - 2)
+        XCTAssertTrue(limited.messages.isEmpty)
+    }
+
+    func testGlyphWarningsCannotBypassTheSharedReplayTranscriptLimit() throws {
+        for value in ["00ff", "110000"] {
+            let job = replayJob(#"\pdfglyphtounicode{A}{"# + value + "}")
+            let before = job.pdfGlyphToUnicodeMappings
+            job.io.transcriptBytes = ProjectInputs.jobLimit - 1
+            XCTAssertThrowsError(try job.finishContents()) { error in
+                XCTAssertTrue(String(describing: error).contains("Stream transcript limit exceeded"))
+            }
+            XCTAssertEqual(job.pdfGlyphToUnicodeMappings, before)
+            XCTAssertEqual(job.io.transcriptBytes, ProjectInputs.jobLimit - 1)
+            XCTAssertTrue(job.messages.isEmpty)
+            XCTAssertTrue(job.io.logOnly.isEmpty)
         }
     }
 

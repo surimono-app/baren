@@ -122,6 +122,9 @@ def native_boundary(cli, source, dist, directory, diagnostic, wasm, seed):
 def verify(cli, dist, wasm=None, keep=None):
     expected = json.loads((FIXTURES / 'expected.json').read_bytes())
     unsupported_expected = json.loads((UNSUPPORTED / 'expected.json').read_bytes())
+    supported_boundaries = json.loads((UNSUPPORTED / 'supported.json').read_bytes())['cases']
+    if not set(supported_boundaries) <= set(unsupported_expected['cases']):
+        raise ValueError('A supported boundary must retain its original frozen observation')
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
             raise ValueError('Original source differs from frozen glyph observations: ' + name)
@@ -134,7 +137,7 @@ def verify(cli, dist, wasm=None, keep=None):
     if sha(FIXTURES / 'stock-mapping-input.tex') != expected['stockMappingInput']['sha256']:
         raise ValueError('Stock mapping input differs from its frozen source')
 
-    rows, boundaries, unsupported, seed = [], [], [], None
+    rows, boundaries, unsupported, completed, seed = [], [], [], [], None
     with TemporaryDirectory(prefix='baren-glyph-unicode-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
         work = keep or Path(temporary)
         work.mkdir(parents=True, exist_ok=True)
@@ -191,12 +194,27 @@ def verify(cli, dist, wasm=None, keep=None):
             source, directory = UNSUPPORTED / name, work / ('unsupported-' + Path(name).stem)
             reference = original_run(source, 'dvi', runtime, directory / 'dvi')
             pdf = original_pdf(source, runtime, directory / 'pdf', dict(frozen, mappings={}))
-            row = {'case': name, 'compatibility': frozen['compatibility'], 'referenceDVI': reference,
+            promoted = name in supported_boundaries
+            row = {'case': name, 'compatibility': 'supported-original-boundary' if promoted else frozen['compatibility'], 'referenceDVI': reference,
                    'referencePDF': pdf, 'sourceSHA256': sha(source),
                    'referenceMatchesFrozen': reference == {key: frozen[key] for key in ('exit', 'trace', 'warnings', 'errors')} and pdf['matchesFrozen']}
-            if cli:
+            if cli and promoted:
+                comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
+                row['physicalOutput'] = comparison
+                if comparison['status'] in ('exact', 'different'):
+                    output = directory / 'physical/out'
+                    document = json.loads((output / 'pages.json').read_bytes())
+                    actual = [line for item in document['messages'] for line in item.splitlines()]
+                    row['nativeMatchesFrozen'] = trace(actual) == frozen['trace'] and warnings(actual, native=True) == frozen['warnings']
+                    if wasm:
+                        _, portable = portable_result(cli, source, dist, wasm, directory)
+                        auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
+                        row['wasmDocumentAndAuxiliaryEqual'] = portable['document'] == document and portable['auxiliary'] == auxiliary
+                else:
+                    row['nativeMatchesFrozen'] = False
+            elif cli:
                 row.update(native_boundary(cli, source, dist, directory, frozen['nativeDiagnostic'], wasm, seed))
-            unsupported.append(row)
+            (completed if promoted else unsupported).append(row)
 
         source = FIXTURES / 'stock-mapping-input.tex'
         directory = work / 'stock-mapping-input'
@@ -224,20 +242,23 @@ def verify(cli, dist, wasm=None, keep=None):
             stock['referenceMatchesFrozen'] = reference['exit'] == 0 and reference['trace'] == expected['stockMappingInput']['trace']
 
     reference_ok = all(row['referenceMatchesFrozen'] and row.get('referencePDF', {}).get('matchesFrozen', False) for row in rows)
-    reference_ok = reference_ok and all(row['referenceMatchesFrozen'] for row in boundaries + unsupported) and stock.get('referenceMatchesFrozen', True)
+    reference_ok = reference_ok and all(row['referenceMatchesFrozen'] for row in boundaries + unsupported + completed) and stock.get('referenceMatchesFrozen', True)
     native_ok = (all(row.get('nativeMatchesFrozen', False) and row['physicalOutput']['status'] == 'exact' for row in rows)
                  and all(row.get('nativeMatchesFrozen', False) for row in boundaries + unsupported)
+                 and all(row.get('nativeMatchesFrozen', False) and row['physicalOutput']['status'] == 'exact' for row in completed)
                  and stock.get('nativeMatchesFrozen', False) and stock['physicalOutput']['status'] == 'exact') if cli else None
     wasm_ok = (all(row.get('wasmDocumentAndAuxiliaryEqual', False) for row in rows)
+               and all(row.get('wasmDocumentAndAuxiliaryEqual', False) for row in completed)
                and all(row.get('wasmMatchesFrozen', False) for row in boundaries + unsupported)
                and stock.get('wasmDocumentAndAuxiliaryEqual', False)) if wasm else None
     return {'schema': 1, 'nativeSHA256': sha(cli) if cli else None, 'wasmSHA256': sha(wasm) if wasm else None,
             'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'referenceSources': expected['reference']['sources'],
-            'cases': rows, 'boundaries': boundaries, 'unsupportedOriginalValidInputs': unsupported, 'stockMappingInput': stock,
+            'cases': rows, 'boundaries': boundaries, 'unsupportedOriginalValidInputs': unsupported,
+            'completedOriginalBoundaryInputs': completed, 'supportedBoundariesSHA256': sha(UNSUPPORTED / 'supported.json'), 'stockMappingInput': stock,
             'allReferenceChecksPass': reference_ok, 'allNativeChecksPass': native_ok, 'allWasmChecksPass': wasm_ok,
             'allChecksPass': reference_ok and native_ok is not False and wasm_ok is not False,
             'allReferenceValidInputsCompleted': bool(native_ok and not unsupported) if cli else None,
-            'scope': expected['scope'] + ' Registration during auxiliary replay is explicitly unsupported.'}
+            'scope': expected['scope'] + ' Registrations from the supported final auxiliary replay persist in the compiler job. Renderer text extraction remains separate.'}
 
 
 if __name__ == '__main__':

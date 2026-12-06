@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "description": "Previously unsupported inputs whose original source bytes and reference observations are retained in expected.json.",
+  "cases": {
+    "auxiliary-replay.tex": {
+      "mappings": {
+        "A": "0042"
+      },
+      "scope": "Persist explicit glyph registrations after the supported final auxiliary replay. This does not apply the registrations to rendered PDF text extraction."
+    }
+  }
+}
