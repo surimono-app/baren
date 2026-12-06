@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newlinechar=46\relax
+{\let\numexpr\relax
+\iow_term:n{BAREN-IO-NUMEXPR=retained}}
+\immediate\write16{BAREN-IO-RESTORED-NUMEXPR=\the\newlinechar}
+{\let\ifnum\relax
+\iow_term:n{BAREN-IO-IFNUM=retained}}
+\immediate\write16{BAREN-IO-RESTORED-IFNUM=\the\newlinechar}
+{\let\ifnum\relax\let\numexpr\relax
+\iow_log:n{BAREN-IO-BOTH=retained}}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

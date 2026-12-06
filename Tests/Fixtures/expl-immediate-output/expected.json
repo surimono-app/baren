@@ -152,6 +152,21 @@
       "errors": [
         "! You can't use a prefix with `\\immediate'."
       ]
+    },
+    "saved-integer-primitives.tex": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-IO-NUMEXPR=retained",
+        "BAREN-IO-RESTORED-NUMEXPR=46",
+        "BAREN-IO-IFNUM=retained",
+        "BAREN-IO-RESTORED-IFNUM=46"
+      ],
+      "logOnly": [
+        "BAREN-IO-BOTH=retained"
+      ],
+      "errors": [],
+      "sha256": "3ac27e725027690bc7a387bf1eef2ee97d57ba1fc82732d12412f79ce487a69b",
+      "dviSHA256": "f7d24705db0897019a44b097df91036f5673af6a8e6e30f2257a9c244f218ae2"
     }
   },
   "reference": {

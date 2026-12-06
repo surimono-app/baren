@@ -389,7 +389,8 @@ extension EngineJob {
     \protected\long\def\tl_set:Nn#1#2{\edef#1{\unexpanded{#2}}}
     \protected\long\def\tl_gset:Nn#1#2{\xdef#1{\unexpanded{#2}}}
     \def\tl_use:N#1{#1}
-    \protected\def\int_set:Nn#1#2{#1=\numexpr#2\relax}
+    \let\tex_ifnum:D\ifnum \let\tex_numexpr:D\numexpr
+    \protected\def\int_set:Nn#1#2{#1=\tex_numexpr:D#2\relax}
     \let\int_use:N\the
     \let\s__seq\relax \let\s__prop\relax
     \def\c_empty_seq{\s__seq} \def\c_empty_prop{\s__prop\__prop_chk:w}
@@ -456,7 +457,7 @@ extension EngineJob {
     \long\def\bool_if:NF#1{\bool_if:NTF#1{}}
 
     \long\def\int_to_roman:n#1{\romannumeral\numexpr#1\relax}
-    \long\def\int_compare:nNnTF#1#2#3{\ifnum\numexpr#1\relax#2\numexpr#3\relax\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
+    \long\def\int_compare:nNnTF#1#2#3{\tex_ifnum:D\tex_numexpr:D#1\relax#2\tex_numexpr:D#3\relax\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
     \long\def\int_compare:nNnF#1#2#3{\int_compare:nNnTF{#1}#2{#3}{}}
     \long\def\int_compare:nNnT#1#2#3#4{\int_compare:nNnTF{#1}#2{#3}{#4}{}}
     \begingroup\catcode45=11~\xdef\c_novalue_tl{-NoValue\string -}\endgroup
