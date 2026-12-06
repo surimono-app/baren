@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+
+\protected\def\protectedname{café~file}
+\file_input:n{\protectedname}
+\file_input:n{"café~file.tex"}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

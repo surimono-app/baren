@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\def\inside{outer}
+\begingroup\file_input:n{stop}\immediate\write16{BAREN-IN-GROUP=\inside}\endgroup
+\immediate\write16{BAREN-OUTSIDE=\inside}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

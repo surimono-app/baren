@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\immediate\write16{BAREN-LTD=\file_full_name:n{only.ltd}}
+\immediate\write16{BAREN-RAW=\file_full_name:n{raw}}
+\immediate\write16{BAREN-MISSING=[\file_full_name:n{missing}]}
+\file_input:n{only.ltd}\file_input:n{raw}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

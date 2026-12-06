@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+
+\tl_set:Nn\l_tmpa_tl{payload}
+\file_get_full_name:VNTF\l_tmpa_tl\l_tmpb_tl
+ {\immediate\write16{BAREN-FOUND=\l_tmpb_tl}}{\immediate\write16{BAREN-BAD}}
+\file_if_exist:VTF\l_tmpa_tl{\immediate\write16{BAREN-EXISTS}}{\immediate\write16{BAREN-BAD}}
+\file_get_full_name:nN{missing}\l_tmpb_tl
+\quark_if_no_value:NT\l_tmpb_tl{\immediate\write16{BAREN-MISSING}}
+\def\input{\errmessage{Public input redefinition must not run}}
+\file_input:V\l_tmpa_tl
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

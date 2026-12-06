@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\seq_put_right:Nn\l_file_search_path_seq{\undefinedSequencePath}
+\def\input@path{{\undefinedInputPath}}
+\file_input:n{direct}
+\seq_clear:N\l_file_search_path_seq
+\seq_put_right:Nn\l_file_search_path_seq{first}
+\seq_put_right:Nn\l_file_search_path_seq{\undefinedSequencePath}
+\file_input:n{chosen}
+\seq_clear:N\l_file_search_path_seq
+\def\input@path{{second/}{\undefinedInputPath}}
+\file_input:n{final}
+\def\input@path{}
+\ExplSyntaxOff\begin{document}File input probe.\end{document}
+

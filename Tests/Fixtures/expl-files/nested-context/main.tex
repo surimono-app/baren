@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\let\@filelist\@gobble
+\immediate\write16{BAREN-BEFORE=\g_file_curr_dir_str/\g_file_curr_name_str/\g_file_curr_ext_str}
+\file_input:n{one}
+\immediate\write16{BAREN-AFTER=\g_file_curr_dir_str/\g_file_curr_name_str/\g_file_curr_ext_str}
+\immediate\write16{BAREN-FILELIST=\@filelist}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

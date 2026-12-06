@@ -1,0 +1,247 @@
+{
+  "schema": 1,
+  "reference": {
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "binarySHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36"
+  },
+  "cases": {
+    "lookup-priority": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-PLAIN=plain.tex",
+        "BAREN-LTD=part.ltd",
+        "BAREN-INPUT=plain-tex-longer",
+        "BAREN-INPUT=ltd-tex-longer"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "24ea5a83468cc65bccb5b0f8c85f07e71e4fa7cff5044b2c25f21b1a1e06df3e",
+        "plain": "387ad82df06a27d5754215a5e4d63320610dc133da43c8278bedfb5f968736f9",
+        "plain.tex": "5a302e357a9a07b9fb74de20f85c060c172b43676799c7820774ddb712fca5cc",
+        "part.ltd": "679149ddde1876f852497a31a180ab182224754ddd1a370b4e550f2d29a121e3",
+        "part.ltd.tex": "82a4f4de6b14730964c75f29622fdd0fbb6c75bff934ae9a646a42b107a7a177"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "lookup-fallback": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-LTD=only.ltd",
+        "BAREN-RAW=raw",
+        "BAREN-MISSING=[]",
+        "BAREN-INPUT=fallback",
+        "BAREN-INPUT=raw-only"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "14122420eabb51a276343cbafda0ec78cf69e90454b7a3731a3ffb23b315e881",
+        "only.ltd.tex": "78fa943a535149147ae0a84d7590e4720f35b47d736cd8827e95b7d17a401156",
+        "raw": "fbec33229a17dabe531100776ec8808289e9df30fee71476e2a427cd8969bf5c"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "nested-context": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-BEFORE=/main/",
+        "BAREN-ONE=/one/.tex",
+        "BAREN-TWO=sub/two.part/.tex",
+        "BAREN-ONE-AFTER=/one/.tex",
+        "BAREN-AFTER=/main/",
+        "BAREN-FILELIST=one.tex,sub/two.part.tex"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "22d3b991c938240c0e818116990d41c8a9dcba013afc8953c8aa3b2513e7aa01",
+        "one.tex": "545f45752c261aa22dc902c3723e674fed26b460ea9e3c189e24e0cfd72bfbe4",
+        "sub/two.part.tex": "aa13305acf05fd45d72c857a489e56c722d4b75e5ebbba2113e8c2224ad680f6"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "search-paths": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-CHOSEN=first/chosen.tex",
+        "BAREN-FINAL=third/final.ltd",
+        "BAREN-INPUT=first",
+        "BAREN-INPUT=input-path"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "965a45c352ac9b75919269cd4addacc2d6fd5e0a26267881ac8abdc9ac7753fb",
+        "first/chosen.tex": "4ac7b9b315bc162505fc810712212ad98307544c50c3322bd3e7558af731802f",
+        "second/chosen.tex": "f0a7ad2e799b2208ac80649aaebafc02b49e4f17df5555e9f14857ff8232bd6b",
+        "third/final.ltd.tex": "67e5215e72104b2475f04a46ce0fd5a2e078559ffaf71444083e0ba72481f8f6"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "after-full-name": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-AFTER-NAME=part.ltd",
+        "BAREN-INPUT=payload",
+        "BAREN-INPUT-RETURN"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "3df7e173d2218d1867b8b05f16e131dd267b40d019b5a0798756470f50e72c07",
+        "part.ltd.tex": "d920e5cbeda28946298ab112ffb6eaed1e5c7c5073217c2ccd2afbc97184e9b8"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "stop-and-scope": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-INPUT=before-stop",
+        "BAREN-SAME-LINE=retained",
+        "BAREN-IN-GROUP=local",
+        "BAREN-OUTSIDE=outer"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "8cd5ccd96dc772966fa33dfed41bbd6b01def1171222b54a0b9a2f801940a9dc",
+        "stop.tex": "2f96b2b4a72ebc7ef7b72a78ad827bd99358a52060a6ccb4168893630f5bb99d"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "variants-and-aliases": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-FOUND=payload.tex",
+        "BAREN-EXISTS",
+        "BAREN-MISSING",
+        "BAREN-INPUT=payload"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "81a08d1f92ac1d638c1771bbfef95ab4310605a7b02aa7f7610ebc685e143ceb",
+        "payload.tex": "d920e5cbeda28946298ab112ffb6eaed1e5c7c5073217c2ccd2afbc97184e9b8"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "package-context": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-PACKAGE=/probecontext/.",
+        "BAREN-PAYLOAD=sub/payload/.tex",
+        "BAREN-PACKAGE-AFTER=/probecontext/.",
+        "BAREN-MAIN=/main/"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "515aa40764a94b70e9b4a7ef1a3c08490ad233588513a14662d74726a1cd2a46",
+        "probecontext.sty": "c0b4adb701e969115493066336712fe08339a985f9effd61686dcdd6da423629",
+        "sub/payload.tex": "32a332d1d29b7c4bd583910ca72140126ff72c15d606bcf976e9c9af5591a7bb"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "after-return": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-RETURN-CALLBACK=payload/.tex",
+        "BAREN-AFTER=main/"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "2797b37ff6aa9dde09f72d3176c6b1063c86201b41e6aadd269f3fd9579734a8",
+        "payload.tex": "377bc51c0ef583390746ef410222fb27eaf80797eab89e788708ec3b31fef864"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "known-suffixes": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-INPUT=part.tex",
+        "BAREN-INPUT=part.sty",
+        "BAREN-INPUT=part.txt.tex"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "864b368aa3c24ab822b9d5d4083414d66df396e9ceb19aa328a2398ae2aabb99",
+        "part.tex": "75aaf889226020e80e4ca4d5a11501f3d2188aaaa71c4e6b1129ef85e401b3c0",
+        "part.tex.tex": "202faf433c61ea9bf4a756028a022f538826968eb4ace6a3a74f80ef4d8f7f14",
+        "part.sty": "6f4b57a90ae6aa5df92792a3ade6b44cad230e062e803130735efbb26f6ec574",
+        "part.sty.tex": "a38b396acb07f87d7607cbb7e05b30dc582e08502a603edc786f2791dd5be90f",
+        "part.txt": "ef6cf3b3c2ed8ad32627910b4eb558b17a44fbb377a8029e945c58499450cc5f",
+        "part.txt.tex": "097ee3c5d2b797cdd379db8a32a0ed385be5ddd62da051e2b69b1b9dd2a43366"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "parse-names": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-PARTS=alpha/beta.part/.tex",
+        "BAREN-ROOT=//root/.tex",
+        "BAREN-DOT=//.hidden"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "03644ff67950d4e786d7ef56426a8da8e758d0fc93e2ddcbf7dffe08d5418c60"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "unicode-and-quotes": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-INPUT=unicode",
+        "BAREN-INPUT=unicode"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "4f3287954c0e060667a3201e3dd74cd70b01eb6e34909000d086508ca3dbb375",
+        "caf\u00e9 file.tex": "3e34203a78eb764b856d4a87fece2ebd1f066422be92bcfda8812863f094e176"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "lazy-search-paths": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-INPUT=direct",
+        "BAREN-INPUT=sequence-first",
+        "BAREN-INPUT=input-first"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "d22d5e7ec18ad25703fe8a2f03f68ac1cf63c374685e24a63441716e276a8a03",
+        "direct.tex": "51703481c9f0be643a28e554679b8438d2d294fc8d9fdf756be6f35c490bc3b8",
+        "first/chosen.tex": "5503c22dfbbb595d3b2c7312b9e249585fd7ed85d5f2448b58b690d33e87d9c5",
+        "second/final.tex": "112dbf44f6c0102b93e395226aa0b5b0f4db9ea1c7d295da731f972755e3d6d6"
+      },
+      "dviSHA256": "4a909ba0c52d2013f9233c9d8f15143d31e815e8000745dade1c410e5d379d52"
+    },
+    "latex-braced-input": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-INPUT=plain.tex",
+        "BAREN-INPUT=part.ltd.tex",
+        "BAREN-INPUT=raw",
+        "BAREN-LIST=plain.tex,part.ltd,raw"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "97864d2cc28cec7c0fa5d9d194a1483b86c857d57e71f6ab70b2fb8cccd288f4",
+        "plain.tex": "a284640cec1f86ac97faaf2d206ba30acef12531e943234dc5c0a027a6515c03",
+        "part.ltd.tex": "260f4c41018a60890c7b02f18556e33d74724c7aed41be2c5eea4d511116cd61",
+        "raw": "0630751edc7e78a3c015169a4903d0578dcdbe4582a6e7d01766ef5dc3b30841"
+      },
+      "dviSHA256": "4d5df7087f873b3c1d8aa3f69572440667f3bbfe6e04c6a266993fc69b3d721b"
+    },
+    "macro-search-path": {
+      "exit": 0,
+      "terminal": [
+        "BAREN-FULL=first//chosen.tex",
+        "BAREN-CURRENT=first//chosen/.tex"
+      ],
+      "errors": [],
+      "sources": {
+        "main.tex": "6b9d709a9e628537e899df98bcc09cd5444ab5a27e8aa8917322548e182e7b36",
+        "first/chosen.tex": "71279663b91c20dc4b5e3b6c2bc90d39f902a066da4fcf3b9c9570ca55ec484f"
+      },
+      "dviSHA256": "4d5df7087f873b3c1d8aa3f69572440667f3bbfe6e04c6a266993fc69b3d721b"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // The supported flat l3seq representation is a protected marker followed by
 // item macros with balanced arguments. Compare items as TeX token lists.
 extension EngineJob {
-    private func sequenceItems(_ variable: TeXToken) throws -> [[TeXToken]] {
+    func sequenceItems(_ variable: TeXToken) throws -> [[TeXToken]] {
         try scanArgument(explVariableValue(variable)) {
             guard try raw()?.symbol == .control("s__seq") else {
                 throw fail("Expected an expl3 sequence: " + variable.symbol.notation)

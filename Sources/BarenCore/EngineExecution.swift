@@ -32,7 +32,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@filename"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(["baren@filename", "baren@filelookup"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
@@ -1251,15 +1251,13 @@ extension EngineJob {
             let latexBracedInput = unexpandedFirst.symbol.category == 1
             try push([unexpandedFirst])
             let first = try expandedOperand("input filename")
-            var path = try fileArgument(startingWith: first)
-            if let name = path.split(separator: "/").last,
-               name.dropFirst().lastIndex(of: ".").map({ $0 < name.index(before: name.endIndex) }) != true {
-                path += ".tex"
-            }
+            let requested = try fileArgument(startingWith: first)
+            let path = try primitiveInputPath(requested) ?? defaultPrimitiveInputPath(requested)
             try readFile(path)
             if latexBracedInput {
                 frames.last?.requiresInputReturnAssignments = true
-                try push(fileListEntry(path))
+                let hasExtension = requested.split(separator: "/").last?.unicodeScalars.contains(".") == true
+                try push(fileListEntry(hasExtension ? requested : path))
             }
         case "endinput":
             // The bytes after the current line are ignored; already tokenized

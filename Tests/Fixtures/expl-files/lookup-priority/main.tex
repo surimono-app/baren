@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\immediate\write16{BAREN-PLAIN=\file_full_name:n{plain}}
+\immediate\write16{BAREN-LTD=\file_full_name:n{part.ltd}}
+\file_input:n{plain}\file_input:n{part.ltd}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

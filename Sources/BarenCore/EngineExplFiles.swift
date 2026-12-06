@@ -1,0 +1,165 @@
+// LaTeX3-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// Original: l3file.dtx in l3kernel 2025-01-18 (expl3-code.tex).
+// See Notices/LaTeX-command-format.md for sources and maintenance.
+extension EngineJob {
+    /// Kpathsea's TeX suffix list controls whether the default .tex suffix is
+    /// tried first. Every candidate still goes through the virtual input tree.
+    func defaultPrimitiveInputPath(_ name: String) -> String {
+        let suffixes = [".tex", ".sty", ".cls", ".fd", ".aux", ".bbl", ".def", ".clo", ".ldf"]
+        return suffixes.contains(where: { name.hasSuffix($0) }) ? name : name + ".tex"
+    }
+
+    func primitiveInputPath(_ name: String) throws -> String? {
+        let first = defaultPrimitiveInputPath(name)
+        let candidates = first == name ? [name] : [first, name]
+        for candidate in candidates {
+            do {
+                if try virtualSource(candidate) != nil { return candidate }
+            } catch let error as BarenError { throw fail(error.description) }
+        }
+        return nil
+    }
+
+    func explFileParts(_ name: String) -> (String, String, String) {
+        let scalars = name.unicodeScalars
+        let slash = scalars.lastIndex(of: "/")
+        let directory = slash.map { $0 == scalars.startIndex ? "/" : String(scalars[..<$0]) } ?? ""
+        let filename = slash.map { String(scalars[scalars.index(after: $0)...]) } ?? name
+        let chars = filename.unicodeScalars
+        if let dot = chars.lastIndex(of: ".") {
+            return (directory, String(chars[..<dot]), String(chars[dot...]))
+        }
+        return (directory, filename, "")
+    }
+
+    func setExplCurrentInputName(_ name: String) {
+        let (directory, stem, ext) = explFileParts(name)
+        for (key, value) in [("g_file_curr_dir_str", directory), ("g_file_curr_name_str", stem), ("g_file_curr_ext_str", ext)] {
+            setTokenMacro(key, symbolList(value, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+        }
+    }
+
+    func expandExplFileLookup() throws {
+        let operation = try spellTokens(argument())
+        let name = try spellDiagnosticTokens(argument())
+        if operation == "parse" {
+            let (directory, stem, ext) = explFileParts(name)
+            try push([directory, stem, ext].flatMap {
+                braceKeyArgument(symbolList($0, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+            })
+            return
+        }
+        guard operation == "full" else { throw fail("Unknown expl3 file lookup operation") }
+        guard !name.isEmpty else { return }
+        func lookup(_ candidate: String) throws -> String? {
+            guard let resolved = try primitiveInputPath(candidate) else { return nil }
+            let last = candidate.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
+            return last.unicodeScalars.contains(".") ? candidate : resolved
+        }
+        func lookupPath(_ tokens: [TeXToken]) throws -> String? {
+            // l3file appends the slash before expanding the path. A macro
+            // containing a final slash therefore intentionally produces //.
+            let suffixed = tokens.last?.symbol == .character("/", 12) ? tokens : tokens + symbolList("/", point)
+            let prefix = try spellDiagnosticTokens(expandList(suffixed))
+            return try lookup(prefix + name)
+        }
+        // The original stops as soon as a name exists. Later path entries may
+        // contain expansion errors or side effects and must remain untouched.
+        var found = try lookup(name)
+        if found == nil {
+            for tokens in try sequenceItems(controlToken("l_file_search_path_seq")) {
+                if let fullName = try lookupPath(tokens) { found = fullName; break }
+            }
+        }
+        if found == nil, isDefined(.control("input@path")),
+           !sameMeaning(controlToken("input@path"), controlToken("relax")) {
+            let tokens = try explVariableValue(controlToken("input@path"))
+            found = try scanArgument(tokens) { () throws -> String? in
+                while let token = try raw() {
+                    if token.symbol.category == 10 { continue }
+                    let path = token.symbol.category == 1 ? try groupBody() : [token]
+                    if let fullName = try lookupPath(path) {
+                        // Discard the unused tail without expanding its tokens.
+                        while try raw() != nil {}
+                        return fullName
+                    }
+                }
+                return nil
+            }
+        }
+        if let found {
+            try push(symbolList(found, point, rawUTF8: engineProfile.usesPDFTeXPrimitives))
+        }
+    }
+
+    static let explFileDefinitions = #"""
+    \ExplSyntaxOn
+    \let\tex_input:D\input \let\tex_jobname:D\jobname
+    \def\g_file_curr_dir_str{} \def\g_file_curr_ext_str{}
+    \let\g_file_curr_name_str\tex_jobname:D
+    \seq_new:N\g__file_stack_seq \seq_new:N\g__file_record_seq
+    \seq_new:N\l_file_search_path_seq
+    \tl_new:N\l__file_full_name_tl \tl_new:N\l__file_internal_tl
+    \str_new:N\l__file_dir_str \str_new:N\l__file_name_str \str_new:N\l__file_ext_str
+    \long\def\file_full_name:n#1{
+      \exp_args:Ne\__baren_file_full_name:n{\__kernel_file_name_sanitize:n{#1}}}
+    \long\def\__baren_file_full_name:n#1{\baren@filelookup{full}{#1}}
+    \cs_generate_variant:Nn\file_full_name:n{V}
+    \protected\long\def\file_get_full_name:nNTF#1#2{
+      \__kernel_tl_set:Nx#2{\file_full_name:n{#1}}
+      \tl_if_empty:NTF#2\use_ii:nn\use_i:nn}
+    \protected\long\def\file_get_full_name:nNT#1#2#3{\file_get_full_name:nNTF{#1}#2{#3}{}}
+    \protected\long\def\file_get_full_name:nNF#1#2{\file_get_full_name:nNTF{#1}#2{}}
+    \protected\long\def\file_get_full_name:nN#1#2{
+      \file_get_full_name:nNF{#1}#2{\tl_set:Nn#2{\q_no_value}}}
+    \cs_generate_variant:Nn\file_get_full_name:nN{V}
+    \cs_generate_variant:Nn\file_get_full_name:nNTF{V}
+    \cs_generate_variant:Nn\file_get_full_name:nNT{V}
+    \cs_generate_variant:Nn\file_get_full_name:nNF{V}
+    \long\def\file_if_exist:nTF#1{
+      \exp_args:Ne\tl_if_empty:nTF{\file_full_name:n{#1}}\use_ii:nn\use_i:nn}
+    \long\def\file_if_exist:nT#1#2{\file_if_exist:nTF{#1}{#2}{}}
+    \long\def\file_if_exist:nF#1{\file_if_exist:nTF{#1}{}}
+    \cs_generate_variant:Nn\file_if_exist:nTF{V}
+    \cs_generate_variant:Nn\file_if_exist:nT{V}
+    \cs_generate_variant:Nn\file_if_exist:nF{V}
+    \protected\long\def\file_input:n#1{
+      \file_get_full_name:nNTF{#1}\l__file_full_name_tl
+        {\__file_input:V\l__file_full_name_tl}
+        {\errmessage{File~not~found:~#1}}}
+    \cs_generate_variant:Nn\file_input:n{V}
+    \protected\long\def\__file_input:n#1{
+      \cs_if_exist:NTF\@filelist{\@addtofilelist{#1}}
+        {\seq_gput_right:Nn\g__file_record_seq{#1}}
+      \__file_input_push:n{#1}
+      \tex_input:D\__kernel_file_name_quote:n{#1}\scan_stop:
+      \__file_input_pop:}
+    \cs_generate_variant:Nn\__file_input:n{V}
+    \protected\long\def\__file_input_push:n#1{
+      \seq_gpush:Ne\g__file_stack_seq
+        {{\g_file_curr_dir_str}{\g_file_curr_name_str}{\g_file_curr_ext_str}}
+      \file_parse_full_name:nNNN{#1}\l__file_dir_str\l__file_name_str\l__file_ext_str
+      \cs_gset_eq:NN\g_file_curr_dir_str\l__file_dir_str
+      \cs_gset_eq:NN\g_file_curr_name_str\l__file_name_str
+      \cs_gset_eq:NN\g_file_curr_ext_str\l__file_ext_str}
+    \let\__kernel_file_input_push:n\__file_input_push:n
+    \protected\def\__file_input_pop:{
+      \seq_gpop:NN\g__file_stack_seq\l__file_internal_tl
+      \exp_after:wN\__file_input_pop:nnn\l__file_internal_tl}
+    \let\__kernel_file_input_pop:\__file_input_pop:
+    \protected\long\def\__file_input_pop:nnn#1#2#3{
+      \str_gset:Nn\g_file_curr_dir_str{#1}
+      \str_gset:Nn\g_file_curr_name_str{#2}
+      \str_gset:Nn\g_file_curr_ext_str{#3}}
+    \long\def\file_parse_full_name:n#1{
+      \exp_args:Ne\__baren_file_parse:n{\__kernel_file_name_sanitize:n{#1}}}
+    \long\def\__baren_file_parse:n#1{\baren@filelookup{parse}{#1}}
+    \cs_generate_variant:Nn\file_parse_full_name:n{V}
+    \protected\long\def\file_parse_full_name:nNNN#1{
+      \exp_after:wN\__file_full_name_assign:nnnNNN\tex_expanded:D{\file_parse_full_name:n{#1}}}
+    \protected\long\def\__file_full_name_assign:nnnNNN#1#2#3#4#5#6{
+      \str_set:Nn#4{#1}\str_set:Nn#5{#2}\str_set:Nn#6{#3}}
+    \cs_generate_variant:Nn\file_parse_full_name:nNNN{V}
+    \ExplSyntaxOff
+    """#
+}

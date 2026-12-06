@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+
+\file_input:n{payload}
+\immediate\write16{BAREN-AFTER=\g_file_curr_name_str/\g_file_curr_ext_str}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

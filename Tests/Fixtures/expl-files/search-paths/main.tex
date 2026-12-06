@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\seq_put_right:Nn\l_file_search_path_seq{first}
+\seq_put_right:Nn\l_file_search_path_seq{second/}
+\def\input@path{{third/}}
+\immediate\write16{BAREN-CHOSEN=\file_full_name:n{chosen}}
+\immediate\write16{BAREN-FINAL=\file_full_name:n{final.ltd}}
+\file_input:n{chosen}\file_input:n{final.ltd}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

@@ -1129,6 +1129,9 @@ final class EngineJob {
             guard primitiveName(token) == "font" else { throw fail("Fontname requires the selected text font") }
             try push(symbolList(try selectedFontName(), p))
             return true
+        case "baren@filelookup":
+            try expandExplFileLookup()
+            return true
         case "baren@filename":
             try expandExplFileName(deferBranchAt: depth)
             return true

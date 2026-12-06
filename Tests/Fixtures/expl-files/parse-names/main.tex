@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+
+\file_parse_full_name:nNNN{alpha/beta.part.tex}\l_tmpa_str\l_tmpb_str\l_tmpc_str
+\immediate\write16{BAREN-PARTS=\l_tmpa_str/\l_tmpb_str/\l_tmpc_str}
+\file_parse_full_name:nNNN{/root.tex}\l_tmpa_str\l_tmpb_str\l_tmpc_str
+\immediate\write16{BAREN-ROOT=\l_tmpa_str/\l_tmpb_str/\l_tmpc_str}
+\file_parse_full_name:nNNN{.hidden}\l_tmpa_str\l_tmpb_str\l_tmpc_str
+\immediate\write16{BAREN-DOT=\l_tmpa_str/\l_tmpb_str/\l_tmpc_str}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

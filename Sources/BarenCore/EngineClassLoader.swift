@@ -314,7 +314,7 @@ extension EngineJob {
         try enterFileContext(file, reload: false)
     }
 
-    private static let currentFileNames = ["CurrentFile", "CurrentFilePath", "CurrentFileUsed", "CurrentFilePathUsed"]
+    private static let currentFileNames = ["CurrentFile", "CurrentFilePath", "CurrentFileUsed", "CurrentFilePathUsed", "g_file_curr_dir_str", "g_file_curr_name_str", "g_file_curr_ext_str"]
 
     // The l3kernel configuration loader uses the same file context as packages
     // but supplies .def explicitly. Keep its live option/version records and
@@ -380,6 +380,10 @@ extension EngineJob {
                 file.previousCurrentFiles[symbol] = state.definitions[symbol]
             }
             setCurrentInputName(file.filename)
+            // The original expl3 loader parses the previous package identity
+            // before its filename hook sets only the new name.
+            setExplCurrentInputName(previousName + "." + previousExt)
+            setTokenMacro("g_file_curr_name_str", literalTokens(file.basename))
             file.callerUsesExplSyntax = state.explSyntax != nil
             setExplSyntax(false)
             frames.last?.endsLoader = true

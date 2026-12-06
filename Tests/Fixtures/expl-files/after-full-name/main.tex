@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+\def\callback{\immediate\write16{BAREN-AFTER-NAME=\l__file_full_name_tl}}
+\afterassignment\callback
+\file_input:n{part.ltd}
+\immediate\write16{BAREN-INPUT-RETURN}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}

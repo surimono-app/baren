@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\ExplSyntaxOn
+
+\ExplSyntaxOff\usepackage{probecontext}\ExplSyntaxOn
+\immediate\write16{BAREN-MAIN=\g_file_curr_dir_str/\g_file_curr_name_str/\g_file_curr_ext_str}
+\ExplSyntaxOff
+\begin{document}File input probe.\end{document}
