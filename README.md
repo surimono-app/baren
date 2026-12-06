@@ -8,6 +8,8 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 This version adds protected `x` argument variants for supported expl3 functions and conditionals. It preserves definition-time expansion, assignment hooks at invocation, current base definitions, and mixed `e`/`x` parameter tokens. Converting a ninth argument, or generating an `x` variant under a pending assignment hook or nonzero `globaldefs`, remains explicitly unsupported.
 
+Immediate expl3 output supports `iow_now:Nn`, `iow_now:Ne`, and `iow_now:Nx`, plus `iow_term` and `iow_log` with `n`, `e`, and `x` arguments. Terminal messages, log-only messages, and immediate file writes retain distinct destinations. The implementation preserves temporary `newlinechar` changes, assignment hooks, and saved primitive identities. Stream allocation APIs are not included in this addition.
+
 Explicit `pdfglyphtounicode` registrations are retained per compiler job and exposed through `EngineResult.pdfGlyphToUnicodeMappings`. Invalid spelling and an out-of-range numeric registration have distinct behavior. These registrations are not yet applied to page JSON, HTML, or WebKit PDF output; registration during the final auxiliary-file replay reports an unsupported-operation diagnostic.
 
 Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources to reduce compilation memory. All 198 original files and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
@@ -118,6 +120,8 @@ The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_
 
 ## Tests and resource generation
 
+The Python checks and generators require Python 3.10 or later. The Node.js checks use its built-in test runner. Native Swift builds do not require either tool.
+
 ```sh
 swift test --build-system native
 python3 -m unittest discover -s Tools
@@ -126,6 +130,8 @@ swift test --build-system native --package-path Examples/reader-session-sdk -j 1
 ```
 
 Most Swift tests use bundled fixtures. Some independent reference comparisons require an installed TeX Live tree and `pdftex`; those tests skip when their stated prerequisites are absent. The WASI host test also skips its real-compiler case until a module is supplied. A skipped reference comparison is not a compatibility pass.
+
+The optional `verify_expl_x_variants.py`, `verify_expl_immediate_output.py`, and `verify_pdf_glyph_unicode.py` tools compare a supplied native executable and optional WebAssembly module against frozen original-engine observations. Run each tool in `Tools` with `--help` for its arguments. They require the specific TeX sources recorded by their fixtures; the glyph comparison also checks the reference executable and format hashes and requires `pypdf`. A different TeX installation may require a separately reviewed set of reference observations.
 
 On memory-constrained build hosts, start with `-j 1`. Swift 6.4.3 can also reduce compiler memory with the following optional test invocation:
 
