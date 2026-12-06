@@ -1,4 +1,4 @@
-.build/
+.build
 .swiftpm/
 __pycache__/
 *.py[cod]
