@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\let\number\relax\let\numexpr\relax\let\ifnum\relax\let\expandafter\relax
+\xdef\probe_result{\int_max:nn{3}{9}/\int_min:nn{-3}{2}}
+\endgroup
+\typeout{BAREN-INT-FN:saved=\probe_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

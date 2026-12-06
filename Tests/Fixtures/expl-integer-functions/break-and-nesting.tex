@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_item:n#1{\typeout{BAREN-INT-FN:item=#1}\int_compare:nNnT{#1}={2}{\prg_break:n{\typeout{BAREN-INT-FN:break}}}}
+\int_step_function:nN{4}\probe_item:n
+\def\probe_inner:n#1{(#1)}
+\def\probe_outer:n#1{[#1:\int_step_function:nnN{1}{2}\probe_inner:n]}
+\typeout{BAREN-INT-FN:nested=\int_step_function:nN{2}\probe_outer:n}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_item:n#1{[#1]}
+\typeout{BAREN-INT-FN:descending=\int_step_function:nnnN{5}{-2}{-1}\probe_item:n}
+\typeout{BAREN-INT-FN:empty=A\int_step_function:nnN{5}{3}\probe_item:n/\int_step_function:nnnN{1}{-1}{3}\probe_item:n Z}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

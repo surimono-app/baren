@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\makeatletter
+\let\savedhelper\@firstoftwo
+\long\def\@firstoftwo#1#2{#2}
+\edef\result{\bool_lazy_or:nnTF{\c_true_bool}{\c_false_bool}{T}{F}}
+\let\@firstoftwo\savedhelper
+\typeout{BAREN-LAZY:first-helper=\result}
+\let\savedhelper\@secondoftwo
+\long\def\@secondoftwo#1#2{#1}
+\edef\result{\bool_lazy_and:nnTF{\c_false_bool}{\c_true_bool}{T}{F}}
+\let\@secondoftwo\savedhelper
+\typeout{BAREN-LAZY:second-helper=\result}
+\makeatother
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

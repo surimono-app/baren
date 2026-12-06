@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\long\def\l_src#1{first:#1}
+\str_set_eq:NN\l_dst\l_src
+\cs_if_eq:NNT\str_set_eq:NN\tl_set_eq:NN{\typeout{BAREN-STR-EQ:base-alias}}
+\cs_if_eq:NNT\str_gset_eq:NN\tl_gset_eq:NN{\typeout{BAREN-STR-EQ:global-base-alias}}
+\cs_if_eq:NNT\l_dst\l_src{\typeout{BAREN-STR-EQ:captured-meaning}}
+\protected\long\def\l_src#1{changed:#1}
+\typeout{BAREN-STR-EQ:macro=\meaning\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

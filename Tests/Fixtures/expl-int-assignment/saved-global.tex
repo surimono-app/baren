@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\g_dst\l_src=8\relax
+\begingroup\let\global\relax\int_gset_eq:NN\g_dst\l_src\endgroup
+\typeout{BAREN-INT-EQ:saved-global=\number\g_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

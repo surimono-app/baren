@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\l_dst
+\l_src=12\relax\int_set_eq:NN\l_dst\l_src\advance\l_src1\relax
+\typeout{BAREN-INT-EQ:values=\number\l_dst/\number\l_src}
+\int_set_eq:NN\l_dst\c_one_int
+\typeout{BAREN-INT-EQ:constant=\number\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

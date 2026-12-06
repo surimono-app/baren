@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\count255=0\relax
+\def\probe_hook{\immediate\write16{BAREN-INT-FN:hook-count=\number\count255}}
+\def\probe_item:n#1{[#1]}
+\afterassignment\probe_hook
+\immediate\write16{BAREN-INT-FN:expanded=\int_step_function:nN{3}\probe_item:n/\int_max:nn{2}{5}}
+\count255=4\relax
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

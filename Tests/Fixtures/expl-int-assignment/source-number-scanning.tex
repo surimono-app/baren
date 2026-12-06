@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_dst\def\probe_digits{12}
+\int_set_eq:NN\l_dst\probe_digits 3\relax
+\typeout{BAREN-INT-EQ:continued-digits=\number\l_dst}
+\int_set_eq:NN\l_dst\numexpr 9+4\relax
+\typeout{BAREN-INT-EQ:expression=\number\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_item:n#1{[#1]}
+\edef\probe_result{\int_step_function:nN{3}\probe_item:n/\int_step_function:nnN{-1}{2}\probe_item:n}
+\typeout{BAREN-INT-FN:ascending=\probe_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

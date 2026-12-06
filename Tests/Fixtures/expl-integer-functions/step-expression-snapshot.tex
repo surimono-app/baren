@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_limit\l_limit=3\relax
+\def\probe_item:n#1{\typeout{BAREN-INT-FN:item=#1}\l_limit=1\relax}
+\int_step_function:nN{\l_limit}\probe_item:n
+\typeout{BAREN-INT-FN:limit=\number\l_limit}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

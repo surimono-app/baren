@@ -1,0 +1,66 @@
+{
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "sha256": "390ada4d25743b757ada85aa7e181319a005f247da4376d2fbe18c71c486e2f7",
+      "exit": 0,
+      "trace": [
+        "BAREN-NOVALUE:hook=0",
+        "BAREN-NOVALUE:before=\\c_true_bool ",
+        "BAREN-NOVALUE:after=7"
+      ],
+      "errors": []
+    },
+    "literal-and-expansion.tex": {
+      "sha256": "9536bdbc9b7701458575fc7c8569a304c010b210322c682e227c8238dfec0746",
+      "exit": 0,
+      "trace": [
+        "BAREN-NOVALUE:literal=\\c_false_bool ",
+        "BAREN-NOVALUE:empty=\\c_false_bool ",
+        "BAREN-NOVALUE:macro=\\c_false_bool ",
+        "BAREN-NOVALUE:expanded=\\c_true_bool ",
+        "BAREN-NOVALUE:undefined=\\c_false_bool ",
+        "BAREN-NOVALUE:paragraph=\\c_false_bool "
+      ],
+      "errors": []
+    },
+    "optional-arguments.tex": {
+      "sha256": "ee3cb4ff6bd693bb1efeb7a2d5dca55289ab1a5139ef5c67ebca0181c3d1bf47",
+      "exit": 0,
+      "trace": [
+        "BAREN-NOVALUE:optional=\\c_true_bool ",
+        "BAREN-NOVALUE:optional=\\c_false_bool ",
+        "BAREN-NOVALUE:optional=\\c_false_bool "
+      ],
+      "errors": []
+    },
+    "saved-public-helpers.tex": {
+      "sha256": "924dd893036370aeccc700a7ff443ee6a9c6c2bd3149154c5f557141a289707d",
+      "exit": 0,
+      "trace": [
+        "BAREN-NOVALUE:saved=\\c_true_bool ;current=\\c_true_bool ",
+        "BAREN-NOVALUE:saved=\\c_false_bool ;current=\\c_false_bool "
+      ],
+      "errors": []
+    },
+    "surrounding-tokens.tex": {
+      "sha256": "c8e7cd9252bacb06220c85f56e813d69a5aa8ef2d2cfaa5d3a820a4db6121869",
+      "exit": 0,
+      "trace": [
+        "BAREN-NOVALUE:exact=\\c_true_bool ",
+        "BAREN-NOVALUE:grouped=\\c_false_bool ",
+        "BAREN-NOVALUE:prefix=\\c_false_bool ",
+        "BAREN-NOVALUE:suffix=\\c_false_bool ",
+        "BAREN-NOVALUE:spaced=\\c_false_bool "
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewDocumentCommand\probe{o}{\typeout{BAREN-NOVALUE:optional=\tl_if_novalue_p:n{#1}}}
+\probe
+\probe[]
+\probe[text]
+\ExplSyntaxOff
+\begin{document}No-value predicate probe.\end{document}

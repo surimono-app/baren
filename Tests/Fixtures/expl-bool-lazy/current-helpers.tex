@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedconditional\bool_if:nTF
+\long\def\bool_if:nTF#1#2#3{#3}
+\edef\result{\bool_lazy_or:nnTF{\c_true_bool}{\c_true_bool}{T}{F}}
+\let\bool_if:nTF\savedconditional
+\typeout{BAREN-LAZY:current-conditional=\result}
+\let\savedpredicate\bool_if_p:n
+\long\def\bool_if_p:n#1{\c_false_bool}
+\edef\result{\bool_lazy_or:nnTF{\c_true_bool}{\c_true_bool}{T}{F}}
+\let\bool_if_p:n\savedpredicate
+\typeout{BAREN-LAZY:current-predicate=\result}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

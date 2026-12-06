@@ -1132,6 +1132,9 @@ final class EngineJob {
         case "baren@clistsanitize":
             try expandExplClistSanitize()
             return true
+        case "baren@zerointstep":
+            try expandExplIntegerStepError()
+            return true
         case "baren@clistwrap":
             try expandExplClistWrap()
             return true
@@ -1184,7 +1187,10 @@ final class EngineJob {
             return true
         case "baren@boolexpr", "baren@dimcompare":
             let matches = try name == "baren@boolexpr" ? explBoolean() : explDimensionComparison()
-            try push([controlToken(matches ? "@firstoftwo" : "@secondoftwo")])
+            let selector = name == "baren@boolexpr"
+                ? (matches ? "use_i:nn" : "use_ii:nn")
+                : (matches ? "@firstoftwo" : "@secondoftwo")
+            try push([controlToken(selector)])
             return true
         case "expanded":
             let result = try expandList(generalText(deferBranchAt: depth), use: .expandedText)
@@ -1195,9 +1201,12 @@ final class EngineJob {
             let name = tokens.allSatisfy { $0.symbol.category == 10 } ? "@firstoftwo" : "@secondoftwo"
             try push([controlToken(name)])
             return true
-        case "baren@novalue":
+        case "baren@novalue", "baren@novaluepredicate":
             let missing = try argument().map(\.symbol) == Self.noValueSymbols
-            try push([controlToken(missing ? "@firstoftwo" : "@secondoftwo")])
+            let selected = name == "baren@novaluepredicate"
+                ? (missing ? "c_true_bool" : "c_false_bool")
+                : (missing ? "@firstoftwo" : "@secondoftwo")
+            try push([controlToken(selected)])
             return true
         case "baren@documentbool":
             let arg = try argument()

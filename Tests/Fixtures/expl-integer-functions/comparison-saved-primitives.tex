@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter\ExplSyntaxOn
+\begingroup
+\long\def\@firstoftwo#1#2{#2}\long\def\@secondoftwo#1#2{#1}
+\let\ifnum\relax\let\numexpr\relax\let\expandafter\relax
+\xdef\probe_result{\int_compare:nNnTF{1}<{2}{true}{wrong}/\int_compare:nNnTF{4}<{3}{wrong}{false}/\int_compare_p:nNn{2}={2}}
+\endgroup
+\typeout{BAREN-INT-FN:saved-comparison=\probe_result}
+\ExplSyntaxOff\makeatother\begin{document}\pagestyle{empty}A\end{document}

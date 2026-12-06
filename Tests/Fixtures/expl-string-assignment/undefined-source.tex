@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\str_set_eq:NN\l_direct\probe_undefined
+\ifdefined\l_direct\typeout{BAREN-STR-EQ:wrong}\else\typeout{BAREN-STR-EQ:undefined-source}\fi
+\str_set_eq:Nc\l_named{probe_missing}
+\typeout{BAREN-STR-EQ:named-source=\meaning\l_named}
+\ifdefined\probe_missing\typeout{BAREN-STR-EQ:source-created}\else\typeout{BAREN-STR-EQ:wrong}\fi
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

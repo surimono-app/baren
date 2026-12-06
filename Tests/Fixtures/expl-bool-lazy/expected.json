@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "truth-table.tex": {
+      "sha256": "2613aedab2d64b54a081c3a930011ffcbc45ebeec45447f8787e976d3f4f9935",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:and-tt=T",
+        "BAREN-LAZY:and-tf=F",
+        "BAREN-LAZY:and-ft=F",
+        "BAREN-LAZY:and-ff=F",
+        "BAREN-LAZY:or-tt=T",
+        "BAREN-LAZY:or-tf=T",
+        "BAREN-LAZY:or-ft=T",
+        "BAREN-LAZY:or-ff=F"
+      ],
+      "errors": []
+    },
+    "short-circuit.tex": {
+      "sha256": "a34f06a293ce7f20b3329e6f9259678ed1e6bf343e5abb9a5ebd757ebf30a03f",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:or=T",
+        "BAREN-LAZY:and=F",
+        "BAREN-LAZY:or-T",
+        "BAREN-LAZY:and-F",
+        "BAREN-LAZY:or-p=T",
+        "BAREN-LAZY:and-p=F"
+      ],
+      "errors": []
+    },
+    "unselected-recursion.tex": {
+      "sha256": "6df862681af6c60fc8d71850dd80c3acfdd202493201606cf09e39393a43aa9e",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:or-loop=T",
+        "BAREN-LAZY:and-loop=F"
+      ],
+      "errors": []
+    },
+    "expressions.tex": {
+      "sha256": "c3797270ca64d4b5bd64f1907ca1e5b95e34fdf68fb15db65e26d5acbaca80a6",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:expression=T",
+        "BAREN-LAZY:nested=T",
+        "BAREN-LAZY:predicate=T"
+      ],
+      "errors": []
+    },
+    "current-helpers.tex": {
+      "sha256": "cf00be643b34d5dd9323d151bf2b3bc4b3b84b89930d16f083a946003598e75b",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:current-conditional=T",
+        "BAREN-LAZY:current-predicate=F"
+      ],
+      "errors": []
+    },
+    "aliases-and-scope.tex": {
+      "sha256": "a1841065f8b9fc4d3f3ae40593df96f38ae9c152954b0e3446a22a55687b24b6",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:saved=T",
+        "BAREN-LAZY:independent-T",
+        "BAREN-LAZY:redefined=F",
+        "BAREN-LAZY:restored=T"
+      ],
+      "errors": []
+    },
+    "selector-helpers.tex": {
+      "sha256": "0eaab35d22c030c6fa4e11ac2581b726c482253e8e679a18cc0cb1c5c46b53a4",
+      "exit": 0,
+      "trace": [
+        "BAREN-LAZY:first-helper=T",
+        "BAREN-LAZY:second-helper=F"
+      ],
+      "errors": []
+    },
+    "selected-invalid-and.tex": {
+      "sha256": "bbcdcc6e755e1ac74af6871d0f9915568e737568b6f0915d75ba4aa405c7e6d9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "selected-invalid-or.tex": {
+      "sha256": "40f86003235658daaa08fb1145d1b4758a6cee98bd10411df4c8e39932348c49",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "invalid-expression.tex": {
+      "sha256": "f0fb81f56d567cd8068707f0ce6efb825a2d513beb82f4bfe70a2d009cd9dc99",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\__bool_&_1: doesn't match its definition."
+      ]
+    }
+  }
+}

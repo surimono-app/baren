@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_next:n#1{\typeout{BAREN-INT-FN:next=#1}}
+\def\probe_item:n#1{\typeout{BAREN-INT-FN:first=#1}\let\probe_item:n\probe_next:n}
+\int_step_function:nN{3}\probe_item:n
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

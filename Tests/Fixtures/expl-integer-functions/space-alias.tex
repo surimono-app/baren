@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\use:nn{\cs_new_eq:NN\probe_space:}{~}
+\edef\probe_result{\number\probe_space: -\probe_space: 12\probe_space: X}
+\typeout{BAREN-INT-FN:leading-space=\meaning\probe_result}
+\edef\probe_result{\number123\probe_space: X}
+\typeout{BAREN-INT-FN:decimal-space=\meaning\probe_result}
+\edef\probe_result{\number'17\probe_space: X}
+\typeout{BAREN-INT-FN:octal-space=\meaning\probe_result}
+\edef\probe_result{\number"2A\probe_space: X}
+\typeout{BAREN-INT-FN:hex-space=\meaning\probe_result}
+\edef\probe_result{\number`Z\probe_space: X}
+\typeout{BAREN-INT-FN:backtick-space=\meaning\probe_result}
+\edef\probe_result{\ifnum\probe_space:2\probe_space:>\probe_space:1\probe_space: yes\else no\fi}
+\typeout{BAREN-INT-FN:conditional-space=\meaning\probe_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

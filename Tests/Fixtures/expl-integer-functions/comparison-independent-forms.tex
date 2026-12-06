@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\long\def\int_compare:nNnTF#1#2#3#4#5{#5}
+\int_compare:nNnT{1}<{2}{\typeout{BAREN-INT-FN:independent-T}}
+\int_compare:nNnF{1}>{2}{\typeout{BAREN-INT-FN:independent-F}}
+\typeout{BAREN-INT-FN:independent-p=\int_compare_p:nNn{1}<{2}}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

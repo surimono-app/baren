@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\l_tmpa_tl{A\marker}
+\def\marker{expanded}
+\begingroup
+\long\def\unexpanded#1{wrong}
+\long\def\exp_not:n#1{wrong}
+\edef\result{\exp_not:V\l_tmpa_tl/\exp_not:v{l_tmpa_tl}}
+\typeout{BAREN-KEEPVALUE:saved=\expandafter\detokenize\expandafter{\result}}
+\endgroup
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

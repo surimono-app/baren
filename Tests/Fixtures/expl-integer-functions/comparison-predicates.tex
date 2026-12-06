@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-INT-FN:predicates=\int_compare_p:nNn{1+1}={2}/\int_compare_p:nNn{-3}>{0}/\int_compare_p:nNn{3}<{5}}
+\typeout{BAREN-INT-FN:nested=\bool_lazy_and_p:nn{\int_compare_p:nNn{0}<{1}}{\int_compare_p:nNn{1}<{3+1}}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

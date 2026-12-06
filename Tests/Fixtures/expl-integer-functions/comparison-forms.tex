@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_compare:nNnT{2*3}={6}{\typeout{BAREN-INT-FN:true-form}}
+\int_compare:nNnF{-2}>{0}{\typeout{BAREN-INT-FN:false-form}}
+\int_compare:nNnTF{2147483647}>{-2147483647}{\typeout{BAREN-INT-FN:true-branch}}{\typeout{BAREN-INT-FN:wrong}}
+\int_compare:nNnTF{1}>{3}{\typeout{BAREN-INT-FN:wrong}}{\typeout{BAREN-INT-FN:false-branch}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

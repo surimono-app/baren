@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-LAZY:or=\bool_lazy_or:nnTF{\c_true_bool}{\undefined}{T}{F}}
+\typeout{BAREN-LAZY:and=\bool_lazy_and:nnTF{\c_false_bool}{\undefined}{T}{F}}
+\bool_lazy_or:nnT{\c_true_bool}{\undefined}{\typeout{BAREN-LAZY:or-T}}
+\bool_lazy_and:nnF{\c_false_bool}{\undefined}{\typeout{BAREN-LAZY:and-F}}
+\bool_lazy_or:nnF{\c_true_bool}{\undefined}{\undefined}
+\bool_lazy_and:nnT{\c_false_bool}{\undefined}{\undefined}
+\bool_if:nTF{\bool_lazy_or_p:nn{\c_true_bool}{\undefined}}{\typeout{BAREN-LAZY:or-p=T}}{\undefined}
+\bool_if:nTF{\bool_lazy_and_p:nn{\c_false_bool}{\undefined}}{\undefined}{\typeout{BAREN-LAZY:and-p=F}}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

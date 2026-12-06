@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_src{value}\def\l_dst{old}
+\edef\probe_result{\str_set_eq:NN\l_dst\l_src}
+\typeout{BAREN-STR-EQ:protected=\meaning\probe_result}
+\typeout{BAREN-STR-EQ:unchanged=\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

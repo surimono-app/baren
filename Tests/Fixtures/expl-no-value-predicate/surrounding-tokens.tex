@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewDocumentCommand\probe{o}{
+  \typeout{BAREN-NOVALUE:exact=\tl_if_novalue_p:n{#1}}
+  \typeout{BAREN-NOVALUE:grouped=\tl_if_novalue_p:n{{#1}}}
+  \typeout{BAREN-NOVALUE:prefix=\tl_if_novalue_p:n{a#1}}
+  \typeout{BAREN-NOVALUE:suffix=\tl_if_novalue_p:n{#1a}}
+  \typeout{BAREN-NOVALUE:spaced=\tl_if_novalue_p:n{~#1~}}}
+\probe
+\ExplSyntaxOff
+\begin{document}No-value predicate probe.\end{document}

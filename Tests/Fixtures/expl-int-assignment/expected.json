@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hooks.tex": {
+      "sha256": "94b71d268b242df0a7b64c5ff26ec65136c0fcb98753d945066a185caff0b0b4",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:hook=19",
+        "BAREN-INT-EQ:after=19/20",
+        "BAREN-INT-EQ:hook=20",
+        "BAREN-INT-EQ:named-after=20/21"
+      ],
+      "errors": []
+    },
+    "copy-values.tex": {
+      "sha256": "9fcfade099db48579b443a54c3f2259360c740eec7c8419129a99b89c481c45d",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:values=12/13",
+        "BAREN-INT-EQ:constant=1"
+      ],
+      "errors": []
+    },
+    "current-base.tex": {
+      "sha256": "3aa1e10a6c42e32693696d9f42ed5ced696578b9be28b53fea5a77962d045b98",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:current-cN=31",
+        "BAREN-INT-EQ:current-Nc=31",
+        "BAREN-INT-EQ:current-cc=31"
+      ],
+      "errors": []
+    },
+    "named-variants.tex": {
+      "sha256": "134ebc5ccb7d4b17d1382b10f1d93cf171e64a2b3767d52448aaca446b5d8d15",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:named=17/17/17",
+        "BAREN-INT-EQ:global-named=23/23/23"
+      ],
+      "errors": []
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "6738171d11628d66786abb3496dc6e4cca5138b9e068cd1deae0ab06ea487c46",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/undefined-source.tex": {
+      "sha256": "863ef94b6aa196990d043df62f69f01f2fcb06d4d39ecee925b45babc40fe0e5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/undefined-target.tex": {
+      "sha256": "a9c2e72607408d10a700eb3abda2d2e03b45d8540ae1a1d41082f5b1e5d3dce6",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "protected-expansion.tex": {
+      "sha256": "2c2965154b6c7195c771b70d03b3bb8d1cfb481bb13d038c462c22e658da7bc7",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:protected=macro:->\\int_set_eq:NN \\l_dst \\l_src ",
+        "BAREN-INT-EQ:unchanged=0"
+      ],
+      "errors": []
+    },
+    "saved-global.tex": {
+      "sha256": "900ba1fdebfb32ad0d26c6333cf97826fd1641246ed315b02bc5be289ccd4ef2",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:saved-global=8"
+      ],
+      "errors": []
+    },
+    "scope-and-globaldefs.tex": {
+      "sha256": "4b9e07f1ee3c8cba8b281691e0a59cc4b986efcf0f7398cf56dd03e15cbc9dec",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:inside=7/7",
+        "BAREN-INT-EQ:outside=1/7",
+        "BAREN-INT-EQ:negative=7",
+        "BAREN-INT-EQ:positive=7"
+      ],
+      "errors": []
+    },
+    "source-number-scanning.tex": {
+      "sha256": "86dc1782686026cb99a8f9465b89f8bc03fc673b6182591de8639a539d687ec8",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-EQ:continued-digits=123",
+        "BAREN-INT-EQ:expression=13"
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\l_a\int_new:N\l_b\int_new:N\l_c
+\l_src=17\relax
+\int_set_eq:cN{l_a}\l_src\int_set_eq:Nc\l_b{l_src}\int_set_eq:cc{l_c}{l_src}
+\typeout{BAREN-INT-EQ:named=\number\l_a/\number\l_b/\number\l_c}
+\begingroup\l_src=23\relax
+\int_gset_eq:cN{l_a}\l_src\int_gset_eq:Nc\l_b{l_src}\int_gset_eq:cc{l_c}{l_src}
+\endgroup
+\typeout{BAREN-INT-EQ:global-named=\number\l_a/\number\l_b/\number\l_c}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

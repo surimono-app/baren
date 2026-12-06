@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\l_dst\l_src=19\relax
+\def\probe_hook{\immediate\write16{BAREN-INT-EQ:hook=\number\l_dst}\advance\l_src1\relax}
+\afterassignment\probe_hook\int_set_eq:NN\l_dst\l_src
+\typeout{BAREN-INT-EQ:after=\number\l_dst/\number\l_src}
+\afterassignment\probe_hook\int_gset_eq:cc{l_dst}{l_src}
+\typeout{BAREN-INT-EQ:named-after=\number\l_dst/\number\l_src}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

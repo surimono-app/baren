@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedlazy\bool_lazy_and:nnTF
+{\long\def\bool_lazy_and:nnTF#1#2#3#4{#4}
+ \typeout{BAREN-LAZY:saved=\savedlazy{\c_true_bool}{\c_true_bool}{T}{F}}
+ \bool_lazy_and:nnT{\c_true_bool}{\c_true_bool}{\typeout{BAREN-LAZY:independent-T}}
+ \typeout{BAREN-LAZY:redefined=\bool_lazy_and:nnTF{\c_true_bool}{\c_true_bool}{T}{F}}}
+\typeout{BAREN-LAZY:restored=\bool_lazy_and:nnTF{\c_true_bool}{\c_true_bool}{T}{F}}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_src{value}\def\g_dst{old}
+\begingroup
+\let\global\relax\let\let\relax
+\str_gset_eq:NN\g_dst\l_src
+\endgroup
+\typeout{BAREN-STR-EQ:saved-global=\g_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\marker{before}
+\tl_set:Nn\l_tmpa_tl{A\marker{B}}
+\edef\result{\exp_not:V\l_tmpa_tl}
+\def\marker{after}
+\typeout{BAREN-KEEPVALUE:tokens=\expandafter\detokenize\expandafter{\result}}
+\typeout{BAREN-KEEPVALUE:expanded=\result}
+\edef\named{\exp_not:v{l_tmpa_tl}}
+\typeout{BAREN-KEEPVALUE:named=\expandafter\detokenize\expandafter{\named}}
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

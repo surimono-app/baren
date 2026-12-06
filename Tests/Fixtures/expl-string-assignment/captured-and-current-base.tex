@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_src{captured}
+\begingroup
+\protected\long\def\tl_set_eq:NN#1#2{\def#1{wrong}}
+\str_set_eq:NN\l_dst\l_src
+\typeout{BAREN-STR-EQ:captured=\l_dst}
+\str_set_eq:cN{l_named}\l_src
+\typeout{BAREN-STR-EQ:captured-named=\l_named}
+\protected\long\def\str_set_eq:NN#1#2{\def#1{current}}
+\str_set_eq:Nc\l_other{l_src}
+\typeout{BAREN-STR-EQ:current-source=\l_other}
+\str_set_eq:cc{l_named}{l_src}
+\typeout{BAREN-STR-EQ:current-both=\l_named}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

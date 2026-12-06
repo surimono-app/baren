@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-hooks-and-saved-let.tex": {
+      "sha256": "62cff6ff570205a1435c8a73d646abedf821d587db1def17c8f1dbf567749670",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:hook=first",
+        "BAREN-STR-EQ:source=changed",
+        "BAREN-STR-EQ:target=first",
+        "BAREN-STR-EQ:saved-let=changed"
+      ],
+      "errors": []
+    },
+    "captured-and-current-base.tex": {
+      "sha256": "e73a600e4c13db80a44afe003a438dbc1267c4dcbb12e5593f0c054475118798",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:captured=captured",
+        "BAREN-STR-EQ:captured-named=captured",
+        "BAREN-STR-EQ:current-source=current",
+        "BAREN-STR-EQ:current-both=current"
+      ],
+      "errors": []
+    },
+    "macro-meaning.tex": {
+      "sha256": "ba7d16c59237cf8cfa537dcd503e01fc1d447583f82f22791a3e7e547372b818",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:base-alias",
+        "BAREN-STR-EQ:global-base-alias",
+        "BAREN-STR-EQ:captured-meaning",
+        "BAREN-STR-EQ:macro=\\protected\\long macro:#1->first:#1"
+      ],
+      "errors": []
+    },
+    "negative/invalid-target.tex": {
+      "sha256": "21e332586bb8d348792285819a094fb57d171864da5cb206b1c0fdb78a7ba760",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "31edba5c0cfd4bee4e29dec0872d1a4eddf6aabfd5f6cdc4d72f1b2e8d46471c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "protected-expansion.tex": {
+      "sha256": "0a62d34c46ebfe7546bd57f4546c340c80c93ec3cbc0c04145513807dada2f0d",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:protected=macro:->\\str_set_eq:NN oldvalue",
+        "BAREN-STR-EQ:unchanged=old"
+      ],
+      "errors": []
+    },
+    "saved-global.tex": {
+      "sha256": "43ed4d58a92ce6307abe32facdfdcde91888e5d94638a4f2490feba98b500be2",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:saved-global=value"
+      ],
+      "errors": []
+    },
+    "scope-and-globaldefs.tex": {
+      "sha256": "d6c88ebf45c85812c2d24c04280824dcb8241dc5ce44928fc8ef9a3830d023c5",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:local=macro:->a,{b},\\undefined_source ",
+        "BAREN-STR-EQ:global=macro:->a,{b},\\undefined_source ",
+        "BAREN-STR-EQ:outside=macro:->outside",
+        "BAREN-STR-EQ:negative=macro:->a,{b},\\undefined_source ",
+        "BAREN-STR-EQ:positive=macro:->a,{b},\\undefined_source "
+      ],
+      "errors": []
+    },
+    "undefined-source.tex": {
+      "sha256": "3799bb9607be9019b03f09742e9d240275487b523eb7b9799a9c98e74532fd98",
+      "exit": 0,
+      "trace": [
+        "BAREN-STR-EQ:undefined-source",
+        "BAREN-STR-EQ:named-source=\\relax",
+        "BAREN-STR-EQ:source-created"
+      ],
+      "errors": []
+    }
+  }
+}

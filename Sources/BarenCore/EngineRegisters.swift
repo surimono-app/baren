@@ -8,9 +8,15 @@ enum NumericRegister {
 }
 
 extension EngineJob {
+    private func isScannedSpace(_ token: TeXToken) -> Bool {
+        if token.symbol.category == 10 { return true }
+        if case .alias(let original)? = getMeaning(token) { return original.category == 10 }
+        return false
+    }
+
     func expandedOperand(_ description: String, deferBranchAt depth: Int? = nil) throws -> TeXToken {
         while let t = try nextExpanded(deferBranchAt: depth) {
-            if t.symbol.category != 10 { return t }
+            if !isScannedSpace(t) { return t }
         }
         throw fail("Expected " + description)
     }
@@ -337,7 +343,7 @@ extension EngineJob {
             }
             guard spelling.unicodeScalars.count == 1, let scalar = spelling.unicodeScalars.first
                 else { throw fail("Expected a single-character constant") }
-            if let trailing = try nextExpanded(deferBranchAt: depth), trailing.symbol.category != 10 { try putBackExpanded(trailing) }
+            if let trailing = try nextExpanded(deferBranchAt: depth), !isScannedSpace(trailing) { try putBackExpanded(trailing) }
             if engineProfile == .pTeX, (character.symbol.category ?? 0) >= 16 {
                 return (sign * PTeXCharacters.internalCode(Int(scalar.value)), nil)
             }
@@ -365,7 +371,7 @@ extension EngineJob {
             found = true
             current = try nextExpanded(deferBranchAt: depth)
         }
-        if let next = current, next.symbol.category != 10 { try putBackExpanded(next) }
+        if let next = current, !isScannedSpace(next) { try putBackExpanded(next) }
         guard found else { throw fail("Expected integer") }
         return (sign * n, radix == 10 ? current : nil)
     }

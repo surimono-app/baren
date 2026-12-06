@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedpredicate\tl_if_novalue_p:n
+\long\def\tl_if_novalue:nTF#1#2#3{#3}
+\long\def\IfNoValueTF#1#2#3{#3}
+\NewDocumentCommand\probe{o}{\typeout{BAREN-NOVALUE:saved=\savedpredicate{#1};current=\tl_if_novalue_p:n{#1}}}
+\probe
+\probe[]
+\ExplSyntaxOff
+\begin{document}No-value predicate probe.\end{document}

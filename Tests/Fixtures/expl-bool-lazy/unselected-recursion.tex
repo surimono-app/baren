@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\loop{\loop}
+\edef\result{\bool_lazy_or:nnTF{\c_true_bool}{\loop}{T}{F}}
+\typeout{BAREN-LAZY:or-loop=\result}
+\edef\result{\bool_lazy_and:nnTF{\c_false_bool}{\loop}{T}{F}}
+\typeout{BAREN-LAZY:and-loop=\result}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

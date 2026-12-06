@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\newcount\valuecount\valuecount=27
+\newdimen\valuedimen\valuedimen=1.25pt
+\newskip\valueskip\valueskip=2pt plus 1fil
+\newtoks\valuetoks\valuetoks={X\relax Y}
+\edef\result{\exp_not:V\valuecount/\exp_not:V\valuedimen/\exp_not:V\valueskip}
+\typeout{BAREN-KEEPVALUE:registers=\result}
+\edef\result{\exp_not:v{valuetoks}}
+\typeout{BAREN-KEEPVALUE:toks=\expandafter\detokenize\expandafter{\result}}
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

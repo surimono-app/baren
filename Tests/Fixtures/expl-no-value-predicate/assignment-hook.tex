@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\afterprobe{\typeout{BAREN-NOVALUE:hook=\the\count101}}
+\afterassignment\afterprobe
+\typeout{BAREN-NOVALUE:before=\exp_args:NV\tl_if_novalue_p:n\c_novalue_tl}
+\count101=7\relax
+\typeout{BAREN-NOVALUE:after=\the\count101}
+\ExplSyntaxOff
+\begin{document}No-value predicate probe.\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\def\probe_item:n#1{\typeout{BAREN-INT-FN:wrong}}
+\edef\probe_result{\int_step_function:nnN{1}{2}\probe_item:n}
+\typeout{BAREN-INT-FN:protected=\meaning\probe_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

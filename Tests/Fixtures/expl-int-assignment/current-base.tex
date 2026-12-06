@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_dst
+\begingroup
+\protected\long\def\int_set_eq:NN#1#2{#1=31\relax}
+\int_set_eq:cN{l_dst}\c_one_int
+\typeout{BAREN-INT-EQ:current-cN=\number\l_dst}
+\int_set_eq:Nc\l_dst{c_one_int}
+\typeout{BAREN-INT-EQ:current-Nc=\number\l_dst}
+\int_set_eq:cc{l_dst}{c_one_int}
+\typeout{BAREN-INT-EQ:current-cc=\number\l_dst}
+\endgroup
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

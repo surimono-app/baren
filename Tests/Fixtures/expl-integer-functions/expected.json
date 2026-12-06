@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "break-and-nesting.tex": {
+      "sha256": "5d9b3dec584a00720058dad16e286a4b6a538ac0250392d1aecf99d93666be01",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:item=1",
+        "BAREN-INT-FN:item=2",
+        "BAREN-INT-FN:break",
+        "BAREN-INT-FN:nested=[1:(1)(2)][2:(1)(2)]"
+      ],
+      "errors": []
+    },
+    "comparison-forms.tex": {
+      "sha256": "33ec2d10b5f7440cea83688babeb4a78b5c96ea83b2e2fe0a7acc0120b819bbe",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:true-form",
+        "BAREN-INT-FN:false-form",
+        "BAREN-INT-FN:true-branch",
+        "BAREN-INT-FN:false-branch"
+      ],
+      "errors": []
+    },
+    "comparison-independent-forms.tex": {
+      "sha256": "8d8f0866424d1fcda40dc85a82d7c25bd7be81e38c305993a679b3d45498a317",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:independent-T",
+        "BAREN-INT-FN:independent-F",
+        "BAREN-INT-FN:independent-p=\\c_true_bool "
+      ],
+      "errors": []
+    },
+    "comparison-no-assignment.tex": {
+      "sha256": "a7c8cfaec690cb838e354d133acce658b479207f32705fcb4607e662da5e526b",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:comparison=true",
+        "BAREN-INT-FN:comparison-hook=4"
+      ],
+      "errors": []
+    },
+    "comparison-predicates.tex": {
+      "sha256": "3c7808970f1da8a5552cb1437279f7b33c75a48dae632be53cc1d24a6d30da71",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:predicates=\\c_true_bool /\\c_false_bool /\\c_true_bool ",
+        "BAREN-INT-FN:nested=\\c_true_bool "
+      ],
+      "errors": []
+    },
+    "comparison-saved-primitives.tex": {
+      "sha256": "0632ae75d545f60023cb43ff81e52843abbeec15922b9bbf474864057f1c5892",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:saved-comparison=true/false/\\c_true_bool "
+      ],
+      "errors": []
+    },
+    "current-base-and-token-aliases.tex": {
+      "sha256": "c5dd480d34bdd773e42be75049b1a5370045632821fc23d7946138f972e1abed",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:current=[77]/[77]",
+        "BAREN-INT-FN:captured=[77]",
+        "BAREN-INT-FN:tokens=x[2]x[3]"
+      ],
+      "errors": []
+    },
+    "min-max.tex": {
+      "sha256": "2e25a6b37ef8defda03d54256780495cc4ecf48941f88776c98ef05ccf7c6b3d",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:arithmetic=6/-7",
+        "BAREN-INT-FN:nested=-2/4",
+        "BAREN-INT-FN:limits=-2147483647/2147483647"
+      ],
+      "errors": []
+    },
+    "negative/comparison-overflow.tex": {
+      "sha256": "9d8c03835e5de14e3d95102fe68ca3bee52d59565b9ba98306d5aeddd512d596",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/comparison-relation.tex": {
+      "sha256": "80c7db5a4d8b1008dcc3c101c77ae41a3e44cfa536a9b47f880ce5cb229272f9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing = inserted for \\ifnum."
+      ]
+    },
+    "negative/min-max-overflow.tex": {
+      "sha256": "46199e3cc3e01a7310376141b0cd36559191384bb335f2690391a9cba1c91ed9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/step-overflow.tex": {
+      "sha256": "dd2458a704764ff5262905a78e949fd2cc34a70535b93e94e64aba2c18b85cca",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/undefined-operand.tex": {
+      "sha256": "c898edcbe64efbc84679ff94924631b33c5e39d19811908b2af9e11f25eaca7a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative/zero-step.tex": {
+      "sha256": "c4b0d809897830af7d693e63ca074edf829461811af076f57b1c58ce8e04f031",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "no-assignment.tex": {
+      "sha256": "00c33872269a4288535989730c757fbd0b49bded0cf82e100b359bfc2d691f3c",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:expanded=[1][2][3]/5",
+        "BAREN-INT-FN:hook-count=4"
+      ],
+      "errors": []
+    },
+    "protected-callback.tex": {
+      "sha256": "f4f39a54d3bf768fc109331b1b11eac5a9adf507bc59a7a0c91dab983c0a6b59",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:protected=macro:->\\probe_item:n {1}\\probe_item:n {2}"
+      ],
+      "errors": []
+    },
+    "saved-primitives.tex": {
+      "sha256": "d1bfa0b9554f960bb41428409aaf20c777b548878ed828931c955d686ee3d96e",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:saved=9/-3"
+      ],
+      "errors": []
+    },
+    "space-alias.tex": {
+      "sha256": "391b446f8d4e9a6b47f6026fc2f0fc942ef46181728c20e7531b8f5b90869733",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:leading-space=macro:->-12X",
+        "BAREN-INT-FN:decimal-space=macro:->123X",
+        "BAREN-INT-FN:octal-space=macro:->15X",
+        "BAREN-INT-FN:hex-space=macro:->42X",
+        "BAREN-INT-FN:backtick-space=macro:->90X",
+        "BAREN-INT-FN:conditional-space=macro:->yes"
+      ],
+      "errors": []
+    },
+    "step-ascending.tex": {
+      "sha256": "3d52bbe48d3fc84c8c33df89115b4aa4929a8aae7e8c8dbbda76620241506d2a",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:ascending=[1][2][3]/[-1][0][1][2]"
+      ],
+      "errors": []
+    },
+    "step-current-callback.tex": {
+      "sha256": "e02c8b4abf55973755488a571e1aeb43905b55be3a475133feb4c3778631cd18",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:first=1",
+        "BAREN-INT-FN:next=2",
+        "BAREN-INT-FN:next=3"
+      ],
+      "errors": []
+    },
+    "step-descending-and-empty.tex": {
+      "sha256": "00d1cfa4ef3864747054edb49ba2ab2a1643fcccd5b17fb313ffa817bfbac266",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:descending=[5][3][1][-1]",
+        "BAREN-INT-FN:empty=A/Z"
+      ],
+      "errors": []
+    },
+    "step-expression-snapshot.tex": {
+      "sha256": "8d94aec864b19a8eb0a6eaec8aa87e2d40b60ca8da35438394a3adaaca968285",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:item=1",
+        "BAREN-INT-FN:item=2",
+        "BAREN-INT-FN:item=3",
+        "BAREN-INT-FN:limit=1"
+      ],
+      "errors": []
+    },
+    "unsupported/large-iteration.tex": {
+      "sha256": "f7377e1918db657a67a4727a95ad55a463f468b13156836f88258bdd8416caf6",
+      "exit": 0,
+      "trace": [
+        "BAREN-INT-FN:large-complete"
+      ],
+      "errors": []
+    }
+  }
+}

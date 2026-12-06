@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\def\value{protected-body}
+\edef\result{\exp_not:V\value}
+\typeout{BAREN-KEEPVALUE:protected=\expandafter\detokenize\expandafter{\result}}
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

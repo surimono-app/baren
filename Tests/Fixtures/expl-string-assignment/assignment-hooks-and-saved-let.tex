@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_src{first}\def\l_dst{old}
+\def\probe_hook{\typeout{BAREN-STR-EQ:hook=\l_dst}\def\l_src{changed}}
+\afterassignment\probe_hook\str_set_eq:NN\l_dst\l_src
+\typeout{BAREN-STR-EQ:source=\l_src}\typeout{BAREN-STR-EQ:target=\l_dst}
+\begingroup
+\let\let\relax
+\str_set_eq:NN\l_other\l_src
+\xdef\probe_result{\l_other}
+\endgroup
+\typeout{BAREN-STR-EQ:saved-let=\probe_result}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

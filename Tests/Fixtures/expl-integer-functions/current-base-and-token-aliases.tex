@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\probe_item:n#1{[#1]}
+\begingroup
+\long\def\int_step_function:nnnN#1#2#3#4{#4{77}}
+\typeout{BAREN-INT-FN:current=\int_step_function:nN{2}\probe_item:n/\int_step_function:nnN{1}{2}\probe_item:n}
+\long\def\int_step_function:nN#1#2{#2{wrong}}
+\typeout{BAREN-INT-FN:captured=\int_step_tokens:nn{2}{\probe_item:n}}
+\endgroup
+\typeout{BAREN-INT-FN:tokens=\int_step_tokens:nnn{2}{3}{x\probe_item:n}}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

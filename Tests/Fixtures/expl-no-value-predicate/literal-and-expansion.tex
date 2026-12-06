@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-NOVALUE:literal=\tl_if_novalue_p:n{-NoValue-}}
+\typeout{BAREN-NOVALUE:empty=\tl_if_novalue_p:n{}}
+\typeout{BAREN-NOVALUE:macro=\tl_if_novalue_p:n{\c_novalue_tl}}
+\typeout{BAREN-NOVALUE:expanded=\exp_args:NV\tl_if_novalue_p:n\c_novalue_tl}
+\typeout{BAREN-NOVALUE:undefined=\tl_if_novalue_p:n{\MissingArgumentMacro}}
+\typeout{BAREN-NOVALUE:paragraph=\tl_if_novalue_p:n{\par}}
+\ExplSyntaxOff
+\begin{document}No-value predicate probe.\end{document}

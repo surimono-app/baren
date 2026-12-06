@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\l_dst
+\edef\probe_result{\int_set_eq:NN\l_dst\l_src}
+\typeout{BAREN-INT-EQ:protected=\meaning\probe_result}
+\typeout{BAREN-INT-EQ:unchanged=\number\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

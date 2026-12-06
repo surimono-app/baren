@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\count255=0\relax
+\def\probe_hook{\immediate\write16{BAREN-INT-FN:comparison-hook=\number\count255}}
+\afterassignment\probe_hook
+\immediate\write16{BAREN-INT-FN:comparison=\int_compare:nNnTF{1}<{2}{true}{false}}
+\count255=4\relax
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

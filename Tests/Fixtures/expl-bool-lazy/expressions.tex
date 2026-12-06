@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-LAZY:expression=\bool_lazy_and:nnTF{!(\c_false_bool||\c_false_bool)}{\int_compare_p:nNn{2+3}>{4}&&\c_true_bool}{T}{F}}
+\typeout{BAREN-LAZY:nested=\bool_lazy_or:nnTF{\bool_lazy_and_p:nn{\c_true_bool}{\c_false_bool}}{\bool_lazy_or_p:nn{\c_false_bool}{\c_true_bool}}{T}{F}}
+\bool_if:nTF{\bool_lazy_and_p:nn{\c_true_bool}{\c_true_bool}&&!(\c_false_bool)}{\typeout{BAREN-LAZY:predicate=T}}{\undefined}
+
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

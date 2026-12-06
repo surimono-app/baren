@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l_src\int_new:N\l_dst\int_new:N\g_dst
+\l_src=7\relax\l_dst=1\relax\g_dst=2\relax
+\begingroup
+\int_set_eq:NN\l_dst\l_src\int_gset_eq:NN\g_dst\l_src
+\typeout{BAREN-INT-EQ:inside=\number\l_dst/\number\g_dst}
+\endgroup
+\typeout{BAREN-INT-EQ:outside=\number\l_dst/\number\g_dst}
+\begingroup\globaldefs=-1\int_gset_eq:NN\g_dst\c_one_int\endgroup
+\typeout{BAREN-INT-EQ:negative=\number\g_dst}
+\begingroup\globaldefs=1\int_set_eq:NN\l_dst\l_src\globaldefs=0\endgroup
+\typeout{BAREN-INT-EQ:positive=\number\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}

@@ -1,0 +1,81 @@
+{
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "current-values.tex": {
+      "sha256": "1a0de3767df13a39c7005c9fa6c0e702ab2047bcbaabc900b850660c9edd1da9",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:inner=inner/inner",
+        "BAREN-KEEPVALUE:outer=outer",
+        "BAREN-KEEPVALUE:independent-name=outer"
+      ],
+      "errors": []
+    },
+    "macro-values.tex": {
+      "sha256": "11938f1c7fcc3b09989b68b77801280e0eb649ec0e9b464ff59b4d71310085d9",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:tokens=A\\marker {B}",
+        "BAREN-KEEPVALUE:expanded=Aafter{B}",
+        "BAREN-KEEPVALUE:named=A\\marker {B}"
+      ],
+      "errors": []
+    },
+    "negative/relax-variable.tex": {
+      "sha256": "0dbb939effb6859783bb89d284e795d39ee68de88f1df1dfccd9911a03163ba5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "164716f2318505feb39de6e66c73f79af8464491f79eecc6d3967e17a72ad475",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "negative/undefined-variable.tex": {
+      "sha256": "4d3abdc838643a8e21c5ce2429a176ce00d7edf28cd53b53eb4b0130b43e9abf",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "protected-variable.tex": {
+      "sha256": "2afb57b7fcb570e483e371b89c0e1b699f9a2533d574f830949d87b92d49616b",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:protected=protected-body"
+      ],
+      "errors": []
+    },
+    "register-values.tex": {
+      "sha256": "b934f2c41ec65e8061224d30ea136704967ba396d0f75a3aa01c746286937a98",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:registers=27/1.25pt/2.0pt plus 1.0fil",
+        "BAREN-KEEPVALUE:toks=X\\relax Y"
+      ],
+      "errors": []
+    },
+    "saved-unexpanded.tex": {
+      "sha256": "4ae53141b4bba40d0c7b94044b7bde25f77554eebebb63087d7f8f33cae14cc9",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEEPVALUE:saved=A\\marker /A\\marker "
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\basename{l_tmpa_tl}
+\tl_set:Nn\l_tmpa_tl{outer}
+\let\savedkeep\exp_not:V
+\begingroup
+\tl_set:Nn\l_tmpa_tl{inner}
+\edef\result{\savedkeep\l_tmpa_tl/\exp_not:v{\basename}}
+\typeout{BAREN-KEEPVALUE:inner=\result}
+\endgroup
+\edef\result{\savedkeep\l_tmpa_tl}
+\typeout{BAREN-KEEPVALUE:outer=\result}
+\long\def\exp_not:V#1{changed}
+\edef\result{\exp_not:v{\basename}}
+\typeout{BAREN-KEEPVALUE:independent-name=\result}
+\ExplSyntaxOff
+\begin{document}Preserved variable values.\end{document}

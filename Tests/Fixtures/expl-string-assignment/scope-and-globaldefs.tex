@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\l_src{a,{b},\undefined_source}
+\def\l_dst{outside}\def\g_dst{outside}
+\begingroup
+\str_set_eq:NN\l_dst\l_src\str_gset_eq:NN\g_dst\l_src
+\typeout{BAREN-STR-EQ:local=\meaning\l_dst}\typeout{BAREN-STR-EQ:global=\meaning\g_dst}
+\endgroup
+\typeout{BAREN-STR-EQ:outside=\meaning\l_dst}
+\begingroup\globaldefs=-1\str_gset_eq:NN\g_dst\c_empty_tl\endgroup
+\typeout{BAREN-STR-EQ:negative=\meaning\g_dst}
+\begingroup\globaldefs=1\str_set_eq:NN\l_dst\l_src\globaldefs=0\endgroup
+\typeout{BAREN-STR-EQ:positive=\meaning\l_dst}
+\ExplSyntaxOff\begin{document}\pagestyle{empty}A\end{document}
