@@ -78,6 +78,82 @@ final class RotationTests: XCTestCase {
         for (actual, value) in zip(union, expected) { XCTAssertEqual(actual, value, accuracy: 0.00002) }
     }
 
+    func testUnrotatedAnchorsKeepTheLegacyImplicitPaintOrder() throws {
+        for body in [#"\hypertarget{target}{AB}"#,
+                     #"\setbox0=\hbox{\hypertarget{target}{AB}}\copy0"#,
+                     #"\hypertarget{target}{AB}\write-1{anchor}"#] {
+            let page = try compile(body).pages[0]
+            XCTAssertEqual(page.anchors.map(\.id), ["target"])
+            XCTAssertNil(page.paintOrder)
+            XCTAssertTrue(page.rules.isEmpty)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(page)) as? [String: Any])
+            XCTAssertNil(json["paintOrder"])
+        }
+        // Existing color tracking remains explicit even when its final ink
+        // happens to have the default run order.
+        let colored = try compile(#"\special{color push rgb 1 0 0}\hypertarget{target}{A}\special{color pop}"#).pages[0]
+        XCTAssertNotNil(colored.paintOrder)
+        XCTAssertEqual(colored.runs.first?.fillRGB, 0xff0000)
+    }
+
+    func testAnchorsBeforeInsideAndAfterCopiedRotationKeepTheirPositions() throws {
+        let setup = #"\setbox0=\hbox{B\kern7pt\hypertarget{inside}{C}}"#
+        let before = #"\hypertarget{before}{A}\kern10pt"#
+        let after = #"\kern10pt\hypertarget{after}{D}"#
+        for pageBreak in ["", #"\par\newpage\noindent "#] {
+            let plain = try compile(setup + before + pageBreak + #"\copy0"# + after)
+            let rotated = try compile(setup + before + pageBreak + start() + #"\copy0"# + end + after)
+            XCTAssertEqual(rotated.pages.count, plain.pages.count)
+            let origin = try XCTUnwrap(plain.pages.last?.runs.first(where: { $0.text == "B" }))
+            let anchors = Dictionary(uniqueKeysWithValues: plain.pages.flatMap(\.anchors).map { ($0.id, $0) })
+            for actual in rotated.pages.flatMap(\.anchors) {
+                let original = try XCTUnwrap(anchors[actual.id])
+                if actual.id == "inside" {
+                    XCTAssertEqual(actual.xSP, origin.xSP + original.ySP - origin.ySP)
+                    XCTAssertEqual(actual.ySP, origin.ySP - original.xSP + origin.xSP)
+                } else {
+                    XCTAssertEqual(actual.xSP, original.xSP)
+                    XCTAssertEqual(actual.ySP, original.ySP)
+                }
+            }
+            XCTAssertTrue(rotated.pages.allSatisfy { $0.rules.isEmpty })
+            if !pageBreak.isEmpty { XCTAssertNil(rotated.pages[0].paintOrder) }
+        }
+    }
+
+    func testUntrackedPackedAnchorsSurviveRebasingIntoARotation() throws {
+        var child = BarenPage(widthSP: 0, heightSP: 0)
+        child.anchors = [PageAnchor(id: "packed", xSP: 10, ySP: 20)]
+        child.rules = [PageRule(xSP: 10, ySP: 20, widthSP: 0, heightSP: 0, rotationAnchorID: "packed")]
+        var ordinary = BarenPage(widthSP: 1000, heightSP: 1000)
+        ordinary.appendContents(of: child, x: 100, y: 200)
+        XCTAssertNil(ordinary.paintOrder)
+        var unrotated = [ordinary]
+        try PageRotation.resolve(&unrotated)
+        XCTAssertNil(unrotated[0].paintOrder)
+        XCTAssertTrue(unrotated[0].rules.isEmpty)
+        XCTAssertTrue(unrotated[0].runs.isEmpty)
+        XCTAssertEqual(unrotated[0].anchors[0].xSP, 110)
+        XCTAssertEqual(unrotated[0].anchors[0].ySP, 220)
+
+        let source = SourcePoint(file: "packed.tex", line: 1, column: 1)
+        let begin = try XCTUnwrap(PGFSpecial.parse("ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate", at: source))
+        let restore = try XCTUnwrap(PGFSpecial.parse("ps: currentpoint grestore moveto", at: source))
+        var outer = BarenPage(widthSP: 1000, heightSP: 1000)
+        outer.rules = [PageRule(xSP: 100, ySP: 200, widthSP: 0, heightSP: 0, pgf: begin)]
+        outer.trackPaintOrder()
+        // Use the already rebased, still unresolved material to model another
+        // enclosing float/column placement before the physical page is final.
+        outer.appendContents(of: ordinary, x: 30, y: 40)
+        outer.paintOrder?.append(PaintStep(kind: "rule", index: outer.rules.count))
+        outer.rules.append(PageRule(xSP: 100, ySP: 200, widthSP: 0, heightSP: 0, pgf: restore))
+        var pages = [outer]
+        try PageRotation.resolve(&pages)
+        XCTAssertEqual(pages[0].anchors[0].xSP, 160)
+        XCTAssertEqual(pages[0].anchors[0].ySP, 160)
+        XCTAssertTrue(pages[0].rules.isEmpty)
+    }
+
     func testPGFPathsAndClipsRotateAfterTheirOwnTransform() throws {
         let picture = #"\special{ps: }\special{ps::[begin]}\special{ps:: pgfo 4 8 0 0 pgfe clip newpath [1 0 0 1 2 3] concat 0 0 moveto 5 7 lineto pgfstr pgfc}\special{ps::[end]}"#
         let original = try compile("A" + picture).pages[0]

@@ -1850,7 +1850,9 @@ struct ParagraphLayout {
                                               deferredIO: id, savesPosition: savesPosition))
         case .anchor(let id):
             pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
-            pages[page].trackPaintOrder()
+            // Retain the position in packed material in case an enclosing
+            // rotation is placed later. An anchor alone does not paint ink
+            // or require an explicit order in the exported page.
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, rotationAnchorID: id))

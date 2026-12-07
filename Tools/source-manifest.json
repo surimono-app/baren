@@ -1786,8 +1786,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSavePositions.swift",
-      "bytes": 6135,
-      "sha256": "aeeca5fda03a3ec13e7eff978b35674e972250069977e46e2316c61ac5feed54",
+      "bytes": 6395,
+      "sha256": "80a0fe0f2c441d4ce9bda32375b8306f334c2b6f1b092392f668a19ae8546c40",
       "mode": "100644"
     },
     {
@@ -1978,8 +1978,8 @@
     },
     {
       "path": "Sources/BarenCore/FloatLayout.swift",
-      "bytes": 2850,
-      "sha256": "9511921b3c71961843d0f65cbfd69da56503c02d263f63ebd9b13b9c0533f37f",
+      "bytes": 3107,
+      "sha256": "130e19e31093e62d6801a5239fed36449c0ee33686322b409fcb7b622d063860",
       "mode": "100644"
     },
     {
@@ -2158,8 +2158,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 279867,
-      "sha256": "3fac228eadea50a13cbd867dd1fbe9f0e693697c4363b74c38ae6867e53723cc",
+      "bytes": 280042,
+      "sha256": "197c35648de461e3a304f98715c3030d07ed4131f215789d8b74864faf0d1db2",
       "mode": "100644"
     },
     {
@@ -2326,8 +2326,8 @@
     },
     {
       "path": "Sources/BarenCore/PageRotation.swift",
-      "bytes": 8790,
-      "sha256": "27bfd63eecd3edd31476bb879d51bcd4265869cbda97c2ce761ce1f37bdab22d",
+      "bytes": 9149,
+      "sha256": "66bf93eb82352c5ee61c3bd566639700e9515c72f0658667c3d243b22091488f",
       "mode": "100644"
     },
     {
@@ -4942,8 +4942,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 9649,
-      "sha256": "3a68027a934aca447bd05cd4635359891166518dfd0b73af00ad1539a6fb6e2e",
+      "bytes": 14078,
+      "sha256": "c647fb2fa1aafc1424c3678b81b541e89526f458b24f387e8169d8f1c2946c6f",
       "mode": "100644"
     },
     {

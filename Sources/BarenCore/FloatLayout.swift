@@ -10,7 +10,11 @@ struct TypesetFloat {
 
 extension BarenPage {
     mutating func appendContents(of page: BarenPage, x: Int64, y: Int64) {
-        if paintOrder != nil || page.paintOrder != nil || !rules.isEmpty || !page.rules.isEmpty {
+        // Anchors can be packed before an enclosing rotation is known; keep
+        // their carriers without starting an order solely for those markers.
+        if paintOrder != nil || page.paintOrder != nil
+            || rules.contains(where: { $0.rotationAnchorID == nil })
+            || page.rules.contains(where: { $0.rotationAnchorID == nil }) {
             trackPaintOrder()
             let order = page.paintOrder ?? (page.rules.indices.map { PaintStep(kind: "rule", index: $0) }
                                             + page.runs.indices.map { PaintStep(kind: "run", index: $0) })

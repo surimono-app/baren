@@ -83,7 +83,15 @@ enum PageRotation {
     }
 
     private static func resolve(_ page: inout BarenPage) throws {
-        guard let order = page.paintOrder else { throw BarenError("Rotation nodes require a physical paint order") }
+        guard let order = page.paintOrder else {
+            guard !page.rules.contains(where: { $0.pgf?.isRotation == true }) else {
+                throw BarenError("Rotation nodes require a physical paint order")
+            }
+            // Unrotated anchors need no painting order. Their carriers stayed
+            // with boxes until final placement and can now be discarded.
+            page.rules.removeAll { $0.rotationAnchorID != nil }
+            return
+        }
         var transform = Transform(), saved: [(Transform, SourcePoint)] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
         var ruleIndices: [Int] = []
