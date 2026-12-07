@@ -363,6 +363,7 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
+            case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case let .rule(ruleWidth, height, depth, source):
                 let id = allocateBoxID()
                 emit(.beginBoxMeasurement(source))

@@ -33,6 +33,7 @@ enum PackedVerticalNode {
     case mark(TeXPageMark, SourcePoint)
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
     case color(DVIColorSpecial, SourcePoint)
+    case pgfDeclaration(PGFSpecial)
 }
 
 extension EngineJob {
@@ -236,6 +237,7 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
+            case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
             }
@@ -300,10 +302,14 @@ extension EngineJob {
                 }
             case "special":
                 let payload = try spellTokens(expandList(argument()))
-                guard let instruction = DVIColorSpecial.parse(payload) else {
-                    throw EngineDiagnostic(point: token.point, reason: "Unsupported special in a packed vbox: " + String(payload.prefix(160)))
+                if let instruction = DVIColorSpecial.parse(payload) {
+                    verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
+                } else if let special = try PGFSpecial.parse(payload, at: token.point),
+                          case .object = special.body {
+                    verticalBoxLevels[level].nodes.append(.pgfDeclaration(special))
+                } else {
+                    throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation + " (" + String(payload.prefix(160)) + ")")
                 }
-                verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
             case "halign":
                 for node in try horizontalAlignment(at: token.point) {
                     if case .box(let row) = node { appendBox(row) }
@@ -422,7 +428,7 @@ extension EngineJob {
                 depth = ruleDepth
             case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO, .color: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -466,6 +472,9 @@ extension EngineJob {
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case let .color(instruction, point):
                 let carrier = verticalColorMaterial(instruction, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case .pgfDeclaration(let special):
+                let carrier = verticalPGFDeclarationMaterial(special)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .penalty, .mark, .previousDepth: break
             }

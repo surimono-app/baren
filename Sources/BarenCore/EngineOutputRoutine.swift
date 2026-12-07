@@ -480,7 +480,7 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
-            case .mark, .deferredIO, .color:
+            case .mark, .deferredIO, .color, .pgfDeclaration:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -516,7 +516,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?, .deferredIO?, .color?: return true
+        case .box?, .rule?, .mark?, .deferredIO?, .color?, .pgfDeclaration?: return true
         default: return false
         }
     }
@@ -606,6 +606,7 @@ extension EngineJob {
             switch node {
             case let .mark(mark, point): emit(.primitiveMark(mark, point))
             case let .color(instruction, point): emit(.colorSpecial(instruction, point))
+            case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             default: throw fail("Unprocessed custom output material")
             }
         }

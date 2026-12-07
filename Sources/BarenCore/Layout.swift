@@ -316,7 +316,9 @@ struct ParagraphLayout {
         for mark in pendingMarks {
             switch mark {
             case .pageMark(.tex), .write, .savePosition, .color: continue
-            case .pgf: return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .pgf(let special):
+                if case .object = special.body { continue }
+                return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
             case .dviPaper: return "a paper special; pending nodes: " + emptyCustomOutputPendingKinds
             case .anchor: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
             default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
@@ -353,6 +355,9 @@ struct ParagraphLayout {
             case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
             case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
             case .color(let instruction): nodes.append(.color(instruction, source))
+            case .pgf(let special):
+                guard case .object = special.body else { throw BarenError("Unsupported PGF node in an empty custom-output prefix") }
+                nodes.append(.pgfDeclaration(special))
             default: throw BarenError("Unsupported mark in an empty custom-output prefix")
             }
         }

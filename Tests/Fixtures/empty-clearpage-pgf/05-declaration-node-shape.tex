@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\def\declaration{\special{! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def}}
+\def\replacement{\special{! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def}}
+\def\drawing{\special{ps: }\special{ps::[begin]}\special{ps:: pgfo}\special{ps:: {} pgf1}\special{ps:: pgfc}\special{ps::[end]}}
+\begin{document}
+\setbox2\vtop{\declaration\hbox{X}}
+\typeout{EMPTY-PGF:vtop=\number\ht2/\number\dp2}
+\setbox2\vbox{\hbox{X}\declaration\setbox4\lastbox\dimen0\prevdepth
+  \typeout{EMPTY-PGF:lastbox=\ifvoid4 void\else box\fi/\number\dimen0}}
+\typeout{EMPTY-PGF:vbox=\number\ht2/\number\dp2}
+X\end{document}
