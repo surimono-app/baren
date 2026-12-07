@@ -81,7 +81,7 @@ final class DocumentViewTests: XCTestCase {
         for number in [".0001", ".000123456",
                        "." + String(repeating: "0", count: 62) + "1"] {
             let original = try XCTUnwrap(DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH " + number + "] /DOCVIEW pdfmark end", at: point))
-            let payload = try original.value.dviPayload(pageCount: 1)
+            let payload = try XCTUnwrap(original.value).dviPayload(pageCount: 1)
             let decoded = try XCTUnwrap(DocumentViewSpecial.parse(payload, at: point))
             XCTAssertEqual(original.value, decoded.value)
             XCTAssertFalse(payload.contains("e-"))

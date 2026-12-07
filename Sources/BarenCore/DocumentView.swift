@@ -107,10 +107,18 @@ public struct DocumentView: Codable, Equatable, Sendable {
     }
 }
 
-/// A DOCVIEW declaration is material until its enclosing box actually ships.
+/// A bounded document metadata declaration remains material until its box ships.
 public struct DocumentViewSpecial: Equatable, Sendable {
-    let value: DocumentView
+    enum Operation: Equatable, Sendable {
+        case documentView(DocumentView)
+        case emptyCatalogPut
+    }
+    let operation: Operation
     let source: SourcePoint
+    var value: DocumentView? {
+        if case .documentView(let value) = operation { return value }
+        return nil
+    }
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
         let text = String(payload.drop(while: { $0.isWhitespace })
@@ -189,13 +197,14 @@ public struct DocumentViewSpecial: Equatable, Sendable {
         let destination = page.flatMap { page in kind.map { DocumentView.Destination(page: page, kind: $0, parameters: parameters) } }
         let value = DocumentView(pageMode: mode, destination: destination)
         do { try value.validate() } catch { throw fail(String(describing: error)) }
-        return Self(value: value, source: source)
+        return Self(operation: .documentView(value), source: source)
     }
 
     static func resolve(_ document: PageDocument, applies: Bool) throws -> PageDocument {
         var selected = document.documentView
+        var catalogPuts = document.dviEmptyCatalogPuts ?? []
         var pages: [BarenPage] = []
-        for original in document.pages {
+        for (pageIndex, original) in document.pages.enumerated() {
             guard original.rules.contains(where: { $0.documentView != nil }) else { pages.append(original); continue }
             var page = original, rules: [PageRule] = [], indices: [Int] = []
             for rule in original.rules {
@@ -204,14 +213,22 @@ public struct DocumentViewSpecial: Equatable, Sendable {
             }
             let order = original.paintOrder ?? original.rules.indices.map { PaintStep(kind: "rule", index: $0) }
                 + original.runs.indices.map { PaintStep(kind: "run", index: $0) }
-            page.paintOrder = order.compactMap { step in
+            page.paintOrder = try order.compactMap { step in
                 guard step.kind == "rule" else { return step }
                 if let special = original.rules[step.index].documentView {
                     guard applies else { return nil }
-                    if selected == nil { selected = special.value }
-                    else {
-                        if let mode = special.value.pageMode { selected?.pageMode = mode }
-                        if let destination = special.value.destination { selected?.destination = destination }
+                    switch special.operation {
+                    case .documentView(let value):
+                        if selected == nil { selected = value }
+                        else {
+                            if let mode = value.pageMode { selected?.pageMode = mode }
+                            if let destination = value.destination { selected?.destination = destination }
+                        }
+                    case .emptyCatalogPut:
+                        guard catalogPuts.count < EmptyCatalogPut.maximumDeclarations else {
+                            throw EngineDiagnostic(point: special.source, reason: "Empty Catalog PUT declaration limit exceeded")
+                        }
+                        catalogPuts.append(pageIndex + 1)
                     }
                     return nil
                 }
@@ -220,10 +237,12 @@ public struct DocumentViewSpecial: Equatable, Sendable {
             page.rules = rules; pages.append(page)
         }
         try selected?.validate(pageCount: pages.count)
+        try EmptyCatalogPut.validate(catalogPuts, pageCount: pages.count)
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
                             pages: pages, inputs: document.inputs, messages: document.messages,
                             dviHeaderFiles: document.dviHeaderFiles, dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: selected)
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: selected,
+                            dviEmptyCatalogPuts: catalogPuts.isEmpty ? nil : catalogPuts)
     }
 }

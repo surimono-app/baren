@@ -1,0 +1,822 @@
+{
+  "reference": {
+    "scope": "Pinned original pdfTeX DVI and direct PDF, dvips and Ghostscript; finite empty Catalog PUT and explicit nonempty/program boundaries.",
+    "engineSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "62e4a225b97b94c507aef4bd2b26f39039588d3bc84adbd02f26cb99bc28136e",
+    "pdftexVersion": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "dvipsVersion": "This is dvips(k) 2024.1 (TeX Live 2025/dev)  Copyright 2024 Radical Eye Software",
+    "ghostscriptVersion": "10.05.1",
+    "driverPrologs": {
+      "dvips/base/tex.pro": "e9e5effd010a8318d4d5573664f9e674a4c96e0d278c421bbfc25997814560a3",
+      "dvips/base/texps.pro": "92b41aedd7dfe69f10c7c6438b4dbbe383edd5a5aa094a47f4231945d7714ca8",
+      "dvips/base/special.pro": "7019a9b6e7f99331bb6d3e0d617d21a173946875c5c3313d696470d4048310a8",
+      "dvips/l3backend/l3backend-dvips.pro": "799e069e27047c9c4315e0edd96e22b2780c13d93b31dba85f62c6b6d85cf659"
+    },
+    "inputs": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    }
+  },
+  "cases": {
+    "after-docview.tex": {
+      "sha256": "2dff78ecaac63af6c345582aa9661fcc6d5f63de1dc9645844d782bc6c5bd790",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": [
+            {
+              "page": 2
+            },
+            "/Fit"
+          ],
+          "/PageMode": "/UseThumbs",
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 2,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "baseline.tex": {
+      "sha256": "91814b4a89af4c4e407b545c145643092b6d00e9c47467a7d6f45452c8987289",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "before-docview.tex": {
+      "sha256": "e5748e43a07490970a129f3a67710ac955d09fd5fc9b194e62882c69080a26a4",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": [
+            {
+              "page": 2
+            },
+            "/Fit"
+          ],
+          "/PageMode": "/UseThumbs",
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 2,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "between-docviews.tex": {
+      "sha256": "a48bab470e22b9c520085505a5dda0eda381aceb20c44aa11af8006771832f83",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": [
+            {
+              "page": 1
+            },
+            "/XYZ",
+            10.0,
+            20.0,
+            2.0
+          ],
+          "/PageMode": "/UseNone",
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": {
+        "pageMode": "UseNone",
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            10.0,
+            20.0,
+            2.0
+          ]
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "box-reverse.tex": {
+      "sha256": "5ce4fd18a2f4cf68b3fc50d9d941af963d1cb87ecc2af4fa3151a5db1eba0be2",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": [
+            {
+              "page": 2
+            },
+            "/Fit"
+          ],
+          "/PageMode": "/UseThumbs",
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 2,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "catalog-dup.tex": {
+      "sha256": "c742adb120a3e1c16e518415f62bc8e514b42454fa3ce2d459ee11db81d47834",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "compact.tex": {
+      "sha256": "c60835b4d9c8ead4a337850178000fe558875c482f69de835ffd909f71127f5e",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "copy-across-pages.tex": {
+      "sha256": "8ee372050f3bd55b2a0b93d29a1df2bc463d0175c48af2d6abbe33acbaed298b",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        2
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "copy-consume.tex": {
+      "sha256": "22b8c6cc0af8f9cde99d026fbd1d67975a53d5ad52224d51171e9e4308497a7b",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        1,
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "dictionary-readonly.tex": {
+      "sha256": "a52d664a9abb96eefdcca374d527bfdbd14ca471696168282ce67495560342f1",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "discarded.tex": {
+      "sha256": "7a7b142c2e693aa29ef45b72e2f435a85a69c2ee6a89c81a22cfab9c51f36b7b",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "exact.tex": {
+      "sha256": "fc722209e4eeb1b1fdf7678b4f5d5aeb73051ac58a8d7cecf1c5b07f1efc780d",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "extra-code.tex": {
+      "sha256": "2bb75803fc3e46318754735089f49ac4ebeb29761f3829ae0cfa58a2cc802c37",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "math-box.tex": {
+      "sha256": "e064fb2cebf45f642062f44301eef890ca8413743c927eb55b28610a17d974c0",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "missing-dictionary.tex": {
+      "sha256": "fdffe609aa73bfbae5efd05420e9bf75f5f9fa8d270a8a59313768a7ae4069de",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": false,
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "missing-mark.tex": {
+      "sha256": "69257de4bae54820d25103af2d2ccf6bb4ac300925f7da4877ff09998c1844fe",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": false,
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "nonempty-action.tex": {
+      "sha256": "df5705695bd4748084e1787312268501d2eb452d50988189941863de301d6bde",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": {
+            "/N": "/NextPage",
+            "/S": "/Named"
+          },
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "nonempty-language.tex": {
+      "sha256": "d608b973c04839ae5586a60d7256b010b69de59a5a8c766227f4e8fcc1ced578",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Lang": "en",
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "nonempty-mark.tex": {
+      "sha256": "5f12d44bb3692a422bb1a99ba373e00040e3d5c9d0e8cdd8e776520310e5d8dd",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": false,
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "nonempty-mode.tex": {
+      "sha256": "8022aa1299bbe3d7db27c1a215d68e572c1a3dac26547eae4960b68c39b1f05d",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/PageMode": "/UseOutlines",
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "nonempty-viewer.tex": {
+      "sha256": "9f50fb323ea9bf3aa239ebba04fde2c9a2ebe8e2719795c607252074fc842946",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog",
+          "/ViewerPreferences": {
+            "/HideToolbar": true
+          }
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "other-object.tex": {
+      "sha256": "d04d8a334ce6b181af5db414196e29cbe872911a0ca4613afdb34a7e00cce772",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "partial-docview.tex": {
+      "sha256": "53faa9de96b823dd735d64bd7bf38d6c76ce4e2b82ec1096861a96f2e2f82257",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        2
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/OpenAction": [
+            {
+              "page": 2
+            },
+            "/FitV",
+            30.0
+          ],
+          "/PageMode": "/UseThumbs",
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 2,
+          "kind": "FitV",
+          "parameters": [
+            30.0
+          ]
+        }
+      },
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "repeated.tex": {
+      "sha256": "476bf5f5787d0a5ecc2294cad8f0f07e12bf188b6ca398267488a2256aaf18bc",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        1,
+        2
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "second-page.tex": {
+      "sha256": "9dfc1c7d93c5508ed8b44ac6e1ff9d004a9879bbf40ec7eb29cfbad3c4f244a5",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        2
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "spaced.tex": {
+      "sha256": "8571d84809c75abee606c345f3829ed44b55791f2f88cdef3baaf6c4afdedf64",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "stored-unused.tex": {
+      "sha256": "bd5858900fd39b80402eca773c7d7a9ef0a93045878cc6b0802a5ca05eec6abb",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "unhcopy-unhbox.tex": {
+      "sha256": "4e84f5e43c7530c3f03933a18204e1caec4804c36e5fe356205f7d9e021d5825",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "vbox.tex": {
+      "sha256": "0dd757bd84c4a8e719de0689f917933a11c925b8ca3b66483db04c183ce1e3b1",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "wrong-put.tex": {
+      "sha256": "993e523e8cc41260b64db51641bbf261a9d6d5e7cbe7636eb4287d937067995b",
+      "supported": false,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "diagnostic": "Unsupported Catalog PUT",
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "overwritten.tex": {
+      "sha256": "e540a7dfd9690525bd6fbab6fd1de09b9ce1b7069e2ae35bc59beee103eb70a0",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "consume-twice.tex": {
+      "sha256": "870d59ace32635b83e7420c752800b772a0513c3142ccbc3ab45fb02897739c0",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    },
+    "zero-dimension-box.tex": {
+      "sha256": "42f7636626ae9e4c4a4266e3da332874ff275cae65d714b67511b0f34b90efca",
+      "supported": true,
+      "referencePages": 2,
+      "referencePUTPages": [
+        1,
+        1
+      ],
+      "referenceDriverAccepted": true,
+      "referencePDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      },
+      "referenceDocumentView": null,
+      "referenceDirectPDF": {
+        "pages": 2,
+        "catalog": {
+          "/Type": "/Catalog"
+        }
+      }
+    }
+  }
+}

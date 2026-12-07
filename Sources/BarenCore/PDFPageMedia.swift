@@ -41,6 +41,7 @@ extension EngineJob {
                             dviHeaderFiles: document.dviHeaderFiles,
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView)
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
+                            dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
     }
 }

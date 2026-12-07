@@ -132,6 +132,9 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var pdfGenerateUnicode: Int64? = nil
     /// Final DOCVIEW fields selected in physical shipout order.
     public internal(set) var documentView: DocumentView? = nil
+    /// One-based physical page numbers of shipped empty Catalog PUT declarations.
+    /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
+    public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -330,7 +333,8 @@ public enum Baren {
                                         dviHeaderFiles: document.dviHeaderFiles,
                                         dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                                        pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView)
+                                        pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
+                                        dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }

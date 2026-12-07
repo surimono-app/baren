@@ -19,6 +19,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from build_companion_assets import DESIGNS, FAMILIES, metric_record
+from catalog_put_special import parse_empty_catalog_put
 from docview_special import merge_docview, parse_docview
 from dvi_import import DVIError, Importer, MAX_INPUT, ONE_INCH_SP, read_limited
 from serve_playground import PAPER, reference_runtime, run_tex
@@ -48,8 +49,18 @@ class PhysicalDVI(Importer):
         self.color_stack = []
         self.pgf_prologs = []
         self.document_view = None
+        self.empty_catalog_put_pages = []
 
     def special(self, payload):
+        try:
+            catalog_put = parse_empty_catalog_put(payload)
+        except (ValueError, UnicodeError) as exc:
+            self.reject(str(exc))
+        if catalog_put:
+            if len(self.empty_catalog_put_pages) >= 1024:
+                self.reject('Empty Catalog PUT declaration limit exceeded')
+            self.empty_catalog_put_pages.append(len(self.pages) + 1)
+            return
         try:
             view = parse_docview(payload)
         except (ValueError, UnicodeError) as exc:
@@ -397,6 +408,8 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
         reference = {'pages':importer.run()}
         if importer.document_view is not None:
             reference['documentView'] = importer.document_view
+        if importer.empty_catalog_put_pages:
+            reference['dviEmptyCatalogPuts'] = importer.empty_catalog_put_pages
         if len(papers) != len(reference['pages']):
             raise DVIError('paper size probe count differs from DVI page count')
         for page,(width,height) in zip(reference['pages'],papers):
@@ -431,6 +444,12 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
         comparison['referencePGFPrologs'] = importer.pgf_prologs
         comparison['nativePGFPrologs'] = actual.get('dviPGFPrologs', [])
     if not comparison['pgfDeclarationsEqual']:
+        comparison['status'] = 'different'
+    comparison['emptyCatalogPutsEqual'] = importer.empty_catalog_put_pages == actual.get('dviEmptyCatalogPuts', [])
+    if importer.empty_catalog_put_pages or actual.get('dviEmptyCatalogPuts'):
+        comparison['referenceEmptyCatalogPuts'] = importer.empty_catalog_put_pages
+        comparison['nativeEmptyCatalogPuts'] = actual.get('dviEmptyCatalogPuts', [])
+    if not comparison['emptyCatalogPutsEqual']:
         comparison['status'] = 'different'
     used = {glyph[1] for page in actual['pages'] for glyph in marks(page)[0]}
     hashes = {}

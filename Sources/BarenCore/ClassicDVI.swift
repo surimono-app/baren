@@ -245,7 +245,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, emptyCatalogPutCount: Int) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
@@ -266,6 +266,9 @@ private struct ClassicDVIWriter {
         if let documentView { try special(documentView) }
         for header in headers { try special("header=" + header) }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
+        // Empty updates preserve the Catalog and can be emitted at the start
+        // of their shipped page. Only the fixed trusted payload is reconstructed.
+        for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
         try navigation(page, height: height)
         if let order = page.paintOrder {
             var runs = Set<Int>(), rules = Set<Int>()
@@ -292,6 +295,9 @@ private struct ClassicDVIWriter {
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
         let documentView = try document.documentView?.dviPayload(pageCount: document.pages.count)
+        let catalogPuts = document.dviEmptyCatalogPuts ?? []
+        try EmptyCatalogPut.validate(catalogPuts, pageCount: document.pages.count)
+        let catalogPutCounts = catalogPuts.reduce(into: [Int: Int]()) { $0[$1, default: 0] += 1 }
         guard headers.count <= 1024, headers.allSatisfy({ $0 == "l3backend-dvips.pro" }) else {
             throw error("unsupported PostScript header dependency")
         }
@@ -311,7 +317,8 @@ private struct ClassicDVIWriter {
         for (index, item) in document.pages.enumerated() {
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
-                     pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil)
+                     pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
+                     emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }
         let post = Int64(data.count)
