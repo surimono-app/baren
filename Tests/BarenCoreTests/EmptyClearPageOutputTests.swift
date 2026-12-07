@@ -1,0 +1,75 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class EmptyClearPageOutputTests: XCTestCase {
+    private struct Reference: Decodable {
+        struct Case: Decodable { let exit: Int; let trace: [String] }
+        let cases: [String: Case]
+    }
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/empty-clearpage-output")
+    }
+    private func compile(_ original: String) throws -> PageDocument {
+        let source = original.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        let initial = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \onecolumn\pagestyle{plain}
+        """#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                 fontProfile: .computerModern)
+    }
+    private func compare(_ name: String) throws {
+        let reference = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
+        let expected = try XCTUnwrap(reference.cases[name])
+        XCTAssertEqual(expected.exit, 0)
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        let document = try compile(source)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("EMPTY:") }, expected.trace, name)
+        XCTAssertEqual(document.pages.count, 1, name)
+        XCTAssertEqual(document.pages.flatMap(\.runs).map(\.text).joined(), "X", name)
+    }
+
+    func testOutputEntryStateAndOuterDepth() throws { try compare("01-state.tex") }
+    func testVBoxAndAssignmentHooksRunBeforeOutput() throws { try compare("02-everyvbox-and-assignment.tex") }
+    func testLocalStateRestoresAcrossRepeatedOutput() throws { try compare("03-group-and-repetition.tex") }
+    func testSavedKernelOutputRunsAsAnOrdinaryProgram() throws { try compare("04-saved-standard-output.tex") }
+    func testCurrentClearHelperRunsInsideSavedOutput() throws { try compare("05-current-clear-helper.tex") }
+    func testCurrentFloatHelperRunsInItsOriginalGroup() throws { try compare("06-current-float-helper.tex") }
+    func testSavedOutputPrimitiveSurvivesRegisterShadowing() throws { try compare("07-token-register-shadow.tex") }
+    func testReturnedWriteWaitsForPhysicalOutput() throws { try compare("08-deferred-return.tex") }
+    func testLocalOutputAssignmentRestoresAfterGroup() throws { try compare("09-local-output-restoration.tex") }
+    func testColumnAndDoublePageCommandsUseTheCallback() throws { try compare("10-column-switch.tex") }
+
+    func testNativeOutputDoesNotSilentlySkipAChangedClearHelper() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\makeatletter\def\@doclearpage{\relax}\clearpage X\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined @doclearpage in native clearpage output is unsupported"), String(describing: $0))
+        }
+    }
+    func testUnconsumedOutputBoxIsStillRejected() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\output{\relax}\clearpage X\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))
+        }
+    }
+    func testReturnedPageMaterialIsStillRejected() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\output{\unvbox255}\clearpage X\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Page material returned by custom clearpage is unsupported"), String(describing: $0))
+        }
+    }
+    func testEveryVBoxMaterialIsNotSilentlyOmitted() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\output{\setbox0\box255}\everyvbox{\kern1pt}\clearpage X\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Material from everyvbox in custom clearpage is unsupported"), String(describing: $0))
+        }
+    }
+    func testDeadCycleLimitStillBoundsRepeatedEmptyOutput() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\deadcycles=0\maxdeadcycles=2\output{\setbox0\box255}\clearpage\clearpage\clearpage X\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("2 consecutive dead cycles"), String(describing: $0))
+        }
+    }
+}

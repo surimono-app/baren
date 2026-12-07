@@ -54,13 +54,10 @@ final class ClearPageDepthTests: XCTestCase {
     func test17RestoredOutputBeforeClearpage() throws { try compare("17-restored-output-before-clearpage.tex") }
     func test18CustomOutputEmptyNewpage() throws { try compare("18-custom-output-empty-newpage.tex") }
 
-    func testCustomOutputAtClearingEmptyBoxRetainsExplicitBoundary() throws {
+    func testCustomOutputAtClearingEmptyBoxRunsTheCallback() throws {
         for name in ["16-custom-output-empty-clearpage.tex", "19-custom-output-column-clearpage.tex",
                      "20-custom-output-double-clearpage.tex", "21-custom-output-two-sided-clearpage.tex"] {
-            XCTAssertThrowsError(try compile(source(name))) { error in
-                XCTAssertTrue(String(describing: error).contains("Custom TeX output routine at clearpage's empty-box output is unsupported"),
-                              name + ": " + String(describing: error))
-            }
+            try compare(name)
         }
     }
 

@@ -1,0 +1,13 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\def\Assigned{\edef\frame{EMPTY:assigned=\the\calls/\the\currentgrouptype}\typeout{\frame}}
+\output{\global\advance\calls1\global\setbox7\box255}
+\everyvbox{\global\advance\vboxcalls1}
+\afterassignment\Assigned\clearpage
+\typeout{EMPTY:vbox=\the\vboxcalls/\the\calls}
+\everyvbox{}
+\PrimitiveOutput=\savedoutput
+X\end{document}

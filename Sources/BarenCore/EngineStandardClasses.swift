@@ -417,6 +417,7 @@ extension EngineJob {
             templateRuntimeSupportDefinitions,
             templateCodeDefinitions,
             templateInstanceDefinitions,
+            emptyCustomClearPageDefinitions,
             templateKeyApplicationDefinitions,
             explMetaKeyDefinitions,
             explFExpansionDefinitions,
@@ -457,7 +458,14 @@ extension EngineJob {
         if document && pageProfileActive { emit(.floatColumnLimits(try floatColumnLimits())) }
         cancelHeadingEveryPar()
         let name = command.symbol.name
-        if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
+        if name != "newpage", state.customOutputAt != nil {
+            emit(.pageBreak)
+            try flushCurrentOutput(at: command.point)
+            if name == "cleardoublepage", sameMeaning(controlToken("if@twoside"), controlToken("iftrue")),
+               try currentPage().isMultiple(of: 2) {
+                throw fail("A blank verso with a custom output routine is unsupported")
+            }
+        } else if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
             // pLaTeX's horizontal output routine suppresses the blank
             // verso's head and folio. The LaTeX kernel keeps the current style.
             emit(engineProfile.isJapanese ? .clearToOddPageWithEmptyVerso : .clearToOddPage)
@@ -484,7 +492,7 @@ extension EngineJob {
             cancelHeadingEveryPar()
             emit(.pageBreak)
         }
-        emit(.flushFloats)
+        try flushCurrentOutput(at: point)
         // Finish the old two-column sheet while its output routine is active.
         if document, tracksColumnShipouts { try advanceLayoutProbe() }
         usesColumnGeometry = true

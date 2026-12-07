@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\newtoks\savedoutput\savedoutput=\output\let\PrimitiveOutput\output
+\usepackage{lineno}
+\begin{document}\makeatletter
+\clearpage\dimen0=\prevdepth
+\typeout{EMPTY:lineno=\number\dimen0/\the\outputpenalty/\the\deadcycles}
+\PrimitiveOutput=\savedoutput
+X\end{document}

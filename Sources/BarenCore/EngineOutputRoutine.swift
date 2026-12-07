@@ -83,6 +83,7 @@ struct ExplicitOutputState {
     var activeDimensions: (goal: Int64, total: Int64)?
     var marks = TeXMarkSnapshot()
     var building = false
+    var clearingEmptyPage = false
     // TeX updates last_glue/last_kern/last_penalty before processing a node,
     // including a discarded leading node or a kern whose successor is absent.
     var tracksListTail = false
@@ -221,6 +222,7 @@ extension EngineJob {
     }
 
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
+        if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard state.globalDefinitions == 0 else {
             throw fail("Standard-output entry actions with nonzero globaldefs are unsupported")
         }

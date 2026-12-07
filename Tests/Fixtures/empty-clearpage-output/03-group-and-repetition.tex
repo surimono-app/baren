@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\output{\global\advance\calls1\localcount=99\global\setbox7\box255}
+{\prevdepth=7pt\clearpage\clearpage\dimen0=\prevdepth
+ \typeout{EMPTY:inside=\the\calls/\the\localcount/\number\dimen0}}
+\dimen0=\prevdepth\typeout{EMPTY:outside=\the\calls/\the\localcount/\number\dimen0}
+\PrimitiveOutput=\savedoutput
+X\end{document}

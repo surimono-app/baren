@@ -1,0 +1,184 @@
+// LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
+extension EngineJob {
+    // A wrapper such as lineno delegates an empty clear-page output to the
+    // saved kernel token list. Execute the original empty-queue branches as
+    // ordinary macros so their current helpers, assignments and groups remain
+    // observable. Nonempty float and insertion paths still reach unsupported
+    // operations; this is not an adapter for arbitrary output material.
+    static let emptyCustomClearPageDefinitions = #"""
+    \def\@currlist{}
+    \def\@deferlist{}
+    \gdef\@specialoutput{%
+       \ifnum \outputpenalty>-\@Mii
+         \@doclearpage
+       \else
+         \ifnum \outputpenalty<-\@Miii
+           \ifnum \outputpenalty<-\@MM \deadcycles \z@ \fi
+           \global \setbox\@holdpg \vbox {\unvbox\@cclv}%
+         \else
+           \global \setbox\@holdpg \vbox{%
+                          \unvbox\@holdpg
+                          \unvbox\@cclv
+                          \setbox\@tempboxa \lastbox
+                          \unskip
+                                         }%
+           \@pagedp \dp\@holdpg
+           \@pageht \ht\@holdpg
+           \unvbox \@holdpg
+           \@next\@currbox\@currlist{%
+             \ifnum \count\@currbox>\z@
+               \advance \@pageht \@pagedp
+               \ifvoid\footins \else
+                 \advance \@pageht \ht\footins
+                 \advance \@pageht \skip\footins
+                 \advance \@pageht \dp\footins
+               \fi
+               \ifvbox \@kludgeins
+                 \ifdim \wd\@kludgeins=\z@
+                   \advance \@pageht \ht\@kludgeins
+                 \fi
+               \fi
+               \@reinserts
+               \@addtocurcol
+             \else
+               \@reinserts
+               \@addmarginpar
+             \fi
+             }\@latexbug
+           \ifnum \outputpenalty<\z@
+             \if@nobreak
+               \nobreak
+             \else
+               \addpenalty \interlinepenalty
+             \fi
+           \fi
+         \fi
+       \fi
+    }
+    \def \@doclearpage {%
+         \ifvoid\footins
+           \ifvbox\@kludgeins
+             {\setbox \@tempboxa \box \@kludgeins}%
+           \fi
+           \setbox\@tempboxa\vsplit\@cclv to\z@ \unvbox\@tempboxa
+           \setbox\@tempboxa\box\@cclv
+           \xdef\@deferlist{\@toplist\@botlist\@deferlist}%
+           \global \let \@toplist \@empty
+           \global \let \@botlist \@empty
+           \global \@colroom \@colht
+           \ifx \@currlist\@empty
+           \else
+              \@latex@error{Float(s) lost}\@ehb
+              \global \let \@currlist \@empty
+           \fi
+           \@makefcolumn\@deferlist
+           \@whilesw\if@fcolmade \fi{\@opcol\@makefcolumn\@deferlist}%
+           \if@twocolumn
+             \if@firstcolumn
+               \xdef\@deferlist{\@dbltoplist\@deferlist}%
+               \global \let \@dbltoplist \@empty
+               \global \@colht \textheight
+               \begingroup
+                  \@dblfloatplacement
+                  \@makefcolumn\@deferlist
+                  \@whilesw\if@fcolmade \fi{\@outputpage
+                                            \@makefcolumn\@deferlist}%
+               \endgroup
+             \else
+               \vbox{}\clearpage
+             \fi
+           \fi
+           \ifx\@deferlist\@empty \else\clearpage \fi
+         \else
+           \setbox\@cclv\vbox{\box\@cclv\vfil}%
+           \@makecol\@opcol
+           \clearpage
+         \fi
+    }%
+    \def \@tryfcolumn #1{%
+      \global \@fcolmadefalse
+      \ifx #1\@empty
+      \else
+        \xdef\@trylist{#1}%
+        \global \let \@failedlist \@empty
+        \begingroup
+          \let \@elt \@xtryfc \@trylist
+        \endgroup
+        \if@fcolmade
+          \@vtryfc #1%
+        \fi
+      \fi
+    }
+    \def\@makefcolumn #1{%
+      \begingroup
+        \@fpmin -\maxdimen
+        \let \@testfp \@gobble
+        \@tryfcolumn #1%
+      \endgroup
+    }
+    """#
+
+    func validateNativeClearPageHelpers() throws {
+        for name in ["@specialoutput", "@doclearpage", "@makefcolumn", "@tryfcolumn"] {
+            guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("A redefined " + name + " in native clearpage output is unsupported")
+            }
+        }
+    }
+
+    func flushCurrentOutput(at source: SourcePoint) throws {
+        guard state.customOutputAt != nil else { emit(.flushFloats); return }
+        guard !explicitOutput.clearingEmptyPage, !scanningInternalVerticalList,
+              !inRestrictedHorizontalBox else {
+            throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
+        }
+        try advanceLayoutProbe()
+        guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
+            throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported")
+        }
+        explicitOutput.clearingEmptyPage = true
+        defer { explicitOutput.clearingEmptyPage = false }
+
+        // The kernel appends a delayed empty write, an actual empty vbox and
+        // penalty -10001 after newpage. Construct the vbox normally: everyvbox
+        // and afterassignment must run before the output callback starts.
+        let write = try queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
+        let box = try scanArgument(braceKeyArgument([])) { try packVerticalBox(.vbox) }
+        guard box.verticalList?.isEmpty == true else {
+            throw EngineDiagnostic(point: source, reason: "Material from everyvbox in custom clearpage is unsupported")
+        }
+        emit(.setPreviousDepth(0, source))
+        try advanceLayoutProbe()
+        guard try captureExplicitOutput([.deferredIO(write, savesPosition: false, source), .box(box)], at: source) else {
+            throw EngineDiagnostic(point: source, reason: "Custom clearpage cannot capture its empty output box")
+        }
+        _ = try buildExplicitOutput(at: source, adding: .penalty(-10_001))
+
+        // The original empty-queue routine returns the leading write to the
+        // outer contribution list. Preserve nonpainting nodes for the next
+        // physical page; do not execute delayed I/O when the callback returns.
+        guard !explicitOutput.hasBox, explicitOutput.contributions.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "Page material returned by custom clearpage is unsupported")
+        }
+        let returned = explicitOutput.page
+        for node in returned {
+            switch node {
+            case .mark, .deferredIO: break
+            default:
+                throw EngineDiagnostic(point: source, reason: "Page material returned by custom clearpage is unsupported")
+            }
+        }
+        explicitOutput.page.removeAll(keepingCapacity: true)
+        explicitOutput.tracksListTail = false
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+        for node in returned {
+            switch node {
+            case let .mark(mark, point): emit(.primitiveMark(mark, point))
+            case let .deferredIO(id, savesPosition, point):
+                try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: point)
+            default: break
+            }
+        }
+    }
+}

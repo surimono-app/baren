@@ -306,6 +306,12 @@ struct ParagraphLayout {
             && pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
+    var canCaptureEmptyCustomClearPage: Bool {
+        canCaptureExplicitOutput && deferredFloats.isEmpty && spanningTop.isEmpty
+            && firstColumn == nil && columnHeading == nil && capturingColumnHeading == nil
+            && openFloat == nil
+    }
+
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {
         let values = pendingMarks.compactMap { if case .pageMark(.tex(let value)) = $0 { return value }; return nil }
         pendingMarks.removeAll(keepingCapacity: true)

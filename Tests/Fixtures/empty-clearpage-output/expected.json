@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-state.tex": {
+      "sha256": "ecd864b85f782c9c996b99a49b5fc36b1e4bef00bb3dd9d7b5a1cae680572bf7",
+      "exit": 0,
+      "trace": [
+        "EMPTY:entry=1/-10001/2/1/8",
+        "EMPTY:box=0/36044800/0",
+        "EMPTY:page=36044800/655360",
+        "EMPTY:vertical",
+        "EMPTY:inner",
+        "EMPTY:inner-depth=-65536000",
+        "EMPTY:after=1/0/2/0"
+      ],
+      "errors": []
+    },
+    "02-everyvbox-and-assignment.tex": {
+      "sha256": "15f976e4b32240db8f2bd76d6ae8db5260ed6d5e5e28829e3d68cc9f207700ff",
+      "exit": 0,
+      "trace": [
+        "EMPTY:assigned=0/4",
+        "EMPTY:vbox=1/1"
+      ],
+      "errors": []
+    },
+    "03-group-and-repetition.tex": {
+      "sha256": "28d8119189aa3866428fc45d1e84a0aedb61584139fd3d463b0a73aba0d2dd06",
+      "exit": 0,
+      "trace": [
+        "EMPTY:inside=2/0/0",
+        "EMPTY:outside=2/0/0"
+      ],
+      "errors": []
+    },
+    "04-saved-standard-output.tex": {
+      "sha256": "e4a5d644881fc18bb4d16665a6d5b20d09cff2f9b54924b4f668ceb0c9981e89",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after-delegate=1/void",
+        "EMPTY:after=1/2"
+      ],
+      "errors": []
+    },
+    "05-current-clear-helper.tex": {
+      "sha256": "b4beb57844c46e161b29896f3e320fc29dd5fa35246ab5bea4fb4750c4d8abf7",
+      "exit": 0,
+      "trace": [
+        "EMPTY:current-clear",
+        "EMPTY:after=1"
+      ],
+      "errors": []
+    },
+    "06-current-float-helper.tex": {
+      "sha256": "88165df6373c4c73ce44060ab6d21b728299f768041a83f47d149de2c16f761d",
+      "exit": 0,
+      "trace": [
+        "EMPTY:try=3/14",
+        "EMPTY:after=1"
+      ],
+      "errors": []
+    },
+    "07-token-register-shadow.tex": {
+      "sha256": "9a1a7dcb0269352b4e70fffda7ac6c0290a43f5cdd1c890e17c76f108c271f90",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after=1"
+      ],
+      "errors": []
+    },
+    "08-deferred-return.tex": {
+      "sha256": "086bf32f3713fcbc3a2cc0e99235efecf4ad030a80fe7be15ed80841cdf2eaa3",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after-callback=1",
+        "EMPTY:delayed=after"
+      ],
+      "errors": []
+    },
+    "09-local-output-restoration.tex": {
+      "sha256": "9bd40ba923bcd3c156702a6858d0e15f2d46d28d805c0c2dd5c34a7c6314ba66",
+      "exit": 0,
+      "trace": [
+        "EMPTY:restored=1/0"
+      ],
+      "errors": []
+    },
+    "10-column-switch.tex": {
+      "sha256": "b604277182fe2c69ac79f92c59de5731a4a8e37772713ceb4c1c2cfd2b4202ae",
+      "exit": 0,
+      "trace": [
+        "EMPTY:columns=3/0"
+      ],
+      "errors": []
+    },
+    "11-lineno-load.tex": {
+      "sha256": "c71278164555f507d5c8c3f9dc5c8ca63a29f76e433cc0028f521d4d41c58667",
+      "exit": 0,
+      "trace": [
+        "EMPTY:lineno=0/-10001/2"
+      ],
+      "errors": []
+    }
+  }
+}

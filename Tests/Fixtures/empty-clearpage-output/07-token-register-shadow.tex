@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\newtoks\output\output=\savedoutput
+\PrimitiveOutput{\global\advance\calls1\the\output}
+\clearpage\typeout{EMPTY:after=\the\calls}
+\PrimitiveOutput=\savedoutput
+X\end{document}

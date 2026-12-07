@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+{\output{\global\advance\calls1\setbox7\box255}\clearpage}
+\dimen0=\prevdepth\typeout{EMPTY:restored=\the\calls/\number\dimen0}
+\PrimitiveOutput=\savedoutput
+X\end{document}
