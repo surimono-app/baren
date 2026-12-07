@@ -1,0 +1,7 @@
+\documentclass{article}
+\def\identity#1{#1}
+\long\def\second#1#2{#2}
+\typeout{FORWARD:first=[\identity{A{B}C}]}
+\typeout{FORWARD:second=[\second{\undefined}{Visible}]}
+\typeout{FORWARD:empty=[\identity{}]}
+\begin{document}Macro forwarding.\end{document}

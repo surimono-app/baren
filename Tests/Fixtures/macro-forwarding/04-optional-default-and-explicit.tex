@@ -1,0 +1,7 @@
+\documentclass{article}
+\newcommand\selected[1][\typeout{FORWARD:default}]{#1}
+\selected
+\selected[\typeout{FORWARD:explicit}]
+\selected[]
+\typeout{FORWARD:tail}
+\begin{document}Macro forwarding.\end{document}

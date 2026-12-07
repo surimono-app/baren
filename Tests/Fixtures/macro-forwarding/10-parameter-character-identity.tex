@@ -1,0 +1,9 @@
+\documentclass{article}
+\begingroup
+\catcode`\!=6
+\gdef\selected!1{!1}
+\gdef\literal!1{!#}
+\endgroup
+\typeout{FORWARD:parameter=\selected{Value}}
+\typeout{FORWARD:literal=\literal{Unused}}
+\begin{document}Macro forwarding.\end{document}

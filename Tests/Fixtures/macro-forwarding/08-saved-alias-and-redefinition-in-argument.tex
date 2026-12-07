@@ -1,0 +1,9 @@
+\documentclass{article}
+\long\def\selected#1{#1}
+\let\saved\selected
+\selected{\def\selected#1{Replacement}\typeout{FORWARD:inflight=Original}}
+\typeout{FORWARD:current=\selected{ignored}}
+\typeout{FORWARD:saved=\saved{Chosen}}
+\begingroup\long\def\saved#1{Local}\typeout{FORWARD:local=\saved{ignored}}\endgroup
+\typeout{FORWARD:restored=\saved{Chosen}}
+\begin{document}Macro forwarding.\end{document}

@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-first-and-second-argument.tex": {
+      "sha256": "d2a55668c458ae7decd728eecf1213a8f11cfce5009a4ad5090515f7c21df060",
+      "exit": 0,
+      "trace": [
+        "FORWARD:first=[A{B}C]",
+        "FORWARD:second=[Visible]",
+        "FORWARD:empty=[]"
+      ],
+      "errors": []
+    },
+    "02-ninth-argument.tex": {
+      "sha256": "606f286189a0bfaa3759d73c6d056813fe456614037bd8903f7ff4b3b05c1a06",
+      "exit": 0,
+      "trace": [
+        "FORWARD:ninth=Nine"
+      ],
+      "errors": []
+    },
+    "03-prefix-and-delimited-arguments.tex": {
+      "sha256": "26eb3de87eeed649a57116e8bac3041d4609bb3bf820e02f0a9438d8b35e9ea0",
+      "exit": 0,
+      "trace": [
+        "FORWARD:delimited=[Chosen]"
+      ],
+      "errors": []
+    },
+    "04-optional-default-and-explicit.tex": {
+      "sha256": "48bb583b1e73fb943bd995b2540c37d871fa34d20932ba63c0cf919a5298bc5d",
+      "exit": 0,
+      "trace": [
+        "FORWARD:default",
+        "FORWARD:explicit",
+        "FORWARD:tail"
+      ],
+      "errors": []
+    },
+    "05-protected-edef.tex": {
+      "sha256": "294b044178ca06d2e1b2bed3bdb778c48723195464111511fda6ad745e800885",
+      "exit": 0,
+      "trace": [
+        "FORWARD:held=macro:->\\selected {\\typeout {FORWARD:run}}",
+        "FORWARD:run"
+      ],
+      "errors": []
+    },
+    "06-constant-consumes-unexpanded-arguments.tex": {
+      "sha256": "1c7aa26cfacc69688246449ce467ffd9b868b13987663210890386350b736593",
+      "exit": 0,
+      "trace": [
+        "FORWARD:constant=[Fixed]",
+        "FORWARD:tail=Present"
+      ],
+      "errors": []
+    },
+    "07-literal-parameter-markers.tex": {
+      "sha256": "3783d2f87745db63e1e450e0e8e36dece81165bcd3c972cc30e20be75c7cf42f",
+      "exit": 0,
+      "trace": [
+        "FORWARD:literal=[##]",
+        "FORWARD:composite=[LVR]"
+      ],
+      "errors": []
+    },
+    "08-saved-alias-and-redefinition-in-argument.tex": {
+      "sha256": "971b8795d62487343f0f787e7d87696fee82e78e1dfb89586ca52ba3df388dfc",
+      "exit": 0,
+      "trace": [
+        "FORWARD:inflight=Original",
+        "FORWARD:current=Replacement",
+        "FORWARD:saved=Chosen",
+        "FORWARD:local=Local",
+        "FORWARD:restored=Chosen"
+      ],
+      "errors": []
+    },
+    "09-assignment-prefix-and-callback.tex": {
+      "sha256": "5fe2fd66afeed5ed61c74b0816065af17559f1310b45b9efa5fb2ef3e3113d02",
+      "exit": 0,
+      "trace": [
+        "FORWARD:callback=17",
+        "FORWARD:after=17"
+      ],
+      "errors": []
+    },
+    "10-parameter-character-identity.tex": {
+      "sha256": "559462095908a61246a4b92b039ab5e2fae2105b46c6cf25631fd46185aeb44f",
+      "exit": 0,
+      "trace": [
+        "FORWARD:parameter=Value",
+        "FORWARD:literal=##"
+      ],
+      "errors": []
+    },
+    "11-nested-groups-and-outer-delimiter.tex": {
+      "sha256": "93025c6519f70e8e5367694436bb3365a081726539d9ec2811a8dff8b919485e",
+      "exit": 0,
+      "trace": [
+        "FORWARD:nested=[{A}Delimiter{B}]"
+      ],
+      "errors": []
+    },
+    "12-rejected-nonlong-paragraph.tex": {
+      "sha256": "1d83090f427a3c3b66c865ff0f72237bb6a40a0851d38627d255e792cfacfe52",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\selected was complete."
+      ]
+    },
+    "13-rejected-outer-even-if-unused.tex": {
+      "sha256": "a3d280a9cbed210d11d6b653046fa6ec66f7cdc421f5667ff192ba98426ccec2",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\constant."
+      ]
+    },
+    "14-rejected-prefix-mismatch.tex": {
+      "sha256": "083301149416b6eb09696a5dbbb7182f670cd7f92bf46515b54a03ce3db04c33",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\selected doesn't match its definition."
+      ]
+    },
+    "15-long-physical-paragraphs.tex": {
+      "sha256": "ebcd482118376dab30bf43bb094ddccee94709e4266db52a2a4bf0b56b0217cf",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "16-returned-active-token.tex": {
+      "sha256": "551dd3c3988ed7582d830152a61175ccaa62d7b99e5cbe6ab81519bb091f4567",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

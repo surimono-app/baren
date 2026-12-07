@@ -982,22 +982,34 @@ final class EngineJob {
                 args.append(try delimitedArgument(delim, allowParagraph: m.isLong))
             }
         }
-        if args.isEmpty, m.delimiters.isEmpty {
-            // An argument-free body with no parameter markers is already the
-            // exact replacement list. Share its immutable Array storage with
-            // the input frame instead of constructing the same list again.
-            // Swift value semantics preserve active frames, let aliases and
-            // group snapshots when a meaning is subsequently redefined.
-            try JobDeadline.check()
-            if !m.body.contains(where: { $0.symbol.category == 6 }) {
-                // No new token array was allocated. The frame and execution
-                // limits remain in force; actual substitutions and literal
-                // parameter decoding still use the charged copy below.
-                try installTokenFrame(m.body, newlyAllocated: 0)
-                return
-            }
+        try installMacroReplacement(m.body, arguments: args)
+    }
+
+    func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]]) throws {
+        try JobDeadline.check()
+        // Argument scanning has already retained token categories, source
+        // points and protection flags. A body consisting only of #n returns
+        // exactly that scanned array; rebuilding it allocates no new meaning.
+        if body.count == 2, body[0].symbol.category == 6,
+           body[1].symbol.category != 6,
+           let literal = body[1].symbol.literal, let index = Int(literal),
+           index > 0, index <= arguments.count {
+            let argument = arguments[index - 1]
+            guard argument.count <= 250_000 else { throw fail("Macro invocation is too large") }
+            try installTokenFrame(argument, newlyAllocated: 0)
+            return
         }
-        try push(replacingParameters(in: m.body, arguments: args))
+        // Constant bodies may consume arguments without using them. Scanning
+        // those arguments above still performs all prefix, delimiter, outer
+        // and paragraph checks. Share the existing body only after that scan.
+        if !body.contains(where: { $0.symbol.category == 6 }) {
+            try installTokenFrame(body, newlyAllocated: 0)
+            return
+        }
+        // Composite replacements and literal parameter decoding create a new
+        // array and retain their cumulative token charge. The shared cases
+        // still use the same execution, frame, argument and deadline limits.
+        try push(replacingParameters(in: body, arguments: arguments))
     }
 
     private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {

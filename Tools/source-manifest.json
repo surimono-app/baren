@@ -952,8 +952,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 28138,
-      "sha256": "311010505a882e835e244a4f93b4fb60a99ac2d6d284f8f8971a36aa41aa4a9b",
+      "bytes": 28882,
+      "sha256": "8a385d04d843083ec61119745b0ddc73245305243c9fb557990efcc3ae8ce841",
       "mode": "100644"
     },
     {
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 77770,
-      "sha256": "d32ff937f7accec5322dc4c3552643f866ce302794c19122e5a5834f632b3194",
+      "bytes": 78396,
+      "sha256": "50deab8492694a1eef6c446ac57fdfc165ec549d5939410ab6f07120f4c65af6",
       "mode": "100644"
     },
     {
@@ -4474,14 +4474,20 @@
     },
     {
       "path": "Tests/BarenCoreTests/MacroBorrowTests.swift",
-      "bytes": 5258,
-      "sha256": "476b6a2073d4889740d440a12ff102696f95208b3533530b8ff9964323a4063c",
+      "bytes": 5306,
+      "sha256": "bc1b07860944dbee3021c69028b57f35d1bdc000a0b62d5388d5a6ce259d4f8a",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/MacroBoundaryTests.swift",
       "bytes": 2182,
       "sha256": "7415eeb6df59a2ae1a2a1954935a084b2929c22ecb65a5e05aa26eb5b4ce3fba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MacroForwardingBorrowTests.swift",
+      "bytes": 8859,
+      "sha256": "5e34aecf8a5302b508f160c06881e68ed7a73b0c1d19bae13b08550636673322",
       "mode": "100644"
     },
     {
@@ -13839,6 +13845,114 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/macro-forwarding/01-first-and-second-argument.tex",
+      "bytes": 254,
+      "sha256": "d2a55668c458ae7decd728eecf1213a8f11cfce5009a4ad5090515f7c21df060",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/02-ninth-argument.tex",
+      "bytes": 150,
+      "sha256": "606f286189a0bfaa3759d73c6d056813fe456614037bd8903f7ff4b3b05c1a06",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/03-prefix-and-delimited-arguments.tex",
+      "bytes": 171,
+      "sha256": "26eb3de87eeed649a57116e8bac3041d4609bb3bf820e02f0a9438d8b35e9ea0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/04-optional-default-and-explicit.tex",
+      "bytes": 210,
+      "sha256": "48bb583b1e73fb943bd995b2540c37d871fa34d20932ba63c0cf919a5298bc5d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/05-protected-edef.tex",
+      "bytes": 195,
+      "sha256": "294b044178ca06d2e1b2bed3bdb778c48723195464111511fda6ad745e800885",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/06-constant-consumes-unexpanded-arguments.tex",
+      "bytes": 190,
+      "sha256": "1c7aa26cfacc69688246449ce467ffd9b868b13987663210890386350b736593",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/07-literal-parameter-markers.tex",
+      "bytes": 204,
+      "sha256": "3783d2f87745db63e1e450e0e8e36dece81165bcd3c972cc30e20be75c7cf42f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/08-saved-alias-and-redefinition-in-argument.tex",
+      "bytes": 402,
+      "sha256": "971b8795d62487343f0f787e7d87696fee82e78e1dfb89586ca52ba3df388dfc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/09-assignment-prefix-and-callback.tex",
+      "bytes": 290,
+      "sha256": "5fe2fd66afeed5ed61c74b0816065af17559f1310b45b9efa5fb2ef3e3113d02",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/10-parameter-character-identity.tex",
+      "bytes": 237,
+      "sha256": "559462095908a61246a4b92b039ab5e2fae2105b46c6cf25631fd46185aeb44f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/11-nested-groups-and-outer-delimiter.tex",
+      "bytes": 178,
+      "sha256": "93025c6519f70e8e5367694436bb3365a081726539d9ec2811a8dff8b919485e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/12-rejected-nonlong-paragraph.tex",
+      "bytes": 111,
+      "sha256": "1d83090f427a3c3b66c865ff0f72237bb6a40a0851d38627d255e792cfacfe52",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/13-rejected-outer-even-if-unused.tex",
+      "bytes": 143,
+      "sha256": "a3d280a9cbed210d11d6b653046fa6ec66f7cdc421f5667ff192ba98426ccec2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/14-rejected-prefix-mismatch.tex",
+      "bytes": 109,
+      "sha256": "083301149416b6eb09696a5dbbb7182f670cd7f92bf46515b54a03ce3db04c33",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/15-long-physical-paragraphs.tex",
+      "bytes": 129,
+      "sha256": "ebcd482118376dab30bf43bb094ddccee94709e4266db52a2a4bf0b56b0217cf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/16-returned-active-token.tex",
+      "bytes": 158,
+      "sha256": "551dd3c3988ed7582d830152a61175ccaa62d7b99e5cbe6ab81519bb091f4567",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/README.md",
+      "bytes": 1966,
+      "sha256": "677460abfda1e39550575547c3fcecb91179fa973a96e191bd7e2ea27998ad1f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-forwarding/expected.json",
+      "bytes": 4504,
+      "sha256": "1b187daee573111d83fea38e92c0bcb281ce974c3415dd5b0401ada7f69ed54c",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/macro-parameter-identity/aliases-and-scope.tex",
       "bytes": 456,
       "sha256": "1a6d597e96b4e1517bc13e1e5848b87417a6acc19ce64ecc2bd3969e860988fb",
@@ -22207,6 +22321,12 @@
       "bytes": 11368,
       "sha256": "1170c0fe34be184e0b95b1947ddbf7d57dd5e8e0b1a01124eef363e403854cb6",
       "mode": "100755"
+    },
+    {
+      "path": "Tools/verify_macro_forwarding.py",
+      "bytes": 1845,
+      "sha256": "f7ceac2b7befcdcc4acc1228eef1eab5d6d04791fef9ffc9d72a9fce4707606e",
+      "mode": "100644"
     },
     {
       "path": "Tools/verify_math_alphabet_bindings.py",

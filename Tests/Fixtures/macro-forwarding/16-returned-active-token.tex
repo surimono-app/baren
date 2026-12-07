@@ -1,0 +1,7 @@
+\documentclass{article}
+\long\def\selected#1{#1}
+\catcode`\!=13
+\def!{Active}
+\def\held{\selected!}
+\catcode`\!=12
+\begin{document}\held token.\end{document}

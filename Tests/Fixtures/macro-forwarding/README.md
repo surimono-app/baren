@@ -1,0 +1,9 @@
+# Shared macro argument and constant replacements
+
+These independent inputs compare ordinary macro calls against pdfTeX with the pinned LaTeX 2024-11-01 and l3kernel 2025-01-18 format. They cover macros whose replacement consists of one parameter and macros whose replacement does not use their scanned arguments. Prefixes, delimiters, optional defaults, long and protected meanings, parameter-character categories, active tokens, saved aliases, local restoration and assignment callbacks keep their ordinary TeX behavior.
+
+Baren shares the existing scanned argument array for a replacement consisting exactly of `#n`, and the existing body array for a replacement without parameter markers. Swift tests verify actual storage identity and copy-on-write isolation, including token source points and protection flags. Argument scanning still occurs before sharing, including for unused arguments. Composite replacements and doubled parameter markers still allocate a replacement array and consume the cumulative allocation budget.
+
+The allocation counter measures tokens charged when a replacement array is materialized; it is not a total memory or scanner-allocation measurement. Sharing these two cases removes the former duplicate replacement-array charge. The five-million-token cumulative allocation cap, frame and execution caps, cancellation and deadlines, and 250,000-token substitution limit remain in force. Document-command argument specifications still use their existing replacement path.
+
+`expected.json` freezes input hashes, original exit statuses, traces and errors. Thirteen successful inputs also compare physical DVI output. Three inputs rejected by the original engine are reported separately: a paragraph in a non-long argument, an outer control sequence in an unused argument, and a mismatched macro prefix. The existing argument-free macro fixtures remain unchanged. Small successful inputs do not establish full package or manuscript support.

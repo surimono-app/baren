@@ -1,0 +1,6 @@
+\documentclass{article}
+\protected\long\def\selected#1{#1}
+\edef\held{\selected{\typeout{FORWARD:run}}}
+\typeout{FORWARD:held=\meaning\held}
+\held
+\begin{document}Macro forwarding.\end{document}

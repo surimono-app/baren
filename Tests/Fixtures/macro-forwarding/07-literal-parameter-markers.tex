@@ -1,0 +1,6 @@
+\documentclass{article}
+\def\literal#1{##}
+\typeout{FORWARD:literal=[\literal{ignored}]}
+\def\composite#1{L#1R}
+\typeout{FORWARD:composite=[\composite{V}]}
+\begin{document}Macro forwarding.\end{document}

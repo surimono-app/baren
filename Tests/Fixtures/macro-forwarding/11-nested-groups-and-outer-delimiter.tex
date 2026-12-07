@@ -1,0 +1,5 @@
+\documentclass{article}
+\def\stop{Delimiter}
+\long\def\selected#1\stop{#1}
+\typeout{FORWARD:nested=[\selected{{A}\stop{B}}\stop]}
+\begin{document}Macro forwarding.\end{document}

@@ -77,18 +77,19 @@ final class MacroBorrowTests: XCTestCase {
         XCTAssertEqual(job.allocated, 5_000_001)
     }
 
-    func testArgumentSubstitutionStillConsumesAllocationBudget() throws {
+    func testCompositeArgumentSubstitutionStillConsumesAllocationBudget() throws {
         let job = emptyJob()
         let macro = TeXMacro(prefix: [], delimiters: [[]], body: [
             TeXToken(symbol: .character("#", 6), point: job.point),
-            TeXToken(symbol: .character("1", 12), point: job.point)
+            TeXToken(symbol: .character("1", 12), point: job.point),
+            job.controlToken("relax")
         ], optionalFirst: nil)
         job.frames = [TeXFrame([job.controlToken("relax")])]
         job.allocated = 5_000_000
         XCTAssertThrowsError(try job.macroCall(macro)) { error in
             XCTAssertTrue(String(describing: error).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(job.allocated, 5_000_001)
+        XCTAssertEqual(job.allocated, 5_000_002)
     }
 
     func testBorrowedBodiesRetainFrameAndExecutionLimits() throws {

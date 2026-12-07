@@ -1,0 +1,9 @@
+\documentclass{article}
+\long\def\selected#1#2{#2}
+\def\callback{\typeout{FORWARD:callback=\the\count200}}
+\begingroup
+\afterassignment\callback
+\global\selected{\undefined}{\count200=17\relax}
+\endgroup
+\typeout{FORWARD:after=\the\count200}
+\begin{document}Macro forwarding.\end{document}
