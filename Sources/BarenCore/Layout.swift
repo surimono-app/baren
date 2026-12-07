@@ -315,9 +315,7 @@ struct ParagraphLayout {
         if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
         for mark in pendingMarks {
             switch mark {
-            case .pageMark(.tex): continue
-            case .write: return "a delayed stream operation"
-            case .savePosition: return "a saved-position operation"
+            case .pageMark(.tex), .write, .savePosition: continue
             case .color: return "a color special"
             case .pgf: return "a PGF special"
             case .dviPaper: return "a paper special"
@@ -326,6 +324,20 @@ struct ParagraphLayout {
             }
         }
         return nil
+    }
+
+    mutating func takeEmptyCustomOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
+        var nodes: [PackedVerticalNode] = []
+        for mark in pendingMarks {
+            switch mark {
+            case .pageMark(.tex(let value)): nodes.append(.mark(value, source))
+            case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
+            case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
+            default: throw BarenError("Unsupported mark in an empty custom-output prefix")
+            }
+        }
+        pendingMarks.removeAll(keepingCapacity: true)
+        return nodes
     }
 
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {

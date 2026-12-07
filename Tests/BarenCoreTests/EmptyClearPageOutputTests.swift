@@ -47,6 +47,12 @@ final class EmptyClearPageOutputTests: XCTestCase {
     func testLocalOutputAssignmentRestoresAfterGroup() throws { try compare("09-local-output-restoration.tex") }
     func testColumnAndDoublePageCommandsUseTheCallback() throws { try compare("10-column-switch.tex") }
 
+    func testDiscardedPriorWriteNeverRuns() throws { try compare("19-discard-prior-write.tex") }
+    func testReturnedPriorWriteWaitsForPhysicalOutput() throws { try compare("20-return-prior-write.tex") }
+    func testPriorMarkAndWriteRetainTheirOrder() throws { try compare("21-prior-mark-and-write.tex") }
+    func testDiscardedSavedPositionDoesNotUpdateGetters() throws { try compare("22-discard-prior-position.tex") }
+    func testReturnedSavedPositionUsesTheFollowingPhysicalPage() throws { try compare("23-return-prior-position.tex") }
+
     func testChangedWritePrimitiveIsDiagnosed() throws {
         let source = try String(contentsOf: fixtures.appendingPathComponent("12-replaced-write.tex"), encoding: .utf8)
         XCTAssertThrowsError(try compile(source)) {

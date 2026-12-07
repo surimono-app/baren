@@ -157,6 +157,50 @@
       "errors": [
         "! Output routine didn't use all of \\box255."
       ]
+    },
+    "19-discard-prior-write.tex": {
+      "sha256": "b1e3ec77650f09db477442e2a817d6ec3d6f71ca495643771ef65606b81b6fc4",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after-callback=1"
+      ],
+      "errors": []
+    },
+    "20-return-prior-write.tex": {
+      "sha256": "c05d82bee4935b032e711f203e144e636893e16421fe5c335e3cbb749f68e3d8",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after-callback=1",
+        "EMPTY:returned=after"
+      ],
+      "errors": []
+    },
+    "21-prior-mark-and-write.tex": {
+      "sha256": "6e3dac31d88ef5de4b67acd8da5742bf4b482982ad04d07cc1c2b6664ebc9f42",
+      "exit": 0,
+      "trace": [
+        "EMPTY:marks=[]/[prefix]/[prefix]",
+        "EMPTY:after-callback=1",
+        "EMPTY:prefix-write"
+      ],
+      "errors": []
+    },
+    "22-discard-prior-position.tex": {
+      "sha256": "337290a48de2444d5e61d1ba99ffe20af4dfe9f75c0108d283906e6f05ac217e",
+      "exit": 0,
+      "trace": [
+        "EMPTY:position=0/0"
+      ],
+      "errors": []
+    },
+    "23-return-prior-position.tex": {
+      "sha256": "17f08443067734fd8e225d9ae2a0658fa973c84d2525eb6c9f4b79a86cfcfaa5",
+      "exit": 0,
+      "trace": [
+        "EMPTY:after-callback=1",
+        "EMPTY:position=8799518/47171296"
+      ],
+      "errors": []
     }
   }
 }

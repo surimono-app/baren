@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\mark{prefix}\write16{EMPTY:prefix-write}
+\output{\global\advance\calls1\typeout{EMPTY:marks=[\topmark]/[\firstmark]/[\botmark]}\the\savedoutput}
+\clearpage\typeout{EMPTY:after-callback=\the\calls}
+\output=\savedoutput
+X\end{document}

@@ -169,7 +169,20 @@ extension EngineJob {
         }
         emit(.setPreviousDepth(0, source))
         try advanceLayoutProbe()
-        guard try captureExplicitOutput([.deferredIO(write, savesPosition: false, source), .box(box)], at: source) else {
+        let prefix = try pageProbe?.takeEmptyCustomOutputPrefix(at: source) ?? []
+        if !prefix.isEmpty {
+            // These operations previously belonged to the outer contribution
+            // list. Box 255 now owns them: a callback can discard, split, copy
+            // or return them before any physical page executes the operation.
+            for node in prefix {
+                if case .deferredIO(let id, _, _) = node {
+                    if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+                    guard io.storedWrites[id] != nil else { throw fail("Missing custom clearpage prefix operation") }
+                }
+            }
+            emit(.outputParameter(.detachedPendingMarks, global: false))
+        }
+        guard try captureExplicitOutput(prefix + [.deferredIO(write, savesPosition: false, source), .box(box)], at: source) else {
             throw EngineDiagnostic(point: source, reason: "Custom clearpage cannot capture its empty output box")
         }
         _ = try buildExplicitOutput(at: source, adding: .penalty(-10_001))

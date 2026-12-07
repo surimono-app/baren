@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\def\later{before}
+\write16{EMPTY:discarded=\later}
+\output{\global\advance\calls1\setbox7\box255}
+\clearpage\typeout{EMPTY:after-callback=\the\calls}
+\def\later{after}
+\output=\savedoutput
+X\end{document}
