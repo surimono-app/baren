@@ -645,7 +645,7 @@ struct ParagraphLayout {
         if let open = horizontalBoxes.last {
             if open.isDiscretionaryList {
                 switch event {
-                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .deferredIO, .anchor, .inlineAnchor:
+                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
                     throw EngineDiagnostic(point: open.source, reason: "Improper discretionary list")
                 default: break
                 }
@@ -661,7 +661,7 @@ struct ParagraphLayout {
         if measuredBoxDepth > 0 {
             switch event {
             case .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
-                 .verticalGlue, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
+                 .verticalGlue, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
@@ -839,6 +839,8 @@ struct ParagraphLayout {
             addMark(.pgf(instruction), source: source)
         case let .dviPaperSpecial(instruction, source):
             addMark(.dviPaper(instruction), source: source)
+        case let .documentViewSpecial(instruction, source):
+            addMark(.documentView(instruction), source: source)
         case let .deferredIO(id, savesPosition):
             addMark(savesPosition ? .savePosition(id) : .write(id), source: SourcePoint(file: "", line: 0, column: 0))
         case let .inlineAnchor(id, source):
@@ -1509,7 +1511,7 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, deferredIO: part.deferredIO, savesPosition: part.savesPosition
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
         pendingIO[page, default: []].append(contentsOf: math.deferredOperationIDs)
@@ -1752,6 +1754,11 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, dviPaper: special))
+        case .documentView(let special):
+            pages[page].trackPaintOrder()
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
         case .footnote(let note): lineFootnotes.append(note)
         case .float(let box): lineFloats.append(box)
         case .pageMark(let mark): runningMarks[page, default: []].append(mark)
@@ -2125,7 +2132,7 @@ struct ParagraphLayout {
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
         if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil }) {
+           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil }) {
             let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
             var prefix: [LayoutMark] = []
             for step in order {
@@ -2137,6 +2144,7 @@ struct ParagraphLayout {
                         verticalIOFlex.removeValue(forKey: id)
                     } else if let special = rule.pgf { prefix.append(.pgf(special)) }
                     else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
+                    else if let special = rule.documentView { prefix.append(.documentView(special)) }
                 case "colorPush": prefix.append(.color(.push(step.index)))
                 case "colorPop": prefix.append(.color(.pop))
                 case "colorSet": prefix.append(.color(.set(step.index)))
@@ -3203,7 +3211,7 @@ struct ParagraphLayout {
         for var fragment in word.fragments {
             fragment.resolveRule(height: stored.height, depth: stored.depth)
             switch fragment.mark {
-            case .color, .pgf, .dviPaper, .write, .savePosition:
+            case .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             default: break
@@ -3238,7 +3246,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         return box
     }

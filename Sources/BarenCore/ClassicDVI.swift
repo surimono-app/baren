@@ -245,7 +245,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int]) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
@@ -263,6 +263,7 @@ private struct ClassicDVIWriter {
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
         try special("papersize=" + paperDimension(width) + "," + paperDimension(height))
+        if let documentView { try special(documentView) }
         for header in headers { try special("header=" + header) }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
         try navigation(page, height: height)
@@ -290,6 +291,7 @@ private struct ClassicDVIWriter {
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
+        let documentView = try document.documentView?.dviPayload(pageCount: document.pages.count)
         guard headers.count <= 1024, headers.allSatisfy({ $0 == "l3backend-dvips.pro" }) else {
             throw error("unsupported PostScript header dependency")
         }
@@ -309,7 +311,7 @@ private struct ClassicDVIWriter {
         for (index, item) in document.pages.enumerated() {
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
-                     pgfPrologs: index == 0 ? pgfPrologs : [])
+                     pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil)
             previous = start
         }
         let post = Int64(data.count)

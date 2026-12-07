@@ -138,6 +138,13 @@ export async function prerenderHTML(inputHTML, options = {}) {
     throw new Error("Renderer did not finish drawing the paper");
   }
 
+  // Static drawing still carries document-open settings for the PDF bridge.
+  // Preserve only the typed metadata, never executable manuscript scripts.
+  const documentView = pageDocument.documentView == null ? "" :
+    '<script type="application/json" id="baren-document-view">' +
+    JSON.stringify({documentView: pageDocument.documentView, pageCount: pageDocument.pages.length})
+      .replaceAll('<', '\\u003c') + '</script>';
+
   // Substitute only into the trusted packaged template. Replacer functions
   // preserve text containing JavaScript replacement sequences such as '$&'.
   return template.split("\n").filter(line =>
@@ -152,7 +159,7 @@ export async function prerenderHTML(inputHTML, options = {}) {
     .replace('<html lang="en">', '<html lang="en" data-baren-status="ready">')
     .replace('<main id="pages"></main>', () => container.serialize())
     .replace(/<noscript>[\s\S]*?<\/noscript>/, "")
-    .replace(/<script type="application\/json" id="baren-document">__BAREN_PAGE_JSON__<\/script>/, "")
+    .replace(/<script type="application\/json" id="baren-document">__BAREN_PAGE_JSON__<\/script>/, () => documentView)
     .replace("<script>window.BarenCM=__BAREN_CM_DISPLAY__;</script>", "")
     .replace("<script>__BAREN_RENDERER__</script>", "");
 }

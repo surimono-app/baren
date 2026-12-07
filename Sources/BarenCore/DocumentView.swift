@@ -1,0 +1,173 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// The finite document-open settings supported by the dvips DOCVIEW bridge.
+/// Coordinates are PDF default-user-space points, not TeX scaled points.
+public struct DocumentView: Codable, Equatable, Sendable {
+    public enum PageMode: String, Codable, Sendable { case useNone = "UseNone", useOutlines = "UseOutlines", useThumbs = "UseThumbs" }
+    public struct Destination: Codable, Equatable, Sendable {
+        public enum Kind: String, Codable, Sendable { case fit = "Fit", fitH = "FitH", fitV = "FitV", xyz = "XYZ" }
+        public let page: Int
+        public let kind: Kind
+        public let parameters: [Double?]
+    }
+    public internal(set) var pageMode: PageMode?
+    public internal(set) var destination: Destination?
+
+    func validate(pageCount: Int? = nil) throws {
+        guard pageMode != nil || destination != nil else { throw BarenError("Empty DOCVIEW is unsupported") }
+        if let destination {
+            let arity = destination.kind == .fit ? 0 : destination.kind == .xyz ? 3 : 1
+            guard destination.page > 0, destination.page <= 65_535,
+                  destination.parameters.count == arity,
+                  destination.parameters.allSatisfy({ $0 == nil || ($0!.isFinite && abs($0!) <= 1_000_000) }) else {
+                throw BarenError("Unsupported DOCVIEW destination")
+            }
+            if let pageCount, destination.page > pageCount {
+                throw BarenError("DOCVIEW destination refers to an unshipped page")
+            }
+        }
+    }
+
+    /// Emit only validated names and finite numeric operands, never source PS.
+    func dviPayload(pageCount: Int) throws -> String {
+        try validate(pageCount: pageCount)
+        var fields: [String] = []
+        if let pageMode { fields += ["/PageMode", "/" + pageMode.rawValue] }
+        if let destination {
+            fields += ["/Page", String(destination.page), "/View", "[/" + destination.kind.rawValue]
+            fields += destination.parameters.map { value in
+                guard let value else { return "null" }
+                let text = String(value)
+                let parts = text.lowercased().split(separator: "e")
+                guard parts.count == 2, let exponent = Int(parts[1]) else { return text }
+                let sign = parts[0].first == "-" ? "-" : ""
+                let mantissa = sign.isEmpty ? String(parts[0]) : String(parts[0].dropFirst())
+                let decimal = mantissa.firstIndex(of: ".") ?? mantissa.endIndex
+                let position = mantissa.distance(from: mantissa.startIndex, to: decimal) + exponent
+                let digits = mantissa.replacingOccurrences(of: ".", with: "")
+                if position <= 0 { return sign + "0." + String(repeating: "0", count: -position) + digits }
+                if position >= digits.count { return sign + digits + String(repeating: "0", count: position - digits.count) }
+                let split = digits.index(digits.startIndex, offsetBy: position)
+                return sign + digits[..<split] + "." + digits[split...]
+            }
+            fields.append("]")
+        }
+        return "ps:SDict begin [ " + fields.joined(separator: " ") + " /DOCVIEW pdfmark end"
+    }
+}
+
+/// A DOCVIEW declaration is material until its enclosing box actually ships.
+public struct DocumentViewSpecial: Equatable, Sendable {
+    let value: DocumentView
+    let source: SourcePoint
+
+    static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
+        let text = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasPrefix("ps:SDict"), text.contains("/DOCVIEW") else { return nil }
+        func fail(_ reason: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: "Unsupported DOCVIEW: " + reason) }
+        guard text.utf8.count <= 4096 else { throw fail("payload limit exceeded") }
+        // Slash names and brackets are PS token boundaries, including in the
+        // compact PageMode /UseOutlines/Page spelling used by hyperref.
+        var tokens: [String] = [], current = ""
+        func flush() { if !current.isEmpty { tokens.append(current); current = "" } }
+        for scalar in text.unicodeScalars {
+            if scalar.value == 32 || (9...13).contains(scalar.value) { flush() }
+            else if scalar == "[" || scalar == "]" { flush(); tokens.append(String(scalar)) }
+            else if scalar == "/" { flush(); current = "/" }
+            else {
+                guard scalar.value < 127, scalar.value >= 33,
+                      !"(){}<>%\\".unicodeScalars.contains(scalar) else { throw fail("nonliteral token") }
+                current.unicodeScalars.append(scalar)
+            }
+        }
+        flush()
+        guard tokens.count <= 64, tokens.count >= 7,
+              Array(tokens.prefix(3)) == ["ps:SDict", "begin", "["],
+              Array(tokens.suffix(3)) == ["/DOCVIEW", "pdfmark", "end"] else { throw fail("expected a bounded pdfmark declaration") }
+        let fields = Array(tokens.dropFirst(3).dropLast(3))
+        var i = 0, seen: Set<String> = []
+        var mode: DocumentView.PageMode?, page: Int?, kind: DocumentView.Destination.Kind?
+        var parameters: [Double?] = []
+        func next() throws -> String {
+            guard i < fields.count else { throw fail("missing field operand") }
+            defer { i += 1 }; return fields[i]
+        }
+        func number(_ token: String) throws -> Double? {
+            if token == "null" { return nil }
+            let digits = token.first == "+" || token.first == "-" ? token.dropFirst() : token[...]
+            guard token.utf8.count <= 32, digits.contains(where: { $0 >= "0" && $0 <= "9" }),
+                  digits.allSatisfy({ $0 == "." || ($0 >= "0" && $0 <= "9") }),
+                  digits.filter({ $0 == "." }).count <= 1,
+                  let value = Double(token), value.isFinite, abs(value) <= 1_000_000 else { throw fail("expected a bounded decimal or null") }
+            return value
+        }
+        while i < fields.count {
+            let key = try next()
+            guard seen.insert(key).inserted else { throw fail("duplicate field") }
+            switch key {
+            case "/PageMode":
+                let token = try next()
+                guard token.first == "/", let value = DocumentView.PageMode(rawValue: String(token.dropFirst())) else { throw fail("PageMode") }
+                mode = value
+            case "/Page":
+                let token = try next()
+                guard !token.isEmpty, token.allSatisfy({ $0 >= "0" && $0 <= "9" }),
+                      let value = Int(token), value > 0, value <= 65_535 else { throw fail("Page must be a positive integer") }
+                page = value
+            case "/View":
+                guard try next() == "[" else { throw fail("View must be a literal array") }
+                let token = try next()
+                guard token.first == "/", let value = DocumentView.Destination.Kind(rawValue: String(token.dropFirst())) else { throw fail("View name") }
+                kind = value
+                let count = value == .fit ? 0 : value == .xyz ? 3 : 1
+                for _ in 0..<count { parameters.append(try number(next())) }
+                guard try next() == "]" else { throw fail("View operand count") }
+            default: throw fail("unknown field " + key)
+            }
+        }
+        guard (page == nil) == (kind == nil) else { throw fail("Page and View must occur together") }
+        let destination = page.flatMap { page in kind.map { DocumentView.Destination(page: page, kind: $0, parameters: parameters) } }
+        let value = DocumentView(pageMode: mode, destination: destination)
+        do { try value.validate() } catch { throw fail(String(describing: error)) }
+        return Self(value: value, source: source)
+    }
+
+    static func resolve(_ document: PageDocument, applies: Bool) throws -> PageDocument {
+        var selected = document.documentView
+        var pages: [BarenPage] = []
+        for original in document.pages {
+            guard original.rules.contains(where: { $0.documentView != nil }) else { pages.append(original); continue }
+            var page = original, rules: [PageRule] = [], indices: [Int] = []
+            for rule in original.rules {
+                indices.append(rules.count)
+                if rule.documentView == nil { rules.append(rule) }
+            }
+            let order = original.paintOrder ?? original.rules.indices.map { PaintStep(kind: "rule", index: $0) }
+                + original.runs.indices.map { PaintStep(kind: "run", index: $0) }
+            page.paintOrder = order.compactMap { step in
+                guard step.kind == "rule" else { return step }
+                if let special = original.rules[step.index].documentView {
+                    guard applies else { return nil }
+                    if selected == nil { selected = special.value }
+                    else {
+                        if let mode = special.value.pageMode { selected?.pageMode = mode }
+                        if let destination = special.value.destination { selected?.destination = destination }
+                    }
+                    return nil
+                }
+                return PaintStep(kind: "rule", index: indices[step.index])
+            }
+            page.rules = rules; pages.append(page)
+        }
+        try selected?.validate(pageCount: pages.count)
+        return PageDocument(version: document.version, units: document.units, producer: document.producer,
+                            pages: pages, inputs: document.inputs, messages: document.messages,
+                            dviHeaderFiles: document.dviHeaderFiles, dviPGFPrologs: document.dviPGFPrologs,
+                            pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: selected)
+    }
+}

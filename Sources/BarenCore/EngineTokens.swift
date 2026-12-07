@@ -77,6 +77,7 @@ public enum EngineEvent: Sendable {
     case colorSpecial(DVIColorSpecial, SourcePoint)
     case pgfSpecial(PGFSpecial, SourcePoint)
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)
+    case documentViewSpecial(DocumentViewSpecial, SourcePoint)
     case pageStyleInk(Int)
     case deferredIO(Int, savesPosition: Bool = false)
     case inlineAnchor(String, SourcePoint)

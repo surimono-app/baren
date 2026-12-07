@@ -407,3 +407,15 @@ test('physical stock changes the sheet and SVG viewport without scaling TeX coor
   page.widthSP = 0;
   await assert.rejects(prerenderHTML(wrap({version:1,units:'sp',producer:'baren-swift',pages:[page]})), /Invalid page dimension/);
 });
+
+test('static HTML preserves DOCVIEW for PDF export without executing input scripts', async () => {
+  const view = {pageMode:'UseOutlines', destination:{page:2, kind:'XYZ', parameters:[null,20.5,1.25]}};
+  const html = await prerenderHTML(wrap({...doc, documentView:view}));
+  const metadata = /<script type="application\/json" id="baren-document-view">([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(metadata);
+  assert.deepEqual(JSON.parse(metadata[1]), {documentView:view,pageCount:2});
+  assert.doesNotMatch(html, /input code was run/);
+  assert.doesNotMatch(html, /id="baren-document"/);
+  const withoutView = await prerenderHTML(wrap(doc));
+  assert.equal(html.replace(metadata[0], ''), withoutView);
+});

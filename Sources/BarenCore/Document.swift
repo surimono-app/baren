@@ -45,6 +45,7 @@ public struct PageRule: Codable, Sendable {
     // float and page-break translations as a rule. Resolve it before export.
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
+    var documentView: DocumentViewSpecial? = nil
     // Nonpainting shipout nodes use the same translations as surrounding ink.
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
@@ -129,6 +130,8 @@ public struct PageDocument: Codable, Sendable {
     /// Final raw pdfgentounicode value, after the final auxiliary replay.
     /// The format default (1) is omitted, preserving legacy JSON documents.
     public internal(set) var pdfGenerateUnicode: Int64? = nil
+    /// Final DOCVIEW fields selected in physical shipout order.
+    public internal(set) var documentView: DocumentView? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -327,7 +330,7 @@ public enum Baren {
                                         dviHeaderFiles: document.dviHeaderFiles,
                                         dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                                        pdfGenerateUnicode: document.pdfGenerateUnicode)
+                                        pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }

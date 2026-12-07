@@ -141,7 +141,7 @@ struct ReaderPageFrame {
                             dviHeaderFiles: original.dviHeaderFiles,
                             dviPGFPrologs: original.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: original.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: original.pdfGenerateUnicode)
+                            pdfGenerateUnicode: original.pdfGenerateUnicode, documentView: original.documentView)
     }
 }
 

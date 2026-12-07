@@ -17,7 +17,7 @@ extension EngineJob {
     /// the dimensions in the pinned pdfLaTeX format without reflowing the page.
     func resolveOutputMedia(_ document: PageDocument) throws -> PageDocument {
         let resolved = DVIPaperSpecial.resolve(document, initial: firstPageDVIPaper)
-        let document = resolved.document
+        let document = try DocumentViewSpecial.resolve(resolved.document, applies: engineProfile == .dvi)
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
         let dviPaper = engineProfile == .dvi ? resolved.paper : nil
@@ -41,6 +41,6 @@ extension EngineJob {
                             dviHeaderFiles: document.dviHeaderFiles,
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: document.pdfGenerateUnicode)
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView)
     }
 }

@@ -1126,6 +1126,8 @@ extension EngineJob {
                     throw fail("Direct papersize special requires the latex or pdflatex profile")
                 }
                 emit(.dviPaperSpecial(paper, t.point))
+            } else if let instruction = try DocumentViewSpecial.parse(payload, at: t.point) {
+                emit(.documentViewSpecial(instruction, t.point))
             } else if let instruction = DVIColorSpecial.parse(payload) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {

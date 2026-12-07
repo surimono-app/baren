@@ -19,6 +19,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from build_companion_assets import DESIGNS, FAMILIES, metric_record
+from docview_special import merge_docview, parse_docview
 from dvi_import import DVIError, Importer, MAX_INPUT, ONE_INCH_SP, read_limited
 from serve_playground import PAPER, reference_runtime, run_tex
 
@@ -46,8 +47,16 @@ class PhysicalDVI(Importer):
         self.ink = None
         self.color_stack = []
         self.pgf_prologs = []
+        self.document_view = None
 
     def special(self, payload):
+        try:
+            view = parse_docview(payload)
+        except (ValueError, UnicodeError) as exc:
+            self.reject(str(exc))
+        if view is not None:
+            self.document_view = merge_docview(self.document_view, view)
+            return
         if payload in PGF_PROLOG_IDS:
             self.pgf_prologs.append(PGF_PROLOG_IDS[payload])
             return
@@ -308,7 +317,7 @@ def stage_project(entry, target):
         raise ValueError('entry is outside the supported local TeX source profile')
 
 
-def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_probe=True):
+def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_probe=True, latex_engine=None):
     entry = entry.resolve()
     work = work.resolve()
     if work.is_relative_to(entry.parent):
@@ -386,6 +395,8 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
     try:
         importer = PhysicalDVI(read_limited(oracle/(stem+'.dvi'), MAX_INPUT), papers[0], resolve, page_media=papers)
         reference = {'pages':importer.run()}
+        if importer.document_view is not None:
+            reference['documentView'] = importer.document_view
         if len(papers) != len(reference['pages']):
             raise DVIError('paper size probe count differs from DVI page count')
         for page,(width,height) in zip(reference['pages'],papers):
@@ -404,11 +415,17 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
     invocation = [str(cli), 'build', str(project/entry.name), '--texmf', str(dist), '-o', str(out), '--emit', 'json', '--max-passes', str(passes)]
     if profile:
         invocation += ['--font-profile',profile]
+    if latex_engine is not None:
+        invocation += ['--latex-engine', latex_engine]
     process = subprocess.run(invocation, capture_output=True, text=True, timeout=40)
     if process.returncode:
         return dict(result, status='baren_failed', diagnostic=process.stderr.strip()[-1600:])
     actual = json.loads((out/'pages.json').read_text())
     comparison = compare(reference, actual)
+    comparison['documentViewEqual'] = reference.get('documentView') == actual.get('documentView')
+    if not comparison['documentViewEqual']:
+        comparison.update(status='different', referenceDocumentView=reference.get('documentView'),
+                          nativeDocumentView=actual.get('documentView'))
     comparison['pgfDeclarationsEqual'] = importer.pgf_prologs == actual.get('dviPGFPrologs', [])
     if importer.pgf_prologs or actual.get('dviPGFPrologs'):
         comparison['referencePGFPrologs'] = importer.pgf_prologs
@@ -445,6 +462,7 @@ def main():
     p.add_argument('--cli',type=Path,required=True)
     p.add_argument('--texmf-dist',type=Path,default=DIST)
     p.add_argument('--font-profile',choices=['bundled','computer-modern'])
+    p.add_argument('--latex-engine', choices=['latex', 'pdflatex'])
     p.add_argument('--passes',type=int,choices=range(1,9),default=2)
     p.add_argument('--keep',type=Path,help='new directory for DVI, resolver trace and both page documents')
     args=p.parse_args()
@@ -453,7 +471,7 @@ def main():
             args.keep.mkdir(parents=True,exist_ok=False)
         with TemporaryDirectory(prefix='baren-compare-') as tmp, reference_runtime(args.texmf_dist, bundled_fonts=False) as runtime:
             result=check(args.entry,args.cli.resolve(),args.texmf_dist.resolve(),runtime,args.keep or Path(tmp),
-                         args.font_profile,args.passes)
+                         args.font_profile,args.passes, latex_engine=args.latex_engine)
             result['pdfTeX']=subprocess.check_output([runtime[0],'--version'],text=True).splitlines()[0]
         print(json.dumps(result,indent=2,ensure_ascii=False))
         return {'exact':0,'different':1}.get(result['status'],2)

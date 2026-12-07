@@ -29,6 +29,7 @@ enum LayoutMark {
     case color(DVIColorSpecial)
     case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
+    case documentView(DocumentViewSpecial)
     case write(Int)
     case savePosition(Int)
     case anchor(String)

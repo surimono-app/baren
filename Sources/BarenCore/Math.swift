@@ -27,6 +27,7 @@ public struct MathRule: Sendable, Equatable {
     public let heightSP: Int64
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
+    var documentView: DocumentViewSpecial? = nil
     var deferredIO: Int? = nil
     var savesPosition = false
 }
