@@ -1850,9 +1850,10 @@ struct ParagraphLayout {
                                               deferredIO: id, savesPosition: savesPosition))
         case .anchor(let id):
             pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
-            // Retain the position in packed material in case an enclosing
-            // rotation is placed later. An anchor alone does not paint ink
-            // or require an explicit order in the exported page.
+            // Record chronology immediately: a later page break can return
+            // to a cut saved before this anchor. Only the final exported
+            // order may be omitted when no other operation needed it.
+            pages[page].trackPaintOrder(forAnchorsOnly: true)
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, rotationAnchorID: id))
@@ -2194,6 +2195,7 @@ struct ParagraphLayout {
         let remainingRuns = Array(pages[index].runs.dropFirst(cut.runs))
         let remainingRules = Array(pages[index].rules.dropFirst(cut.rules))
         let remainingOrder = pages[index].paintOrder.map { Array($0.dropFirst(cut.painted)) }
+        let remainingAnchorOnlyOrder = pages[index].anchorOnlyPaintOrder
         pages[index].paintOrder?.removeSubrange(cut.painted...)
         let remainingAnchors = Array(pages[index].anchors.dropFirst(cut.anchors))
         let remainingMarks = Array((runningMarks[index] ?? []).dropFirst(cut.marks))
@@ -2258,7 +2260,7 @@ struct ParagraphLayout {
         let offset = cut.boxes == 0 ? top - previousTop
             : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
         if let remainingOrder {
-            pages[next].trackPaintOrder()
+            pages[next].trackPaintOrder(forAnchorsOnly: remainingAnchorOnlyOrder)
             let ruleOffset = pages[next].rules.count - cut.rules
             let runOffset = pages[next].runs.count - cut.runs
             pages[next].paintOrder?.append(contentsOf: remainingOrder.map {

@@ -1102,8 +1102,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 34214,
-      "sha256": "feb1260ea4f799508393c75c2cdcc33698f029a38f22f836005bec3bfcf48e25",
+      "bytes": 34799,
+      "sha256": "c0c4b01160abdadb98c4918f966f2825a98b9d32ac0a0ff116bd55f46e56acff",
       "mode": "100644"
     },
     {
@@ -1786,8 +1786,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSavePositions.swift",
-      "bytes": 6395,
-      "sha256": "80a0fe0f2c441d4ce9bda32375b8306f334c2b6f1b092392f668a19ae8546c40",
+      "bytes": 6436,
+      "sha256": "8119b1866b0bfe98017fcc6a8789917fd7ef1cdee4022795c5637aac7c48d010",
       "mode": "100644"
     },
     {
@@ -1978,8 +1978,8 @@
     },
     {
       "path": "Sources/BarenCore/FloatLayout.swift",
-      "bytes": 3107,
-      "sha256": "130e19e31093e62d6801a5239fed36449c0ee33686322b409fcb7b622d063860",
+      "bytes": 3329,
+      "sha256": "84d5b881735be231755b738a65ac0389c9748b82a558b3048fad4710c444eb2d",
       "mode": "100644"
     },
     {
@@ -2158,8 +2158,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 280042,
-      "sha256": "197c35648de461e3a304f98715c3030d07ed4131f215789d8b74864faf0d1db2",
+      "bytes": 280221,
+      "sha256": "0f5ce42b7f7d8cecfb7fec8aaf56c0db0265f7479cb3f14b4fef5b4a08db3aab",
       "mode": "100644"
     },
     {
@@ -2326,8 +2326,8 @@
     },
     {
       "path": "Sources/BarenCore/PageRotation.swift",
-      "bytes": 9149,
-      "sha256": "66bf93eb82352c5ee61c3bd566639700e9515c72f0658667c3d243b22091488f",
+      "bytes": 9324,
+      "sha256": "9487592c9af282816afa683a0b760c84f04d6bc7f0bce61ac63edcff0ddc72aa",
       "mode": "100644"
     },
     {
@@ -4942,8 +4942,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 14078,
-      "sha256": "c647fb2fa1aafc1424c3678b81b541e89526f458b24f387e8169d8f1c2946c6f",
+      "bytes": 16412,
+      "sha256": "e83e3a02a9eda88f7f50259f128a9c1d2c1c563c7ba31a431c9f7c320c05a501",
       "mode": "100644"
     },
     {

@@ -88,6 +88,7 @@ final class RotationTests: XCTestCase {
             XCTAssertTrue(page.rules.isEmpty)
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(page)) as? [String: Any])
             XCTAssertNil(json["paintOrder"])
+            XCTAssertNil(json["anchorOnlyPaintOrder"])
         }
         // Existing color tracking remains explicit even when its final ink
         // happens to have the default run order.
@@ -121,13 +122,15 @@ final class RotationTests: XCTestCase {
         }
     }
 
-    func testUntrackedPackedAnchorsSurviveRebasingIntoARotation() throws {
+    func testPackedAnchorOrdersSurviveRebasingIntoARotation() throws {
         var child = BarenPage(widthSP: 0, heightSP: 0)
         child.anchors = [PageAnchor(id: "packed", xSP: 10, ySP: 20)]
         child.rules = [PageRule(xSP: 10, ySP: 20, widthSP: 0, heightSP: 0, rotationAnchorID: "packed")]
+        child.trackPaintOrder(forAnchorsOnly: true)
         var ordinary = BarenPage(widthSP: 1000, heightSP: 1000)
         ordinary.appendContents(of: child, x: 100, y: 200)
-        XCTAssertNil(ordinary.paintOrder)
+        XCTAssertNotNil(ordinary.paintOrder)
+        XCTAssertTrue(ordinary.anchorOnlyPaintOrder)
         var unrotated = [ordinary]
         try PageRotation.resolve(&unrotated)
         XCTAssertNil(unrotated[0].paintOrder)
@@ -152,6 +155,39 @@ final class RotationTests: XCTestCase {
         XCTAssertEqual(pages[0].anchors[0].xSP, 160)
         XCTAssertEqual(pages[0].anchors[0].ySP, 160)
         XCTAssertTrue(pages[0].rules.isEmpty)
+    }
+
+    func testRollbackToAnEarlierPageCutPreservesAnchorChronologyAndOrderOrigin() throws {
+        let anchor = #"\hypertarget{target}{B}"#
+        let colored = anchor + #"\special{color push rgb 1 0 0}C\special{color pop}"#
+        let cases: [(body: String, explicitOrder: [Bool], color: Bool, rotated: Bool)] = [
+            (anchor + "C", [false, false], false, false),
+            (colored, [true, true], true, false),
+            (#"\setbox0=\hbox{"# + colored + #"}\copy0"#, [true, true], true, false),
+            (anchor + #"\write-1{ANCHOR-ROLLBACK}C"#, [true, false], false, false),
+            (anchor + start() + "C" + end, [true, true], false, true)
+        ]
+        for height in [25, 35] {
+            for item in cases {
+                // Overflow must return to the candidate after A, rather than
+                // merely starting a page at an explicit newpage command.
+                let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\vsize="#
+                    + String(height) + #"pt\noindent A\par\vskip0pt plus1fil\penalty-9999\noindent "#
+                    + item.body + #"\par\noindent D\par\noindent E\par\noindent F\par\end{document}"#
+                let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                    fontProfile: .computerModern, engineProfile: .dvi)
+                XCTAssertEqual(document.pages.map { $0.runs.map(\.text) }, [["A"], ["B", "C", "D", "E", "F"]])
+                XCTAssertEqual(document.pages.map { $0.paintOrder != nil }, item.explicitOrder)
+                XCTAssertEqual(document.pages.map { $0.anchors.map(\.id) }, [[], ["target"]])
+                let target = try XCTUnwrap(document.pages.last?.anchors.first)
+                XCTAssertEqual(target.xSP, 25 * 65536)
+                XCTAssertEqual(target.ySP, 45 * 65536)
+                let c = try XCTUnwrap(document.pages.last?.runs.first { $0.text == "C" })
+                XCTAssertEqual(c.fillRGB, item.color ? 0xff0000 : nil)
+                XCTAssertEqual(c.quarterTurns, item.rotated ? .left : nil)
+                XCTAssertNoThrow(try document.classicDVI())
+            }
+        }
     }
 
     func testPGFPathsAndClipsRotateAfterTheirOwnTransform() throws {

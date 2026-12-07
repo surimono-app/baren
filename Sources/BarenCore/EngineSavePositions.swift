@@ -78,6 +78,7 @@ extension BarenPage {
         if rules.allSatisfy({ $0.rotationAnchorID != nil }), paths == nil,
            paintOrder?.filter({ $0.kind != "rule" }) == runs.indices.map({ PaintStep(kind: "run", index: $0) }) {
             paintOrder = nil
+            anchorOnlyPaintOrder = false
         }
         return positions
     }

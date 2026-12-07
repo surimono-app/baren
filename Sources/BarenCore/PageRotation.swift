@@ -77,7 +77,8 @@ enum PageRotation {
 
     static func resolve(_ pages: inout [BarenPage]) throws {
         for index in pages.indices {
-            guard pages[index].rules.contains(where: { $0.pgf?.isRotation == true || $0.rotationAnchorID != nil }) else { continue }
+            guard pages[index].anchorOnlyPaintOrder
+                || pages[index].rules.contains(where: { $0.pgf?.isRotation == true || $0.rotationAnchorID != nil }) else { continue }
             try resolve(&pages[index])
         }
     }
@@ -90,6 +91,7 @@ enum PageRotation {
             // Unrotated anchors need no painting order. Their carriers stayed
             // with boxes until final placement and can now be discarded.
             page.rules.removeAll { $0.rotationAnchorID != nil }
+            page.anchorOnlyPaintOrder = false
             return
         }
         var transform = Transform(), saved: [(Transform, SourcePoint)] = []
@@ -163,6 +165,7 @@ enum PageRotation {
             throw EngineDiagnostic(point: saved.last!.1, reason: "Unclosed graphics rotation at page boundary")
         }
         page.rules = rules
-        page.paintOrder = painted
+        page.paintOrder = page.anchorOnlyPaintOrder ? nil : painted
+        page.anchorOnlyPaintOrder = false
     }
 }
