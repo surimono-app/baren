@@ -142,7 +142,7 @@
         "! Font \\bad=barennonexistentpalatino not loadable: Metric (TFM) file not found."
       ]
     },
-    "unsupported/missing-Eng.tex": {
+    "unsupported/missing-capital-eng.tex": {
       "sha256": "808cf18cb49e162e4066f81cda7dfda58864cc507a43df5e0df998d672c75b7d",
       "exit": 0,
       "trace": [
@@ -158,7 +158,7 @@
       ],
       "errors": []
     },
-    "unsupported/missing-eng.tex": {
+    "unsupported/missing-lowercase-eng.tex": {
       "sha256": "3a15ae7607e53dd1071bcbac5a9d7369912c9df18a6b820a49462c4cb550202d",
       "exit": 0,
       "trace": [

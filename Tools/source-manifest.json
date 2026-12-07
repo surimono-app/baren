@@ -17764,8 +17764,8 @@
     },
     {
       "path": "Tests/Fixtures/psnfss-palatino/expected.json",
-      "bytes": 10843,
-      "sha256": "cc3a7fefb0d4667ce19d736ef674426ff1eda02c87fdd866f7b043ab79fc80e6",
+      "bytes": 10861,
+      "sha256": "e0b46451561a85bb08a8594308110c92abdc4ef41f690025ff2d076b05645176",
       "mode": "100644"
     },
     {
@@ -17787,7 +17787,7 @@
       "mode": "100644"
     },
     {
-      "path": "Tests/Fixtures/psnfss-palatino/unsupported/missing-Eng.tex",
+      "path": "Tests/Fixtures/psnfss-palatino/unsupported/missing-capital-eng.tex",
       "bytes": 263,
       "sha256": "808cf18cb49e162e4066f81cda7dfda58864cc507a43df5e0df998d672c75b7d",
       "mode": "100644"
@@ -17799,7 +17799,7 @@
       "mode": "100644"
     },
     {
-      "path": "Tests/Fixtures/psnfss-palatino/unsupported/missing-eng.tex",
+      "path": "Tests/Fixtures/psnfss-palatino/unsupported/missing-lowercase-eng.tex",
       "bytes": 263,
       "sha256": "3a15ae7607e53dd1071bcbac5a9d7369912c9df18a6b820a49462c4cb550202d",
       "mode": "100644"
@@ -22432,8 +22432,8 @@
     },
     {
       "path": "Tools/verify_psnfss_palatino.py",
-      "bytes": 3217,
-      "sha256": "e3207e3171062e2d02602b6498ed7a61af91dcac1bc7ddd5282af52219d86199",
+      "bytes": 3235,
+      "sha256": "5bd135f11a33e79a8e3a16e530dd55eb13b46f85857950cf7aaec3f2339ead6f",
       "mode": "100644"
     },
     {
