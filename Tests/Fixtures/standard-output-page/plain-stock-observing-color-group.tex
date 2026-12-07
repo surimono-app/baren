@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\let\solsavedcolorgroup\color@begingroup
+\def\color@begingroup{\solsavedcolorgroup\immediate\write16{SOL:COLOR-GROUP=\the\normalcalls}}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

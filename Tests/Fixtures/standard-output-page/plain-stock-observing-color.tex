@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\def\normalcolor{\immediate\write16{SOL:COLOR=\the\normalcalls}}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

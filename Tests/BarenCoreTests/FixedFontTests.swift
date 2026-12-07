@@ -9,11 +9,11 @@ final class FixedFontTests: XCTestCase {
     }
 
     private func evaluate(_ source: String, profile: BarenFontProfile = .computerModern) throws -> EngineResult {
-        // Unit tests need only article's initial 10/12 NFSS state. The external
+        // Keep article's initial 10/12 NFSS state and ordinary page style. The external
         // verifier reads the unchanged fixtures and the pinned original class.
         let source = source.replacingOccurrences(of: #"\documentclass{article}"#,
                                                  with: #"\documentclass{probe}"#)
-        let initial = #"\def\normalsize{\fontsize{10}{12}\selectfont}\normalsize"#
+        let initial = #"\def\normalsize{\fontsize{10}{12}\selectfont}\normalsize\pagestyle{plain}"#
         return try EngineJob(project: ProjectInputs(files: ["main.tex": source, "probe.cls": initial]),
                              fontProfile: profile).run("main.tex")
     }

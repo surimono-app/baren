@@ -11,6 +11,7 @@ The files below preserve upstream copyright statements, license texts, source id
 | Original LaTeX base font definition example | LPPL 1.3c or later, with the original LaTeX base distribution condition. See [LaTeX base sources](Notices/LaTeX-base/README.md). |
 | Original PSNFSS font definition example | The original PSNFSS terms and complete distribution are retained. See [PSNFSS source notice](Notices/PSNFSS-Times/Original-PSNFSS.md). |
 | pLaTeX-derived definitions | Upstream BSD terms and copyright notices in [pLaTeX-footnotes.txt](Notices/pLaTeX-footnotes.txt). |
+| jsclasses-derived font-size patterns | BSD 2-clause. The [source and modification notice](Notices/LaTeX-command-format.md) identifies the fixed upstream definitions; their [original license](Notices/jsclasses-BSD-2-Clause.txt) is retained. |
 | Computer Modern and AMS metrics and outlines | Original metric naming and identity conditions, and the applicable AMS font license. See [CM-math-metrics.md](Notices/CM-math-metrics.md) and [AMS-Fonts-OFL.txt](Sources/BarenCore/Resources/AMS-Fonts-OFL.txt). |
 | Computer Modern Unicode fonts and Baren ASCII metrics | SIL Open Font License 1.1. See [font provenance](Notices/README.md), [CMU-Fonts-OFL.txt](Sources/BarenCore/Resources/CMU-Fonts-OFL.txt), and [Debian component copyright notices](Notices/CMU-Debian-copyright.txt). |
 | EC and Text Companion fonts and derived display assets | Original EC terms, with renamed Baren derivatives and the complete original distribution. See [EC/README.md](Notices/EC/README.md). |

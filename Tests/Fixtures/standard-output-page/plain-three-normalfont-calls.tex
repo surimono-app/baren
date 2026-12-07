@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\def\@oddfoot{\normalfont\normalfont\hfil\thepage\hfil}
+\let\@evenfoot\@oddfoot
+\begin{document}
+\normalcalls=2147483645
+\AddToHook{normalfont}{\advance\normalcalls1 }
+X\clearpage
+\end{document}

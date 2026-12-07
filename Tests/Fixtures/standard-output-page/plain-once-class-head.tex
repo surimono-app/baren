@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\def\showlocalcount{\number\normalcalls}
+\def\ps@counthead{\let\@oddfoot\@empty\let\@evenfoot\@empty
+  \def\@oddhead{\hbox{}\showlocalcount\rightmark\hfil\thepage}
+  \let\@evenhead\@oddhead}
+\pagestyle{plain}
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\thispagestyle{counthead}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

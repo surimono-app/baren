@@ -1734,6 +1734,514 @@
         "errors": []
       },
       "diagnostic": "A redefined normalsize during standard page output is unsupported"
+    },
+    "plain-normalfont-int64-min.tex": {
+      "sha256": "22fba6340059c374b78ecdbb6fff9f4a9dda46f82bf3cab1b95f552a65e8a95f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Number too big."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Number too big.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-once-class-head.tex": {
+      "sha256": "8a2fb327b44e84ae010958ac1e2bad9d4b34e6e8ab65493b6846fd4a6499f1ba",
+      "exit": 0,
+      "trace": [
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "An effectful hook inside a running head is unsupported: normalfont",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-nonobservable.tex": {
+      "sha256": "584ef3e09e778689b265055366cc98372ac58859e544dbd2f414cfcf717623f5",
+      "exit": 0,
+      "trace": [
+        "SOL:POST=2147483645"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:POST=2147483645"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-color-group.tex": {
+      "sha256": "9b09234ca88cd2011512943ec80e65ab4900c2c1b62e29bc7821115bc901128f",
+      "exit": 0,
+      "trace": [
+        "SOL:COLOR-GROUP=1",
+        "SOL:COLOR-GROUP=1",
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:COLOR-GROUP=1",
+          "SOL:COLOR-GROUP=1",
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-color.tex": {
+      "sha256": "f500b7221f4bb7ffc9cb697ca91f752e0d3675641f051f25555fd289396fc468",
+      "exit": 0,
+      "trace": [
+        "SOL:COLOR=1",
+        "SOL:COLOR=1",
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:COLOR=1",
+          "SOL:COLOR=1",
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-endpefalse.tex": {
+      "sha256": "2b15629cbc06935310a1af8230d8046684392123a9f97c2518b199947f954807",
+      "exit": 0,
+      "trace": [
+        "SOL:ENDPE=1",
+        "SOL:ENDPE=1",
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:ENDPE=1",
+          "SOL:ENDPE=1",
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-everyvbox.tex": {
+      "sha256": "936ea65502908397144f9f40108e9e8ace0935dbcde5eedc5d8d821d802eec50",
+      "exit": 0,
+      "trace": [
+        "SOL:VBOX=0",
+        "SOL:VBOX=0",
+        "SOL:VBOX=0",
+        "SOL:VBOX=1",
+        "SOL:VBOX=1",
+        "SOL:VBOX=0",
+        "SOL:VBOX=0",
+        "SOL:POST=0",
+        "SOL:VBOX=0",
+        "SOL:VBOX=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:VBOX=0",
+          "SOL:VBOX=0",
+          "SOL:VBOX=0",
+          "SOL:VBOX=1",
+          "SOL:VBOX=1",
+          "SOL:VBOX=0",
+          "SOL:POST=0",
+          "SOL:VBOX=0",
+          "SOL:VBOX=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Box callbacks or nonstandard font protection during standard page output are unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-family.tex": {
+      "sha256": "86d5aa3bd67ad9a3daeebfa12a8725fffda009601724b53920c70714b2b6644f",
+      "exit": 0,
+      "trace": [
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Changed or nonliteral font defaults during standard page output are unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-three-normalfont-calls.tex": {
+      "sha256": "9398daaa926cdeb878a59302cb57b0d5dd608f4546bf975f0b609c61fbdfc946",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "plain-stock-observing-zero-dimension.tex": {
+      "sha256": "48783a30dff87ff3a07f1bbd8864527d407e0acd563a754a6121849e96db8a5a",
+      "exit": 0,
+      "trace": [
+        "SOL:POST=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:POST=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Redefined NFSS registers during standard page output are unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "setfontsize-current.tex": {
+      "sha256": "5b790d1af618a87e08a135d7579d366aa480f34d7b1962177784c8d44e96f78a",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SET-FONT-SIZE",
+        "BAREN-MN:SET-FONT-SIZE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SET-FONT-SIZE",
+          "BAREN-MN:SET-FONT-SIZE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined @setfontsize during standard page output is unsupported"
+    },
+    "fontsize-current.tex": {
+      "sha256": "24efcff9418217a687e32992301836a131e37d476866cb46675c7e6c86c321e4",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:FONT-SIZE",
+        "BAREN-MN:FONT-SIZE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:FONT-SIZE",
+          "BAREN-MN:FONT-SIZE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined fontsize during standard page output is unsupported"
+    },
+    "selectfont-hook-current.tex": {
+      "sha256": "0449f7515144e73693d5dd65164350987053fcc9ff3b614d1db84d3ad360e834",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SELECT-FONT",
+        "BAREN-MN:SELECT-FONT"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SELECT-FONT",
+          "BAREN-MN:SELECT-FONT"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A nonempty selectfont hook during standard page output is unsupported"
+    },
+    "output-state-class-normalsize-current.tex": {
+      "sha256": "dfa2b33f23986a726cccb0c030bef20953d8ae04c343dc30187f16fe6a74af95",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:CLASS-NORMAL-SIZE",
+        "BAREN-MN:CLASS-NORMAL-SIZE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:CLASS-NORMAL-SIZE",
+          "BAREN-MN:CLASS-NORMAL-SIZE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalsize during standard page output is unsupported"
+    },
+    "output-font-local-count.tex": {
+      "sha256": "5bb4c6d9385e89511f4de4953a16178602c59d471e367e95c57cc28374ae7ab0",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before=8",
+        "BAREN-MN:after=8",
+        "BAREN-MN:before=8",
+        "BAREN-MN:after=8",
+        "BAREN-MN:body=8"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before=8",
+          "BAREN-MN:after=8",
+          "BAREN-MN:before=8",
+          "BAREN-MN:after=8",
+          "BAREN-MN:body=8"
+        ],
+        "errors": []
+      }
+    },
+    "output-font-next-use.tex": {
+      "sha256": "d78f42599eb1ef516a2ca63b36e441d912607fcb026ef27e07af90219dadebc2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:next=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:next=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A next-use normalfont hook during standard page output is unsupported"
+    },
+    "output-font-local-page-count.tex": {
+      "sha256": "19a46dd423a563b54c64af0bb2be0a851e706e3e71b9897d90fd427040cd1d82",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "A nonempty normalfont hook during standard page output is unsupported"
+    },
+    "changed-known-baseline-overflow.tex": {
+      "sha256": "c2fc70cfa56a26e8bcbd2bd06c32f31ffc28e4ef424658ae9bb63aeb039aa92f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Dimension too large."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Dimension too large.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "An overflowing NFSS baseline during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "hook-warning-normalfont-empty.tex": {
+      "sha256": "6efe7fe60379e688bf272e5201345830bd108bdc35cdea0e8b3988264db71f80",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": [],
+        "incompatibleWarningCount": 1
+      },
+      "diagnostic": "Font hook ordering rules during standard page output are unsupported",
+      "tracePrefix": "SOL:",
+      "incompatibleWarningCount": 1
+    },
+    "hook-warning-selectfont-empty.tex": {
+      "sha256": "8b48da348ad92d7c4b7306a4087f40d93025e42d8355a61160bf89829ab0aec5",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": [],
+        "incompatibleWarningCount": 1
+      },
+      "diagnostic": "Font hook ordering rules during standard page output are unsupported",
+      "tracePrefix": "SOL:",
+      "incompatibleWarningCount": 1
+    },
+    "live-baseline-overflow.tex": {
+      "sha256": "36442ceff6f82d664aa6a9528ee0bbf0b217b12364382d137cafe97d8f0841b7",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "tracePrefix": "SOL:"
+    },
+    "pickup-font-observed.tex": {
+      "sha256": "504d9c030fac6f3728168ded0080ffe4778d8ca86bef0b54fe8483b74adc610b",
+      "exit": 0,
+      "trace": [
+        "SOL:PICKUP",
+        "SOL:PICKUP",
+        "SOL:PICKUP"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:PICKUP",
+          "SOL:PICKUP",
+          "SOL:PICKUP"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined pickup@font during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "pending-baseline-overflow.tex": {
+      "sha256": "28051cb58a88b66dd91c0735b2cd4da765cbbda6e5cf1d67b486d070d69e689e",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Dimension too large."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Dimension too large.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "An overflowing NFSS baseline during standard page output is unsupported",
+      "tracePrefix": "SOL:"
+    },
+    "reinstalled-size-update-overflow.tex": {
+      "sha256": "42c8d4df329e42daf9c220b339bf2c4dcc64b23e708f33007ef670aefef7b1e9",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Dimension too large."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Dimension too large.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "tracePrefix": "SOL:",
+      "diagnostic": "An overflowing NFSS baseline during standard page output is unsupported"
+    },
+    "reinstalled-size-update-valid.tex": {
+      "sha256": "3974bac9ddbb4ee17a613e28671e76c48cb85c738a6d267825d347d2e8868f85",
+      "exit": 0,
+      "trace": [
+        "SOL:BASE=24.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:BASE=24.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "SOL:"
+    },
+    "unused-rigid-baseline-restriction.tex": {
+      "sha256": "e6cfe543a6cdbd32dd7564e8f91f3799e66ddcea8aaff6eb6de03665d9a0bd06",
+      "exit": 0,
+      "trace": [
+        "SOL:BASE=12.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:BASE=12.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "SOL:"
+    },
+    "nonpositive-live-fontsize.tex": {
+      "sha256": "ed0e702f286c5269b265641758310bf66fbe803a04cda09a44b42bcba307eb83",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "tracePrefix": "SOL:",
+      "diagnostic": "An unsupported live NFSS font size during standard page output is unsupported"
+    },
+    "literal-normalsize-negative-baseline.tex": {
+      "sha256": "083b5355986a5484e95f2ca8f19adeca3e4603d1ec5e29f282f26b7741bb161e",
+      "tracePrefix": "SOL:",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "pending-size-negative-baseline.tex": {
+      "sha256": "9e9d2503f76b36ebabe47f58f95d0a7c6a5ae2380833a13136f1be61dbb0c743",
+      "tracePrefix": "SOL:",
+      "exit": 0,
+      "trace": [
+        "SOL:SIZE=-2.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "SOL:SIZE=-2.0pt"
+        ],
+        "errors": []
+      }
     }
   }
 }

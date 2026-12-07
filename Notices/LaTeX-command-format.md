@@ -40,6 +40,7 @@ The following mappings identify the source and scope of the ported definitions. 
 | `EngineFileContents.swift` | `ltclass.dtx` filecontents definitions, adapted to Baren's job-local virtual filesystem. |
 | `EngineOutputRoutine.swift` | `ltoutput.dtx` standard output definitions and initial float-page conditions. |
 | `EngineStandardOutputPage.swift`, `EngineStandardClasses.swift` | `ltoutput.dtx` and `ltshipout.dtx` supply the standard physical-output callback order and state transitions; `ltboxes.dtx` supplies the paragraph-box restoration assignments. Baren executes the supported state effects around a page packed by its native builder. |
+| `EngineStandardOutputFonts.swift` | `classes.dtx` supplies the standard 10, 11 and 12 pt size-command patterns; `ltfssbas.dtx` and `ltfsstrc.dtx` supply their NFSS helper definitions. Baren compares the current token bodies and helper meanings before allowing the bounded native font-reset path. Japanese class patterns have the separate jsclasses origin and terms described below. |
 | `EngineFloats.swift` | `ltfloat.dtx` float-placement definitions and author-footnote struts; see also [LaTeX-float-format.md](LaTeX-float-format.md). |
 | `EngineSockets.swift` and hook, socket, option, and accent interfaces | `lthooks.dtx`, `ltsockets.dtx`, `ltclass.dtx`, and `ltoutenc.dtx`. Ported socket and reference-counter macros retain the LPPL; Baren supplies Swift ordering and scope handling. Option handlers include the original `ds@...` and `default@ds` definitions. |
 | `EngineCounters.swift` | Counter registration, reset-list expansion, and page-counter registration are compared with `ltcounts.dtx` and `ltdefns.dtx`. |
@@ -110,6 +111,17 @@ All definitions ported from these LaTeX3 sources retain LPPL 1.3c or later. Bare
 ## pLaTeX-derived portions
 
 The `reDeclareMathAlphabet` definition and helpers in `EngineJapaneseClass.swift` derive from the Japanese TeX Development Community's `plcore.ltx`, generated from `plcore.dtx`. Baren selects Japanese and Latin mathematical families separately through `jfam` and `fam`. Japanese encodings and fixed-font selection also refer to `plcore.ltx`. These portions retain the upstream pLaTeX terms described in [pLaTeX-footnotes.txt](pLaTeX-footnotes.txt), rather than being relicensed under MIT or the LaTeX3 notice above.
+
+The Japanese class token patterns in `EngineStandardOutputFonts.swift` derive from `jsclasses.dtx` and its generated `jsarticle.cls` and `jsreport.cls`, release 2023/02/23, at upstream commit [`7a2875659bc180d67c7ee83d2e915667a6bc244b`](https://github.com/texjporg/jsclasses/tree/7a2875659bc180d67c7ee83d2e915667a6bc244b). The compared definitions include `normalsize`, `jsc@setfontsize`, the Japanese `@setfontsize` assignments and the supported `nomag*` font-size helper patterns. Baren uses these as checked token patterns in its native output adapter; it does not replace the upstream class files or claim to execute their complete font-selection program. The existing `Examples/japanese-chapters/jsreport.cls` is byte-identical to that upstream revision.
+
+Those jsclasses-derived portions retain the upstream **BSD 2-clause license**, whose [original text](https://github.com/texjporg/jsclasses/blob/7a2875659bc180d67c7ee83d2e915667a6bc244b/LICENSE) is preserved byte for byte in [jsclasses-BSD-2-Clause.txt](jsclasses-BSD-2-Clause.txt). The license names Copyright 1995–1999 ASCII MEDIA WORKS, Copyright 1999–2016 Haruhiko Okumura and Copyright 2016–2023 Japanese TeX Development Community. The [`jsclasses.dtx` source header](https://github.com/texjporg/jsclasses/blob/7a2875659bc180d67c7ee83d2e915667a6bc244b/jsclasses.dtx) also retains Copyright 1993–2022 The LaTeX3 Project and the individual authors listed in that file, and Copyright 1995–1999 ASCII Corporation. Baren's MIT license does not replace these upstream notices.
+
+| Fixed jsclasses input | SHA-256 |
+| --- | --- |
+| `jsclasses.dtx` | `68c4f1ef5142321c6354ca7baecce35731ce1c2bb9a5de441fa78928157f34cb` |
+| `jsarticle.cls` | `cd3924fcab7abd9e547aacea3dbe8987c68c971c8372a189a2fb17209d943106` |
+| `jsreport.cls` | `82e1b72dcd7ae9c26077bea2ce693e65ce379a6b2a40e919a0b93939794c9356` |
+| Original `LICENSE` | `b5562523be46ad42d2f8425e142c53cf3be578daa32bafbf4a14f9505729f95b` |
 
 The letter, superscript, other-character, and space category wrappers in `EngineTemplateRuntimeSupport.swift` retain the original protected-long `l3token.dtx` definitions. The `tex_globaldefs:D` and `tex_afterassignment:D` names retain the primitive meanings selected by `l3names.dtx`; later replacement of the public primitive names does not replace these saved aliases. These definitions use the same pinned l3kernel release and remain under LPPL 1.3c or later.
 

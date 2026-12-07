@@ -1,0 +1,7 @@
+\documentclass{article}
+\begin{document}
+\AddToHook{selectfont}[a]{}
+\AddToHook{selectfont}[b]{}
+\DeclareHookRule{selectfont}{a}{incompatible-warning}{b}
+X\clearpage
+\end{document}

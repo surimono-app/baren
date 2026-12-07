@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\let\savedpickup\pickup@font
+\def\pickup@font{\immediate\write16{SOL:PICKUP}\savedpickup}
+X\clearpage
+\end{document}

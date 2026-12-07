@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\let\SOLzero\z@
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\def\z@{\ifnum\normalcalls=0 \SOLzero\else 10pt\fi}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

@@ -17,10 +17,6 @@ final class StandardOutputPageContext {
 }
 
 extension EngineJob {
-    // A robust class command dispatches through the separate, space-suffixed
-    // implementation. A wrapper comparison alone misses changes to that body.
-    static let standardOutputNormalSizeNames = ["normalsize", "normalsize "]
-
     // State transitions surrounding the already-packed standard page. The
     // original robust sloppy call is suppressed by protect=noexpand here;
     // its underlying protected implementation must not be executed instead.
@@ -117,40 +113,18 @@ extension EngineJob {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
-        // The native packed-page adapter does not yet execute the kernel's
-        // two font resets while constructing the header and footer. Do not
-        // silently omit a user replacement's observable callbacks there.
-        let selectFont = controlToken("selectfont")
-        guard isDefined(selectFont.symbol), sameMeaning(getMeaning(selectFont), nil,
-                          leftSymbol: selectFont.symbol, rightSymbol: selectFont.symbol) else {
-            throw fail("A redefined selectfont during standard page output is unsupported")
-        }
-        let normalFont = controlToken("normalfont")
-        guard isDefined(normalFont.symbol),
-              sameMeaning(getMeaning(normalFont), nil, leftSymbol: normalFont.symbol, rightSymbol: normalFont.symbol),
-              getMeaning(controlToken("normalfont ")) == nil else {
-            throw fail("A redefined normalfont during standard page output is unsupported")
-        }
-        for name in Self.standardOutputNormalSizeNames {
-            let token = controlToken(name)
-            let current = getMeaning(token)
-            if case .undefined? = current {
-                throw fail("An undefined normalsize during standard page output is unsupported")
-            }
-            guard sameMeaning(current, loader.classNormalSizeMeanings[token.symbol],
-                              leftSymbol: token.symbol, rightSymbol: token.symbol) else {
-                throw fail("A redefined normalsize during standard page output is unsupported")
-            }
+        // The bare engine and the built-in compact Baren profile have no
+        // class NFSS stage. The class loader handles Baren directly without
+        // reading a class file; actual LaTeX classes require this validation.
+        if pageProfileActive, !usesBuiltinDocumentClass {
+            try validateStandardOutputFonts()
         }
         for name in ["@parboxrestore", "@arrayparboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
             }
         }
-        let spaceFactors = controlToken("normalsfcodes")
-        guard try hasKernelMeaning(spaceFactors, named: "normalsfcodes")
-                || hasKernelMeaning(spaceFactors, named: "frenchspacing")
-                || hasKernelMeaning(spaceFactors, named: "nonfrenchspacing") else {
+        guard try hasSupportedStandardOutputSpaceFactors() else {
             throw fail("A redefined normalsfcodes during standard page output is unsupported")
         }
         guard let step = context.transition.pageCounterStep else { throw fail("Missing standard output page number") }
@@ -212,6 +186,26 @@ extension EngineJob {
             assign(.control("firstmark"), getMeaning(controlToken("botmark")) ?? .alias(.control("botmark")), global: false)
         }
         context.phase = .finished
+    }
+
+    private func hasSupportedStandardOutputSpaceFactors() throws -> Bool {
+        let token = controlToken("normalsfcodes")
+        if try hasKernelMeaning(token, named: "normalsfcodes")
+            || hasKernelMeaning(token, named: "frenchspacing")
+            || hasKernelMeaning(token, named: "nonfrenchspacing") { return true }
+        guard case .macro(let macro)? = getMeaning(token),
+              macro.prefix.isEmpty, macro.delimiters.isEmpty,
+              macro.optionalFirst == nil, macro.documentArguments == nil,
+              !macro.isOuter else { return false }
+        // The running-material evaluator already executes these local
+        // space-factor settings. Empty macros remain inert even when their
+        // long/protected flags distinguish them from the kernel's empty one.
+        if macro.body.isEmpty { return true }
+        guard macro.body.count == 1, let bodyToken = macro.body.first,
+              !bodyToken.protected, !bodyToken.frozenRelax,
+              case .control(let name) = bodyToken.symbol,
+              name == "frenchspacing" || name == "nonfrenchspacing" else { return false }
+        return try hasKernelMeaning(bodyToken, named: name)
     }
 
     private func checkStandardShipoutContinuation() throws {

@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\everyvbox{\immediate\write16{SOL:VBOX=\the\normalcalls}}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

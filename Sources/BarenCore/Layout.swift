@@ -2440,10 +2440,22 @@ struct ParagraphLayout {
             return ShippedTeXOperation(id: id, page: pageNumber, marks: outputMarks,
                                        xSP: position?.x, ySP: position?.y)
         }
+        let effectiveStyle = onceStyle ?? pageStyle
+        let localFontHookStyle: PageStyle?
+        if effectiveStyle == .empty, pageStyleInk == nil {
+            localFontHookStyle = .empty
+        } else if effectiveStyle == .plain, pageStyleInk == nil, pageFormat == .arabic,
+                  (onceStyle == .plain ? oncePlainSize : plainSize) == nil,
+                  (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) == nil,
+                  (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) == nil,
+                  (onceStyle == .plain ? oncePlainFolioError : plainFolioError) == nil {
+            localFontHookStyle = .plain
+        } else { localFontHookStyle = nil }
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
             writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
-            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0))
+            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
+            standardFontLocalHookStyle: localFontHookStyle))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
         onceStyle = nil

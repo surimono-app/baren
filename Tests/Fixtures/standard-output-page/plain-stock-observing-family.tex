@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\def\familydefault{\ifnum\normalcalls=0 cmr\else cmtt\fi}
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

@@ -17,7 +17,10 @@ final class PreloadedTypewriterTests: XCTestCase {
         let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
             .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
         let shadow = try String(contentsOf: fixtures.appendingPathComponent("ot1cmtt.fd"), encoding: .utf8)
-        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": "", "ot1cmtt.fd": shadow],
+        // Keep article's first counter and ordinary page-style initialization
+        // when replacing the remaining class declarations with this font probe.
+        let initial = #"\newcounter{part}\pagestyle{plain}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial, "ot1cmtt.fd": shadow],
                                  fontProfile: .computerModern, engineProfile: engine)
     }
 

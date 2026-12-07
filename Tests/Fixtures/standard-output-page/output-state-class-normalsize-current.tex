@@ -1,0 +1,8 @@
+\begin{filecontents*}{reviewfont.cls}
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesClass{reviewfont}[2026/12/07 Review font callback]
+\LoadClass{article}
+\g@addto@macro\normalsize{\immediate\write16{BAREN-MN:CLASS-NORMAL-SIZE}}
+\end{filecontents*}
+\documentclass{reviewfont}\pagestyle{empty}
+\begin{document}X\clearpage\end{document}

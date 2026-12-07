@@ -10,7 +10,7 @@ final class StandardOutputPageTests: XCTestCase {
         let original = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
         let source = original.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
         let initial = #"""
-        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
         \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
         \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt

@@ -60,6 +60,9 @@ struct TeXState {
     var boxes: [Int: StoredHorizontalBox] = [:]
     var counts: [Int: Int64] = [:]
     var definitions: [TeXSymbol: TeXMeaning] = [:]
+    // A lookup of an absent csname creates relax without an explicit TeX
+    // assignment. Keep that origin scoped with the corresponding definition.
+    var implicitlyCreatedControls: Set<TeXSymbol> = []
     var explSyntax: ([Int], Int)?
     var classOnlyKeys: Set<String> = []
     var keysPassedToPackages: Set<String> = []
@@ -130,6 +133,7 @@ final class EngineJob {
     var fontShapeSpecifications: [String: String] = [:]
     var loadingFontFamilies: Set<String> = []
     var normalRunningSize: Int64 = 655360
+    var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
     var lastRecordedMathSizes: NFSSMathSizes?
     var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
@@ -254,6 +258,7 @@ final class EngineJob {
     var dimensionBranchDepth: Int?
     var integerScanDepth = 0
     var pageProfileActive = false
+    var usesBuiltinDocumentClass = false
     var tracksColumnTopGlue = false
     var primitiveAlignmentEntry: PrimitiveAlignmentEntry?
     var tabularCellDepth: Int?
@@ -437,14 +442,6 @@ final class EngineJob {
                         // to the first marker assignment and change its input.
                         guard afterAssignmentToken == nil else {
                             throw fail("Pending afterassignment at a file completion boundary is unsupported")
-                        }
-                        if file.ext == "cls", loader.stack.count == 1 {
-                            // The file and its options provide the baseline.
-                            // Capture it before external class/after hooks.
-                            for name in Self.standardOutputNormalSizeNames {
-                                let symbol = TeXSymbol.control(name)
-                                loader.classNormalSizeMeanings[symbol] = state.definitions[symbol]
-                            }
                         }
                         file.startedEndHook = true
                         try push([controlToken("baren@finishloadedfile")])
@@ -725,7 +722,11 @@ final class EngineJob {
         if let p = pendingPoint, !pending.isEmpty { events.append(.text(pending, p)) }
         pending = ""; pendingPoint = nil
     }
-    func emit(_ event: EngineEvent) { flushText(); events.append(event) }
+    func emit(_ event: EngineEvent) {
+        if case .normalRunningFont(let face) = event { snapshotStandardOutputFont(face: face) }
+        flushText()
+        events.append(event)
+    }
     func write(_ text: String, at p: SourcePoint) throws {
         if text.contains(where: { !$0.isWhitespace }) { try prepareExplicitOutputText(at: p) }
         if preamble && measuredGroups.isEmpty && !storesBoxWrites {
@@ -792,7 +793,13 @@ final class EngineJob {
         if target == .control("@texttop"), case .macro = value { tracksColumnTopGlue = true }
         if case .macro(let macro) = value, macro.isOuter { hasDefinedOuterMacro = true }
         state.definitions[target] = value
-        if global { for i in saved.indices { saved[i].definitions[target] = value } }
+        if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
+        if global {
+            for i in saved.indices {
+                saved[i].definitions[target] = value
+                if saved[i].implicitlyCreatedControls.contains(target) { saved[i].implicitlyCreatedControls.remove(target) }
+            }
+        }
         if pageProfileActive && (target == .control("thepage") || target == .control("c@page") || target == .control("the")) {
             Self.updateDefinedPageFormat(in: &state, changed: target)
             if global { for i in saved.indices { Self.updateDefinedPageFormat(in: &saved[i], changed: target) } }
@@ -1330,7 +1337,13 @@ final class EngineJob {
             try push(spelledCharacters(spelling, of: token, at: p)); return true
         case "csname":
             let key = try scanControlName(deferBranchAt: depth)
-            if !isDefined(key.symbol) { assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false) }
+            if !isDefined(key.symbol) {
+                // An explicit let-to-undefined leaves an entry and must not
+                // regain implicit origin when csname subsequently creates relax.
+                let wasAbsent = state.definitions[key.symbol] == nil
+                assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+                if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
+            }
             try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)

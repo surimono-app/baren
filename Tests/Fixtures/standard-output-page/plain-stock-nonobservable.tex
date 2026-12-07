@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\normalcalls=2147483645
+\AddToHook{normalfont}{\advance\normalcalls1 }
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

@@ -363,6 +363,17 @@ extension EngineJob {
     // with the installed format, not another mutable control sequence or the
     // primitive-only initialState, when a native implementation needs to know
     // which LaTeX protocol is currently selected.
+    static func kernelControlMeaning(_ name: String) throws -> TeXMeaning? {
+        try kernelConditionals.get().state.definitions[.control(name)]
+    }
+
+    static let kernelCountRegisters: Result<Set<Int>, Error> = Result {
+        Set(try kernelConditionals.get().state.definitions.values.compactMap { meaning -> Int? in
+            if case .countRegister(let index) = meaning { return index }
+            return nil
+        }).union([0])
+    }
+
     func hasKernelMeaning(_ token: TeXToken, named name: String) throws -> Bool {
         let symbol = TeXSymbol.control(name)
         guard let expected = try Self.kernelConditionals.get().state.definitions[symbol] else {

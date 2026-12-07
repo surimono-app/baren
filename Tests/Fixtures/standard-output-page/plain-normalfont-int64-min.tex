@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls-9223372036854775808 }
+X\clearpage
+\end{document}

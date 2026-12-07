@@ -123,6 +123,8 @@ struct StandardOutputTransition {
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
     var isFirstPhysicalPage = false
+    // The actual rendered style, after thispagestyle and folio overrides.
+    var standardFontLocalHookStyle: PageStyle? = nil
 }
 
 extension EngineJob {

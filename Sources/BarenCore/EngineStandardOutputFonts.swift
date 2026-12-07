@@ -1,0 +1,641 @@
+// LaTeX-derived patterns retain LPPL-1.3c-or-later; Japanese class patterns
+// retain the jsclasses BSD-2-Clause terms. See Notices/LaTeX-command-format.md.
+// The page builder has already selected the physical header/footer fonts.
+// Omit the original temporary NFSS work only when its current commands have
+// a recognized, callback-free meaning and still request those same fonts.
+// A class name or a snapshot of arbitrary class code is not such a proof.
+struct StandardOutputFontSnapshot {
+    let requestSP: Int64
+    let face: BarenFontFace
+    let defaults: [String: String]
+    let spread: String
+}
+
+private struct StandardOutputSize {
+    let requestSP: Int64?
+    let baselineSP: Int64?
+    let stock: Bool
+    let japanese: Bool
+
+    init(requestSP: Int64?, baselineSP: Int64?, stock: Bool, japanese: Bool = false) {
+        self.requestSP = requestSP
+        self.baselineSP = baselineSP
+        self.stock = stock
+        self.japanese = japanese
+    }
+}
+
+private struct StandardOutputFontTokens {
+    let symbols: [TeXSymbol]
+    var index = 0
+
+    mutating func spaces() {
+        while index < symbols.count, symbols[index].category == 10 { index += 1 }
+    }
+
+    mutating func take(_ expected: TeXSymbol) -> Bool {
+        spaces()
+        guard index < symbols.count, symbols[index] == expected else { return false }
+        index += 1
+        return true
+    }
+
+    mutating func argument() -> [TeXSymbol]? {
+        spaces()
+        guard index < symbols.count else { return nil }
+        guard symbols[index] == .character("{", 1) else {
+            let result = symbols[index]
+            index += 1
+            return [result]
+        }
+        index += 1
+        let start = index
+        while index < symbols.count, symbols[index] != .character("}", 2) {
+            guard symbols[index].category != 1 else { return nil }
+            index += 1
+        }
+        guard index < symbols.count else { return nil }
+        let result = Array(symbols[start..<index])
+        index += 1
+        return result
+    }
+
+    mutating func finished() -> Bool {
+        spaces()
+        return index == symbols.count
+    }
+}
+
+extension EngineJob {
+    private static let standardOutputDefaultNames = [
+        "encodingdefault", "familydefault", "seriesdefault", "shapedefault"
+    ]
+
+    // Tokenize trusted declarations independently of the document's catcodes.
+    // Spaces inside numbers are not normalized: `1 0` is not the number 10.
+    private static func standardOutputFontSymbols(_ source: String) throws -> [TeXSymbol] {
+        var categories = TeXCategories()
+        categories["@"] = 11
+        let reader = TeXReader(file: "<standard output font declaration>", text: source)
+        var result: [TeXSymbol] = []
+        while let token = try reader.next(categories: categories, endLineCharacter: -1) {
+            result.append(token.symbol)
+        }
+        return result
+    }
+
+    private static let standardOutputSizePatterns: Result<[(symbols: [TeXSymbol], size: Int64, baseline: Int64)], Error> = Result {
+        let declarations: [(String, String, String)] = [
+            (#"\@setfontsize\normalsize\@xpt\@xiipt\abovedisplayskip 10\p@ \@plus2\p@ \@minus5\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6\p@ \@plus3\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "10pt", "12pt"),
+            (#"\@setfontsize\normalsize\@xipt{13.6}\abovedisplayskip 11\p@ \@plus3\p@ \@minus6\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "10.95pt", "13.6pt"),
+            (#"\@setfontsize\normalsize\@xiipt{14.5}\abovedisplayskip 12\p@ \@plus3\p@ \@minus7\p@\abovedisplayshortskip \z@ \@plus3\p@\belowdisplayshortskip 6.5\p@ \@plus3.5\p@ \@minus3\p@\belowdisplayskip \abovedisplayskip\let\@listi\@listI"#, "12pt", "14.5pt")
+        ]
+        return try declarations.map { (try standardOutputFontSymbols($0.0), texDimension($0.1)!, texDimension($0.2)!) }
+    }
+
+    private static let standardOutputSizeUpdate: Result<[TeXSymbol], Error> = Result {
+        try standardOutputFontSymbols(#"\baselineskip\f@baselineskip\relax\baselineskip\f@linespread\baselineskip\normalbaselineskip\baselineskip\setbox\strutbox\hbox{\vrule\@height.7\baselineskip\@depth.3\baselineskip\@width\z@}\let\size@update\relax"#)
+    }
+
+    // Parse only our fixed declarations in a separate, primitive-only job.
+    // This preserves macro flags, argument delimiters and source newlines;
+    // no document macro is expanded to decide whether it can be omitted.
+    private static let japaneseOutputFontPatterns: Result<[TeXSymbol: TeXMeaning], Error> = Result {
+        try JobDeadline.initializeShared(makeJapaneseOutputFontPatterns)
+    }
+
+    private static func makeJapaneseOutputFontPatterns() throws -> [TeXSymbol: TeXMeaning] {
+        let parser = EngineJob(project: try ProjectInputs(files: [:]))
+        parser.state.categories["@"] = 11
+        let declarations = #"""
+        \long\def\baren@japanese@normalsize{%
+          \ifnarrowbaselines
+            \jsc@setfontsize\normalsize\@xpt\@xiipt
+          \else
+            \jsc@setfontsize\normalsize\@xpt{\n@baseline}%
+          \fi
+          \abovedisplayskip 11\jsc@mpt \@plus3\jsc@mpt \@minus4\jsc@mpt
+          \abovedisplayshortskip \z@ \@plus3\jsc@mpt
+          \belowdisplayskip 9\jsc@mpt \@plus3\jsc@mpt \@minus4\jsc@mpt
+          \belowdisplayshortskip \belowdisplayskip
+          \let\@listi\@listI}
+        \def\baren@japanese@setfontsize#1#2#3{%
+          \ifx\protect\@typeset@protect
+            \let\@currsize#1%
+          \fi
+          \fontsize{#2}{#3}\selectfont
+          \ifdim\parindent>\z@
+            \if@english
+              \parindent=1em
+            \else
+              \parindent=1zw
+            \fi
+          \fi
+          \kanjiskip=0zw plus .1zw minus .01zw
+          \ifdim\xkanjiskip>\z@
+            \if@slide \xkanjiskip=0.1em \else
+              \xkanjiskip=0.25em plus 0.15em minus 0.06em
+            \fi
+          \fi
+        }
+        \def\baren@japanese@sizewrapper#1#2#3{%
+          \@setfontsize#1{#2\jsc@mpt}{#3\jsc@mpt}}
+        \def\get@external@font{%
+          \jsc@preadjust@extract@font
+          \jsc@get@external@font}
+        \def\jsc@preadjust@extract@font{%
+          \let\jsc@req@size\f@size
+          \dimen@\f@size\p@ \jsc@invscale\dimen@\jsc@magscale
+          \advance\dimen@.005pt\relax \jsc@fstrunc\dimen@
+          \let\jsc@ref@size\jsc@tmpa
+          \let\f@size\jsc@ref@size}
+        \def\jsc@fstrunc#1{%
+          \edef\jsc@tmpa{\strip@pt#1}%
+          \expandafter\jsc@fstrunc@a\jsc@tmpa.****\@nil}
+        \def\jsc@fstrunc@a#1.#2#3#4#5#6\@nil{%
+          \if#5*\else
+            \edef\jsc@tmpa{#1%
+            \ifnum#2#3>\z@ .#2\ifnum#3>\z@ #3\fi\fi}%
+          \fi}
+        \def\jsc@invscale#1#2{%
+          \begingroup \@tempdima=#1\relax \@tempdimb#2\p@\relax
+            \@tempcnta\@tempdima \multiply\@tempcnta\@cclvi
+            \divide\@tempcnta\@tempdimb \multiply\@tempcnta\@cclvi
+            \@tempcntb\p@ \divide\@tempcntb\@tempdimb
+            \advance\@tempcnta-\@tempcntb \advance\@tempcnta-\tw@
+            \@tempdimb\@tempcnta\@ne
+            \advance\@tempcnta\@tempcntb \advance\@tempcnta\@tempcntb
+            \advance\@tempcnta\jsc@csta \@tempdimc\@tempcnta\@ne
+            \@whiledim\@tempdimb<\@tempdimc\do{%
+              \@tempcntb\@tempdimb \advance\@tempcntb\@tempdimc
+              \advance\@tempcntb\@ne \divide\@tempcntb\tw@
+              \ifdim #2\@tempcntb>\@tempdima
+                \advance\@tempcntb\m@ne \@tempdimc=\@tempcntb\@ne
+              \else \@tempdimb=\@tempcntb\@ne \fi}%
+            \xdef\jsc@gtmpa{\the\@tempdimb}%
+          \endgroup #1=\jsc@gtmpa\relax}
+        \def\execute@size@function#1{%
+          \let\jsc@cref@size\f@size
+          \let\f@size\jsc@req@size
+          \csname s@fct@#1\endcsname}
+        \def\gen@sfcnt{%
+          \edef\mandatory@arg{\mandatory@arg\jsc@cref@size}%
+          \empty@sfcnt}
+        \def\genb@sfcnt{%
+          \edef\mandatory@arg{%
+            \mandatory@arg\expandafter\genb@x\jsc@cref@size..\@@}%
+          \empty@sfcnt}
+        """#
+        parser.frames.append(TeXFrame(TeXReader(file: "<Japanese output font declarations>", text: declarations), restoreAt: nil))
+        while let token = try parser.raw() {
+            if try !parser.expandOne(token) { try parser.execute(token) }
+        }
+        return parser.state.definitions
+    }
+
+    private func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
+        guard case .macro(let macro)? = meaning,
+              macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+              macro.documentArguments == nil, !macro.isOuter,
+              macro.body.count <= 512,
+              macro.body.allSatisfy({ !$0.protected && !$0.frozenRelax }) else { return nil }
+        return macro.body.map(\.symbol)
+    }
+
+    // This is a bounded inspection, not TeX expansion. Only parameter-free
+    // macros and literal characters can contribute, so no assignment, hook,
+    // csname creation, conditional, register read or I/O can run here.
+    func standardOutputFontLiteral(_ name: String, numeric: Bool = false) -> String? {
+        var budget = 1024
+        func literal(_ symbol: TeXSymbol, ancestors: Set<TeXSymbol>) -> String? {
+            budget -= 1
+            guard budget >= 0, ancestors.count < 32 else { return nil }
+            if case .character(let scalar, let category) = symbol {
+                guard scalar.value < 128, [10, 11, 12].contains(category) else { return nil }
+                if numeric {
+                    if "0123456789+-.,".unicodeScalars.contains(scalar) {
+                        guard category == 12 else { return nil }
+                    } else if scalar == " " {
+                        guard category == 10 else { return nil }
+                    } else {
+                        guard (category == 11 || category == 12),
+                              (65...90).contains(scalar.value) || (97...122).contains(scalar.value) else { return nil }
+                    }
+                }
+                return String(scalar)
+            }
+            guard !ancestors.contains(symbol),
+                  case .macro(let macro)? = getMeaning(TeXToken(symbol: symbol, point: point)),
+                  !macro.isProtected,
+                  let body = standardOutputMacroSymbols(.macro(macro)) else { return nil }
+            var result = ""
+            for token in body {
+                guard let text = literal(token, ancestors: ancestors.union([symbol])) else { return nil }
+                result += text
+                guard result.utf8.count <= 128 else { return nil }
+            }
+            return result
+        }
+        return literal(.control(name), ancestors: [])
+    }
+
+    func snapshotStandardOutputFont(face: BarenFontFace) {
+        var defaults: [String: String] = [:]
+        for name in Self.standardOutputDefaultNames {
+            guard let value = standardOutputFontLiteral(name) else { standardOutputFontSnapshot = nil; return }
+            defaults[name] = value
+        }
+        guard let spread = standardOutputFontLiteral("baselinestretch", numeric: true) else { standardOutputFontSnapshot = nil; return }
+        standardOutputFontSnapshot = StandardOutputFontSnapshot(
+            requestSP: state.font.selectedRequestSP ?? state.font.sizeSP, face: face, defaults: defaults, spread: spread)
+    }
+
+    private func standardOutputSizeArgument(_ symbols: [TeXSymbol]) throws -> Int64? {
+        if symbols.count == 1, case .control(let name) = symbols[0],
+           ["@vpt", "@vipt", "@viipt", "@viiipt", "@ixpt", "@xpt", "@xipt", "@xiipt",
+            "@xivpt", "@xviipt", "@xxpt", "@xxvpt"].contains(name) {
+            guard try hasKernelMeaning(controlToken(name), named: name),
+                  let value = standardOutputFontLiteral(name, numeric: true) else { return nil }
+            return texDimension(value + "pt")
+        }
+        return standardOutputLiteralDimension(symbols)
+    }
+
+    private func standardOutputLiteralDimension(_ symbols: [TeXSymbol]) -> Int64? {
+        var characters: [Unicode.Scalar] = []
+        for symbol in symbols {
+            guard case .character(let scalar, let category) = symbol, scalar.value < 128 else { return nil }
+            if scalar == " " { guard category == 10 else { return nil } }
+            else if "0123456789+-.,".unicodeScalars.contains(scalar) { guard category == 12 else { return nil } }
+            else { guard category == 11 || category == 12 else { return nil } }
+            characters.append(scalar)
+        }
+        guard characters.count <= 64 else { return nil }
+        var index = 0
+        while index < characters.count, characters[index] == " " { index += 1 }
+        let start = index
+        if index < characters.count, characters[index] == "+" || characters[index] == "-" { index += 1 }
+        var digits = 0
+        while index < characters.count, (48...57).contains(characters[index].value) { index += 1; digits += 1 }
+        if index < characters.count, characters[index] == "." || characters[index] == "," {
+            index += 1
+            while index < characters.count, (48...57).contains(characters[index].value) { index += 1; digits += 1 }
+        }
+        guard digits > 0 else { return nil }
+        let end = index
+        while index < characters.count, characters[index] == " " { index += 1 }
+        if index < characters.count {
+            guard index + 1 < characters.count,
+                  (characters[index] == "p" || characters[index] == "P"),
+                  (characters[index + 1] == "t" || characters[index + 1] == "T") else { return nil }
+            index += 2
+            while index < characters.count, characters[index] == " " { index += 1 }
+        }
+        guard index == characters.count else { return nil }
+        return texDimension(String(String.UnicodeScalarView(characters[start..<end])) + "pt")
+    }
+
+    private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
+        var tokens = StandardOutputFontTokens(symbols: symbols)
+        if tokens.finished() { return StandardOutputSize(requestSP: nil, baselineSP: nil, stock: false) }
+        for pattern in try Self.standardOutputSizePatterns.get() where symbols == pattern.symbols {
+            return StandardOutputSize(requestSP: pattern.size, baselineSP: pattern.baseline, stock: true)
+        }
+        if engineProfile.isJapanese,
+           let expected = try Self.japaneseOutputFontPatterns.get()[.control("baren@japanese@normalsize")],
+           symbols == standardOutputMacroSymbols(expected) {
+            return try recognizedJapaneseOutputSize()
+        }
+        tokens = StandardOutputFontTokens(symbols: symbols)
+        let setsCurrentSize = tokens.take(.control("@setfontsize"))
+        if setsCurrentSize {
+            guard tokens.argument() == [.control("normalsize")] else { return nil }
+        } else {
+            guard tokens.take(.control("fontsize")) else { return nil }
+        }
+        guard let sizeTokens = tokens.argument(), let baselineTokens = tokens.argument(),
+              let size = try standardOutputSizeArgument(sizeTokens),
+              let baseline = try standardOutputSizeArgument(baselineTokens),
+              size > 0, size < 2048 * 65536,
+              (-1_073_741_823...1_073_741_823).contains(baseline) else { return nil }
+        if !setsCurrentSize, !tokens.take(.control("selectfont")) { return nil }
+        guard tokens.finished() else { return nil }
+        return StandardOutputSize(requestSP: size, baselineSP: baseline, stock: false)
+    }
+
+    private func standardOutputBoolean(_ name: String) -> Bool? {
+        let token = controlToken(name)
+        if sameMeaning(getMeaning(token), nil, leftSymbol: token.symbol, rightSymbol: .control("iftrue")) { return true }
+        if sameMeaning(getMeaning(token), nil, leftSymbol: token.symbol, rightSymbol: .control("iffalse")) { return false }
+        return nil
+    }
+
+    private func recognizedJapaneseOutputSize() throws -> StandardOutputSize? {
+        let patterns = try Self.japaneseOutputFontPatterns.get()
+        for (name, pattern) in [("@setfontsize", "baren@japanese@setfontsize"),
+                                ("jsc@setfontsize", "baren@japanese@sizewrapper")] {
+            let token = controlToken(name)
+            guard isDefined(token.symbol),
+                  sameMeaning(getMeaning(token), patterns[.control(pattern)],
+                              leftSymbol: token.symbol, rightSymbol: .control(pattern)) else { return nil }
+        }
+        guard let narrow = standardOutputBoolean("ifnarrowbaselines"),
+              standardOutputBoolean("if@english") != nil, standardOutputBoolean("if@slide") != nil,
+              case .dimensionRegister(let index)? = getMeaning(controlToken("jsc@mpt")),
+              Self.formatDimensions[index] == nil else { return nil }
+        let unit = state.numberedDimensions[index, default: 0]
+        guard unit > 0, unit < 2048 * 65536 / 10 else { return nil }
+        for name in ["@xpt", "@xiipt", "@plus", "@minus"] { try requireStandardOutputFontControl(name) }
+        guard ["ifdim", "parindent", "kanjiskip", "xkanjiskip", "abovedisplayskip", "abovedisplayshortskip",
+               "belowdisplayshortskip", "belowdisplayskip"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else { return nil }
+        let baseline: Int64
+        if narrow { baseline = 12 * 65536 }
+        else {
+            guard let value = standardOutputFontLiteral("n@baseline", numeric: true),
+                  let parsed = texDimension(value + "pt"), (0...1_073_741_823).contains(parsed) else { return nil }
+            baseline = parsed
+        }
+        let scaledBaseline = baseline * unit / 65536
+        guard scaledBaseline <= 1_073_741_823 else { return nil }
+        return StandardOutputSize(requestSP: 10 * unit, baselineSP: scaledBaseline, stock: false, japanese: true)
+    }
+
+    private func currentStandardOutputSize() throws -> StandardOutputSize {
+        let token = controlToken("normalsize")
+        let current = getMeaning(token)
+        let hidden = getMeaning(controlToken("normalsize "))
+        if case .undefined? = current { throw fail("An undefined normalsize during standard page output is unsupported") }
+        // The compact native profile has no normalsize command. Its existing
+        // fallback, and an explicitly empty class command, do no size work.
+        if current == nil, hidden == nil { return StandardOutputSize(requestSP: nil, baselineSP: nil, stock: false) }
+        guard var body = standardOutputMacroSymbols(current) else {
+            throw fail("A redefined normalsize during standard page output is unsupported")
+        }
+        if body == [.control("protect"), .control("normalsize ")] {
+            guard let implementation = standardOutputMacroSymbols(hidden) else {
+                throw fail("A redefined normalsize during standard page output is unsupported")
+            }
+            body = implementation
+        } else if hidden != nil {
+            // An installed hidden implementation must itself be recognized;
+            // do not bless a class-time replacement by saving it as baseline.
+            guard let implementation = standardOutputMacroSymbols(hidden),
+                  try recognizedStandardOutputSize(implementation) != nil else {
+                throw fail("A redefined normalsize during standard page output is unsupported")
+            }
+        }
+        guard let result = try recognizedStandardOutputSize(body) else {
+            throw fail("A redefined normalsize during standard page output is unsupported")
+        }
+        return result
+    }
+
+    private func requireStandardOutputFontControl(_ name: String) throws {
+        let token = controlToken(name)
+        let expected = try Self.kernelControlMeaning(name)
+        guard isDefined(token.symbol),
+              sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+            throw fail("A redefined " + name + " during standard page output is unsupported")
+        }
+    }
+
+    private func requireUnchangedOmittedFontControl(_ name: String) throws {
+        let token = controlToken(name)
+        let expected = try Self.kernelControlMeaning(name)
+        if expected == nil {
+            guard getMeaning(token) == nil else {
+                throw fail("A redefined " + name + " during standard page output is unsupported")
+            }
+        } else {
+            try requireStandardOutputFontControl(name)
+        }
+    }
+
+    private func standardOutputRelax(_ name: String) -> Bool {
+        let token = controlToken(name)
+        return sameMeaning(getMeaning(token), nil, leftSymbol: token.symbol, rightSymbol: .control("relax"))
+    }
+
+    private func standardOutputEmptyCommand(_ name: String, absentIsEmpty: Bool = false) -> Bool {
+        if standardOutputRelax(name) { return true }
+        let value = getMeaning(controlToken(name))
+        if absentIsEmpty, value == nil { return true }
+        return standardOutputMacroSymbols(value)?.isEmpty == true
+    }
+
+    private func validateStandardOutputFontHook(_ name: String) throws {
+        let registered = namedHooks[name] ?? DocumentHook()
+        let contributions = registered.contributions(labels: registered.names, reversed: false)
+        // Hook rules can diagnose even when every label has an empty body.
+        // Do not erase that observable work through the empty-token fast path.
+        let labels = Set(registered.names)
+        func applies(_ pair: HookLabelPair) -> Bool {
+            pair.first != pair.second && labels.contains(pair.first) && labels.contains(pair.second)
+        }
+        guard !(hookRules[name]?.keys.contains(where: applies) ?? false),
+              !(hookRules["??"]?.keys.contains(where: applies) ?? false) else {
+            throw fail("Font hook ordering rules during standard page output are unsupported")
+        }
+        guard registered.nextContributions.isEmpty else {
+            throw fail("A next-use " + name + " hook during standard page output is unsupported")
+        }
+        if contributions.allSatisfy({ $0.tokens.isEmpty }) { return }
+        if name == "normalfont", try canOmitLocalNormalFontHook(registered) { return }
+        throw fail("A nonempty " + name + " hook during standard page output is unsupported")
+    }
+
+    private func validateStandardOutputBaseline(_ baseline: Int64, spread: Int64) throws {
+        let limit: Int64 = 1_073_741_823
+        // TeX permits a negative baseline. Restrict operands before multiplying
+        // so the signed product and its absolute value both fit Int64.
+        guard (-limit...limit).contains(baseline), (0...limit).contains(spread),
+              abs(baseline * spread / 65536) <= limit else {
+            throw fail("An overflowing NFSS baseline during standard page output is unsupported")
+        }
+    }
+
+    private func validateJapaneseOutputFontLookup(_ snapshot: StandardOutputFontSnapshot,
+                                                 liveSizeText: String) throws {
+        let patterns = try Self.japaneseOutputFontPatterns.get()
+        for name in ["get@external@font", "jsc@preadjust@extract@font", "jsc@fstrunc",
+                     "jsc@fstrunc@a", "jsc@invscale", "execute@size@function", "gen@sfcnt", "genb@sfcnt"] {
+            let token = controlToken(name)
+            guard let expected = patterns[token.symbol],
+                  sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined " + name + " during standard page output is unsupported")
+            }
+        }
+        guard case .undefined? = getMeaning(controlToken("jsc@get@external@font")),
+              standardOutputBoolean("ifjsc@mag@xreal") == true,
+              case .mathCharacterConstant(259)? = getMeaning(controlToken("jsc@csta")),
+              case .dimensionRegister(let unitIndex)? = getMeaning(controlToken("jsc@mpt")),
+              let scaleText = standardOutputFontLiteral("jsc@magscale", numeric: true),
+              texDimension(scaleText + "pt") == state.numberedDimensions[unitIndex] else {
+            throw fail("Changed Japanese font-scaling helpers during standard page output are unsupported")
+        }
+        for name in ["dimen@", "p@", "@tempdima", "@tempdimb", "@tempdimc", "@tempcnta", "@tempcntb",
+                     "@cclvi", "tw@", "@ne", "m@ne", "@whiledim", "strip@pt"] {
+            try requireStandardOutputFontControl(name)
+        }
+        guard ["begingroup", "endgroup", "xdef", "if", "ifnum", "ifdim", "advance", "multiply", "divide", "the"]
+                .allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else {
+            throw fail("Redefined Japanese font-scaling primitives during standard page output are unsupported")
+        }
+        // nomag* adjusts the requested size only while acquiring a new font.
+        // Both output resets may reuse the document-entry instance here. Do
+        // not admit a new size, a differently spelled cache key, or an explicit
+        // TeX cache override: those can execute the getter and its global work.
+        let sizeText = nfssSizeString(snapshot.requestSP)
+        let descriptor = Self.standardOutputDefaultNames.map { snapshot.defaults[$0] ?? "" }.joined(separator: "/")
+        let key = NFSSSelectionKey(descriptor: descriptor, size: snapshot.requestSP)
+        let texKeyName = descriptor + "/" + sizeText
+        let texKey = TeXSymbol.control(texKeyName)
+        let implicitLookup = state.implicitlyCreatedControls.contains(texKey)
+            && standardOutputRelax(texKeyName)
+        guard liveSizeText == sizeText,
+              state.definitions[texKey] == nil || implicitLookup,
+              let cached = selectedLatinFonts[key],
+              case .computerModern(let faceName) = snapshot.face,
+              cached.name == faceName, cached.sizeSP == normalRunningSize else {
+            throw fail("A new Japanese font lookup during standard page output is unsupported")
+        }
+    }
+
+    private func standardOutputSubstitution(_ name: String) -> Bool {
+        guard let body = standardOutputMacroSymbols(getMeaning(controlToken(name))) else { return false }
+        var tokens = StandardOutputFontTokens(symbols: body)
+        for field in ["default@family", "default@series", "default@shape"] {
+            guard tokens.take(.control("def")), tokens.take(.control(field)),
+                  let value = tokens.argument(), !value.isEmpty,
+                  value.allSatisfy({ symbol in
+                      guard case .character(let scalar, let category) = symbol else { return false }
+                      return scalar.value < 128 && (category == 11 || category == 12)
+                          && ((48...57).contains(scalar.value) || (65...90).contains(scalar.value)
+                              || (97...122).contains(scalar.value) || scalar == "-")
+                  }) else { return false }
+        }
+        return tokens.finished()
+    }
+
+    func validateStandardOutputFonts() throws {
+        for name in ["selectfont", "normalfont", "fontsize", "fontencoding", "UseHook"] {
+            try requireStandardOutputFontControl(name)
+            guard getMeaning(controlToken(name + " ")) == nil else {
+                throw fail("A redefined " + name + " during standard page output is unsupported")
+            }
+        }
+        let size = try currentStandardOutputSize()
+        if !size.japanese { try requireStandardOutputFontControl("@setfontsize") }
+        for name in ["set@fontsize", "@nomath", "@@enc@update",
+                     "@current@cmd", "@changed@cmd", "@height", "@depth", "@width"] {
+            try requireStandardOutputFontControl(name)
+        }
+        let japaneseLookup = size.japanese && getMeaning(controlToken("get@external@font")) != nil
+        for name in ["pickup@font", "curr@fontshape", "@forced@seriesfalse", "extract@font",
+                     "define@newfont", "try@load@fontshape", "wrong@fontshape"] {
+            try requireUnchangedOmittedFontControl(name)
+        }
+        if !japaneseLookup { try requireUnchangedOmittedFontControl("get@external@font") }
+        for name in ["let", "def", "edef", "ifx", "else", "fi", "relax", "expandafter", "csname", "endcsname",
+                     "baselineskip", "setbox", "hbox", "vrule", "sfcode"] {
+            guard isOriginalPrimitive(controlToken(name)) else {
+                throw fail("A redefined " + name + " during standard page output is unsupported")
+            }
+        }
+        let protect = controlToken("@typeset@protect")
+        let suppressesRobustFonts = sameMeaning(getMeaning(protect), nil,
+            leftSymbol: protect.symbol, rightSymbol: .control("noexpand"))
+        guard standardOutputRelax("@typeset@protect") || suppressesRobustFonts,
+              (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
+              (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
+            throw fail("Box callbacks or nonstandard font protection during standard page output are unsupported")
+        }
+        guard case .skipRegister(12)? = getMeaning(controlToken("normalbaselineskip")),
+              case .characterConstant(11)? = getMeaning(controlToken("strutbox")),
+              case .dimensionRegister(12)? = getMeaning(controlToken("z@")), state.dimensions["z@"] == 0 else {
+            throw fail("Redefined NFSS registers during standard page output are unsupported")
+        }
+        if size.stock {
+            for name in ["@xpt", "@xipt", "@xiipt", "@plus", "@minus"] { try requireStandardOutputFontControl(name) }
+            guard case .dimensionRegister(11)? = getMeaning(controlToken("p@")), state.dimensions["p@"] == 65536,
+                  ["abovedisplayskip", "abovedisplayshortskip", "belowdisplayshortskip", "belowdisplayskip"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) else {
+                throw fail("Redefined normal-size parameters during standard page output are unsupported")
+            }
+        }
+        guard let snapshot = standardOutputFontSnapshot,
+              Self.standardOutputDefaultNames.allSatisfy({ standardOutputFontLiteral($0) == snapshot.defaults[$0] }),
+              let spreadText = standardOutputFontLiteral("baselinestretch", numeric: true) else {
+            throw fail("Changed or nonliteral font defaults during standard page output are unsupported")
+        }
+        if spreadText != snapshot.spread, try !canOmitStandardOutputFontAssignments() {
+            throw fail("Changed or nonliteral font defaults during standard page output are unsupported")
+        }
+        let requested: Int64?
+        if let selected = size.requestSP { requested = selected }
+        else { requested = standardOutputFontLiteral("f@size", numeric: true).flatMap { texDimension($0 + "pt") } }
+        guard requested == snapshot.requestSP else {
+            throw fail("Changed normal font size during standard page output is unsupported")
+        }
+        // Known empty/plain running material does not observe the temporary
+        // strut or baseline reset. It may use the current literal spread;
+        // the packed body is already independent of those local assignments.
+        guard let spread = texDimension((spreadText.isEmpty ? "1" : spreadText) + "pt") else {
+            throw fail("A nonliteral NFSS size parameter during standard page output is unsupported")
+        }
+        if let baseline = size.baselineSP { try validateStandardOutputBaseline(baseline, spread: spread) }
+        if suppressesRobustFonts {
+            let wrapper = standardOutputMacroSymbols(getMeaning(controlToken("normalsize")))
+            // With noexpand, a robust no-argument size command is skipped.
+            // A direct body would still execute and could expose the arguments
+            // of a suppressed fontsize command as text. Do not admit that path.
+            guard size.requestSP == nil || wrapper == [.control("protect"), .control("normalsize ")],
+                  state.font.face == snapshot.face,
+                  state.dimensions["fontsize"] == normalRunningSize,
+                  zip(["f@encoding", "f@family", "f@series", "f@shape"], Self.standardOutputDefaultNames)
+                    .allSatisfy({ standardOutputFontLiteral($0.0) == snapshot.defaults[$0.1] }) else {
+                throw fail("Suppressed font resets with changed font state during standard page output are unsupported")
+            }
+        }
+        guard let liveSizeText = standardOutputFontLiteral("f@size", numeric: true),
+              let liveSize = texDimension(liveSizeText + "pt"), liveSize > 0, liveSize < 2048 * 65536 else {
+            throw fail("An unsupported live NFSS font size during standard page output is unsupported")
+        }
+        if japaneseLookup { try validateJapaneseOutputFontLookup(snapshot, liveSizeText: liveSizeText) }
+        let sizeUpdate = try Self.standardOutputSizeUpdate.get()
+        guard standardOutputRelax("size@update")
+                || standardOutputMacroSymbols(getMeaning(controlToken("size@update"))) == sizeUpdate else {
+            throw fail("A redefined size@update during standard page output is unsupported")
+        }
+        // selectfont first compares the two meanings. A differing spread
+        // installs a new size@update even if the current update is relax.
+        // Conversely, an unchanged spread plus relax never reads the baseline.
+        let resetsSpread = !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch"))
+        if resetsSpread || !standardOutputRelax("size@update") {
+            guard let baselineText = standardOutputFontLiteral("f@baselineskip", numeric: true),
+                  let baseline = texDimension(baselineText) else {
+                throw fail("A nonliteral NFSS size parameter during standard page output is unsupported")
+            }
+            let liveSpread: Int64
+            if resetsSpread { liveSpread = spread }
+            else {
+                guard let spreadText = standardOutputFontLiteral("f@linespread", numeric: true),
+                      let value = texDimension((spreadText.isEmpty ? "1" : spreadText) + "pt") else {
+                    throw fail("A nonliteral NFSS size parameter during standard page output is unsupported")
+                }
+                liveSpread = value
+            }
+            try validateStandardOutputBaseline(baseline, spread: liveSpread)
+        }
+        let encodingUpdate = try hasKernelMeaning(controlToken("enc@update"), named: "@@enc@update")
+        guard standardOutputRelax("enc@update") || encodingUpdate,
+              standardOutputEmptyCommand("default@T"),
+              standardOutputEmptyCommand("@defaultfamilyhook", absentIsEmpty: true),
+              let encoding = snapshot.defaults["encodingdefault"],
+              standardOutputEmptyCommand("T@" + encoding),
+              standardOutputEmptyCommand("D@" + encoding) || standardOutputSubstitution("D@" + encoding) else {
+            throw fail("A redefined font-encoding update during standard page output is unsupported")
+        }
+        try validateStandardOutputFontHook("normalfont")
+        try validateStandardOutputFontHook("selectfont")
+    }
+}

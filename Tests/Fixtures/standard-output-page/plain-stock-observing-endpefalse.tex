@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\newcount\normalcalls
+\begin{document}
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\let\solsavedendpefalse\@endpefalse
+\def\@endpefalse{\immediate\write16{SOL:ENDPE=\the\normalcalls}\solsavedendpefalse}
+X\clearpage
+\immediate\write16{SOL:POST=\the\normalcalls}
+\end{document}

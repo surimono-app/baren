@@ -1,0 +1,7 @@
+\documentclass{article}
+\begin{document}
+\AddToHook{normalfont}[a]{}
+\AddToHook{normalfont}[b]{}
+\DeclareHookRule{normalfont}{a}{incompatible-warning}{b}
+X\clearpage
+\end{document}

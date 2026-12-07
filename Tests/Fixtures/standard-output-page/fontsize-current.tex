@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+\let\originalFontSize\fontsize
+\def\fontsize#1#2{\probe{FONT-SIZE}\originalFontSize{#1}{#2}}
+\begin{document}X\clearpage\end{document}

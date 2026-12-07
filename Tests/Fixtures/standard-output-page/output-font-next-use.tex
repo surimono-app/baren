@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newcount\normalcalls
+\begin{document}X
+\AddToHookNext{normalfont}{\advance\normalcalls1 }
+\clearpage\normalfont\typeout{BAREN-MN:next=\the\normalcalls}\end{document}

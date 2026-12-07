@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+X\par
+\def\f@baselineskip{12pt plus 1pt}
+\clearpage
+\immediate\write16{SOL:BASE=\the\baselineskip}
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{plain}\makeatletter
+\newcount\normalcalls\normalcalls=7
+\AddToHook{normalfont}{\advance\normalcalls1 }
+\def\observe#1{\immediate\write16{BAREN-MN:#1=\the\normalcalls}}
+\AddToHook{shipout/before}{\observe{before}}
+\AddToHook{shipout/after}{\observe{after}}
+\begin{document}A\clearpage B\clearpage\observe{body}\end{document}

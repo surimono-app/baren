@@ -76,7 +76,6 @@ struct LaTeXLoader {
     var passed: [String: [LaTeXOption]] = [:]
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
-    var classNormalSizeMeanings: [TeXSymbol: TeXMeaning] = [:]
 }
 
 extension EngineJob {
@@ -291,6 +290,7 @@ extension EngineJob {
         exposeOptions(requested, as: "opt@" + key, appending: true)
         loader.loaded[key] = Set(options.map(\.key))
         if command == "documentclass" {
+            usesBuiltinDocumentClass = key == "baren.cls"
             // The bare engine and the small built-in class retain their
             // Unicode scalar input contract. Real LaTeX class files use the
             // preloaded LaTeX UTF-8 macros and active input octets.

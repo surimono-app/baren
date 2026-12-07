@@ -1,0 +1,4 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+\begin{document}\AddToHook{selectfont}{\probe{SELECT-FONT}}
+X\clearpage\end{document}

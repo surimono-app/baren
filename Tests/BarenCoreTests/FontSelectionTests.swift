@@ -29,7 +29,7 @@ final class FontSelectionTests: XCTestCase {
 
     func testBeginDocumentSelectsTheActiveClassNormalFont() throws {
         let files = ["main.tex": #"\documentclass{custom}\begin{document}A\end{document}"#,
-                     "custom.cls": #"\def\normalsize{\fontsize{16}{21}\selectfont\typeout{BASE=\the\baselineskip}}"#]
+                     "custom.cls": #"\def\normalsize{\fontsize{16}{21}\selectfont}\AtBeginDocument{\typeout{BASE=\the\baselineskip}}"#]
         let doc = try Baren.compile(entry: "main.tex", files: files)
         XCTAssertEqual(doc.messages, ["BASE=21.0pt"])
         XCTAssertEqual(doc.pages.first?.runs.first?.sizeSP, 16*65536)
