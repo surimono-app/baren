@@ -19,8 +19,8 @@ BOUNDARIES = {
     'negative/unknown-physical.tex': 'Unavailable physical text font: barennonexistentpalatino',
     'unsupported/missing-perthousandzero.tex': 'Original PSNFSS virtual font has no glyph: perthousandzero',
     'unsupported/missing-dotlessj.tex': 'Original PSNFSS virtual font has no glyph: dotlessj',
-    'unsupported/missing-Eng.tex': 'Original PSNFSS virtual font has no glyph: Eng',
-    'unsupported/missing-eng.tex': 'Original PSNFSS virtual font has no glyph: eng',
+    'unsupported/missing-capital-eng.tex': 'Original PSNFSS virtual font has no glyph: Eng',
+    'unsupported/missing-lowercase-eng.tex': 'Original PSNFSS virtual font has no glyph: eng',
     'unsupported/ot1.tex': 'Font family ppl requires a supported stock text encoding',
     'unsupported/ts1.tex': 'Font family ppl requires a supported stock text encoding',
 }
