@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 35312,
-      "sha256": "7bf484d6b47a3175f103956ec29f265c520dc54776c2f7c925897dfe981737ee",
+      "bytes": 35348,
+      "sha256": "147aba341e0094420ec43ca56a091ccc23509f56e7426d8c0a7c599104120bd7",
       "mode": "100644"
     },
     {
@@ -1252,8 +1252,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 99907,
-      "sha256": "116774d5e7cb0f9a62c92928822a670a7d3bdab7ab015303e375cec7d8dfee5e",
+      "bytes": 100107,
+      "sha256": "9d103bc992f00d10abdcd75de2f35dd0793457e12aab96006ab77797e0ea61b1",
       "mode": "100644"
     },
     {
@@ -2326,8 +2326,8 @@
     },
     {
       "path": "Sources/BarenCore/PageRotation.swift",
-      "bytes": 8458,
-      "sha256": "050c05300ffffe92f788b41f44cb5f80d22c2fcc52353926f49315ace47efa66",
+      "bytes": 8790,
+      "sha256": "27bfd63eecd3edd31476bb879d51bcd4265869cbda97c2ce761ce1f37bdab22d",
       "mode": "100644"
     },
     {
@@ -4936,8 +4936,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 7520,
-      "sha256": "36be9330a13e690feb16768bb8b4d36f7e83539f6faa4500069f9ae3c063371d",
+      "bytes": 9649,
+      "sha256": "3a68027a934aca447bd05cd4635359891166518dfd0b73af00ad1539a6fb6e2e",
       "mode": "100644"
     },
     {
@@ -13738,8 +13738,8 @@
     },
     {
       "path": "Tests/Fixtures/graphics-rotation/README.md",
-      "bytes": 2857,
-      "sha256": "7216bdb1fe4a643ce70cf915996ddd435cd7fd57038b992bb5c73ea02f024baf",
+      "bytes": 3210,
+      "sha256": "7ac3bc847159f10ee83e514a71d5e1acaf7501da49bc619ab3d114fe52d26c5b",
       "mode": "100644"
     },
     {

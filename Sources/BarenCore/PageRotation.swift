@@ -21,15 +21,17 @@ struct RotationSpecial: Sendable, Equatable {
     let source: SourcePoint
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
-        let text = payload.drop(while: \.isWhitespace)
-        guard text.hasPrefix("ps:"), !text.hasPrefix("ps::") else { return nil }
-        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        if words == ["ps:", "currentpoint", "grestore", "moveto"] {
-            return Self(body: .end, source: source)
-        }
-        guard words.starts(with: ["ps:", "gsave", "currentpoint", "currentpoint", "translate"]) else { return nil }
+        func space(_ byte: UInt8) -> Bool { [9, 10, 12, 13, 32].contains(byte) }
+        let text = payload.utf8.drop(while: space)
+        guard text.starts(with: [112, 115, 58]), !text.starts(with: [112, 115, 58, 58]) else { return nil }
         func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
-        guard payload.utf8.count <= 1024, words.count == 13,
+        guard text.allSatisfy({ $0 < 128 }) else { throw error("Non-ASCII graphics rotation special") }
+        let words = text.split(whereSeparator: space).map { String(decoding: $0, as: UTF8.self) }
+        let restores = words == ["ps:", "currentpoint", "grestore", "moveto"]
+        guard restores || words.starts(with: ["ps:", "gsave", "currentpoint", "currentpoint", "translate"]) else { return nil }
+        guard payload.utf8.count <= 1024 else { throw error("Graphics rotation special exceeds size limit") }
+        if restores { return Self(body: .end, source: source) }
+        guard words.count == 13,
               Array(words.suffix(7)) == ["neg", "rotate", "neg", "exch", "neg", "exch", "translate"],
               !words[5].isEmpty else {
             throw error("Unsupported graphics rotation special")

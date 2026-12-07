@@ -14,6 +14,12 @@ math boxes and discarded material. A 45-degree rotation is original-valid but re
 diagnostic. The Swift tests also exercise rotated links, destination anchors,
 PGF paths and clips, reader scaling, JSON round trips, and malformed scopes.
 
+Rotation specials require the explicit `latex` DVI profile. The `standard` (`pdflatex`),
+`ptex` and `uptex` profiles diagnose this operation; in particular, original
+pdfTeX PDF mode ignores raw dvips PostScript specials rather than rotating them.
+The protocol uses only ASCII whitespace, and both begin and restore payloads
+are limited to 1,024 bytes.
+
 The Page IR's optional `quarterTurns` field is an integer enum: 0 is identity,
 1 is 90 degrees counterclockwise, 2 is 180 degrees and 3 is 90 degrees clockwise.
 Zero is normally omitted. A run's `xSP` and `ySP` are its already-transformed

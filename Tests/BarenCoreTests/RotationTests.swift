@@ -123,4 +123,37 @@ final class RotationTests: XCTestCase {
         }
         XCTAssertTrue(try compile(start("0") + "A" + end).pages[0].runs.allSatisfy { $0.quarterTurns == nil })
     }
+
+    func testProtocolUsesASCIIWhitespaceAndBoundsBothMarkers() throws {
+        let source = SourcePoint(file: "main.tex", line: 1, column: 1)
+        let begin = "ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate"
+        let restore = "ps: currentpoint grestore moveto"
+        for marker in [begin, restore] {
+            for separator in [" ", "\t", "\n", "\r", "\u{000c}", "\r\n"] {
+                XCTAssertNotNil(try RotationSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source))
+            }
+            for separator in ["\u{00a0}", "\u{2003}", "\u{2028}", "\u{0085}"] {
+                XCTAssertThrowsError(try RotationSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source)) {
+                    XCTAssertTrue(String(describing: $0).contains("Non-ASCII"))
+                }
+                // A non-ASCII prefix must not be stripped into a valid marker.
+                XCTAssertNil(try RotationSpecial.parse(separator + marker, at: source))
+            }
+            XCTAssertNotNil(try RotationSpecial.parse(marker + String(repeating: " ", count: 1024 - marker.utf8.count), at: source))
+            XCTAssertThrowsError(try RotationSpecial.parse(marker + String(repeating: " ", count: 1025 - marker.utf8.count), at: source)) {
+                XCTAssertTrue(String(describing: $0).contains("exceeds size limit"))
+            }
+        }
+    }
+
+    func testRotationRequiresTheExplicitDVIProfile() throws {
+        let source = #"\documentclass{baren}\begin{document}\noindent "# + start() + "AB" + end + #"\end{document}"#
+        for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                fontProfile: .computerModern, engineProfile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+            }
+        }
+        XCTAssertEqual(try compile(start() + "AB" + end).pages[0].runs.map(\.quarterTurns), [.left, .left])
+    }
 }
