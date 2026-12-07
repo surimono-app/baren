@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\cs_new_eq:NN\probe_original_precompile:\__keys_precompile:n
+\cs_set_protected:Npn\__keys_precompile:n#1{\typeout{CSKEY:precompile}#1}
+\keys_set:nn{probe}{command={Chosen#1}}
+\cs_set_eq:NN\__keys_precompile:n\probe_original_precompile:
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_original_helper:\__keys_cs_set:NNpn
+\cs_set_protected:Npn\__keys_cs_set:NNpn#1#2{\typeout{CSKEY:helper=\token_to_str:N#1/\token_to_str:N#2/\l_keys_path_str}\probe_original_helper:#1#2}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\cs_set_eq:NN\__keys_cs_set:NNpn\probe_original_helper:
+\keys_set:nn{probe}{command={Chosen#1}}
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

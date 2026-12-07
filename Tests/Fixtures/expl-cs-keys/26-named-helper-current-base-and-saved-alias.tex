@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_saved_named:\__keys_cs_set:Ncpn
+\cs_new_eq:NN\probe_original_base:\__keys_cs_set:NNpn
+\cs_set_protected:Npn\__keys_cs_set:NNpn#1#2{\typeout{CSKEY:base=\token_to_str:N#2}\probe_original_base:#1#2}
+\cs_set_protected:Npn\__keys_cs_set:Ncpn{\typeout{CSKEY:named}\probe_saved_named:}
+\keys_define:nn{probe}{command.cs_set:cp={probe_result:n}#1}
+\cs_set_eq:NN\__keys_cs_set:NNpn\probe_original_base:
+\cs_set_eq:NN\__keys_cs_set:Ncpn\probe_saved_named:
+\keys_set:nn{probe}{command={Value#1}}
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

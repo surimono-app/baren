@@ -610,8 +610,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 28386,
-      "sha256": "c5bc6f74974c253d9cad90e82bb95091aa68bf83f8acff9ef02b88514fe4260c",
+      "bytes": 29018,
+      "sha256": "b6163347dcaabd28db546d60529e880984fceb3632746554a45677a2b78b757a",
       "mode": "100644"
     },
     {
@@ -952,8 +952,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 29130,
-      "sha256": "f7208c804c815140c3bc2be88361160a721a1daa6687176b10a35f4cf0a2b47b",
+      "bytes": 29449,
+      "sha256": "fef7e694ec5536d689c0af7a25adf332029726ce9e2dd2b2680e729b68986ecc",
       "mode": "100644"
     },
     {
@@ -983,7 +983,7 @@
     {
       "path": "Sources/BarenCLI/main.swift",
       "bytes": 19917,
-      "sha256": "2ee36ae42cc7b4bedbe59d084048d9c75f8cc4483cc452c7077bb3f89787f78d",
+      "sha256": "a318a138242b2474d7412cd16ee2c29263e65d0a59c4538b16e1087a199f2207",
       "mode": "100644"
     },
     {
@@ -1342,8 +1342,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplKeyProperties.swift",
-      "bytes": 1085,
-      "sha256": "38eb0041ea75cf9041b91e89f687a0ecedd95da45316a3049d431af7f3f2a7c2",
+      "bytes": 1430,
+      "sha256": "a4558cbc1e0f6340497af7261cd19844d40983ef894bd809bd41009456618d3a",
       "mode": "100644"
     },
     {
@@ -1588,8 +1588,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKeys.swift",
-      "bytes": 42924,
-      "sha256": "37d227deca2f2aa9ed50d418b0a8d142a5ca1631ac66005a088cdba0767875f5",
+      "bytes": 43787,
+      "sha256": "3a23c582af2ad1130c5cd84d69ae258cfb8d196ee8edc1acb65bfc5ea6e06c3a",
       "mode": "100644"
     },
     {
@@ -4002,6 +4002,12 @@
       "path": "Tests/BarenCoreTests/ExplConditionalTests.swift",
       "bytes": 4037,
       "sha256": "de4bcefb55d67a56ef8e6e9a1b434beaa90e442ddd5b8f00a3c7790674b616db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplControlSequenceKeyTests.swift",
+      "bytes": 5962,
+      "sha256": "65cbc6b419a3d08ca7c32c778c6d97299767ac6c1d5a01e87dcc12523157473d",
       "mode": "100644"
     },
     {
@@ -7884,6 +7890,204 @@
       "path": "Tests/Fixtures/expl-cs-free/saved-primitives.tex",
       "bytes": 497,
       "sha256": "dea78351c9b4646f7b16476bb656c3c91b9ee582c6b9c84e7c5c0a78179aaccb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/01-eight-definition-properties.tex",
+      "bytes": 750,
+      "sha256": "0d7c66624d0b878bd517d376e1ca872a30f841d10b9668a1d1b076c1a6826bd2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/02-chemistry-fraction-initial.tex",
+      "bytes": 300,
+      "sha256": "56f49bd8788a790ffe01b07d0e7a3ab5ac4e8a9a1381bf54cf64254ebbf05c5a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/03-empty-and-default-values.tex",
+      "bytes": 432,
+      "sha256": "336d9e4ce6d86b48f9870c9a9a001eb6202194a7f3a7c2ce52a7735b2b9e0535",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/04-local-global-assignment.tex",
+      "bytes": 451,
+      "sha256": "f40bc1d2db28a9072020890b21c6a385940e32f3914c2e01a86afc1da01faeab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/05-local-declaration-and-saved-key-action.tex",
+      "bytes": 525,
+      "sha256": "2db52471a6777c772be2225ddf0a83048855b550e2566da00c67cd3fcdb36a23",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/06-current-setter-at-assignment.tex",
+      "bytes": 424,
+      "sha256": "7de82fd10450215a0727dcb05a4cbb8bf48e001bfeb458bdf60c67b3ff8cd04b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/07-current-base-helper-at-declaration.tex",
+      "bytes": 487,
+      "sha256": "7bbf5e8654074e7e8f60528681182b8ea1948e37535af940588f1aeed1625a03",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/08-named-target-captured-at-declaration.tex",
+      "bytes": 403,
+      "sha256": "5f8cdd09dbfe0f6f70e7f8891b9996fcb9b6468a1b3085af60fa06f7de0d3949",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/09-current-constructor-and-path.tex",
+      "bytes": 480,
+      "sha256": "37d183ca5ffdb86f21cead9a07bb8d434afa45e42181ba23bdb39b7d9f026474",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/10-current-precompile-at-assignment.tex",
+      "bytes": 422,
+      "sha256": "08f6e2c329d5e7318dfe41d009e901251309462ec401ee07305a60db32c856f0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/11-current-code-root.tex",
+      "bytes": 370,
+      "sha256": "de3010f0e7a5629416f2712b28be2a921a5db50b758c34a52ed7ac411d6aa84d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/12-active-target.tex",
+      "bytes": 256,
+      "sha256": "2b3f4534b59b6c2015e7d7fa339eac4310ac06e8bb78f6f82cb8b26533e3617f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/13-prefix-delimiters-and-nested-groups.tex",
+      "bytes": 256,
+      "sha256": "1df22437cfe3540b55e6b3023168b6a2ca471a8280170bd05a688193091c227e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/14-protected-and-expandable-results.tex",
+      "bytes": 387,
+      "sha256": "52205b15e5cbfe922d9d94f5d8846c284ac5b3d55866f229f06f519ffbd2316c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/15-saved-public-define-and-apply.tex",
+      "bytes": 459,
+      "sha256": "a2c309077ac7aa3714113f14753eae13d382ef56cd7e2f0864b4ba33fb965b5c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/16-typed-key-replaced-with-definition.tex",
+      "bytes": 361,
+      "sha256": "265a317bea6028f197040357c598e62dbfaa8fd6a482cafa63f682db40b6bbec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/17-identity-of-generated-action.tex",
+      "bytes": 352,
+      "sha256": "a9f8647714cc53cf3e2c50438b776b3f93bbd04eb3e5d73bd780c352712ad012",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/18-rejected-invalid-parameter-order.tex",
+      "bytes": 209,
+      "sha256": "b46725b0c3dda84d837bd48df59d6306a3c668fe36420c22018d4f209282a15e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/19-rejected-character-target-at-use.tex",
+      "bytes": 195,
+      "sha256": "ab0b76e77f554ade04f3e114fd81a17b20ae200e163ea3fda64660ea514fbbb5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/20-rejected-undefined-body-parameter.tex",
+      "bytes": 184,
+      "sha256": "ed3cf79746d386bd0096421c7e55645a4152d00cf74acd7906f9c31840c549b2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/21-boundary-positive-globaldefs.tex",
+      "bytes": 312,
+      "sha256": "5a8fca97d679b60b5eb57bb1104703aeefde186be0bfb08a645ca82a7b14cf40",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/22-boundary-negative-globaldefs.tex",
+      "bytes": 341,
+      "sha256": "f2ccccc40e4921baa347ab56db8eae984da0d992eddcfe6423b705532d4447ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/23-boundary-definition-afterassignment.tex",
+      "bytes": 311,
+      "sha256": "7f716a2a57a08b4b57f98a08ddcf73af81f7356db36d0cf8f5bd39726b8dff1f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/24-boundary-application-afterassignment.tex",
+      "bytes": 311,
+      "sha256": "72763771bfcd28e8a727b6f85d5c7bd516cbbff424df5210b7291778af15dd61",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/25-long-argument-and-nested-definition.tex",
+      "bytes": 276,
+      "sha256": "c0c560ec4c375f23dd4a73aeff7836c511af49b4aea53aa2a2564a0f1343d516",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/26-named-helper-current-base-and-saved-alias.tex",
+      "bytes": 631,
+      "sha256": "1b8e3123e213b0286c3d1d8b09e0a5cc7a6ce73ea70543e0e30db87b111ee1e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/27-precompile-collection-defers-assignment.tex",
+      "bytes": 434,
+      "sha256": "01c62507001a9a9578ca195dffcdbb0cb860d676d2124737effdc76c01fc158f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/28-unprotected-setter-expands-at-declaration.tex",
+      "bytes": 463,
+      "sha256": "847f5f492cbef34ce28590d6556c6aaa1af12f9e8b9c6a06f404d35d45e4bc16",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/29-extra-group-and-tail-tokens.tex",
+      "bytes": 262,
+      "sha256": "0fc81bf204bb4eed94087b4bff4558b59ea23b33a57e0c4a7562c8c1c5e813af",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/30-noop-constructor-keeps-existing-key.tex",
+      "bytes": 603,
+      "sha256": "6610132e3ceb876df13ba2078ed2f4f98c1be933eaeda36485f3edd5f6d2b466",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/31-redirected-constructor-keeps-old-key.tex",
+      "bytes": 636,
+      "sha256": "0bb99a4dfe5e0dd9aa9516f34f3eecf07c3384758b36515c7fdeb36b281cf8af",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/README.md",
+      "bytes": 1707,
+      "sha256": "2d18702d261acad9e3b3b47971130f090f06bca4f8ae68e0c8e7c98b57798def",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-keys/expected.json",
+      "bytes": 9287,
+      "sha256": "1740e7bbedf8a1687a18b391e4e9a16d0aa5e1fbfbe20165f9a617a6125b29b1",
       "mode": "100644"
     },
     {
@@ -22212,6 +22416,12 @@
       "path": "Tools/verify_expl_cs_free_check.py",
       "bytes": 1535,
       "sha256": "f46a0a53cb1b99b4ba72cbe0e4155aabe500cd44a5c306005edf39d38b39c816",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_expl_cs_keys.py",
+      "bytes": 2218,
+      "sha256": "2a93afdb94d3ed67739cd740eef8428b9ab4380e4e9fb252796d103cadbe6b9b",
       "mode": "100644"
     },
     {

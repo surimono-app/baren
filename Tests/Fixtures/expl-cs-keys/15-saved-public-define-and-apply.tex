@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_define:nn\keys_define:nn
+\cs_new_eq:NN\probe_apply:nn\keys_set:nn
+\cs_set_protected:Npn\keys_define:nn#1#2{\typeout{CSKEY:replaced-define}}
+\cs_set_protected:Npn\keys_set:nn#1#2{\typeout{CSKEY:replaced-apply}}
+\probe_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\probe_apply:nn{probe}{command={Saved#1}}
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

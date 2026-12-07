@@ -4,7 +4,10 @@ Baren is an experimental TeX and LaTeX typesetter written in Swift. It compiles 
 
 **This is a prototype with partial TeX and LaTeX compatibility.** A successful build of Baren does not imply that an arbitrary document class or package will compile. Unsupported operations report diagnostics. The test suite contains small, fixed inputs that define the implemented behavior; it is not a claim of compatibility with the complete TeX ecosystem.
 
-## Current prototype: 0.42.0
+## Development candidate: 0.43.0
+
+This branch extends the sealed 0.42 prototype. Command-definition key properties delegate to the original expandable or protected, local or global helpers and preserve the distinction between declaration time and assignment time. Its release validation is tracked separately from the published 0.42 distribution.
+
 
 T1 Palatino text now supports the eight PSNFSS `ppl` faces and the original `bx` to `b` substitutions at requested font sizes. The original TFM metrics and supported VF slots determine character placement. Self-contained HTML uses separately named outlines derived from TeX Gyre Pagella 2.501; these are not claimed to be the original Adobe or URW outlines. Missing original VF slots, OT1/TS1 Palatino, arbitrary physical fonts and unverified mathematical families remain explicit boundaries. Text declarations call the current public font selector and ring-accent helper, including saved aliases and local replacements.
 

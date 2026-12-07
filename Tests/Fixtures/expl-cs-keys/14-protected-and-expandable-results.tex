@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{plain.cs_set:Np=\probe_plain:n#1,protected.cs_set_protected:Np=\probe_protected:n#1}
+\keys_set:nn{probe}{plain={Plain#1},protected={\typeout{CSKEY:run=#1}}}
+\edef\probe_held:{\probe_plain:n{X}\probe_protected:n{Y}}
+\typeout{CSKEY:held=\meaning\probe_held:}
+\probe_protected:n{Z}
+\ExplSyntaxOff
+\begin{document}X\end{document}

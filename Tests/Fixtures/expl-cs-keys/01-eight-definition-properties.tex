@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{
+ a.cs_set:Np=\one:n#1,b.cs_set:cp={two:n}#1,
+ c.cs_set_protected:Np=\three:n#1,d.cs_set_protected:cp={four:n}#1,
+ e.cs_gset:Np=\five:n#1,f.cs_gset:cp={six:n}#1,
+ g.cs_gset_protected:Np=\seven:n#1,h.cs_gset_protected:cp={eight:n}#1}
+\cs_if_exist:NF\one:n{\typeout{CSKEY:undefined-before}}
+\keys_set:nn{probe}{a={A#1},b={B#1},c={C#1},d={D#1},e={E#1},f={F#1},g={G#1},h={H#1}}
+\typeout{CSKEY:a=\meaning\one:n}\typeout{CSKEY:b=\meaning\two:n}
+\typeout{CSKEY:c=\meaning\three:n}\typeout{CSKEY:d=\meaning\four:n}
+\typeout{CSKEY:e=\meaning\five:n}\typeout{CSKEY:f=\meaning\six:n}
+\typeout{CSKEY:g=\meaning\seven:n}\typeout{CSKEY:h=\meaning\eight:n}
+\ExplSyntaxOff
+\begin{document}X\end{document}

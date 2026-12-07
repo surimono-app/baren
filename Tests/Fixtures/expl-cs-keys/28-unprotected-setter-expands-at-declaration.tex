@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_original_setter:\cs_set:Npn
+\tex_def:D\cs_set:Npn{\probe_original_setter:}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\cs_set_protected:Npn\cs_set:Npn{\typeout{CSKEY:late-current-setter}\probe_original_setter:}
+\keys_set:nn{probe}{command={Stored#1}}
+\cs_set_eq:NN\cs_set:Npn\probe_original_setter:
+\typeout{CSKEY:result=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_tl
+\keys_define:nn{probe}{command.tl_set:N=\l_probe_tl,command.default:n=Fallback}
+\cs_new_eq:NN\probe_original_constructor:\cs_set_protected:cpe
+\cs_set_protected:Npn\cs_set_protected:cpe#1#2#{\use_none:n}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\cs_set_eq:NN\cs_set_protected:cpe\probe_original_constructor:
+\keys_set:nn{probe}{command}
+\typeout{CSKEY:existing=\tl_use:N\l_probe_tl}
+\cs_if_exist:NTF\probe_result:n{\typeout{CSKEY:target=present}}{\typeout{CSKEY:target=absent}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

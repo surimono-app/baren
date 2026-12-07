@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\keys_set:nn{probe}{command}
+\typeout{CSKEY:empty=\meaning\probe_result:n}
+\keys_define:nn{probe}{command.default:n={Default#1}}
+\keys_set:nn{probe}{command}
+\typeout{CSKEY:default=\probe_result:n{X}}
+\keys_set:nn{probe}{command={Explicit#1}}
+\typeout{CSKEY:explicit=\probe_result:n{Y}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_tl
+\keys_define:nn{probe}{command.tl_set:N=\l_probe_tl}
+\keys_set:nn{probe}{command={Old}}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\keys_set:nn{probe}{command={New#1}}
+\typeout{CSKEY:old=\l_probe_tl}\typeout{CSKEY:new=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

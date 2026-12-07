@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{fraction.cs_set_protected:Np=\probe_fraction:nn#1#2,
+ fraction.initial:n=\frac{#1}{#2}}
+\typeout{CSKEY:fraction=\meaning\probe_fraction:nn}
+\ExplSyntaxOff
+\begin{document}\ExplSyntaxOn$\probe_fraction:nn{a}{b}$\ExplSyntaxOff\end{document}

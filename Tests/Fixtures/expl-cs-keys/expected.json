@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-eight-definition-properties.tex": {
+      "sha256": "0d7c66624d0b878bd517d376e1ca872a30f841d10b9668a1d1b076c1a6826bd2",
+      "exit": 0,
+      "trace": [
+        "CSKEY:undefined-before",
+        "CSKEY:a=\\long macro:#1->A#1",
+        "CSKEY:b=\\long macro:#1->B#1",
+        "CSKEY:c=\\protected\\long macro:#1->C#1",
+        "CSKEY:d=\\protected\\long macro:#1->D#1",
+        "CSKEY:e=\\long macro:#1->E#1",
+        "CSKEY:f=\\long macro:#1->F#1",
+        "CSKEY:g=\\protected\\long macro:#1->G#1",
+        "CSKEY:h=\\protected\\long macro:#1->H#1"
+      ],
+      "errors": []
+    },
+    "02-chemistry-fraction-initial.tex": {
+      "sha256": "56f49bd8788a790ffe01b07d0e7a3ab5ac4e8a9a1381bf54cf64254ebbf05c5a",
+      "exit": 0,
+      "trace": [
+        "CSKEY:fraction=\\protected\\long macro:#1#2->\\frac {#1}{#2}"
+      ],
+      "errors": []
+    },
+    "03-empty-and-default-values.tex": {
+      "sha256": "336d9e4ce6d86b48f9870c9a9a001eb6202194a7f3a7c2ce52a7735b2b9e0535",
+      "exit": 0,
+      "trace": [
+        "CSKEY:empty=\\long macro:#1->",
+        "CSKEY:default=DefaultX",
+        "CSKEY:explicit=ExplicitY"
+      ],
+      "errors": []
+    },
+    "04-local-global-assignment.tex": {
+      "sha256": "f40bc1d2db28a9072020890b21c6a385940e32f3914c2e01a86afc1da01faeab",
+      "exit": 0,
+      "trace": [
+        "CSKEY:inside=LocalX/GlobalY",
+        "CSKEY:outside=OldX/GlobalY"
+      ],
+      "errors": []
+    },
+    "05-local-declaration-and-saved-key-action.tex": {
+      "sha256": "2db52471a6777c772be2225ddf0a83048855b550e2566da00c67cd3fcdb36a23",
+      "exit": 0,
+      "trace": [
+        "CSKEY:local=SecondL",
+        "CSKEY:restored=FirstR",
+        "CSKEY:saved=SavedS"
+      ],
+      "errors": []
+    },
+    "06-current-setter-at-assignment.tex": {
+      "sha256": "7de82fd10450215a0727dcb05a4cbb8bf48e001bfeb458bdf60c67b3ff8cd04b",
+      "exit": 0,
+      "trace": [
+        "CSKEY:setter=\\probe_result:n",
+        "CSKEY:value=ChosenX"
+      ],
+      "errors": []
+    },
+    "07-current-base-helper-at-declaration.tex": {
+      "sha256": "7bbf5e8654074e7e8f60528681182b8ea1948e37535af940588f1aeed1625a03",
+      "exit": 0,
+      "trace": [
+        "CSKEY:helper=\\cs_set:Npn/\\probe_result:n/probe/command",
+        "CSKEY:value=ChosenX"
+      ],
+      "errors": []
+    },
+    "08-named-target-captured-at-declaration.tex": {
+      "sha256": "5f8cdd09dbfe0f6f70e7f8891b9996fcb9b6468a1b3085af60fa06f7de0d3949",
+      "exit": 0,
+      "trace": [
+        "CSKEY:first=CapturedX",
+        "CSKEY:second-absent"
+      ],
+      "errors": []
+    },
+    "09-current-constructor-and-path.tex": {
+      "sha256": "37d183ca5ffdb86f21cead9a07bb8d434afa45e42181ba23bdb39b7d9f026474",
+      "exit": 0,
+      "trace": [
+        "CSKEY:constructor=key code > probe/command/probe/command",
+        "CSKEY:run=X"
+      ],
+      "errors": []
+    },
+    "10-current-precompile-at-assignment.tex": {
+      "sha256": "08f6e2c329d5e7318dfe41d009e901251309462ec401ee07305a60db32c856f0",
+      "exit": 0,
+      "trace": [
+        "CSKEY:precompile",
+        "CSKEY:value=ChosenX"
+      ],
+      "errors": []
+    },
+    "11-current-code-root.tex": {
+      "sha256": "de3010f0e7a5629416f2712b28be2a921a5db50b758c34a52ed7ac411d6aa84d",
+      "exit": 0,
+      "trace": [
+        "CSKEY:exists",
+        "CSKEY:value=ChosenX"
+      ],
+      "errors": []
+    },
+    "12-active-target.tex": {
+      "sha256": "2b3f4534b59b6c2015e7d7fa339eac4310ac06e8bb78f6f82cb8b26533e3617f",
+      "exit": 0,
+      "trace": [
+        "CSKEY:active=ActiveX"
+      ],
+      "errors": []
+    },
+    "13-prefix-delimiters-and-nested-groups.tex": {
+      "sha256": "1df22437cfe3540b55e6b3023168b6a2ca471a8280170bd05a688193091c227e",
+      "exit": 0,
+      "trace": [
+        "CSKEY:delimited=[C/A,B]"
+      ],
+      "errors": []
+    },
+    "14-protected-and-expandable-results.tex": {
+      "sha256": "52205b15e5cbfe922d9d94f5d8846c284ac5b3d55866f229f06f519ffbd2316c",
+      "exit": 0,
+      "trace": [
+        "CSKEY:held=macro:->PlainX\\probe_protected:n {Y}",
+        "CSKEY:run=Z"
+      ],
+      "errors": []
+    },
+    "15-saved-public-define-and-apply.tex": {
+      "sha256": "a2c309077ac7aa3714113f14753eae13d382ef56cd7e2f0864b4ba33fb965b5c",
+      "exit": 0,
+      "trace": [
+        "CSKEY:value=SavedX"
+      ],
+      "errors": []
+    },
+    "16-typed-key-replaced-with-definition.tex": {
+      "sha256": "265a317bea6028f197040357c598e62dbfaa8fd6a482cafa63f682db40b6bbec",
+      "exit": 0,
+      "trace": [
+        "CSKEY:old=Old",
+        "CSKEY:new=NewX"
+      ],
+      "errors": []
+    },
+    "17-identity-of-generated-action.tex": {
+      "sha256": "a9f8647714cc53cf3e2c50438b776b3f93bbd04eb3e5d73bd780c352712ad012",
+      "exit": 0,
+      "trace": [
+        "CSKEY:action=\\protected\\long macro:#1->\\__keys_precompile:n {\\cs_set_protected:Npn \\probe_result:nn ##1##2{#1}}",
+        "CSKEY:helper=\\protected\\long macro:#1#2#3{->\\cs_set_protected:cpe {\\c__keys_code_root_str \\l_keys_path_str }##1{\\__keys_precompile:n {#1\\exp_not:N #2\\exp_not:n {#3}{##1}}}\\use_none:n {",
+        "CSKEY:named-helper=\\protected\\long macro:->\\exp_args:NNc \\__keys_cs_set:NNpn "
+      ],
+      "errors": []
+    },
+    "18-rejected-invalid-parameter-order.tex": {
+      "sha256": "b46725b0c3dda84d837bd48df59d6306a3c668fe36420c22018d4f209282a15e",
+      "exit": 1,
+      "trace": [
+        "CSKEY:declared"
+      ],
+      "errors": [
+        "! Parameters must be numbered consecutively."
+      ]
+    },
+    "19-rejected-character-target-at-use.tex": {
+      "sha256": "ab0b76e77f554ade04f3e114fd81a17b20ae200e163ea3fda64660ea514fbbb5",
+      "exit": 1,
+      "trace": [
+        "CSKEY:declared"
+      ],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "20-rejected-undefined-body-parameter.tex": {
+      "sha256": "ed3cf79746d386bd0096421c7e55645a4152d00cf74acd7906f9c31840c549b2",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\probe_result:n."
+      ]
+    },
+    "21-boundary-positive-globaldefs.tex": {
+      "sha256": "5a8fca97d679b60b5eb57bb1104703aeefde186be0bfb08a645ca82a7b14cf40",
+      "exit": 0,
+      "trace": [
+        "CSKEY:value=GlobalX"
+      ],
+      "errors": []
+    },
+    "22-boundary-negative-globaldefs.tex": {
+      "sha256": "f2ccccc40e4921baa347ab56db8eae984da0d992eddcfe6423b705532d4447ff",
+      "exit": 0,
+      "trace": [
+        "CSKEY:inside=LocalX",
+        "CSKEY:restored"
+      ],
+      "errors": []
+    },
+    "23-boundary-definition-afterassignment.tex": {
+      "sha256": "7f716a2a57a08b4b57f98a08ddcf73af81f7356db36d0cf8f5bd39726b8dff1f",
+      "exit": 0,
+      "trace": [
+        "CSKEY:callback",
+        "CSKEY:value=ValueX"
+      ],
+      "errors": []
+    },
+    "24-boundary-application-afterassignment.tex": {
+      "sha256": "72763771bfcd28e8a727b6f85d5c7bd516cbbff424df5210b7291778af15dd61",
+      "exit": 0,
+      "trace": [
+        "CSKEY:callback",
+        "CSKEY:value=ValueX"
+      ],
+      "errors": []
+    },
+    "25-long-argument-and-nested-definition.tex": {
+      "sha256": "c0c560ec4c375f23dd4a73aeff7836c511af49b4aea53aa2a2564a0f1343d516",
+      "exit": 0,
+      "trace": [
+        "CSKEY:nested=NestedX"
+      ],
+      "errors": []
+    },
+    "26-named-helper-current-base-and-saved-alias.tex": {
+      "sha256": "1b8e3123e213b0286c3d1d8b09e0a5cc7a6ce73ea70543e0e30db87b111ee1e9",
+      "exit": 0,
+      "trace": [
+        "CSKEY:named",
+        "CSKEY:base=\\probe_result:n",
+        "CSKEY:value=ValueX"
+      ],
+      "errors": []
+    },
+    "27-precompile-collection-defers-assignment.tex": {
+      "sha256": "01c62507001a9a9578ca195dffcdbb0cb860d676d2124737effdc76c01fc158f",
+      "exit": 0,
+      "trace": [
+        "CSKEY:deferred",
+        "CSKEY:value=DeferredX"
+      ],
+      "errors": []
+    },
+    "28-unprotected-setter-expands-at-declaration.tex": {
+      "sha256": "847f5f492cbef34ce28590d6556c6aaa1af12f9e8b9c6a06f404d35d45e4bc16",
+      "exit": 0,
+      "trace": [
+        "CSKEY:result=StoredX"
+      ],
+      "errors": []
+    },
+    "29-extra-group-and-tail-tokens.tex": {
+      "sha256": "0fc81bf204bb4eed94087b4bff4558b59ea23b33a57e0c4a7562c8c1c5e813af",
+      "exit": 0,
+      "trace": [
+        "CSKEY:extra-tail",
+        "CSKEY:result=InitialX"
+      ],
+      "errors": []
+    },
+    "30-noop-constructor-keeps-existing-key.tex": {
+      "sha256": "6610132e3ceb876df13ba2078ed2f4f98c1be933eaeda36485f3edd5f6d2b466",
+      "exit": 0,
+      "trace": [
+        "CSKEY:existing=Fallback",
+        "CSKEY:target=absent"
+      ],
+      "errors": []
+    },
+    "31-redirected-constructor-keeps-old-key.tex": {
+      "sha256": "0bb99a4dfe5e0dd9aa9516f34f3eecf07c3384758b36515c7fdeb36b281cf8af",
+      "exit": 0,
+      "trace": [
+        "CSKEY:old=Kept",
+        "CSKEY:redirected=yes",
+        "CSKEY:result=NewX"
+      ],
+      "errors": []
+    }
+  }
+}

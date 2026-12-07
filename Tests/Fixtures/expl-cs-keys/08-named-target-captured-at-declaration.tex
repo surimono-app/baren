@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l_probe_name_tl
+\tl_set:Nn\l_probe_name_tl{probe_first:n}
+\keys_define:nn{probe}{command.cs_set:cp={\l_probe_name_tl}#1}
+\tl_set:Nn\l_probe_name_tl{probe_second:n}
+\keys_set:nn{probe}{command={Captured#1}}
+\typeout{CSKEY:first=\probe_first:n{X}}
+\cs_if_exist:NF\probe_second:n{\typeout{CSKEY:second-absent}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

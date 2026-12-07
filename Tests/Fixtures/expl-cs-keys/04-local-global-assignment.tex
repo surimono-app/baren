@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\probe_local:n#1{Old#1}
+\cs_new:Npn\probe_global:n#1{Old#1}
+\keys_define:nn{probe}{local.cs_set:Np=\probe_local:n#1,global.cs_gset:Np=\probe_global:n#1}
+\group_begin:
+\keys_set:nn{probe}{local={Local#1},global={Global#1}}
+\typeout{CSKEY:inside=\probe_local:n{X}/\probe_global:n{Y}}
+\group_end:
+\typeout{CSKEY:outside=\probe_local:n{X}/\probe_global:n{Y}}
+\ExplSyntaxOff
+\begin{document}X\end{document}
