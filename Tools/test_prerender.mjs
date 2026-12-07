@@ -349,6 +349,35 @@ test('Latin Modern sterling uses the real OT1 slot above 127 and selectable text
   assert.match(html, /BarenLM/);
 });
 
+test('all eight T1 Palatino faces use embedded Pagella derivatives and preserve glyph origins', async () => {
+  const fonts = ['pplr8t','pplri8t','pplro8t','pplrc8t','pplb8t','pplbi8t','pplbo8t','pplbc8t'];
+  const runs = fonts.flatMap((texFont, index) => [
+    {...wordRun, text:'A', texFont, texSlot:65, xSP:(index+1)*pt},
+    {...wordRun, text:'ffi', texFont, texSlot:30, xSP:(index+10)*pt},
+  ]);
+  const document = glyphDocument(runs);
+  const original = JSON.stringify(document);
+  const html = await prerenderHTML(wrap(document));
+  for (const font of fonts) {
+    assert.match(html, new RegExp('font-family:BarenPagella' + font + '(?:v[0-9]+)?;'));
+    assert.match(html, new RegExp('data-tex-font="' + font + '"[^>]*data-tex-slot="30"[^>]*>ffi<\\/tspan>'));
+  }
+  const origins = [...html.matchAll(/<tspan\b[^>]*data-x-sp="(\d+)"[^>]*data-y-sp="(\d+)"/g)]
+    .map(match => match.slice(1).map(Number));
+  assert.deepEqual(origins, runs.map(run => [run.xSP, run.ySP]));
+  assert.match(html, /TeX Gyre Pagella 2\.501/);
+  assert.match(html, /GUST Font License/);
+  assert.doesNotMatch(html, /BarenTermes|<script[\s>]/i);
+  assert.equal(JSON.stringify(document), original);
+});
+
+test('Palatino static output rejects unprovided encodings and undeclared physical fonts', async () => {
+  for (const texFont of ['pplr7t', 'pplr8r', 'pplunknown8t']) {
+    const run = {...wordRun, text:'A', texFont, texSlot:65};
+    await assert.rejects(prerenderHTML(wrap(glyphDocument([run]))), /Unsupported TeX font or slot/);
+  }
+});
+
 test('Japanese jlreq glyphs use the matching local outline in static HTML', async () => {
   const glyph = {...wordRun, text:'‐', japaneseFont:'ujlreqg', inkOffsetSP:-245760};
   const html = await prerenderHTML(wrap(glyphDocument([glyph])));

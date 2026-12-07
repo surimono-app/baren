@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\setbox1=\hbox{{\itshape\fontsize{13.7}{17}\selectfont AV To ffi}}
+\probe{medium}
+{\bfseries\probe{bold}{\slshape\probe{bold slant}}\probe{bold again}}
+\noindent\copy1\par\probe{medium again}\noindent\box1\par
+
+\end{document}

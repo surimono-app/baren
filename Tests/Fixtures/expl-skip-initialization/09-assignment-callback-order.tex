@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\skip_set:Nn\l_probe_skip{7pt plus 2fil}
+\cs_new_protected:Npn\probe_after:N#1{\typeout{SKIP:hook=\the\l_probe_skip/next=\meaning#1}}
+\afterassignment\probe_after:N\skip_zero_new:N\l_probe_skip Z
+\skip_set:Nn\l_probe_skip{8pt}
+\afterassignment\probe_after:N\skip_gzero_new:c{l_probe_skip}Q
+\cs_new_protected:Npn\probe_allocation_after:{\typeout{SKIP:allocation-hook=\meaning\l_probe_created_skip}}
+\afterassignment\probe_allocation_after:\skip_zero_new:N\l_probe_created_skip
+\typeout{SKIP:allocation-value=\the\l_probe_created_skip}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -47,6 +47,37 @@ extension EngineJob {
     \cs_generate_variant:Nn\int_new:N{c}
     \cs_generate_variant:Nn\dim_new:N{c}
     \cs_generate_variant:Nn\skip_new:N{c}
+    % Reserved identities from the pinned LaTeX format; allocation stays at
+    % the format's existing high-water mark rather than reallocating these.
+    \skipdef\c_zero_skip=14\relax\c_zero_skip=0sp\relax
+    \skipdef\c_max_skip=15\relax\c_max_skip=1073741823sp\relax
+    \skipdef\l_tmpa_skip=16\relax\skipdef\l_tmpb_skip=17\relax
+    \skipdef\g_tmpa_skip=18\relax\skipdef\g_tmpb_skip=19\relax
+    \protected\long\def\dim_zero:N#1{#1=\c_zero_skip}
+    \protected\long\def\dim_gzero:N#1{\tex_global:D#1=\c_zero_skip}
+    \cs_generate_variant:Nn\dim_zero:N{c}
+    \cs_generate_variant:Nn\dim_gzero:N{c}
+    \let\skip_zero:N\dim_zero:N
+    \let\skip_gzero:N\dim_gzero:N
+    \cs_generate_variant:Nn\skip_zero:N{c}
+    \cs_generate_variant:Nn\skip_gzero:N{c}
+    \protected\long\def\skip_zero_new:N#1{
+      \skip_if_exist:NTF#1{\skip_zero:N#1}{\skip_new:N#1}}
+    \protected\long\def\skip_gzero_new:N#1{
+      \skip_if_exist:NTF#1{\skip_gzero:N#1}{\skip_new:N#1}}
+    \cs_generate_variant:Nn\skip_zero_new:N{c}
+    \cs_generate_variant:Nn\skip_gzero_new:N{c}
+    \let\skip_if_exist_p:N\cs_if_exist_p:N
+    \let\skip_if_exist:NT\cs_if_exist:NT
+    \let\skip_if_exist:NF\cs_if_exist:NF
+    \let\skip_if_exist:NTF\cs_if_exist:NTF
+    \let\skip_if_exist_p:c\cs_if_exist_p:c
+    \let\skip_if_exist:cT\cs_if_exist:cT
+    \let\skip_if_exist:cF\cs_if_exist:cF
+    \let\skip_if_exist:cTF\cs_if_exist:cTF
+    \let\tex_glueexpr:D\glueexpr
+    \protected\long\def\skip_set:Nn#1#2{#1=\tex_glueexpr:D#2\scan_stop:}
+    \cs_generate_variant:Nn\skip_set:Nn{NV,c,cV}
     \let\bool_set_eq:NN\tl_set_eq:NN
     \let\bool_gset_eq:NN\tl_gset_eq:NN
     \let\seq_set_eq:NN\tl_set_eq:NN
@@ -218,8 +249,14 @@ extension EngineJob {
     \cs_generate_variant:Nn \clist_use:N { c }
     
     \let\tex_catcode:D\catcode
+    \let\tex_globaldefs:D\globaldefs
+    \let\tex_afterassignment:D\afterassignment
     \cs_new_protected:Npn\char_set_catcode:nn#1#2{\tex_catcode:D\int_eval:n{#1}=\int_eval:n{#2}\exp_stop_f:}
     \cs_new_protected:Npn\char_set_catcode_active:n#1{\char_set_catcode:nn{#1}{13}}
+    \cs_new_protected:Npn\char_set_catcode_letter:N#1{\char_set_catcode:nn{`#1}{11}}
+    \cs_new_protected:Npn\char_set_catcode_math_superscript:N#1{\char_set_catcode:nn{`#1}{7}}
+    \cs_new_protected:Npn\char_set_catcode_other:N#1{\char_set_catcode:nn{`#1}{12}}
+    \cs_new_protected:Npn\char_set_catcode_space:N#1{\char_set_catcode:nn{`#1}{10}}
     \ExplSyntaxOff
     """#
 }

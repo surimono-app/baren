@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_zero_new:N\l_probe_skip
+\typeout{SKIP:new=\the\l_probe_skip}
+\skip_set:Nn\l_probe_skip{2pt plus 3fil minus 4pt}
+\skip_zero_new:N\l_probe_skip
+\typeout{SKIP:existing=\the\l_probe_skip}
+\skip_zero_new:c{l_named_probe_skip}
+\skip_set:cn{l_named_probe_skip}{5pt plus 6fill}
+\skip_gzero_new:c{l_named_probe_skip}
+\typeout{SKIP:named=\the\l_named_probe_skip}
+\skip_gzero_new:N\g_new_probe_skip
+\typeout{SKIP:global-new=\the\g_new_probe_skip}
+\ExplSyntaxOff
+\begin{document}X\end{document}

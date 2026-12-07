@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\cat_probe_after:{\typeout{CATHELP:hook=\the\catcode63}}
+\tex_afterassignment:D\cat_probe_after:
+\char_set_catcode_math_superscript:N ?
+\typeout{CATHELP:after-superscript=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\tex_afterassignment:D\cat_probe_after:
+\char_set_catcode_other:N ?
+\typeout{CATHELP:after-other=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\tex_afterassignment:D\cat_probe_after:
+\char_set_catcode_space:N ?
+\typeout{CATHELP:after-space=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

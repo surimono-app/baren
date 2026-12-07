@@ -121,7 +121,7 @@ enum TextCompanion {
         }
         let family: (index: Int, prefix: String)
         switch face {
-        case .sans, .computerModern, .latinModern, .psnfss: throw BarenError("TS1 symbols in this font family require an unavailable font")
+        case .sans, .computerModern, .latinModern, .psnfss, .psnfssPalatino: throw BarenError("TS1 symbols in this font family require an unavailable font")
         case .regular, .smallCaps: family = (0, "tcrm")
         case .italic: family = (1, "tcti")
         case .slanted: family = (2, "tcsl")

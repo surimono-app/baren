@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "source": "/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3-code.tex",
+    "sourceSha256": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+    "formatReused": "/home/agent/baren-evidence-041/meta/original/format",
+    "formatHashes": {
+      "pdflatex.fmt": "662857186bf70eb938111c877def47fc593635230546e319cdf632635c9cdc36"
+    },
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-meaning-and-group.tex": {
+      "sha256": "0a4e105b4a85ae276bdcbbe27a192acdb560b5132bfa7e6a9f89d8e1ba01f394",
+      "exit": 0,
+      "trace": [
+        "CAT:meaning=\\protected\\long macro:#1->\\char_set_catcode:nn {`#1}{11}",
+        "CAT:before=12",
+        "CAT:inside=11",
+        "CAT:after=12",
+        "CAT:outer=11"
+      ],
+      "errors": []
+    },
+    "02-globaldefs.tex": {
+      "sha256": "bb892252206123a7e6199be65204229a776546a722fb343e8b78133cfde7f1da",
+      "exit": 0,
+      "trace": [
+        "CAT:positive-after=11",
+        "CAT:negative-inside=11",
+        "CAT:negative-after=12",
+        "CAT:globaldefs-after=0"
+      ],
+      "errors": []
+    },
+    "03-afterassignment.tex": {
+      "sha256": "ee9a7f75af0265dfcd1bb9c2a9083cab4a16dc18e5d0d8cf90688f721d02d4d8",
+      "exit": 0,
+      "trace": [
+        "CAT:hook=11",
+        "CAT:after=11"
+      ],
+      "errors": []
+    },
+    "04-saved-alias-current-setter.tex": {
+      "sha256": "a30553ee30bc520873b1e7458c8e32b32989ce4509443ab2f7fd95cfb7ed68cf",
+      "exit": 0,
+      "trace": [
+        "CAT:current-setter=63/11",
+        "CAT:saved=11",
+        "CAT:public-replaced",
+        "CAT:public-target=12"
+      ],
+      "errors": []
+    },
+    "05-undefined-control-word.tex": {
+      "sha256": "91d424f410daa42c9088a7ad085851f875b3c27680c4f02671bcc68a159eef3f",
+      "exit": 1,
+      "trace": [
+        "CAT:before-invalid"
+      ],
+      "errors": [
+        "! Improper alphabetic constant."
+      ]
+    },
+    "06-undefined-control-symbol.tex": {
+      "sha256": "270f9997425a006273836d1554f5a9f5e40ab7ff8ac609337f24962fd7139a3d",
+      "exit": 0,
+      "trace": [
+        "CAT:before=undefined",
+        "CAT:single=11",
+        "CAT:after=undefined"
+      ],
+      "errors": []
+    }
+  }
+}

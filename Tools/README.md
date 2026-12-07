@@ -40,6 +40,7 @@ Resource files are checked in so that ordinary builds do not need a font toolcha
 | `build_companion_assets.py`, `build_companion_dvi_headers.py` | EC Text Companion metrics, display glyphs, and DVI headers. |
 | `build_ec_text.py` | EC T1 text metrics and display glyphs. |
 | `build_latin_modern.py` | Latin Modern metrics and renamed display fonts. |
+| `build_psnfss_palatino.py` | T1 Palatino metrics and explicitly named Pagella display derivatives. |
 | `build_psnfss_times.py` | PSNFSS Times display assets and optional locally prepared outlines. |
 | `build_japanese_display.py` | Renamed Harano Aji subsets for horizontal Japanese text. |
 | `build_ptex_metrics.py`, `build_jlreq_metrics.py`, `build_uptex_tables.py` | Japanese font measurements and character tables. |

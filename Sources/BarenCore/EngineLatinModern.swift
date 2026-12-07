@@ -48,7 +48,7 @@ extension EngineJob {
     }
 
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
-        isLatinModernFamily(family) || family == "ptm" || family == "cmtt" || family == "msa" || family == "eur"
+        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "cmtt" || family == "msa" || family == "eur"
     }
 
     static func isStockTextFamily(_ family: String) -> Bool {
@@ -74,6 +74,12 @@ extension EngineJob {
         if Self.isStockTextFamily(family) {
             guard try StockTextFace.catalog.get()[physical] != nil else { throw fail("Missing stock TFM: " + physical) }
             return .computerModern(physical)
+        }
+        if family == "ppl" {
+            guard let face = PSNFSSPalatinoFace(rawValue: physical) else {
+                throw fail("Unavailable PSNFSS Palatino font: " + physical)
+            }
+            return .psnfssPalatino(face)
         }
         if family == "ptm" {
             guard let face = PSNFSSTimesFace(rawValue: physical) else {
@@ -169,7 +175,11 @@ extension EngineJob {
         case "upshape": setTextField("shape", "n")
         default: throw fail("Unknown text font declaration: " + command)
         }
-        try selectFont()
+        // NFSS declarations invoke the current public selector. A package
+        // may wrap it, replace it with relax, or make it consume the next
+        // token. Keep that invocation on the ordinary input stack so family
+        // hooks run before it and saved primitive aliases keep their meaning.
+        try push([controlToken("selectfont")])
     }
 
     private func readLatinFontFamily(_ encoding: String, _ family: String) throws {

@@ -14,6 +14,7 @@ extension EngineJob {
         "baren@executepresentkey", "baren@executelegacyunknown",
         "baren@requirekeyvalue",
         "baren@finalizekeydefault",
+        "baren@standardoutputpage", "baren@clearpage", "vadjust",
         "(",")","mathchoice","over","atop","above","overwithdelims","atopwithdelims","abovewithdelims","overline","underline",
         "displaystyle","textstyle","scriptstyle","scriptscriptstyle",
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
@@ -933,6 +934,8 @@ extension EngineJob {
             try push([controlToken("relax")])
             try finishAssignment()
         case "baren@finalisesystem": try finaliseExplSystem()
+        case "baren@standardoutputpage": try executeStandardOutputPageBody()
+        case "vadjust": try appendPackedVerticalAdjustment(at: t.point)
         case "baren@loadbackend": try loadExplBackend()
         case "baren@onefile": try loadConfigurationFile()
         case "documentclass","LoadClass","usepackage","RequirePackage","LoadClassWithOptions","RequirePackageWithOptions":
@@ -1072,6 +1075,16 @@ extension EngineJob {
             emit(.addVerticalGlue(TeXGlue()))
         case "cleardoublepage", "newpage", "clearpage":
             try sectionAwarePageBreak(controlToken(name))
+        case "baren@clearpage":
+            // This continuation deliberately retains the existing native
+            // clear-page operation. It does not emulate an arbitrary change
+            // to the kernel's nested newpage call.
+            let newPage = controlToken("newpage")
+            guard isDefined(newPage.symbol), sameMeaning(getMeaning(newPage), nil,
+                          leftSymbol: newPage.symbol, rightSymbol: newPage.symbol) else {
+                throw fail("A redefined newpage inside native clearpage is unsupported")
+            }
+            try sectionAwarePageBreak(controlToken("clearpage"))
         case "baren@pagebreak":
             try performPageBreak(take("page break command"))
         case "mark", "marks":
@@ -1202,6 +1215,8 @@ extension EngineJob {
             if hasNamedEndHook {
                 try push(["clearpage", "baren@afterlastpage", "begingroup", "baren@afteraux", "baren@endinfo",
                           "endgroup", "baren@afterend"].map(controlToken))
+            } else {
+                try push([controlToken("clearpage")])
             }
         case "baren@afterlastpage":
             flushText()
@@ -1235,6 +1250,9 @@ extension EngineJob {
             try useNamedHookOnce("begindocument/end")
         case "baren@normalfontsize":
             let size = state.dimensions["fontsize", default: 655360]
+            if sameMeaning(controlToken("document@default@language"), controlToken("m@ne")) {
+                assign(.control("document@default@language"), .characterConstant(Int(state.paragraph.language)), global: false)
+            }
             normalRunningSize = size
             normalRunningFrenchSpacing = state.spaceFactorCodes[46] == 1000
             // The kernel snapshots the current spacing command at document

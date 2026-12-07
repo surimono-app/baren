@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}
+\def\dims#1#2{\typeout{BAREN-ADJ:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\begin{document}
+\count255=2\setbox2=\hbox{OLD}\setbox3=\hbox{NEW}
+\setbox0=\vbox{\hsize=60pt\everypar{\count255=3\typeout{BAREN-ADJ:register:\the\count255}}\unhcopy\count255\par}\dims{result}0\box0
+\end{document}

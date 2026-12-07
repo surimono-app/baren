@@ -1,0 +1,45 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\tex_globaldefs:D=1\scan_stop:
+\char_set_catcode_math_superscript:N ?
+\tex_globaldefs:D=0\scan_stop:
+\group_end:
+\typeout{CATHELP:positive-superscript=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\tex_globaldefs:D=-1\scan_stop:
+\tex_global:D\char_set_catcode_math_superscript:N ?
+\typeout{CATHELP:negative-inner-superscript=\the\catcode63}
+\group_end:
+\typeout{CATHELP:negative-outer-superscript=\the\catcode63}
+\group_begin:
+\tex_globaldefs:D=1\scan_stop:
+\char_set_catcode_other:N ?
+\tex_globaldefs:D=0\scan_stop:
+\group_end:
+\typeout{CATHELP:positive-other=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\tex_globaldefs:D=-1\scan_stop:
+\tex_global:D\char_set_catcode_other:N ?
+\typeout{CATHELP:negative-inner-other=\the\catcode63}
+\group_end:
+\typeout{CATHELP:negative-outer-other=\the\catcode63}
+\group_begin:
+\tex_globaldefs:D=1\scan_stop:
+\char_set_catcode_space:N ?
+\tex_globaldefs:D=0\scan_stop:
+\group_end:
+\typeout{CATHELP:positive-space=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\tex_globaldefs:D=-1\scan_stop:
+\tex_global:D\char_set_catcode_space:N ?
+\typeout{CATHELP:negative-inner-space=\the\catcode63}
+\group_end:
+\typeout{CATHELP:negative-outer-space=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -17,7 +17,6 @@ BOUNDARIES = {
     'negative-global-prefix.tex': 'Invalid assignment after global prefix',
     'unsupported-headings-positions.tex': 'Unsupported running head template',
     'unsupported-magnification.tex': 'Non-default physical page magnification',
-    'whatsits-internal-vertical-box.tex': r'Unsupported material in a packed vbox: \pdfsavepos',
 }
 EMPTY_CASES = {'no-shipout.tex', 'only-vertical-node.tex'}
 
@@ -139,7 +138,7 @@ def verify(cli, dist, wasm=None, keep=None):
                      'vertical glue and depth, copied/unboxed leader nodes, immediate prefix and unused boxes. '
                      'Empty output is checked separately from physical DVI equality. Automatic page height remains '
                      'an explicit original-valid unsupported input, as do running-head positions and non-default physical '
-                     'magnification and direct save nodes in the packed vertical-list parser. '
+                     'magnification. Direct save nodes in packed vertical lists retain their original positions. '
                      'No custom shipout or pLaTeX/upLaTeX format or Japanese-glyph claim.'}
 
 

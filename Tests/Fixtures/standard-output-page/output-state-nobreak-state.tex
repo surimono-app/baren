@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\savedOutput\@outputpage
+\def\@outputpage{\@nobreaktrue\savedOutput\if@nobreak\probe{TAIL-T}\else\probe{TAIL-F}\fi}
+\AddToHook{shipout/before}{\if@nobreak\probe{BEFORE-T}\else\probe{BEFORE-F}\fi}
+\begin{document}X\clearpage\end{document}

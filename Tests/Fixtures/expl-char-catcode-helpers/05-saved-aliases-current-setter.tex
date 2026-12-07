@@ -1,0 +1,31 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\cat_probe_setter:nn\char_set_catcode:nn
+\cs_set_protected:Npn\char_set_catcode:nn#1#2{\typeout{CATHELP:current=\int_eval:n{#1}/#2}\cat_probe_setter:nn{#1}{#2}}
+\cs_new_eq:NN\cat_probe_superscript:N\char_set_catcode_math_superscript:N
+\cs_set_protected:Npn\char_set_catcode_math_superscript:N#1{\typeout{CATHELP:public-superscript}}
+\cat_probe_superscript:N ?
+\typeout{CATHELP:saved-superscript=\the\catcode63}
+\char_set_catcode_math_superscript:N !
+\typeout{CATHELP:unmodified-superscript=\the\catcode33}
+\tex_catcode:D63=12\scan_stop:
+\cs_set_eq:NN\char_set_catcode_math_superscript:N\cat_probe_superscript:N
+\cs_new_eq:NN\cat_probe_other:N\char_set_catcode_other:N
+\cs_set_protected:Npn\char_set_catcode_other:N#1{\typeout{CATHELP:public-other}}
+\cat_probe_other:N ?
+\typeout{CATHELP:saved-other=\the\catcode63}
+\char_set_catcode_other:N !
+\typeout{CATHELP:unmodified-other=\the\catcode33}
+\tex_catcode:D63=12\scan_stop:
+\cs_set_eq:NN\char_set_catcode_other:N\cat_probe_other:N
+\cs_new_eq:NN\cat_probe_space:N\char_set_catcode_space:N
+\cs_set_protected:Npn\char_set_catcode_space:N#1{\typeout{CATHELP:public-space}}
+\cat_probe_space:N ?
+\typeout{CATHELP:saved-space=\the\catcode63}
+\char_set_catcode_space:N !
+\typeout{CATHELP:unmodified-space=\the\catcode33}
+\tex_catcode:D63=12\scan_stop:
+\cs_set_eq:NN\char_set_catcode_space:N\cat_probe_space:N
+\cs_set_eq:NN\char_set_catcode:nn\cat_probe_setter:nn
+\ExplSyntaxOff
+\begin{document}X\end{document}

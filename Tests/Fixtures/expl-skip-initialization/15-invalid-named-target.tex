@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{SKIP:before-invalid}
+\skip_zero_new:c{\probe_undefined_name:}
+\typeout{SKIP:unreachable}
+\ExplSyntaxOff
+\begin{document}X\end{document}

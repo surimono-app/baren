@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_eq:NN\l_probe_skip\scan_stop:
+\skip_zero_new:N\l_probe_skip
+\typeout{SKIP:relax-new=\the\l_probe_skip}
+\cs_new_eq:NN\probe_saved_cs_exists:NTF\cs_if_exist:NTF
+\cs_set:Npn\cs_if_exist:NTF#1#2#3{#3}
+\skip_if_exist:NTF\l_probe_skip{\typeout{SKIP:saved-predicate=exists}}{\typeout{SKIP:saved-predicate=missing}}
+\cs_set_eq:NN\cs_if_exist:NTF\probe_saved_cs_exists:NTF
+\ExplSyntaxOff
+\begin{document}X\end{document}

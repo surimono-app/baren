@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\obsCallback{\trace{assignment}}
+\AddToHook{shipout}{\afterassignment\obsCallback}
+\begin{document}A\write16{BAREN-MN:deferred}\clearpage\trace{done}\end{document}

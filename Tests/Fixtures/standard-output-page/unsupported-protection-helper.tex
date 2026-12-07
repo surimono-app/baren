@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\let\originalProtection\set@typeset@protect
+\def\set@typeset@protect{\typeout{BAREN-MN:PROTECT}\originalProtection}
+\begin{document}X\end{document}

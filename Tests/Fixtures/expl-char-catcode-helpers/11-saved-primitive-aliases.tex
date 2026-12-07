@@ -1,0 +1,26 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{CATHELP:globaldefs=\meaning\tex_globaldefs:D}
+\typeout{CATHELP:afterassignment=\meaning\tex_afterassignment:D}
+\cs_new_eq:NN\cat_saved_globaldefs:D\tex_globaldefs:D
+\cs_new_eq:NN\cat_saved_afterassignment:D\tex_afterassignment:D
+\cs_new_protected:Npn\cat_probe_after:{\typeout{CATHELP:saved-hook=\the\catcode63}}
+\group_begin:
+\cs_set:Npn\globaldefs{\cat_probe_undefined:}
+\cs_set:Npn\tex_globaldefs:D{\cat_probe_undefined:}
+\cat_saved_globaldefs:D=1\scan_stop:
+\char_set_catcode_letter:N ?
+\cat_saved_globaldefs:D=0\scan_stop:
+\group_end:
+\typeout{CATHELP:global-after-shadow=\the\catcode63}
+\tex_catcode:D63=7\scan_stop:
+\group_begin:
+\cs_set:Npn\afterassignment{\cat_probe_undefined:}
+\cs_set:Npn\tex_afterassignment:D{\cat_probe_undefined:}
+\cat_saved_afterassignment:D\cat_probe_after:
+\char_set_catcode_other:N ?
+\group_end:
+\typeout{CATHELP:local-after-shadow=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

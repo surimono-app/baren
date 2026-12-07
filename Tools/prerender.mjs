@@ -93,10 +93,11 @@ export async function prerenderHTML(inputHTML, options = {}) {
   const cm = {};
   let notices = license;
   for (const [file, notice, accepts] of [
-    ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|(?:rm-)?lm)/.test(name)],
+    ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|ppl|(?:rm-)?lm)/.test(name)],
     ["BarenCompanionDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("tc")],
     ["BarenECDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("ec")],
     ["BarenPSNFSSTimesDisplay.json", "BarenPSNFSSTimes-License.txt", name => name.startsWith("ptm")],
+    ["BarenPSNFSSPalatinoDisplay.json", "BarenPSNFSSPalatino-License.txt", name => name.startsWith("ppl")],
     ["BarenLatinModernDisplay.json", "BarenLatinModern-License.txt", name => /^(?:rm-)?lm/.test(name)],
   ]) {
     const requested = [...physicalFonts].filter(accepts);

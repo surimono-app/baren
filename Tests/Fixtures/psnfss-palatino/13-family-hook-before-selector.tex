@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\let\originalselect\selectfont
+\def\selectfont{\typeout{BAREN-PPL:old-selector}\originalselect}
+\AddToHook{rmfamily}{\typeout{BAREN-PPL:family-hook}\def\selectfont{\typeout{BAREN-PPL:new-selector}\originalselect}}
+\rmfamily\probe{hook before selector}
+
+\end{document}

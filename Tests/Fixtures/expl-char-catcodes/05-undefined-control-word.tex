@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{CAT:before-invalid}
+\char_set_catcode_letter:N\cat_probe_undefined_control_word:
+\typeout{CAT:unreachable}
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

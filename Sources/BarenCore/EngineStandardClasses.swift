@@ -33,6 +33,14 @@ extension EngineJob {
         \def\smallskip{\vspace\smallskipamount}\def\medskip{\vspace\medskipamount}\def\bigskip{\vspace\bigskipamount}
         \let\@@par\par
         \let\endgraf\@@par
+        % The native page builder supplies the packed page. Keep its output
+        % action in a real, copyable macro so package wrappers and appended
+        % state changes execute at each physical page, in the output group.
+        \def\@outputpage{\baren@standardoutputpage}
+        % Packages capture one expansion of clearpage before wrapping it.
+        % A native command under the public name would capture itself and
+        % recurse after that name is redefined (for example by wrapfig).
+        \def\clearpage{\baren@clearpage}
         \chardef\voidb@x=10
         \chardef\@ne=1 \chardef\tw@=2
         \def\nfss@catcodes{\makeatletter

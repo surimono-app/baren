@@ -97,7 +97,8 @@ extension EngineJob {
         guard !nodes.isEmpty else { return }
         let oldPoint = point
         let oldMarks = activeOutputMarks
-        defer { io.shippingPage = nil; point = oldPoint; activeOutputMarks = oldMarks }
+        let oldPage = io.shippingPage
+        defer { io.shippingPage = oldPage; point = oldPoint; activeOutputMarks = oldMarks }
         var remaining: [Int: Int] = [:]
         for node in nodes { remaining[node.id, default: 0] += 1 }
         for node in nodes {
@@ -114,7 +115,7 @@ extension EngineJob {
             if case .savePosition = saved.operation {
                 try saveShippedPosition(x: node.xSP, y: node.ySP)
             } else {
-                try performFileOperation(saved.operation)
+                try performFileOperation(saved.operation, physicallyDeferred: true)
             }
         }
     }
@@ -190,7 +191,7 @@ extension EngineJob {
         if logOnly { io.logOnly.append(value) } else { messages.append(value) }
     }
 
-    func performFileOperation(_ operation: TeXFileState.Operation) throws {
+    func performFileOperation(_ operation: TeXFileState.Operation, physicallyDeferred: Bool = false) throws {
         let previousWriteMode = inWriteExpansion
         inWriteExpansion = true
         defer { inWriteExpansion = previousWriteMode }
@@ -217,11 +218,20 @@ extension EngineJob {
         case let .write(number, tokens):
             let protect = TeXSymbol.control("protect")
             let old = state.definitions[protect]
-            if io.shippingPage != nil && pageProfileActive { state.definitions[protect] = .alias(.control("noexpand")) }
-            defer { state.definitions[protect] = old }
+            let protectsAtShipout = physicallyDeferred && pageProfileActive
+            if protectsAtShipout { state.definitions[protect] = .alias(.control("noexpand")) }
+            defer { if protectsAtShipout { state.definitions[protect] = old } }
             let text = try diagnosticText(tokens: tokens, typeout: false)
             let value = transcriptLine(text)
-            if let path = io.writers[number] { try appendOutput(value + "\n", to: path) }
+            if let path = io.writers[number] {
+                try appendOutput(value + "\n", to: path)
+                // Package-defined records can affect the next run without
+                // invoking a built-in reference. Count only executed writes;
+                // an unused stored box or an unrelated file needs no rerun.
+                if refs.openedDocumentAuxiliary && (path == io.auxPath || refs.initialPartAux[path] != nil) {
+                    refs.customAuxiliaryWrites = true
+                }
+            }
             else { try recordTranscript(value, logOnly: number < 0) }
         case let .contents(record): try writeContents(record)
         case let .label(stream, key, record):

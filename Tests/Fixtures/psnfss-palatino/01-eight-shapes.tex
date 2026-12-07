@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\def\shape#1#2{\usefont{T1}{ppl}{#1}{#2}\probe{AV To ffi fl -- --- \'e \`a \c c}}
+\shape{m}{n}\shape{m}{it}\shape{m}{sl}\shape{m}{sc}
+\shape{b}{n}\shape{b}{it}\shape{b}{sl}\shape{b}{sc}
+
+\end{document}

@@ -1,0 +1,439 @@
+{
+  "schema": 1,
+  "reference": {
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2"
+  },
+  "cases": {
+    "01-natural-depth.tex": {
+      "sha256": "3b92b34f754429efa6d980c996d37eec27562fea9e6d0d6e64f01fa0c4f5fe19",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:depth:before:127431",
+        "BAREN-VIO:depth:after:127431",
+        "BAREN-VIO:dim:natural:819202/1234260/0",
+        "BAREN-VIO:last:packed:0,0",
+        "BAREN-VIO:pos:middle:8799518,3011527",
+        "BAREN-VIO:pos:bottom:8799518,2352526",
+        "BAREN-VIO:last:shipped:8799518,2352526"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:depth:before:127431",
+          "BAREN-VIO:depth:after:127431",
+          "BAREN-VIO:dim:natural:819202/1234260/0",
+          "BAREN-VIO:last:packed:0,0",
+          "BAREN-VIO:pos:middle:8799518,3011527",
+          "BAREN-VIO:pos:bottom:8799518,2352526",
+          "BAREN-VIO:last:shipped:8799518,2352526"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "02-only-whatsits.tex": {
+      "sha256": "7da65a8bf68f3e4c3aa80a601069944205fc7edf66644fbdb21d9f009d440435",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:only:0/0/0",
+        "BAREN-VIO:void:no",
+        "BAREN-VIO:last:packed:0,0",
+        "BAREN-VIO:pos:only:8799518,2931426",
+        "BAREN-VIO:only:done",
+        "BAREN-VIO:last:shipped:8799518,2931426"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:only:0/0/0",
+          "BAREN-VIO:void:no",
+          "BAREN-VIO:last:packed:0,0",
+          "BAREN-VIO:pos:only:8799518,2931426",
+          "BAREN-VIO:only:done",
+          "BAREN-VIO:last:shipped:8799518,2931426"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "03-vtop-first-node.tex": {
+      "sha256": "f2e4399f020725818fc7e40f8e45991ee5e47ad8ece9f6138a35dc2038a00347",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:leading:819202/0/575259",
+        "BAREN-VIO:dim:ordinary:819202/447828/127431",
+        "BAREN-VIO:pos:leading:8799518,2931426",
+        "BAREN-VIO:pos:bottom:8799518,2356167",
+        "BAREN-VIO:pos:ordinary-bottom:10929440,2803995",
+        "BAREN-VIO:last:shipped:10929440,2803995"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:leading:819202/0/575259",
+          "BAREN-VIO:dim:ordinary:819202/447828/127431",
+          "BAREN-VIO:pos:leading:8799518,2931426",
+          "BAREN-VIO:pos:bottom:8799518,2356167",
+          "BAREN-VIO:pos:ordinary-bottom:10929440,2803995",
+          "BAREN-VIO:last:shipped:10929440,2803995"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "04-stretch-position.tex": {
+      "sha256": "cfecfb377cd9de02d7f53a41145e953d1bf0bb82dc87f822ba300b0dd968ce31",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:stretched:819202/2621440/0",
+        "BAREN-VIO:pos:top:8799518,3586786",
+        "BAREN-VIO:pos:after-box:8799518,3011527",
+        "BAREN-VIO:pos:bottom:8799518,965346",
+        "BAREN-VIO:last:shipped:8799518,965346"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:stretched:819202/2621440/0",
+          "BAREN-VIO:pos:top:8799518,3586786",
+          "BAREN-VIO:pos:after-box:8799518,3011527",
+          "BAREN-VIO:pos:bottom:8799518,965346",
+          "BAREN-VIO:last:shipped:8799518,965346"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "05-copy-delayed-expansion.tex": {
+      "sha256": "38c1ae1dff1c634670b91da7b376c20a5f35479e8c0b78ce7d80979d7b0b41c0",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:last:packed:0,0",
+        "BAREN-VIO:pos:top:8799518,3379254",
+        "BAREN-VIO:value:first",
+        "BAREN-VIO:pos:bottom:8799518,2803995",
+        "BAREN-VIO:last:first:8799518,2803995",
+        "BAREN-VIO:pos:top:8799518,3379254",
+        "BAREN-VIO:value:second",
+        "BAREN-VIO:pos:bottom:8799518,2803995",
+        "BAREN-VIO:last:second:8799518,2803995"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:last:packed:0,0",
+          "BAREN-VIO:pos:top:8799518,3379254",
+          "BAREN-VIO:value:first",
+          "BAREN-VIO:pos:bottom:8799518,2803995",
+          "BAREN-VIO:last:first:8799518,2803995",
+          "BAREN-VIO:pos:top:8799518,3379254",
+          "BAREN-VIO:value:second",
+          "BAREN-VIO:pos:bottom:8799518,2803995",
+          "BAREN-VIO:last:second:8799518,2803995"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "06-unvbox-and-copy.tex": {
+      "sha256": "a561e3fe124e0b48c658062abc916ca3b43a4224e6825b5332b4909d72a45026",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:combined:819202/1219695/127431",
+        "BAREN-VIO:source:void",
+        "BAREN-VIO:pos:prefix:8799518,3586786",
+        "BAREN-VIO:pos:source-top:8799518,3586786",
+        "BAREN-VIO:pos:source-bottom:8799518,3011527",
+        "BAREN-VIO:pos:source-top:8799518,2814919",
+        "BAREN-VIO:pos:source-bottom:8799518,2239660",
+        "BAREN-VIO:pos:tail:8799518,2239660",
+        "BAREN-VIO:last:shipped:8799518,2239660"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:combined:819202/1219695/127431",
+          "BAREN-VIO:source:void",
+          "BAREN-VIO:pos:prefix:8799518,3586786",
+          "BAREN-VIO:pos:source-top:8799518,3586786",
+          "BAREN-VIO:pos:source-bottom:8799518,3011527",
+          "BAREN-VIO:pos:source-top:8799518,2814919",
+          "BAREN-VIO:pos:source-bottom:8799518,2239660",
+          "BAREN-VIO:pos:tail:8799518,2239660",
+          "BAREN-VIO:last:shipped:8799518,2239660"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "07-mutated-dimensions.tex": {
+      "sha256": "e5c9427ddbd6404b82b73918b338c451c64e0d65c8fa79306dbacab751afbfee",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:before:819202/447828/127431",
+        "BAREN-VIO:dim:after:819202/1966080/327680",
+        "BAREN-VIO:pos:top:8799518,3586786",
+        "BAREN-VIO:pos:bottom:8799518,3011527",
+        "BAREN-VIO:last:shipped:8799518,3011527"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:before:819202/447828/127431",
+          "BAREN-VIO:dim:after:819202/1966080/327680",
+          "BAREN-VIO:pos:top:8799518,3586786",
+          "BAREN-VIO:pos:bottom:8799518,3011527",
+          "BAREN-VIO:last:shipped:8799518,3011527"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "08-vsplit-prefix.tex": {
+      "sha256": "754cddcd60155ec8374f8191116770f5931f042460e31505bee85fa35ec167c9",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:head:819202/1310720/127431",
+        "BAREN-VIO:dim:tail:791896/655360/127431",
+        "BAREN-VIO:pos:head-top:8799518,3586786",
+        "BAREN-VIO:pos:head-bottom:8799518,3011527",
+        "BAREN-VIO:last:head:8799518,3011527",
+        "BAREN-VIO:pos:tail-prefix:8799518,3586786",
+        "BAREN-VIO:pos:tail-bottom:8799518,2803995",
+        "BAREN-VIO:last:tail:8799518,2803995"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:head:819202/1310720/127431",
+          "BAREN-VIO:dim:tail:791896/655360/127431",
+          "BAREN-VIO:pos:head-top:8799518,3586786",
+          "BAREN-VIO:pos:head-bottom:8799518,3011527",
+          "BAREN-VIO:last:head:8799518,3011527",
+          "BAREN-VIO:pos:tail-prefix:8799518,3586786",
+          "BAREN-VIO:pos:tail-bottom:8799518,2803995",
+          "BAREN-VIO:last:tail:8799518,2803995"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "09-vsplit-only-tail.tex": {
+      "sha256": "2e61e000fabb83b3b343cfe84e171cf40f3636a6fd1e59111dbfd571f3dc1861",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:head:491521/1310720/0",
+        "BAREN-VIO:dim:tail:0/0/0",
+        "BAREN-VIO:tail:present",
+        "BAREN-VIO:pos:head:8799518,3586786",
+        "BAREN-VIO:last:head:8799518,3586786",
+        "BAREN-VIO:pos:only-tail:8799518,2931426",
+        "BAREN-VIO:last:tail:8799518,2931426"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:head:491521/1310720/0",
+          "BAREN-VIO:dim:tail:0/0/0",
+          "BAREN-VIO:tail:present",
+          "BAREN-VIO:pos:head:8799518,3586786",
+          "BAREN-VIO:last:head:8799518,3586786",
+          "BAREN-VIO:pos:only-tail:8799518,2931426",
+          "BAREN-VIO:last:tail:8799518,2931426"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "10-discard-and-immediate.tex": {
+      "sha256": "931e408233d6984dcc8a9777be9d9f7ab4a093d76fc01bd04a1f582d6645b798",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:immediate:packed",
+        "BAREN-VIO:last:packed:0,0",
+        "BAREN-VIO:last:discarded:0,0",
+        "BAREN-VIO:last:shipped:0,0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:immediate:packed",
+          "BAREN-VIO:last:packed:0,0",
+          "BAREN-VIO:last:discarded:0,0",
+          "BAREN-VIO:last:shipped:0,0"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "11-stream-operations.tex": {
+      "sha256": "32f3b95b2870cbc281a27923ec8c8f328c23d5742ae03c31695ca114718fe771",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:pos:stream:8799518,3379254",
+        "BAREN-VIO:pos:stream:8799518,3379254",
+        "BAREN-VIO:last:shipped:8799518,3379254"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:pos:stream:8799518,3379254",
+          "BAREN-VIO:pos:stream:8799518,3379254",
+          "BAREN-VIO:last:shipped:8799518,3379254"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {
+        "vertical-a.txt": "value=second\n"
+      }
+    },
+    "12-aliases-immediate-prefix.tex": {
+      "sha256": "a57b46524063dfa39b18b51a02cb754baca5733a08670c0bfc185d2c41aff69c",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:last:packed:0,0",
+        "BAREN-VIO:alias:8799518,3379254",
+        "BAREN-VIO:last:shipped:8799518,3379254"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:last:packed:0,0",
+          "BAREN-VIO:alias:8799518,3379254",
+          "BAREN-VIO:last:shipped:8799518,3379254"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "13-tail-observables.tex": {
+      "sha256": "4e23037df7da236934b711d9f8cc4bd87c79241ae30e93460ecbe97c7acfcade",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:skip:before:196608",
+        "BAREN-VIO:skip:after:0",
+        "BAREN-VIO:depth:after:127431",
+        "BAREN-VIO:skip:after-unskip:0",
+        "BAREN-VIO:lastbox:void",
+        "BAREN-VIO:dim:tail:819202/771867/0",
+        "BAREN-VIO:pos:tail:8799518,2814919"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:skip:before:196608",
+          "BAREN-VIO:skip:after:0",
+          "BAREN-VIO:depth:after:127431",
+          "BAREN-VIO:skip:after-unskip:0",
+          "BAREN-VIO:lastbox:void",
+          "BAREN-VIO:dim:tail:819202/771867/0",
+          "BAREN-VIO:pos:tail:8799518,2814919"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "14-prevdepth-unvbox.tex": {
+      "sha256": "45551be1050321e197069b27d08ab138456216e22ac0f1cb716e021096dffd01",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:depth:before-unbox:458752",
+        "BAREN-VIO:depth:after-unbox:458752",
+        "BAREN-VIO:depth:after-marker:458752",
+        "BAREN-VIO:dim:outer:819202/1536451/0",
+        "BAREN-VIO:pos:inner-top:8799518,3138958",
+        "BAREN-VIO:pos:inner-bottom:8799518,2563699",
+        "BAREN-VIO:pos:next:8799518,2563699"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:depth:before-unbox:458752",
+          "BAREN-VIO:depth:after-unbox:458752",
+          "BAREN-VIO:depth:after-marker:458752",
+          "BAREN-VIO:dim:outer:819202/1536451/0",
+          "BAREN-VIO:pos:inner-top:8799518,3138958",
+          "BAREN-VIO:pos:inner-bottom:8799518,2563699",
+          "BAREN-VIO:pos:next:8799518,2563699"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "15-glue-break-after-whatsit.tex": {
+      "sha256": "ff39c25cf940bc988f140ec08a3b27eb64b594d32831593dc0feb9f4446873ca",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:dim:head:819202/786432/0",
+        "BAREN-VIO:dim:tail:791896/655360/127431",
+        "BAREN-VIO:pos:before-break:8799518,2683847",
+        "BAREN-VIO:last:head:8799518,2683847",
+        "BAREN-VIO:pos:tail:8799518,2803995",
+        "BAREN-VIO:last:tail:8799518,2803995"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:dim:head:819202/786432/0",
+          "BAREN-VIO:dim:tail:791896/655360/127431",
+          "BAREN-VIO:pos:before-break:8799518,2683847",
+          "BAREN-VIO:last:head:8799518,2683847",
+          "BAREN-VIO:pos:tail:8799518,2803995",
+          "BAREN-VIO:last:tail:8799518,2803995"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    },
+    "16-unbox-outer-page.tex": {
+      "sha256": "0c3db836594db9bd8f4711aec8d6ed2999063c19005542e6cea0f799f5bd1db3",
+      "exit": 0,
+      "trace": [
+        "BAREN-VIO:depth:before:458752",
+        "BAREN-VIO:depth:after-copy:458752",
+        "BAREN-VIO:depth:after-take:458752",
+        "BAREN-VIO:pos:source-top:8799518,2931426",
+        "BAREN-VIO:pos:source-bottom:8799518,2356167",
+        "BAREN-VIO:pos:source-top:8799518,2159559",
+        "BAREN-VIO:pos:source-bottom:8799518,1584300",
+        "BAREN-VIO:last:shipped:8799518,1584300"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-VIO:depth:before:458752",
+          "BAREN-VIO:depth:after-copy:458752",
+          "BAREN-VIO:depth:after-take:458752",
+          "BAREN-VIO:pos:source-top:8799518,2931426",
+          "BAREN-VIO:pos:source-bottom:8799518,2356167",
+          "BAREN-VIO:pos:source-top:8799518,2159559",
+          "BAREN-VIO:pos:source-bottom:8799518,1584300",
+          "BAREN-VIO:last:shipped:8799518,1584300"
+        ],
+        "errors": []
+      },
+      "generatedFiles": {}
+    }
+  }
+}

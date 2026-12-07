@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newcount\obsCount
+\def\trace#1{\immediate\write16{BAREN-ADJ:#1;count=\the\obsCount;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\dims{\immediate\write16{BAREN-ADJ:box;w=\number\wd0;h=\number\ht0;d=\number\dp0}}
+\begin{document}
+\setbox0=\vbox{\hsize=100pt\noindent A\vadjust{\kern2pt\hbox{first}}B\vadjust{\kern3pt\hbox{second}}C\par D\par}\dims\box0
+\end{document}

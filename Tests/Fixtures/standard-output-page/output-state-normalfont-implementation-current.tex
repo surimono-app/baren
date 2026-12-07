@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+\expandafter\g@addto@macro\csname normalfont \endcsname{\probe{NORMAL-FONT}}
+\AddToHook{shipout/before}{\probe{BEFORE}}
+\begin{document}X\clearpage\end{document}

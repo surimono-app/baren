@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newcount\obsLocal
+\def\trace#1{\immediate\write16{BAREN-MN:#1;local=\the\obsLocal;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\let\savedOutput\@outputpage
+\def\@outputpage{\obsLocal=5\trace{prefix}\savedOutput\trace{suffix}}
+\AddToHook{shipout/before}{\trace{before}}
+\AddToHook{shipout/after}{\trace{after}}
+\g@addto@macro\cl@page{\trace{counter}}
+\begin{document}X\write16{BAREN-MN:deferred;local=\the\obsLocal;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}\clearpage\trace{done}\end{document}

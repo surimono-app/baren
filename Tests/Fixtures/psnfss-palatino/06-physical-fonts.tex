@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\font\pal=pplr8t at 13.7pt
+\font\palbold=pplb8t scaled 1095
+\probe{initial}
+{\pal\probe{AV To ffi}\let\savedpal\pal\palbold\probe{AV To ffi}\savedpal\probe{AV To ffi}}
+\probe{restored}
+
+\end{document}

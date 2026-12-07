@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\originalReset\reset@font
+\def\reset@font{\probe{FONT-RESET}\originalReset}
+\begin{document}X\clearpage\end{document}

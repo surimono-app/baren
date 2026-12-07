@@ -76,6 +76,7 @@ struct LaTeXLoader {
     var passed: [String: [LaTeXOption]] = [:]
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
+    var classNormalSizeMeanings: [TeXSymbol: TeXMeaning] = [:]
 }
 
 extension EngineJob {

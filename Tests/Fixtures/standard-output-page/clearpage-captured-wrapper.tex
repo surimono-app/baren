@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\toks2=\expandafter{\clearpage}
+\edef\savedClear{\the\toks2}
+\ifx\savedClear\clearpage\trace{capture-equal}\else\trace{capture-different}\fi
+\edef\clearpage{\noexpand\trace{prefix}\the\toks2\noexpand\trace{tail}}
+\begin{document}A\clearpage B\clearpage\trace{done}\end{document}

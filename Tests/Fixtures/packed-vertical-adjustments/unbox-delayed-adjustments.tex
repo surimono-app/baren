@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\def\dims#1#2{\typeout{BAREN-ADJ:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\def\state#1{\ifvoid#1\typeout{BAREN-ADJ:void:#1}\else\typeout{BAREN-ADJ:present:#1}\fi}
+\begin{document}
+\def\value{packed}
+\setbox2=\hbox{A\pdfsavepos\write16{BAREN-ADJ:pos:\value:\the\pdflastxpos,\the\pdflastypos}g}
+\setbox0=\vbox{\hsize=60pt\unhcopy2\vadjust{\kern2pt\hbox{N}}\par\unhcopy2\par}\dims{result}0
+\def\value{first}\copy0\clearpage\def\value{second}\box0\clearpage
+\end{document}

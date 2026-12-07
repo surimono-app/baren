@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\originalReset\@resetactivechars
+\def\@resetactivechars{\probe{ACTIVE-RESET}\originalReset}
+\begin{document}X\clearpage\end{document}

@@ -1,0 +1,22 @@
+\documentclass[twoside]{article}
+\usepackage[quiet]{marginnote}
+\pagestyle{empty}
+\makeatletter
+\def\obsTrace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;mn=\themn@abspage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}{\immediate\write16{BAREN-PAPER-SP=\number\paperwidth,\number\paperheight}}
+
+\newcount\obsLocal\newcount\obsGlobal
+\def\obsState#1{\immediate\write16{BAREN-MN:#1;local=\the\obsLocal;global=\the\obsGlobal;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\obsInnerEnd{\obsState{inner-aftergroup}}
+\def\obsOuterEnd{\obsState{output-aftergroup}}
+\g@addto@macro\cl@page{\obsLocal=3\obsState{counter-child}}
+\AtBeginDocument{\g@addto@macro\@outputpage{%
+  \obsState{tail-entry}%
+  \obsLocal=7\global\obsGlobal=9%
+  \begingroup\aftergroup\obsInnerEnd\obsState{nested}\endgroup
+  \aftergroup\obsOuterEnd\obsState{tail-exit}}}
+\begin{document}
+\obsState{body-before}
+X\clearpage
+\obsState{body-after}
+\end{document}

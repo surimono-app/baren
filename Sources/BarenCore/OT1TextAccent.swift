@@ -41,7 +41,7 @@ public struct OT1TextAccent: Sendable {
         }
         let font = try StockTextFace.select(face, at: size)
         func glyph(_ slot: UInt8, _ text: String) throws -> EncodedTextGlyph {
-            if cork, let physical = PSNFSSTimesFace(rawValue: font.name), let missing = physical.missingGlyph(slot) {
+            if cork, let missing = PSNFSSTimesFace(rawValue: font.name)?.missingGlyph(slot) ?? PSNFSSPalatinoFace(rawValue: font.name)?.missingGlyph(slot) {
                 throw BarenError("Original PSNFSS virtual font has no glyph: " + missing)
             }
             guard let w = font.metrics.width(of: slot, at: size),

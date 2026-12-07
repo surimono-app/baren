@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{CAT:meaning=\meaning\char_set_catcode_letter:N}
+\typeout{CAT:before=\the\catcode63}
+\group_begin:
+\char_set_catcode_letter:N ?
+\typeout{CAT:inside=\the\catcode63}
+\group_end:
+\typeout{CAT:after=\the\catcode63}
+\char_set_catcode_letter:N ?
+\typeout{CAT:outer=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,4 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHookNext{shipout/before}{\AddToHookNext{shipout/firstpage}{\trace{firstpage}}}
+\begin{document}A\clearpage\trace{done}\end{document}

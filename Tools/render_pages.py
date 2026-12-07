@@ -19,6 +19,8 @@ def stock_display(assets, names=None):
     """Load just the display catalogs used by these physical TeX font names."""
     fonts, notices = {}, []
     def catalog(name):
+        if name.startswith("ppl"):
+            return "BarenPSNFSSPalatinoDisplay"
         if name.startswith("ptm"):
             return "BarenPSNFSSTimesDisplay"
         if name.startswith(("lm", "rm-lm")):
@@ -32,7 +34,8 @@ def stock_display(assets, names=None):
                                    ("BarenCompanionDisplay", "EC-Fonts-License.txt"),
                                    ("BarenECDisplay", "EC-Fonts-License.txt"),
                                    ("BarenLatinModernDisplay", "BarenLatinModern-License.txt"),
-                                   ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License.txt")]:
+                                   ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License.txt"),
+                                   ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License.txt")]:
         requested = None if names is None else [name for name in names if catalog(name) == database]
         if requested == []:
             continue

@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\skip_set:Nn\l_probe_skip{7pt plus 2fil}
+\cs_new_eq:NN\probe_saved_dim_zero:N\dim_zero:N
+\cs_set_protected:Npn\dim_zero:N#1{\typeout{SKIP:replacement-dimension}}
+\skip_zero:N\l_probe_skip
+\typeout{SKIP:saved-zero=\the\l_probe_skip}
+\dim_zero:N\l_probe_skip
+\cs_set_eq:NN\dim_zero:N\probe_saved_dim_zero:N
+\cs_new_eq:NN\probe_saved_skip_zero:N\skip_zero:N
+\cs_set_protected:Npn\skip_zero:N#1{\typeout{SKIP:current-named}\probe_saved_skip_zero:N#1}
+\skip_zero:c{l_probe_skip}
+\cs_set_eq:NN\skip_zero:N\probe_saved_skip_zero:N
+\ExplSyntaxOff
+\begin{document}X\end{document}

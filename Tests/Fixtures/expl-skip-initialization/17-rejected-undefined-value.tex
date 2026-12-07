@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\typeout{SKIP:before-invalid}
+\skip_set:cV{l_probe_skip}\l_probe_undefined_skip
+\typeout{SKIP:unreachable}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\let\savedaa\aa\let\savedAA\AA
+\probe{\aa\AA å Å}
+{\def\r#1{X#1}\probe{\aa\AA\savedaa\savedAA}}
+\probe{\aa\AA}
+\end{document}

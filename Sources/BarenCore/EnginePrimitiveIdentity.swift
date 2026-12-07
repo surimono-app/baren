@@ -33,7 +33,7 @@ extension EngineJob {
         scriptstyle setbox sfcode skewchar skip skipdef spacefactor spaceskip span special splitmaxdepth splittopskip string
         tabskip textfont textstyle the thickmuskip thinmuskip time toks toksdef tolerance topskip tracinglostchars
         uccode uchyph underline unexpanded unhbox unhcopy unless unkern unpenalty unskip unvbox unvcopy uppercase
-        vbadness vbox vfil vfill vfilneg vfuzz voffset vrule vsize vskip vsplit vss vtop wd widowpenalty
+        vadjust vbadness vbox vfil vfill vfilneg vfuzz voffset vrule vsize vskip vsplit vss vtop wd widowpenalty
         write xdef xspaceskip year
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)).union([" ", "/", "-"]).union(pdfAbsoluteConditionCodes.keys)
         .union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)

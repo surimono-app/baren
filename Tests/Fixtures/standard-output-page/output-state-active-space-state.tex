@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\begingroup\lccode`~=32\lowercase{\endgroup\def~{SP}\def\meaningSpace{\meaning~}}
+\AddToHook{shipout/before}{\probe{SPACE:\meaningSpace}}
+\begin{document}X\clearpage\end{document}

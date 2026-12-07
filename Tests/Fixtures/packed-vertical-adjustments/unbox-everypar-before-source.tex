@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\def\dims#1#2{\typeout{BAREN-ADJ:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\def\state#1{\ifvoid#1\typeout{BAREN-ADJ:void:#1}\else\typeout{BAREN-ADJ:present:#1}\fi}
+\begin{document}
+\newcount\hits\let\savedUncopy\unhcopy
+\setbox2=\hbox{OLD}\setbox3=\hbox{NEW}
+\setbox0=\vbox{\hsize=60pt\everypar{\global\advance\hits1\setbox2=\copy3\typeout{BAREN-ADJ:hook:\the\hits}}\savedUncopy2\par}
+\typeout{BAREN-ADJ:hooks:\the\hits}\dims{result}0\state2\box0
+\end{document}

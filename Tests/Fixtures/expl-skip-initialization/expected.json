@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "formatSHA256": "5511ae079a99144a086e1c9328adf41f84e97bfe9dc505187e1092ec99b9a4ab"
+  },
+  "cases": {
+    "01-reserved-meanings.tex": {
+      "sha256": "23de66445c4ea199cf83dde661a53a5396c363ac4a2074810dc378f0aa5ea765",
+      "exit": 0,
+      "trace": [
+        "SKIP:zero=\\skip14/0.0pt",
+        "SKIP:maximum=\\skip15/16383.99998pt",
+        "SKIP:local-a=\\skip16/0.0pt",
+        "SKIP:local-b=\\skip17/0.0pt",
+        "SKIP:global-a=\\skip18/0.0pt",
+        "SKIP:global-b=\\skip19/0.0pt",
+        "SKIP:zero-helper=\\protected\\long macro:#1->#1=\\c_zero_skip ",
+        "SKIP:global-zero-helper=\\protected\\long macro:#1->\\tex_global:D #1=\\c_zero_skip ",
+        "SKIP:new-helper=\\protected\\long macro:#1->\\skip_if_exist:NTF #1{\\skip_zero:N #1}{\\skip_new:N #1}",
+        "SKIP:new-global-helper=\\protected\\long macro:#1->\\skip_if_exist:NTF #1{\\skip_gzero:N #1}{\\skip_new:N #1}",
+        "SKIP:zero-alias=true",
+        "SKIP:global-zero-alias=true"
+      ],
+      "errors": []
+    },
+    "02-create-and-clear.tex": {
+      "sha256": "e90105c3e8c4d0b0d9c07bcba737e5563e78c0f125a7f8d9fd4285a9a0d9b2ad",
+      "exit": 0,
+      "trace": [
+        "SKIP:new=0.0pt",
+        "SKIP:existing=0.0pt",
+        "SKIP:named=0.0pt",
+        "SKIP:global-new=0.0pt"
+      ],
+      "errors": []
+    },
+    "03-scope-and-global-names.tex": {
+      "sha256": "7f29f3f84b776118c5f96378e316e280d565cf04d1effc44fd2629d383857390",
+      "exit": 0,
+      "trace": [
+        "SKIP:local=0.0pt",
+        "SKIP:restored=7.0pt plus 2.0pt minus 1.0pt",
+        "SKIP:global=0.0pt",
+        "SKIP:new-name=present",
+        "SKIP:new-value=0.0pt"
+      ],
+      "errors": []
+    },
+    "04-globaldefs.tex": {
+      "sha256": "c2d8d2416be9842e44b3c297e6d4c24d1b8d2e676d20ce44e97b759a2c2b561f",
+      "exit": 0,
+      "trace": [
+        "SKIP:positive=0.0pt",
+        "SKIP:negative-inner=0.0pt",
+        "SKIP:negative-outer=7.0pt plus 2.0pt",
+        "SKIP:negative-name=missing"
+      ],
+      "errors": []
+    },
+    "05-current-existence-predicate.tex": {
+      "sha256": "6928de20498e33b903791b9d2329d46ef05943e4c2eb8d636ef1652c90d16b8c",
+      "exit": 0,
+      "trace": [
+        "SKIP:predicate",
+        "SKIP:constructor",
+        "SKIP:predicate",
+        "SKIP:constructor"
+      ],
+      "errors": []
+    },
+    "06-current-zero-and-saved-wrapper.tex": {
+      "sha256": "0e8fde517f967c778fe9ee1b7032c5b63f3961ee8c1a547acb464006e766cbdc",
+      "exit": 0,
+      "trace": [
+        "SKIP:current-zero",
+        "SKIP:current-global-zero",
+        "SKIP:replaced-public",
+        "SKIP:value=0.0pt"
+      ],
+      "errors": []
+    },
+    "07-current-constructor-and-prefilled-register.tex": {
+      "sha256": "44e954a7c29dae824e0b2c4ecd62a93210e420a17a35a8c5d79a0d39bde01342",
+      "exit": 0,
+      "trace": [
+        "SKIP:preloaded=3.0pt plus 2.0fil",
+        "SKIP:custom=9.0pt"
+      ],
+      "errors": []
+    },
+    "08-named-current-base.tex": {
+      "sha256": "0aaa4b33a7b37713c0e0bfe48d4294b7697a851ca1443d86fb395c4f7aa504a6",
+      "exit": 0,
+      "trace": [
+        "SKIP:current-base=\\l_probe_first_skip",
+        "SKIP:current-base=\\l_probe_second_skip",
+        "SKIP:first=0.0pt/second=0.0pt"
+      ],
+      "errors": []
+    },
+    "09-assignment-callback-order.tex": {
+      "sha256": "fd13cee3de93dc2de4a6ca289a210dc24953d4c92a9f3076214b6ad3c424ed63",
+      "exit": 0,
+      "trace": [
+        "SKIP:hook=0.0pt/next=the letter Z",
+        "SKIP:hook=0.0pt/next=the letter Q",
+        "SKIP:allocation-hook=undefined",
+        "SKIP:allocation-value=0.0pt"
+      ],
+      "errors": []
+    },
+    "10-zero-dimension-alias.tex": {
+      "sha256": "933b16f57b527420833696a552420f1d6601f923b28be28e5c478ae5902e5247",
+      "exit": 0,
+      "trace": [
+        "SKIP:saved-zero=0.0pt",
+        "SKIP:replacement-dimension",
+        "SKIP:current-named"
+      ],
+      "errors": []
+    },
+    "11-mutable-zero-register.tex": {
+      "sha256": "5895a295bebecde53e2f1e33a3e54c3bbfaf0935ee39cd0303625f3c0a64e001",
+      "exit": 0,
+      "trace": [
+        "SKIP:copied-glue=3.0pt plus 4.0fil minus 5.0pt",
+        "SKIP:copied-width=3.0pt",
+        "SKIP:restored-constant=0.0pt"
+      ],
+      "errors": []
+    },
+    "12-name-and-value-variants.tex": {
+      "sha256": "5a924ded3fcf5b0199bffc58f5794879cb330c173c4a2e266964cef9901e450b",
+      "exit": 0,
+      "trace": [
+        "SKIP:NV=3.0pt plus 4.0fill minus 2.0pt",
+        "SKIP:cV=3.0pt plus 4.0fill minus 2.0pt",
+        "SKIP:token-list=5.0pt plus 2.0fil",
+        "SKIP:expression=6.0pt plus 8.0fill minus 4.0pt"
+      ],
+      "errors": []
+    },
+    "13-current-setter-and-saved-primitive.tex": {
+      "sha256": "12f5dca73fe7a093b456db8d9209469c03278400ed5f7cb64d0075a763dd31d7",
+      "exit": 0,
+      "trace": [
+        "SKIP:current-setter",
+        "SKIP:current-value=6.0pt plus 3.0fil",
+        "SKIP:saved-primitive=8.0pt plus 1.0pt"
+      ],
+      "errors": []
+    },
+    "14-relax-name-and-predicate-alias.tex": {
+      "sha256": "96e6f4a6bd84ff44b1a42de8622762ca5050380a0d8ed7002e6810d28d90a6e2",
+      "exit": 0,
+      "trace": [
+        "SKIP:relax-new=0.0pt",
+        "SKIP:saved-predicate=exists"
+      ],
+      "errors": []
+    },
+    "15-invalid-named-target.tex": {
+      "sha256": "ef5fce73ba8e61b35f335dcac18242a84557bfe72db543d16ad232a2e27afaed",
+      "exit": 1,
+      "trace": [
+        "SKIP:before-invalid"
+      ],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "16-rejected-forced-duplicate.tex": {
+      "sha256": "3ff115996cd1fa1e9e6cc520ba295869d8676d12b0a19c7e830824e219280a74",
+      "exit": 1,
+      "trace": [
+        "SKIP:before-invalid"
+      ],
+      "errors": [
+        "! LaTeX Error: Control sequence \\l_probe_skip already defined."
+      ]
+    },
+    "17-rejected-undefined-value.tex": {
+      "sha256": "c051155da4f9fee9e7dd800373c0059317008c27194f265489a691afaf9114a5",
+      "exit": 1,
+      "trace": [
+        "SKIP:before-invalid"
+      ],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    }
+  }
+}

@@ -203,8 +203,12 @@ final class EngineJob {
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
+    var hookOrderingCache: [String: CachedHookOrder] = [:]
     var namedHooks = ["label": DocumentHook(reversed: false, argumentCount: 1),
-                      "selectfont": DocumentHook(reversed: false, argumentCount: 0)]
+                      "selectfont": DocumentHook(reversed: false, argumentCount: 0),
+                      "shipout": DocumentHook(reversed: false, argumentCount: 0),
+                      "shipout/before": DocumentHook(reversed: false, argumentCount: 0),
+                      "shipout/after": DocumentHook(reversed: false, argumentCount: 0)]
     var firstPageDVIMaterial: [TeXToken] = []
     var firstPageDVIPaper: PDFMediaRegisters?
     var dviHeaderFiles: [String] = []
@@ -231,6 +235,7 @@ final class EngineJob {
     var innerMathList: Bool?
     var storedBoxGroups: [Int: (register: Int, global: Bool)] = [:]
     var verticalBoxLevels: [InternalVerticalMode] = []
+    var packedVerticalAdjustments: [Int: [PackedVerticalNode]] = [:]
     var inRestrictedHorizontalBox: Bool {
         let vertical = verticalBoxLevels.last?.group ?? 0
         return horizontalBoxGroups.keys.contains { $0 > vertical } || measuredGroups.keys.contains { $0 > vertical }
@@ -276,6 +281,7 @@ final class EngineJob {
     var counterChildren: [String: Set<String>] = [:]
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false
+    var standardOutputPageContext: StandardOutputPageContext?
 
     static let layoutDefaults: [String: Int64] = [
         "paperwidth": 360, "paperheight": 220, "textwidth": 300, "textheight": 155,
@@ -431,6 +437,14 @@ final class EngineJob {
                         // to the first marker assignment and change its input.
                         guard afterAssignmentToken == nil else {
                             throw fail("Pending afterassignment at a file completion boundary is unsupported")
+                        }
+                        if file.ext == "cls", loader.stack.count == 1 {
+                            // The file and its options provide the baseline.
+                            // Capture it before external class/after hooks.
+                            for name in Self.standardOutputNormalSizeNames {
+                                let symbol = TeXSymbol.control(name)
+                                loader.classNormalSizeMeanings[symbol] = state.definitions[symbol]
+                            }
                         }
                         file.startedEndHook = true
                         try push([controlToken("baren@finishloadedfile")])

@@ -1,0 +1,20 @@
+\documentclass[twoside]{article}
+\usepackage[quiet]{marginnote}
+\pagestyle{empty}
+\makeatletter
+\def\obsTrace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;mn=\themn@abspage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}{\immediate\write16{BAREN-PAPER-SP=\number\paperwidth,\number\paperheight}}
+
+\AddToHook{shipout/before}{\obsTrace{shipout-before}}
+\AddToHook{shipout/after}{\obsTrace{shipout-after}}
+\g@addto@macro\cl@page{\obsTrace{counter-child}}
+\AtBeginDocument{\g@addto@macro\@outputpage{\obsTrace{output-tail}}}
+\begin{document}
+\obsTrace{body-one}
+\noindent A\pdfsavepos
+\write16{BAREN-MN:deferred-one;page=\thepage;mn=\themn@abspage;x=\the\pdflastxpos;y=\the\pdflastypos;level=\the\currentgrouplevel;type=\the\currentgrouptype}
+\clearpage\obsTrace{body-two}
+\noindent B\pdfsavepos
+\write16{BAREN-MN:deferred-two;page=\thepage;mn=\themn@abspage;x=\the\pdflastxpos;y=\the\pdflastypos;level=\the\currentgrouplevel;type=\the\currentgrouptype}
+\clearpage\obsTrace{body-after}
+\end{document}

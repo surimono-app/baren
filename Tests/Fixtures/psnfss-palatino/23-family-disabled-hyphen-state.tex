@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\font\pal=pplr8t
+\typeout{BAREN-PPL:before=\the\hyphenchar\pal}
+{\DeclareFontFamily{T1}{ppl}{\hyphenchar\font-1}
+\DeclareFontShape{T1}{ppl}{m}{probe}{<->pplr8t}{}
+\fontshape{probe}\selectfont\typeout{BAREN-PPL:inside=\the\hyphenchar\pal}\probe{AV ffi}}
+\typeout{BAREN-PPL:after=\the\hyphenchar\pal}
+\probe{AV ffi}
+\end{document}

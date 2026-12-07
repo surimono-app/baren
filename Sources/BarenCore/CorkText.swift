@@ -458,7 +458,9 @@ enum CorkText {
     // a declaration. An undeclared below-base construction is diagnosed;
     // precomposed cedilla/ogonek characters still use the original T1 slot.
     static let definitions: String = {
-        var lines: [String] = []
+        // These plain-format macros call the current ring accent. Keeping
+        // them as macros also preserves saved aliases and local replacement.
+        var lines: [String] = [#"\def\aa{\r a}\def\AA{\r A}"#]
         for (name, value) in accents.sorted(by: { $0.key < $1.key }) {
             lines.append("\\DeclareTextAccent{\\" + name + "}{T1}{" + String(value.slot) + "}")
         }

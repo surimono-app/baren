@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\originalSloppy\sloppy
+\def\sloppy{\probe{SLOPPY}\originalSloppy}
+\begin{document}X\clearpage\end{document}

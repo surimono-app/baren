@@ -75,6 +75,7 @@ private struct PackedSpan {
 }
 
 private struct Word {
+    var verticalAdjustments: [Int] = []
     // A nested box stays indivisible when the enclosing hbox is unpacked.
     // The fragment range also preserves dimensions explicitly assigned to it.
     var packedSpans: [Int: PackedSpan] = [:]
@@ -330,6 +331,7 @@ struct ParagraphLayout {
     private var horizontalBoxes: [OpenHorizontalBox] = []
     private var packedParagraphPenalties: [Int64] = []
     private var packedParagraphLines: [Word]?
+    private var packedParagraphSource: SourcePoint?
     private var packingLine: Word?
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private var leaderPacking = HorizontalLeaderPacking()
@@ -632,7 +634,7 @@ struct ParagraphLayout {
                  .verticalGlue, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
@@ -1291,6 +1293,13 @@ struct ParagraphLayout {
             if !wasHorizontal { try flushVerticalBox() }
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
         case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
+        case let .packedVerticalAdjustment(id, point):
+            guard packedParagraphLines != nil, horizontalMode, horizontalBoxes.isEmpty else {
+                throw EngineDiagnostic(point: point, reason: "Vertical adjustments outside a packed paragraph are unsupported")
+            }
+            word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
+            lastHorizontalGlue = nil
+            nextTextStartsFragment = true
         case .endBoxMeasurement: try endBoxMeasurement(storeAs: nil)
         case .storeMeasuredBox(let id): try endBoxMeasurement(storeAs: id)
         case let .beginHorizontalBox(width, leader, point):
@@ -2592,27 +2601,49 @@ struct ParagraphLayout {
     // hyphenation pass. Explicit discretionary breaks remain independent.
     private mutating func insertDiscretionaries(usePatterns: Bool) throws {
         var resulting: [Word] = []
-        for original in words {
+        func lower(_ byte: UInt8) -> Int {
+            paragraphParameters.lowercaseCodes[Int(byte)] ?? EngineJob.defaultCaseCode(Int(byte), upper: false)
+        }
+        for unsplit in words {
+            // Adjustments after a letter run do not suppress its hyphenation,
+            // even when punctuation follows. They stay on the final piece's
+            // line. Preserve a shaping boundary before that punctuation.
+            var original = unsplit
+            var trailingAdjustments: [Fragment] = []
+            var separatesPunctuation = false
+            if original.fragments.contains(where: { $0.verticalAdjustment != nil }) {
+                let letters = original.fragments.flatMap { Array($0.text.utf8) }.prefix { lower($0) != 0 }.count
+                var offset = 0
+                var cutsLetters = false
+                for fragment in original.fragments {
+                    if fragment.verticalAdjustment != nil {
+                        cutsLetters = cutsLetters || offset < letters
+                        separatesPunctuation = separatesPunctuation || offset == letters
+                    }
+                    offset += fragment.text.utf8.count
+                }
+                if !cutsLetters {
+                    trailingAdjustments = original.fragments.filter { $0.verticalAdjustment != nil }
+                    original.fragments.removeAll { $0.verticalAdjustment != nil }
+                }
+            }
             guard (original.gapBefore > 0 || !original.additionalLeading.isEmpty), original.hyphenAtBreak == nil, original.discretionary == nil, original.breakPenalty == 0,
                   original.packedSpans.isEmpty,
                   let first = original.fragments.first, !first.text.isEmpty, !nonhyphenatingFonts.contains(first.font),
                   original.fragments.allSatisfy({ !$0.text.isEmpty && $0.font == first.font && $0.size == first.size
                       && $0.text.unicodeScalars.allSatisfy { $0.value < 128 } }),
                   original.fragments.reduce(0, { $0 + $1.text.utf8.count }) <= 128 else {
-                resulting.append(original)
+                resulting.append(unsplit)
                 continue
             }
             let bytes = original.fragments.flatMap { Array($0.text.utf8) }
-            func lower(_ byte: UInt8) -> Int {
-                paragraphParameters.lowercaseCodes[Int(byte)] ?? EngineJob.defaultCaseCode(Int(byte), upper: false)
-            }
             // TeX stops collecting letters at the first nonletter. Further
             // character nodes in the same run do not invalidate that prefix.
             let alphabetic = bytes.prefix { lower($0) != 0 }
             let language = original.language
             guard let initial = alphabetic.first, alphabetic.count <= 63,
                   paragraphParameters.uppercaseHyphenation > 0 || lower(initial) == Int(initial) else {
-                resulting.append(original)
+                resulting.append(unsplit)
                 continue
             }
             let name = String(String.UnicodeScalarView(alphabetic.compactMap { Unicode.Scalar(lower($0)) }))
@@ -2631,8 +2662,10 @@ struct ParagraphLayout {
                 // Groups do not survive as TeX list nodes. On a hyphenating
                 // pass their same-font letters are reconstructed together,
                 // including ligatures that cross the former group boundary.
-                let reconstructed = reconstitutedHyphenationWord(original, letters: alphabetic.count)
-                let pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
+                let reconstructed = reconstitutedHyphenationWord(original, letters: alphabetic.count,
+                                                                  separatesPunctuation: separatesPunctuation)
+                var pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
+                if !pieces.isEmpty { pieces[pieces.count - 1].fragments += trailingAdjustments }
                 guard resulting.count + pieces.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
                 resulting.append(contentsOf: pieces)
                 continue
@@ -2648,7 +2681,7 @@ struct ParagraphLayout {
                 }
                 cuts.formIntersection(allowed)
             }
-            guard !cuts.isEmpty else { resulting.append(original); continue }
+            guard !cuts.isEmpty else { resulting.append(unsplit); continue }
             let key = FaceKey(font: first.font, size: first.size)
             let selected = try faces[key] ?? ScaledFace(textMetrics(for: first.font, at: first.size), size: first.size, font: first.font)
             guard let hyphen = selected.glyphs[45 - 32] else { throw BarenError("Missing discretionary hyphen") }
@@ -2688,13 +2721,15 @@ struct ParagraphLayout {
                     piece.fragments.append(slice)
                 }
             }
+            piece.fragments += trailingAdjustments
             resulting.append(piece)
         }
         guard resulting.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
         words = resulting
     }
 
-    private func reconstitutedHyphenationWord(_ original: Word, letters: Int) -> Word {
+    private func reconstitutedHyphenationWord(_ original: Word, letters: Int,
+                                            separatesPunctuation: Bool = false) -> Word {
         guard original.fragments.count > 1 else { return original }
         var result = original
         var joined = original.fragments[0]
@@ -2711,6 +2746,7 @@ struct ParagraphLayout {
             // Stop before any later punctuation boundary so ' {} ' never
             // becomes a double-quote ligature as a side effect.
             guard offset <= letters else { break }
+            if separatesPunctuation, count > 0, offset == letters { break }
             if offset > 0 { joined.origins.append((offset: offset, point: fragment.source)) }
             joined.origins += fragment.origins.map { (offset: offset + $0.offset, point: $0.point) }
             joined.text += fragment.text
@@ -3252,6 +3288,13 @@ struct ParagraphLayout {
     }
 
     private mutating func drawFragment(_ fragment: Fragment, at x: Int64, role: String) throws {
+        if let adjustment = fragment.verticalAdjustment {
+            guard packingLine != nil else {
+                throw EngineDiagnostic(point: fragment.source, reason: "Unextracted vertical adjustment in packed material")
+            }
+            packingLine!.verticalAdjustments.append(adjustment)
+            return
+        }
         if packingLine != nil {
             let gap = x - packingLine!.width
             if gap != 0 {
@@ -4071,7 +4114,7 @@ struct ParagraphLayout {
             }
             if var packed = packingLine {
                 let width = lineMeasure.indentSP + lineMeasure.widthSP
-                if width != packed.width, let point = packed.fragments.last?.source {
+                if width != packed.width, let point = packed.fragments.last?.source ?? packedParagraphSource {
                     packed.fragments.append(Fragment(text: "", source: point, link: nil, size: size, width: width - packed.width))
                 }
                 packed.width = width
@@ -4288,6 +4331,7 @@ extension ParagraphLayout {
         guard width > 0 else { throw EngineDiagnostic(point: source, reason: "A packed paragraph requires a positive measure") }
         var child = try internalVerticalBox(width: width)
         child.packedParagraphLines = []
+        child.packedParagraphSource = source
         child.classDocument = classDocument
         child.paperHeight = 16_383 * sp
         child.textHeight = child.paperHeight
@@ -4317,7 +4361,8 @@ extension ParagraphLayout {
             enclosing.storedBoxes[id] = line
             let writes = line.fragments.flatMap(\.deferredOperationIDs)
             enclosing.measuredParagraphLines.append(StoredHorizontalBox(id: id, material: id, writes: writes,
-                precedingPenalty: packedParagraphPenalties[index], width: line.width, height: line.height, depth: line.depth))
+                precedingPenalty: packedParagraphPenalties[index], trailingAdjustments: line.verticalAdjustments,
+                width: line.width, height: line.height, depth: line.depth))
         }
         self = enclosing
     }

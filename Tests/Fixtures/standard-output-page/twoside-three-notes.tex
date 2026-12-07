@@ -1,0 +1,16 @@
+\documentclass[twoside]{article}
+\usepackage[quiet]{marginnote}
+\pagestyle{empty}
+\makeatletter
+\def\obsTrace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;mn=\themn@abspage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}{\immediate\write16{BAREN-PAPER-SP=\number\paperwidth,\number\paperheight}}
+
+\begin{document}
+\obsTrace{first-page}
+\noindent PageOne\marginnote[LONE]{RONE} text.\par\newpage
+\obsTrace{second-page}
+\noindent PageTwo\marginnote[LTWO]{RTWO} text.\par\newpage
+\obsTrace{third-page}
+\noindent PageThree\marginnote[LTHREE]{RTHREE} text.\par\clearpage
+\obsTrace{after-last-page}
+\end{document}

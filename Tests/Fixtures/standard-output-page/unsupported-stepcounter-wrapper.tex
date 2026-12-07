@@ -1,0 +1,5 @@
+\documentclass{article}
+\let\SOLstep\stepcounter
+\def\stepcounter#1{\typeout{BAREN-MN:COUNTER-#1}\SOLstep{#1}}
+\AddToHook{shipout/after}{\typeout{BAREN-MN:SHIPOUT-AFTER}}
+\begin{document}X\clearpage\stepcounter{section}\end{document}

@@ -98,10 +98,8 @@ final class SavePositionTests: XCTestCase {
     func testOnlyVerticalPositionNodesDoNotShipAPage() throws { try compare("only-vertical-node") }
     func testAZeroSizeSavedBoxRetainsItsPositionNode() throws { try compare("save-only-box") }
     func testAFormulaContainingOnlyPositionNodesHasNoInk() throws { try compare("save-only-math") }
-    func testDirectInternalVerticalListPositionIsAnExplicitBoundary() throws {
-        XCTAssertThrowsError(try compile(source("whatsits-internal-vertical-box"))) {
-            XCTAssertTrue(String(describing: $0).contains("Unsupported material in a packed vbox"), String(describing: $0))
-        }
+    func testDirectInternalVerticalListPositionRetainsItsOriginalLocation() throws {
+        try compare("whatsits-internal-vertical-box")
     }
     func testTextLigatureAndKernBoundariesRemainUnchanged() throws { try compare("inline-text-boundaries") }
     func testWritesObserveOnlyEarlierSaveNodesInListOrder() throws { try compare("write-order") }

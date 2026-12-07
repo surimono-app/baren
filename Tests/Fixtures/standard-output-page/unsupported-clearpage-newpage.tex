@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\let\savedNewpage\newpage
+\def\newpage{\trace{newpage}\savedNewpage}
+\begin{document}A\clearpage\trace{done}\end{document}

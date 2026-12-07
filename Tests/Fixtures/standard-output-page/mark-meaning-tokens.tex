@@ -1,0 +1,4 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\obsPayload{Q}\let\savedBottom\botmark
+\AddToHook{shipout/after}{\immediate\write16{BAREN-MN:marks=\meaning\topmark|\meaning\firstmark|\meaning\savedBottom|\meaning\botmarks}{\escapechar=-1\immediate\write16{BAREN-MN:noescape=\meaning\savedBottom}}}
+\begin{document}A\mark{\unexpanded{A{B}\relax\obsPayload#}}\clearpage B\mark{last}\clearpage\end{document}

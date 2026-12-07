@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\let\originalselect\selectfont
+\def\selectfont{\typeout{BAREN-PPL:selector}\originalselect}
+\def\callback{\typeout{BAREN-PPL:assignment}}
+\afterassignment\callback\bfseries\probe{bold}
+
+\end{document}

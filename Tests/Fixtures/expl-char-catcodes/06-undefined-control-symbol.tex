@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_undefine:N\?
+\cs_if_exist:NTF\?{\typeout{CAT:before=defined}}{\typeout{CAT:before=undefined}}
+\char_set_catcode_letter:N\?
+\typeout{CAT:single=\the\catcode63}
+\cs_if_exist:NTF\?{\typeout{CAT:after=defined}}{\typeout{CAT:after=undefined}}
+\tex_catcode:D63=12\scan_stop:
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

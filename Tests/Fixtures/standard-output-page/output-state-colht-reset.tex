@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\savedOutput\@outputpage
+\def\@outputpage{\@colht=12pt\savedOutput\probe{TAIL-COLHT:\number\@colht}}
+\AddToHook{shipout/before}{\probe{BEFORE-COLHT:\number\@colht}}
+\g@addto@macro\cl@page{\probe{COUNTER-COLHT:\number\@colht}}
+\begin{document}X\clearpage\end{document}

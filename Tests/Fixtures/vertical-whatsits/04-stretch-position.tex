@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\pdfpagewidth=200pt\pdfpageheight=180pt
+\def\here#1{\pdfsavepos\write16{BAREN-VIO:pos:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\dims#1#2{\typeout{BAREN-VIO:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\def\report#1{\typeout{BAREN-VIO:last:#1:\the\pdflastxpos,\the\pdflastypos}}
+\def\depth#1{\dimen252=\prevdepth\typeout{BAREN-VIO:depth:#1:\number\dimen252}}
+\begin{document}
+\setbox0=\vbox to40pt{\here{top}\hbox{Ag}\here{after-box}\vfil\here{bottom}}
+\dims{stretched}0\copy0\clearpage\report{shipped}
+\end{document}

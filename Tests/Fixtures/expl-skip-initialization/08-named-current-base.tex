@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\probe_saved_named:c\skip_zero_new:c
+\cs_new_eq:NN\probe_saved_zero_new:N\skip_zero_new:N
+\cs_set_protected:Npn\skip_zero_new:N#1{\typeout{SKIP:current-base=\string#1}\probe_saved_zero_new:N#1}
+\cs_new:Npn\probe_name:{l_probe_first_skip}
+\probe_saved_named:c{\probe_name:}
+\cs_set:Npn\probe_name:{l_probe_second_skip}
+\probe_saved_named:c{\probe_name:}
+\typeout{SKIP:first=\the\l_probe_first_skip/second=\the\l_probe_second_skip}
+\cs_set_eq:NN\skip_zero_new:N\probe_saved_zero_new:N
+\ExplSyntaxOff
+\begin{document}X\end{document}

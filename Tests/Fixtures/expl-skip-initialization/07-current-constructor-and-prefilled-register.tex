@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skipdef\probe_next_skip=\numexpr\count12+1\relax
+\probe_next_skip=3pt plus 2fil\relax
+\skip_zero_new:N\l_probe_preloaded_skip
+\typeout{SKIP:preloaded=\the\l_probe_preloaded_skip}
+\cs_new_eq:NN\probe_saved_constructor:N\skip_new:N
+\cs_set_protected:Npn\skip_new:N#1{\probe_saved_constructor:N#1#1=9pt\relax}
+\skip_zero_new:N\l_probe_custom_skip
+\typeout{SKIP:custom=\the\l_probe_custom_skip}
+\cs_set_eq:NN\skip_new:N\probe_saved_constructor:N
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -22,6 +23,21 @@ DISPLAY = 'BarenPSNFSSTimesDisplay.json'
 MANIFEST = 'MANIFEST-BarenPSNFSSTimes.sha256'
 FACES = {'Times-Roman': 'regular', 'Times-Italic': 'italic',
          'Times-Bold': 'bold', 'Times-BoldItalic': 'bolditalic'}
+
+
+@dataclass(frozen=True)
+class FontFamily:
+    names: tuple
+    directory: str
+    face_names: dict
+    outline_stem: str
+    display_prefix: str
+    display_file: str
+    definitions: tuple
+
+
+TIMES = FontFamily(NAMES, 'times', FACES, 'texgyretermes', 'BarenTermes', DISPLAY,
+                   ('ot1ptm.fd', 't1ptm.fd'))
 
 
 def encoding(path):
@@ -68,13 +84,13 @@ class VirtualGlyph:
 
 
 class PhysicalFont:
-    def __init__(self, name, scale, inputs, map_text, vector, tree, termes):
+    def __init__(self, name, scale, inputs, map_text, vector, tree, termes, family=TIMES):
         line, = [line for line in map_text.splitlines() if line.startswith(name+' ')]
         if termes is None:
             match = re.fullmatch(r'(\w+) ([\w-]+) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc <(\w+\.pfb)\s*', line)
             if not match:
                 raise ValueError(f'Unsupported ps2pk35 map entry: {line}')
-            rel = 'fonts/type1/urw/times/' + match[4]
+            rel = 'fonts/type1/urw/' + family.directory + '/' + match[4]
             path = inputs[rel] = tree / rel
             font = T1Font(str(path))
             if font['FontName'] != match[2] or font['FontMatrix'] != [.001, 0, 0, .001, 0, 0]:
@@ -86,19 +102,19 @@ class PhysicalFont:
             self.license = dict(copyright_text=info['Copyright'], license_text=self.notice,
                                 license_url='')
         else:
-            match = re.fullmatch(r'(\w+) (Times-[A-Za-z]+) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
-            if not match:
+            match = re.fullmatch(r'(\w+) ([A-Za-z]+-[A-Za-z]+) "\s*(?:(\.[0-9]+) SlantFont )?TeXBase1Encoding ReEncodeFont" <8r.enc\s*', line)
+            if not match or match[2] not in family.face_names:
                 raise ValueError(f'Unsupported encoding or font transform in {line}')
-            path = termes / ('texgyretermes-' + FACES[match[2]] + '.otf')
+            path = termes / (family.outline_stem + '-' + family.face_names[match[2]] + '.otf')
             inputs['tex-gyre/'+path.name] = path
             font = TTFont(path)
             if font['head'].unitsPerEm != 1000:
-                raise ValueError('Termes should have 1000 design units per em')
+                raise ValueError('TeX Gyre outlines should have 1000 design units per em')
             self.glyphs = font.getGlyphSet()
             self.cmap = font.getBestCmap()
             self.license = dict(copyright_text=font['name'].getDebugName(0), license_text='GUST Font License',
                                 license_url='https://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt')
-        raw = f'fonts/tfm/adobe/times/{name}.tfm'
+        raw = f'fonts/tfm/adobe/{family.directory}/{name}.tfm'
         inputs[raw] = tree/raw
         self.chars = TFM(str(tree/raw)).chars
         self.scale = scale
@@ -111,7 +127,7 @@ class PhysicalFont:
             # Termes uses Unicode ligature names (f_i, f_l) in its CFF.
             char = agl.toUnicode(name)
             if len(char) != 1 or ord(char) not in self.cmap:
-                raise ValueError(f'No Termes outline for 8r slot {slot} ({name})')
+                raise ValueError(f'No TeX Gyre outline for 8r slot {slot} ({name})')
             name = self.cmap[ord(char)]
         if name == '.notdef':
             raise ValueError(f'Unassigned physical slot {slot}')
@@ -120,7 +136,7 @@ class PhysicalFont:
         return 1000 * self.scale * self.chars[slot]['width']
 
 
-def build(tree, termes, target):
+def build(tree, termes, target, family=TIMES):
     inputs = {}
     def source(relative):
         inputs[relative] = tree/relative
@@ -131,14 +147,14 @@ def build(tree, termes, target):
     map_file = 'psnfss/psnfss.map' if termes is not None else 'tetex/ps2pk35.map'
     fontmap = source('fonts/map/dvips/' + map_file).read_text('ascii')
     notices = set()
-    source('tex/latex/psnfss/ot1ptm.fd')
-    source('tex/latex/psnfss/t1ptm.fd')
+    for definition in family.definitions:
+        source('tex/latex/psnfss/' + definition)
     result = {}
-    for name in NAMES:
+    for name in family.names:
         cork = name.endswith('8t')
         vector = t1 if cork else ot1
-        raw = source(f'fonts/tfm/adobe/times/{name}.tfm')
-        vf = source(f'fonts/vf/adobe/times/{name}.vf')
+        raw = source(f'fonts/tfm/adobe/{family.directory}/{name}.tfm')
+        vf = source(f'fonts/vf/adobe/{family.directory}/{name}.vf')
         result_file = subprocess.run(['vftovp', '-charcode-format=octal', vf, raw], check=True,
                                      capture_output=True, text=True,
                                      env=dict(os.environ, TFMFONTS=str(tree/'fonts/tfm')+'//', LC_ALL='C'))
@@ -148,7 +164,7 @@ def build(tree, termes, target):
         for node in (n for n in nodes if n[0] == 'MAPFONT'):
             prop = {n[0]: n[1:] for n in node[3:]}
             fonts[int(node[2])] = PhysicalFont(prop['FONTNAME'][0], float(prop['FONTAT'][1]),
-                                               inputs, fontmap, base, tree, termes)
+                                               inputs, fontmap, base, tree, termes, family)
         for node in (n for n in nodes if n[0] == 'CHARACTER'):
             slot = int(node[2], 8)
             label = vector[slot] if cork else {138: 'Lslash', 170: 'lslash'}.get(slot, vector[slot])
@@ -190,7 +206,7 @@ def build(tree, termes, target):
         # Cork glyph names supply their own Unicode mapping. The "cmr" aliases
         # apply only to OT1; applying them to Cork would corrupt punctuation.
         physical = next(iter(fonts.values()))
-        prefix = 'BarenTermes' if termes is not None else 'BarenLocalNimbus'
+        prefix = family.display_prefix if termes is not None else 'BarenLocalNimbus'
         aliases = {('t1pt', 23): ['\u200b'], ('t1pt', 26): ['\u0237'],
                    ('t1pt', 32): ['\u2423'], ('t1pt', 223): ['\u1e9e']} if cork else {}
         result[name] = display_face('t1pt' if cork else 'cmr', prefix + name, glyphs, slots, None, {}, {}, aliases,
@@ -206,7 +222,7 @@ def build(tree, termes, target):
                    'inputs': {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in sorted(inputs.items())}}
         (target/'BarenLocalPS2PK35.json').write_text(json.dumps(catalog, separators=(',', ':'))+'\n')
     else:
-        (target/DISPLAY).write_text(json.dumps(result, separators=(',', ':'))+'\n')
+        (target/family.display_file).write_text(json.dumps(result, separators=(',', ':'))+'\n')
     return ''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {key}\n' for key, p in sorted(inputs.items()))
 
 

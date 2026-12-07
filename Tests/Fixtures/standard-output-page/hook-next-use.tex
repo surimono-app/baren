@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}[permanent]{\trace{before}}
+\AddToHookNext{shipout/before}{\trace{before-once}}
+\AddToHookNext{shipout/after}{\trace{after-once}}
+\g@addto@macro\@outputpage{\trace{tail}}
+\begin{document}\clearpage A\clearpage B\clearpage\trace{done}\end{document}

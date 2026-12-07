@@ -1,0 +1,5 @@
+\documentclass{article}
+\begin{document}
+\let\originalAdd\addtocounter
+\def\addtocounter#1#2{\typeout{BAREN-MN:COUNTER-#1}\originalAdd{#1}{#2}}
+X\clearpage\end{document}

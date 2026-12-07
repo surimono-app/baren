@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\skip_new:N\l_source_skip
+\skip_set:Nn\l_source_skip{3pt plus 4fill minus 2pt}
+\skip_set:NV\l_probe_skip\l_source_skip
+\typeout{SKIP:NV=\the\l_probe_skip}
+\skip_set:cV{l_probe_skip}\l_source_skip
+\typeout{SKIP:cV=\the\l_probe_skip}
+\tl_set:Nn\l_tmpa_tl{5pt plus 2fil}
+\skip_set:cV{l_probe_skip}\l_tmpa_tl
+\typeout{SKIP:token-list=\the\l_probe_skip}
+\skip_set:cn{l_probe_skip}{\l_source_skip * 2}
+\typeout{SKIP:expression=\the\l_probe_skip}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,6 @@
+\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+\AddToHook{class/article/after}{\g@addto@macro\normalsize{\probe{NORMAL-SIZE-CLASS-AFTER}}}
+\documentclass{article}\pagestyle{empty}
+\AddToHook{shipout/before}{\probe{BEFORE}}
+\begin{document}X\clearpage\end{document}

@@ -62,6 +62,7 @@ extension EngineJob {
             case .penalty: return .space(0)
             case .previousDepth: throw fail("Changing previous depth between tabular rows is unsupported")
             case .mark: throw fail("Marks between tabular rows are unsupported")
+            case .deferredIO: throw fail("Deferred stream operations between tabular rows are unsupported")
             case .box: throw fail("Boxes between tabular rows are unsupported")
             }
         }

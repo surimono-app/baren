@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\cat_probe_setter:nn\char_set_catcode:nn
+\edef\cat_probe_expanded:{\char_set_catcode_math_superscript:N ?}
+\typeout{CATHELP:edef-superscript=\meaning\cat_probe_expanded:}
+\typeout{CATHELP:unexecuted-superscript=\the\catcode63}
+\edef\cat_probe_expanded:{\char_set_catcode_other:N ?}
+\typeout{CATHELP:edef-other=\meaning\cat_probe_expanded:}
+\typeout{CATHELP:unexecuted-other=\the\catcode63}
+\edef\cat_probe_expanded:{\char_set_catcode_space:N ?}
+\typeout{CATHELP:edef-space=\meaning\cat_probe_expanded:}
+\typeout{CATHELP:unexecuted-space=\the\catcode63}
+\cs_set_protected:Npn\char_set_catcode:nn#1#2{\typeout{CATHELP:long=[\detokenize{#1}]/#2}}
+\char_set_catcode_math_superscript:N{\par}
+\char_set_catcode_other:N{\par}
+\char_set_catcode_space:N{\par}
+\cs_set_eq:NN\char_set_catcode:nn\cat_probe_setter:nn
+\ExplSyntaxOff
+\begin{document}X\end{document}

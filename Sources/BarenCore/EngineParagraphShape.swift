@@ -48,7 +48,7 @@ extension EngineJob {
         default: character = category == 11 || category == 12 || category == 3 || (16...19).contains(category ?? -1)
         }
         let companion = fontProfile == .computerModern && name.map { EncodedTextSymbol.named[$0] != nil || EncodedTextSymbol.composites.contains($0) } == true
-        guard explicit || character || companion || ["char", "rule", "vrule", "discretionary", "-", "hskip", "hfil", "hfill", "hss", "hfilneg", " ", "(", "href", "hyperlink"].contains(name) else { return false }
+        guard explicit || character || companion || ["char", "rule", "vrule", "discretionary", "-", "hskip", "hfil", "hfill", "hss", "hfilneg", "unhbox", "unhcopy", " ", "(", "href", "hyperlink"].contains(name) else { return false }
         if pageProbeIndex == events.count, pageProbe?.currentSpaceFactor != nil { return false }
         try advanceLayoutProbe()
         guard pageProbe?.currentSpaceFactor == nil else { return false }

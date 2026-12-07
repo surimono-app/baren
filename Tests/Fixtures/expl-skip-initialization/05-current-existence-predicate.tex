@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\cs_new_eq:NN\probe_saved_predicate:NTF\skip_if_exist:NTF
+\cs_new_eq:NN\probe_saved_constructor:N\skip_new:N
+\cs_set:Npn\skip_if_exist:NTF#1#2#3{\typeout{SKIP:predicate}\use:n{#3}}
+\cs_set_protected:Npn\skip_new:N#1{\typeout{SKIP:constructor}}
+\skip_zero_new:N\l_probe_skip
+\skip_gzero_new:c{l_probe_skip}
+\cs_set_eq:NN\skip_if_exist:NTF\probe_saved_predicate:NTF
+\cs_set_eq:NN\skip_new:N\probe_saved_constructor:N
+\ExplSyntaxOff
+\begin{document}X\end{document}

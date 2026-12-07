@@ -219,6 +219,7 @@ extension EngineJob {
         if documentInitializationStarted && hook == "shipout/firstpage" {
             try checkHookCompilationValueProtection()
         }
+        hookOrderingCache.removeValue(forKey: hook)
         switch hook {
         case "begindocument": try registerDocumentHook(.begin, tokens: code, file: label)
         case "enddocument": try registerDocumentHook(.end, tokens: code, file: label)
@@ -239,13 +240,14 @@ extension EngineJob {
         case "enddocument": removed = documentHooks[.end, default: DocumentHook()].remove(label: label)
         default: removed = namedHooks[hook]?.remove(label: label) ?? false
         }
+        if removed { hookOrderingCache.removeValue(forKey: hook) }
         // Document hooks keep next-use code separately from their permanent
         // contributions. Removing every label must clear both stores.
         if label == "*", hook == "begindocument" || hook == "enddocument" {
             namedHooks[hook]?.nextContributions.removeAll()
         }
         if !removed {
-            messages.append("LaTeX hooks Warning: Cannot remove label '" + label + "' from hook '" + hook + "'")
+            try recordTranscript("LaTeX hooks Warning: Cannot remove label '" + label + "' from hook '" + hook + "'")
         }
     }
 
@@ -339,6 +341,7 @@ extension EngineJob {
         pending.declaredReversed = reversed
         pending.argumentCount = count
         namedHooks[hook] = pending
+        hookOrderingCache.removeValue(forKey: hook)
     }
 
     private func registeredContributions(_ hook: String, once: Bool) throws -> [DocumentHook.Contribution] {
@@ -412,6 +415,7 @@ extension EngineJob {
     }
 
     private func registerDocumentHook(_ kind: DocumentHookKind, tokens: [TeXToken], file: String?) throws {
+        hookOrderingCache.removeValue(forKey: kind == .begin ? "begindocument" : "enddocument")
         switch documentHooks[kind, default: DocumentHook()].phase {
         case .pending:
             documentHooks[kind, default: DocumentHook()].add(tokens, file: file)
@@ -443,7 +447,10 @@ extension EngineJob {
             tokens += [controlToken("if@noskipsec"), controlToken("leavevmode"),
                        controlToken("global"), controlToken("@noskipsecfalse"), controlToken("fi")]
         }
-        if kind == .end && (!tokens.isEmpty || hasNamedEndHook) { tokens.append(controlToken("baren@endcheck")) }
+        // The current clearpage is observable even when no end hook was
+        // registered and no material remains. Packages can wrap it, so the
+        // final native flush cannot replace this ordinary macro invocation.
+        if kind == .end { tokens.append(controlToken("baren@endcheck")) }
         if tokens.isEmpty {
             if kind == .end { finishDocumentHook(kind); return }
             guard frames.count < 512 else { throw fail("Document hook nesting limit exceeded") }

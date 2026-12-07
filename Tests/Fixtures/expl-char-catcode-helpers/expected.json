@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "formatSHA256": "5511ae079a99144a086e1c9328adf41f84e97bfe9dc505187e1092ec99b9a4ab"
+  },
+  "cases": {
+    "01-meanings-and-categories.tex": {
+      "sha256": "91857a7305a5b742b4f161e73c4611ed9f16cc68d4598febb3765bdf94948311",
+      "exit": 0,
+      "trace": [
+        "CATHELP:meaning-superscript=\\protected\\long macro:#1->\\char_set_catcode:nn {`#1}{7}",
+        "CATHELP:category-superscript=7",
+        "CATHELP:meaning-other=\\protected\\long macro:#1->\\char_set_catcode:nn {`#1}{12}",
+        "CATHELP:category-other=12",
+        "CATHELP:meaning-space=\\protected\\long macro:#1->\\char_set_catcode:nn {`#1}{10}",
+        "CATHELP:category-space=10"
+      ],
+      "errors": []
+    },
+    "02-local-global-scope.tex": {
+      "sha256": "f812fa446a447767d1a9844cf7630da86bb17065ab4d5b94c3f34a40630d1cc7",
+      "exit": 0,
+      "trace": [
+        "CATHELP:local-superscript=7",
+        "CATHELP:restored-superscript=11",
+        "CATHELP:global-superscript=7",
+        "CATHELP:local-other=12",
+        "CATHELP:restored-other=11",
+        "CATHELP:global-other=12",
+        "CATHELP:local-space=10",
+        "CATHELP:restored-space=11",
+        "CATHELP:global-space=10"
+      ],
+      "errors": []
+    },
+    "03-globaldefs.tex": {
+      "sha256": "9d81150b0febd2e4ad8ae9665a9debcc41eaff60e4187f52ac09f7e223fd2541",
+      "exit": 0,
+      "trace": [
+        "CATHELP:positive-superscript=7",
+        "CATHELP:negative-inner-superscript=7",
+        "CATHELP:negative-outer-superscript=11",
+        "CATHELP:positive-other=12",
+        "CATHELP:negative-inner-other=12",
+        "CATHELP:negative-outer-other=11",
+        "CATHELP:positive-space=10",
+        "CATHELP:negative-inner-space=10",
+        "CATHELP:negative-outer-space=11"
+      ],
+      "errors": []
+    },
+    "04-afterassignment.tex": {
+      "sha256": "676de5c0a40eaf0b86a4a50244808257c8f44a15c415eef6b96f4457c33672a5",
+      "exit": 0,
+      "trace": [
+        "CATHELP:hook=7",
+        "CATHELP:after-superscript=7",
+        "CATHELP:hook=12",
+        "CATHELP:after-other=12",
+        "CATHELP:hook=10",
+        "CATHELP:after-space=10"
+      ],
+      "errors": []
+    },
+    "05-saved-aliases-current-setter.tex": {
+      "sha256": "5d4b5774088e467f606c38d1d846c0b0cbe2966e9a55b174dee7601833e6a54f",
+      "exit": 0,
+      "trace": [
+        "CATHELP:current=63/7",
+        "CATHELP:saved-superscript=7",
+        "CATHELP:public-superscript",
+        "CATHELP:unmodified-superscript=12",
+        "CATHELP:current=63/12",
+        "CATHELP:saved-other=12",
+        "CATHELP:public-other",
+        "CATHELP:unmodified-other=12",
+        "CATHELP:current=63/10",
+        "CATHELP:saved-space=10",
+        "CATHELP:public-space",
+        "CATHELP:unmodified-space=12"
+      ],
+      "errors": []
+    },
+    "06-protected-expansion-and-long.tex": {
+      "sha256": "bb8c8a9c1635892b78ac717e6cc7621a584011e78d60627665c95465dbf4575c",
+      "exit": 0,
+      "trace": [
+        "CATHELP:edef-superscript=macro:->\\char_set_catcode_math_superscript:N ?",
+        "CATHELP:unexecuted-superscript=12",
+        "CATHELP:edef-other=macro:->\\char_set_catcode_other:N ?",
+        "CATHELP:unexecuted-other=12",
+        "CATHELP:edef-space=macro:->\\char_set_catcode_space:N ?",
+        "CATHELP:unexecuted-space=12",
+        "CATHELP:long=[`\\par ]/7",
+        "CATHELP:long=[`\\par ]/12",
+        "CATHELP:long=[`\\par ]/10"
+      ],
+      "errors": []
+    },
+    "07-control-symbol-names.tex": {
+      "sha256": "691486aa880dda96c0aef394ac92cc569d4f009ae0f85c794a00abb5dd3ad6ee",
+      "exit": 0,
+      "trace": [
+        "CATHELP:defined-superscript=7/macro:->\\cat_probe_undefined: ",
+        "CATHELP:defined-other=12/macro:->\\cat_probe_undefined: ",
+        "CATHELP:defined-space=10/macro:->\\cat_probe_undefined: ",
+        "CATHELP:undefined-superscript=7/undefined",
+        "CATHELP:undefined-other=12/undefined",
+        "CATHELP:undefined-space=10/undefined"
+      ],
+      "errors": []
+    },
+    "08-invalid-superscript-word.tex": {
+      "sha256": "69dd717e08c19caf9f0a7c929dd48f810461248bacc57ce860e65954b366ba18",
+      "exit": 1,
+      "trace": [
+        "CATHELP:before-invalid"
+      ],
+      "errors": [
+        "! Improper alphabetic constant."
+      ]
+    },
+    "09-invalid-other-word.tex": {
+      "sha256": "8fe7c548a8c99aac9c5290286175d6cafc07003c4f69e58c3364b7b3dad330b5",
+      "exit": 1,
+      "trace": [
+        "CATHELP:before-invalid"
+      ],
+      "errors": [
+        "! Improper alphabetic constant."
+      ]
+    },
+    "10-invalid-space-word.tex": {
+      "sha256": "0ba05965c7e449f6cf8781a04076cf280b2cbc2ab3a223e4d279fd717e216507",
+      "exit": 1,
+      "trace": [
+        "CATHELP:before-invalid"
+      ],
+      "errors": [
+        "! Improper alphabetic constant."
+      ]
+    },
+    "11-saved-primitive-aliases.tex": {
+      "sha256": "fc6c3230abda3da77d9bed9b69e49a3e2eec4cae93a2d2a709487f7d8ddacc64",
+      "exit": 0,
+      "trace": [
+        "CATHELP:globaldefs=\\globaldefs",
+        "CATHELP:afterassignment=\\afterassignment",
+        "CATHELP:global-after-shadow=11",
+        "CATHELP:saved-hook=12",
+        "CATHELP:local-after-shadow=7"
+      ],
+      "errors": []
+    }
+  }
+}

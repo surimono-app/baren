@@ -15,13 +15,31 @@ struct ReferenceState {
     var initialLists: [String: String] = [:]
     var replayingAuxiliary = false
     var used = false
+    var openedDocumentAuxiliary = false
+    var customAuxiliaryWrites = false
     var writeEnabled = true
     var initialAux: String?
     var initialPartAux: [String: String] = [:]
 }
 
 extension EngineJob {
+    // The format's generic, namespaced auxiliary record reader from
+    // LaTeX base ltlabels.dtx. Keep its ordinary macro and group semantics.
+    // See Notices/LaTeX-command-format.md (LPPL-1.3c-or-later).
+    static let referenceRecordKernel = #"""
+    \def\@newl@bel#1#2#3{{%
+      \@ifundefined{#1@#2}%
+        \relax
+        {\gdef\@multiplelabels{%
+           \@latex@warning@no@line{There were multiply-defined labels}}%
+         \@latex@warning@no@line{Label `#2' multiply defined}}%
+      \global\@namedef{#1@#2}{#3}}}
+    \@onlypreamble\@newl@bel
+    \let\@multiplelabels\relax
+    """#
+
     func beginReferences() throws {
+        refs.openedDocumentAuxiliary = true
         if refs.writeEnabled { io.writers[1] = io.auxPath }
         if let input = try virtualInput(io.auxPath) {
             refs.initialAux = input.text

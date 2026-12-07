@@ -80,6 +80,7 @@ extension BarenFontFace {
     var isCork: Bool {
         switch self {
         case .psnfss(let physical): return physical.isT1
+        case .psnfssPalatino: return true
         case .computerModern(let name): return ECTextFonts.names.contains(name)
         default: return false
         }

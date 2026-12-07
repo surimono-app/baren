@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{AV To ff fi fl ffi ffl ``quote'' `single' -- --- << >> ,, !` ?`}
+\probe{\char34\char39\char60\char62\char92\char94\char95\char96\char123\char124\char125\char126}
+
+\end{document}

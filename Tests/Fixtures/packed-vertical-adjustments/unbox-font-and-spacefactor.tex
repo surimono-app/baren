@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\def\dims#1#2{\typeout{BAREN-ADJ:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\def\state#1{\ifvoid#1\typeout{BAREN-ADJ:void:#1}\else\typeout{BAREN-ADJ:present:#1}\fi}
+\begin{document}
+\setbox2=\hbox{\fontsize{12pt}{14pt}\selectfont\itshape Ag.}
+\setbox0=\vbox{\hsize=100pt\noindent X\spacefactor=1500\unhcopy2\count255=\spacefactor\typeout{BAREN-ADJ:spacefactor:\the\count255}\ Y\par}
+\dims{result}0\box0
+\end{document}

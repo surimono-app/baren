@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\savedOutput\@outputpage
+\def\@outputpage{\@newlisttrue\savedOutput\if@newlist\probe{TAIL-T}\else\probe{TAIL-F}\fi}
+\AddToHook{shipout/before}{\if@newlist\probe{BEFORE-T}\else\probe{BEFORE-F}\fi}
+\AddToHook{shipout/after}{\if@newlist\probe{AFTER-T}\else\probe{AFTER-F}\fi}
+\begin{document}X\clearpage\if@newlist\probe{BODY-T}\else\probe{BODY-F}\fi\end{document}

@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\tex_globaldefs:D=1\scan_stop:
+\char_set_catcode_letter:N ?
+\tex_globaldefs:D=0\scan_stop:
+\group_end:
+\typeout{CAT:positive-after=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\group_begin:
+\tex_globaldefs:D=-1\scan_stop:
+\tex_global:D\char_set_catcode_letter:N ?
+\typeout{CAT:negative-inside=\the\catcode63}
+\group_end:
+\typeout{CAT:negative-after=\the\catcode63}
+\typeout{CAT:globaldefs-after=\the\globaldefs}
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

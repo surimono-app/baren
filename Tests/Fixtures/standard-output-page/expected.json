@@ -1,0 +1,1739 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": {
+      "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+      "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)"
+    },
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/generic/tex-ini-files/pdftexconfig.tex": "87102cd6fa7307afb808406b50201758809fd0b0b98d4fcd01ccfd540812336f",
+      "tex/latex/marginnote/marginnote.sty": "57051b36d1cd3eef7b1fcf8540676fc961a1ea74d48705864eec268e8fe06fb8",
+      "tex/latex/wrapfig/wrapfig.sty": "4695b760c84ded2507b1ddc33e15e299c718f9a556cd330983f0a000f0d10de7",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+    }
+  },
+  "cases": {
+    "current-alias.tex": {
+      "sha256": "460852f09ea88c14cef8c90c77d521c8b63e8ade171c7f047efe20d807513837",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:wrapper;page=1;level=1;type=8",
+        "BAREN-MN:tail;page=2;level=1;type=8",
+        "BAREN-MN:wrapper;page=3;level=1;type=8",
+        "BAREN-MN:tail;page=4;level=1;type=8",
+        "BAREN-MN:done;page=4;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:wrapper;page=1;level=1;type=8",
+          "BAREN-MN:tail;page=2;level=1;type=8",
+          "BAREN-MN:wrapper;page=3;level=1;type=8",
+          "BAREN-MN:tail;page=4;level=1;type=8",
+          "BAREN-MN:done;page=4;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "empty-output.tex": {
+      "sha256": "2c5bd7f15c64606e8898e0e0db87a42c1e48f18686324b60dc4f2a93f2f36308",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=1;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=1;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "hook-next-use.tex": {
+      "sha256": "e2f0205142bca1fd91d3ad955f8ec6b0a5226f650c5908b198dc4f294a87fd42",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before;page=1;level=2;type=14",
+        "BAREN-MN:before-once;page=1;level=2;type=14",
+        "BAREN-MN:after-once;page=1;level=2;type=14",
+        "BAREN-MN:tail;page=2;level=1;type=8",
+        "BAREN-MN:before;page=2;level=2;type=14",
+        "BAREN-MN:tail;page=3;level=1;type=8",
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before;page=1;level=2;type=14",
+          "BAREN-MN:before-once;page=1;level=2;type=14",
+          "BAREN-MN:after-once;page=1;level=2;type=14",
+          "BAREN-MN:tail;page=2;level=1;type=8",
+          "BAREN-MN:before;page=2;level=2;type=14",
+          "BAREN-MN:tail;page=3;level=1;type=8",
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "hook-scopes.tex": {
+      "sha256": "302b483ee378e0767b11392b0627098d285fecac3d2a3614514512c4efacea5d",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:body;local=0;global=0;page=1;level=0;type=0",
+        "BAREN-MN:before-entry;local=0;global=0;page=1;level=2;type=14",
+        "BAREN-MN:before-exit;local=7;global=9;page=1;level=2;type=14",
+        "BAREN-MN:deferred;local=7;global=9;page=1;level=2;type=14",
+        "BAREN-MN:after-entry;local=7;global=9;page=1;level=2;type=14",
+        "BAREN-MN:after-exit;local=8;global=9;page=1;level=2;type=14",
+        "BAREN-MN:hook-aftergroup;local=0;global=9;page=1;level=1;type=8",
+        "BAREN-MN:counter;local=0;global=9;page=2;level=2;type=14",
+        "BAREN-MN:tail;local=0;global=9;page=2;level=1;type=8",
+        "BAREN-MN:done;local=0;global=9;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:body;local=0;global=0;page=1;level=0;type=0",
+          "BAREN-MN:before-entry;local=0;global=0;page=1;level=2;type=14",
+          "BAREN-MN:before-exit;local=7;global=9;page=1;level=2;type=14",
+          "BAREN-MN:deferred;local=7;global=9;page=1;level=2;type=14",
+          "BAREN-MN:after-entry;local=7;global=9;page=1;level=2;type=14",
+          "BAREN-MN:after-exit;local=8;global=9;page=1;level=2;type=14",
+          "BAREN-MN:hook-aftergroup;local=0;global=9;page=1;level=1;type=8",
+          "BAREN-MN:counter;local=0;global=9;page=2;level=2;type=14",
+          "BAREN-MN:tail;local=0;global=9;page=2;level=1;type=8",
+          "BAREN-MN:done;local=0;global=9;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "one-margin-note.tex": {
+      "sha256": "1fa7ac5ab55bba4dd2f7115247c25b0523535b1e7a11be5d9cbf557b992fbbf4",
+      "referencePasses": 3,
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+        "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+      ],
+      "errors": [],
+      "passObservations": [
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+          }
+        }
+      ],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+          "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+        ],
+        "errors": [],
+        "passObservations": [
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "one-margin-note.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{8768576sp}}\n\\gdef \\@abspage@last{1}\n"
+            }
+          }
+        ]
+      },
+      "auxiliaryRecordPrefix": "\\newmarginnote{"
+    },
+    "package-load-only.tex": {
+      "sha256": "b52cee8ac9dc1fe70979c3004017731286298c6cb3e723d315063404e2ec7153",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+        "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:after-begin;page=1;mn=1;level=0;type=0",
+          "BAREN-MN:after-clear;page=2;mn=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "prefix-tail-scopes.tex": {
+      "sha256": "9cadeb6b502af7acf0c004cb1f45ec4c589f2e7e53317b7438d0ad206ce373de",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:prefix;local=5;page=1;level=1;type=8",
+        "BAREN-MN:before;local=5;page=1;level=2;type=14",
+        "BAREN-MN:deferred;local=5;page=1;level=2;type=14",
+        "BAREN-MN:after;local=5;page=1;level=2;type=14",
+        "BAREN-MN:counter;local=5;page=2;level=2;type=14",
+        "BAREN-MN:suffix;local=5;page=2;level=1;type=8",
+        "BAREN-MN:done;local=0;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:prefix;local=5;page=1;level=1;type=8",
+          "BAREN-MN:before;local=5;page=1;level=2;type=14",
+          "BAREN-MN:deferred;local=5;page=1;level=2;type=14",
+          "BAREN-MN:after;local=5;page=1;level=2;type=14",
+          "BAREN-MN:counter;local=5;page=2;level=2;type=14",
+          "BAREN-MN:suffix;local=5;page=2;level=1;type=8",
+          "BAREN-MN:done;local=0;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "shipout-tail-order.tex": {
+      "sha256": "ac0c8a71d8f884c2c43108b32f6edd36bbd3ba71669ceee66f69010cef8b6320",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:body-one;page=1;mn=1;level=0;type=0",
+        "BAREN-MN:shipout-before;page=1;mn=1;level=2;type=14",
+        "BAREN-MN:deferred-one;page=1;mn=1;x=7521567;y=46515936;level=2;type=14",
+        "BAREN-MN:shipout-after;page=1;mn=1;level=2;type=14",
+        "BAREN-MN:counter-child;page=2;mn=1;level=2;type=14",
+        "BAREN-MN:output-tail;page=2;mn=2;level=1;type=8",
+        "BAREN-MN:body-two;page=2;mn=2;level=0;type=0",
+        "BAREN-MN:shipout-before;page=2;mn=2;level=2;type=14",
+        "BAREN-MN:deferred-two;page=2;mn=2;x=11033205;y=46515936;level=2;type=14",
+        "BAREN-MN:shipout-after;page=2;mn=2;level=2;type=14",
+        "BAREN-MN:counter-child;page=3;mn=2;level=2;type=14",
+        "BAREN-MN:output-tail;page=3;mn=3;level=1;type=8",
+        "BAREN-MN:body-after;page=3;mn=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:body-one;page=1;mn=1;level=0;type=0",
+          "BAREN-MN:shipout-before;page=1;mn=1;level=2;type=14",
+          "BAREN-MN:deferred-one;page=1;mn=1;x=7521567;y=46515936;level=2;type=14",
+          "BAREN-MN:shipout-after;page=1;mn=1;level=2;type=14",
+          "BAREN-MN:counter-child;page=2;mn=1;level=2;type=14",
+          "BAREN-MN:output-tail;page=2;mn=2;level=1;type=8",
+          "BAREN-MN:body-two;page=2;mn=2;level=0;type=0",
+          "BAREN-MN:shipout-before;page=2;mn=2;level=2;type=14",
+          "BAREN-MN:deferred-two;page=2;mn=2;x=11033205;y=46515936;level=2;type=14",
+          "BAREN-MN:shipout-after;page=2;mn=2;level=2;type=14",
+          "BAREN-MN:counter-child;page=3;mn=2;level=2;type=14",
+          "BAREN-MN:output-tail;page=3;mn=3;level=1;type=8",
+          "BAREN-MN:body-after;page=3;mn=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "tail-group-effects.tex": {
+      "sha256": "ee1185e5e44d68ac12e8828d5b4a9535a12acd9563fb18bb880e07a7c8ab7e36",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:body-before;local=0;global=0;level=0;type=0",
+        "BAREN-MN:counter-child;local=3;global=0;level=2;type=14",
+        "BAREN-MN:tail-entry;local=0;global=0;level=1;type=8",
+        "BAREN-MN:nested;local=7;global=9;level=2;type=14",
+        "BAREN-MN:inner-aftergroup;local=7;global=9;level=1;type=8",
+        "BAREN-MN:tail-exit;local=7;global=9;level=1;type=8",
+        "BAREN-MN:body-after;local=0;global=9;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:body-before;local=0;global=0;level=0;type=0",
+          "BAREN-MN:counter-child;local=3;global=0;level=2;type=14",
+          "BAREN-MN:tail-entry;local=0;global=0;level=1;type=8",
+          "BAREN-MN:nested;local=7;global=9;level=2;type=14",
+          "BAREN-MN:inner-aftergroup;local=7;global=9;level=1;type=8",
+          "BAREN-MN:tail-exit;local=7;global=9;level=1;type=8",
+          "BAREN-MN:body-after;local=0;global=9;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "twoside-three-notes.tex": {
+      "sha256": "86d15500501dcca568198cffe3c8d57d8151f8750713a5a899e5fa1036ba4ec0",
+      "referencePasses": 3,
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+        "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+        "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+        "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+      ],
+      "errors": [],
+      "passObservations": [
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+            "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+            "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+            "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+            "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+            "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+            "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+            "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+          }
+        }
+      ],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+          "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+          "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+          "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+        ],
+        "errors": [],
+        "passObservations": [
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+              "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+              "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+              "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+              "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-MN:first-page;page=1;mn=1;level=0;type=0",
+              "BAREN-MN:second-page;page=2;mn=2;level=0;type=0",
+              "BAREN-MN:third-page;page=3;mn=3;level=0;type=0",
+              "BAREN-MN:after-last-page;page=4;mn=4;level=0;type=0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "twoside-three-notes.aux": "\\relax \n\\newmarginnote{note.1.1}{{1}{9788024sp}}\n\\newmarginnote{note.2.1}{{2}{13417989sp}}\n\\newmarginnote{note.3.1}{{3}{10299568sp}}\n\\gdef \\@abspage@last{3}\n"
+            }
+          }
+        ]
+      },
+      "auxiliaryRecordPrefix": "\\newmarginnote{"
+    },
+    "unsupported-duplicate-shipout.tex": {
+      "sha256": "fe471f56155abb5a2ddba6be2f79eebcb8750f4c39f3a1f6991856d9a84dbd91",
+      "diagnostic": "A standard output page must ship its packed page exactly once",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-globaldefs.tex": {
+      "sha256": "7a8409870b9b0d1396b6877b310eacff0c9327928bbf0abf8e4d3df246a3c251",
+      "diagnostic": "Standard output page with nonzero globaldefs or pending afterassignment is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-hook-write.tex": {
+      "sha256": "9fd473194d4b3710297dfc7fd2897fd61cb65649f54caa8cc2180803c6eab6a2",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-output-text.tex": {
+      "sha256": "fff6f91b91261020e58c2a9e61f1dfea331b42a59c681dcccdd974be7ce041c8",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-selectfont.tex": {
+      "sha256": "703f5f5b00331307e02fc76a32274481f61074fc2127c74297971d1bc6f58765",
+      "diagnostic": "A redefined selectfont during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:font;page=1;level=0;type=0",
+        "BAREN-MN:font;page=1;level=0;type=0",
+        "BAREN-MN:font;page=1;level=0;type=0",
+        "BAREN-MN:font;page=1;level=3;type=4",
+        "BAREN-MN:font;page=1;level=3;type=4",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:font;page=1;level=0;type=0",
+          "BAREN-MN:font;page=1;level=0;type=0",
+          "BAREN-MN:font;page=1;level=0;type=0",
+          "BAREN-MN:font;page=1;level=3;type=4",
+          "BAREN-MN:font;page=1;level=3;type=4",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-suppressed-shipout.tex": {
+      "sha256": "4e84b8f19d4ffdf2c0104e2939c01b70c4d289972df8b195710a259051be1d46",
+      "diagnostic": "A standard output page must ship its packed page exactly once",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:suppressed;page=1;level=1;type=8",
+        "BAREN-MN:done;page=1;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:suppressed;page=1;level=1;type=8",
+          "BAREN-MN:done;page=1;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "clearpage-captured-wrapper.tex": {
+      "sha256": "a583fad96af38c3eaa1ea96e124c1f25927b8abc1f91fc2747874f13749c637e",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:capture-equal;page=1;level=0;type=0",
+        "BAREN-MN:prefix;page=1;level=0;type=0",
+        "BAREN-MN:tail;page=1;level=0;type=0",
+        "BAREN-MN:prefix;page=2;level=0;type=0",
+        "BAREN-MN:tail;page=1;level=0;type=0",
+        "BAREN-MN:done;page=3;level=0;type=0",
+        "BAREN-MN:prefix;page=3;level=0;type=0",
+        "BAREN-MN:tail;page=1;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:capture-equal;page=1;level=0;type=0",
+          "BAREN-MN:prefix;page=1;level=0;type=0",
+          "BAREN-MN:tail;page=1;level=0;type=0",
+          "BAREN-MN:prefix;page=2;level=0;type=0",
+          "BAREN-MN:tail;page=1;level=0;type=0",
+          "BAREN-MN:done;page=3;level=0;type=0",
+          "BAREN-MN:prefix;page=3;level=0;type=0",
+          "BAREN-MN:tail;page=1;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "clearpage-saved-alias.tex": {
+      "sha256": "f17f01d079361bb4f5012b07a110e902d06941410ddad00a06198fb6510f3889",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:replacement;page=1;level=1;type=1",
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:replacement;page=1;level=1;type=1",
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "wrapfig-load-only.tex": {
+      "sha256": "76c71349618a3574a9f2d1259033816000f5840b7a43081a61812bc47689ec42",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined @arrayparboxrestore during standard page output is unsupported"
+    },
+    "unsupported-clearpage-newpage.tex": {
+      "sha256": "32cb269dc33ec213893207b4651844036a50e71695db119d25c71b45e2a14723",
+      "diagnostic": "A redefined newpage inside native clearpage is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:newpage;page=1;level=0;type=0",
+        "BAREN-MN:done;page=2;level=0;type=0",
+        "BAREN-MN:newpage;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:newpage;page=1;level=0;type=0",
+          "BAREN-MN:done;page=2;level=0;type=0",
+          "BAREN-MN:newpage;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "firstpage-remove-from-before.tex": {
+      "sha256": "6f80b9593193788dad640d4a905caa5917469e09df59ee56edcd7ce802eca659",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before;page=1;level=2;type=14",
+        "BAREN-MN:after;page=1;level=2;type=14",
+        "BAREN-MN:after;page=2;level=2;type=14",
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before;page=1;level=2;type=14",
+          "BAREN-MN:after;page=1;level=2;type=14",
+          "BAREN-MN:after;page=2;level=2;type=14",
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "firstpage-add-header-from-before.tex": {
+      "sha256": "c8ea65745ae6dff99183692697f07444eb87a1d703a073cd9dd4f57270cd6ad0",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before;page=1;level=2;type=14",
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before;page=1;level=2;type=14",
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "shipout-generic-order.tex": {
+      "sha256": "bf34b8460cd20a7c1ce9b01c628b8e59a6c01479eee71e523c5d891c7b325d0e",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before;page=1;level=2;type=14",
+        "BAREN-MN:generic;page=1;level=2;type=14",
+        "BAREN-MN:generic-once;page=1;level=2;type=14",
+        "BAREN-MN:write;page=1;level=2;type=14",
+        "BAREN-MN:after;page=1;level=2;type=14",
+        "BAREN-MN:before;page=2;level=2;type=14",
+        "BAREN-MN:generic;page=2;level=2;type=14",
+        "BAREN-MN:after;page=2;level=2;type=14",
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before;page=1;level=2;type=14",
+          "BAREN-MN:generic;page=1;level=2;type=14",
+          "BAREN-MN:generic-once;page=1;level=2;type=14",
+          "BAREN-MN:write;page=1;level=2;type=14",
+          "BAREN-MN:after;page=1;level=2;type=14",
+          "BAREN-MN:before;page=2;level=2;type=14",
+          "BAREN-MN:generic;page=2;level=2;type=14",
+          "BAREN-MN:after;page=2;level=2;type=14",
+          "BAREN-MN:done;page=3;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-firstpage-added-from-before.tex": {
+      "sha256": "8027bdc22b1a59535b7c9ccc5441ecdb8dca7f513071221e590970ed6c7cd5ce",
+      "diagnostic": "Unsupported shipout/firstpage hook at first physical shipout",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:firstpage;page=1;level=4;type=14",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:firstpage;page=1;level=4;type=14",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-explicit-shipout.tex": {
+      "sha256": "bd6dd03c72092a1690bef941e302563f0509ced0be9419e7cc40acafa16af6f4",
+      "diagnostic": "An explicit shipout definition during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:shipout;page=1;level=2;type=14",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:shipout;page=1;level=2;type=14",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "invalid-output-group-reopen.tex": {
+      "sha256": "423c97bf6f36e367c2e354beb991c58246e508c3c3501b0fe5ebf35472504de0",
+      "diagnostic": "Unbalanced standard output page group",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Unbalanced output routine."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Unbalanced output routine.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      }
+    },
+    "immediate-protection.tex": {
+      "sha256": "4cfe20a02e89a04b1b5eece5caa7e7d12489384e09476d3ac35272367e5af760",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:before=\\protect EXPANDED",
+        "BAREN-MN:deferred=\\obsTarget ",
+        "BAREN-MN:after=\\protect EXPANDED",
+        "BAREN-MN:tail=\\protect EXPANDED",
+        "BAREN-MN:body=\\protect EXPANDED"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:before=\\protect EXPANDED",
+          "BAREN-MN:deferred=\\obsTarget ",
+          "BAREN-MN:after=\\protect EXPANDED",
+          "BAREN-MN:tail=\\protect EXPANDED",
+          "BAREN-MN:body=\\protect EXPANDED"
+        ],
+        "errors": []
+      }
+    },
+    "firstmark-tail-alias.tex": {
+      "sha256": "2d1d9b774cec1e0f53be7dc871feae19d86591f7e4fc55c3c571a0ff5474c9b1",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:tail-meaning=\\botmark:last;value=last",
+        "BAREN-MN:tail-same;page=2;level=1;type=8",
+        "BAREN-MN:body-different;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:tail-meaning=\\botmark:last;value=last",
+          "BAREN-MN:tail-same;page=2;level=1;type=8",
+          "BAREN-MN:body-different;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-before-afterassignment.tex": {
+      "sha256": "76cfa0908aa3263bb936632cf44d02ca456d9b9f2373141738235ba9161b95f8",
+      "diagnostic": "Standard shipout hook leaves nonzero globaldefs or pending afterassignment",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:assignment;page=1;level=2;type=14",
+        "BAREN-MN:deferred",
+        "BAREN-MN:after;page=1;level=2;type=14",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:assignment;page=1;level=2;type=14",
+          "BAREN-MN:deferred",
+          "BAREN-MN:after;page=1;level=2;type=14",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-generic-afterassignment.tex": {
+      "sha256": "d6c0248cac22763650c296980a6108de295ebf14da83495cf8b7ccfb9c378b4c",
+      "diagnostic": "Standard shipout hook leaves nonzero globaldefs or pending afterassignment",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:assignment;page=1;level=2;type=14",
+        "BAREN-MN:deferred",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:assignment;page=1;level=2;type=14",
+          "BAREN-MN:deferred",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-after-afterassignment.tex": {
+      "sha256": "d7a499b61932a3f528c7f08879a51022e8025bb9837616f902d9b7e97e46370c",
+      "diagnostic": "Standard shipout hook leaves nonzero globaldefs or pending afterassignment",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:assignment;page=1;level=2;type=14",
+        "BAREN-MN:done;page=2;level=0;type=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:assignment;page=1;level=2;type=14",
+          "BAREN-MN:done;page=2;level=0;type=0"
+        ],
+        "errors": []
+      }
+    },
+    "invalid-before-magnification.tex": {
+      "sha256": "1c8c7a5d9c9b81a591b59bd469874d7f2eb035a36965a0c78ed1070bf2b436e4",
+      "diagnostic": "Non-default physical page magnification",
+      "exit": 1,
+      "trace": [
+        "BAREN-MN:done;page=3;level=0;type=0"
+      ],
+      "errors": [
+        "! Incompatible magnification (1000);",
+        "! Incompatible magnification (1000);"
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Incompatible magnification (1000);",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      }
+    },
+    "hook-warning-once.tex": {
+      "sha256": "7f4bf47c6e18879f401fd470d9cf0091b7c1ba3756a1c4545750af7c031ddcc2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:left;page=1;level=2;type=14",
+        "BAREN-MN:right;page=1;level=2;type=14",
+        "BAREN-MN:left;page=2;level=2;type=14",
+        "BAREN-MN:right;page=2;level=2;type=14",
+        "BAREN-MN:left;page=3;level=2;type=14",
+        "BAREN-MN:right;page=3;level=2;type=14",
+        "BAREN-MN:done;page=4;level=0;type=0"
+      ],
+      "errors": [],
+      "incompatibleWarningCount": 1,
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:left;page=1;level=2;type=14",
+          "BAREN-MN:right;page=1;level=2;type=14",
+          "BAREN-MN:left;page=2;level=2;type=14",
+          "BAREN-MN:right;page=2;level=2;type=14",
+          "BAREN-MN:left;page=3;level=2;type=14",
+          "BAREN-MN:right;page=3;level=2;type=14",
+          "BAREN-MN:done;page=4;level=0;type=0"
+        ],
+        "errors": [],
+        "incompatibleWarningCount": 1
+      }
+    },
+    "hook-warning-invalidate.tex": {
+      "sha256": "1bcf9e29bfecd7ad3d359f12323d9b1fdf37adc1dfe7825cb289510ebf99a6c4",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:left;page=1;level=2;type=14",
+        "BAREN-MN:right;page=1;level=2;type=14",
+        "BAREN-MN:left;page=2;level=2;type=14",
+        "BAREN-MN:added;page=2;level=2;type=14",
+        "BAREN-MN:right;page=2;level=2;type=14",
+        "BAREN-MN:left;page=3;level=2;type=14",
+        "BAREN-MN:added;page=3;level=2;type=14",
+        "BAREN-MN:right;page=3;level=2;type=14",
+        "BAREN-MN:done;page=4;level=0;type=0"
+      ],
+      "errors": [],
+      "incompatibleWarningCount": 2,
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:left;page=1;level=2;type=14",
+          "BAREN-MN:right;page=1;level=2;type=14",
+          "BAREN-MN:left;page=2;level=2;type=14",
+          "BAREN-MN:added;page=2;level=2;type=14",
+          "BAREN-MN:right;page=2;level=2;type=14",
+          "BAREN-MN:left;page=3;level=2;type=14",
+          "BAREN-MN:added;page=3;level=2;type=14",
+          "BAREN-MN:right;page=3;level=2;type=14",
+          "BAREN-MN:done;page=4;level=0;type=0"
+        ],
+        "errors": [],
+        "incompatibleWarningCount": 2
+      }
+    },
+    "mark-meaning-tokens.tex": {
+      "sha256": "c41e1c02f83554c4d1f3810416061aa205732ec1593517407a052ddc2d2769c3",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:marks=\\topmark:|\\firstmark:A{B}\\relax \\obsPayload ##|\\botmark:A{B}\\relax \\obsPayload ##|\\botmarks",
+        "BAREN-MN:noescape=botmark:A{B}relax obsPayload ##",
+        "BAREN-MN:marks=\\topmark:A{B}\\relax \\obsPayload ##|\\firstmark:last|\\botmark:last|\\botmarks",
+        "BAREN-MN:noescape=botmark:last"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:marks=\\topmark:|\\firstmark:A{B}\\relax \\obsPayload ##|\\botmark:A{B}\\relax \\obsPayload ##|\\botmarks",
+          "BAREN-MN:noescape=botmark:A{B}relax obsPayload ##",
+          "BAREN-MN:marks=\\topmark:A{B}\\relax \\obsPayload ##|\\firstmark:last|\\botmark:last|\\botmarks",
+          "BAREN-MN:noescape=botmark:last"
+        ],
+        "errors": []
+      }
+    },
+    "protection-kernel-boundaries.tex": {
+      "sha256": "c23d8752bc5352c032b7f7df5c370bd4864d826d79e11ae43534638f61b1f34d",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:PREFIX=\\noexpand",
+        "BAREN-MN:BEFORE=\\relax",
+        "BAREN-MN:GENERIC=\\relax",
+        "BAREN-MN:AFTER=\\relax",
+        "BAREN-MN:TAIL=\\relax",
+        "BAREN-MN:BODY=\\relax"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:PREFIX=\\noexpand",
+          "BAREN-MN:BEFORE=\\relax",
+          "BAREN-MN:GENERIC=\\relax",
+          "BAREN-MN:AFTER=\\relax",
+          "BAREN-MN:TAIL=\\relax",
+          "BAREN-MN:BODY=\\relax"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-stepcounter-wrapper.tex": {
+      "sha256": "485c8532eb54690132d843c2b95f42668ed8bef5078d5879e76b46fb00892609",
+      "diagnostic": "A redefined page-counter command during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SHIPOUT-AFTER",
+        "BAREN-MN:COUNTER-page",
+        "BAREN-MN:COUNTER-section",
+        "BAREN-MN:COUNTER-subsection",
+        "BAREN-MN:COUNTER-subsubsection",
+        "BAREN-MN:COUNTER-paragraph",
+        "BAREN-MN:COUNTER-subparagraph"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SHIPOUT-AFTER",
+          "BAREN-MN:COUNTER-page",
+          "BAREN-MN:COUNTER-section",
+          "BAREN-MN:COUNTER-subsection",
+          "BAREN-MN:COUNTER-subsubsection",
+          "BAREN-MN:COUNTER-paragraph",
+          "BAREN-MN:COUNTER-subparagraph"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-addtocounter-wrapper.tex": {
+      "sha256": "584cccdd3144a394f85d07a0421e4ace2443a0056fa33f8c134fdfb21e8a6f7d",
+      "diagnostic": "A redefined page-counter command during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:COUNTER-page"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:COUNTER-page"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-foreground-from-before.tex": {
+      "sha256": "53ca386610d657caf5efdf336fee0c0d886d5f2495ec180e3167ca4376e0f5b3",
+      "diagnostic": "A nonempty shipout/foreground hook during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:FOREGROUND"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:FOREGROUND"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-background-hook.tex": {
+      "sha256": "72f1f0ec9174be678e5aba361ddb2548e6c9b3806372bbb7990258a0d2cb6295",
+      "diagnostic": "A nonempty shipout/background hook during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BACKGROUND"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BACKGROUND"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-lastpage-hook.tex": {
+      "sha256": "2f75b776fd1f11ea97c40086086e75c3a91c430324f9fefa6e1fe9410dd17583",
+      "diagnostic": "A nonempty shipout/lastpage hook during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:LASTPAGE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:LASTPAGE"
+        ],
+        "errors": []
+      }
+    },
+    "unsupported-protection-helper.tex": {
+      "sha256": "0df7d502c4a3568cd1325ff3eaa6cbba76636d6bbcc9adf1c6138ad398b2f467",
+      "diagnostic": "A redefined typesetting-protection helper during standard page output is unsupported",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:PROTECT",
+        "BAREN-MN:PROTECT",
+        "BAREN-MN:PROTECT",
+        "BAREN-MN:PROTECT"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:PROTECT",
+          "BAREN-MN:PROTECT",
+          "BAREN-MN:PROTECT",
+          "BAREN-MN:PROTECT"
+        ],
+        "errors": []
+      }
+    },
+    "custom-aux-write.tex": {
+      "sha256": "f837fa029f342df46040f0f3ece51d16dd6bd74ed792d95dfefde89b4dbf7e69",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX:value:1"
+      ],
+      "errors": [],
+      "passObservations": [
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-write.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:1"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-write.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+          }
+        }
+      ],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AUX:value:1"
+        ],
+        "errors": [],
+        "passObservations": [
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-write.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:1"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-write.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+            }
+          }
+        ]
+      },
+      "referencePasses": 2
+    },
+    "custom-aux-deferred.tex": {
+      "sha256": "b151d40ed4b62554bd9a49927a48a14e6b43047459d0bb2b15361d8308c667f4",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX:value:1"
+      ],
+      "errors": [],
+      "passObservations": [
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-deferred.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:1"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-deferred.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+          }
+        }
+      ],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AUX:value:1"
+        ],
+        "errors": [],
+        "passObservations": [
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-deferred.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:1"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-deferred.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+            }
+          }
+        ]
+      },
+      "referencePasses": 2
+    },
+    "custom-aux-increment.tex": {
+      "sha256": "88b5dc28fceb39800aa762ef0a5946a117b0cd78b0bd0722227f3f3ba107aeb3",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX:value:2"
+      ],
+      "errors": [],
+      "passObservations": [
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:0"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:1"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{2}\n\\gdef \\@abspage@last{1}\n"
+          }
+        },
+        {
+          "exit": 0,
+          "trace": [
+            "BAREN-AUX:value:2"
+          ],
+          "errors": [],
+          "auxiliary": {
+            "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{2}\n\\gdef \\@abspage@last{1}\n"
+          }
+        }
+      ],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AUX:value:2"
+        ],
+        "errors": [],
+        "passObservations": [
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:0"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{1}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:1"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{2}\n\\gdef \\@abspage@last{1}\n"
+            }
+          },
+          {
+            "exit": 0,
+            "trace": [
+              "BAREN-AUX:value:2"
+            ],
+            "errors": [],
+            "auxiliary": {
+              "custom-aux-increment.aux": "\\relax \n\\gdef\\saved{2}\n\\gdef \\@abspage@last{1}\n"
+            }
+          }
+        ]
+      },
+      "referencePasses": 3
+    },
+    "custom-aux-unshipped.tex": {
+      "sha256": "a9fb79c251d5ae7c985d6fb2a50438bf3a55c5c846d434ee8ecdc8aa984b9fde",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX:value:0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AUX:value:0"
+        ],
+        "errors": []
+      }
+    },
+    "auxiliary-namespaced-record.tex": {
+      "sha256": "a99428f1bde1c48adce14c86d222381bd26a2ddc3b35a23d4bf144dbaed46298",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 0,
+      "trace": [
+        "BAREN-AUX:global:{B}{2}",
+        "BAREN-AUX:body:D"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AUX:global:{B}{2}",
+          "BAREN-AUX:body:D"
+        ],
+        "errors": []
+      }
+    },
+    "auxiliary-record-preamble-only.tex": {
+      "sha256": "b64c611b9db9d9bb189d299a16ef5464f6fec15b5659948df4a8bd88292d8b97",
+      "tracePrefix": "BAREN-AUX:",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Can be used only in preamble."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! LaTeX Error: Can be used only in preamble.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "Command can be used only in the preamble"
+    },
+    "output-state-active-space-state.tex": {
+      "sha256": "1e05071c54f086a1d455818187efdd806cae9d38eb840c1150faea743b7b424d",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SPACE:macro:->\\@activechar@info {space}\\space "
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SPACE:macro:->\\@activechar@info {space}\\space "
+        ],
+        "errors": []
+      }
+    },
+    "output-state-colht-reset.tex": {
+      "sha256": "d74eba3176d7a5f46d894291abc3806418d61838c4e9f099e3d2dcf710e82fbd",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BEFORE-COLHT:786432",
+        "BAREN-MN:COUNTER-COLHT:36044800",
+        "BAREN-MN:TAIL-COLHT:36044800"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BEFORE-COLHT:786432",
+          "BAREN-MN:COUNTER-COLHT:36044800",
+          "BAREN-MN:TAIL-COLHT:36044800"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-everypar-reset.tex": {
+      "sha256": "7d2d86897d077f34aa09a300ad5f7b1e153f3564f26987e7167b0b24b9c4c5b2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BEFORE:",
+        "BAREN-MN:AFTER:",
+        "BAREN-MN:TAIL:POISON"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BEFORE:",
+          "BAREN-MN:AFTER:",
+          "BAREN-MN:TAIL:POISON"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-newlist-mutated-in-before.tex": {
+      "sha256": "539710db1c4685f41ee76499a4c9c143430a034e219966de8859379cd72dbf25",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:TAIL-T",
+        "BAREN-MN:BODY-T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:TAIL-T",
+          "BAREN-MN:BODY-T"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-newlist-state.tex": {
+      "sha256": "3f751c06c52f764ac7806589637052a2d8840f8bdce441b851c3e2503e11b878",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BEFORE-F",
+        "BAREN-MN:AFTER-F",
+        "BAREN-MN:TAIL-T",
+        "BAREN-MN:BODY-T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BEFORE-F",
+          "BAREN-MN:AFTER-F",
+          "BAREN-MN:TAIL-T",
+          "BAREN-MN:BODY-T"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-nobreak-state.tex": {
+      "sha256": "7498f2a523fdb87523d0eb4237dc489b3edaf8ce77e08f14aded16220e03a394",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BEFORE-F",
+        "BAREN-MN:TAIL-T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BEFORE-F",
+          "BAREN-MN:TAIL-T"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-normalsfcodes-current.tex": {
+      "sha256": "c1c8b32bba04ac97404130e5f06c27eb1c037c501b9182f4aefaf79012ba695e",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SFCODES"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SFCODES"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalsfcodes during standard page output is unsupported"
+    },
+    "output-state-parboxrestore-current.tex": {
+      "sha256": "6742496975b1bb542bb670f6ee39949ebfb29dd92d819fa88e187f4f73324512",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:RESTORE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:RESTORE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined @parboxrestore during standard page output is unsupported"
+    },
+    "output-state-protection-aftergroup.tex": {
+      "sha256": "56891460785894152fddf345e10c1899e4c4e10a3f916ce2fb0626d38b38b035",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:AFTER:macro:->",
+        "BAREN-MN:GROUP-END:\\noexpand",
+        "BAREN-MN:TAIL:\\relax",
+        "BAREN-MN:BODY:\\relax"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:AFTER:macro:->",
+          "BAREN-MN:GROUP-END:\\noexpand",
+          "BAREN-MN:TAIL:\\relax",
+          "BAREN-MN:BODY:\\relax"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-resetactivechars-current.tex": {
+      "sha256": "9dfe9f8f0cd565df71744a08f3160fd413151e067444bdccec18f6068b64315a",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:ACTIVE-RESET"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:ACTIVE-RESET"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined @resetactivechars during standard page output is unsupported"
+    },
+    "output-state-resetfont-current.tex": {
+      "sha256": "efdfbe87cc1384973420d6517874e92a29ccdfa11a7c0d2527a5274e85f85604",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:FONT-RESET",
+        "BAREN-MN:FONT-RESET"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:FONT-RESET",
+          "BAREN-MN:FONT-RESET"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined reset@font during standard page output is unsupported"
+    },
+    "output-state-sloppy-current.tex": {
+      "sha256": "7cb59fcce15b02db96bb30c702693572392196d019a564705999196a232e49d8",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:SLOPPY"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:SLOPPY"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined sloppy during standard page output is unsupported"
+    },
+    "output-state-typeset-protect-global.tex": {
+      "sha256": "b68c4b105e0bbb43136d0c0dbf91c059d37d1efa0e12caef91b4136064aa8915",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:BEFORE:\\relax",
+        "BAREN-MN:GENERIC:\\relax",
+        "BAREN-MN:AFTER:macro:->REPLACED",
+        "BAREN-MN:TAIL:macro:->REPLACED",
+        "BAREN-MN:BODY:\\relax"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:BEFORE:\\relax",
+          "BAREN-MN:GENERIC:\\relax",
+          "BAREN-MN:AFTER:macro:->REPLACED",
+          "BAREN-MN:TAIL:macro:->REPLACED",
+          "BAREN-MN:BODY:\\relax"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-body-parameters.tex": {
+      "sha256": "457b68645ea57143a8f00cef9e0249828173961b264faa824e47cfcbf7b57452",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:prefix:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+        "BAREN-MN:prefix:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+        "BAREN-MN:prefix:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:prefix:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+        "BAREN-MN:before:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+        "BAREN-MN:before:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+        "BAREN-MN:before:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:before:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+        "BAREN-MN:generic:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+        "BAREN-MN:generic:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+        "BAREN-MN:generic:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:generic:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+        "BAREN-MN:after:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+        "BAREN-MN:after:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+        "BAREN-MN:after:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:after:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+        "BAREN-MN:counter:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+        "BAREN-MN:counter:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+        "BAREN-MN:counter:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:counter:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+        "BAREN-MN:tail:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+        "BAREN-MN:tail:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+        "BAREN-MN:tail:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:tail:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+        "BAREN-MN:body:newlist=T;nobreak=T;noskipsec=F;everypar=[];language=1;tolerance=123",
+        "BAREN-MN:body:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+        "BAREN-MN:body:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+        "BAREN-MN:body:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:prefix:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+          "BAREN-MN:prefix:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+          "BAREN-MN:prefix:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:prefix:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+          "BAREN-MN:before:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+          "BAREN-MN:before:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+          "BAREN-MN:before:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:before:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+          "BAREN-MN:generic:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+          "BAREN-MN:generic:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+          "BAREN-MN:generic:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:generic:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+          "BAREN-MN:after:newlist=F;nobreak=F;noskipsec=F;everypar=[];language=0;tolerance=123",
+          "BAREN-MN:after:hsize=15335424;linewidth=15335424;parindent=0;totalleft=0;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=196608",
+          "BAREN-MN:after:baseline=14.0pt plus 2.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=2.0pt plus 4.0pt;normallineskip=2.0pt plus 4.0pt;parskip=0.0pt;leftskip=0.0pt;rightskip=0.0pt;savedright=0.0pt;parfill=15.0pt plus 2.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:after:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T",
+          "BAREN-MN:counter:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+          "BAREN-MN:counter:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+          "BAREN-MN:counter:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:counter:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+          "BAREN-MN:tail:newlist=T;nobreak=T;noskipsec=T;everypar=[POISON];language=1;tolerance=123",
+          "BAREN-MN:tail:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+          "BAREN-MN:tail:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:tail:par=F;hyphen=F;acute=F;grave=F;macron=F;cr=F",
+          "BAREN-MN:body:newlist=T;nobreak=T;noskipsec=F;everypar=[];language=1;tolerance=123",
+          "BAREN-MN:body:hsize=15335424;linewidth=7274496;parindent=1048576;totalleft=1245184;emergency=262144;hfuzz=131072;vfuzz=196608;lineskiplimit=589824",
+          "BAREN-MN:body:baseline=18.0pt plus 1.0pt;normalbaseline=14.0pt plus 2.0pt;lineskip=5.0pt plus 3.0pt;normallineskip=2.0pt plus 4.0pt;parskip=17.0pt plus 2.0pt;leftskip=11.0pt plus 2.0fil;rightskip=12.0pt minus 3.0pt;savedright=13.0pt;parfill=14.0pt plus 1.0fil;flushglue=15.0pt plus 2.0fil",
+          "BAREN-MN:body:par=T;hyphen=T;acute=T;grave=T;macron=T;cr=T"
+        ],
+        "errors": []
+      }
+    },
+    "output-state-accent-alias-initial.tex": {
+      "sha256": "157745d0ac8bf1ce951419672ede8768b8223675ae23fd85ec5e96d84a5b10e4",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:preamble:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+        "BAREN-MN:entry:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+        "BAREN-MN:before:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+        "BAREN-MN:body:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' "
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:preamble:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+          "BAREN-MN:entry:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+          "BAREN-MN:before:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' ",
+          "BAREN-MN:body:acute=T;grave=T;macron=T;accent=macro:->\\T1-cmd \\'\\T1\\' ;saved=macro:->\\T1-cmd \\'\\T1\\' "
+        ],
+        "errors": []
+      }
+    },
+    "output-state-normalsize-current.tex": {
+      "sha256": "320942f3d3812dfe581f866a67ad13528793a3686086651167e7f313bd336a42",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:NORMAL-SIZE",
+        "BAREN-MN:NORMAL-SIZE",
+        "BAREN-MN:BEFORE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:NORMAL-SIZE",
+          "BAREN-MN:NORMAL-SIZE",
+          "BAREN-MN:BEFORE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalsize during standard page output is unsupported"
+    },
+    "output-state-normalfont-implementation-current.tex": {
+      "sha256": "ed06c5012ca12b37d7870e1d335f7b9aa7258b59b3a92fe5aa3a4e5d775b47da",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:NORMAL-FONT",
+        "BAREN-MN:NORMAL-FONT",
+        "BAREN-MN:BEFORE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:NORMAL-FONT",
+          "BAREN-MN:NORMAL-FONT",
+          "BAREN-MN:BEFORE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalfont during standard page output is unsupported"
+    },
+    "output-state-normalsize-class-after.tex": {
+      "sha256": "4ff9418a18f0809c4e56477c5ac61b9fd117e500a7ad27e1c1a7ca1e0db3feb6",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:NORMAL-SIZE-CLASS-AFTER",
+        "BAREN-MN:NORMAL-SIZE-CLASS-AFTER",
+        "BAREN-MN:BEFORE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:NORMAL-SIZE-CLASS-AFTER",
+          "BAREN-MN:NORMAL-SIZE-CLASS-AFTER",
+          "BAREN-MN:BEFORE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalsize during standard page output is unsupported"
+    },
+    "output-state-normalsize-implementation-current.tex": {
+      "sha256": "ed3f926ec34b7c4908439a788647f2affc063d0ac0437011749dce416b819fbd",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:NORMAL-SIZE-IMPLEMENTATION",
+        "BAREN-MN:NORMAL-SIZE-IMPLEMENTATION",
+        "BAREN-MN:BEFORE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:NORMAL-SIZE-IMPLEMENTATION",
+          "BAREN-MN:NORMAL-SIZE-IMPLEMENTATION",
+          "BAREN-MN:BEFORE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined normalsize during standard page output is unsupported"
+    }
+  }
+}

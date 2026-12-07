@@ -239,6 +239,7 @@ public enum Baren {
         var files: [String: TeXInputFile] = [:], origins: [String: String] = [:]
         var distributionFiles: Set<String> = []
         var seenAux: [[String: Data]: Int] = [:]
+        var customAuxiliaryWritesSeen = false
         var tools = AuxiliaryToolState()
         var engineNS: UInt64 = 0, layoutNS: UInt64 = 0, events = 0
         var work = CompilationWork()
@@ -293,7 +294,10 @@ public enum Baren {
             }
             let status: AuxiliaryOutput.Status
             var unstableFiles: [String]?, cycleLength: Int?
-            if (tools.outputs.isEmpty && !job.refs.used && job.refs.initialLists.isEmpty) || !job.refs.writeEnabled {
+            // Keep observing the auxiliary after its first custom write:
+            // a subsequent pass may remove that record and expose a cycle.
+            customAuxiliaryWritesSeen = customAuxiliaryWritesSeen || job.refs.customAuxiliaryWrites
+            if (tools.outputs.isEmpty && !job.refs.used && !customAuxiliaryWritesSeen && job.refs.initialLists.isEmpty) || !job.refs.writeEnabled {
                 status = .singlePass
             } else {
                 let before = initial.mapValues { Data($0.utf8) }
@@ -502,6 +506,7 @@ public enum Baren {
             var used: [String: Any] = [:]
             func catalog(_ font: String) -> String {
                 if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
+                if PSNFSSPalatinoFace(rawValue: font) != nil { return "BarenPSNFSSPalatinoDisplay" }
                 if font.hasPrefix("lm") || font.hasPrefix("rm-lm") { return "BarenLatinModernDisplay" }
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
@@ -511,7 +516,8 @@ public enum Baren {
                                         ("BarenCompanionDisplay", "EC-Fonts-License"),
                                         ("BarenECDisplay", "EC-Fonts-License"),
                                         ("BarenLatinModernDisplay", "BarenLatinModern-License"),
-                                        ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License")] {
+                                        ("BarenPSNFSSTimesDisplay", "BarenPSNFSSTimes-License"),
+                                        ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License")] {
                 guard let names = groups[database] else { continue }
                 let data = try resource(database, "json")
                 guard let all = try JSONSerialization.jsonObject(with: data) as? [String:Any] else {

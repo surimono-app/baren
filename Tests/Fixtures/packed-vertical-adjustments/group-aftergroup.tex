@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newcount\obsCount
+\def\trace#1{\immediate\write16{BAREN-ADJ:#1;count=\the\obsCount;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\dims{\immediate\write16{BAREN-ADJ:box;w=\number\wd0;h=\number\ht0;d=\number\dp0}}
+\begin{document}
+\def\afterAdjust{\trace{aftergroup}}
+\setbox0=\vbox{\hsize=100pt\everyvbox{\global\advance\obsCount1\trace{everyvbox}}\noindent A\vadjust{\trace{entry}\obsCount=7\aftergroup\afterAdjust\trace{exit}\hbox{N}}\trace{after-adjust}\par}\trace{outside}\dims\box0
+\end{document}

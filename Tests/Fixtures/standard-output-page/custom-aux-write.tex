@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\saved{0}
+\begin{document}
+\typeout{BAREN-AUX:value:\saved}\noindent\saved
+\immediate\write\@auxout{\string\gdef\string\saved{1}}
+\end{document}

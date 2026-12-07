@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\font\pal=pplr8t
+\typeout{BAREN-PPL:hyphen=\the\hyphenchar\pal}
+{\hyphenchar\pal=33 \typeout{BAREN-PPL:local=\the\hyphenchar\pal}}
+\typeout{BAREN-PPL:retained=\the\hyphenchar\pal}
+\probe{original instance}
+
+\end{document}

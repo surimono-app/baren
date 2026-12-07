@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{SKIP:zero=\meaning\c_zero_skip/\the\c_zero_skip}
+\typeout{SKIP:maximum=\meaning\c_max_skip/\the\c_max_skip}
+\typeout{SKIP:local-a=\meaning\l_tmpa_skip/\the\l_tmpa_skip}
+\typeout{SKIP:local-b=\meaning\l_tmpb_skip/\the\l_tmpb_skip}
+\typeout{SKIP:global-a=\meaning\g_tmpa_skip/\the\g_tmpa_skip}
+\typeout{SKIP:global-b=\meaning\g_tmpb_skip/\the\g_tmpb_skip}
+\typeout{SKIP:zero-helper=\meaning\skip_zero:N}
+\typeout{SKIP:global-zero-helper=\meaning\skip_gzero:N}
+\typeout{SKIP:new-helper=\meaning\skip_zero_new:N}
+\typeout{SKIP:new-global-helper=\meaning\skip_gzero_new:N}
+\ifx\skip_zero:N\dim_zero:N\typeout{SKIP:zero-alias=true}\else\typeout{SKIP:zero-alias=false}\fi
+\ifx\skip_gzero:N\dim_gzero:N\typeout{SKIP:global-zero-alias=true}\else\typeout{SKIP:global-zero-alias=false}\fi
+\ExplSyntaxOff
+\begin{document}X\end{document}

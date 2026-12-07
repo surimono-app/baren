@@ -1,0 +1,36 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\char_set_catcode_math_superscript:N ?
+\typeout{CATHELP:local-superscript=\the\catcode63}
+\group_end:
+\typeout{CATHELP:restored-superscript=\the\catcode63}
+\group_begin:
+\tex_global:D\char_set_catcode_math_superscript:N ?
+\group_end:
+\typeout{CATHELP:global-superscript=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\char_set_catcode_other:N ?
+\typeout{CATHELP:local-other=\the\catcode63}
+\group_end:
+\typeout{CATHELP:restored-other=\the\catcode63}
+\group_begin:
+\tex_global:D\char_set_catcode_other:N ?
+\group_end:
+\typeout{CATHELP:global-other=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\group_begin:
+\char_set_catcode_space:N ?
+\typeout{CATHELP:local-space=\the\catcode63}
+\group_end:
+\typeout{CATHELP:restored-space=\the\catcode63}
+\group_begin:
+\tex_global:D\char_set_catcode_space:N ?
+\group_end:
+\typeout{CATHELP:global-space=\the\catcode63}
+\tex_catcode:D63=11\scan_stop:
+\tex_catcode:D63=12\scan_stop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

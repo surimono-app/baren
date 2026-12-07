@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}
+\def\dims#1#2{\typeout{BAREN-ADJ:dim:#1:\number\wd#2/\number\ht#2/\number\dp#2}}
+\begin{document}
+\setbox0=\vbox{\parindent=0pt\hsize=60pt\unhcopy2\par}\dims{result}0\box0\hbox{Z}
+\end{document}

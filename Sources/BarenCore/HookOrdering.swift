@@ -14,6 +14,12 @@ enum HookOrderRule {
     case incompatible(error: Bool)
 }
 
+struct CachedHookOrder {
+    let names: [String]
+    let reversed: Bool
+    let labels: [String]
+}
+
 extension EngineJob {
     func setHookRule(command: String) throws {
         let hooks = command == "DeclareDefaultHookRule" ? "??" : try hookNameArgument()
@@ -37,6 +43,8 @@ extension EngineJob {
         default: throw fail("Unknown LaTeX hook rule: " + relation)
         }
         hookRules[hooks, default: [:]][HookLabelPair(lhs, rhs)] = rule
+        if hooks == "??" { hookOrderingCache.removeAll() }
+        else { hookOrderingCache.removeValue(forKey: hooks) }
     }
 
     private func hookRuleLabel() throws -> String {
@@ -45,10 +53,17 @@ extension EngineJob {
     }
 
     func orderedLabels(_ names: [String], for hook: String, reversed: Bool) throws -> [String] {
+        if let cached = hookOrderingCache[hook], cached.names == names, cached.reversed == reversed {
+            return cached.labels
+        }
+        func remember(_ labels: [String]) -> [String] {
+            hookOrderingCache[hook] = CachedHookOrder(names: names, reversed: reversed, labels: labels)
+            return labels
+        }
         var rules = hookRules["??"] ?? [:]
         let localRules = hookRules[hook] ?? [:]
         rules.merge(localRules) { _, local in local }
-        guard !rules.isEmpty else { return reversed ? Array(names.reversed()) : names }
+        guard !rules.isEmpty else { return remember(reversed ? Array(names.reversed()) : names) }
         let ranks = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, $0.offset) })
         var remaining = Array(repeating: 0, count: names.count)
         var outgoing = Array(repeating: [Int](), count: names.count)
@@ -74,7 +89,7 @@ extension EngineJob {
             case .incompatible(let isError):
                 let message = "Incompatible LaTeX hook labels in " + hook + ": " + names[b] + ", " + names[a]
                 if isError { throw fail(message) }
-                messages.append(message)
+                try recordTranscript(message)
             }
         }
         var queue = names.indices.filter { remaining[$0] == 0 }
@@ -88,6 +103,6 @@ extension EngineJob {
         }
         guard queue.count == names.count else { throw fail("Cyclic LaTeX hook rules for " + hook) }
         let result = queue.map { names[$0] }.filter { !hidden.contains($0) }
-        return reversed ? Array(result.reversed()) : result
+        return remember(reversed ? Array(result.reversed()) : result)
     }
 }

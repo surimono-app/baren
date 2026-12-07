@@ -1,0 +1,12 @@
+\documentclass[twoside]{article}
+\usepackage[quiet]{marginnote}
+\pagestyle{empty}
+\makeatletter
+\def\obsTrace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;mn=\themn@abspage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}{\immediate\write16{BAREN-PAPER-SP=\number\paperwidth,\number\paperheight}}
+
+\begin{document}
+\obsTrace{after-begin}
+X\clearpage
+\obsTrace{after-clear}
+\end{document}

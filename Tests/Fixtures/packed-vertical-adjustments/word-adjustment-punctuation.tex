@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\hyphenation{hy-phen-ation}
+\begin{document}
+\setbox0=\vbox{\hsize=35pt\noindent X hyphenation\vadjust{\hbox{Z}}. W\par}
+\typeout{BAREN-ADJ:dimensions:\number\wd0/\number\ht0/\number\dp0}
+\box0\end{document}

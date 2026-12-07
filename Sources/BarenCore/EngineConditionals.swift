@@ -23,7 +23,7 @@ extension EngineJob {
         let kernel = EngineJob(project: try ProjectInputs(files: [:]))
         kernel.state.categories["@"] = 11
         let definitions = ##"""
-        \let\@typeset@protect\relax
+        \let\@typeset@protect\relax\def\set@typeset@protect{\let\protect\@typeset@protect}
         \let\protect\relax
         \def\@unexpandable@protect{\noexpand\protect\noexpand}
         \def\restore@protect{\let\protect\@@protect}
@@ -296,7 +296,8 @@ extension EngineJob {
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
             EngineJob.bibliographyDefinitions, EngineJob.includeDefinitions,
             EngineJob.stockVerbatimDefinitions, EngineJob.fileContentsDefinitions,
-            EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions].joined(separator: "\n")
+            EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions,
+            EngineJob.referenceRecordKernel, EngineJob.standardOutputStateDefinitions].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {
@@ -318,7 +319,10 @@ extension EngineJob {
         for name in EncodedTextSymbol.commandNames {
             kernel.assign(.control("baren@stock@OT1\\" + name), .alias(.control(name)), global: true)
         }
-        let cork = TeXReader(file: "<Baren T1 format>", text: CorkText.definitions)
+        // The format saves accent meanings after the encoding dispatch macros
+        // exist. Earlier aliases would be undefined and poison output hooks.
+        let cork = TeXReader(file: "<Baren T1 format>", text: CorkText.definitions + "\n" +
+            #"\let\@acci\'\let\@accii\`\let\@acciii\="#)
         kernel.frames.append(TeXFrame(cork, restoreAt: nil))
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
@@ -340,10 +344,17 @@ extension EngineJob {
         state.numberedDimensions.merge(kernel.numberedDimensions) { current, _ in current }
         state.glues[.numbered(253)] = kernel.glues[.numbered(253)]
         state.glues[.parameter("splittopskip")] = kernel.glues[.parameter("splittopskip")]
-        // Preloaded math-glue constants carry values as well as register names.
+        // Preloaded glue constants carry values as well as register names.
         // Each job receives its own value-semantic copy of these registers.
         for (register, value) in kernel.glues {
-            if case .muNumbered = register { state.glues[register] = value }
+            switch register {
+            case .muNumbered:
+                state.glues[register] = value
+            case .numbered(let index) where (14...19).contains(index):
+                state.glues[register] = value
+            default:
+                break
+            }
         }
         return state
     }

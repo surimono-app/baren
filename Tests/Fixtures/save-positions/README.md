@@ -18,14 +18,15 @@ The original engine scans `1in` as `4,736,286sp`. Baren's existing page represen
 
 The host's `ReaderPageLayout` supplies absolute physical margins and a text scale. Its saved positions follow the same final coordinate conversion and rounding as the rendered page. Swift tests compare them directly with the corresponding physical glyph coordinates across several scales. This application layout setting is separate from TeX's `\mag` primitive.
 
+`whatsits-internal-vertical-box.tex` now compares direct saved-position nodes in a packed vertical list. Its input and frozen original observations are unchanged. Additional direct-vlist stream, copy and split cases are in `vertical-whatsits`.
+
 ## Explicit boundaries
 
 The frozen corpus distinguishes the following original-valid unsupported inputs from accepted inputs:
 
 - `media-zero.tex`: automatic output height derived from the shipped box;
 - `unsupported-headings-positions.tex`: a running-head template containing a saved-position operation;
-- `unsupported-magnification.tex`: the renderer's existing non-default physical `\mag` boundary;
-- `whatsits-internal-vertical-box.tex`: a `\pdfsavepos` node directly in the packed vertical-list parser. This is separate from supported positions inside its paragraph or horizontal-box material.
+- `unsupported-magnification.tex`: the renderer's existing non-default physical `\mag` boundary.
 
 `negative-global-prefix.tex` is rejected by both the original engine and Baren. `no-shipout.tex` and `only-vertical-node.tex` produce no physical pages and no original DVI/PDF file; the verifier checks empty output rather than calling it a DVI drawing comparison. Custom PDF driver origins, custom shipout/output routines, vertical leaders, and Japanese class/JFM output are not established by this corpus.
 

@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\skip_set:Nn\l_probe_skip{7pt plus 2pt}
+\group_begin:\globaldefs=1\skip_zero_new:N\l_probe_skip\globaldefs=0\group_end:
+\typeout{SKIP:positive=\the\l_probe_skip}
+\skip_set:Nn\l_probe_skip{7pt plus 2pt}
+\group_begin:\globaldefs=-1\skip_gzero_new:N\l_probe_skip\typeout{SKIP:negative-inner=\the\l_probe_skip}\group_end:
+\typeout{SKIP:negative-outer=\the\l_probe_skip}
+\group_begin:\globaldefs=-1\skip_zero_new:N\l_local_created_skip\group_end:
+\skip_if_exist:NTF\l_local_created_skip{\typeout{SKIP:negative-name=present}}{\typeout{SKIP:negative-name=missing}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

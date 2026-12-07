@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\observe#1{\immediate\write16{BAREN-MN:#1:acute=\ifx\'\@acci T\else F\fi;grave=\ifx\`\@accii T\else F\fi;macron=\ifx\=\@acciii T\else F\fi;accent=\meaning\';saved=\meaning\@acci}}
+\observe{preamble}
+\AddToHook{shipout/before}{\observe{before}}
+\begin{document}\observe{entry}X\clearpage\observe{body}\end{document}

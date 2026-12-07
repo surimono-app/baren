@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\let\savedOutput\@outputpage
+\def\@outputpage{\everypar{POISON}\savedOutput\probe{TAIL:\the\everypar}}
+\AddToHook{shipout/before}{\probe{BEFORE:\the\everypar}}
+\AddToHook{shipout/after}{\probe{AFTER:\the\everypar}}
+\begin{document}X\clearpage\end{document}

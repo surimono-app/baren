@@ -52,7 +52,7 @@ private struct ClassicDVIWriter {
     mutating func define(_ font: Font, id: UInt8) throws {
         guard font.size > 0 else { throw error("unsupported TeX font or size: " + font.name) }
         let checksum: UInt32, designSize: Int64
-        if let metrics = try MathFont.catalog.get()[font.name] ?? StockTextFace.catalog.get()[font.name]?.metrics ?? PSNFSSTimesFace(rawValue: font.name)?.metrics() {
+        if let metrics = try MathFont.catalog.get()[font.name] ?? StockTextFace.catalog.get()[font.name]?.metrics ?? PSNFSSTimesFace(rawValue: font.name)?.metrics() ?? PSNFSSPalatinoFace(rawValue: font.name)?.metrics() {
             checksum = metrics.checksum
             designSize = metrics.designSizeSP
         } else if let header = TextCompanion.dviHeaders[font.name] {
@@ -110,7 +110,7 @@ private struct ClassicDVIWriter {
         // and ordinary character advancement. Preserve the DVI text run when
         // the next Page IR position really follows this font's natural width.
         let advance: Int64?
-        if let metrics = try MathFont.catalog.get()[font] ?? StockTextFace.catalog.get()[font]?.metrics ?? PSNFSSTimesFace(rawValue: font)?.metrics() {
+        if let metrics = try MathFont.catalog.get()[font] ?? StockTextFace.catalog.get()[font]?.metrics ?? PSNFSSTimesFace(rawValue: font)?.metrics() ?? PSNFSSPalatinoFace(rawValue: font)?.metrics() {
             advance = metrics.width(of: slot, at: glyph.sizeSP)
         } else {
             advance = try TextCompanion.physicalWidth(of: slot, in: font, at: glyph.sizeSP)

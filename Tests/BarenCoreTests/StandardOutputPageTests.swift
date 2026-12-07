@@ -1,0 +1,124 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class StandardOutputPageTests: XCTestCase {
+    private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/standard-output-page")
+
+    private func compile(_ name: String) throws -> PageDocument {
+        let original = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
+        let source = original.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        let initial = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \onecolumn\pagestyle{plain}
+        """#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                 fontProfile: .computerModern)
+    }
+
+    private func expected(_ name: String) throws -> [String: Any] {
+        let data = try Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
+        let root = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        return (root["cases"] as! [String: [String: Any]])[name + ".tex"]!
+    }
+
+    private func check(_ name: String, pages: Int) throws {
+        let result = try compile(name)
+        XCTAssertEqual(result.pages.count, pages, name)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-MN:") },
+                       try expected(name)["trace"] as! [String], name)
+    }
+
+    func testCurrentOutputDefinitionAndSavedAliasRestoreLocally() throws {
+        try check("current-alias", pages: 3)
+    }
+
+    func testNextUseHooksWaitForPhysicalShipoutAndRunOnce() throws {
+        try check("hook-next-use", pages: 2)
+    }
+
+    func testEmptyClearpageDoesNotRunPhysicalOutputCallbacks() throws {
+        try check("empty-output", pages: 0)
+    }
+
+    func testShipoutHooksShareLocalsAndRestoreBeforeCounterAndTail() throws {
+        try check("hook-scopes", pages: 1)
+    }
+
+    func testWrapperPrefixLocalsReachWritesAndRestoreOutsideOutput() throws {
+        try check("prefix-tail-scopes", pages: 1)
+    }
+
+    func testOneExpansionOfClearpageCanBeCapturedBeforeWrapping() throws {
+        try check("clearpage-captured-wrapper", pages: 2)
+    }
+
+    func testSavedClearpageRetainsItsOperationAfterPublicRedefinition() throws {
+        try check("clearpage-saved-alias", pages: 2)
+    }
+
+    func testBeforeHookCanRemoveFirstPageCodeBeforeItsInvocation() throws {
+        try check("firstpage-remove-from-before", pages: 2)
+        try check("firstpage-add-header-from-before", pages: 2)
+    }
+
+    func testGenericShipoutHookRunsAfterBeforeAndBeforeDelayedWrites() throws {
+        try check("shipout-generic-order", pages: 2)
+    }
+
+    func testImmediateWritePreservesCurrentProtectionDuringOutput() throws {
+        try check("immediate-protection", pages: 1)
+        try check("protection-kernel-boundaries", pages: 1)
+    }
+
+    func testWrappedOutputRetainsObservableFirstmarkAliasAndRestoresIt() throws {
+        try check("firstmark-tail-alias", pages: 1)
+        try check("mark-meaning-tokens", pages: 2)
+    }
+
+    func testHookOrderingWarningsRunOncePerUnchangedConfiguration() throws {
+        for name in ["hook-warning-once", "hook-warning-invalidate"] {
+            try check(name, pages: 3)
+            let result = try compile(name)
+            XCTAssertEqual(result.messages.filter { $0.contains("Incompatible LaTeX hook labels in ") }.count,
+                           try expected(name)["incompatibleWarningCount"] as! Int)
+        }
+    }
+
+    func testStandardOutputRestoresKernelStateAroundHooks() throws {
+        for name in ["output-state-active-space-state", "output-state-colht-reset",
+                     "output-state-everypar-reset", "output-state-newlist-mutated-in-before",
+                     "output-state-newlist-state", "output-state-nobreak-state",
+                     "output-state-protection-aftergroup", "output-state-typeset-protect-global",
+                     "output-state-body-parameters", "output-state-accent-alias-initial"] {
+            try check(name, pages: 1)
+        }
+    }
+
+    func testUnsupportedOutputChangesFailWithoutClaimingCompatibility() throws {
+        for name in ["unsupported-suppressed-shipout", "unsupported-duplicate-shipout", "unsupported-hook-write",
+                     "unsupported-selectfont", "unsupported-globaldefs", "unsupported-output-text",
+                     "unsupported-clearpage-newpage", "unsupported-firstpage-added-from-before",
+                     "unsupported-explicit-shipout", "invalid-output-group-reopen",
+                     "unsupported-before-afterassignment", "unsupported-generic-afterassignment",
+                     "unsupported-after-afterassignment", "invalid-before-magnification",
+                     "unsupported-stepcounter-wrapper", "unsupported-addtocounter-wrapper",
+                     "unsupported-foreground-from-before", "unsupported-background-hook",
+                     "unsupported-lastpage-hook", "unsupported-protection-helper",
+                     "output-state-normalsfcodes-current", "output-state-parboxrestore-current",
+                     "output-state-resetactivechars-current", "output-state-resetfont-current",
+                     "output-state-sloppy-current", "output-state-normalsize-current",
+                     "output-state-normalfont-implementation-current",
+                     "output-state-normalsize-implementation-current"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+}

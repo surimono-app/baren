@@ -29,4 +29,6 @@ Harano Aji derivatives, Japanese source data, and regeneration instructions are 
 
 Latin Modern 2.005 supplies the original TFM measurements, Type 1 outlines, and encoding vectors used by the `BarenLM` display derivatives. Its GUST Font License, source information, and regeneration details are retained in [Latin-Modern/Baren-changes.txt](Latin-Modern/Baren-changes.txt).
 
+The eight T1 PSNFSS Palatino text faces retain their original `ppl*8t` TFM measurements and VF placement. Their display outlines come from TeX Gyre Pagella 2.501 and use derivative names beginning with `BarenPagella`. They are not represented as identical to the original Adobe or URW Palatino outlines. The original archive, matching versioned license documents, source hashes, and regeneration instructions are retained in [PSNFSS-Palatino/README.md](PSNFSS-Palatino/README.md).
+
 Horizontal positioning data derived from the JFM and VF files of jlreq 2024-10-04 retains the BSD 2-Clause license. The upstream maintainer is Noriyuki Abe. See [jlreq-font-sources.sha256](jlreq-font-sources.sha256) and [jlreq-LICENSE.txt](jlreq-LICENSE.txt).

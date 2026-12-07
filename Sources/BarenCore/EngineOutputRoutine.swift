@@ -146,21 +146,10 @@ extension EngineJob {
                 for index in saved.indices { saved[index].outputPenalty = penalty }
             }
             if transition.ships {
-                if transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
                 if let step = transition.pageCounterStep, tracksColumnShipouts {
                     assign(.control("if@firstcolumn"), .alias(.control(step.firstColumn ? "iftrue" : "iffalse")), global: true)
                 }
-                // TeX expands delayed writes before ship_out resets dead_cycles.
-                // The subsequent page-counter action may assign it again;
-                // that assignment must survive the output callback.
-                do {
-                    defer { explicitOutput.deadCycles = 0 }
-                    if !transition.writes.isEmpty { try applyShippedIO(transition.writes) }
-                }
-                if let step = transition.pageCounterStep {
-                    try applyPageCounterActions(after: step.number, marks: step.marks,
-                                                withinOutputGroup: groups.last?.kind == .output)
-                }
+                try runStandardOutputPage(transition)
                 if afterAssignmentToken != nil {
                     throw fail("Pending afterassignment during standard page output is unsupported")
                 }
@@ -217,6 +206,9 @@ extension EngineJob {
             }
         }
         dviHeaderFiles = headers
+        // A normal hook remains available for later manual invocations, but
+        // its next-use contributions have been consumed by this invocation.
+        namedHooks[name]?.nextContributions.removeAll()
         firstPhysicalShipoutHookChecked = true
         // The shipout code calls this ordinary hook only on its first page.
         // It does not mark a generic one-time hook complete: registrations
@@ -481,7 +473,7 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
-            case .mark:
+            case .mark, .deferredIO:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -517,7 +509,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?: return true
+        case .box?, .rule?, .mark?, .deferredIO?: return true
         default: return false
         }
     }

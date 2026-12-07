@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\let\savedselect\selectfont
+\def\selectfont{\typeout{BAREN-PPL:SELECT}\savedselect}
+\bfseries\probe{current}
+{\let\selectfont\savedselect\itshape\probe{local}}
+\mdseries\probe{restored helper}
+
+\end{document}

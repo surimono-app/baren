@@ -1,0 +1,20 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\dims#1{\immediate\write16{BAREN-MN:#1:hsize=\number\hsize;linewidth=\number\linewidth;parindent=\number\parindent;totalleft=\number\@totalleftmargin;emergency=\number\emergencystretch;hfuzz=\number\hfuzz;vfuzz=\number\vfuzz;lineskiplimit=\number\lineskiplimit}}
+\def\glues#1{\immediate\write16{BAREN-MN:#1:baseline=\the\baselineskip;normalbaseline=\the\normalbaselineskip;lineskip=\the\lineskip;normallineskip=\the\normallineskip;parskip=\the\parskip;leftskip=\the\leftskip;rightskip=\the\rightskip;savedright=\the\@rightskip;parfill=\the\parfillskip;flushglue=\the\@flushglue}}
+\def\states#1{\immediate\write16{BAREN-MN:#1:newlist=\if@newlist T\else F\fi;nobreak=\if@nobreak T\else F\fi;noskipsec=\if@noskipsec T\else F\fi;everypar=[\the\everypar];language=\the\language;tolerance=\the\tolerance}\dims{#1}\glues{#1}}
+\def\aliases#1{\immediate\write16{BAREN-MN:#1:par=\ifx\par\@@par T\else F\fi;hyphen=\ifx\-\@dischyph T\else F\fi;acute=\ifx\'\@acci T\else F\fi;grave=\ifx\`\@accii T\else F\fi;macron=\ifx\=\@acciii T\else F\fi;cr=\ifx\\\@normalcr T\else F\fi}}
+\let\savedOutput\@outputpage
+\def\@outputpage{%
+\@newlisttrue\@nobreaktrue\@noskipsectrue\everypar{POISON}
+\let\par\relax\let\-\relax\let\'\relax\let\`\relax\let\=\relax\let\\\relax
+\states{prefix}\aliases{prefix}\savedOutput\states{tail}\aliases{tail}}
+\AddToHook{shipout/before}{\states{before}\aliases{before}}
+\AddToHook{shipout}{\states{generic}\aliases{generic}}
+\AddToHook{shipout/after}{\states{after}\aliases{after}}
+\g@addto@macro\cl@page{\states{counter}\aliases{counter}}
+\begin{document}\language=1\hsize=234pt\linewidth=111pt\baselineskip=18pt plus1pt\normalbaselineskip=14pt plus2pt
+\lineskip=5pt plus3pt\normallineskip=2pt plus4pt\lineskiplimit=9pt\normallineskiplimit=3pt
+\leftskip=11pt plus2fil\rightskip=12pt minus3pt\@rightskip=13pt\parfillskip=14pt plus1fil\@flushglue=15pt plus2fil
+\parindent=16pt\parskip=17pt plus2pt\@totalleftmargin=19pt\tolerance=123\emergencystretch=4pt\hfuzz=2pt\vfuzz=3pt
+\hbox{X}\clearpage\states{body}\aliases{body}\end{document}

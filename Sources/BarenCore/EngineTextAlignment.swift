@@ -360,6 +360,8 @@ extension EngineJob {
             case .penalty(let value): emit(.penalty(value, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
             case .mark(let mark, let source): emit(.primitiveMark(mark, source))
+            case let .deferredIO(id, savesPosition, source):
+                try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .rule(ruleWidth, height, depth, source):
                 let id = allocateBoxID()
                 emit(.beginBoxMeasurement(source))

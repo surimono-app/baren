@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{CATHELP:before-invalid}
+\char_set_catcode_math_superscript:N\cat_probe_undefined_word:
+\typeout{CATHELP:unreachable}
+\ExplSyntaxOff
+\begin{document}X\end{document}

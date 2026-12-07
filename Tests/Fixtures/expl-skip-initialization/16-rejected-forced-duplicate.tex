@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\cs_set:Npn\skip_if_exist:NTF#1#2#3{#3}
+\typeout{SKIP:before-invalid}
+\skip_zero_new:N\l_probe_skip
+\typeout{SKIP:unreachable}
+\ExplSyntaxOff
+\begin{document}X\end{document}

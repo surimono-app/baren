@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\def\endObserve{\probe{GROUP-END:\meaning\protect}}
+\let\savedOutput\@outputpage
+\def\@outputpage{\let\protect\noexpand\savedOutput\probe{TAIL:\meaning\protect}}
+\AddToHook{shipout/before}{\aftergroup\endObserve\let\protect\relax}
+\AddToHook{shipout/after}{\let\protect\empty\probe{AFTER:\meaning\protect}}
+\begin{document}X\clearpage\probe{BODY:\meaning\protect}\end{document}

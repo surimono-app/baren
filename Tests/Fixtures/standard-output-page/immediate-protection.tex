@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\obsTarget{EXPANDED}
+\AddToHook{shipout/before}{\immediate\write16{BAREN-MN:before=\protect\obsTarget}}
+\AddToHook{shipout/after}{\immediate\write16{BAREN-MN:after=\protect\obsTarget}}
+\g@addto@macro\@outputpage{\immediate\write16{BAREN-MN:tail=\protect\obsTarget}}
+\begin{document}X\write16{BAREN-MN:deferred=\protect\obsTarget}\clearpage\immediate\write16{BAREN-MN:body=\protect\obsTarget}\end{document}

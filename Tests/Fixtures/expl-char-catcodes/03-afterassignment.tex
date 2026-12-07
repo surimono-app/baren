@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn\cat_probe_after:{\typeout{CAT:hook=\the\catcode63}}
+\tex_afterassignment:D\cat_probe_after:
+\char_set_catcode_letter:N ?
+\typeout{CAT:after=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

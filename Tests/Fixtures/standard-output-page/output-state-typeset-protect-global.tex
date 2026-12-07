@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\probe#1{\immediate\write16{BAREN-MN:#1}}
+
+\def\replacement{REPLACED}
+\let\savedOutput\@outputpage
+\def\@outputpage{\savedOutput\probe{TAIL:\meaning\protect}}
+\AddToHook{shipout/before}{\global\let\@typeset@protect\replacement\probe{BEFORE:\meaning\protect}}
+\AddToHook{shipout}{\probe{GENERIC:\meaning\protect}}
+\AddToHook{shipout/after}{\probe{AFTER:\meaning\protect}}
+\begin{document}X\clearpage\probe{BODY:\meaning\protect}\end{document}

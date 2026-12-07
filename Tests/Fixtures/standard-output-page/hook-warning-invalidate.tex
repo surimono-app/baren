@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\AddToHook{shipout/before}[left]{\trace{left}}
+\AddToHook{shipout/before}[right]{\trace{right}}
+\DeclareHookRule{shipout/before}{left}{incompatible-warning}{right}
+\begin{document}A\clearpage\AddToHook{shipout/before}[left]{\trace{added}}B\clearpage C\clearpage\trace{done}\end{document}

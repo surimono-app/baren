@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\skip_new:N\l_probe_skip
+\dim_new:N\l_probe_dim
+\group_begin:
+\c_zero_skip=3pt plus 4fil minus 5pt\relax
+\skip_zero:N\l_probe_skip
+\dim_zero:N\l_probe_dim
+\typeout{SKIP:copied-glue=\the\l_probe_skip}
+\typeout{SKIP:copied-width=\the\l_probe_dim}
+\group_end:
+\typeout{SKIP:restored-constant=\the\c_zero_skip}
+\ExplSyntaxOff
+\begin{document}X\end{document}

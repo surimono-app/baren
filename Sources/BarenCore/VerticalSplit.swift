@@ -65,7 +65,7 @@ extension EngineJob {
             case .kern(let width):
                 height += depth + width
                 depth = 0
-            case .mark: followsBox = true
+            case .mark, .deferredIO: followsBox = true
             case .penalty, .previousDepth, nil: break
             }
             if depth > maxDepth {
@@ -83,7 +83,7 @@ extension EngineJob {
             switch nodes[i] {
             case .box(let box): height = box.height
             case .rule(_, let up, _, _): height = up
-            case .mark: retained.append(nodes[i]); continue
+            case .mark, .deferredIO: retained.append(nodes[i]); continue
             case .glue, .kern, .penalty:
                 if state.savingVDiscards > 0 { splitDiscardList.append(nodes[i]) }
                 continue

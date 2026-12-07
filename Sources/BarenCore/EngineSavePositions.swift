@@ -30,7 +30,7 @@ extension EngineJob {
     func saveShippedPosition(x: Int64?, y: Int64?) throws {
         guard let x, let y else { throw fail("Missing physical location for a saved-position node") }
         guard state.magnification == 1000 else {
-            throw fail("Saved positions with non-default physical page magnification are unsupported")
+            throw fail("Non-default physical page magnification is not supported by the renderer")
         }
         let height = readerPageFrame?.height ?? state.dimensions["pdfpageheight", default: 0]
         guard height > 0 else {

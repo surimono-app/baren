@@ -1,0 +1,18 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_eq:NN\cat_probe_saved_letter:N\char_set_catcode_letter:N
+\cs_new_eq:NN\cat_probe_saved_setter:nn\char_set_catcode:nn
+\cs_set_protected:Npn\char_set_catcode_letter:N#1{\typeout{CAT:public-replaced}}
+\cs_set_protected:Npn\char_set_catcode:nn#1#2{
+\typeout{CAT:current-setter=\int_eval:n{#1}/#2}
+\cat_probe_saved_setter:nn{#1}{#2}}
+\cat_probe_saved_letter:N ?
+\typeout{CAT:saved=\the\catcode63}
+\char_set_catcode_letter:N !
+\typeout{CAT:public-target=\the\catcode33}
+\cs_set_eq:NN\char_set_catcode_letter:N\cat_probe_saved_letter:N
+\cs_set_eq:NN\char_set_catcode:nn\cat_probe_saved_setter:nn
+\tex_catcode:D63=12\scan_stop:
+
+\ExplSyntaxOff
+\begin{document}X\end{document}

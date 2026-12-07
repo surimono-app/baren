@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\value{A}\begingroup\@newl@bel{record}{key}{{\value}{2}}\endgroup\def\value{B}
+\let\savedRecord\@newl@bel
+\begin{document}
+\typeout{BAREN-AUX:global:\csname record@key\endcsname}
+\savedRecord{record}{body}{C}\savedRecord{record}{body}{D}
+\typeout{BAREN-AUX:body:\csname record@body\endcsname}
+\noindent\csname record@key\endcsname\csname record@body\endcsname
+\end{document}

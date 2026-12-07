@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\let\originalselect\selectfont
+{\def\selectfont#1{\typeout{BAREN-PPL:consumed=#1}\originalselect}\bfseries Q\probe{bold}}
+\probe{medium}
+
+\end{document}

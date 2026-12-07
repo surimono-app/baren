@@ -1,0 +1,4 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\g@addto@macro\@outputpage{\immediate\write16{BAREN-MN:tail-meaning=\meaning\firstmark;value=\firstmark}\ifx\firstmark\botmark\trace{tail-same}\else\trace{tail-different}\fi}
+\begin{document}A\mark{first}\mark{last}\clearpage\ifx\firstmark\botmark\trace{body-same}\else\trace{body-different}\fi\end{document}

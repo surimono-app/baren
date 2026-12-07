@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\trace#1{\immediate\write16{BAREN-MN:#1;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\let\savedOutput\@outputpage
+\def\@outputpage{\trace{wrapper}\savedOutput\trace{tail}}
+\begin{document}A\clearpage
+{\let\@outputpage\savedOutput B\clearpage}
+C\clearpage\trace{done}\end{document}

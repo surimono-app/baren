@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\saved{0}
+\begin{document}
+\typeout{BAREN-AUX:value:\saved}\noindent\saved
+\count255=\saved\relax\ifnum\count255<2\relax\advance\count255 1\relax\fi
+\immediate\write\@auxout{\string\gdef\string\saved{\the\count255}}
+\end{document}

@@ -18,7 +18,7 @@ struct StockTextGlyph {
     var kernAfter: Int64 = 0
     func logicalText(in fontName: String) -> String {
         if EulerRomanText.names.contains(fontName) { return EulerRomanText.characters[Int(slot)] ?? "" }
-        if ECTextFonts.names.contains(fontName) || (fontName.hasPrefix("ptm") && fontName.hasSuffix("8t")) {
+        if ECTextFonts.names.contains(fontName) || (fontName.hasPrefix("ptm") && fontName.hasSuffix("8t")) || PSNFSSPalatinoFace(rawValue: fontName) != nil {
             // Cork has ASCII punctuation in the ASCII slots. Its ligatures and
             // quotation marks are encoded below slot 32, unlike OT1.
             switch slot {
@@ -177,6 +177,9 @@ struct StockTextFace {
         if case .psnfss(let physical) = face {
             return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
         }
+        if case .psnfssPalatino(let physical) = face {
+            return StockTextFace(name: physical.rawValue, metrics: try physical.metrics())
+        }
         let optical: Int
         switch size {
         case 5*65536: optical = 5
@@ -197,7 +200,7 @@ struct StockTextFace {
         case .slanted: name = "cmsl" + String(max(8, min(optical, 12)))
         case .italic: name = "cmti" + String(max(7, min(optical, 12)))
         case .smallCaps: name = "cmcsc10"
-        case .computerModern, .latinModern, .psnfss: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
+        case .computerModern, .latinModern, .psnfss, .psnfssPalatino: preconditionFailure("Declared NFSS faces are resolved before CM optical substitution")
         }
         guard let chosen = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }
         return chosen
@@ -217,7 +220,7 @@ struct StockTextFace {
     /// operand of the next pair. Keeping one pending glyph handles f + f + i
     /// even when consecutive characters arrive in separate expansion events.
     private func consume(_ scalar: Unicode.Scalar, at size: Int64, tail: inout StockTextGlyph?) throws -> (StockTextGlyph?, Int64) {
-        let cork = ECTextFonts.names.contains(name) || (name.hasPrefix("ptm") && name.hasSuffix("8t"))
+        let cork = ECTextFonts.names.contains(name) || (name.hasPrefix("ptm") && name.hasSuffix("8t")) || PSNFSSPalatinoFace(rawValue: name) != nil
         let byte: UInt8
         if cork, let slot = CorkText.slot(for: scalar) { byte = slot }
         else if (32...126).contains(scalar.value) { byte = UInt8(scalar.value) }
@@ -228,7 +231,7 @@ struct StockTextFace {
         guard !EulerRomanText.names.contains(name) || EulerRomanText.characters[Int(byte)] != nil else {
             throw BarenError("Unavailable Euler Roman input slot")
         }
-        if cork, let physical = PSNFSSTimesFace(rawValue: name), let missing = physical.missingGlyph(byte) {
+        if cork, let missing = PSNFSSTimesFace(rawValue: name)?.missingGlyph(byte) ?? PSNFSSPalatinoFace(rawValue: name)?.missingGlyph(byte) {
             throw BarenError("Original PSNFSS virtual font has no glyph: " + missing)
         }
         guard let width = metrics.width(of: byte, at: size) else {

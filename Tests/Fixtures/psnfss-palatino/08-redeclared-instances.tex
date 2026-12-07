@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{initial}
+\DeclareFontShape{T1}{ppl}{m}{n}{<->pplb8t}{}
+\fontfamily{ppl}\selectfont\probe{already loaded}
+\fontsize{13.7}{17}\selectfont\probe{new size}
+\fontsize{10}{12}\selectfont\probe{old size again}
+
+\end{document}

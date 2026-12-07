@@ -21,6 +21,7 @@ struct StoredHorizontalBox {
     // Keep its original nodes available without scheduling them at shipout.
     var rawWrites: [Int] = []
     var precedingPenalty: Int64 = 0
+    var trailingAdjustments: [Int] = []
     var verticalList: [PackedVerticalNode]? = nil
     var strutRule: (height: Int64, depth: Int64)? = nil
     var packedHeight: Int64? = nil
@@ -70,6 +71,14 @@ extension EngineJob {
     }
 
     func unpackHorizontalBox(remove: Bool, at point: SourcePoint) throws {
+        // Unboxing starts a paragraph before scanning its register, even
+        // when that register is void. Preserve a zero-width indent box too.
+        if state.dimensions["parindent"] == 0 {
+            try advanceLayoutProbe()
+            if pageProbe?.currentSpaceFactor == nil { emit(.indent(true, point)) }
+        } else {
+            emit(.leaveVerticalMode(point))
+        }
         let index = try countIndex()
         guard let box = state.boxes[index] else { return }
         guard box.verticalList == nil else { throw fail("Cannot unbox a vertical box into a horizontal list") }

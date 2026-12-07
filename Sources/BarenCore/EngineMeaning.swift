@@ -52,7 +52,15 @@ extension EngineJob {
                 guard let label = descriptions[category] else { throw fail("Unsupported token category in meaning") }
                 return label + String(scalar)
             case .control("nullfont"): return "select font nullfont"
-            case .control(let name): return meaningEscape + name
+            case .control(let name):
+                if ["topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark"].contains(name) {
+                    let tokens = try readMarkValue(name, deferBranchAt: nil)
+                    return meaningEscape + name + ":" + tokens.map {
+                        let text = printedToken($0.symbol)
+                        return $0.symbol.category == 6 ? text + text : text
+                    }.joined()
+                }
+                return meaningEscape + name
             case .active: return "undefined"
             case .loaderBoundary: throw fail("Incomplete meaning operand")
             }

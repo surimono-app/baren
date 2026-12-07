@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{CATHELP:meaning-superscript=\meaning\char_set_catcode_math_superscript:N}
+\char_set_catcode_math_superscript:N ?
+\typeout{CATHELP:category-superscript=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\typeout{CATHELP:meaning-other=\meaning\char_set_catcode_other:N}
+\char_set_catcode_other:N ?
+\typeout{CATHELP:category-other=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\typeout{CATHELP:meaning-space=\meaning\char_set_catcode_space:N}
+\char_set_catcode_space:N ?
+\typeout{CATHELP:category-space=\the\catcode63}
+\tex_catcode:D63=12\scan_stop:
+\ExplSyntaxOff
+\begin{document}X\end{document}

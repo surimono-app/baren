@@ -120,9 +120,10 @@ class PhysicalDVI(Importer):
         if virtual is not None:
             # Page IR retains the original virtual slot. Only compare slots whose
             # exact VF bytecode has been compiled into the distributed renderer.
-            pins = ROOT/'Notices/MANIFEST-BarenPSNFSSTimes.sha256'
-            known = {Path(p).name: digest for digest, p in
-                     (line.split() for line in pins.read_text().splitlines()) if p.endswith('.vf')}
+            manifests = ('MANIFEST-BarenPSNFSSTimes.sha256', 'MANIFEST-BarenPSNFSSPalatino.sha256')
+            known = {Path(p).name: digest for manifest in manifests
+                     for digest, p in (line.split() for line in (ROOT/'Notices'/manifest).read_text().splitlines())
+                     if p.endswith('.vf')}
             if known.get(stem+'.vf') != sha(virtual):
                 self.reject('virtual font requires driver expansion: ' + stem)
             self.virtual_paths[stem] = virtual
@@ -301,7 +302,7 @@ def stage_project(entry, target):
         raise ValueError('entry is outside the supported local TeX source profile')
 
 
-def check(entry, cli, dist, runtime, work, profile=None, passes=2):
+def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_probe=True):
     entry = entry.resolve()
     work = work.resolve()
     if work.is_relative_to(entry.parent):
@@ -318,8 +319,12 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2):
     result = {'entry':entry.name, 'sourceSHA256':sha(entry), 'fontProfile': profile or 'bundled',
               'referencePasses':passes, 'referenceFontOverride':False,
               'sourceFiles':{p.relative_to(project).as_posix():sha(p) for p in sorted(project.rglob('*')) if p.is_file()}}
-    cmd = (r'\pdfoutput=0\AddToHook{shipout/before}{\typeout{BAREN-PAPER-SP='
-           r'\number\paperwidth,\number\paperheight}}\input{"' + entry.name + '"}')
+    # Some frozen inputs already record exactly one paper-size observation per
+    # physical shipout. Keep those inputs byte-identical and do not inject a
+    # second observation or silently collapse duplicate page records.
+    probe = (r'\AddToHook{shipout/before}{\typeout{BAREN-PAPER-SP='
+             r'\number\paperwidth,\number\paperheight}}') if inject_paper_probe else ''
+    cmd = r'\pdfoutput=0' + probe + r'\input{"' + entry.name + '"}'
     try:
         for _ in range(passes):
             log = run_tex([tex, '-no-shell-escape','-no-parse-first-line','-halt-on-error','-interaction=nonstopmode',

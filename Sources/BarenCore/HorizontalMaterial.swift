@@ -103,6 +103,9 @@ struct Fragment {
     var role: String = "body"
     var font: BarenFontFace = .regular
     var mark: LayoutMark? = nil
+    // An adjustment has no horizontal dimensions or ink. Paragraph packing
+    // extracts its original vertical list after the line containing this node.
+    var verticalAdjustment: Int? = nil
     var text: String
     var source: SourcePoint
     let link: String?

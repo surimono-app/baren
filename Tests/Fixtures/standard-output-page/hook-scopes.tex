@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newcount\obsLocal\newcount\obsGlobal
+\def\trace#1{\immediate\write16{BAREN-MN:#1;local=\the\obsLocal;global=\the\obsGlobal;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}}
+\def\hookEnd{\trace{hook-aftergroup}}
+\AddToHook{shipout/before}{\trace{before-entry}\obsLocal=7\global\obsGlobal=9\aftergroup\hookEnd\trace{before-exit}}
+\AddToHook{shipout/after}{\trace{after-entry}\obsLocal=8\trace{after-exit}}
+\g@addto@macro\cl@page{\trace{counter}}
+\g@addto@macro\@outputpage{\trace{tail}}
+\begin{document}\trace{body}X\write16{BAREN-MN:deferred;local=\the\obsLocal;global=\the\obsGlobal;page=\thepage;level=\the\currentgrouplevel;type=\the\currentgrouptype}\clearpage\trace{done}\end{document}

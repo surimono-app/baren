@@ -31,6 +31,7 @@ enum PackedVerticalNode {
     case penalty(Int64)
     case previousDepth(Int64)
     case mark(TeXPageMark, SourcePoint)
+    case deferredIO(Int, savesPosition: Bool, SourcePoint)
 }
 
 extension EngineJob {
@@ -138,7 +139,8 @@ extension EngineJob {
                 }
                 trailingSpace.removeAll(keepingCapacity: true)
             }
-            if let hook = state.tokenLists[12], !hook.isEmpty, try startEveryPar(before: token, hook: hook) { continue }
+            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+               try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             try execute(token)
         }
         let firstID = nextStoredBoxID
@@ -230,6 +232,8 @@ extension EngineJob {
             case .glue(let glue): emit(.addVerticalGlue(glue))
             case .kern(let amount): emit(.verticalKern(amount))
             case let .mark(mark, source): emit(.primitiveMark(mark, source))
+            case let .deferredIO(id, savesPosition, source):
+                try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
             }
@@ -237,8 +241,9 @@ extension EngineJob {
         emit(.setPreviousDepth(outerDepth, point))
     }
 
-    func packVerticalBox(_ kind: GroupKind) throws -> StoredHorizontalBox {
-        let requested = try scanBoxExtent()
+    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false) throws -> StoredHorizontalBox {
+        let requested: HorizontalBoxWidth
+        if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
         let first = try expandedOperand("opening brace of vbox")
         guard first.symbol.category == 1 || primitiveName(first) == "bgroup" else { throw fail("Expected opening brace of vbox") }
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
@@ -283,6 +288,13 @@ extension EngineJob {
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.
                 try execute(token)
+            case "pdfsavepos":
+                let id = try appendSavedPosition(at: token.point, emitNode: false)
+                verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: true, token.point))
+            case "openout", "write", "closeout":
+                if let id = try outputCommand(name, immediate: false, at: token.point, emitNode: false) {
+                    verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, token.point))
+                }
             case "halign":
                 for node in try horizontalAlignment(at: token.point) {
                     if case .box(let row) = node { appendBox(row) }
@@ -332,13 +344,21 @@ extension EngineJob {
             case "relax", "par": break
             default:
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
-                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "tabular", "baren@begintabular"].contains(name)
+                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
                     var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []
                     for line in try packedParagraph(token, boxDepth: boxDepth, trailingSpace: &trailing) {
                         if line.precedingPenalty != 0 { verticalBoxLevels[level].nodes.append(.penalty(line.precedingPenalty)) }
                         appendBox(line)
+                        // TeX appends adjustment lists without changing the
+                        // previous depth of the paragraph line itself.
+                        for id in line.trailingAdjustments {
+                            guard let nodes = packedVerticalAdjustments.removeValue(forKey: id) else {
+                                throw fail("Missing packed vertical adjustment")
+                            }
+                            verticalBoxLevels[level].nodes += nodes
+                        }
                     }
                     for space in trailing {
                         if space.starred {
@@ -393,7 +413,7 @@ extension EngineJob {
                 depth = ruleDepth
             case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth: break
+            case .penalty, .mark, .previousDepth, .deferredIO: break
             }
         }
         depth = min(depth, maxDepth)
@@ -432,6 +452,9 @@ extension EngineJob {
                 y += depth
             case .glue(let glue): y += try adjustment.width(of: glue)
             case .kern(let amount): y += amount
+            case let .deferredIO(operation, savesPosition, point):
+                let carrier = verticalOperationMaterial(operation, savesPosition: savesPosition, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
             case .penalty, .mark, .previousDepth: break
             }
         }

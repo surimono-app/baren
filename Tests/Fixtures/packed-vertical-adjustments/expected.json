@@ -1,0 +1,512 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": {
+      "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+      "version": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)"
+    },
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/generic/tex-ini-files/pdftexconfig.tex": "87102cd6fa7307afb808406b50201758809fd0b0b98d4fcd01ccfd540812336f",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+    }
+  },
+  "cases": {
+    "boxed-kern-rule.tex": {
+      "sha256": "b2b5e8aa8556802b6b6f34b02f268afae98fc80f71733e1193afc52eb05574d7",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:adjust;count=0;level=2;type=11",
+        "BAREN-ADJ:box;w=5242880;h=1561940;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:adjust;count=0;level=2;type=11",
+          "BAREN-ADJ:box;w=5242880;h=1561940;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "boxed-multiline.tex": {
+      "sha256": "df74dcbde996da74e6599b02b5ab382b2a7e88b27d5c803b0f8f41335199480c",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=4259840;h=2627681;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=4259840;h=2627681;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "multiple-adjustments.tex": {
+      "sha256": "dc1459f607322dc1128305a8c34fc8fe70bc0037affb6981a15aa5d039ffc35c",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=6553600;h=2472162;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=6553600;h=2472162;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "nested-adjustments.tex": {
+      "sha256": "b79d435b1c5d726878b229d366c69ff0eabdc1205de441bd1a04e78852d80091",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=6553600;h=2260988;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=6553600;h=2260988;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "group-aftergroup.tex": {
+      "sha256": "a47bafef627f1b86572a29c38580894f689a7e1b605470f064f7c2817211c409",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:entry;count=0;level=2;type=11",
+        "BAREN-ADJ:exit;count=7;level=2;type=11",
+        "BAREN-ADJ:aftergroup;count=0;level=1;type=4",
+        "BAREN-ADJ:after-adjust;count=0;level=1;type=4",
+        "BAREN-ADJ:outside;count=0;level=0;type=0",
+        "BAREN-ADJ:box;w=6553600;h=895656;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:entry;count=0;level=2;type=11",
+          "BAREN-ADJ:exit;count=7;level=2;type=11",
+          "BAREN-ADJ:aftergroup;count=0;level=1;type=4",
+          "BAREN-ADJ:after-adjust;count=0;level=1;type=4",
+          "BAREN-ADJ:outside;count=0;level=0;type=0",
+          "BAREN-ADJ:box;w=6553600;h=895656;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "copied-adjustments.tex": {
+      "sha256": "275231e7fcbc6efda8a3a6e90d5b5f1df216251354b21bab924d0d7168b1a5f1",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=5242880;h=1047534;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=5242880;h=1047534;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "outer-paragraph.tex": {
+      "sha256": "f58b2f21b9d324b13a31facc032ea0ad126f434d74dce6d287f64cfc1ac514f9",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Vertical adjustments outside a packed paragraph are unsupported"
+    },
+    "restricted-hbox.tex": {
+      "sha256": "357b7c51ddcbef58001215634f486d4ad41bcbd4dd01c317318777551c8125d2",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=955736;h=447828;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=955736;h=447828;d=0"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Vertical adjustments outside a packed paragraph are unsupported"
+    },
+    "vertical-mode.tex": {
+      "sha256": "2979e13a67a0fcd611cbe141e18856d87a562af4d51b3b960f55111fc0b5f6d7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\vadjust' in vertical mode."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! You can't use `\\vadjust' in vertical mode.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "Vertical adjustments outside a packed paragraph are unsupported"
+    },
+    "extent-to.tex": {
+      "sha256": "20edfde2e76bb7c1b3a42e3bda1bd6592ba0e451028076a3ba8717469e6ac62b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing { inserted."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Missing { inserted.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "Expected opening brace of vbox"
+    },
+    "previous-depth-state.tex": {
+      "sha256": "e35809d361e55e7896d60ef84c7a11901b0a9cecec1a3535116a466c30dd823c",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:depth=127431;skip=4.0pt",
+        "BAREN-ADJ:box;w=6553600;h=1824084;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:depth=127431;skip=4.0pt",
+          "BAREN-ADJ:box;w=6553600;h=1824084;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "only-adjustment.tex": {
+      "sha256": "d817347c9d022a5fb0422873c845ed2ec17ac98a5f65b369b4cd50d4e48e7616",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=5242880;h=534170;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=5242880;h=534170;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "unshipped-adjustment.tex": {
+      "sha256": "93cb116a55bf22eea807ccb430607b1a98bbe1096822beec63f769bcc39ed510",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:box;w=5242880;h=981998;d=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:box;w=5242880;h=981998;d=0"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-breakable-material.tex": {
+      "sha256": "b403e3856b108fa30a9652531339c582a0801c35ba85477ca7a72cfc3e431cb0",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dim:result:3407872/1234260/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dim:result:3407872/1234260/0"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-copy-remove.tex": {
+      "sha256": "acff17fb37d867dc04bf441b761896f6b683aa0ac5ed666d92687333a0602724",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:void:2",
+        "BAREN-ADJ:dim:result:3932160/1234260/127431",
+        "BAREN-ADJ:void:2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:void:2",
+          "BAREN-ADJ:dim:result:3932160/1234260/127431",
+          "BAREN-ADJ:void:2"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-delayed-adjustments.tex": {
+      "sha256": "898fcf4bed94bc7ff70f25276c1d85a15d14801ac731471c8780ac78a1797688",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dim:result:3932160/1813160/127431",
+        "BAREN-ADJ:pos:first:10274079,46723468",
+        "BAREN-ADJ:pos:first:10274079,45358136",
+        "BAREN-ADJ:pos:second:10274079,46723468",
+        "BAREN-ADJ:pos:second:10274079,45358136"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dim:result:3932160/1813160/127431",
+          "BAREN-ADJ:pos:first:10274079,46723468",
+          "BAREN-ADJ:pos:first:10274079,45358136",
+          "BAREN-ADJ:pos:second:10274079,46723468",
+          "BAREN-ADJ:pos:second:10274079,45358136"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-empty-and-void.tex": {
+      "sha256": "3924cd81f9b00761a196273fa4a0a508dbbe59458101a73bfdad0c1d91328929",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dim:void:3932160/0/0",
+        "BAREN-ADJ:dim:empty:3932160/0/0",
+        "BAREN-ADJ:void:2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dim:void:3932160/0/0",
+          "BAREN-ADJ:dim:empty:3932160/0/0",
+          "BAREN-ADJ:void:2"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-everypar-before-source.tex": {
+      "sha256": "82daa67c0e1ff9ab5e6b8d2a67ed9d639b366f49feff8810ab4aea9b33d92a9b",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:hook:1",
+        "BAREN-ADJ:hooks:1",
+        "BAREN-ADJ:dim:result:3932160/447828/0",
+        "BAREN-ADJ:present:2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:hook:1",
+          "BAREN-ADJ:hooks:1",
+          "BAREN-ADJ:dim:result:3932160/447828/0",
+          "BAREN-ADJ:present:2"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-everypar-void.tex": {
+      "sha256": "7522589891065d01c032fc83c523012be32ecd69f67d70da0018093ca0b8d000",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:hook:1",
+        "BAREN-ADJ:hooks:1",
+        "BAREN-ADJ:dim:result:3932160/0/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:hook:1",
+          "BAREN-ADJ:hooks:1",
+          "BAREN-ADJ:dim:result:3932160/0/0"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-font-and-spacefactor.tex": {
+      "sha256": "c85a372e2d28d1958c28604d049263495b3bbafe98d9d15520989229afce7a33",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:spacefactor:1500",
+        "BAREN-ADJ:dim:result:6553600/537395/152916"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:spacefactor:1500",
+          "BAREN-ADJ:dim:result:6553600/537395/152916"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-strut-paragraph.tex": {
+      "sha256": "d8e5747c0e70f5f76630a526c513d0785176f70ed9197394141667c2b594897c",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dim:result:3932160/524288/196608",
+        "BAREN-ADJ:present:2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dim:result:3932160/524288/196608",
+          "BAREN-ADJ:present:2"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-vertical-source.tex": {
+      "sha256": "40f653278b767b89ed7c2bd03d250e139cabde19ca507686ca2fc9b09f0da214",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Incompatible list can't be unboxed."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [],
+        "errors": [
+          "! Incompatible list can't be unboxed.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "diagnostic": "Cannot unbox a vertical box into a horizontal list"
+    },
+    "unbox-zero-indent.tex": {
+      "sha256": "5193f6665d7e075841aa73eddcf35c1be029694e5bb11b3e18b0a499ca0701cb",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dim:result:3932160/0/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dim:result:3932160/0/0"
+        ],
+        "errors": []
+      }
+    },
+    "unbox-everypar-before-register.tex": {
+      "sha256": "c577dd8d5401281040ee520c5dab9f099a170246c904f85a02fcfb1d99dcfd11",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:register:3",
+        "BAREN-ADJ:dim:result:3932160/447828/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:register:3",
+          "BAREN-ADJ:dim:result:3932160/447828/0"
+        ],
+        "errors": []
+      }
+    },
+    "hyphenation-before-adjustment.tex": {
+      "sha256": "d9538e18d7dd64d87a428b61e68c88d2ea24ad4ec9b601a132a3d460c4391835",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "hyphenation-before-two-adjustments.tex": {
+      "sha256": "13fd2fc34aaba3f983ea795e9b2a67f2664e1076346a8edda7e9f898cc8dbae9",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "word-adjustment-punctuation.tex": {
+      "sha256": "4dfd182ffa35f533d4ce67497dab92ce360a04fc57ce677c1a68e83e38a13db6",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dimensions:2293760/1689371/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dimensions:2293760/1689371/0"
+        ],
+        "errors": []
+      }
+    },
+    "punctuation-adjustment.tex": {
+      "sha256": "42ee7755b76262f58dd8aaa3675280932713af7b9862d2703ccf35fa7191f68f",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dimensions:2293760/1689371/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dimensions:2293760/1689371/0"
+        ],
+        "errors": []
+      }
+    },
+    "adjustment-word.tex": {
+      "sha256": "e757ab278024b3fdd1f5692cf7733864f0e4d3bff41ae36bb7c85ad570780d9e",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dimensions:2293760/1689371/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dimensions:2293760/1689371/0"
+        ],
+        "errors": []
+      }
+    },
+    "word-punctuation-control.tex": {
+      "sha256": "38fff417363ab5981358ff1e90e39ec7c075c67ae63fe0d36ae5b167e4469614",
+      "exit": 0,
+      "trace": [
+        "BAREN-ADJ:dimensions:2293760/1241543/0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ADJ:dimensions:2293760/1241543/0"
+        ],
+        "errors": []
+      }
+    }
+  }
+}

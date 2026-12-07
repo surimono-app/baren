@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\SOLcheck#1{\edef\SOLmeaning{\meaning\protect}\typeout{BAREN-MN:#1=\SOLmeaning}}
+\let\SOLorig\@outputpage
+\def\@outputpage{\let\protect\noexpand\SOLcheck{PREFIX}\SOLorig\SOLcheck{TAIL}}
+\AddToHook{shipout/before}{\SOLcheck{BEFORE}\let\protect\relax}
+\AddToHook{shipout}{\SOLcheck{GENERIC}}
+\AddToHook{shipout/after}{\SOLcheck{AFTER}}
+\begin{document}X\clearpage\SOLcheck{BODY}\end{document}

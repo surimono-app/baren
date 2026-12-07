@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\setbox0=\hbox{#1}%
+\typeout{BAREN-PPL:\fontname\font;\number\wd0/\number\ht0/\number\dp0}%
+\noindent\box0\par}
+\probe{\'{e}\`a\"o\^u\~n\c c\r a\v s\H o\=a\u g\ae\oe\o\ss\AA}
+\probe{é à ö ü ñ ç å š ő ā ğ æ œ ø ß Å}
+
+\end{document}

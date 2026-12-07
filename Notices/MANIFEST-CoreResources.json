@@ -14,7 +14,8 @@
     "Sources/BarenCore/Resources/BarenPSNFSSTimes-License.txt",
     "Sources/BarenCore/JapaneseTables/ptex-fonts-LICENSE.txt",
     "Sources/BarenCore/JapaneseTables/uptex-fonts-LICENSE.txt",
-    "Notices/jlreq-LICENSE.txt"
+    "Notices/jlreq-LICENSE.txt",
+    "Sources/BarenCore/Resources/BarenPSNFSSPalatino-License.txt"
   ],
   "resources": [
     {
@@ -1108,6 +1109,54 @@
       "symbol": "msbm7_tfm",
       "bytes": 940,
       "sha256": "361b5530a4b410c6274e9330c11e993843c62e394323aeaa6e0aee61e8042444"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplb8t.tfm",
+      "symbol": "pplb8t_tfm",
+      "bytes": 3456,
+      "sha256": "cc6be294c21937137f9696c9574603d79613d70acd6951c51a2cf887839e2102"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplbc8t.tfm",
+      "symbol": "pplbc8t_tfm",
+      "bytes": 5772,
+      "sha256": "7b40f62067ce63d82cd69914acc2f1f44871d65c862144c892bef2177919aff8"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplbi8t.tfm",
+      "symbol": "pplbi8t_tfm",
+      "bytes": 3788,
+      "sha256": "c6774ed1ce1e97a92189a38f22c82f77d9e00ff51a18ac070c5793fc4595ddbb"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplbo8t.tfm",
+      "symbol": "pplbo8t_tfm",
+      "bytes": 3588,
+      "sha256": "55853ae0b580b488bca89a2f2d38122deb92a8c7073bb86dfb19faa86cc35fc9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplr8t.tfm",
+      "symbol": "pplr8t_tfm",
+      "bytes": 3820,
+      "sha256": "0801f188243761df0625155edb1cbb4b4f194968781f7bede7a53cca629ec6e1"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplrc8t.tfm",
+      "symbol": "pplrc8t_tfm",
+      "bytes": 6396,
+      "sha256": "430e0e77334f5ab7081ba4b238def71f06a78be71ea04908300e4d43f6e4206a"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplri8t.tfm",
+      "symbol": "pplri8t_tfm",
+      "bytes": 3684,
+      "sha256": "207cb35fc63904ed78d59e400e30a619efa0e2be421a2616a4799a4183292e89"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/pplro8t.tfm",
+      "symbol": "pplro8t_tfm",
+      "bytes": 3952,
+      "sha256": "01ec93a986b8275fa520543fc2b8be1542c7cb1015eba70243a18a0eda6dc92c"
     },
     {
       "path": "Sources/BarenCore/Resources/ptmb7t.tfm",
