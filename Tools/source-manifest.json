@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 30746,
-      "sha256": "802fc7dce647202f51f70f177af04a990291b979f09d568fcf23859d67633fad",
+      "bytes": 32511,
+      "sha256": "ffcfa2dfda285974692fc1bcdd090133188096a32653fda962669bcc0560e5d7",
       "mode": "100644"
     },
     {
@@ -988,8 +988,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 39685,
-      "sha256": "2023ca28c7fcfa198d92a087116c2dad0aa995fbf8c9fc8707cafeae3cb89f90",
+      "bytes": 40413,
+      "sha256": "65b9e678e9af24425581ad5ec1af3ff28560aab0a60fafb22503cdfab2a1d578",
       "mode": "100755"
     },
     {
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/DocumentView.swift",
-      "bytes": 9979,
-      "sha256": "52fb20d6bf691af71745c65c35f7f4a73a919493ffe1f41eb8270aa874aad766",
+      "bytes": 12390,
+      "sha256": "32504cee3419f9ec0a7e74fdae0898777f3f333ea320e0bf1f6c0a01f0ea4eb0",
       "mode": "100644"
     },
     {
@@ -1150,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineCenter.swift",
-      "bytes": 4811,
-      "sha256": "c0932710741bf5d3b2bc84d1f3b4337a71f7e3875777190178e6ea09efbacd9d",
+      "bytes": 5004,
+      "sha256": "80f58e6102236b00751cd7aa7b507460dff55aca0331bbd6978d2f52a4365824",
       "mode": "100644"
     },
     {
@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineEmptyClearPageOutput.swift",
-      "bytes": 9371,
-      "sha256": "bdf01497e6fbf1d35f1368c31367af7f025db3e6901a36eff1edd302c735f742",
+      "bytes": 9575,
+      "sha256": "d838a7d9371628580c4a4759fb8229b579bd32423e0e5b59eed054f5e732a3d0",
       "mode": "100644"
     },
     {
@@ -1678,8 +1678,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineOutputRoutine.swift",
-      "bytes": 30699,
-      "sha256": "5a52f00aa1e60633e1e64ad650885fb4ad52cac59c24bfa48649e307eb7adb7a",
+      "bytes": 30958,
+      "sha256": "aef87997e6fe8bec198d87bf6ad5e579d44343cac6c31c552dbea0b94402be1c",
       "mode": "100644"
     },
     {
@@ -1900,8 +1900,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 20297,
-      "sha256": "8ae62787bd95d486c501700409981d4c66ef5803e97721666c5915f5f831d26e",
+      "bytes": 20478,
+      "sha256": "19f4d4fffd4abdc23602ac6b4da99d4d26bfd477f64232bbdbaba1d2b63021dc",
       "mode": "100644"
     },
     {
@@ -1936,8 +1936,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 27314,
-      "sha256": "7dfd2390cebc217a98730663eef42d1edff2caa880dbbc2f1410a890f7d8a2c4",
+      "bytes": 28711,
+      "sha256": "9cbbf3b0d633ec093ba512f3bda7f4c58825ffbbc590a92171f72119d96063a6",
       "mode": "100644"
     },
     {
@@ -1948,8 +1948,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalWhatsits.swift",
-      "bytes": 1480,
-      "sha256": "6be5b01d84448abf76f95db38df7ade9151dcb81d3384d91701106960334ffcb",
+      "bytes": 2401,
+      "sha256": "9e0b63e86fd3a85ff53bc1fc188fca67b64abc6711031694bf83f8e6acbbe4b0",
       "mode": "100644"
     },
     {
@@ -2146,8 +2146,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 275725,
-      "sha256": "50173200894ab8651c78b736632f3cde2a1b10a8530d1286bf464b7a217f6a5e",
+      "bytes": 277079,
+      "sha256": "153a911d165a7b464bfbe4d10cb416ab63869614d7d9223a3c054d71f23308c4",
       "mode": "100644"
     },
     {
@@ -3640,8 +3640,8 @@
     },
     {
       "path": "Sources/BarenCore/VerticalSplit.swift",
-      "bytes": 4629,
-      "sha256": "65cd7040602fde3d8a4ac89ee6ed8187fd0ab4b3670f9fd5109e7c55161527e7",
+      "bytes": 4679,
+      "sha256": "2d6496ac76eb51495cda5ae63402228c4eaaf11829d91abf2bc96b567c99749c",
       "mode": "100644"
     },
     {
@@ -3946,8 +3946,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentViewTests.swift",
-      "bytes": 5864,
-      "sha256": "b1b9df1939bf8f4425508585a2d48b3dd67e48bf8a4b13fc1ad7b9961213ee63",
+      "bytes": 6240,
+      "sha256": "dffbe705c758979ffc44bdb4447ebae9952af43279fc3d45367703e9ff6dec16",
       "mode": "100644"
     },
     {
@@ -3958,8 +3958,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/EmptyClearPageOutputTests.swift",
-      "bytes": 6205,
-      "sha256": "d6a724596af82e96adc1d530035e578500954b4b66b7a31362f99f15c27f5f70",
+      "bytes": 6971,
+      "sha256": "d1d932571db2460f94696f7f2d54d069c4c417344b16e00b6d15f86e314e8fb3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/EmptyClearPagePGFTests.swift",
+      "bytes": 4211,
+      "sha256": "e8caf60d0c37f847ce8df1396c843f7ac2bce214dc4e736535c4dcb84ddbbb85",
       "mode": "100644"
     },
     {
@@ -6406,8 +6412,8 @@
     },
     {
       "path": "Tests/Fixtures/document-view/README.md",
-      "bytes": 1765,
-      "sha256": "f179f5d8e109581b833b10ef4d208c7e104425565a16acdbdd6fd6ae7d8bea7d",
+      "bytes": 2154,
+      "sha256": "56144ed2d793a8ff18a185af2172c0e964c942a0719feb4974ea8894c05e995e",
       "mode": "100644"
     },
     {
@@ -6448,14 +6454,20 @@
     },
     {
       "path": "Tests/Fixtures/document-view/expected.json",
-      "bytes": 8048,
-      "sha256": "e3d0e20bd477980dcfae0c3c4e5cfbc8002a35942c7b1a9147bd4bc532a4b76f",
+      "bytes": 10042,
+      "sha256": "fb756a33ccf32453ac80e3e4931e6ba703b2db4e978f62c5c994a81c8a1d5f58",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/document-view/fractional-xyz.tex",
       "bytes": 212,
       "sha256": "e94234bed87a24b8952658155c56f51c289eee8e5ba00488452951f3f88fd8d2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/long-small-underflow.tex",
+      "bytes": 269,
+      "sha256": "30b82b551e7c26ac58d758b902d379c7b1757000b7b1d0ccb95115c6b2645faa",
       "mode": "100644"
     },
     {
@@ -6495,6 +6507,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/document-view/precision-xyz.tex",
+      "bytes": 239,
+      "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/document-view/reordered-page2.tex",
       "bytes": 221,
       "sha256": "dadc183f44dacad7371d064aa1f9d695ddab4ce4f9a35fb85805217039fd7be2",
@@ -6504,6 +6522,18 @@
       "path": "Tests/Fixtures/document-view/repeated.tex",
       "bytes": 312,
       "sha256": "7057a2023693cf1724ed0d6cdcc1889c9da5af3ebacbdb6a34e023169e36e101",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/six-digit-real.tex",
+      "bytes": 222,
+      "sha256": "430cf37b75dc39d4fbbc08a7b1e215f43306b704925ac118c8783f57b7a8b88e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/small-number-roundtrip.tex",
+      "bytes": 237,
+      "sha256": "d61dfad9406381f00af0c829df21dd0f8e20773190d604f23abace21d6e3b683",
       "mode": "100644"
     },
     {
@@ -6813,15 +6843,87 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/empty-clearpage-output/24-discard-prior-color.tex",
+      "bytes": 277,
+      "sha256": "ad450d057b1ba1dfd5d6d9cf45c23d2ff21ee43fe3421a6144af15965f34c91d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-output/25-return-prior-color.tex",
+      "bytes": 301,
+      "sha256": "287ac094d86546d3d04b0c66bcbb188b1275f7e78712a729d372a510b4836678",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-output/26-copy-prior-color.tex",
+      "bytes": 361,
+      "sha256": "899106ce5428ab341c0c3e8968d60fbcd39fd03d5f977167a59522cd35e540dd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-output/27-created-output-color.tex",
+      "bytes": 298,
+      "sha256": "d5a92c5036e0e385dead30ab05070b397a250c538b92f925ba7e5a0503978287",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-output/28-color-node-shape.tex",
+      "bytes": 380,
+      "sha256": "caf0a5476f66f9c6063e22bb993e2d71abfa0348aeda7cf354aedb28e60cbee0",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/empty-clearpage-output/README.md",
-      "bytes": 1732,
-      "sha256": "045c1dc14535139d194647dea0eef6422fd9e792a01a487004350d037f9c7e9f",
+      "bytes": 1892,
+      "sha256": "d75bbe1c37196feee4d86ad13e7493208421e5d90544e2693410b3f31ef30cb3",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/empty-clearpage-output/expected.json",
-      "bytes": 5846,
-      "sha256": "7decd9ca1f04738a1ed6c5331c8135d046d94d356ad72f115133481783804b6b",
+      "bytes": 7026,
+      "sha256": "4513c85c99192cc19722c3f7e8c9dbc4ab18a9d78085cbac52b201aa19a8fa6a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/01-return-declaration.tex",
+      "bytes": 603,
+      "sha256": "2b5ce4972f4e0b01b6802fea5febbd1fd2e407308c77041055b7a60728f3d48b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/02-copy-declaration.tex",
+      "bytes": 656,
+      "sha256": "580bc456c5b9d8a1ca8ddc24428cd167458463cb7cd08e8c724925e876371277",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/03-discard-declaration.tex",
+      "bytes": 603,
+      "sha256": "ad20d436cb153772cbe34c5da9a7210f254069498184e6bb566ffebdd96bb687",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/04-created-declaration.tex",
+      "bytes": 600,
+      "sha256": "7e987c9da1259886fb31ed8d20df1f86e32ad69ce50cc1e17a7f43c862a62b64",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/05-declaration-node-shape.tex",
+      "bytes": 737,
+      "sha256": "9327c08086075719157b66dd70b9e1dc4fcdee56e95d57eb7627988ce1dcf39a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/README.md",
+      "bytes": 1882,
+      "sha256": "20dd0d53c03cbeb93c2d2a1ef985e9d102e4e2c06ef63115bd9e1294c301da0f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/empty-clearpage-pgf/expected.json",
+      "bytes": 4048,
+      "sha256": "52eb6776523118016f5c6c6eec87139415580062ec26d561b0929570a3485fe1",
       "mode": "100644"
     },
     {
@@ -23632,8 +23734,8 @@
     },
     {
       "path": "Tools/docview_special.py",
-      "bytes": 3202,
-      "sha256": "330a6ad2aac7d2c9008e0a27c9a7d02499de457674189e17a1834ae7d5e1dd97",
+      "bytes": 3490,
+      "sha256": "5eb8caac9755f1dd42670a3c7cafdc9285e7580bca88a37578f50739befe156f",
       "mode": "100644"
     },
     {
@@ -23704,8 +23806,8 @@
     },
     {
       "path": "Tools/test_document_view.py",
-      "bytes": 6625,
-      "sha256": "27f0dd1354c64110e0a8a57ff923d158df7db89f17f98b502caf2c73f4fa5bf7",
+      "bytes": 7116,
+      "sha256": "e8522af017f87115b32727cbe5b040aa4bb357578554cbafb80fcc29b2d20629",
       "mode": "100644"
     },
     {
@@ -23752,14 +23854,20 @@
     },
     {
       "path": "Tools/verify_document_view.py",
-      "bytes": 10944,
-      "sha256": "f8ccc28484dc100720e192356aaef62df6e3482d8b42060115dd38368438f35f",
+      "bytes": 11071,
+      "sha256": "465684f6f53b5ac3f24b023d61c5e1cd0730e0e42f18fefab8e2ee2ee757e74e",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_empty_clearpage_output.py",
-      "bytes": 2119,
-      "sha256": "f50ae8743bb93ae2eb36e79b57da6be99157df0e496d6bfe9a4791f4374c42ae",
+      "bytes": 2135,
+      "sha256": "9af6598165c7d0eedb1c7f0d3f6d78d0be829862ad0779507f5278760dfb7877",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_empty_clearpage_pgf.py",
+      "bytes": 9487,
+      "sha256": "40b48533b057c94b2dc672c1d086f01ea9d37617a74eb35042f71ea29eac1e8b",
       "mode": "100644"
     },
     {
