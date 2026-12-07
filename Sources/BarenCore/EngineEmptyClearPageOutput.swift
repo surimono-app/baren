@@ -153,7 +153,8 @@ extension EngineJob {
         }
         try advanceLayoutProbe()
         guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
-            throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported")
+            let detail = pageProbe?.emptyCustomClearPageBlocker ?? "a pending custom contribution list"
+            throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported: " + detail)
         }
         explicitOutput.clearingEmptyPage = true
         defer { explicitOutput.clearingEmptyPage = false }

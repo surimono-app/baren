@@ -306,10 +306,26 @@ struct ParagraphLayout {
             && pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
     }
 
-    var canCaptureEmptyCustomClearPage: Bool {
-        canCaptureExplicitOutput && deferredFloats.isEmpty && spanningTop.isEmpty
-            && firstColumn == nil && columnHeading == nil && capturingColumnHeading == nil
-            && openFloat == nil
+    var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
+
+    var emptyCustomClearPageBlocker: String? {
+        if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
+        if !topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty || !spanningTop.isEmpty
+            || !columnFootnotes.isEmpty || openFloat != nil { return "floating material or insertions" }
+        if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
+        for mark in pendingMarks {
+            switch mark {
+            case .pageMark(.tex): continue
+            case .write: return "a delayed stream operation"
+            case .savePosition: return "a saved-position operation"
+            case .color: return "a color special"
+            case .pgf: return "a PGF special"
+            case .dviPaper: return "a paper special"
+            case .anchor: return "a destination anchor"
+            default: return "a layout mark"
+            }
+        }
+        return nil
     }
 
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {
