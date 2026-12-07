@@ -2104,8 +2104,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 271704,
-      "sha256": "4879fbc70875393300693438bba1242ac468f1bf96efbb4f9573227ece15eaf3",
+      "bytes": 272875,
+      "sha256": "ab8f228b7b5b860624cd9fb870b2c66e1e8b156b4fb6e270bd03bc2dc08f63f4",
       "mode": "100644"
     },
     {
@@ -4986,6 +4986,12 @@
       "path": "Tests/BarenCoreTests/VerticalSpacingStateTests.swift",
       "bytes": 4505,
       "sha256": "138d162c951d76aa1d6dd91f7be7c22e438aed1a3bd0646d4c3cf80f8c51338f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/VerticalUnskipTests.swift",
+      "bytes": 6019,
+      "sha256": "690697c9b419c06ddd6a089147d593b0dcdc7a800cb79d699f4e3233394bc2d4",
       "mode": "100644"
     },
     {
@@ -22107,6 +22113,252 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/vertical-unskip/01-preamble-empty.tex",
+      "bytes": 88,
+      "sha256": "3d22b9c6fc70ca6bb9c39f430c6edbe66d27fd8b4472b5ac2d04f4b7573d8d85",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/02-document-empty.tex",
+      "bytes": 85,
+      "sha256": "bfe858c3f04842b177c294831c732f6459880fec3ece49745f5c440769787499",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/03-after-paragraph.tex",
+      "bytes": 109,
+      "sha256": "686fa9c4da0543b1a56ab94c601961c9364d28d5c9ea399f3e358acf56637921",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/04-after-zero-glue.tex",
+      "bytes": 113,
+      "sha256": "665481a2aacb0043cbcf43e264cc04e2e636d84ef1b29535f133f54a63a18e6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/05-after-positive-glue.tex",
+      "bytes": 113,
+      "sha256": "e0d9e37e7fb3b51362b46d44da3b90a0c59ca9ccc736f4bc60920c53e890032d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/06-after-penalty.tex",
+      "bytes": 126,
+      "sha256": "69bfbb72930a03dd21c6078af3dc4fe424903541e7208f03a53c61a3cb3e4fef",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/07-after-kern.tex",
+      "bytes": 121,
+      "sha256": "3cc8935a28ac5884bc6ca7d3227762003f8f2d64579e84b13c7953039a9deb54",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/08-initial-glue.tex",
+      "bytes": 101,
+      "sha256": "68b2eb591b4f6f459ebfb0db162abc92b4f456a51cd7918de4c7392db1cdad2f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/09-preamble-assignment-callback.tex",
+      "bytes": 209,
+      "sha256": "35907b78b0cc68256c6188573c7d93d46740491d804ab82f2c18b1a9df022611",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/10-saved-alias.tex",
+      "bytes": 122,
+      "sha256": "78f5c15594e49f55f923819f026724ee70f9badb7ecbecb438b4186494bf0b78",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/11-internal-vertical-glue.tex",
+      "bytes": 183,
+      "sha256": "2229e1e43e829a034645463a529b98eebc31bb87e1e0edff318aafbb72f1d67c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/12-page-reset.tex",
+      "bytes": 106,
+      "sha256": "f34eb3b85f4dcdadcf9bc446a93e5ff45bbaa208f348b74e4b44a0d4e9a832ae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/13-after-rule.tex",
+      "bytes": 116,
+      "sha256": "5d8524d85e47034d7bd5ed06e8c0bf790b95ad080585ac8ce5c5e18470650bf8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/14-after-mark.tex",
+      "bytes": 121,
+      "sha256": "ba6d725f402cfd33d8aa3330773efd45a4a717745e35b1c6f5db63c792939b2a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/15-after-write.tex",
+      "bytes": 136,
+      "sha256": "d8ff013d1c74be13fcd32fcdd43f2c70b7ed1088ec62aeeb93b81a294345cb1c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/16-initial-zero-glue.tex",
+      "bytes": 101,
+      "sha256": "5eaa6c1538b2ab55ff18c91bb7aa345f6f378d36b1dd20965926b548d20affc8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/17-retained-stretch-glue.tex",
+      "bytes": 119,
+      "sha256": "7d53249922b348ce80c87776b577f219a36216f60f87c2ba73cff0bb2558d968",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/18-empty-internal-vbox.tex",
+      "bytes": 165,
+      "sha256": "4844aa7a92efe0c218588cfbfb01d574ee082ad38d7c918bff638e7e1ee71dc5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/19-nested-group-noop-keeps-vertical-state.tex",
+      "bytes": 259,
+      "sha256": "aea6f180c80c9952856b90ed563c60f9c021e0385d3310c7d67670b4dce91e3c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/20-horizontal-and-internal-vertical-separation.tex",
+      "bytes": 217,
+      "sha256": "bc16c658e6d454737c9f25073b409d0a3d70efd9718d7fcfafe996c133c4d2d2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/21-quick-length-wrapper.tex",
+      "bytes": 238,
+      "sha256": "e24a65e2bdd579ade91a2fa9ff709d1d93328e9227c9aa23a9c56432b80ba0db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/22-empty-vertical-before-page-limit.tex",
+      "bytes": 173,
+      "sha256": "14c69e64a4cf7eb488661734474b56419d2e8e09ec7772615860bb9d2d84771b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/23-copied-box-keeps-internal-glue.tex",
+      "bytes": 254,
+      "sha256": "e3e43168162cd4e606fb42404a548b0943fa8c09cf310286211337d5c2e18615",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/24-unbox-penalty-tail-and-source-ownership.tex",
+      "bytes": 386,
+      "sha256": "930d01d55b868f9f8f97ee4927c1b9a91c1c872613c37b9106be1d3a5dac1eb1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/25-internal-copy-removes-only-copied-glue.tex",
+      "bytes": 215,
+      "sha256": "da0bb9e873772be9b1784a83a3c6df43152bf997d7930f5017827b028662c1c4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/26-internal-unbox-whatsit-blocks-removal.tex",
+      "bytes": 233,
+      "sha256": "406a2aebe4fe0e3d0bd11cdf2a4c6b525886193e0fd17a93cbcb0ea3ffa99f56",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/27-outer-unvcopy-glue-boundary.tex",
+      "bytes": 242,
+      "sha256": "08ff258f1ae200e8a31e594f6c02bb6c6c9b4d1fa13ce699b15f5526300f9741",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/28-output-wrapper-empty-vertical-list.tex",
+      "bytes": 221,
+      "sha256": "6912057a45f58b474a716395284c08b9a5090ab5f0d30bacbe01c7152bd74d45",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/29-rejected-page-owned-glue.tex",
+      "bytes": 176,
+      "sha256": "22bb5e1b2c517316a617c74c68dae697a110f24fe3c1b3fa65e919a48f993754",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/30-rejected-discarded-page-glue.tex",
+      "bytes": 166,
+      "sha256": "49ecebb62d5741fab6267bd867a5ba73b10356121af9fca9a334317cb8e06a26",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/31-rejected-empty-paragraph-after-body.tex",
+      "bytes": 167,
+      "sha256": "30ef9a005232c64cca4cbf91ead4b072325a3c15f223239ef91df0d9cdba311f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/32-rejected-initial-empty-paragraph.tex",
+      "bytes": 158,
+      "sha256": "9b8a4aeb4357af31f2d270a302e2b3594206029f70becd841ac41f10c9597cce",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/33-rejected-zero-parskip-recorded-in-vertical-mode.tex",
+      "bytes": 222,
+      "sha256": "10bf4231cebe9b894ab8de5fe9ea592cf3f0e3730a8fcfe00da5343e39101a31",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/34-empty-paragraph-then-box-paragraph-and-page.tex",
+      "bytes": 231,
+      "sha256": "c452cb10f753808ac42988971be1d416c7215241755f2412eaebdae78b7848be",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/35-empty-paragraph-then-nonglue-nodes.tex",
+      "bytes": 341,
+      "sha256": "d67837c5ea50c38cf0a81678b98825eefabdf38b6fe404b29b43b02831360b1d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/36-empty-paragraph-then-newpage.tex",
+      "bytes": 132,
+      "sha256": "dabd2021a44d21741b5cad287aa3a63992fc98bd27137d3b97ce5189c04ad13a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/37-empty-paragraph-then-clearpage.tex",
+      "bytes": 136,
+      "sha256": "c1d175a496cd0082855733a44973fdd681ede794f8603ad80cfab738323512b4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/38-top-zero-glue-then-newpage.tex",
+      "bytes": 126,
+      "sha256": "04ae05a94410b44f96e09085283e9d60988aef14e4a8e4a34bd7e59e5e28c296",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/39-top-zero-glue-then-clearpage.tex",
+      "bytes": 130,
+      "sha256": "edc6d5ac39e15f98f7415694d8a02121dbd33a27452f3b06198ecfc12768b908",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/README.md",
+      "bytes": 2119,
+      "sha256": "e2b2d94928b705c116b93a3218d78ab78838d0cf1edb2fdf852cf30738bdfad5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/vertical-unskip/expected.json",
+      "bytes": 10647,
+      "sha256": "f0577ab0d00aaad36173b993a84a2c0fe7c8964313fe032de9f388faaa66e865",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/vertical-whatsits/01-natural-depth.tex",
       "bytes": 587,
       "sha256": "3b92b34f754429efa6d980c996d37eec27562fea9e6d0d6e64f01fa0c4f5fe19",
@@ -22782,6 +23034,12 @@
       "path": "Tools/verify_template_declarations.py",
       "bytes": 2759,
       "sha256": "337c08e5a9a653d57a471bc252b5a8d3e1f24bf7c3e314fb1adff1a702792adf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_vertical_unskip.py",
+      "bytes": 2151,
+      "sha256": "db1081fbc9f9f8501c6d049a22489e3777bb3384b0064bc467ff6b3209cc2079",
       "mode": "100644"
     },
     {

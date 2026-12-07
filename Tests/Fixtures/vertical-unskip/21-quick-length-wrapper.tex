@@ -1,0 +1,2 @@
+\documentclass{article}
+\newdimen\probeLength\def\quicklength#1#2{\begingroup#1#2\unskip\expandafter\endgroup\expandafter#1\the#1\relax}\quicklength\probeLength{+7pt}\typeout{UNSKIP:length=\the\probeLength}\begin{document}X\end{document}

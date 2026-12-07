@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "cases": {
+    "01-preamble-empty.tex": {
+      "sha256": "3d22b9c6fc70ca6bb9c39f430c6edbe66d27fd8b4472b5ac2d04f4b7573d8d85",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:preamble"
+      ],
+      "errors": []
+    },
+    "02-document-empty.tex": {
+      "sha256": "bfe858c3f04842b177c294831c732f6459880fec3ece49745f5c440769787499",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:empty"
+      ],
+      "errors": []
+    },
+    "03-after-paragraph.tex": {
+      "sha256": "686fa9c4da0543b1a56ab94c601961c9364d28d5c9ea399f3e358acf56637921",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-paragraph"
+      ],
+      "errors": []
+    },
+    "04-after-zero-glue.tex": {
+      "sha256": "665481a2aacb0043cbcf43e264cc04e2e636d84ef1b29535f133f54a63a18e6b",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-zero"
+      ],
+      "errors": []
+    },
+    "05-after-positive-glue.tex": {
+      "sha256": "e0d9e37e7fb3b51362b46d44da3b90a0c59ca9ccc736f4bc60920c53e890032d",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-glue"
+      ],
+      "errors": []
+    },
+    "06-after-penalty.tex": {
+      "sha256": "69bfbb72930a03dd21c6078af3dc4fe424903541e7208f03a53c61a3cb3e4fef",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-penalty"
+      ],
+      "errors": []
+    },
+    "07-after-kern.tex": {
+      "sha256": "3cc8935a28ac5884bc6ca7d3227762003f8f2d64579e84b13c7953039a9deb54",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-kern"
+      ],
+      "errors": []
+    },
+    "08-initial-glue.tex": {
+      "sha256": "68b2eb591b4f6f459ebfb0db162abc92b4f456a51cd7918de4c7392db1cdad2f",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:initial-glue"
+      ],
+      "errors": []
+    },
+    "09-preamble-assignment-callback.tex": {
+      "sha256": "35907b78b0cc68256c6188573c7d93d46740491d804ab82f2c18b1a9df022611",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:callback=17",
+        "UNSKIP:after=17"
+      ],
+      "errors": []
+    },
+    "10-saved-alias.tex": {
+      "sha256": "78f5c15594e49f55f923819f026724ee70f9badb7ecbecb438b4186494bf0b78",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:public"
+      ],
+      "errors": []
+    },
+    "11-internal-vertical-glue.tex": {
+      "sha256": "2229e1e43e829a034645463a529b98eebc31bb87e1e0edff318aafbb72f1d67c",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:inner=0.0pt",
+        "UNSKIP:height=6.83331pt/depth=0.0pt"
+      ],
+      "errors": []
+    },
+    "12-page-reset.tex": {
+      "sha256": "f34eb3b85f4dcdadcf9bc446a93e5ff45bbaa208f348b74e4b44a0d4e9a832ae",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:new-page"
+      ],
+      "errors": []
+    },
+    "13-after-rule.tex": {
+      "sha256": "5d8524d85e47034d7bd5ed06e8c0bf790b95ad080585ac8ce5c5e18470650bf8",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-rule"
+      ],
+      "errors": []
+    },
+    "14-after-mark.tex": {
+      "sha256": "ba6d725f402cfd33d8aa3330773efd45a4a717745e35b1c6f5db63c792939b2a",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-mark"
+      ],
+      "errors": []
+    },
+    "15-after-write.tex": {
+      "sha256": "d8ff013d1c74be13fcd32fcdd43f2c70b7ed1088ec62aeeb93b81a294345cb1c",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-write",
+        "UNSKIP:write"
+      ],
+      "errors": []
+    },
+    "16-initial-zero-glue.tex": {
+      "sha256": "5eaa6c1538b2ab55ff18c91bb7aa345f6f378d36b1dd20965926b548d20affc8",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:initial-zero"
+      ],
+      "errors": []
+    },
+    "17-retained-stretch-glue.tex": {
+      "sha256": "7d53249922b348ce80c87776b577f219a36216f60f87c2ba73cff0bb2558d968",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:stretch"
+      ],
+      "errors": []
+    },
+    "18-empty-internal-vbox.tex": {
+      "sha256": "4844aa7a92efe0c218588cfbfb01d574ee082ad38d7c918bff638e7e1ee71dc5",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:empty-vbox=0.0pt",
+        "UNSKIP:empty-size=0.0pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "19-nested-group-noop-keeps-vertical-state.tex": {
+      "sha256": "aea6f180c80c9952856b90ed563c60f9c021e0385d3310c7d67670b4dce91e3c",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:inside=0.0pt/1.94444pt/1.94444pt",
+        "UNSKIP:outside=0.0pt/1.94444pt"
+      ],
+      "errors": []
+    },
+    "20-horizontal-and-internal-vertical-separation.tex": {
+      "sha256": "bc16c658e6d454737c9f25073b409d0a3d70efd9718d7fcfafe996c133c4d2d2",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:hbox=14.58337pt",
+        "UNSKIP:vbox=18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "21-quick-length-wrapper.tex": {
+      "sha256": "e24a65e2bdd579ade91a2fa9ff709d1d93328e9227c9aa23a9c56432b80ba0db",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:length=7.0pt"
+      ],
+      "errors": []
+    },
+    "22-empty-vertical-before-page-limit.tex": {
+      "sha256": "14c69e64a4cf7eb488661734474b56419d2e8e09ec7772615860bb9d2d84771b",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:pages-finished"
+      ],
+      "errors": []
+    },
+    "23-copied-box-keeps-internal-glue.tex": {
+      "sha256": "e3e43168162cd4e606fb42404a548b0943fa8c09cf310286211337d5c2e18615",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:source-size=9.83331pt/0.0pt",
+        "UNSKIP:copied-tail=0.0pt",
+        "UNSKIP:source-still=9.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "24-unbox-penalty-tail-and-source-ownership.tex": {
+      "sha256": "930d01d55b868f9f8f97ee4927c1b9a91c1c872613c37b9106be1d3a5dac1eb1",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:copy-tail=0.0pt",
+        "UNSKIP:copy-source=present",
+        "UNSKIP:move-tail=0.0pt",
+        "UNSKIP:move-source=void"
+      ],
+      "errors": []
+    },
+    "25-internal-copy-removes-only-copied-glue.tex": {
+      "sha256": "da0bb9e873772be9b1784a83a3c6df43152bf997d7930f5017827b028662c1c4",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:inner-tail=0.0pt",
+        "UNSKIP:sizes=9.83331pt/6.83331pt"
+      ],
+      "errors": []
+    },
+    "26-internal-unbox-whatsit-blocks-removal.tex": {
+      "sha256": "406a2aebe4fe0e3d0bd11cdf2a4c6b525886193e0fd17a93cbcb0ea3ffa99f56",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:whatsit-tail=0.0pt",
+        "UNSKIP:height=9.83331pt",
+        "UNSKIP:deferred-write"
+      ],
+      "errors": []
+    },
+    "27-outer-unvcopy-glue-boundary.tex": {
+      "sha256": "08ff258f1ae200e8a31e594f6c02bb6c6c9b4d1fa13ce699b15f5526300f9741",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:before-copy-glue=0.0pt",
+        "UNSKIP:after-copy-glue=0.0pt",
+        "UNSKIP:source-height=9.83331pt"
+      ],
+      "errors": []
+    },
+    "28-output-wrapper-empty-vertical-list.tex": {
+      "sha256": "6912057a45f58b474a716395284c08b9a5090ab5f0d30bacbe01c7152bd74d45",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:output-tail=0.0pt",
+        "UNSKIP:output-tail=0.0pt"
+      ],
+      "errors": []
+    },
+    "29-rejected-page-owned-glue.tex": {
+      "sha256": "22bb5e1b2c517316a617c74c68dae697a110f24fe3c1b3fa65e919a48f993754",
+      "exit": 1,
+      "trace": [
+        "UNSKIP:page-tail=0.0pt"
+      ],
+      "errors": [
+        "! You can't use `\\unskip' in vertical mode."
+      ]
+    },
+    "30-rejected-discarded-page-glue.tex": {
+      "sha256": "49ecebb62d5741fab6267bd867a5ba73b10356121af9fca9a334317cb8e06a26",
+      "exit": 1,
+      "trace": [
+        "UNSKIP:page-tail=0.0pt"
+      ],
+      "errors": [
+        "! You can't use `\\unskip' in vertical mode."
+      ]
+    },
+    "31-rejected-empty-paragraph-after-body.tex": {
+      "sha256": "30ef9a005232c64cca4cbf91ead4b072325a3c15f223239ef91df0d9cdba311f",
+      "exit": 1,
+      "trace": [
+        "UNSKIP:page-tail=0.0pt"
+      ],
+      "errors": [
+        "! You can't use `\\unskip' in vertical mode."
+      ]
+    },
+    "32-rejected-initial-empty-paragraph.tex": {
+      "sha256": "9b8a4aeb4357af31f2d270a302e2b3594206029f70becd841ac41f10c9597cce",
+      "exit": 1,
+      "trace": [
+        "UNSKIP:page-tail=0.0pt"
+      ],
+      "errors": [
+        "! You can't use `\\unskip' in vertical mode."
+      ]
+    },
+    "33-rejected-zero-parskip-recorded-in-vertical-mode.tex": {
+      "sha256": "10bf4231cebe9b894ab8de5fe9ea592cf3f0e3730a8fcfe00da5343e39101a31",
+      "exit": 1,
+      "trace": [
+        "UNSKIP:recorded-page-glue=0.0pt"
+      ],
+      "errors": [
+        "! You can't use `\\unskip' in vertical mode."
+      ]
+    },
+    "34-empty-paragraph-then-box-paragraph-and-page.tex": {
+      "sha256": "c452cb10f753808ac42988971be1d416c7215241755f2412eaebdae78b7848be",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:box-after-empty",
+        "UNSKIP:paragraph-after-empty",
+        "UNSKIP:after-shipout"
+      ],
+      "errors": []
+    },
+    "35-empty-paragraph-then-nonglue-nodes.tex": {
+      "sha256": "d67837c5ea50c38cf0a81678b98825eefabdf38b6fe404b29b43b02831360b1d",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:penalty-after-empty",
+        "UNSKIP:kern-after-empty",
+        "UNSKIP:mark-after-empty",
+        "UNSKIP:whatsit-after-empty",
+        "UNSKIP:deferred-after-empty"
+      ],
+      "errors": []
+    },
+    "36-empty-paragraph-then-newpage.tex": {
+      "sha256": "dabd2021a44d21741b5cad287aa3a63992fc98bd27137d3b97ce5189c04ad13a",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-empty-paragraph-newpage"
+      ],
+      "errors": []
+    },
+    "37-empty-paragraph-then-clearpage.tex": {
+      "sha256": "c1d175a496cd0082855733a44973fdd681ede794f8603ad80cfab738323512b4",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-empty-paragraph-clearpage"
+      ],
+      "errors": []
+    },
+    "38-top-zero-glue-then-newpage.tex": {
+      "sha256": "04ae05a94410b44f96e09085283e9d60988aef14e4a8e4a34bd7e59e5e28c296",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-top-zero-glue-newpage"
+      ],
+      "errors": []
+    },
+    "39-top-zero-glue-then-clearpage.tex": {
+      "sha256": "edc6d5ac39e15f98f7415694d8a02121dbd33a27452f3b06198ecfc12768b908",
+      "exit": 0,
+      "trace": [
+        "UNSKIP:after-top-zero-glue-clearpage"
+      ],
+      "errors": []
+    }
+  },
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    }
+  }
+}

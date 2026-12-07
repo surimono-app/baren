@@ -1,0 +1,7 @@
+\documentclass{article}
+\setbox0=\vbox{\hbox{A}\vskip3pt}
+\begin{document}
+\unvcopy0\typeout{UNSKIP:before-copy-glue=\the\lastskip}
+\unskip\typeout{UNSKIP:after-copy-glue=\the\lastskip}
+\typeout{UNSKIP:source-height=\the\ht0}
+X\end{document}

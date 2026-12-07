@@ -1,0 +1,5 @@
+\documentclass{article}
+\setbox0=\vbox{\hbox{A}\vskip3pt\write16{UNSKIP:deferred-write}}
+\setbox1=\vbox{\unvbox0\unskip\typeout{UNSKIP:whatsit-tail=\the\lastskip}}
+\typeout{UNSKIP:height=\the\ht1}
+\begin{document}\box1\end{document}

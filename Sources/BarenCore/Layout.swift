@@ -239,8 +239,15 @@ struct ParagraphLayout {
     // TeX still exposes a glue node that the page builder discarded at the
     // top of a page. Only retained glue may be removed from pending geometry.
     private var observedVerticalGlue: TeXGlue?
+    // Starting a paragraph contributes parskip before entering horizontal
+    // mode. An empty paragraph leaves that glue on the page builder's list,
+    // where unskip cannot retrieve it even when lastskip reports zero.
+    private var hasUnremovableParagraphGlue = false
     private var lastVerticalGlue: TeXGlue? {
-        didSet { observedVerticalGlue = lastVerticalGlue }
+        didSet {
+            observedVerticalGlue = lastVerticalGlue
+            hasUnremovableParagraphGlue = false
+        }
     }
     private var pendingVerticalWidth: Int64 = 0
     private var pendingOutputDepth: Int64 = 0
@@ -703,7 +710,17 @@ struct ParagraphLayout {
                 lastHorizontalGlue = word.trailingGlue
             }
         case .removeLastGlue(let point):
-            guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing vertical glue with unskip is unsupported") }
+            if !horizontalMode {
+                // TeX does nothing when the vertical tail is not glue. Keep
+                // the page geometry and previous depth intact in that case.
+                // Observed glue includes a zero-width or discarded top skip;
+                // neither may silently become a no-op merely because this
+                // builder has no retained width available to remove.
+                guard observedVerticalGlue == nil && !hasUnremovableParagraphGlue else {
+                    throw EngineDiagnostic(point: point, reason: "Removing vertical glue with unskip is unsupported")
+                }
+                break
+            }
             if let last = word.fragments.last, last.flexGlue != nil {
                 let prefix = word.leaderPrefixExtents.removeValue(forKey: word.fragments.count - 1)
                 word.width -= last.width
@@ -1014,6 +1031,10 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             try finishPage()
+            // newpage ends in a penalty even when the page builder had no
+            // material to ship. Its non-glue tail replaces any empty
+            // paragraph skip or discarded top glue observed beforehand.
+            lastVerticalGlue = nil
         case .classDocument:
             classDocument = true
             // The standard LaTeX output routine restores punctuation space factors
@@ -1840,6 +1861,7 @@ struct ParagraphLayout {
         spaceFactor = 1000
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
+        hasUnremovableParagraphGlue = true
     }
 
     private func total(at box: PageBox) -> Int64 {

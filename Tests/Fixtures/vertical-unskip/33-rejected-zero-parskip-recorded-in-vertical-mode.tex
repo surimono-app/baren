@@ -1,0 +1,8 @@
+\documentclass{article}
+\newskip\probeskip
+\begin{document}
+\parskip=0pt\noindent\par
+\probeskip=\lastskip
+\typeout{UNSKIP:recorded-page-glue=\the\probeskip}
+\unskip\typeout{UNSKIP:unexpected-after-unskip}
+X\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\setbox0=\vbox{\hbox{A}\vskip3pt\penalty17}
+\begin{document}
+\unvcopy0\unskip\typeout{UNSKIP:copy-tail=\the\lastskip}
+\ifvoid0\typeout{UNSKIP:copy-source=void}\else\typeout{UNSKIP:copy-source=present}\fi
+\unvbox0\unskip\typeout{UNSKIP:move-tail=\the\lastskip}
+\ifvoid0\typeout{UNSKIP:move-source=void}\else\typeout{UNSKIP:move-source=present}\fi
+X\end{document}
