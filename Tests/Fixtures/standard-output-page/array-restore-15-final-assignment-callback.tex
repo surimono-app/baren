@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\newcount\ARCalls
+\def\ARHit{\global\advance\ARCalls1\relax\typeout{BAREN-AR:linebreak=\ifx\\\@normalcr T\else F\fi}}
+\def\@arrayparboxrestore{\ARSavedArray\afterassignment\ARHit}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:before=\the\ARCalls}}
+\begin{document}X\par\newpage\typeout{BAREN-AR:restored=\the\ARCalls}\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedStep\stepcounter
+\def\stepcounter#1{\typeout{BAREN-AR:suppressed=#1}}
+\begin{document}X\par\newpage\typeout{BAREN-AR:restored=\thepage}\end{document}

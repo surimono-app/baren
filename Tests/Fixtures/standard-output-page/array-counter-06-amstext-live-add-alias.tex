@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amstext}
+\pagestyle{empty}
+\makeatletter
+\newcounter{ARChild}[page]
+\def\ARTrace#1{\typeout{BAREN-CT:#1;page=\thepage;child=\arabic{ARChild}}}
+\let\ARSavedStep\stepcounter
+\let\ARSavedAdd\addtocounter
+\def\stepcounter#1{\ARTrace{step-enter-#1}\ARSavedStep{#1}\ARTrace{step-leave-#1}}
+\def\addtocounter#1#2{\ARTrace{add-enter-#1}\ARSavedAdd{#1}{#2}\ARTrace{add-leave-#1}}
+\AddToHook{shipout/after}{\ARTrace{after}}
+\begin{document}
+\setcounter{ARChild}{5}A\par\newpage\ARTrace{body}
+\end{document}

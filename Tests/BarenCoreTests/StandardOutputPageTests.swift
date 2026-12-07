@@ -15,6 +15,9 @@ final class StandardOutputPageTests: XCTestCase {
         \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
         \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
         \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \newcounter{section}
+        \newcounter{subsection}[section]\newcounter{subsubsection}[subsection]
+        \newcounter{paragraph}[subsubsection]\newcounter{subparagraph}[paragraph]
         \onecolumn\pagestyle{plain}
         """#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
@@ -69,6 +72,11 @@ final class StandardOutputPageTests: XCTestCase {
 
     func testGenericShipoutHookRunsAfterBeforeAndBeforeDelayedWrites() throws {
         try check("shipout-generic-order", pages: 2)
+    }
+
+    func testCurrentPageCounterWrappersExecuteTheirStateActions() throws {
+        try check("unsupported-stepcounter-wrapper", pages: 1)
+        try check("unsupported-addtocounter-wrapper", pages: 1)
     }
 
     func testImmediateWritePreservesCurrentProtectionDuringOutput() throws {
@@ -147,7 +155,6 @@ final class StandardOutputPageTests: XCTestCase {
                      "unsupported-explicit-shipout", "invalid-output-group-reopen",
                      "unsupported-before-afterassignment", "unsupported-generic-afterassignment",
                      "unsupported-after-afterassignment", "invalid-before-magnification",
-                     "unsupported-stepcounter-wrapper", "unsupported-addtocounter-wrapper",
                      "unsupported-foreground-from-before", "unsupported-background-hook",
                      "unsupported-lastpage-hook", "unsupported-protection-helper",
                      "output-state-normalsfcodes-current", "output-state-parboxrestore-current",

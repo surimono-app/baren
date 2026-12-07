@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\newcount\ARCalls
+\expandafter\def\csname sloppy \endcsname{\global\advance\ARCalls1\relax}
+\def\@arrayparboxrestore{\ARSavedArray\typeout{BAREN-AR:sloppy=\the\ARCalls}}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:before=\the\ARCalls}}
+\begin{document}X\par\newpage\typeout{BAREN-AR:restored=\the\ARCalls}\end{document}

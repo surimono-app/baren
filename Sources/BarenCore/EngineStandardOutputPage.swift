@@ -39,11 +39,7 @@ extension EngineJob {
       \@resetactivechars
       \global\let\@@if@newlist\if@newlist
       \global\@newlistfalse
-      \let\if@nobreak\iffalse\let\if@noskipsec\iffalse
-      \let\par\@@par\let\-\@dischyph\let\'\@acci\let\`\@accii\let\=\@acciii
-      \parindent\z@\parskip\z@skip\everypar{}\linewidth\hsize\@totalleftmargin\z@
-      \leftskip\z@skip\rightskip\z@skip\@rightskip\z@skip\parfillskip\@flushglue
-      \lineskip\normallineskip\lineskiplimit\normallineskiplimit\baselineskip\normalbaselineskip
+      \@arrayparboxrestore
       \let\\\@normalcr}
     """#
 
@@ -119,7 +115,7 @@ extension EngineJob {
         if pageProfileActive, !usesBuiltinDocumentClass {
             try validateStandardOutputFonts()
         }
-        for name in ["@parboxrestore", "@arrayparboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
+        for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
             }
@@ -133,11 +129,7 @@ extension EngineJob {
         // group. Local changes in before remain visible to the writes and
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
-        let resetStart = events.count
-        try scanArgument([controlToken("baren@standardoutputreset")]) {
-            try drainStandardOutputActions(allowParagraphReset: true)
-        }
-        events.removeSubrange(resetStart..<events.count)
+        try executeStandardOutputParagraphReset()
         try checkStandardShipoutContinuation()
         try resetStandardTypesetProtection()
         try executeStandardOutputHook("shipout/before")
@@ -170,16 +162,7 @@ extension EngineJob {
         try executeStandardOutputActions([controlToken("global"), controlToken("let"),
                                           controlToken("if@newlist"), controlToken("@@if@newlist")])
         try setDimension("@colht", state.dimensions["textheight", default: 550 * 65536], global: true)
-        let addToCounter = controlToken("addtocounter")
-        guard try hasKernelMeaning(controlToken("stepcounter"), named: "stepcounter"),
-              isDefined(addToCounter.symbol), sameMeaning(getMeaning(addToCounter), nil,
-                  leftSymbol: addToCounter.symbol, rightSymbol: addToCounter.symbol) else {
-            throw fail("A redefined page-counter command during standard page output is unsupported")
-        }
-        io.shippingPage = step.number + 1
-        isApplyingPageCounterActions = false
-        defer { isApplyingPageCounterActions = true }
-        try applyPageCounterActions(after: step.number, marks: step.marks, withinOutputGroup: true)
+        try executeStandardPageCounter(after: step.number)
         try checkStandardShipoutContinuation()
         // The remaining kernel assignment precedes appended output-page code.
         if context.needsFirstMarkAlias {
@@ -255,7 +238,7 @@ extension EngineJob {
         try scanArgument(tokens) { try drainStandardOutputActions() }
     }
 
-    private func drainStandardOutputActions(allowParagraphReset: Bool = false) throws {
+    func drainStandardOutputActions(allowParagraphReset: Bool = false) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded() {
             if token.symbol.category == 10 { continue }
@@ -272,6 +255,8 @@ extension EngineJob {
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue
+                    case .pageNumber:
+                        throw fail("Page geometry or folio changes in the standard output paragraph reset are unsupported")
                     default: break
                     }
                 }

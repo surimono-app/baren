@@ -29,6 +29,12 @@ extension EngineJob {
             guard getMeaning(token) == nil, state.dimensions[name] != nil else { return false }
         }
 
+        return hasStandardOutputStockRunningMaterial(style)
+    }
+
+    // A live paragraph reset cannot affect the already-packed running text
+    // when it leaves these stock, callback-free heads and folios unchanged.
+    func hasStandardOutputStockRunningMaterial(_ style: PageStyle) -> Bool {
         func exact(_ name: String, _ symbols: [TeXSymbol]) -> Bool {
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
                   macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,

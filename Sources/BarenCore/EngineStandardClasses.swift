@@ -94,7 +94,7 @@ extension EngineJob {
         \def\raggedbottom{\baren@raggedbottom\let\@texttop\relax\def\@textbottom{\vskip0pt plus .0001fil}}
         \def\flushbottom{\baren@flushbottom\let\@texttop\relax\let\@textbottom\relax}
         \def\footnoterule{\kern-3pt\hrule\@width2in\kern2.6pt}
-        \protected\def\sloppy{\tolerance 9999\emergencystretch 3em\hfuzz .5\p@\vfuzz\hfuzz}
+        \DeclareRobustCommand\sloppy{\tolerance 9999\emergencystretch 3em\hfuzz .5\p@\vfuzz\hfuzz}
         \protected\def\fussy{\emergencystretch\z@\tolerance 200\hfuzz .1\p@\vfuzz\hfuzz}
         \def\@seccntformat#1{\csname the#1\endcsname\quad}
         \def\nfss@text#1{{\mbox{#1}}}

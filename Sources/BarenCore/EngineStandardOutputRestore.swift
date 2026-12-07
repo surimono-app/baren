@@ -1,0 +1,80 @@
+import BarenParagraph
+
+private struct StandardOutputPersistentLayout: Equatable {
+    let dimensions: [String: Int64]
+    let glues: [GlueRegister: TeXGlue]
+    let paragraph: ParagraphParameters
+
+    init(_ state: TeXState) {
+        dimensions = state.dimensions.filter { EngineJob.layoutDefaults[$0.key] != nil }
+        glues = state.glues.filter { register, _ in
+            if case .parameter = register { return true }
+            return false
+        }
+        paragraph = state.paragraph
+    }
+}
+
+extension EngineJob {
+    func executeStandardOutputParagraphReset() throws {
+        let changed = try !hasKernelMeaning(controlToken("@arrayparboxrestore"), named: "@arrayparboxrestore")
+        let style = standardOutputPageContext?.transition.standardParagraphResetStyle
+        if changed {
+            guard let style, hasStandardOutputStockRunningMaterial(style) else {
+                throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+            }
+        }
+        // Only local paragraph settings can be discarded with the output
+        // group. A global update must not leave the engine and the suspended
+        // page builder with different settings for subsequent paragraphs.
+        let depth = saved.count
+        guard let outer = saved.last else { throw fail("Missing standard output paragraph reset group") }
+        let persistent = StandardOutputPersistentLayout(outer)
+        let geometryNames = ["paperwidth", "paperheight", "textwidth", "textheight", "leftmargin", "topmargin",
+                             "oddsidemargin", "evensidemargin", "headheight", "headsep", "footskip", "columnsep",
+                             "columnseprule", "hsize", "vsize", "hoffset", "voffset", "maxdepth", "topskip", "fontsize"]
+        let geometry = geometryNames.map { state.dimensions[$0] }
+        let page = state.counts[0]
+        // The already-packed page cannot be rebuilt after a callback changes
+        // one of the commands or color values used by its omitted wrapper.
+        let drawingNames = ["shipout", "vbox", "hbox", "setbox", "box", "unvbox", "moveright", "vskip",
+                            "normalcolor", "default@color", "color@hbox", "color@endbox", "hb@xt@", "@begindvi",
+                            "@thehead", "@thefoot", "@themargin", "if@specialpage", "@specialstyle",
+                            "@outputbox", "@tempboxa", "@height", "@depth", "@width", "@typeset@protect"]
+        let drawing = drawingNames.map { getMeaning(controlToken($0)) }
+        let eventStart = events.count
+        // Baren's guarded @parboxrestore has a float-specific implementation.
+        // Here its original expansion calls the current array helper once,
+        // then restores the line-break alias; do not bypass package wrappers.
+        try scanArgument([controlToken("baren@standardoutputreset")]) {
+            try drainStandardOutputActions(allowParagraphReset: true)
+        }
+        guard saved.count == depth, let restored = saved.last else {
+            throw fail("Unbalanced standard output paragraph reset group")
+        }
+        guard persistent == StandardOutputPersistentLayout(restored) else {
+            throw fail("Persistent layout changes in the standard output paragraph reset are unsupported")
+        }
+        guard geometry == geometryNames.map({ state.dimensions[$0] }), state.counts[0] == page else {
+            throw fail("Page geometry or folio changes in the standard output paragraph reset are unsupported")
+        }
+        for (name, meaning) in zip(drawingNames, drawing) {
+            let token = controlToken(name)
+            guard sameMeaning(meaning, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("Changed drawing commands in the standard output paragraph reset are unsupported")
+            }
+        }
+        if changed {
+            guard let style, hasStandardOutputStockRunningMaterial(style) else {
+                throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+            }
+            if pageProfileActive, !usesBuiltinDocumentClass { try validateStandardOutputFonts() }
+            for name in ["reset@font", "sloppy"] {
+                guard try hasKernelMeaning(controlToken(name), named: name) else {
+                    throw fail("A redefined " + name + " during standard page output is unsupported")
+                }
+            }
+        }
+        events.removeSubrange(eventStart..<events.count)
+    }
+}

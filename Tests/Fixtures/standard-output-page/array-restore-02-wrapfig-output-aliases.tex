@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{wrapfig}
+\pagestyle{empty}
+\makeatletter
+\def\ARTrace#1{\typeout{BAREN-AR:#1;every=\ifx\everypar\WF@@everypar T\else F\fi;shape=\ifx\parshape\@@parshape T\else F\fi;setpar=\ifx\@setpar\@@setpar T\else F\fi;tokens=\the\everypar}}
+\let\ARSavedOutput\@outputpage
+\def\@outputpage{\let\everypar\WF@everypar\WF@everypar{OUTER}\def\parshape{OUTERSHAPE}\def\@setpar##1{OUTERSET}\ARTrace{wrapper}\ARSavedOutput\ARTrace{tail}}
+\AddToHook{shipout/before}{\ARTrace{before}}
+\AddToHook{shipout/after}{\ARTrace{after}}
+\begin{document}
+X\par\newpage
+\ARTrace{restored}
+\end{document}

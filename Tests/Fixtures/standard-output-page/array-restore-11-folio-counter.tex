@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\pagestyle{plain}
+\def\@arrayparboxrestore{\ARSavedArray\global\advance\c@page1\relax}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:page=\thepage}}
+\begin{document}X\par\newpage\end{document}

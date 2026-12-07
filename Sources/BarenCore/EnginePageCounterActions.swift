@@ -2,6 +2,60 @@
 // executes cl@page inside stepcounter's local group. Packages may append
 // executable tokens there; a static list of child register IDs is insufficient.
 extension EngineJob {
+    // The native builder has already advanced the physical page number.
+    // Execute the current TeX command in the same job so its state actions,
+    // child counters, aliases and assignment continuations remain observable.
+    // Admit exactly the global increment already performed by the builder;
+    // a suppressed, local, repeated or different page update cannot be omitted.
+    func executeStandardPageCounter(after page: Int64) throws {
+        guard isApplyingPageCounterActions, standardOutputPageContext != nil,
+              state.globalDefinitions == 0, afterAssignmentToken == nil else {
+            throw fail("Invalid standard page-counter execution context")
+        }
+        // Bare-engine jobs have no LaTeX page-counter register or reset
+        // list. Keep their native page bookkeeping without inventing a
+        // call to a LaTeX command they did not enable through a class.
+        guard pageProfileActive else {
+            io.shippingPage = page + 1
+            return
+        }
+        let depth = saved.count
+        let eventStart = events.count
+        var checkedEvents = eventStart
+        var increments = 0
+        io.shippingPage = page
+        defer { events.removeSubrange(eventStart..<events.count) }
+        try scanArgument([controlToken("stepcounter")] + counterArgument("page")) {
+            while let token = try nextExpanded() {
+                if token.symbol.category == 10 { continue }
+                try execute(token)
+                guard saved.count >= depth else { throw fail("Unbalanced page-counter output action group") }
+                for event in events[checkedEvents...] {
+                    switch event {
+                    case .textBoundary: continue
+                    case .pageNumber(let value, let localDepth):
+                        guard increments == 0, localDepth == nil, value == page + 1 else {
+                            throw fail("The standard page counter must advance globally by one exactly once")
+                        }
+                        increments += 1
+                        io.shippingPage = value
+                    default:
+                        throw fail("Layout or delayed I/O in page-counter output actions is unsupported")
+                    }
+                }
+                checkedEvents = events.count
+                if !pending.isEmpty { throw fail("Text in page-counter output actions is unsupported") }
+            }
+        }
+        guard saved.count == depth else { throw fail("Unbalanced page-counter output action group") }
+        guard increments == 1 else {
+            throw fail("The standard page counter must advance globally by one exactly once")
+        }
+        guard !globalNext, !longNext, !protectedNext, !outerNext else {
+            throw fail("An unfinished assignment prefix in the standard page counter is unsupported")
+        }
+    }
+
     var hasPageCounterActions: Bool {
         guard pageProfileActive else { return false }
         let token = controlToken("cl@page")

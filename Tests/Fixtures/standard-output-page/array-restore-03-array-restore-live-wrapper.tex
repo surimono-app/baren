@@ -1,0 +1,18 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\newcount\ARCalls
+\let\ARSavedArray\@arrayparboxrestore
+\def\ARState{OUTER}
+\def\ARTrace#1{\typeout{BAREN-AR:#1;calls=\the\ARCalls;state=\ARState;indent=\the\parindent}}
+\def\@arrayparboxrestore{\ARSavedArray\global\advance\ARCalls\@ne\def\ARState{INNER}\parindent7pt\ARTrace{array}}
+\AddToHook{shipout/before}{\ARTrace{before}}
+\AddToHook{shipout/after}{\ARTrace{after}}
+\begin{document}
+X\par\newpage
+\ARTrace{restored}
+{\let\@arrayparboxrestore\ARSavedArray Y\par\newpage}
+\ARTrace{saved}
+Z\par\newpage
+\ARTrace{done}
+\end{document}

@@ -2441,21 +2441,23 @@ struct ParagraphLayout {
                                        xSP: position?.x, ySP: position?.y)
         }
         let effectiveStyle = onceStyle ?? pageStyle
-        let localFontHookStyle: PageStyle?
-        if effectiveStyle == .empty, pageStyleInk == nil {
-            localFontHookStyle = .empty
-        } else if effectiveStyle == .plain, pageStyleInk == nil, pageFormat == .arabic,
+        let paragraphResetStyle: PageStyle?
+        if effectiveStyle == .empty {
+            paragraphResetStyle = .empty
+        } else if effectiveStyle == .plain, pageFormat == .arabic,
                   (onceStyle == .plain ? oncePlainSize : plainSize) == nil,
                   (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) == nil,
                   (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) == nil,
                   (onceStyle == .plain ? oncePlainFolioError : plainFolioError) == nil {
-            localFontHookStyle = .plain
-        } else { localFontHookStyle = nil }
+            paragraphResetStyle = .plain
+        } else { paragraphResetStyle = nil }
+        let localFontHookStyle = pageStyleInk == nil ? paragraphResetStyle : nil
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
             writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
-            standardFontLocalHookStyle: localFontHookStyle))
+            standardFontLocalHookStyle: localFontHookStyle,
+            standardParagraphResetStyle: paragraphResetStyle))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
         onceStyle = nil

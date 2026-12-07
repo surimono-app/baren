@@ -144,7 +144,10 @@ final class PageCounterActionTests: XCTestCase {
         for action in [#"Text"#, #"\setcounter{page}{20}"#, #"\write16{later}"#, #"\hskip2pt"#] {
             XCTAssertThrowsError(try compile(#"\def\cl@page{"# + action
                 + #"}\begin{document}Alpha\end{document}"#)) { error in
-                XCTAssertTrue(String(describing: error).contains("page-counter output actions"), String(describing: error))
+                let expected = action == #"\setcounter{page}{20}"#
+                    ? "The standard page counter must advance globally by one exactly once"
+                    : "page-counter output actions"
+                XCTAssertTrue(String(describing: error).contains(expected), String(describing: error))
             }
         }
     }

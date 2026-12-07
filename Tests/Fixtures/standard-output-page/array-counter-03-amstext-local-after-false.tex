@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{amstext}
+\pagestyle{empty}
+\makeatletter
+\newcounter{ARChild}[page]
+\def\ARTrace#1{\typeout{BAREN-CT:#1;page=\thepage;child=\arabic{ARChild};first=\iffirstchoice@ T\else F\fi}}
+\g@addto@macro\cl@page{\ARTrace{reset}}
+\AddToHook{shipout/after}{\firstchoice@false\ARTrace{after}}
+\begin{document}
+\setcounter{ARChild}{5}A\par\newpage\ARTrace{body}
+\end{document}
