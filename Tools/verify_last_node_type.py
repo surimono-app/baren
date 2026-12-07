@@ -27,8 +27,9 @@ if __name__ == "__main__":
         args.wasm.resolve() if args.wasm else None,
         args.keep.resolve() if args.keep else None,
         fixtures=FIXTURES, boundary_reasons=BOUNDARIES, trace_prefix="NODE:",
-        scope="Finite vertical-list lastnodetype: boxes, rules, glue, kerns, penalties, marks, "
+        scope="Finite vertical-list lastnodetype: boxes, rules, glue, kerns, penalties, marks, insertions, "
               "whatsits, group state, copy/consume/removal, empty paragraphs and page transitions. "
+              "Paragraph marks and insertions retain their line and migration order; ordinary whatsits remain boxed. "
               "Write expansion observes an empty list. Horizontal, math and custom-output "
               "builder queries remain explicit boundaries.",
     )

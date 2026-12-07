@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\noindent\mark{Z}\par\N{empty-paragraph-mark}\begingroup\prevdepth=3pt\N{after-depth}\endgroup\N{after-group}
+\noindent End.\end{document}

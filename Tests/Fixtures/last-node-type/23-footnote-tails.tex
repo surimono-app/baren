@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\noindent X\footnote{First note.}\par\N{paragraph-insert}\hbox{Y}\footnotetext{Second note.}\N{vertical-insert}\noindent Next paragraph.\par\N{following-paragraph}
+\noindent End.\end{document}

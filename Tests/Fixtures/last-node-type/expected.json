@@ -236,6 +236,62 @@
       "errors": [
         "! Output routine didn't use all of \\box255."
       ]
+    },
+    "21-paragraph-marks.tex": {
+      "sha256": "a863a7f343ff4105794d954ffa85e519f047bba765215086c39c1b13af631320",
+      "exit": 0,
+      "trace": [
+        "NODE:final-mark=5",
+        "NODE:first-line-mark=1",
+        "NODE:last-line-mark=5"
+      ],
+      "errors": []
+    },
+    "22-paragraph-whatsits.tex": {
+      "sha256": "289471de91151e8f82e48d80a04ff0ced1960a5e708412116f3350475cce815e",
+      "exit": 0,
+      "trace": [
+        "NODE:boxed-whatsits=1"
+      ],
+      "errors": []
+    },
+    "23-footnote-tails.tex": {
+      "sha256": "004318f6ad8fdbba3d739bbeaea3f282160309ab8f9e39e005f0150c0235dbba",
+      "exit": 0,
+      "trace": [
+        "NODE:paragraph-insert=4",
+        "NODE:vertical-insert=4",
+        "NODE:following-paragraph=1"
+      ],
+      "errors": []
+    },
+    "24-migrated-node-order.tex": {
+      "sha256": "e42929382ec8829730fa17d7f40c6515f2a617eae6eff51838d3cf796743e230",
+      "exit": 0,
+      "trace": [
+        "NODE:mark-then-insert=4",
+        "NODE:insert-then-mark=5"
+      ],
+      "errors": []
+    },
+    "25-empty-paragraph-mark.tex": {
+      "sha256": "2b43f0b7d7822839f046cdf8409a5077c91d413a79ebfcb1cb9a8bce0ee11749",
+      "exit": 0,
+      "trace": [
+        "NODE:empty-paragraph-mark=5",
+        "NODE:after-depth=5",
+        "NODE:after-group=5"
+      ],
+      "errors": []
+    },
+    "26-leading-footnote.tex": {
+      "sha256": "7a683cb64978119aea2ee3373337cd0ed2f5910daa4674cc9dd028cfe1091724",
+      "exit": 0,
+      "trace": [
+        "NODE:leading-insert=4",
+        "NODE:following-box=1"
+      ],
+      "errors": []
     }
   },
   "reference": {

@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\noindent X\mark{A}\par\N{final-mark}\noindent A\mark{B}\\B\par\N{first-line-mark}\noindent A\\B\mark{C}\par\N{last-line-mark}
+\noindent End.\end{document}

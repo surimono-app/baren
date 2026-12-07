@@ -1146,6 +1146,7 @@ struct ParagraphLayout {
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
                                              limit: 1_073_741_823, writes: [], source: source))
+            observeVerticalNode(4)
         case let .columnFootnote(note):
             guard openFloat == nil, capturingColumnHeading == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
@@ -1157,6 +1158,7 @@ struct ParagraphLayout {
                 lastVerticalGlue = nil
                 glueBreakAllowed = true
                 try admitFootnote(note)
+                observeVerticalNode(4)
             }
         case let .classRunningHead(id, once):
             if once { onceStyle = .headings; onceClassHead = id }
@@ -1828,9 +1830,15 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
-        case .footnote(let note): lineFootnotes.append(note)
+        case .footnote(let note):
+            // TeX moves insertions and marks out of a paragraph line, in
+            // their original order. Ordinary whatsits stay inside its hbox.
+            lineFootnotes.append(note)
+            observeVerticalNode(4)
         case .float(let box): lineFloats.append(box)
-        case .pageMark(let mark): runningMarks[page, default: []].append(mark)
+        case .pageMark(let mark):
+            runningMarks[page, default: []].append(mark)
+            observeVerticalNode(5)
         case .write(let id), .savePosition(let id):
             pendingIO[page, default: []].append(id)
             pages[page].trackPaintOrder()
@@ -4285,7 +4293,12 @@ struct ParagraphLayout {
             cursor += max(0, leading)
             let notes = lineFootnotes
             lineFootnotes.removeAll(keepingCapacity: true)
+            // Footnote placement may rebase a page and replay retained marks.
+            // Preserve the tail selected by this line's actual migration order.
+            let migratedTail = observedVerticalNodeType
+            let migratedBoxMaterial = observedVerticalBoxMaterial
             for note in notes { try admitFootnote(note) }
+            observeVerticalNode(migratedTail, material: migratedBoxMaterial)
             let inserts = lineFloats
             lineFloats.removeAll(keepingCapacity: true)
             for box in inserts { try admitFloat(box, verticalCall: false) }

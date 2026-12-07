@@ -25,7 +25,15 @@ final class LastNodeTypeTests: XCTestCase {
                 "main.tex": source(name),
                 // The original article loader finishes with an empty
                 // clearpage. Keep its observable outer-list penalty.
-                "probe.cls": #"\fontsize{10}{12}\selectfont\clearpage"#,
+                "probe.cls": #"""
+                \fontsize{10}{12}\selectfont
+                \textwidth=345pt\columnwidth=\textwidth\linewidth=\textwidth\hsize=\textwidth
+                \def\footnotesize{\@setfontsize\footnotesize{8}{9.5}}
+                \footnotesep=6.65pt\skip\footins=9pt plus4pt minus2pt
+                \def\footnoterule{\kern-3pt\hrule width.4\columnwidth\kern2.6pt}
+                \long\def\@makefntext#1{\parindent1em\noindent\hbox to1.8em{\hss\@makefnmark}#1}
+                \clearpage
+                """#,
             ], fontProfile: .computerModern, engineProfile: profile)
             XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("NODE:") }, expected.trace, name)
         }
@@ -47,6 +55,12 @@ final class LastNodeTypeTests: XCTestCase {
     func testOuterUnboxingExposesOriginalTail() throws { try compare("14-outer-unbox.tex") }
     func testVerticalBoxKindSurvivesDimensionEdits() throws { try compare("15-outer-vtop-and-shift.tex") }
     func testPreambleQuery() throws { try compare("16-preamble-query.tex") }
+    func testParagraphMarksFollowTheirActualLine() throws { try compare("21-paragraph-marks.tex") }
+    func testOrdinaryWhatsitsStayInsideTheParagraphBox() throws { try compare("22-paragraph-whatsits.tex") }
+    func testFootnoteInsertionAndFollowingParagraphTail() throws { try compare("23-footnote-tails.tex") }
+    func testMarksAndInsertionsKeepTheirMigrationOrder() throws { try compare("24-migrated-node-order.tex") }
+    func testEmptyParagraphMarkSurvivesDepthAndGroups() throws { try compare("25-empty-paragraph-mark.tex") }
+    func testLeadingInsertionIsReplacedByFollowingBox() throws { try compare("26-leading-footnote.tex") }
 
     func testUnmodeledHorizontalAndMathListsAreDiagnosed() throws {
         for (name, reason) in [
