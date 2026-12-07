@@ -528,6 +528,41 @@ final class EngineJob {
         defer { restrictedScanDepth = oldDepth }
         var depth = 1, list = prefix
         while true {
+            // A plain token frame has no read actions before its end. Keep the
+            // frame while scanning its next run instead of resolving the input
+            // stack and copying the current source point for every token.
+            // Stop before all observable checks: the ordinary reader still
+            // owns outer meanings, alignment, deadlines, limits and boundaries.
+            if !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
+                let start = frame.cursor
+                let count = min(frame.tokenCount - start, cancellationCheckAt - steps - 1,
+                                stepLimit - steps - 1, 249_999 - list.count)
+                var cursor = start
+                while cursor < start + count {
+                    let token = frame.token(at: cursor)
+                    if token.symbol == .loaderBoundary || (!allowParagraph && token.symbol == .control("par")) { break }
+                    switch token.symbol.category {
+                    case 1: depth += 1
+                    case 2: depth -= 1
+                    default: break
+                    }
+                    cursor += 1
+                    if depth == 0 {
+                        frame.cursor = cursor
+                        steps += cursor - start
+                        point = token.point
+                        return list
+                    }
+                    list.append(token)
+                }
+                if cursor > start {
+                    frame.cursor = cursor
+                    steps += cursor - start
+                    point = frame.token(at: cursor - 1).point
+                    continue
+                }
+            }
             let t = try take("balanced group")
             try checkArgumentParagraph(t, allowed: allowParagraph)
             switch t.symbol.category {
@@ -681,8 +716,7 @@ final class EngineJob {
             }
             if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
             if try executeLiteralMacroAppend(token) { continue }
-            if try executeUnexpandedMacroAppend(token) { continue }
-            if try expandOne(token) { continue }
+            if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
         }
         guard !explicitOutput.hasPending else { throw fail("Unprocessed custom output material at end of document") }
@@ -1113,7 +1147,7 @@ final class EngineJob {
         return state.definitions[t.symbol]
     }
 
-    func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil) throws -> Bool {
+    func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
         if t.protected || t.frozenRelax { return false }
         if case .character = t.symbol { return false }
         guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
@@ -1123,6 +1157,7 @@ final class EngineJob {
             switch meaning {
             case .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
             case .macro(let m):
+                if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
                     try macroCall(m)
                 } catch let error as InterruptedMacroArgument {

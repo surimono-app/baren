@@ -62,6 +62,18 @@ final class MacroAppendTests: XCTestCase {
         XCTAssertNil(result.appendUnexpandedTokenCount)
     }
 
+    func testExpansionOnlyDispatchKeepsTheAssignmentInTheInputStream() throws {
+        let expansion = try Self.preparedAppendJob()
+        XCTAssertTrue(try expansion.expandOne(expansion.controlToken("append")))
+        XCTAssertEqual(try expansion.meaning(of: expansion.controlToken("result")), "macro:->A")
+        XCTAssertEqual(try expansion.raw()?.symbol, .control("edef"))
+
+        let execution = try Self.preparedAppendJob()
+        XCTAssertTrue(try execution.expandOne(execution.controlToken("append"), ordinaryExecution: true))
+        XCTAssertEqual(try execution.meaning(of: execution.controlToken("result")), "macro:->AB")
+        XCTAssertEqual(execution.expansionDepth, 0)
+    }
+
     func testBulkCopiesStillConsumeCumulativeAllocationBudget() throws {
         let job = try Self.preparedAppendJob()
         job.allocated = 4_999_999

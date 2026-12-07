@@ -692,8 +692,8 @@ struct TeXTokenSplice {
     var argument: ArraySlice<TeXToken>
     var suffix: ArraySlice<TeXToken>
 
-    var count: Int { prefix.count + argument.count + suffix.count }
-    subscript(index: Int) -> TeXToken {
+    @inline(__always) var count: Int { prefix.count + argument.count + suffix.count }
+    @inline(__always) subscript(index: Int) -> TeXToken {
         if index < prefix.count { return prefix[prefix.startIndex + index] }
         let remainder = index - prefix.count
         if remainder < argument.count { return argument[argument.startIndex + remainder] }
@@ -703,12 +703,12 @@ struct TeXTokenSplice {
 
 final class TeXFrame {
     var reader: TeXReader?
-    var tokens: [TeXToken] { didSet { borrowedTokens = nil } }
+    var tokens: [TeXToken] { didSet { borrowedTokens = nil; tokenCount = tokens.count } }
     private(set) var borrowedTokens: TeXTokenSplice?
     var cursor = 0
 
-    var tokenCount: Int { borrowedTokens?.count ?? tokens.count }
-    func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? tokens[index] }
+    private(set) var tokenCount: Int
+    @inline(__always) func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? tokens[index] }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
                           limit: Int) -> (count: Int, last: SourcePoint)? {
@@ -747,9 +747,9 @@ final class TeXFrame {
     var emittedLoaderBoundary = false
     var emittedEOF = false
     var restoreAt: Int?
-    init(_ tokens: [TeXToken]) { self.tokens = tokens }
-    init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice }
+    init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
+    init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
-        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []
+        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; tokenCount = 0
     }
 }

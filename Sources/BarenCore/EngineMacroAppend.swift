@@ -6,19 +6,25 @@ extension EngineJob {
         .character("}", 2), .character("}", 2)
     ]
 
-    // This is an execution optimization, not an expandable primitive. Calling
-    // this from expandOne would incorrectly perform assignments inside an edef.
+    // This is an execution optimization, not an expandable primitive. Only the
+    // ordinary document loop enables it; expansion-only scanners leave it off.
     // Neither the macro name nor the source filename determines eligibility.
     func executeUnexpandedMacroAppend(_ token: TeXToken) throws -> Bool {
+        guard case .macro(let macro)? = getMeaning(token) else { return false }
+        return try executeUnexpandedMacroAppend(token, macro: macro)
+    }
+
+    // The document dispatcher has already resolved the meaning. Reuse that
+    // value instead of looking up every non-character token a second time.
+    func executeUnexpandedMacroAppend(_ token: TeXToken, macro: TeXMacro) throws -> Bool {
         guard !token.protected, !token.frozenRelax,
               !globalNext, !longNext, !protectedNext, !outerNext,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
-              case .macro(let macro)? = getMeaning(token),
+              macro.body.count == Self.unexpandedAppendBody.count,
               macro.prefix.isEmpty, macro.delimiters.count == 2,
               macro.delimiters.allSatisfy(\.isEmpty), macro.optionalFirst == nil,
               macro.documentArguments == nil, !macro.isOuter, !macro.isProtected,
-              macro.body.count == Self.unexpandedAppendBody.count,
               zip(macro.body, Self.unexpandedAppendBody).allSatisfy({ actual, expected in
                   actual.symbol == expected && !actual.protected && !actual.frozenRelax
               }),
