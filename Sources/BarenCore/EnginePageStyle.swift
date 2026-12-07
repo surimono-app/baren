@@ -195,6 +195,10 @@ extension EngineJob {
     }
 
     func advanceLayoutProbe() throws {
+        if isPackingStandardOutputLayer {
+            try advanceStandardOutputLayerProbe()
+            return
+        }
         // Writes and reset actions see the output snapshot. The layout is
         // detached during delivery; rebuilding it here would consume the
         // suspended event twice and could discard a following page.

@@ -1,0 +1,4 @@
+\documentclass{article}
+\AddToHook{shipout/foreground}{\typeout{BAREN-PL:foreground}\special{!\space /pgfHrgb{/pgfheight\space exch\space def\space 0.75\space setlinewidth\space []\space 0\space setdash\space /pgfshade\space {pgfArgb}\space def\space /pgfdir\space {\space dup\space 0\space moveto\space dup\space 5\space index\space lineto\space }\space bind\space def}\space bind\space def}}
+\AddToHook{shipout/background}{\typeout{BAREN-PL:background}\special{!\space /pgfVrgb{/pgfheight\space exch\space def\space 0.75\space setlinewidth\space []\space 0\space setdash\space /pgfshade\space {pgfArgb}\space def\space /pgfdir\space {\space dup\space 0\space exch\space moveto\space dup\space 5\space index\space exch\space lineto\space }\space bind\space def}\space bind\space def}}
+\begin{document}X\end{document}

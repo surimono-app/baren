@@ -36,6 +36,7 @@ public struct DVIPaperSpecial: Sendable, Equatable {
         return (PageDocument(version: document.version, units: document.units, producer: document.producer,
                              pages: pages, inputs: document.inputs, messages: document.messages,
                              dviHeaderFiles: document.dviHeaderFiles,
+                             dviPGFPrologs: document.dviPGFPrologs,
                              pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                              pdfGenerateUnicode: document.pdfGenerateUnicode), selected)
     }

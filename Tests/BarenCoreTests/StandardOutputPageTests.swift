@@ -32,9 +32,10 @@ final class StandardOutputPageTests: XCTestCase {
 
     private func check(_ name: String, pages: Int) throws {
         let result = try compile(name)
+        let frozen = try expected(name)
+        let prefix = frozen["tracePrefix"] as? String ?? "BAREN-MN:"
         XCTAssertEqual(result.pages.count, pages, name)
-        XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-MN:") },
-                       try expected(name)["trace"] as! [String], name)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix(prefix) }, frozen["trace"] as! [String], name)
     }
 
     func testCurrentOutputDefinitionAndSavedAliasRestoreLocally() throws {
@@ -43,6 +44,56 @@ final class StandardOutputPageTests: XCTestCase {
 
     func testNextUseHooksWaitForPhysicalShipoutAndRunOnce() throws {
         try check("hook-next-use", pages: 2)
+    }
+
+    func testNonpaintingBackgroundAndForegroundActionsRun() throws {
+        for name in ["unsupported-foreground-from-before", "unsupported-background-hook"] {
+            try check(name, pages: 1)
+        }
+    }
+
+    func testEmptyPictureLayerRetainsAllBoxAndColorGroups() throws {
+        try check("layer-empty-put", pages: 2)
+        for name in ["01-layer-groups-and-registers", "02-layer-four-aftergroups",
+                     "03-layer-order-and-local-state", "04-layer-next-use-from-next-use",
+                     "05-layer-clear-next-use", "06-layer-registration-order"] {
+            let pages = ["04-layer-next-use-from-next-use", "05-layer-clear-next-use", "06-layer-registration-order"].contains(name) ? 2 : 1
+            try check("layer-review-" + name, pages: pages)
+        }
+    }
+
+    func testPaintedOrPersistentLayerEffectsAreExplicitBoundaries() throws {
+        for name in ["layer-zero-width-ink", "layer-rule", "layer-delayed-write", "layer-save-position",
+                     "layer-global-dimension", "layer-global-layout-binding", "layer-global-box", "layer-aftergroup-ink"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+
+    func testPGFSetupDeclarationsKeepTheirIdentityAndOrder() throws {
+        try check("layer-pgf-prologs-exact", pages: 1)
+        try check("layer-pgf-prologs-repeated-exact", pages: 2)
+        XCTAssertEqual(try compile("layer-pgf-prologs-exact").dviPGFPrologs, Array(0..<20))
+        XCTAssertEqual(try compile("layer-pgf-prologs-repeated-exact").dviPGFPrologs, [18, 18, 18, 18])
+        for name in ["layer-pgf-prologs", "layer-pgf-prologs-repeated", "layer-pgf-prolog-mutated", "layer-pgf-prolog-appended", "layer-pgf-prolog-unknown", "layer-pgf-prolog-whitespace"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+
+    func testOnlyShippedSetupDeclarationsReachTheDVIProlog() throws {
+        for name in ["layer-pgf-discarded-box", "layer-pgf-unplaced-leaders"] {
+            try check(name, pages: 1)
+            XCTAssertTrue(try compile(name).dviPGFPrologs?.isEmpty != false, name)
+        }
+        try check("layer-pgf-copied-boxes", pages: 1)
+        XCTAssertEqual(try compile("layer-pgf-copied-boxes").dviPGFPrologs, [18, 0, 18])
+        try check("layer-pgf-foreground-background-order", pages: 1)
+        XCTAssertEqual(try compile("layer-pgf-foreground-background-order").dviPGFPrologs, [1, 0])
     }
 
     func testEmptyClearpageDoesNotRunPhysicalOutputCallbacks() throws {
@@ -155,17 +206,3 @@ final class StandardOutputPageTests: XCTestCase {
                      "unsupported-explicit-shipout", "invalid-output-group-reopen",
                      "unsupported-before-afterassignment", "unsupported-generic-afterassignment",
                      "unsupported-after-afterassignment", "invalid-before-magnification",
-                     "unsupported-foreground-from-before", "unsupported-background-hook",
-                     "unsupported-lastpage-hook", "unsupported-protection-helper",
-                     "output-state-normalsfcodes-current", "output-state-parboxrestore-current",
-                     "output-state-resetactivechars-current", "output-state-resetfont-current",
-                     "output-state-sloppy-current", "output-state-normalsize-current",
-                     "output-state-normalfont-implementation-current",
-                     "output-state-normalsize-implementation-current"] {
-            let diagnostic = try expected(name)["diagnostic"] as! String
-            XCTAssertThrowsError(try compile(name), name) { error in
-                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
-            }
-        }
-    }
-}

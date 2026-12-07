@@ -212,10 +212,13 @@ final class EngineJob {
                       "selectfont": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout/before": DocumentHook(reversed: false, argumentCount: 0),
+                      "shipout/foreground": DocumentHook(reversed: false, argumentCount: 0),
+                      "shipout/background": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout/after": DocumentHook(reversed: false, argumentCount: 0)]
     var firstPageDVIMaterial: [TeXToken] = []
     var firstPageDVIPaper: PDFMediaRegisters?
     var dviHeaderFiles: [String] = []
+    var dviPGFPrologs: [Int] = []
     var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false
@@ -287,6 +290,9 @@ final class EngineJob {
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false
     var standardOutputPageContext: StandardOutputPageContext?
+    // A nonpainting shipout layer has its own box-measurement layout. It
+    // must never advance the suspended document page builder.
+    var isPackingStandardOutputLayer = false
 
     static let layoutDefaults: [String: Int64] = [
         "paperwidth": 360, "paperheight": 220, "textwidth": 300, "textheight": 155,
@@ -709,12 +715,14 @@ final class EngineJob {
             result.messages = messages
             renderedDocument = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                             pages: document.pages, inputs: inputs, messages: messages + warnings,
-                                            dviHeaderFiles: dviHeaderFiles.isEmpty ? nil : dviHeaderFiles)
+                                            dviHeaderFiles: dviHeaderFiles.isEmpty ? nil : dviHeaderFiles,
+                                            dviPGFPrologs: dviPGFPrologs.isEmpty ? nil : dviPGFPrologs)
         }
         if !didFinishContents { try finishContents() }
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
         result.dviHeaderFiles = dviHeaderFiles
+        result.dviPGFPrologs = dviPGFPrologs
         return result
     }
 

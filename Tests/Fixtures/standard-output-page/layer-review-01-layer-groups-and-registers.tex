@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\ELTrace#1{\edef\ELObservation{BAREN-EL:#1;level=\the\currentgrouplevel;type=\the\currentgrouptype;mode=\ifhmode H\else\ifvmode V\else M\fi\fi\ifinner I\else O\fi;unit=\the\unitlength;vfuzz=\the\vfuzz;vbad=\the\vbadness}\typeout{\ELObservation}}
+\AddToHook{shipout/before}{\ELTrace{before}}
+\AddToHook{shipout/foreground}{\ELTrace{foreground}}
+\AddToHook{shipout/background}{\ELTrace{background}}
+\AddToHook{shipout/after}{\ELTrace{after}}
+\begin{document}
+\unitlength9pt\vfuzz2pt\vbadness1234
+X\par\newpage
+\ELTrace{body}
+\end{document}

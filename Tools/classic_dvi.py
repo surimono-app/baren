@@ -7,7 +7,8 @@ def print_dvi(dvi, output, *, cwd, env, timeout):
     cwd = Path(cwd)
     postscript = cwd / 'document.ps'
     # Only this engine's bounded DVI is passed to dvips. Its specials contain
-    # paper dimensions, bounded RGB colors and writer-generated pdfmarks. Names
+    # paper dimensions, bounded RGB colors, fixed PGF setup declarations and
+    # writer-generated pdfmarks. Names
     # and URLs in those pdfmarks are hex strings, never PostScript source from
     # the manuscript. Shell commands in dvips are disabled.
     commands = [

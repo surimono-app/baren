@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\ELTrace#1{\typeout{BAREN-EL:#1;page=\thepage}}
+\AddToHook{shipout/before}{\ELTrace{before}}
+\AddToHook{shipout/foreground}{\ELTrace{foreground}\ifnum\c@page=1\AddToHookNext{shipout/background}{\ELTrace{bg-added-from-fg}}\fi}
+\AddToHook{shipout/background}{\ELTrace{background}\ifnum\c@page=1\AddToHookNext{shipout/foreground}{\ELTrace{fg-added-from-bg}}\fi}
+\AddToHook{shipout}{\ELTrace{generic}}
+\AddToHook{shipout/after}{\ELTrace{after}\ifnum\c@page=1\AddToHook{shipout/background}[later]{\ELTrace{bg-registered-after}}\fi}
+\begin{document}
+A\par\newpage B\par\newpage
+\ELTrace{body}
+\end{document}

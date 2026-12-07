@@ -1,0 +1,5 @@
+\documentclass{article}
+\newbox\layerbox
+\def\layerinitial{}\def\layerfinal{}
+\AddToHook{shipout/background}{\put(\hoffset-1in,\voffset-1in){\layerinitial\unhbox\layerbox\layerfinal\global\def\layerfinal{}}\typeout{BAREN-MN:EMPTY-LAYER}}
+\begin{document}A\newpage B\end{document}

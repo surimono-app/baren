@@ -1,0 +1,6 @@
+\documentclass{article}
+\AddToHookNext{shipout/background}{\global\let\headheight\headsep}
+\begin{document}
+A\newpage
+\typeout{BAREN-MN:HEAD=\the\headheight}
+B\end{document}

@@ -547,6 +547,7 @@ struct ParagraphLayout {
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
                             pages: pages, inputs: engine.inputs, messages: engine.messages + warnings,
                             dviHeaderFiles: engine.dviHeaderFiles.isEmpty ? nil : engine.dviHeaderFiles,
+                            dviPGFPrologs: engine.dviPGFPrologs.isEmpty ? nil : engine.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: engine.pdfGlyphToUnicodeMappings.isEmpty ? nil : engine.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: engine.pdfGenerateUnicode)
     }

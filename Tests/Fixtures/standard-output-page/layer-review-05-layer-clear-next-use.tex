@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\ELTrace#1{\typeout{BAREN-EL:#1;page=\thepage}}
+\AddToHook{shipout/foreground}{\ELTrace{foreground}\ClearHookNext{shipout/foreground}}
+\AddToHook{shipout/background}{\ELTrace{background}\ClearHookNext{shipout/background}}
+\AddToHookNext{shipout/foreground}{\ELTrace{fg-cleared}}
+\AddToHookNext{shipout/background}{\ELTrace{bg-cleared}}
+\begin{document}
+A\par\newpage B\par\newpage
+\ELTrace{body}
+\end{document}

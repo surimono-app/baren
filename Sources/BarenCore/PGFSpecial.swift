@@ -2,6 +2,7 @@
 // vocabulary, never pass user input to a PostScript interpreter.
 public struct PGFSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
+        case setup(Int)
         case origin
         case begin, end
         case object(Int, [PGFCommand])

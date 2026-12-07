@@ -13,6 +13,10 @@
 
 Most small reference manuscripts and supporting classes in this repository were written for Baren. Original third-party files are identified by their retained headers and notices. Reference comparisons that require distribution files such as `article.cls` read them from a separately installed TeX tree.
 
+The fixed PGF dvips setup declarations, original source hashes, retained
+LPPL 1.3c terms, and bounded export behavior are documented in
+[PGF-standard-prologs.md](PGF-standard-prologs.md).
+
 ## EC and Text Companion
 
 `BarenCompanionMetrics.bin` and `BarenCompanionDisplay.json` derive from the EC font metrics and METAFONT output by Norbert Schwarz and Jörg Knappen. Derived display fonts use names beginning with `BarenCompanion`. Baren maintains these derivatives and is the contact for changes. Font metadata records their source, and generated HTML includes the EC terms.

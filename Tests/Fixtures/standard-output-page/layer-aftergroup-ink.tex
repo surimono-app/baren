@@ -1,0 +1,4 @@
+\documentclass{article}
+\def\layerlater{X}
+\AddToHook{shipout/background}{\aftergroup\layerlater}
+\begin{document}A\end{document}
