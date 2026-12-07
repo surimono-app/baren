@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 29130,
-      "sha256": "f7208c804c815140c3bc2be88361160a721a1daa6687176b10a35f4cf0a2b47b",
+      "bytes": 30427,
+      "sha256": "e7c2a830952db2684aef50c9f1927a72e6fdb3c70a9704f179f95c93b1e0ef00",
       "mode": "100644"
     },
     {
@@ -8925,7 +8925,7 @@
       "mode": "100644"
     },
     {
-      "path": "Tests/Fixtures/expl-files/unicode-and-quotes/caf\u00e9 file.tex",
+      "path": "Tests/Fixtures/expl-files/unicode-and-quotes/café file.tex",
       "bytes": 40,
       "sha256": "3e34203a78eb764b856d4a87fece2ebd1f066422be92bcfda8812863f094e176",
       "mode": "100644"
