@@ -23,13 +23,59 @@ public struct DocumentView: Codable, Equatable, Sendable {
             let arity = destination.kind == .fit ? 0 : destination.kind == .xyz ? 3 : 1
             guard destination.page > 0, destination.page <= 65_535,
                   destination.parameters.count == arity,
-                  destination.parameters.allSatisfy({ $0 == nil || ($0!.isFinite && abs($0!) <= 1_000_000) }) else {
+                  destination.parameters.allSatisfy({ number in
+                      guard let number else { return true }
+                      return number.isFinite && abs(number) <= 1_000_000
+                          && Self.normalizedNumber(Float(number)) == number
+                  }) else {
                 throw BarenError("Unsupported DOCVIEW destination")
             }
             if let pageCount, destination.page > pageCount {
                 throw BarenError("DOCVIEW destination refers to an unshipped page")
             }
         }
+    }
+
+    /// The observed PostScript real is binary32. Its PDF representation uses
+    /// six significant decimal digits when those round-trip to the same real,
+    /// otherwise nine. Derive decimal rounding from the exact IEEE bits so
+    /// native and WASI do not depend on a locale or a printf implementation.
+    static func normalizedNumber(_ value: Float) -> Double {
+        if value == 0 { return 0 }
+        let bits = value.bitPattern
+        let exponent = Int((bits >> 23) & 255)
+        let significand = (bits & 0x7fffff) | (exponent == 0 ? 0 : 0x800000)
+        let power = exponent == 0 ? -149 : exponent - 150
+        // Exact value = significand * 2^power. Decimal integers are tiny
+        // here: at most 150 digits for the supported binary32 domain.
+        var digits = String(significand).utf8.reversed().map { Int($0 - 48) }
+        let factor = power < 0 ? 5 : 2
+        for _ in 0..<abs(power) {
+            var carry = 0
+            for i in digits.indices {
+                let product = digits[i] * factor + carry
+                digits[i] = product % 10
+                carry = product / 10
+            }
+            while carry > 0 { digits.append(carry % 10); carry /= 10 }
+        }
+        digits.reverse()
+        let scale = max(0, -power)
+        let sign = bits & 0x80000000 == 0 ? "" : "-"
+        func rounded(_ count: Int) -> Double {
+            let kept = min(count, digits.count)
+            var coefficient = digits.prefix(kept).reduce(Int64(0)) { $0 * 10 + Int64($1) }
+            if digits.count > kept {
+                let next = digits[kept]
+                let roundUp = next > 5 || next == 5 && (digits.dropFirst(kept + 1).contains(where: { $0 != 0 }) || coefficient % 2 != 0)
+                if roundUp { coefficient += 1 }
+            }
+            // A bounded IEEE float and a nine-digit integer always produce
+            // a finite decimal here; no manuscript string is concatenated.
+            return Double(sign + String(coefficient) + "e" + String(digits.count - kept - scale))!
+        }
+        let short = rounded(6)
+        return Float(short) == value ? short : rounded(9)
     }
 
     /// Emit only validated names and finite numeric operands, never source PS.
@@ -99,11 +145,11 @@ public struct DocumentViewSpecial: Equatable, Sendable {
         func number(_ token: String) throws -> Double? {
             if token == "null" { return nil }
             let digits = token.first == "+" || token.first == "-" ? token.dropFirst() : token[...]
-            guard token.utf8.count <= 32, digits.contains(where: { $0 >= "0" && $0 <= "9" }),
+            guard token.utf8.count <= 64, digits.contains(where: { $0 >= "0" && $0 <= "9" }),
                   digits.allSatisfy({ $0 == "." || ($0 >= "0" && $0 <= "9") }),
                   digits.filter({ $0 == "." }).count <= 1,
                   let value = Double(token), value.isFinite, abs(value) <= 1_000_000 else { throw fail("expected a bounded decimal or null") }
-            return value
+            return DocumentView.normalizedNumber(Float(value))
         }
         while i < fields.count {
             let key = try next()

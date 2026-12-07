@@ -78,11 +78,14 @@ final class DocumentViewTests: XCTestCase {
     }
 
     func testVerySmallDecimalRetainsItsValueWhenDVIReencoded() throws {
-        let original = try XCTUnwrap(DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH .000000001] /DOCVIEW pdfmark end", at: point))
-        let payload = try original.value.dviPayload(pageCount: 1)
-        let decoded = try XCTUnwrap(DocumentViewSpecial.parse(payload, at: point))
-        XCTAssertEqual(original.value, decoded.value)
-        XCTAssertTrue(payload.contains("0.000000001"))
+        for number in [".000000001", "." + String(repeating: "0", count: 30) + "1",
+                       "." + String(repeating: "0", count: 62) + "1"] {
+            let original = try XCTUnwrap(DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH " + number + "] /DOCVIEW pdfmark end", at: point))
+            let payload = try original.value.dviPayload(pageCount: 1)
+            let decoded = try XCTUnwrap(DocumentViewSpecial.parse(payload, at: point))
+            XCTAssertEqual(original.value, decoded.value)
+            XCTAssertFalse(payload.contains("e-"))
+        }
     }
 
     func testInvalidDecodedDestinationCannotReachDVI() throws {
@@ -90,6 +93,8 @@ final class DocumentViewTests: XCTestCase {
         document.documentView = DocumentView(pageMode: nil, destination: .init(page: 1, kind: .fitH, parameters: [.infinity]))
         XCTAssertThrowsError(try document.classicDVI())
         document.documentView = DocumentView(pageMode: nil, destination: .init(page: 3, kind: .fit, parameters: []))
+        XCTAssertThrowsError(try document.classicDVI())
+        document.documentView = DocumentView(pageMode: nil, destination: .init(page: 1, kind: .fitH, parameters: [0.123456789123456789]))
         XCTAssertThrowsError(try document.classicDVI())
     }
 }

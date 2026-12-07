@@ -10,6 +10,12 @@ The supported cases cover field order, compact slash names, repeated shipped
 declarations, omitted fields retaining an earlier declaration, page 2, nullable
 view operands, finite fractional coordinates, box copy and discard, unboxing,
 and a text box in math. The declared destination uses PDF default user space.
+The numeric operands are normalized to the observed PostScript binary32 real
+and its six-or-nine-significant-digit PDF representation. High-precision input,
+leading-dot values at the token limit, and underflow are compared separately.
+The public metadata contains those canonical PDF operands; the PDF bridge
+retains all nine significant digits without changing its global writer policy.
+
 A raw PostScript DOCVIEW in pdfTeX's direct PDF profile has no Catalog effect;
 Baren applies the special only for its explicit `latex`/DVI profile.
 

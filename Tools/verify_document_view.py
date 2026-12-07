@@ -72,6 +72,8 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
         if sha(Path(tex)) != frozen['reference']['engineSHA256']:
             raise ValueError('Original pdfTeX executable changed')
         format_sha = sha(Path(environment['TEXFORMATS']) / 'pdflatex.fmt')
+        if format_sha != frozen['reference']['formatSHA256']:
+            raise ValueError('Original pdfLaTeX format changed')
         driver_env = dict(environment,
             TEXCONFIG=os.pathsep.join(str(driver_dist / p) for p in ('dvips/config', 'dvips/tetex')),
             TEXPSHEADERS=f'{driver_dist}/dvips//:{dist}/fonts/enc//:{dist}/fonts/type1//',

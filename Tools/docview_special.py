@@ -1,6 +1,15 @@
 """Parse only the finite DOCVIEW pdfmark profile; never evaluate PostScript."""
 import math
 import re
+import struct
+
+
+def normalized_number(value):
+    real = struct.unpack('!f', struct.pack('!f', value))[0]
+    short = float(format(real, '.6g'))
+    if struct.unpack('!f', struct.pack('!f', short))[0] == real:
+        return short
+    return float(format(real, '.9g'))
 
 
 def parse_docview(payload):
@@ -32,12 +41,12 @@ def parse_docview(payload):
         value = take()
         if value == 'null':
             return None
-        if len(value) > 32 or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
+        if len(value) > 64 or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
             raise ValueError('Unsupported DOCVIEW number')
         parsed = float(value)
         if not math.isfinite(parsed) or abs(parsed) > 1_000_000:
             raise ValueError('DOCVIEW coordinate limit')
-        return parsed
+        return normalized_number(parsed)
 
     while i < len(fields):
         key = take()

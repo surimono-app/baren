@@ -18,7 +18,10 @@
       "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
       "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
       "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
-    }
+    },
+    "numericSemantics": "PostScript binary32 real; six significant decimal digits when the result round-trips to the same real, otherwise nine. Frozen PDF values include precision, decimal token length, and real underflow cases.",
+    "numericBehaviorReference": "https://github.com/ArtifexSoftware/ghostpdl/blob/master/psi/iutil.c",
+    "numericBehaviorSourceBlob": "49d606f1749345b7357dc126d6eab7887b08cd58"
   },
   "cases": {
     "baseline.tex": {
@@ -262,6 +265,70 @@
             0.0,
             0.0,
             0.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "long-small-underflow.tex": {
+      "sha256": "30b82b551e7c26ac58d758b902d379c7b1757000b7b1d0ccb95115c6b2645faa",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": true
+    },
+    "precision-xyz.tex": {
+      "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456791,
+            700.123474,
+            1.23456788
+          ]
+        }
+      },
+      "supported": true
+    },
+    "six-digit-real.tex": {
+      "sha256": "430cf37b75dc39d4fbbc08a7b1e215f43306b704925ac118c8783f57b7a8b88e",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            -0.000123456,
+            12345.6,
+            0.999999
+          ]
+        }
+      },
+      "supported": true
+    },
+    "small-number-roundtrip.tex": {
+      "sha256": "d61dfad9406381f00af0c829df21dd0f8e20773190d604f23abace21d6e3b683",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            1e-31,
+            null,
+            null
           ]
         }
       },
