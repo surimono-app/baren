@@ -239,6 +239,15 @@ struct ParagraphLayout {
     // TeX still exposes a glue node that the page builder discarded at the
     // top of a page. Only retained glue may be removed from pending geometry.
     private var observedVerticalGlue: TeXGlue?
+    private var observedVerticalNodeType: Int? = -1
+    private var observedVerticalBoxMaterial: Int?
+    var currentLastNodeType: Int? { horizontalMode ? nil : observedVerticalNodeType }
+    var currentLastNodeBoxMaterial: Int? { horizontalMode ? nil : observedVerticalBoxMaterial }
+
+    private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil) {
+        observedVerticalNodeType = type
+        observedVerticalBoxMaterial = material
+    }
     // Starting a paragraph contributes parskip before entering horizontal
     // mode. An empty paragraph leaves that glue on the page builder's list,
     // where unskip cannot retrieve it even when lastskip reports zero.
@@ -728,6 +737,7 @@ struct ParagraphLayout {
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
             lastVerticalGlue = nil
+            observeVerticalNode(12)
             if !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil {
                 pendingVerticalWidth += amount
                 pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
@@ -919,6 +929,7 @@ struct ParagraphLayout {
                 pendingVerticalWidth = 0
                 pendingOutputDepth = 0
                 lastVerticalGlue = nil
+                observeVerticalNode(1)
                 pendingVerticalFlex = PageFlex()
                 boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex))
                 previousDepthOverride = nil
@@ -1097,6 +1108,7 @@ struct ParagraphLayout {
             // material to ship. Its non-glue tail replaces any empty
             // paragraph skip or discarded top glue observed beforehand.
             lastVerticalGlue = nil
+            observeVerticalNode(13)
         case .classDocument:
             classDocument = true
             // The standard LaTeX output routine restores punctuation space factors
@@ -1320,7 +1332,13 @@ struct ParagraphLayout {
             }
             word.height = max(previousHeight, height)
             word.depth = max(previousDepth, depth)
-            if !wasHorizontal { horizontalMode = false; try flushVerticalBox() }
+            if !wasHorizontal {
+                horizontalMode = false
+                try flushVerticalBox()
+                if parts.count == 1, let part = parts.first, part.boxNode {
+                    observeVerticalNode(1, material: part.material)
+                } else { observeVerticalNode(nil) }
+            }
         case let .appendStoredBox(id, width, height, depth, writes, point):
             appendPendingDisplacement(at: point)
             guard let content = storedBoxes[id] ?? (StoredHorizontalBox.isCompactStrutMaterial(id) ? Word() : nil) else {
@@ -1373,7 +1391,10 @@ struct ParagraphLayout {
             recordPackedDiscretionaryNode(from: firstFragment)
             word.height = max(word.height, height)
             word.depth = max(word.depth, depth)
-            if !wasHorizontal { try flushVerticalBox() }
+            if !wasHorizontal {
+                try flushVerticalBox()
+                observeVerticalNode(1, material: id)
+            }
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
         case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
         case let .packedVerticalAdjustment(id, point):
@@ -1451,6 +1472,7 @@ struct ParagraphLayout {
                 // accumulated vertical list, before the next line's baseline glue.
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
                 pages[pages.count - 1].anchors.append(PageAnchor(id: id, xSP: left, ySP: bottom + pendingVerticalWidth))
+                observeVerticalNode(9)
             }
         }
     }
@@ -1760,6 +1782,14 @@ struct ParagraphLayout {
 
     private mutating func addMark(_ mark: LayoutMark, source: SourcePoint) {
         if horizontalMode { lastHorizontalGlue = nil } else { lastVerticalGlue = nil }
+        if !horizontalMode {
+            switch mark {
+            case .pageMark: observeVerticalNode(5)
+            case .footnote: observeVerticalNode(4)
+            case .float: observeVerticalNode(nil)
+            default: observeVerticalNode(9)
+            }
+        }
         if horizontalMode {
             word.fragments.append(Fragment(mark: mark, text: "", source: source, link: nil, size: size, width: 0))
         } else if needPage || pages.isEmpty {
@@ -1875,6 +1905,7 @@ struct ParagraphLayout {
     mutating func insertVerticalGlue(_ glue: TeXGlue) throws {
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
+        observeVerticalNode(11)
         guard !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil else {
             lastVerticalGlue = nil
             observedVerticalGlue = glue
@@ -1909,6 +1940,7 @@ struct ParagraphLayout {
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try considerBreak(penalty)
         glueBreakAllowed = false
+        observeVerticalNode(13)
     }
 
     // LaTeX's explicit newpage family terminates the no-break state even
@@ -1929,6 +1961,7 @@ struct ParagraphLayout {
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
         hasUnremovableParagraphGlue = true
+        observeVerticalNode(11)
     }
 
     private func total(at box: PageBox) -> Int64 {
@@ -4168,6 +4201,7 @@ struct ParagraphLayout {
             pendingVerticalWidth = 0
             pendingOutputDepth = 0
             lastVerticalGlue = nil
+            observeVerticalNode(1)
             pendingVerticalFlex = PageFlex()
             var adjustment = adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
@@ -4573,6 +4607,7 @@ extension ParagraphLayout {
     }
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool) throws {
+        observeVerticalNode(nil)
         defer {
             // LaTeX's special output reinserts the held page and then
             // globally assigns vsize from colroom, even without shipout.
@@ -4910,6 +4945,7 @@ extension ParagraphLayout {
         try flushFloatPages()
         try finishStandardOutput()
         outputCompleted = true
+        observeVerticalNode(13)
     }
 
     private mutating func completePendingSheet() throws {

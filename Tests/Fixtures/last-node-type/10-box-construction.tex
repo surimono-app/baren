@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}\penalty1\N{before}\setbox0=\hbox{X}\N{after-hbox-build}\setbox1=\vbox{\hbox{Y}\N{inside-vbox}}\N{after-vbox-build}\copy0\N{hbox-copy}\box1\N{vbox-consume}\box1\N{void-consume}\end{document}

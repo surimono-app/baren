@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\N{preamble}\begin{document}\N{initial}\special{color gray 0}\N{special}\hbox{A}\N{hbox}\vbox{\hbox{B}}\N{vbox}\vskip3pt\N{glue}\kern2pt\N{kern}\penalty1\N{penalty}\mark{Z}\N{mark}\hrule width10pt\N{rule}\noindent X\par\N{paragraph}\end{document}

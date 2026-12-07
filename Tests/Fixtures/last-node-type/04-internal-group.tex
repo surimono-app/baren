@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\setbox0=\vbox{\hbox{A}{\kern2pt\N{group}\prevdepth=5pt\N{depth}}\N{outside}\unkern\N{after-kern}\vskip1pt\N{glue}\unskip\N{after-glue}\penalty7\N{penalty}\unpenalty\N{after-penalty}}\begin{document}\box0\end{document}

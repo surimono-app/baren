@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}\vtop{\hbox{A}\hbox{B}}\N{vtop}\setbox0=\vbox{\hbox{C}}\ht0=20pt\copy0\N{edited-vbox}\setbox1=\hbox{D}\ht1=20pt\box1\N{edited-hbox}\end{document}

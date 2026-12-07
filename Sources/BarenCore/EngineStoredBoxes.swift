@@ -24,6 +24,9 @@ struct StoredHorizontalBox {
     var trailingAdjustments: [Int] = []
     var verticalList: [PackedVerticalNode]? = nil
     var strutRule: (height: Int64, depth: Int64)? = nil
+    // A flattened outer rule uses packed ink for rendering, but is still a
+    // rule node when e-TeX observes the enclosing vertical list.
+    var representedVerticalNodeType: Int? = nil
     var packedHeight: Int64? = nil
     var contentOffset: Int64 { packedHeight.map { $0 - height } ?? 0 }
     var width: Int64

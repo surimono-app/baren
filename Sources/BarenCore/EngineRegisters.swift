@@ -106,6 +106,7 @@ extension EngineJob {
             try synchronizeFileIO()
             return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)
         case "interactionmode": return state.interactionMode
+        case "lastnodetype": return try lastNodeType()
         case "lastpenalty":
             if inWriteExpansion { return 0 }
             if scanningInternalVerticalList, let list = verticalBoxLevels.last?.nodes {

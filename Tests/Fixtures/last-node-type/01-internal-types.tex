@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\setbox0=\vbox{\N{empty}\hbox{A}\N{hbox}\vbox{\hbox{B}}\N{vbox}\hrule\N{rule}\vskip0pt\N{glue}\kern0pt\N{kern}\penalty1\N{penalty}\mark{X}\N{mark}\special{color gray 0}\N{whatsit}}\begin{document}\box0\end{document}

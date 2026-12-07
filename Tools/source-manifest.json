@@ -1246,8 +1246,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 99717,
-      "sha256": "8e31551f1d209b197841b50f302827c85e1e6983984a10115e3b133135776f38",
+      "bytes": 99733,
+      "sha256": "635e21c2b13dbc698e587e171c3ec42194098c389a24c7132f459e6164b7b37e",
       "mode": "100644"
     },
     {
@@ -1623,6 +1623,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EngineLastNodeType.swift",
+      "bytes": 2052,
+      "sha256": "6c6831e3ba16b02c652db8e0a01acdcc3b8f19349b284aea104144546de17066",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
       "bytes": 18364,
       "sha256": "df341202766ed2bd380c7488f60f648e9a12741eec980ceb6a0d18defe9ba128",
@@ -1732,8 +1738,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 5867,
-      "sha256": "2cdea824bc2e69056ac41bcffb061df5b7b02d99b068fcd7851716a881f44848",
+      "bytes": 5880,
+      "sha256": "1d6a6448191489bbbbc88fb10117baa166aa9f031ce60f27ad9a9e288071dcd5",
       "mode": "100644"
     },
     {
@@ -1750,8 +1756,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineRegisters.swift",
-      "bytes": 20968,
-      "sha256": "4c9369e2e31353331c9fca02cd80064243441279e9b28b077967e96ec6bcd41c",
+      "bytes": 21023,
+      "sha256": "8c55d508edb39245c75e77a3c2aa988c27ae4b458026536c68bd34b2fcb7df04",
       "mode": "100644"
     },
     {
@@ -1840,8 +1846,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStoredBoxes.swift",
-      "bytes": 10573,
-      "sha256": "dce06f0d29483f72167d949656ee7cf73d1343f6796800d21a9949ad36b6f63f",
+      "bytes": 10763,
+      "sha256": "82e7e32f6f607dd1b80fa4616a3bf07389c52fb2a8f84a80dd70af20f089bebe",
       "mode": "100644"
     },
     {
@@ -1936,8 +1942,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 28711,
-      "sha256": "9cbbf3b0d633ec093ba512f3bda7f4c58825ffbbc590a92171f72119d96063a6",
+      "bytes": 28778,
+      "sha256": "bf49c8b667c8f6f0e532f5ea82e7ca4a909ba321ef84696139cc917b83ecadd0",
       "mode": "100644"
     },
     {
@@ -2146,8 +2152,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 277079,
-      "sha256": "153a911d165a7b464bfbe4d10cb416ab63869614d7d9223a3c054d71f23308c4",
+      "bytes": 278482,
+      "sha256": "693c2fa686a6cb4df27e6c873255565f200cdded06de50eeb0a69a567e4651ba",
       "mode": "100644"
     },
     {
@@ -4518,6 +4524,12 @@
       "path": "Tests/BarenCoreTests/LanguageAllocationTests.swift",
       "bytes": 3421,
       "sha256": "4bd1703a93e28f2c2f72f55ba0badae6a060037e50194a72eb27def3c5b008bc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/LastNodeTypeTests.swift",
+      "bytes": 3718,
+      "sha256": "127c9b087d0403b142196eac67241ba642e99548666f5b1e0a1d6b819415e2e5",
       "mode": "100644"
     },
     {
@@ -14385,6 +14397,138 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/last-node-type/01-internal-types.tex",
+      "bytes": 311,
+      "sha256": "74dcf85bd2d3cc0008497d958b67fe1cbedbdbd1b6960a67272ea1a282f4d4a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/02-internal-copy-consume.tex",
+      "bytes": 302,
+      "sha256": "4165b350560083b14fb41ceef74d265d0a047e712daea0b3b54d3f029bc73eea",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/03-internal-lastbox.tex",
+      "bytes": 244,
+      "sha256": "d2d0cf92e93e5dcf7ecf74617fee15624c269c7f1c830218a6906031dd988310",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/04-internal-group.tex",
+      "bytes": 314,
+      "sha256": "9ae41c8fcd32c32967668a24c16ff4b0123beba97998655ad4910913fcb4a33d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/05-outer-types.tex",
+      "bytes": 342,
+      "sha256": "f547a7ffd5c7b85cd01af97f7fa7e71002e82ed37ad58f5249f771892c77d78a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/06-discarded-top-nodes.tex",
+      "bytes": 262,
+      "sha256": "99d0025e4aa8d0285fee72fd4b305139174a1aa142a943302d889c5bf6e0f965",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/07-empty-paragraphs.tex",
+      "bytes": 251,
+      "sha256": "709f9ceedfdd071b0247b14eeb21bfdbd57778e0401e16e686f7cf0e51070477",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/08-page-transitions.tex",
+      "bytes": 267,
+      "sha256": "535cd7f2505cb5601366327cbfdc80f032de251e9ff331327e9ee50a248f7e17",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/09-whatsits.tex",
+      "bytes": 295,
+      "sha256": "03f4a3ebd463abd34eb8b513db1c96669c9cd35005e3e3f3fc698505a7604824",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/10-box-construction.tex",
+      "bytes": 302,
+      "sha256": "67373683b0ec4b9a81335e03135b6177d6d6ad7ea3d578fa8a7a7cf9892b7fdb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/11-depth-and-removal.tex",
+      "bytes": 296,
+      "sha256": "ec0f53fd3408e4f4635b825a27ba23d8a3ab440c5fda76ad69f00bbda7ab903d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/12-alias-and-expression.tex",
+      "bytes": 432,
+      "sha256": "adf50809e3f9b090b0518e99639abc3361c0b941ff4ee33a6235c615a56e3088",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/13-write-expansion.tex",
+      "bytes": 356,
+      "sha256": "2f07da4e6687ef534cdbbee06e4c867f056783eb97d81074e52e398c4d96562f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/14-outer-unbox.tex",
+      "bytes": 370,
+      "sha256": "26528772d0946f6fc91c9859cefb10f175caf698cdead6cef655b428da115f3a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/15-outer-vtop-and-shift.tex",
+      "bytes": 257,
+      "sha256": "c410c3dbb8c5076a72afef907063c7a2af7c3b7202764443070ff9fb6af8e505",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/16-preamble-query.tex",
+      "bytes": 187,
+      "sha256": "8cb0fffda36f43cc92cb6c4c232d7fd708e069b2468f5929887de90bd9b403dd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/17-boundary-horizontal.tex",
+      "bytes": 151,
+      "sha256": "249d475efe0b608142216e5c5aa22c100f74565cbfbd68b85ddfeced08bdb69f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/18-boundary-hbox.tex",
+      "bytes": 156,
+      "sha256": "f629d90847e5d1715514790eb21472255bf0997e77a5ab5ab6eab1cc7b59e6c1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/19-boundary-math.tex",
+      "bytes": 137,
+      "sha256": "bdd001725986b972a55aedbebdc24e98d473de974e1dd1a92d02957d5f7ae45a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/20-boundary-custom-output.tex",
+      "bytes": 179,
+      "sha256": "33ccb8e1b71f9ae975058c51fdd76e2bae737b4091b289fa2a251da681d75121",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/README.md",
+      "bytes": 1453,
+      "sha256": "de837252063514f287c5f6a4139badf0b58b788132e174d8c4dddb4263369cdc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/last-node-type/expected.json",
+      "bytes": 6771,
+      "sha256": "20b1bba4a47a28f52179495dd8f9c331cd33a672dabd8510c62d38c96018ce84",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/latex-slash/default.tex",
       "bytes": 488,
       "sha256": "6dd34d6ca2e5b8cf95538649ae596460661e725cd789f3e53172b0f821d4276e",
@@ -24162,6 +24306,12 @@
       "path": "Tools/verify_expl_x_variants.py",
       "bytes": 8682,
       "sha256": "22e81375f24f89a9ae0df23256a653462680d576e0b1275dbae2ef736ea4bff1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_last_node_type.py",
+      "bytes": 1702,
+      "sha256": "e42f5b40a013c06bcad01d23f2aafc1b96d0e36cf1690d8ed01a82a3bea64a5e",
       "mode": "100644"
     },
     {

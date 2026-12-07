@@ -201,7 +201,8 @@ extension EngineJob {
         emit(.beginBoxMeasurement(point))
         emit(.inlineRule(width: width, height: height + depth, raise: -depth, point))
         emit(.storeMeasuredBox(id))
-        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [], width: width, height: height, depth: depth)
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [],
+                                   representedVerticalNodeType: 3, width: width, height: height, depth: depth)
     }
 
     private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
