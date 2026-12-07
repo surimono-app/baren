@@ -3614,6 +3614,36 @@
         "errors": []
       },
       "diagnostic": "Persistent layout register rebinding in a standard shipout layer is unsupported"
+    },
+    "layer-register-allocation.tex": {
+      "sha256": "8ae4aeb024c4cbd424f793e3c000f7444729b8a9633c4f6ecee6537c449de285",
+      "exit": 0,
+      "trace": [
+        "BAREN-ELALLOC:initial=51;tmp=47;pic=39",
+        "BAREN-ELALLOC:first=52/52",
+        "BAREN-ELALLOC:before;level=2;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+        "BAREN-ELALLOC:foreground;level=10;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+        "BAREN-ELALLOC:background;level=10;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+        "BAREN-ELALLOC:after;level=2;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+        "BAREN-ELALLOC:body;level=0;type=0;tmp=47;allocation-delta=0;width=7.0pt",
+        "BAREN-ELALLOC:second-delta=1/1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-ELALLOC:initial=51;tmp=47;pic=39",
+          "BAREN-ELALLOC:first=52/52",
+          "BAREN-ELALLOC:before;level=2;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+          "BAREN-ELALLOC:foreground;level=10;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+          "BAREN-ELALLOC:background;level=10;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+          "BAREN-ELALLOC:after;level=2;type=14;tmp=47;allocation-delta=0;width=7.0pt",
+          "BAREN-ELALLOC:body;level=0;type=0;tmp=47;allocation-delta=0;width=7.0pt",
+          "BAREN-ELALLOC:second-delta=1/1"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-ELALLOC:"
     }
   }
 }
