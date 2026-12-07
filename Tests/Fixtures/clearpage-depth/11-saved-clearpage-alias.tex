@@ -1,0 +1,5 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}
+\let\savedclearpage\clearpage\def\clearpage{}\prevdepth=7pt
+\savedclearpage\depth{saved}\let\clearpage\savedclearpage
+\begin{document}X\end{document}

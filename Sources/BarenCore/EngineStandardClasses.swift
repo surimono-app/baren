@@ -449,6 +449,7 @@ extension EngineJob {
     }
 
     func performPageBreak(_ command: TeXToken) throws {
+        if command.symbol.name == "cleardoublepage" { try checkColumnClearpageMeaning() }
         if explicitOutput.hasPending {
             _ = try queueExplicitOutputNode(.glue(TeXGlue(stretch: .init(amountSP: 65_536, order: 1))), at: command.point)
             _ = try buildExplicitOutput(at: command.point, adding: .penalty(-10_000))
@@ -476,6 +477,7 @@ extension EngineJob {
     }
 
     func selectColumns(two: Bool) throws {
+        try checkColumnClearpageMeaning()
         let heading = try two ? option() : nil
         if heading != nil, !document { throw fail("Full-width column heading before document body") }
         if document {
@@ -506,6 +508,20 @@ extension EngineJob {
             emit(.beginColumnHeading(point))
             let open = ["begingroup", "hsize", "textwidth", "@parboxrestore", "col@number", "@ne", "relax"]
             try push(open.map(controlToken) + heading + ["par", "endgroup", "baren@endcolumnheading"].map(controlToken))
+        }
+    }
+
+    private func checkColumnClearpageMeaning() throws {
+        let clear = controlToken("clearpage")
+        guard try hasKernelMeaning(clear, named: "clearpage") else {
+            throw fail("A redefined clearpage inside native column or double-page switching is unsupported")
+        }
+        for name in ["baren@clearpage", "newpage"] {
+            let token = controlToken(name)
+            guard isDefined(token.symbol), sameMeaning(getMeaning(token), nil,
+                leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined " + name + " inside native column or double-page switching is unsupported")
+            }
         }
     }
 }

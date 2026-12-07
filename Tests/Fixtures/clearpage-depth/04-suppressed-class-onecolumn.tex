@@ -1,0 +1,5 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\let\savedonecolumn\onecolumn\def\onecolumn{}
+\documentclass{article}\depth{suppressed-class}
+\let\onecolumn\savedonecolumn\onecolumn\depth{restored-column}
+\begin{document}X\end{document}

@@ -1,0 +1,4 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}
+\begin{document}g\par\depth{before}\clearpage\depth{after}
+\setbox0=\vbox{\hbox{A}\vskip3pt\penalty17}\unvcopy0\unvbox0 X\end{document}

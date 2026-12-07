@@ -1,0 +1,4 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}\prevdepth=7pt
+{\clearpage\depth{inside}}\depth{outside}
+\begin{document}X\end{document}

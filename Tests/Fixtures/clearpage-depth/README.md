@@ -1,0 +1,7 @@
+# Previous depth after clearing pages and changing columns
+
+The original `clearpage` contributes an empty vertical box before its final output penalty. That box sets the outer previous depth to zero even when no physical page is emitted. The stock `onecolumn` and `twocolumn` commands call this operation while loading article, so an article document starts with zero previous depth. This is a side effect of those commands, not a universal format or document-entry default.
+
+These independent inputs compare the original pdfTeX format at entry, article classes with 10, 11 and 12 pt text, suppression and restoration of the class's column switch, explicit preamble and begin-document assignments, grouping, saved helper aliases, page clearing after text and two-sided double-page clearing. Format entry and fresh internal vertical lists keep the ignored-depth sentinel; `newpage` preserves the existing previous depth. Tests also preserve receiver depth across vertical unboxing and verify following physical baselines.
+
+The fifteen frozen inputs include twelve successful trace and physical-DVI comparisons and three original-valid cases rejected by the native adapter because their nested `clearpage` or `newpage` meanings were replaced. The adapter does not silently apply the stock empty-box side effect after a package changes those operations. Public native and Wasm verification remains available through `Tools/verify_clearpage_depth.py`.

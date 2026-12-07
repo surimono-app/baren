@@ -1,0 +1,5 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}
+\let\savednewpage\newpage\def\newpage{\typeout{CLEARDEPTH:current-newpage}}
+\prevdepth=7pt\twocolumn\depth{column}\let\newpage\savednewpage\onecolumn
+\begin{document}X\end{document}

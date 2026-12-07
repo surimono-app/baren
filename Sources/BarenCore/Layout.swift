@@ -4798,6 +4798,9 @@ extension ParagraphLayout {
     }
 
     private mutating func clearStandardOutput() throws {
+        // The kernel's clearpage adds an empty vbox before its final output
+        // penalty. Its zero depth survives even when no physical page ships.
+        previousDepthOverride = 0
         guard customOutputAt == nil else { try flushFloatPages(); return }
         // clearpage contributes an empty box and penalty -10001 even when
         // no physical sheet remains. That output entry advances deadcycles,
