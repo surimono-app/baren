@@ -6,7 +6,7 @@ final class StandardOutputPageTests: XCTestCase {
     private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Fixtures/standard-output-page")
 
-    private func compile(_ name: String) throws -> PageDocument {
+    private func compile(_ name: String, readerLayout: ReaderPageLayout? = nil) throws -> PageDocument {
         let original = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
         let source = original.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
         let initial = #"""
@@ -18,7 +18,7 @@ final class StandardOutputPageTests: XCTestCase {
         \onecolumn\pagestyle{plain}
         """#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
-                                 fontProfile: .computerModern)
+                                 fontProfile: .computerModern, readerLayout: readerLayout)
     }
 
     private func expected(_ name: String) throws -> [String: Any] {
@@ -98,6 +98,46 @@ final class StandardOutputPageTests: XCTestCase {
                      "output-state-body-parameters", "output-state-accent-alias-initial"] {
             try check(name, pages: 1)
         }
+    }
+
+    func testOutputFontCacheOverridesCannotChangeDrawingOrDropCallbacksSilently() throws {
+        for name in ["font-cache-normal-override", "font-cache-live-callback",
+                     "font-cache-spelled-live-callback", "font-cache-normalized-live-callback",
+                     "font-cache-explicit-relax", "font-cache-explicit-undefined",
+                     "font-cache-saved-restore"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+
+    func testFontCacheLookupsAndLocalRestorationPreserveOriginalDrawing() throws {
+        for name in ["font-cache-lookups-and-scopes", "font-cache-unused-key", "font-cache-suppressed-resets"] {
+            try check(name, pages: 1)
+        }
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                                      marginsMM: .init(top: 12, right: 10, bottom: 15, left: 12),
+                                      textScalePercent: 137)
+        for layout in [nil, reader] {
+            let scoped = try compile("font-cache-lookups-and-scopes", readerLayout: layout)
+            let unused = try compile("font-cache-unused-key", readerLayout: layout)
+            let suppressed = try compile("font-cache-suppressed-resets", readerLayout: layout)
+            XCTAssertEqual(try scoped.classicDVI(), try unused.classicDVI())
+            XCTAssertEqual(try suppressed.classicDVI(), try unused.classicDVI())
+        }
+    }
+
+    func testOrdinaryFontSizesKeepTheNormalSizeFolioAndReuseLoadedInstances() throws {
+        try check("font-cache-normal-sizes", pages: 4)
+        let result = try compile("font-cache-normal-sizes")
+        let body = result.pages.flatMap(\.runs).filter { $0.role == "body" }
+        let folios = result.pages.flatMap(\.runs).filter { $0.role == "footer" }
+        XCTAssertEqual(body.map(\.text), ["A", "B", "C", "D"])
+        XCTAssertEqual(body.map(\.sizeSP), [655360, 786432, 655360, 943718])
+        XCTAssertEqual(folios.map(\.text), ["1", "2", "3", "4"])
+        XCTAssertEqual(folios.map(\.sizeSP), [655360, 655360, 655360, 655360])
+        XCTAssertEqual(folios.map(\.advanceSP), [327681, 327681, 327681, 327681])
     }
 
     func testUnsupportedOutputChangesFailWithoutClaimingCompatibility() throws {

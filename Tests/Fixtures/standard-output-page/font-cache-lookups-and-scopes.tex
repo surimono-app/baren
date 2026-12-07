@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\expandafter\let\expandafter\savedcache\csname OT1/cmr/m/n/10\endcsname
+\let\savedselector\selectfont
+\begingroup
+  \font\replacement=cmtt10
+  \expandafter\let\csname OT1/cmr/m/n/10\endcsname\replacement
+  \let\selectfont\relax
+\endgroup
+\let\selectfont\savedselector
+X\par\clearpage
+\immediate\write16{BAREN-MN:lookup-and-local-restoration}
+\end{document}

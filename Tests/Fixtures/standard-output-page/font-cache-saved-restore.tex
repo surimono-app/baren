@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+X\par
+\expandafter\let\expandafter\savedcache\csname OT1/cmr/m/n/10\endcsname
+\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax
+\expandafter\let\csname OT1/cmr/m/n/10\endcsname\savedcache
+\clearpage
+\immediate\write16{BAREN-MN:saved-cache-restored}
+\end{document}

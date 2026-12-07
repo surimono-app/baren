@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+X\par
+\expandafter\let\csname OT1/cmr/m/n/10\endcsname\undefinedcache
+\clearpage
+\immediate\write16{BAREN-MN:explicit-undefined-cache}
+\end{document}

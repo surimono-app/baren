@@ -501,6 +501,22 @@ extension EngineJob {
         }
     }
 
+    private func validateStandardOutputFontCache(_ snapshot: StandardOutputFontSnapshot,
+                                                 sizeText: String) throws {
+        let descriptor = Self.standardOutputDefaultNames.map { snapshot.defaults[$0] ?? "" }.joined(separator: "/")
+        let name = descriptor + "/" + sizeText
+        let symbol = TeXSymbol.control(name)
+        // Native NFSS keeps loaded instances outside the TeX definition table.
+        // A bare csname lookup may therefore have created an inert relax here.
+        // Explicit assignments are different: the original selector executes
+        // that control, or reacquires the font if it was reset to relax. Neither
+        // operation can be replaced by the page builder's saved physical face.
+        let implicitLookup = state.implicitlyCreatedControls.contains(symbol) && standardOutputRelax(name)
+        guard state.definitions[symbol] == nil || implicitLookup else {
+            throw fail("A redefined NFSS font cache during standard page output is unsupported: " + name)
+        }
+    }
+
     private func standardOutputSubstitution(_ name: String) -> Bool {
         guard let body = standardOutputMacroSymbols(getMeaning(controlToken(name))) else { return false }
         var tokens = StandardOutputFontTokens(symbols: body)
@@ -610,6 +626,21 @@ extension EngineJob {
         // installs a new size@update even if the current update is relax.
         // Conversely, an unchanged spread plus relax never reads the baseline.
         let resetsSpread = !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch"))
+        if !suppressesRobustFonts && !japaneseLookup {
+            // reset@font first selects the defaults at the live body size.
+            // A spread update canonicalizes that size through set@fontsize;
+            // otherwise even a spelling such as 10.00 is an observable key.
+            let firstSizeText = resetsSpread ? nfssSizeString(liveSize) : liveSizeText
+            try validateStandardOutputFontCache(snapshot, sizeText: firstSizeText)
+            // normalsize then selects its own canonical size. The plain-page
+            // footer may repeat reset@font at this same size.
+            if let normalSize = size.requestSP {
+                let normalSizeText = nfssSizeString(normalSize)
+                if normalSizeText != firstSizeText {
+                    try validateStandardOutputFontCache(snapshot, sizeText: normalSizeText)
+                }
+            }
+        }
         if resetsSpread || !standardOutputRelax("size@update") {
             guard let baselineText = standardOutputFontLiteral("f@baselineskip", numeric: true),
                   let baseline = texDimension(baselineText) else {

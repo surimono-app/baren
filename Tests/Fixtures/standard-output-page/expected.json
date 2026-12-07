@@ -2242,6 +2242,178 @@
         ],
         "errors": []
       }
+    },
+    "font-cache-explicit-relax.tex": {
+      "sha256": "3b12e959bb7c20e0b4fe08062dece4754b744d3d3cb18393ed0ae5d907014a02",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:explicit-relax-cache"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:explicit-relax-cache"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-explicit-undefined.tex": {
+      "sha256": "3442b49c163f66750de69194e1317fe702fc29d0c769a640acba47357d970665",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:explicit-undefined-cache"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:explicit-undefined-cache"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-live-callback.tex": {
+      "sha256": "da867a1cd37fcb0d71fff76bc4f0802be749bcc66f1582b8e82abd75be75ba77",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:live-cache-calls=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:live-cache-calls=1"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-lookups-and-scopes.tex": {
+      "sha256": "d595bbd2c95dfba5e1c43d71dd14d149d59a1220346c152dc9ecef920ac8053d",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:lookup-and-local-restoration"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:lookup-and-local-restoration"
+        ],
+        "errors": []
+      }
+    },
+    "font-cache-normal-override.tex": {
+      "sha256": "78151e15f13ca4032c37d6b557846ff315fb723a2e4f22a989b2a7066426ba75",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:normal-cache-override"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:normal-cache-override"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-normal-sizes.tex": {
+      "sha256": "75dac9b69f73f44a93cefd83eb42af09a6f3e08b2fd21495b0f0b5d15a2faeb2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:ordinary-size-cache-reuse"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:ordinary-size-cache-reuse"
+        ],
+        "errors": []
+      }
+    },
+    "font-cache-normalized-live-callback.tex": {
+      "sha256": "f50ceffb4e76d9ade49af19070e3e3dbfe568775a10d12b2cec031059093aaf7",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:normalized-cache-calls=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:normalized-cache-calls=1"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-saved-restore.tex": {
+      "sha256": "feec9dbff3f9b48289ccf78f7ccd8a1354004f980c4eeee747a8fe94ea0f63a2",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:saved-cache-restored"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:saved-cache-restored"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-spelled-live-callback.tex": {
+      "sha256": "a538576853df410101426e54a378dfca851de66aae9525ff2de5465735038a05",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:spelled-cache-calls=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:spelled-cache-calls=1"
+        ],
+        "errors": []
+      },
+      "diagnostic": "A redefined NFSS font cache during standard page output is unsupported"
+    },
+    "font-cache-suppressed-resets.tex": {
+      "sha256": "17d624d327f63e49996775e398b346b6742fd0b1aa61994f06e0e8adb1a9bb13",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:suppressed-font-resets"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:suppressed-font-resets"
+        ],
+        "errors": []
+      }
+    },
+    "font-cache-unused-key.tex": {
+      "sha256": "149ab1de06b27f6790aff6bf66ab4ffa0d6d634c7f3d600cb7e253b25ca50c30",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:unused-cache-key"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:unused-cache-key"
+        ],
+        "errors": []
+      }
     }
   }
 }

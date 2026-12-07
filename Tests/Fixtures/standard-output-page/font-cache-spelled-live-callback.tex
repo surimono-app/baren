@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\newcount\cachecalls
+\begin{document}
+X\par
+\font\replacement=cmtt10
+\def\f@size{10.00}
+\expandafter\def\csname OT1/cmr/m/n/10.00\endcsname{\global\advance\cachecalls1\replacement}
+\clearpage
+\immediate\write16{BAREN-MN:spelled-cache-calls=\the\cachecalls}
+\end{document}

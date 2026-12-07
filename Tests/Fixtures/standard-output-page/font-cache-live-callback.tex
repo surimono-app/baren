@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\newcount\cachecalls
+\begin{document}
+\fontsize{12}{14}\selectfont
+X\par
+\font\replacement=cmtt10 at12pt
+\expandafter\def\csname OT1/cmr/m/n/12\endcsname{\global\advance\cachecalls1\replacement}
+\clearpage
+\immediate\write16{BAREN-MN:live-cache-calls=\the\cachecalls}
+\end{document}

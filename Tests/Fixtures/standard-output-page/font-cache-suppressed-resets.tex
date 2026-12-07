@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+X\par
+\font\replacement=cmtt10
+\expandafter\let\csname OT1/cmr/m/n/10\endcsname\replacement
+\let\@typeset@protect\noexpand
+\clearpage
+\immediate\write16{BAREN-MN:suppressed-font-resets}
+\end{document}

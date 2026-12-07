@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\fontsize{12}{14}\selectfont
+X\par
+\font\replacement=cmtt10
+\expandafter\let\csname OT1/cmr/m/n/10\endcsname\replacement
+\clearpage
+\immediate\write16{BAREN-MN:normal-cache-override}
+\end{document}
