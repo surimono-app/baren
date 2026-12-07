@@ -1,0 +1,4 @@
+\documentclass{article}
+\def\value{A}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}{\globaldefs=1\append{B}}\typeout{APPEND:global=\meaning\value}
+{\globaldefs=-1\append{C}\typeout{APPEND:local=\meaning\value}}\typeout{APPEND:restored=\meaning\value}\value\end{document}

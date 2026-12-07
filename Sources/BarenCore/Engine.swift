@@ -24,7 +24,7 @@ struct TeXMacro {
     // single non-space token or one balanced group.
     var delimiters: [[TeXToken]]
     var body: [TeXToken] {
-        didSet { appendUnexpandedTokenCount = nil }
+        didSet { appendUnexpandedTokenCount = nil; literalAppendBodyIsSafe = false }
     }
     var optionalFirst: [TeXToken]?
     var isLong = false
@@ -38,6 +38,9 @@ struct TeXMacro {
     // literal parameter pairs are already in the form produced by unexpanded.
     // This cache is not part of TeX meaning and follows value/group copies.
     var appendUnexpandedTokenCount: Int?
+    // A balanced, parameter-free body can be copied directly into a later
+    // literal append definition. This is a value cache, never TeX meaning.
+    var literalAppendBodyIsSafe = false
 }
 
 enum TeXMeaning {
@@ -519,11 +522,11 @@ final class EngineJob {
         }
     }
 
-    func groupBody(allowParagraph: Bool = true) throws -> [TeXToken] {
+    func groupBody(allowParagraph: Bool = true, startingWith prefix: [TeXToken] = []) throws -> [TeXToken] {
         let oldDepth = restrictedScanDepth
         restrictedScanDepth = oldDepth + 1
         defer { restrictedScanDepth = oldDepth }
-        var depth = 1, list: [TeXToken] = []
+        var depth = 1, list = prefix
         while true {
             let t = try take("balanced group")
             try checkArgumentParagraph(t, allowed: allowParagraph)
@@ -677,6 +680,7 @@ final class EngineJob {
                 continue
             }
             if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
+            if try executeLiteralMacroAppend(token) { continue }
             if try executeUnexpandedMacroAppend(token) { continue }
             if try expandOne(token) { continue }
             try execute(token)

@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\value{A}\def\next{Old}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}\append{\next}\def\next{New}\typeout{APPEND:tokens=\meaning\value}\typeout{APPEND:expanded=\value}\value\end{document}

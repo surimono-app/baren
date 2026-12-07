@@ -1,0 +1,4 @@
+\documentclass{article}
+\def\value{A}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}{\global\append{B}}\typeout{APPEND:global=\meaning\value}
+\long\append{C}\typeout{APPEND:long=\meaning\value}\value\end{document}

@@ -1,0 +1,4 @@
+\documentclass{article}
+\protected\long\def\value{Old}
+\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}\append{New}\typeout{APPEND:meaning=\meaning\value}\value\end{document}
