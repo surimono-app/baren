@@ -94,7 +94,7 @@ public struct DocumentView: Codable, Equatable, Sendable {
                 let mantissa = sign.isEmpty ? String(parts[0]) : String(parts[0].dropFirst())
                 let decimal = mantissa.firstIndex(of: ".") ?? mantissa.endIndex
                 let position = mantissa.distance(from: mantissa.startIndex, to: decimal) + exponent
-                let digits = mantissa.replacingOccurrences(of: ".", with: "")
+                let digits = mantissa.filter { $0 != "." }
                 if position <= 0 { return sign + "0." + String(repeating: "0", count: -position) + digits }
                 if position >= digits.count { return sign + digits + String(repeating: "0", count: position - digits.count) }
                 let split = digits.index(digits.startIndex, offsetBy: position)
@@ -112,7 +112,8 @@ public struct DocumentViewSpecial: Equatable, Sendable {
     let source: SourcePoint
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
-        let text = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String(payload.drop(while: { $0.isWhitespace })
+            .reversed().drop(while: { $0.isWhitespace }).reversed())
         guard text.hasPrefix("ps:SDict"), text.contains("/DOCVIEW") else { return nil }
         func fail(_ reason: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: "Unsupported DOCVIEW: " + reason) }
         guard text.utf8.count <= 4096 else { throw fail("payload limit exceeded") }
