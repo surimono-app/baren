@@ -24,7 +24,7 @@ final class EmptyClearPageOutputTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
                                  fontProfile: .computerModern)
     }
-    private func compare(_ name: String) throws {
+    private func compare(_ name: String, color: Int? = nil) throws {
         let reference = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
         let expected = try XCTUnwrap(reference.cases[name])
@@ -34,6 +34,9 @@ final class EmptyClearPageOutputTests: XCTestCase {
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("EMPTY:") }, expected.trace, name)
         XCTAssertEqual(document.pages.count, 1, name)
         XCTAssertEqual(document.pages.flatMap(\.runs).map(\.text).joined(), "X", name)
+        if let color {
+            XCTAssertEqual(document.pages.flatMap(\.runs).map { $0.fillRGB ?? 0 }, [color], name)
+        }
     }
 
     func testOutputEntryStateAndOuterDepth() throws { try compare("01-state.tex") }
@@ -52,6 +55,11 @@ final class EmptyClearPageOutputTests: XCTestCase {
     func testPriorMarkAndWriteRetainTheirOrder() throws { try compare("21-prior-mark-and-write.tex") }
     func testDiscardedSavedPositionDoesNotUpdateGetters() throws { try compare("22-discard-prior-position.tex") }
     func testReturnedSavedPositionUsesTheFollowingPhysicalPage() throws { try compare("23-return-prior-position.tex") }
+    func testDiscardedColorCannotRecolorTheFollowingPage() throws { try compare("24-discard-prior-color.tex", color: 0) }
+    func testReturnedColorAppliesAtItsPhysicalPosition() throws { try compare("25-return-prior-color.tex", color: 0xff0000) }
+    func testCopiedColorRetainsIndependentStackOccurrences() throws { try compare("26-copy-prior-color.tex", color: 0xff0000) }
+    func testOutputRoutineCanReturnAColorNode() throws { try compare("27-created-output-color.tex", color: 0x0000ff) }
+    func testColorNodesPreserveVerticalBoxAndTailSemantics() throws { try compare("28-color-node-shape.tex", color: 0) }
 
     func testChangedWritePrimitiveIsDiagnosed() throws {
         let source = try String(contentsOf: fixtures.appendingPathComponent("12-replaced-write.tex"), encoding: .utf8)

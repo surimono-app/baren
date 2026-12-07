@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\special{color push rgb 1 0 0}
+\output{\global\advance\calls1\setbox0\vsplit255 to0pt
+  \unvcopy0\unvbox0\setbox0\box255}
+\clearpage\typeout{EMPTY:copied-color=\the\calls}
+\output=\savedoutput
+\special{color pop}X\special{color pop}\end{document}

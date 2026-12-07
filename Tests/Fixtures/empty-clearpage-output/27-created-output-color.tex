@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\output{\global\advance\calls1\setbox0\box255\special{color push rgb 0 0 1}}
+\clearpage\typeout{EMPTY:created-color=\the\calls}
+\output=\savedoutput
+X\special{color pop}\end{document}

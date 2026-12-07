@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\setbox2\vtop{\special{color rgb 1 0 0}\hbox{X}}
+\typeout{EMPTY:vtop-color=\number\ht2/\number\dp2}
+\setbox2\vbox{\hbox{X}\special{color rgb 0 0 1}\setbox4\lastbox\dimen0\prevdepth
+  \typeout{EMPTY:lastbox-color=\ifvoid4 void\else box\fi/\number\dimen0}}
+\typeout{EMPTY:vbox-color=\number\ht2/\number\dp2}
+X\end{document}

@@ -1,4 +1,14 @@
 extension EngineJob {
+    func verticalColorMaterial(_ instruction: DVIColorSpecial,
+                               at source: SourcePoint) -> StoredHorizontalBox {
+        let id = allocateBoxID()
+        emit(.beginBoxMeasurement(source))
+        emit(.colorSpecial(instruction, source))
+        emit(.storeMeasuredBox(id))
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
+                                   material: id, writes: [], width: 0, height: 0, depth: 0)
+    }
+
     // A vertical whatsit has no dimensions and does not affect prevdepth.
     // Its renderer carrier is separate from the real vertical list node:
     // representing it as a box in that list would change vtop and lastbox.

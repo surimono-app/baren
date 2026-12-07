@@ -201,6 +201,48 @@
         "EMPTY:position=8799518/47171296"
       ],
       "errors": []
+    },
+    "24-discard-prior-color.tex": {
+      "sha256": "ad450d057b1ba1dfd5d6d9cf45c23d2ff21ee43fe3421a6144af15965f34c91d",
+      "exit": 0,
+      "trace": [
+        "EMPTY:discarded-color=1"
+      ],
+      "errors": []
+    },
+    "25-return-prior-color.tex": {
+      "sha256": "287ac094d86546d3d04b0c66bcbb188b1275f7e78712a729d372a510b4836678",
+      "exit": 0,
+      "trace": [
+        "EMPTY:returned-color=1"
+      ],
+      "errors": []
+    },
+    "26-copy-prior-color.tex": {
+      "sha256": "899106ce5428ab341c0c3e8968d60fbcd39fd03d5f977167a59522cd35e540dd",
+      "exit": 0,
+      "trace": [
+        "EMPTY:copied-color=1"
+      ],
+      "errors": []
+    },
+    "27-created-output-color.tex": {
+      "sha256": "d5a92c5036e0e385dead30ab05070b397a250c538b92f925ba7e5a0503978287",
+      "exit": 0,
+      "trace": [
+        "EMPTY:created-color=1"
+      ],
+      "errors": []
+    },
+    "28-color-node-shape.tex": {
+      "sha256": "caf0a5476f66f9c6063e22bb993e2d71abfa0348aeda7cf354aedb28e60cbee0",
+      "exit": 0,
+      "trace": [
+        "EMPTY:vtop-color=0/447828",
+        "EMPTY:lastbox-color=void/0",
+        "EMPTY:vbox-color=447828/0"
+      ],
+      "errors": []
     }
   }
 }

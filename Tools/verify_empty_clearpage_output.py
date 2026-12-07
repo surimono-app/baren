@@ -30,7 +30,7 @@ if __name__ == '__main__':
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES,
                     boundary_reasons=BOUNDARIES, trace_prefix='EMPTY:',
                     scope='Empty clearpage custom callbacks, saved kernel output delegation, '
-                          'group and page state, current helper lookup, deferred writes, '
+                          'group and page state, current helper lookup, deferred writes, color whatsits, '
                           'output-register shadowing, and the unchanged lineno load-only case. '
                           'Arbitrary custom page construction and line-numbered paragraphs '
                           'remain outside this bounded interface.')

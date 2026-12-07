@@ -315,15 +315,34 @@ struct ParagraphLayout {
         if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
         for mark in pendingMarks {
             switch mark {
-            case .pageMark(.tex), .write, .savePosition: continue
-            case .color: return "a color special"
-            case .pgf: return "a PGF special"
-            case .dviPaper: return "a paper special"
-            case .anchor: return "a destination anchor"
-            default: return "a layout mark"
+            case .pageMark(.tex), .write, .savePosition, .color: continue
+            case .pgf: return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .dviPaper: return "a paper special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .anchor: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
+            default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
             }
         }
         return nil
+    }
+
+    private var emptyCustomOutputPendingKinds: String {
+        var order: [String] = [], counts: [String: Int] = [:]
+        for mark in pendingMarks {
+            let kind: String
+            switch mark {
+            case .pageMark(.tex): kind = "TeX mark"
+            case .write: kind = "stream operation"
+            case .savePosition: kind = "saved position"
+            case .color: kind = "color"
+            case .pgf: kind = "PGF"
+            case .dviPaper: kind = "paper"
+            case .anchor: kind = "anchor"
+            default: kind = "layout mark"
+            }
+            if counts[kind] == nil { order.append(kind) }
+            counts[kind, default: 0] += 1
+        }
+        return order.map { $0 + " (" + String(counts[$0, default: 0]) + ")" }.joined(separator: ", ")
     }
 
     mutating func takeEmptyCustomOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
@@ -333,6 +352,7 @@ struct ParagraphLayout {
             case .pageMark(.tex(let value)): nodes.append(.mark(value, source))
             case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
             case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
+            case .color(let instruction): nodes.append(.color(instruction, source))
             default: throw BarenError("Unsupported mark in an empty custom-output prefix")
             }
         }

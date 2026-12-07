@@ -362,6 +362,7 @@ extension EngineJob {
             case .mark(let mark, let source): emit(.primitiveMark(mark, source))
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
+            case let .color(instruction, source): emit(.colorSpecial(instruction, source))
             case let .rule(ruleWidth, height, depth, source):
                 let id = allocateBoxID()
                 emit(.beginBoxMeasurement(source))

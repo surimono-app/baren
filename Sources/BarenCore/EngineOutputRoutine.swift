@@ -480,7 +480,7 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
-            case .mark, .deferredIO:
+            case .mark, .deferredIO, .color:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -516,7 +516,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?, .deferredIO?: return true
+        case .box?, .rule?, .mark?, .deferredIO?, .color?: return true
         default: return false
         }
     }
@@ -603,8 +603,11 @@ extension EngineJob {
         // A mark preceding the next box belongs to that next page, even if
         // the forced-output sequence has otherwise emptied its contribution list.
         for node in explicitOutput.page {
-            guard case let .mark(mark, point) = node else { throw fail("Unprocessed custom output material") }
-            emit(.primitiveMark(mark, point))
+            switch node {
+            case let .mark(mark, point): emit(.primitiveMark(mark, point))
+            case let .color(instruction, point): emit(.colorSpecial(instruction, point))
+            default: throw fail("Unprocessed custom output material")
+            }
         }
         explicitOutput.page.removeAll(keepingCapacity: true)
         explicitOutput.tracksListTail = false
