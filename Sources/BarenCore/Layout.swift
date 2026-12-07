@@ -4820,10 +4820,15 @@ extension ParagraphLayout {
     }
 
     private mutating func clearStandardOutput() throws {
+        // The empty box and final penalty run even on an otherwise empty
+        // page. The native clear operation cannot omit a custom callback.
+        if let customOutputAt {
+            throw EngineDiagnostic(point: customOutputAt,
+                reason: "Custom TeX output routine at clearpage's empty-box output is unsupported")
+        }
         // The kernel's clearpage adds an empty vbox before its final output
         // penalty. Its zero depth survives even when no physical page ships.
         previousDepthOverride = 0
-        guard customOutputAt == nil else { try flushFloatPages(); return }
         // clearpage contributes an empty box and penalty -10001 even when
         // no physical sheet remains. That output entry advances deadcycles,
         // consumes a pending afterassignment, and does not run @makecol.

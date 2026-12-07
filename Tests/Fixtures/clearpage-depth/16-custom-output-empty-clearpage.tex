@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\outputcalls
+\newtoks\savedoutput\savedoutput=\output
+\begin{document}
+\output{\global\advance\outputcalls1\global\setbox7=\box255}
+\prevdepth=7pt
+\clearpage
+\dimen0=\prevdepth
+\typeout{CLEARDEPTH:custom-depth=\the\dimen0}
+\typeout{CLEARDEPTH:custom-calls=\the\outputcalls}
+\output=\savedoutput
+X\end{document}

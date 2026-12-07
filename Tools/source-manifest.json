@@ -2104,8 +2104,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 272875,
-      "sha256": "ab8f228b7b5b860624cd9fb870b2c66e1e8b156b4fb6e270bd03bc2dc08f63f4",
+      "bytes": 273149,
+      "sha256": "d008f8fa266dc8647f630d89347291152b96f5220d56a2b642b0b9389ea15614",
       "mode": "100644"
     },
     {
@@ -3778,8 +3778,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClearPageDepthTests.swift",
-      "bytes": 4708,
-      "sha256": "51a06e20597225c0d69867259a5bde364a77a0c0cf1eaef5a0d44b2384822c0b",
+      "bytes": 5528,
+      "sha256": "5fa3796af953a7fb9601c9bce36bd6bc59e9a56ef7865c045ced3818398f33b0",
       "mode": "100644"
     },
     {
@@ -5655,15 +5655,51 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/clearpage-depth/16-custom-output-empty-clearpage.tex",
+      "bytes": 361,
+      "sha256": "2e9cd6fcec29722d7ac78212eaaedfe9627f6ca97622f7df1be8364c7117e638",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/clearpage-depth/17-restored-output-before-clearpage.tex",
+      "bytes": 382,
+      "sha256": "e4140af452d536fa46584bf37f33bb4359e4bca463b6ab613a7007fd061b13e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/clearpage-depth/18-custom-output-empty-newpage.tex",
+      "bytes": 359,
+      "sha256": "64ea7bbff972ba2a22de97620690deeb25af39999ed5b500a7ab02e1cc07835d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/clearpage-depth/19-custom-output-column-clearpage.tex",
+      "bytes": 361,
+      "sha256": "32e5fb06cf202438f6cf4b2e98e62a47c75b1734d96f44b1dde3243511f4db23",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/clearpage-depth/20-custom-output-double-clearpage.tex",
+      "bytes": 367,
+      "sha256": "840fbdd7962144be446c1a8b187baa7e3dfbe7f8c71fd00b18da99eae0069c7f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/clearpage-depth/21-custom-output-two-sided-clearpage.tex",
+      "bytes": 376,
+      "sha256": "1c449f747aa1649eb9f7a429961dcfbe70c8c5875a5b1db6d90d1c060553ccb5",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/clearpage-depth/README.md",
-      "bytes": 1448,
-      "sha256": "98e1ba25439f6dc74d295b2802adea011cf3a76b18e45b49974cdae867f64c98",
+      "bytes": 1783,
+      "sha256": "e1a69efb18c17dd3214e99649d42d0ad66a7bc56416daaa5ab51ab10dcaf317e",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/clearpage-depth/expected.json",
-      "bytes": 4597,
-      "sha256": "ac50155e81904d54aa56508c12993331dc8910d9d8c6303dd98010fd7f637187",
+      "bytes": 6260,
+      "sha256": "2a19faa1d39cab564ee7bfb1c5337d23e271373495ace68c21c8f1bc9801b0b1",
       "mode": "100644"
     },
     {
@@ -22720,8 +22756,8 @@
     },
     {
       "path": "Tools/verify_clearpage_depth.py",
-      "bytes": 1809,
-      "sha256": "800fb3ed254a2ced9b88edf1b38f784d90dd95c2e897b3bd7d2cddafc9e8c0b8",
+      "bytes": 2102,
+      "sha256": "9b928150d98f4d7afa6251e63e99ff5e51917064d0256858dd81d232550ff2d9",
       "mode": "100644"
     },
     {

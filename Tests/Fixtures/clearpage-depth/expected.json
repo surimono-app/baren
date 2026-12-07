@@ -148,6 +148,60 @@
         "CLEARDEPTH:restored-helper=0"
       ],
       "errors": []
+    },
+    "16-custom-output-empty-clearpage.tex": {
+      "sha256": "2e9cd6fcec29722d7ac78212eaaedfe9627f6ca97622f7df1be8364c7117e638",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=0.0pt",
+        "CLEARDEPTH:custom-calls=1"
+      ],
+      "errors": []
+    },
+    "17-restored-output-before-clearpage.tex": {
+      "sha256": "e4140af452d536fa46584bf37f33bb4359e4bca463b6ab613a7007fd061b13e9",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=0.0pt",
+        "CLEARDEPTH:custom-calls=0"
+      ],
+      "errors": []
+    },
+    "18-custom-output-empty-newpage.tex": {
+      "sha256": "64ea7bbff972ba2a22de97620690deeb25af39999ed5b500a7ab02e1cc07835d",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=7.0pt",
+        "CLEARDEPTH:custom-calls=0"
+      ],
+      "errors": []
+    },
+    "19-custom-output-column-clearpage.tex": {
+      "sha256": "32e5fb06cf202438f6cf4b2e98e62a47c75b1734d96f44b1dde3243511f4db23",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=0.0pt",
+        "CLEARDEPTH:custom-calls=1"
+      ],
+      "errors": []
+    },
+    "20-custom-output-double-clearpage.tex": {
+      "sha256": "840fbdd7962144be446c1a8b187baa7e3dfbe7f8c71fd00b18da99eae0069c7f",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=0.0pt",
+        "CLEARDEPTH:custom-calls=1"
+      ],
+      "errors": []
+    },
+    "21-custom-output-two-sided-clearpage.tex": {
+      "sha256": "1c449f747aa1649eb9f7a429961dcfbe70c8c5875a5b1db6d90d1c060553ccb5",
+      "exit": 0,
+      "trace": [
+        "CLEARDEPTH:custom-depth=0.0pt",
+        "CLEARDEPTH:custom-calls=1"
+      ],
+      "errors": []
     }
   }
 }

@@ -51,6 +51,19 @@ final class ClearPageDepthTests: XCTestCase {
     func test11SavedClearpageAlias() throws { try compare("11-saved-clearpage-alias.tex") }
     func test15SavedNewpageMeaningRestored() throws { try compare("15-saved-newpage-meaning-restored.tex") }
 
+    func test17RestoredOutputBeforeClearpage() throws { try compare("17-restored-output-before-clearpage.tex") }
+    func test18CustomOutputEmptyNewpage() throws { try compare("18-custom-output-empty-newpage.tex") }
+
+    func testCustomOutputAtClearingEmptyBoxRetainsExplicitBoundary() throws {
+        for name in ["16-custom-output-empty-clearpage.tex", "19-custom-output-column-clearpage.tex",
+                     "20-custom-output-double-clearpage.tex", "21-custom-output-two-sided-clearpage.tex"] {
+            XCTAssertThrowsError(try compile(source(name))) { error in
+                XCTAssertTrue(String(describing: error).contains("Custom TeX output routine at clearpage's empty-box output is unsupported"),
+                              name + ": " + String(describing: error))
+            }
+        }
+    }
+
     func testNoClassAndNewInternalListKeepIgnoredPreviousDepth() throws {
         let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": #"\dimen252=\prevdepth\typeout{CLEARDEPTH:bare=\number\dimen252}"#])
         XCTAssertEqual(result.messages.filter { $0.hasPrefix("CLEARDEPTH:") }, ["CLEARDEPTH:bare=-65536000"])
