@@ -10,18 +10,24 @@ The supported cases cover field order, compact slash names, repeated shipped
 declarations, omitted fields retaining an earlier declaration, page 2, nullable
 view operands, finite fractional coordinates, box copy and discard, unboxing,
 and a text box in math. The declared destination uses PDF default user space.
-The numeric operands are normalized to the observed PostScript binary32 real
-and its six-or-nine-significant-digit PDF representation. High-precision input,
-leading-dot values at the token limit, and underflow are compared separately.
+The numeric operands accept at most six significant decimal input digits.
+Nonzero binary32 values must have an absolute magnitude from 0.0001 to 999,999;
+values that underflow to zero retain that observed zero. Within this domain,
+operands use the observed six-significant-digit PDF representation.
+Longer input precision and smaller nonzero values are explicit boundaries:
+independent original-driver observations found different decimal parsing and
+exponent-format rounding there. The original observations remain unchanged
+when a case is classified as unsupported. Leading-dot values, decimal parsing
+midpoints, normal/subnormal tiny values and underflow are compared separately.
 The public metadata contains those canonical PDF operands; the PDF bridge
-retains all nine significant digits without changing its global writer policy.
+retains the accepted operands without changing its global writer policy.
 
 A raw PostScript DOCVIEW in pdfTeX's direct PDF profile has no Catalog effect;
 Baren applies the special only for its explicit `latex`/DVI profile.
 
-Four original-valid cases retain explicit implementation boundaries: duplicate
-fields, Page without View, View without Page, and a destination outside the
-shipped page range. Unknown PostScript, actions, external files, dictionaries,
+Original-valid cases retain explicit implementation boundaries for the numeric
+domain above, duplicate fields, Page without View, View without Page, and a
+destination outside the shipped page range. Unknown PostScript, actions, external files, dictionaries,
 procedures, other pdfmarks, first-page driver programs and observable shipout
 layers are not admitted by this parser.
 

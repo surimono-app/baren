@@ -6,10 +6,11 @@ import struct
 
 def normalized_number(value):
     real = struct.unpack('!f', struct.pack('!f', value))[0]
+    minimum = struct.unpack('!f', struct.pack('!f', 0.0001))[0]
+    if real != 0 and abs(real) < minimum:
+        raise ValueError('DOCVIEW small nonzero coordinates are unsupported')
     short = float(format(real, '.6g'))
-    if struct.unpack('!f', struct.pack('!f', short))[0] == real:
-        return short
-    return float(format(real, '.9g'))
+    return short
 
 
 def parse_docview(payload):
@@ -44,9 +45,13 @@ def parse_docview(payload):
         if len(value) > 64 or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
             raise ValueError('Unsupported DOCVIEW number')
         parsed = float(value)
-        if not math.isfinite(parsed) or abs(parsed) > 1_000_000:
+        if not math.isfinite(parsed) or abs(parsed) > 999_999:
             raise ValueError('DOCVIEW coordinate limit')
-        return normalized_number(parsed)
+        normalized = normalized_number(parsed)
+        significant = value.lstrip('+-').replace('.', '').lstrip('0').rstrip('0')
+        if len(significant) > 6:
+            raise ValueError('DOCVIEW decimal precision exceeds six significant digits')
+        return normalized
 
     while i < len(fields):
         key = take()

@@ -44,10 +44,13 @@ class DocumentViewParserTests(unittest.TestCase):
                          {'destination': {'page': 2, 'kind': 'XYZ', 'parameters': [-.25, None, 1.5]}})
 
     def test_precision_follows_the_observed_postscript_real(self):
-        view = parse_docview('ps:SDict begin [/Page 1 /View [/XYZ .123456789123456789 700.123456789 1.23456789] /DOCVIEW pdfmark end')
-        self.assertEqual(view['destination']['parameters'], [0.123456791, 700.123474, 1.23456788])
+        view = parse_docview('ps:SDict begin [/Page 1 /View [/XYZ .123456 700.123 1.23456] /DOCVIEW pdfmark end')
+        self.assertEqual(view['destination']['parameters'], [0.123456, 700.123, 1.23456])
         tiny = '.' + '0' * 30 + '1'
-        self.assertEqual(parse_docview('ps:SDict begin [/Page 1 /View [/FitH ' + tiny + '] /DOCVIEW pdfmark end')['destination']['parameters'], [1e-31])
+        with self.assertRaisesRegex(ValueError, 'small nonzero'):
+            parse_docview('ps:SDict begin [/Page 1 /View [/FitH ' + tiny + '] /DOCVIEW pdfmark end')
+        with self.assertRaisesRegex(ValueError, 'decimal precision'):
+            parse_docview('ps:SDict begin [/Page 1 /View [/FitH 1.0000000596046447753906250000000001] /DOCVIEW pdfmark end')
 
     def test_unknown_specials_are_not_broadly_accepted(self):
         self.assertIsNone(parse_docview(b'ps: executeSomething'))

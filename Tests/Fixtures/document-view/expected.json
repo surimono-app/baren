@@ -19,7 +19,7 @@
       "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
       "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
     },
-    "numericSemantics": "PostScript binary32 real; six significant decimal digits when the result round-trips to the same real, otherwise nine. Frozen PDF values include precision, decimal token length, and real underflow cases.",
+    "numericSemantics": "Finite decimal domain: at most six significant input digits, at most 64 token bytes, and zero or nonzero binary32 magnitudes from 0.0001 to 999999. Operands normalize to six significant PDF digits; longer precision and smaller nonzero values remain explicit boundaries after independent Ghostscript observations. Underflow to zero is retained.",
     "numericBehaviorReference": "https://github.com/ArtifexSoftware/ghostpdl/blob/master/psi/iutil.c",
     "numericBehaviorSourceBlob": "49d606f1749345b7357dc126d6eab7887b08cd58"
   },
@@ -84,6 +84,21 @@
       },
       "supported": true
     },
+    "fit-h-near-tiny-boundary.tex": {
+      "sha256": "a99c9f00c7274031cd695678ed613825ac64bcc885aa9b19514fe1ff14206534",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            0.0001
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
     "fractional-xyz.tex": {
       "sha256": "e94234bed87a24b8952658155c56f51c289eee8e5ba00488452951f3f88fd8d2",
       "referencePages": 2,
@@ -100,6 +115,22 @@
       },
       "supported": true
     },
+    "long-small-underflow.tex": {
+      "sha256": "30b82b551e7c26ac58d758b902d379c7b1757000b7b1d0ccb95115c6b2645faa",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": true
+    },
     "math-box.tex": {
       "sha256": "8192a3fbd4b72b2e199702f7a06e1bad4e2e4a47a90d2fa04ab17b3116160e74",
       "referencePages": 2,
@@ -109,6 +140,79 @@
           "page": 1,
           "kind": "Fit",
           "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "maximum-supported.tex": {
+      "sha256": "572764d04925142a7346aebc81fb92e4de161e1d6b7b69f92a8998ac4073acca",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            999999.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "midpoint-above.tex": {
+      "sha256": "81612f172de05039a3a8caa461333ba2b2dbd9aa7b885151ba60f0d72ec90431",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1.00000012
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "midpoint-below.tex": {
+      "sha256": "439c325341704aec39b172b3ba825f993a48ec5970450eace7f4394ce48c7d81",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1.00000012
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "million-integer.tex": {
+      "sha256": "1cee0f95d3483eb645f61f9b106bcbf001ffe0310c74f697f24172bed32bd512",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1000000.0
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "expected a bounded decimal or null"
+    },
+    "minimum-supported.tex": {
+      "sha256": "a56ec6e46b3c1c5419698181c80857393f8bdab6642c3fe97256be19575ce154",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            0.0001
+          ]
         }
       },
       "supported": true
@@ -181,6 +285,56 @@
       "supported": false,
       "diagnostic": "Page and View must occur together"
     },
+    "precision-nine-digits.tex": {
+      "sha256": "d43a97c7af475d08358d1fd1b33f36a8d0f31a40cd37327ea99cb07c3309a035",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456791,
+            700.123474,
+            1.23456788
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "precision-six-digits.tex": {
+      "sha256": "7113fd7f80f29aa676f38312ef1a279a9c196d1718b5a6fc76a6871f9c078254",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456,
+            700.123,
+            1.23456
+          ]
+        }
+      },
+      "supported": true
+    },
+    "precision-xyz.tex": {
+      "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456791,
+            700.123474,
+            1.23456788
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
     "reordered-page2.tex": {
       "sha256": "dadc183f44dacad7371d064aa1f9d695ddab4ce4f9a35fb85805217039fd7be2",
       "referencePages": 2,
@@ -212,6 +366,54 @@
         }
       },
       "supported": true
+    },
+    "six-digit-real.tex": {
+      "sha256": "430cf37b75dc39d4fbbc08a7b1e215f43306b704925ac118c8783f57b7a8b88e",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            -0.000123456,
+            12345.6,
+            0.999999
+          ]
+        }
+      },
+      "supported": true
+    },
+    "small-number-roundtrip.tex": {
+      "sha256": "d61dfad9406381f00af0c829df21dd0f8e20773190d604f23abace21d6e3b683",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            1e-31,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "small nonzero coordinates are unsupported"
+    },
+    "tiny-normal.tex": {
+      "sha256": "65065fc36da4a3279561f5d6f26e30aac1d7d52cf53ec399cf22acb9bb97620e",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            -1.234568e-06
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "small nonzero coordinates are unsupported"
     },
     "unhbox.tex": {
       "sha256": "37f775fb9cc8a8bc3bff4fa40c8dcc2150c6f8cc97f5ab90c1aed976ce8f7ab4",
@@ -254,6 +456,23 @@
       "supported": false,
       "diagnostic": "Page and View must occur together"
     },
+    "xyz-near-tiny-boundary.tex": {
+      "sha256": "418b37c3ca835da4b735d9b8ecc7d1acec4517896af545a57d8cb8fe19d08bc2",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0001,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
     "zero-zoom.tex": {
       "sha256": "93d98077727dab33bd0b562357ceb9f8bc8a2d41962a1821e3dd8762ed580eee",
       "referencePages": 2,
@@ -265,70 +484,6 @@
             0.0,
             0.0,
             0.0
-          ]
-        }
-      },
-      "supported": true
-    },
-    "long-small-underflow.tex": {
-      "sha256": "30b82b551e7c26ac58d758b902d379c7b1757000b7b1d0ccb95115c6b2645faa",
-      "referencePages": 2,
-      "referenceDocumentView": {
-        "destination": {
-          "page": 1,
-          "kind": "XYZ",
-          "parameters": [
-            0.0,
-            null,
-            null
-          ]
-        }
-      },
-      "supported": true
-    },
-    "precision-xyz.tex": {
-      "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
-      "referencePages": 2,
-      "referenceDocumentView": {
-        "destination": {
-          "page": 1,
-          "kind": "XYZ",
-          "parameters": [
-            0.123456791,
-            700.123474,
-            1.23456788
-          ]
-        }
-      },
-      "supported": true
-    },
-    "six-digit-real.tex": {
-      "sha256": "430cf37b75dc39d4fbbc08a7b1e215f43306b704925ac118c8783f57b7a8b88e",
-      "referencePages": 2,
-      "referenceDocumentView": {
-        "destination": {
-          "page": 1,
-          "kind": "XYZ",
-          "parameters": [
-            -0.000123456,
-            12345.6,
-            0.999999
-          ]
-        }
-      },
-      "supported": true
-    },
-    "small-number-roundtrip.tex": {
-      "sha256": "d61dfad9406381f00af0c829df21dd0f8e20773190d604f23abace21d6e3b683",
-      "referencePages": 2,
-      "referenceDocumentView": {
-        "destination": {
-          "page": 1,
-          "kind": "XYZ",
-          "parameters": [
-            1e-31,
-            null,
-            null
           ]
         }
       },

@@ -88,8 +88,11 @@ POLICY = (
 
 def document_view_number(value):
     real = struct.unpack('!f', struct.pack('!f', value))[0]
+    minimum = struct.unpack('!f', struct.pack('!f', 0.0001))[0]
+    if real != 0 and abs(real) < minimum:
+        raise ValueError('Unsupported PDF document view coordinate')
     short = float(format(real, '.6g'))
-    return short if struct.unpack('!f', struct.pack('!f', short))[0] == real else float(format(real, '.9g'))
+    return short
 
 
 def validate_document_view(value, page_count):
@@ -111,7 +114,7 @@ def validate_document_view(value, page_count):
         if (type(page) is not int or not 1 <= page <= page_count or not isinstance(kind, str)
                 or kind not in arities or not isinstance(args, list) or len(args) != arities[kind]):
             raise ValueError('Unsupported PDF document destination')
-        if any(v is not None and (type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 1_000_000 or document_view_number(v) != v) for v in args):
+        if any(v is not None and (type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 999_999 or document_view_number(v) != v) for v in args):
             raise ValueError('Unsupported PDF document view coordinate')
         result['destination'] = {'page': page, 'kind': kind, 'parameters': args[:]}
     return result
@@ -140,9 +143,8 @@ def apply_document_view(writer, value):
     from pypdf.generic import ArrayObject, FloatObject, NameObject, NullObject
     from decimal import Decimal
     class ViewNumber(FloatObject):
-        # The normal pypdf precision policy can truncate the ninth significant
-        # digit retained by the observed PostScript real. This override is
-        # confined to view operands; page geometry uses the usual writer.
+        # Retain the accepted decimal operands without changing the writer
+        # policy used for page geometry or other document numbers.
         def write_to_stream(self, stream, encryption_key=None):
             stream.write(format(Decimal(str(float(self))), 'f').encode('ascii'))
     view = validate_document_view(value, len(writer.pages))

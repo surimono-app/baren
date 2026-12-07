@@ -77,14 +77,27 @@ final class DocumentViewTests: XCTestCase {
         XCTAssertNil(try DocumentViewSpecial.parse("ps:SDict begin [/Title (test) /DOCINFO pdfmark end", at: point))
     }
 
-    func testVerySmallDecimalRetainsItsValueWhenDVIReencoded() throws {
-        for number in [".000000001", "." + String(repeating: "0", count: 30) + "1",
+    func testSupportedDecimalRetainsItsValueWhenDVIReencoded() throws {
+        for number in [".0001", ".000123456",
                        "." + String(repeating: "0", count: 62) + "1"] {
             let original = try XCTUnwrap(DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH " + number + "] /DOCVIEW pdfmark end", at: point))
             let payload = try original.value.dviPayload(pageCount: 1)
             let decoded = try XCTUnwrap(DocumentViewSpecial.parse(payload, at: point))
             XCTAssertEqual(original.value, decoded.value)
             XCTAssertFalse(payload.contains("e-"))
+        }
+    }
+
+    func testTinyNonzeroAndExcessPrecisionHaveExplicitDiagnostics() throws {
+        for number in [".000000001", "-.00000123456789", "." + String(repeating: "0", count: 44) + "1"] {
+            XCTAssertThrowsError(try DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH " + number + "] /DOCVIEW pdfmark end", at: point)) {
+                XCTAssertTrue(String(describing: $0).contains("small nonzero coordinates"))
+            }
+        }
+        for number in ["1.0000000596046447753906250000000001", "1.0000000596046447753906249999999999", ".123456789123456789"] {
+            XCTAssertThrowsError(try DocumentViewSpecial.parse("ps:SDict begin [/Page 1 /View [/FitH " + number + "] /DOCVIEW pdfmark end", at: point)) {
+                XCTAssertTrue(String(describing: $0).contains("decimal precision"))
+            }
         }
     }
 
@@ -95,6 +108,8 @@ final class DocumentViewTests: XCTestCase {
         document.documentView = DocumentView(pageMode: nil, destination: .init(page: 3, kind: .fit, parameters: []))
         XCTAssertThrowsError(try document.classicDVI())
         document.documentView = DocumentView(pageMode: nil, destination: .init(page: 1, kind: .fitH, parameters: [0.123456789123456789]))
+        XCTAssertThrowsError(try document.classicDVI())
+        document.documentView = DocumentView(pageMode: nil, destination: .init(page: 1, kind: .fitH, parameters: [0.000001]))
         XCTAssertThrowsError(try document.classicDVI())
     }
 }

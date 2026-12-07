@@ -25,7 +25,8 @@ public struct DocumentView: Codable, Equatable, Sendable {
                   destination.parameters.count == arity,
                   destination.parameters.allSatisfy({ number in
                       guard let number else { return true }
-                      return number.isFinite && abs(number) <= 1_000_000
+                      return number.isFinite && abs(number) <= 999_999
+                          && (number == 0 || abs(number) >= 0.0001)
                           && Self.normalizedNumber(Float(number)) == number
                   }) else {
                 throw BarenError("Unsupported DOCVIEW destination")
@@ -36,10 +37,10 @@ public struct DocumentView: Codable, Equatable, Sendable {
         }
     }
 
-    /// The observed PostScript real is binary32. Its PDF representation uses
-    /// six significant decimal digits when those round-trip to the same real,
-    /// otherwise nine. Derive decimal rounding from the exact IEEE bits so
-    /// native and WASI do not depend on a locale or a printf implementation.
+    /// The accepted decimal domain uses at most six significant input digits.
+    /// Normalize its binary32 real to six decimal digits from exact IEEE bits,
+    /// without depending on a locale or a printf implementation. More precise
+    /// input remains outside this finite driver profile.
     static func normalizedNumber(_ value: Float) -> Double {
         if value == 0 { return 0 }
         let bits = value.bitPattern
@@ -70,12 +71,11 @@ public struct DocumentView: Codable, Equatable, Sendable {
                 let roundUp = next > 5 || next == 5 && (digits.dropFirst(kept + 1).contains(where: { $0 != 0 }) || coefficient % 2 != 0)
                 if roundUp { coefficient += 1 }
             }
-            // A bounded IEEE float and a nine-digit integer always produce
+            // A bounded IEEE float and a six-digit integer always produce
             // a finite decimal here; no manuscript string is concatenated.
             return Double(sign + String(coefficient) + "e" + String(digits.count - kept - scale))!
         }
-        let short = rounded(6)
-        return Float(short) == value ? short : rounded(9)
+        return rounded(6)
     }
 
     /// Emit only validated names and finite numeric operands, never source PS.
@@ -87,6 +87,7 @@ public struct DocumentView: Codable, Equatable, Sendable {
             fields += ["/Page", String(destination.page), "/View", "[/" + destination.kind.rawValue]
             fields += destination.parameters.map { value in
                 guard let value else { return "null" }
+                if value.rounded(.towardZero) == value { return String(Int(value)) }
                 let text = String(value)
                 let parts = text.lowercased().split(separator: "e")
                 guard parts.count == 2, let exponent = Int(parts[1]) else { return text }
@@ -149,8 +150,16 @@ public struct DocumentViewSpecial: Equatable, Sendable {
             guard token.utf8.count <= 64, digits.contains(where: { $0 >= "0" && $0 <= "9" }),
                   digits.allSatisfy({ $0 == "." || ($0 >= "0" && $0 <= "9") }),
                   digits.filter({ $0 == "." }).count <= 1,
-                  let value = Double(token), value.isFinite, abs(value) <= 1_000_000 else { throw fail("expected a bounded decimal or null") }
-            return DocumentView.normalizedNumber(Float(value))
+                  let value = Double(token), value.isFinite, abs(value) <= 999_999,
+                  let real = Float(token), real.isFinite else { throw fail("expected a bounded decimal or null") }
+            let significant = digits.filter { $0 != "." }.drop(while: { $0 == "0" })
+                .reversed().drop(while: { $0 == "0" })
+            // The reference driver's decimal reader and its PDF exponent
+            // formatting have additional rounding at these boundaries.
+            // Keep them explicit instead of claiming a general PS real parser.
+            guard real == 0 || abs(real) >= Float(0.0001) else { throw fail("small nonzero coordinates are unsupported") }
+            guard significant.count <= 6 else { throw fail("decimal precision exceeds six significant digits") }
+            return DocumentView.normalizedNumber(real)
         }
         while i < fields.count {
             let key = try next()

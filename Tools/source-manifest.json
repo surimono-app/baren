@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 32511,
-      "sha256": "ffcfa2dfda285974692fc1bcdd090133188096a32653fda962669bcc0560e5d7",
+      "bytes": 32796,
+      "sha256": "f69f39b91e119ffa5b52dd66c5a8b4987771130d673c182bb88d2f91780ffd9c",
       "mode": "100644"
     },
     {
@@ -988,8 +988,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 40413,
-      "sha256": "65b9e678e9af24425581ad5ec1af3ff28560aab0a60fafb22503cdfab2a1d578",
+      "bytes": 40408,
+      "sha256": "1b86ad209b6b56c9c71b79728f68378482039ad582038bbd724f639b6686ca35",
       "mode": "100755"
     },
     {
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/DocumentView.swift",
-      "bytes": 12390,
-      "sha256": "32504cee3419f9ec0a7e74fdae0898777f3f333ea320e0bf1f6c0a01f0ea4eb0",
+      "bytes": 13112,
+      "sha256": "0d3964047f5995f0de2b494aeb1f09cb8a68a0b882ebffa9a90ab1c10beed665",
       "mode": "100644"
     },
     {
@@ -3946,8 +3946,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentViewTests.swift",
-      "bytes": 6240,
-      "sha256": "dffbe705c758979ffc44bdb4447ebae9952af43279fc3d45367703e9ff6dec16",
+      "bytes": 7234,
+      "sha256": "5d7c419dca42426628a54cda29028888549ab470913952e8504fdf7a53f9b3a8",
       "mode": "100644"
     },
     {
@@ -6412,8 +6412,8 @@
     },
     {
       "path": "Tests/Fixtures/document-view/README.md",
-      "bytes": 2154,
-      "sha256": "56144ed2d793a8ff18a185af2172c0e964c942a0719feb4974ea8894c05e995e",
+      "bytes": 2620,
+      "sha256": "24f40d68200db7b38fffd646bc0aeb9f1e0c71534720468c2c121591e5595d84",
       "mode": "100644"
     },
     {
@@ -6454,8 +6454,14 @@
     },
     {
       "path": "Tests/Fixtures/document-view/expected.json",
-      "bytes": 10042,
-      "sha256": "fb756a33ccf32453ac80e3e4931e6ba703b2db4e978f62c5c994a81c8a1d5f58",
+      "bytes": 14506,
+      "sha256": "792b42af2a82993c7422e47b831849acb6045f8a26188e0985771f7614f2bec8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/fit-h-near-tiny-boundary.tex",
+      "bytes": 209,
+      "sha256": "a99c9f00c7274031cd695678ed613825ac64bcc885aa9b19514fe1ff14206534",
       "mode": "100644"
     },
     {
@@ -6474,6 +6480,36 @@
       "path": "Tests/Fixtures/document-view/math-box.tex",
       "bytes": 226,
       "sha256": "8192a3fbd4b72b2e199702f7a06e1bad4e2e4a47a90d2fa04ab17b3116160e74",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/maximum-supported.tex",
+      "bytes": 202,
+      "sha256": "572764d04925142a7346aebc81fb92e4de161e1d6b7b69f92a8998ac4073acca",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/midpoint-above.tex",
+      "bytes": 232,
+      "sha256": "81612f172de05039a3a8caa461333ba2b2dbd9aa7b885151ba60f0d72ec90431",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/midpoint-below.tex",
+      "bytes": 232,
+      "sha256": "439c325341704aec39b172b3ba825f993a48ec5970450eace7f4394ce48c7d81",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/million-integer.tex",
+      "bytes": 203,
+      "sha256": "1cee0f95d3483eb645f61f9b106bcbf001ffe0310c74f697f24172bed32bd512",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/minimum-supported.tex",
+      "bytes": 201,
+      "sha256": "a56ec6e46b3c1c5419698181c80857393f8bdab6642c3fe97256be19575ce154",
       "mode": "100644"
     },
     {
@@ -6507,6 +6543,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/document-view/precision-nine-digits.tex",
+      "bytes": 227,
+      "sha256": "d43a97c7af475d08358d1fd1b33f36a8d0f31a40cd37327ea99cb07c3309a035",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/precision-six-digits.tex",
+      "bytes": 218,
+      "sha256": "7113fd7f80f29aa676f38312ef1a279a9c196d1718b5a6fc76a6871f9c078254",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/document-view/precision-xyz.tex",
       "bytes": 239,
       "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
@@ -6537,6 +6585,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/document-view/tiny-normal.tex",
+      "bytes": 212,
+      "sha256": "65065fc36da4a3279561f5d6f26e30aac1d7d52cf53ec399cf22acb9bb97620e",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/document-view/unhbox.tex",
       "bytes": 252,
       "sha256": "37f775fb9cc8a8bc3bff4fa40c8dcc2150c6f8cc97f5ab90c1aed976ce8f7ab4",
@@ -6552,6 +6606,12 @@
       "path": "Tests/Fixtures/document-view/view-only.tex",
       "bytes": 187,
       "sha256": "e0bdf1ed31fae1995f03c6fa91a35f9669744dd71796bfb9cde064f15bd658b5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/document-view/xyz-near-tiny-boundary.tex",
+      "bytes": 218,
+      "sha256": "418b37c3ca835da4b735d9b8ecc7d1acec4517896af545a57d8cb8fe19d08bc2",
       "mode": "100644"
     },
     {
@@ -23734,8 +23794,8 @@
     },
     {
       "path": "Tools/docview_special.py",
-      "bytes": 3490,
-      "sha256": "5eb8caac9755f1dd42670a3c7cafdc9285e7580bca88a37578f50739befe156f",
+      "bytes": 3801,
+      "sha256": "01e2ee4a6a5e46e9d077fda79633b0ac541bbb521fc85ffa5259ab53a68dbfc0",
       "mode": "100644"
     },
     {
@@ -23806,8 +23866,8 @@
     },
     {
       "path": "Tools/test_document_view.py",
-      "bytes": 7116,
-      "sha256": "e8522af017f87115b32727cbe5b040aa4bb357578554cbafb80fcc29b2d20629",
+      "bytes": 7295,
+      "sha256": "4859b6ef29c47e94678818e77a92145bafb23815cec02fd79a4d21455bdd0734",
       "mode": "100644"
     },
     {
