@@ -3068,6 +3068,79 @@
       },
       "tracePrefix": "BAREN-AR:",
       "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported"
+    },
+    "array-restore-25-headheight-alias.tex": {
+      "sha256": "d57cbcbbe48bd422ef635820405554def2eef504de43184bc17a3efbb43d85f0",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:head=25.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:head=25.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Changed drawing commands in the standard output paragraph reset are unsupported"
+    },
+    "array-restore-26-headheight-relax.tex": {
+      "sha256": "0325991f407022fb2810e7096865681d6819d3775e9fa1be0f3dd38fd448e5de",
+      "exit": 1,
+      "trace": [
+        "BAREN-AR:changed"
+      ],
+      "errors": [
+        "! Missing number, treated as zero."
+      ],
+      "pdf": {
+        "exit": 1,
+        "trace": [
+          "BAREN-AR:changed"
+        ],
+        "errors": [
+          "! Missing number, treated as zero.",
+          "!  ==> Fatal error occurred, no output PDF file produced!"
+        ]
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Changed drawing commands in the standard output paragraph reset are unsupported"
+    },
+    "array-restore-27-zero-skip-value.tex": {
+      "sha256": "53c74e4b27753f42e6084a893d68a29ab1818a62b4a76491c0e8fa48529b4b56",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:zero-glue=2.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:zero-glue=2.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Changed zero skip in the standard output paragraph reset is unsupported"
+    },
+    "array-restore-28-vfil-callback.tex": {
+      "sha256": "7b26e9ea198a4dc3fa55d50434815e5d830dc6c3af116663d839aa21eafc3a59",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:wrapper-vfil"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:wrapper-vfil"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Changed drawing commands in the standard output paragraph reset are unsupported"
     }
   }
 }

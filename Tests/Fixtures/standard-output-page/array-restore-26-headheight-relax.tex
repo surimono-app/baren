@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\let\headheight\relax\typeout{BAREN-AR:changed}}
+\begin{document}X\par\newpage\end{document}

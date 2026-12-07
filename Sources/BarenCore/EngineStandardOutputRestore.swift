@@ -5,11 +5,11 @@ private struct StandardOutputPersistentLayout: Equatable {
     let glues: [GlueRegister: TeXGlue]
     let paragraph: ParagraphParameters
 
-    init(_ state: TeXState) {
-        dimensions = state.dimensions.filter { EngineJob.layoutDefaults[$0.key] != nil }
+    init(_ state: TeXState, zeroSkipIndex: Int) {
+        dimensions = state.dimensions.filter { EngineJob.layoutDefaults[$0.key] != nil || ["z@", "p@"].contains($0.key) }
         glues = state.glues.filter { register, _ in
             if case .parameter = register { return true }
-            return false
+            return register == .numbered(zeroSkipIndex)
         }
         paragraph = state.paragraph
     }
@@ -29,18 +29,31 @@ extension EngineJob {
         // page builder with different settings for subsequent paragraphs.
         let depth = saved.count
         guard let outer = saved.last else { throw fail("Missing standard output paragraph reset group") }
-        let persistent = StandardOutputPersistentLayout(outer)
+        guard case .skipRegister(let zeroSkipIndex)? = getMeaning(controlToken("z@skip")) else {
+            throw fail("A nonregister zero skip in the standard output paragraph reset is unsupported")
+        }
+        let zeroSkip = glue(.numbered(zeroSkipIndex))
+        if changed, zeroSkip != TeXGlue() {
+            throw fail("Changed zero skip in the standard output paragraph reset is unsupported")
+        }
+        let persistent = StandardOutputPersistentLayout(outer, zeroSkipIndex: zeroSkipIndex)
         let geometryNames = ["paperwidth", "paperheight", "textwidth", "textheight", "leftmargin", "topmargin",
                              "oddsidemargin", "evensidemargin", "headheight", "headsep", "footskip", "columnsep",
-                             "columnseprule", "hsize", "vsize", "hoffset", "voffset", "maxdepth", "topskip", "fontsize"]
+                             "columnseprule", "hsize", "vsize", "hoffset", "voffset", "maxdepth", "topskip", "fontsize", "z@", "p@"]
         let geometry = geometryNames.map { state.dimensions[$0] }
         let page = state.counts[0]
         // The already-packed page cannot be rebuilt after a callback changes
         // one of the commands or color values used by its omitted wrapper.
-        let drawingNames = ["shipout", "vbox", "hbox", "setbox", "box", "unvbox", "moveright", "vskip",
+        // Register identity matters as well as its current value. Rebinding
+        // headheight to another register changes the omitted vbox operation
+        // without changing the old register's entry in the dimensions table.
+        let drawingNames = geometryNames + ["shipout", "vbox", "hbox", "setbox", "box", "unvbox", "moveright", "vskip",
                             "normalcolor", "default@color", "color@hbox", "color@endbox", "hb@xt@", "@begindvi",
                             "@thehead", "@thefoot", "@themargin", "if@specialpage", "@specialstyle",
-                            "@outputbox", "@tempboxa", "@height", "@depth", "@width", "@typeset@protect"]
+                            "@outputbox", "@tempboxa", "@height", "@depth", "@width", "@typeset@protect",
+                            "z@skip", "@colht", "baselineskip", "lineskip", "lineskiplimit", "normalsfcodes",
+                            "let", "global", "begingroup", "endgroup", "aftergroup", "relax", "ifodd", "if@twoside",
+                            "dp", "ht", "hfil", "vfil", "set@typeset@protect"]
         let drawing = drawingNames.map { getMeaning(controlToken($0)) }
         let eventStart = events.count
         // Baren's guarded @parboxrestore has a float-specific implementation.
@@ -52,8 +65,11 @@ extension EngineJob {
         guard saved.count == depth, let restored = saved.last else {
             throw fail("Unbalanced standard output paragraph reset group")
         }
-        guard persistent == StandardOutputPersistentLayout(restored) else {
+        guard persistent == StandardOutputPersistentLayout(restored, zeroSkipIndex: zeroSkipIndex) else {
             throw fail("Persistent layout changes in the standard output paragraph reset are unsupported")
+        }
+        guard glue(.numbered(zeroSkipIndex)) == zeroSkip else {
+            throw fail("Changed zero skip in the standard output paragraph reset is unsupported")
         }
         guard geometry == geometryNames.map({ state.dimensions[$0] }), state.counts[0] == page else {
             throw fail("Page geometry or folio changes in the standard output paragraph reset are unsupported")
@@ -67,6 +83,10 @@ extension EngineJob {
         if changed {
             guard let style, hasStandardOutputStockRunningMaterial(style) else {
                 throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+            }
+            guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
+                  (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
+                throw fail("Box callbacks in the standard output paragraph reset are unsupported")
             }
             if pageProfileActive, !usesBuiltinDocumentClass { try validateStandardOutputFonts() }
             for name in ["reset@font", "sloppy"] {

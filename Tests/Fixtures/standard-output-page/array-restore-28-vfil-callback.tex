@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\def\vfil{\typeout{BAREN-AR:wrapper-vfil}}}
+\begin{document}X\par\newpage\end{document}
