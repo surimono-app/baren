@@ -409,12 +409,17 @@ final class EngineJob {
 
     private func installTokenFrame(_ tokens: [TeXToken], newlyAllocated: Int) throws {
         if tokens.isEmpty { return }
+        try installTokenFrame(TeXFrame(tokens), newlyAllocated: newlyAllocated)
+    }
+
+    private func installTokenFrame(_ frame: TeXFrame, newlyAllocated: Int) throws {
+        if frame.tokenCount == 0 { return }
         // TeX releases a consumed macro replacement before installing the next
         // one. A loop with a tail call needs no additional return frame.
         while frames.last?.canFinishBeforeExpansion == true { frames.removeLast() }
         allocated += newlyAllocated
         guard allocated <= 5_000_000, frames.count < 512 else { throw fail("TeX expansion limit exceeded") }
-        frames.append(TeXFrame(tokens))
+        frames.append(frame)
     }
 
     func raw(stopAtLoaderEnd: Bool = false) throws -> TeXToken? {
@@ -466,8 +471,8 @@ final class EngineJob {
                 if let old = top.restoreAt { state.categories["@"] = old }
             } else if let execution = top.optionExecution {
                 if try advanceOption(execution) { continue }
-            } else if top.cursor < top.tokens.count {
-                let token = top.tokens[top.cursor]; top.cursor += 1
+            } else if top.cursor < top.tokenCount {
+                let token = top.token(at: top.cursor); top.cursor += 1
                 point = token.point
                 if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(token, entry: entry) { continue }
                 return try checkOuter(token)
@@ -1010,11 +1015,24 @@ final class EngineJob {
         // Constant bodies may consume arguments without using them. Scanning
         // those arguments above still performs all prefix, delimiter, outer
         // and paragraph checks. Share the existing body only after that scan.
-        if !body.contains(where: { $0.symbol.category == 6 }) {
+        guard let marker = body.firstIndex(where: { $0.symbol.category == 6 }) else {
             try installTokenFrame(body, newlyAllocated: 0)
             return
         }
-        // Composite replacements and literal parameter decoding create a new
+        if marker + 1 < body.count,
+           !body[(marker + 1)...].contains(where: { $0.symbol.category == 6 }),
+           let literal = body[marker + 1].symbol.literal, let index = Int(literal),
+           index > 0, index <= arguments.count {
+            let argument = arguments[index - 1]
+            // Match replacingParameters at its parameter insertion point.
+            // Literal tokens after that point keep the existing body bound.
+            guard marker + argument.count <= 250_000 else { throw fail("Macro invocation is too large") }
+            let splice = TeXTokenSplice(prefix: body[..<marker], argument: argument[...],
+                                       suffix: body[(marker + 2)...])
+            try installTokenFrame(TeXFrame(splice), newlyAllocated: 0)
+            return
+        }
+        // Repeated parameters and literal parameter decoding create a new
         // array and retain their cumulative token charge. The shared cases
         // still use the same execution, frame, argument and deadline limits.
         try push(replacingParameters(in: body, arguments: arguments))

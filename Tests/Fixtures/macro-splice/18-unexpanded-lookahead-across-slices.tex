@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceWord{Before}
+\def\SpliceStored{Old\SpliceWord}
+\def\SpliceRecover#1{\unexpanded\expandafter{#1}}
+\edef\SpliceSnapshot{\SpliceRecover{\SpliceStored}}
+\edef\SpliceEmpty{\SpliceRecover{}}
+\def\SpliceStored{Changed}
+\def\SpliceWord{After}
+\typeout{SPLICE:\meaning\SpliceSnapshot}
+\typeout{SPLICE:\meaning\SpliceEmpty}
+\begin{document}\SpliceSnapshot[\SpliceEmpty]\end{document}

@@ -77,12 +77,13 @@ final class MacroBorrowTests: XCTestCase {
         XCTAssertEqual(job.allocated, 5_000_001)
     }
 
-    func testCompositeArgumentSubstitutionStillConsumesAllocationBudget() throws {
+    func testRepeatedArgumentSubstitutionStillConsumesAllocationBudget() throws {
         let job = emptyJob()
         let macro = TeXMacro(prefix: [], delimiters: [[]], body: [
             TeXToken(symbol: .character("#", 6), point: job.point),
             TeXToken(symbol: .character("1", 12), point: job.point),
-            job.controlToken("relax")
+            TeXToken(symbol: .character("#", 6), point: job.point),
+            TeXToken(symbol: .character("1", 12), point: job.point)
         ], optionalFirst: nil)
         job.frames = [TeXFrame([job.controlToken("relax")])]
         job.allocated = 5_000_000

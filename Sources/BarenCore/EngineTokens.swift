@@ -683,10 +683,31 @@ final class TeXReader {
     }
 }
 
+// A replacement with one parameter occurrence can retain the original body
+// around the already scanned argument. Three slices keep one execution frame
+// and never flatten implicitly while a scanner suspends or peeks at its input.
+struct TeXTokenSplice {
+    var prefix: ArraySlice<TeXToken>
+    var argument: ArraySlice<TeXToken>
+    var suffix: ArraySlice<TeXToken>
+
+    var count: Int { prefix.count + argument.count + suffix.count }
+    subscript(index: Int) -> TeXToken {
+        if index < prefix.count { return prefix[prefix.startIndex + index] }
+        let remainder = index - prefix.count
+        if remainder < argument.count { return argument[argument.startIndex + remainder] }
+        return suffix[suffix.startIndex + remainder - argument.count]
+    }
+}
+
 final class TeXFrame {
     var reader: TeXReader?
-    var tokens: [TeXToken]
+    var tokens: [TeXToken] { didSet { borrowedTokens = nil } }
+    private(set) var borrowedTokens: TeXTokenSplice?
     var cursor = 0
+
+    var tokenCount: Int { borrowedTokens?.count ?? tokens.count }
+    func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? tokens[index] }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
                           limit: Int) -> (count: Int, last: SourcePoint)? {
@@ -695,9 +716,9 @@ final class TeXFrame {
         }
         guard limit > 0 else { return nil }
         let start = cursor
-        let stop = start + min(tokens.count - start, limit)
+        let stop = start + min(tokenCount - start, limit)
         while cursor < stop {
-            let token = tokens[cursor]
+            let token = token(at: cursor)
             guard !token.frozenRelax, case .character(let scalar, let category) = token.symbol,
                   (10...12).contains(category), scalar.value < 128,
                   !(scalar == " " && category != 10),
@@ -705,12 +726,12 @@ final class TeXFrame {
             output.unicodeScalars.append(scalar)
             cursor += 1
         }
-        return cursor == start ? nil : (cursor - start, tokens[cursor - 1].point)
+        return cursor == start ? nil : (cursor - start, token(at: cursor - 1).point)
     }
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
     var canFinishBeforeExpansion: Bool {
-        reader == nil && cursor == tokens.count && optionExecution == nil &&
+        reader == nil && cursor == tokenCount && optionExecution == nil &&
             !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
     }
     var optionExecution: LaTeXOptionExecution?
@@ -726,6 +747,7 @@ final class TeXFrame {
     var emittedEOF = false
     var restoreAt: Int?
     init(_ tokens: [TeXToken]) { self.tokens = tokens }
+    init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice }
     init(_ reader: TeXReader, restoreAt: Int?) {
         self.reader = reader; self.restoreAt = restoreAt; self.tokens = []
     }
