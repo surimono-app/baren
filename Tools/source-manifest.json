@@ -952,8 +952,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 28882,
-      "sha256": "8a385d04d843083ec61119745b0ddc73245305243c9fb557990efcc3ae8ce841",
+      "bytes": 29130,
+      "sha256": "f7208c804c815140c3bc2be88361160a721a1daa6687176b10a35f4cf0a2b47b",
       "mode": "100644"
     },
     {
@@ -1774,8 +1774,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 35532,
-      "sha256": "12ba7230db0a52ec9736b6a783793fadc52dcc74eef9fd7be3a36e1b73f697c8",
+      "bytes": 37503,
+      "sha256": "46d561c3086bd5f7f9e81d2b92bd825c589522f1cbc3ac9a7e55df051efd2044",
       "mode": "100644"
     },
     {
@@ -4858,8 +4858,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardOutputPageTests.swift",
-      "bytes": 6115,
-      "sha256": "92241244aacac4bdf4e20aca28c802117ff8476efad391c34c111ad8d34c93ea",
+      "bytes": 8557,
+      "sha256": "0dd2b75ba9ed26e3f726584f75bbc2f1720676fb658b141eecf912678435990c",
       "mode": "100644"
     },
     {
@@ -19138,8 +19138,8 @@
     },
     {
       "path": "Tests/Fixtures/standard-output-page/README.md",
-      "bytes": 3672,
-      "sha256": "d640c20a278f39bf41cd9700ac14d4e1dc99939fae9fe04278ecb9d7d3b29fb6",
+      "bytes": 4502,
+      "sha256": "3b55efe88e20ece10c923b044bf8ef6f1a2cb35dc7a580ef63718aee289cb8dd",
       "mode": "100644"
     },
     {
@@ -19210,8 +19210,8 @@
     },
     {
       "path": "Tests/Fixtures/standard-output-page/expected.json",
-      "bytes": 78315,
-      "sha256": "6f246ae13818345061f6d43634855514c411a3a6a208146b267ee6df8025ce07",
+      "bytes": 83080,
+      "sha256": "0563f594fed5a303c2bed2befad80b1a7e152651ed943e455be8cf53346cc7bf",
       "mode": "100644"
     },
     {
@@ -19230,6 +19230,72 @@
       "path": "Tests/Fixtures/standard-output-page/firstpage-remove-from-before.tex",
       "bytes": 429,
       "sha256": "6f80b9593193788dad640d4a905caa5917469e09df59ee56edcd7ce802eca659",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-explicit-relax.tex",
+      "bytes": 192,
+      "sha256": "3b12e959bb7c20e0b4fe08062dece4754b744d3d3cb18393ed0ae5d907014a02",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-explicit-undefined.tex",
+      "bytes": 205,
+      "sha256": "3442b49c163f66750de69194e1317fe702fc29d0c769a640acba47357d970665",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-live-callback.tex",
+      "bytes": 321,
+      "sha256": "da867a1cd37fcb0d71fff76bc4f0802be749bcc66f1582b8e82abd75be75ba77",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-lookups-and-scopes.tex",
+      "bytes": 412,
+      "sha256": "d595bbd2c95dfba5e1c43d71dd14d149d59a1220346c152dc9ecef920ac8053d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-normal-override.tex",
+      "bytes": 253,
+      "sha256": "78151e15f13ca4032c37d6b557846ff315fb723a2e4f22a989b2a7066426ba75",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-normal-sizes.tex",
+      "bytes": 278,
+      "sha256": "75dac9b69f73f44a93cefd83eb42af09a6f3e08b2fd21495b0f0b5d15a2faeb2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-normalized-live-callback.tex",
+      "bytes": 371,
+      "sha256": "f50ceffb4e76d9ade49af19070e3e3dbfe568775a10d12b2cec031059093aaf7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-saved-restore.tex",
+      "bytes": 324,
+      "sha256": "feec9dbff3f9b48289ccf78f7ccd8a1354004f980c4eeee747a8fe94ea0f63a2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-spelled-live-callback.tex",
+      "bytes": 310,
+      "sha256": "a538576853df410101426e54a378dfca851de66aae9525ff2de5465735038a05",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-suppressed-resets.tex",
+      "bytes": 256,
+      "sha256": "17d624d327f63e49996775e398b346b6742fd0b1aa61994f06e0e8adb1a9bb13",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/font-cache-unused-key.tex",
+      "bytes": 206,
+      "sha256": "149ab1de06b27f6790aff6bf66ab4ffa0d6d634c7f3d600cb7e253b25ca50c30",
       "mode": "100644"
     },
     {
