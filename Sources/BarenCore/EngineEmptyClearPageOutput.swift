@@ -133,6 +133,24 @@ extension EngineJob {
               !inRestrictedHorizontalBox else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
         }
+        for name in ["write", "vbox", "penalty"] {
+            let token = controlToken(name)
+            guard isDefined(token.symbol), sameMeaning(getMeaning(token), nil,
+                leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined " + name + " inside custom clearpage is unsupported")
+            }
+        }
+        for name in ["m@ne", "@Mi", "@dbltopnum"] {
+            guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("A redefined " + name + " inside custom clearpage is unsupported")
+            }
+        }
+        // A full-width column heading asks clearpage to create an additional
+        // empty horizontal box before newpage. This adapter has not captured
+        // that earlier custom page and must not collapse its two callbacks.
+        guard state.counts[180, default: 0] != -1 else {
+            throw fail("A pending double-column heading in custom clearpage is unsupported")
+        }
         try advanceLayoutProbe()
         guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
             throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported")

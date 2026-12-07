@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\output{\aftergroup\relax\setbox7\box255}\clearpage
+\output=\savedoutput
+X\end{document}

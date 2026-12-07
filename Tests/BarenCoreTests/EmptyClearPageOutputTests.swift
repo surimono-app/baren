@@ -47,6 +47,18 @@ final class EmptyClearPageOutputTests: XCTestCase {
     func testLocalOutputAssignmentRestoresAfterGroup() throws { try compare("09-local-output-restoration.tex") }
     func testColumnAndDoublePageCommandsUseTheCallback() throws { try compare("10-column-switch.tex") }
 
+    func testChangedWritePrimitiveIsDiagnosed() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("12-replaced-write.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined write inside custom clearpage is unsupported"), String(describing: $0))
+        }
+    }
+    func testPendingColumnHeadingIsDiagnosed() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("13-column-heading-condition.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A pending double-column heading in custom clearpage is unsupported"), String(describing: $0))
+        }
+    }
     func testNativeOutputDoesNotSilentlySkipAChangedClearHelper() throws {
         XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\makeatletter\def\@doclearpage{\relax}\clearpage X\end{document}"#)) {
             XCTAssertTrue(String(describing: $0).contains("A redefined @doclearpage in native clearpage output is unsupported"), String(describing: $0))

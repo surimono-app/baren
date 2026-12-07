@@ -8,6 +8,15 @@ from compare_tex_document import ROOT
 from verify_expl_quarks import verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/empty-clearpage-output'
+BOUNDARIES = {
+    '12-replaced-write.tex': 'A redefined write inside custom clearpage is unsupported',
+    '13-column-heading-condition.tex': 'A pending double-column heading in custom clearpage is unsupported',
+    '14-everyvbox-material.tex': 'Material from everyvbox in custom clearpage is unsupported',
+    '15-returned-page-material.tex': 'Page material returned by custom clearpage is unsupported',
+    '16-outer-aftergroup.tex': 'Aftergroup at the output-routine boundary is unsupported',
+    '17-dead-cycle-limit.tex': '2 consecutive dead cycles',
+    '18-unconsumed-box.tex': 'Output routine did not use all of box 255',
+}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
@@ -19,7 +28,7 @@ if __name__ == '__main__':
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(),
                     args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES,
-                    boundary_reasons={}, trace_prefix='EMPTY:',
+                    boundary_reasons=BOUNDARIES, trace_prefix='EMPTY:',
                     scope='Empty clearpage custom callbacks, saved kernel output delegation, '
                           'group and page state, current helper lookup, deferred writes, '
                           'output-register shadowing, and the unchanged lineno load-only case. '

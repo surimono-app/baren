@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\output{\global\advance\calls1\setbox7\box255}
+\@dbltopnum=-1\relax\clearpage\typeout{EMPTY:heading-calls=\the\calls}
+\@dbltopnum=0
+\output=\savedoutput
+X\end{document}

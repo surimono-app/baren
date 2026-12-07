@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\output{\setbox7\box255}
+\everyvbox{\kern1pt}\clearpage\everyvbox{}
+\output=\savedoutput
+X\end{document}
