@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\let\headheight\headsep\typeout{BAREN-AR:head=\the\headheight}}
+\begin{document}X\par\newpage\end{document}

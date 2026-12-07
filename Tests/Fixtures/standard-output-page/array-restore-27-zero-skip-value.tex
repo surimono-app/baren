@@ -1,0 +1,5 @@
+\documentclass{article}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\z@skip=2pt\typeout{BAREN-AR:zero-glue=\the\z@skip}}
+\begin{document}X\par\newpage\end{document}

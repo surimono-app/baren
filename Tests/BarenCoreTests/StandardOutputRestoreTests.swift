@@ -87,4 +87,14 @@ final class StandardOutputRestoreTests: XCTestCase {
         XCTAssertEqual(result.pages.count, 1)
         XCTAssertEqual(result.messages, ["BAREN-AR:page-defined=F"])
     }
+
+    func testResetCannotRebindOmittedDrawingRegistersOrCommands() throws {
+        for name in ["array-restore-25-headheight-alias", "array-restore-26-headheight-relax",
+                     "array-restore-27-zero-skip-value", "array-restore-28-vfil-callback"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
 }
