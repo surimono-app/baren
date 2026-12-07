@@ -100,12 +100,12 @@ extension GlyphRun {
         GlyphRun(text: text, xSP: xSP + dx, ySP: ySP + dy, sizeSP: sizeSP, advanceSP: advanceSP,
                  role: role, link: link, source: source, fontFace: fontFace, glyphOffsetsSP: glyphOffsetsSP,
                  texFont: texFont, texSlot: texSlot, japaneseFont: japaneseFont, inkOffsetSP: inkOffsetSP,
-                 japaneseDVICharacter: japaneseDVICharacter, outlineSizeSP: outlineSizeSP, fillRGB: fillRGB)
+                 japaneseDVICharacter: japaneseDVICharacter, outlineSizeSP: outlineSizeSP, fillRGB: fillRGB, quarterTurns: quarterTurns)
     }
 }
 extension PageRule {
     func offset(byX dx: Int64, y dy: Int64) -> PageRule {
-        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, pgf: pgf, dviPaper: dviPaper, documentView: documentView, deferredIO: deferredIO, savesPosition: savesPosition)
+        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, pgf: pgf, dviPaper: dviPaper, documentView: documentView, rotationAnchorID: rotationAnchorID, deferredIO: deferredIO, savesPosition: savesPosition)
     }
 }
 extension PageAnchor {

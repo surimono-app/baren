@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\rotatebox{90}{A\vrule width2pt height8pt depth2pt B}}
+\typeout{ROTATION: \the\wd0,\the\ht0,\the\dp0}
+\noindent L\copy0 R\par
+\rotatebox{-90}{AB}\quad\rotatebox{180}{CD}\quad\rotatebox{270}{EF}
+\end{document}

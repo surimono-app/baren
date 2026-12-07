@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{graphics}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\rotatebox{0}{Ag}}
+\typeout{ROTATION: zero=\the\wd0,\the\ht0,\the\dp0}
+\noindent X\copy0\rotatebox{360}{AB}\rotatebox{450}{CD}\rotatebox{-450}{EF}Y
+\end{document}

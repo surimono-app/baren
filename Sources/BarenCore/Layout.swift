@@ -611,6 +611,7 @@ struct ParagraphLayout {
         var colors = DVIColorStack()
         for index in pages.indices { try colors.apply(to: &pages[index]) }
         try PGFDriver.resolve(&pages)
+        try PageRotation.resolve(&pages)
         for page in pages {
             for run in page.runs {
                 if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.fontFace, source: run.source) }
@@ -650,12 +651,13 @@ struct ParagraphLayout {
             let face = try StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP)
             let shaped = try face.shape(run.text, at: run.sizeSP, limit: budget)
             budget -= shaped.glyphs.count
-            var x = run.xSP
+            var offset: Int64 = 0
             for glyph in shaped.glyphs {
-                result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: x, ySP: run.ySP, sizeSP: run.sizeSP,
+                let delta = (run.quarterTurns ?? .zero).vector(offset, 0)
+                result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: run.xSP + delta.x, ySP: run.ySP + delta.y, sizeSP: run.sizeSP,
                     advanceSP: glyph.width, role: run.role, link: run.link, source: run.source,
-                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot))
-                x += glyph.width + glyph.kernAfter
+                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, quarterTurns: run.quarterTurns))
+                offset += glyph.width + glyph.kernAfter
             }
         }
         starts.append(result.runs.count)
@@ -1471,7 +1473,7 @@ struct ParagraphLayout {
                 // A vertical PDF destination is laid down at the bottom of the
                 // accumulated vertical list, before the next line's baseline glue.
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                pages[pages.count - 1].anchors.append(PageAnchor(id: id, xSP: left, ySP: bottom + pendingVerticalWidth))
+                placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
                 observeVerticalNode(9)
             }
         }
@@ -1838,7 +1840,12 @@ struct ParagraphLayout {
             if case .savePosition = mark { savesPosition = true } else { savesPosition = false }
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0,
                                               deferredIO: id, savesPosition: savesPosition))
-        case .anchor(let id): pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
+        case .anchor(let id):
+            pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
+            pages[page].trackPaintOrder()
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, rotationAnchorID: id))
         }
     }
 
@@ -2202,7 +2209,7 @@ struct ParagraphLayout {
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
         if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil }) {
+           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
             let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
             var prefix: [LayoutMark] = []
             for step in order {
@@ -2215,13 +2222,15 @@ struct ParagraphLayout {
                     } else if let special = rule.pgf { prefix.append(.pgf(special)) }
                     else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
                     else if let special = rule.documentView { prefix.append(.documentView(special)) }
+                    else if let id = rule.rotationAnchorID { prefix.append(.anchor(id)) }
                 case "colorPush": prefix.append(.color(.push(step.index)))
                 case "colorPop": prefix.append(.color(.pop))
                 case "colorSet": prefix.append(.color(.set(step.index)))
                 default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
                 }
             }
-            prefix.append(contentsOf: remainingAnchors.map { .anchor($0.id) })
+            let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
+            prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
             prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
             pendingMarks.insert(contentsOf: prefix, at: 0)
             previousLine = nil

@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=50pt\offinterlineskip
+  \hbox{\rotatebox{90}{AB}}\kern6pt\hbox{\rotatebox{-90}{CD}}}
+\setbox1=\vsplit0 to20pt
+\typeout{ROTATION: first=\the\wd1,\the\ht1,\the\dp1}
+\typeout{ROTATION: remainder=\the\wd0,\the\ht0,\the\dp0}
+\noindent\copy1\kern10pt\box1\par\box0
+\end{document}

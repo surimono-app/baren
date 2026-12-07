@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 33833,
-      "sha256": "19a368a7ffe3a6818f8bfa4eed1546d2ca16abfd36a732cbf7aa4a54fe70a503",
+      "bytes": 34712,
+      "sha256": "d4704a1041d481cf64697780374c4e7a196180aae45246f8026e4b381e148b54",
       "mode": "100644"
     },
     {
@@ -1066,8 +1066,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 16310,
-      "sha256": "16f02e043062a15ffd9b52d1f292dc55c4908c922aeb3b2b817d813db86295e5",
+      "bytes": 16974,
+      "sha256": "ca4de6d578391328b16850fb7d5a66133d808e568bba99b4468af703a4b0b093",
       "mode": "100644"
     },
     {
@@ -1102,8 +1102,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 33955,
-      "sha256": "5e68736411b98b36837f041bd0cbcba0ade0f9c095931add9d25acc6fe2031e6",
+      "bytes": 34214,
+      "sha256": "feb1260ea4f799508393c75c2cdcc33698f029a38f22f836005bec3bfcf48e25",
       "mode": "100644"
     },
     {
@@ -1546,8 +1546,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFormatRegisters.swift",
-      "bytes": 6321,
-      "sha256": "3d8aafcff2edb7d7363023d685afda7710911060cd81c58f40c5b1dc84a94cbb",
+      "bytes": 6449,
+      "sha256": "465956fee2b7c2c954438634c15bde3b6b7cad34eee96b1285c4e58ce348cc4b",
       "mode": "100644"
     },
     {
@@ -2158,8 +2158,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 278482,
-      "sha256": "693c2fa686a6cb4df27e6c873255565f200cdded06de50eeb0a69a567e4651ba",
+      "bytes": 279189,
+      "sha256": "1a5a84961d22774fd40d4783817507d278b5825e05034e99068fab70da1b58c7",
       "mode": "100644"
     },
     {
@@ -2254,14 +2254,14 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 12710,
-      "sha256": "14106fa42963a6c3c92904b0148367c5f90695f08600f8c421d9d038dddc17f6",
+      "bytes": 13078,
+      "sha256": "e6e1c40b20ee703dc17a841be4c486bb1e1b0b0cca1f328d9295b2900960576a",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PGFSpecial.swift",
-      "bytes": 10311,
-      "sha256": "9d34ac6562a2e75512a814b0f501ce916be36f765bbfdc5253322ba22622d907",
+      "bytes": 10587,
+      "sha256": "313242ca8b9a881fb9c5c4985813b06cedefc1d89200b16b5d9a90a2d5a43a64",
       "mode": "100644"
     },
     {
@@ -2314,14 +2314,20 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 4790,
-      "sha256": "bccd4f25148c7750891d090cc231f651bed2d38cae52cf289ea3dad46883edff",
+      "bytes": 4854,
+      "sha256": "d01a55864fef9999be1bed27432f976ea408a877a054f8bf679431d34c508b9f",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PageCoordinateOrigin.swift",
       "bytes": 508,
       "sha256": "64260bfdf4539c0aecca6544a74c141ffb292403a1d2efe9fb8b730150658959",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/PageRotation.swift",
+      "bytes": 8458,
+      "sha256": "050c05300ffffe92f788b41f44cb5f80d22c2fcc52353926f49315ace47efa66",
       "mode": "100644"
     },
     {
@@ -2338,8 +2344,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 12026,
-      "sha256": "e598599a1d43c94416772fd43424a8765bdd9ef08822557c2533dc2d6d251269",
+      "bytes": 12058,
+      "sha256": "345d4ede9a95af05c9547da606c81a1569353251fafad8237a94c85f2bfbc98f",
       "mode": "100644"
     },
     {
@@ -3592,8 +3598,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 20323,
-      "sha256": "c22d514e05cac370a47ec31435df90e1f292eaa072dbf20ad7aabba4fa1a18fe",
+      "bytes": 20828,
+      "sha256": "44fa3b9568bb44874af4b46e99ef29bf85ff2e1d21aa49db52c8aba9da3f8d65",
       "mode": "100644"
     },
     {
@@ -4926,6 +4932,12 @@
       "path": "Tests/BarenCoreTests/RetokenizationAndGroupTests.swift",
       "bytes": 2652,
       "sha256": "a4b0b2e47507c2ce415113e84c1c0c6b36ea26c6d10c5a3aa314c4afca7afa8b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/RotationTests.swift",
+      "bytes": 7520,
+      "sha256": "36be9330a13e690feb16768bb8b4d36f7e83539f6faa4500069f9ae3c063371d",
       "mode": "100644"
     },
     {
@@ -13722,6 +13734,60 @@
       "path": "Tests/Fixtures/glue-registers/tokens.tex",
       "bytes": 1045,
       "sha256": "aa146a37cf0d522da10c2dcc245c57e146d18e27bd6e99cd1f0156f57304177b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/README.md",
+      "bytes": 2857,
+      "sha256": "7216bdb1fe4a643ce70cf915996ddd435cd7fd57038b992bb5c73ea02f024baf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/expected.json",
+      "bytes": 24640,
+      "sha256": "0750d191cff5d3f21ce453a042c3ae4ced6a1f4395a2deaa27c83a1f5999ebbe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/identity.tex",
+      "bytes": 259,
+      "sha256": "741c65e2991b2a2813c73495a624f3da96e4e5ef7deb61c32316da010b4f328d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/math-boxes.tex",
+      "bytes": 249,
+      "sha256": "152f6f66bae7ad6ae4fb89caaba8775fd79cc70c64cd121728f0c66f8c6c13ba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/nested-copy.tex",
+      "bytes": 388,
+      "sha256": "04d7af59b22c1fc30db09c0e09d66e294c72ce2a60f6a121ebf96b78d761da41",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/origins.tex",
+      "bytes": 471,
+      "sha256": "941df353d77e7cb6e556b2785ff69c8216198424de9280d41989109b7e3cee91",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/quarter-turns.tex",
+      "bytes": 305,
+      "sha256": "f798311259ee61f1208d06337b2b703d6db9660cccfc7be536e80d469fb44b01",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/split-boxes.tex",
+      "bytes": 377,
+      "sha256": "3ba2b21247b071ef9518f29c06fc2f10d8301d16a2294a663dfa4e6ed4c5704f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/graphics-rotation/unsupported-angle.tex",
+      "bytes": 115,
+      "sha256": "e0c4d46a0e8ea362b5ed436ede44823365fae1dd74f9334b067487136cc6dd6b",
       "mode": "100644"
     },
     {
@@ -24280,8 +24346,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 23906,
-      "sha256": "d087309970ba6cd546bb24765fcb15426c1ab454ccaaa2d26bdcd64971614c86",
+      "bytes": 25338,
+      "sha256": "99f86b1d0e138527145f44278e774af99f36e118d6cc34f5022724cda308c976",
       "mode": "100644"
     },
     {
@@ -24546,6 +24612,12 @@
       "path": "Tools/verify_expl_x_variants.py",
       "bytes": 8682,
       "sha256": "22e81375f24f89a9ae0df23256a653462680d576e0b1275dbae2ef736ea4bff1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_graphics_rotation.py",
+      "bytes": 10680,
+      "sha256": "d333a571691dc50fc12aa042136ed039001467a18d6a71429e0ee9ceda49c8a8",
       "mode": "100644"
     },
     {

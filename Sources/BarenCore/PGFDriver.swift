@@ -94,7 +94,7 @@ struct PGFDriver {
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf == nil { rules.append(rule) }
+            if rule.pgf == nil || rule.pgf?.isRotation == true { rules.append(rule) }
         }
         for step in order {
             if step.kind == "pgfInk" {
@@ -105,13 +105,17 @@ struct PGFDriver {
             }
             guard step.kind == "rule" else { painted.append(step); continue }
             let marker = page.rules[step.index]
-            guard let special = marker.pgf else {
+            if let special = marker.pgf, special.isRotation, section || picture {
+                throw EngineDiagnostic(point: special.source, reason: "Graphics rotation inside an active PGF section is unsupported")
+            }
+            guard let special = marker.pgf, !special.isRotation else {
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 continue
             }
             source = special.source
             try charge(1)
             switch special.body {
+            case .rotation: break // Resolved after vector paths have been painted.
             case .setup: break
             case .object: break
             case .origin:

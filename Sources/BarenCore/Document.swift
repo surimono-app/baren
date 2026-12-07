@@ -36,6 +36,9 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var outlineSizeSP: Int64? = nil
     /// Packed sRGB as 0xRRGGBB. Absent when the document uses default ink.
     public internal(set) var fillRGB: Int? = nil
+    /// Counterclockwise quarter turns of the physical glyph about its baseline
+    /// origin. Advances and glyph offsets remain in the glyph's local axes.
+    public internal(set) var quarterTurns: QuarterTurn? = nil
 }
 
 public struct PageRule: Codable, Sendable {
@@ -46,6 +49,7 @@ public struct PageRule: Codable, Sendable {
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
+    var rotationAnchorID: String? = nil
     // Nonpainting shipout nodes use the same translations as surrounding ink.
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil

@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\rotatebox{90}{A\rotatebox{-90}{B}C}}
+\setbox1=\hbox{\rotatebox{180}{DISCARDED}}
+\typeout{ROTATION: \the\wd0,\the\ht0,\the\dp0}
+\noindent\copy0\kern20pt\copy0 Z\par
+\typeout{ROTATION: \ifvoid0void\else preserved\fi}
+\box0\par
+\typeout{ROTATION: \ifvoid0void\else preserved\fi}
+\end{document}

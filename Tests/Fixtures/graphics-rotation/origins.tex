@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\rotatebox[origin=c]{90}{Ag}}
+\typeout{ROTATION: center=\the\wd0,\the\ht0,\the\dp0}
+\noindent X\copy0 Y\par
+\setbox0=\hbox{\rotatebox[origin=lt]{180}{Bg}}
+\typeout{ROTATION: top-left=\the\wd0,\the\ht0,\the\dp0}
+\noindent X\copy0 Y\par
+\setbox0=\hbox{\rotatebox[x=2pt,y=3pt]{-90}{Cg}}
+\typeout{ROTATION: explicit=\the\wd0,\the\ht0,\the\dp0}
+\noindent X\copy0 Y
+\end{document}

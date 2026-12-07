@@ -15,6 +15,30 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('quarter turns preserve selectable text, outline orientation and the link hit region', async () => {
+  const glyph = (text, slot, x, y, quarterTurns) => ({text, texFont:'cmr10', texSlot:slot,
+    xSP:x*pt, ySP:y*pt, sizeSP:10*pt, advanceSP:5*pt, quarterTurns});
+  const document = {version:1, units:'sp', pages:[{widthSP:200*pt, heightSP:100*pt,
+    anchors:[{id:'rotated', xSP:30*pt, ySP:15*pt}],
+    runs:[{...glyph('A',65,30,20,1),link:'#rotated'},glyph('B',66,30,15,1),
+      glyph('',0,40,25,2),glyph('C',67,50,30,3),glyph('D',68,60,40,0)]}]};
+  const before = JSON.stringify(document);
+  const html = await prerenderHTML(wrap(document));
+  assert.match(html, /id="rotated" transform="translate\(30 15\)"/);
+  assert.match(html, /<a href="#rotated"[^>]*><g transform="rotate\(-90 30 20\)"><text /);
+  assert.match(html, /<g transform="rotate\(-90 30 15\)"><text /);
+  assert.match(html, /<g transform="rotate\(-180 40 25\)"><path /);
+  assert.match(html, /<g transform="rotate\(-270 50 30\)"><text /);
+  assert.equal((html.match(/transform="rotate\(/g)||[]).length, 4);
+  assert.equal((html.match(/data-x-sp=/g)||[]).length, 5);
+  assert.equal(JSON.stringify(document), before);
+  for (const quarterTurns of [-1,4,0.5,'1']) {
+    const invalid = structuredClone(document);
+    invalid.pages[0].runs[0].quarterTurns = quarterTurns;
+    await assert.rejects(prerenderHTML(wrap(invalid)), /Invalid glyph rotation/);
+  }
+});
+
 test('glyph Unicode metadata does not replace drawn text or alter static output', async () => {
   const document = {version:1, units:'sp', producer:'baren-swift', pages:[{
     widthSP:200*pt, heightSP:100*pt, runs:[

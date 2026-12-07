@@ -1,0 +1,158 @@
+/// A finite counterclockwise rotation, in quarter turns. Page coordinates
+/// increase downwards, so a positive turn sends a rightward baseline upwards.
+public enum QuarterTurn: Int, Codable, Sendable {
+    case zero = 0, left = 1, half = 2, right = 3
+
+    func vector(_ x: Int64, _ y: Int64) -> (x: Int64, y: Int64) {
+        switch self {
+        case .zero: return (x, y)
+        case .left: return (y, -x)
+        case .half: return (-x, -y)
+        case .right: return (-y, x)
+        }
+    }
+}
+
+/// Only the complete graphics/dvips rotation protocol is accepted. Its input
+/// program is discarded after parsing; no manuscript PostScript is executed.
+struct RotationSpecial: Sendable, Equatable {
+    enum Body: Sendable, Equatable { case begin(QuarterTurn), end }
+    let body: Body
+    let source: SourcePoint
+
+    static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
+        let text = payload.drop(while: \.isWhitespace)
+        guard text.hasPrefix("ps:"), !text.hasPrefix("ps::") else { return nil }
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        if words == ["ps:", "currentpoint", "grestore", "moveto"] {
+            return Self(body: .end, source: source)
+        }
+        guard words.starts(with: ["ps:", "gsave", "currentpoint", "currentpoint", "translate"]) else { return nil }
+        func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
+        guard payload.utf8.count <= 1024, words.count == 13,
+              Array(words.suffix(7)) == ["neg", "rotate", "neg", "exch", "neg", "exch", "translate"],
+              !words[5].isEmpty else {
+            throw error("Unsupported graphics rotation special")
+        }
+        var number = words[5][...]
+        let negative = number.first == "-"
+        if number.first == "+" || negative { number.removeFirst() }
+        let parts = number.split(separator: ".", omittingEmptySubsequences: false)
+        guard (1...2).contains(parts.count), !number.isEmpty,
+              number.contains(where: { $0 >= "0" && $0 <= "9" }),
+              parts.allSatisfy({ $0.allSatisfy({ $0 >= "0" && $0 <= "9" }) }),
+              let whole = Int(parts[0].isEmpty ? "0" : String(parts[0])), whole <= 360_000 else {
+            throw error("Unsupported graphics rotation special")
+        }
+        // Parse exact decimal text, without platform floating-point rounding
+        // accidentally admitting a nonzero fractional rotation.
+        guard whole % 90 == 0, parts.count == 1 || parts[1].allSatisfy({ $0 == "0" }) else {
+            throw error("Graphics rotation requires an exact multiple of 90 degrees")
+        }
+        let turns = (negative ? -whole : whole) / 90
+        let quarter = ((turns % 4) + 4) % 4
+        return Self(body: .begin(QuarterTurn(rawValue: quarter)!), source: source)
+    }
+}
+
+/// Rotation nodes travel in packed boxes with ordinary ink. Resolve them only
+/// after page breaking, box placement, stock-font expansion and PGF drawing.
+/// Box dimensions remain the dimensions computed by the live graphics macros.
+enum PageRotation {
+    private struct Transform {
+        var turn = QuarterTurn.zero
+        var x: Int64 = 0, y: Int64 = 0
+        func point(_ px: Int64, _ py: Int64) -> (x: Int64, y: Int64) {
+            let v = turn.vector(px, py)
+            return (v.x + x, v.y + y)
+        }
+        func followed(by next: QuarterTurn, about px: Int64, _ py: Int64) -> Self {
+            let combined = QuarterTurn(rawValue: (turn.rawValue + next.rawValue) % 4)!
+            let origin = point(px, py), rotated = combined.vector(px, py)
+            return Self(turn: combined, x: origin.x - rotated.x, y: origin.y - rotated.y)
+        }
+    }
+
+    static func resolve(_ pages: inout [BarenPage]) throws {
+        for index in pages.indices {
+            guard pages[index].rules.contains(where: { $0.pgf?.isRotation == true || $0.rotationAnchorID != nil }) else { continue }
+            try resolve(&pages[index])
+        }
+    }
+
+    private static func resolve(_ page: inout BarenPage) throws {
+        guard let order = page.paintOrder else { throw BarenError("Rotation nodes require a physical paint order") }
+        var transform = Transform(), saved: [(Transform, SourcePoint)] = []
+        var rules: [PageRule] = [], painted: [PaintStep] = []
+        var ruleIndices: [Int] = []
+        for rule in page.rules {
+            ruleIndices.append(rules.count)
+            if rule.pgf?.isRotation != true && rule.rotationAnchorID == nil { rules.append(rule) }
+        }
+        var anchorIndices: [String: Int] = [:]
+        for (index, anchor) in page.anchors.enumerated() {
+            guard anchorIndices.updateValue(index, forKey: anchor.id) == nil else { throw BarenError("Duplicate rotation destination anchor: " + anchor.id) }
+        }
+        func segment(_ value: PagePath.Segment) -> PagePath.Segment {
+            var result = value
+            for i in stride(from: 0, to: result.pointsSP.count, by: 2) {
+                let p = transform.point(result.pointsSP[i], result.pointsSP[i + 1])
+                result.pointsSP[i] = p.x; result.pointsSP[i + 1] = p.y
+            }
+            return result
+        }
+        for step in order {
+            try JobDeadline.check()
+            switch step.kind {
+            case "run":
+                let run = page.runs[step.index], p = transform.point(run.xSP, run.ySP)
+                var placed = run.offset(byX: p.x - run.xSP, y: p.y - run.ySP)
+                let turn = (transform.turn.rawValue + (run.quarterTurns?.rawValue ?? 0)) % 4
+                placed.quarterTurns = turn == 0 ? nil : QuarterTurn(rawValue: turn)
+                page.runs[step.index] = placed
+                painted.append(step)
+            case "path":
+                var path = page.paths![step.index]
+                path.segments = path.segments.map(segment)
+                path.clips = path.clips.map { PagePath.Clip(evenOdd: $0.evenOdd, segments: $0.segments.map(segment)) }
+                page.paths![step.index] = path
+                painted.append(step)
+            case "rule":
+                let rule = page.rules[step.index]
+                if let special = rule.pgf, case .rotation(let rotation) = special.body {
+                    switch rotation.body {
+                    case .begin(let turn):
+                        guard saved.count < 64 else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation stack limit exceeded") }
+                        saved.append((transform, rotation.source))
+                        transform = transform.followed(by: turn, about: rule.xSP, rule.ySP)
+                    case .end:
+                        guard let prior = saved.popLast() else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation restore without a saved rotation") }
+                        transform = prior.0
+                    }
+                } else if let id = rule.rotationAnchorID {
+                    if let index = anchorIndices[id] {
+                        let p = transform.point(rule.xSP, rule.ySP)
+                        page.anchors[index] = PageAnchor(id: id, xSP: p.x, ySP: p.y)
+                    }
+                } else {
+                    // Document-level and I/O whatsits have no painted geometry.
+                    if rule.dviPaper == nil && rule.documentView == nil && rule.deferredIO == nil {
+                        let corners = [(rule.xSP, rule.ySP), (rule.xSP + rule.widthSP, rule.ySP),
+                                       (rule.xSP, rule.ySP + rule.heightSP), (rule.xSP + rule.widthSP, rule.ySP + rule.heightSP)]
+                            .map { transform.point($0.0, $0.1) }
+                        let x = corners.map(\.x).min()!, y = corners.map(\.y).min()!
+                        rules[ruleIndices[step.index]] = PageRule(xSP: x, ySP: y,
+                            widthSP: corners.map(\.x).max()! - x, heightSP: corners.map(\.y).max()! - y, fillRGB: rule.fillRGB)
+                    }
+                    painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
+                }
+            default: painted.append(step)
+            }
+        }
+        guard saved.isEmpty else {
+            throw EngineDiagnostic(point: saved.last!.1, reason: "Unclosed graphics rotation at page boundary")
+        }
+        page.rules = rules
+        page.paintOrder = painted
+    }
+}

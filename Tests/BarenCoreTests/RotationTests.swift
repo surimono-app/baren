@@ -1,0 +1,126 @@
+import XCTest
+@testable import BarenCore
+
+final class RotationTests: XCTestCase {
+    private func start(_ angle: String = "90") -> String {
+        #"\special{ps: gsave currentpoint currentpoint translate "# + angle
+        + #" neg rotate neg exch neg exch translate}"#
+    }
+    private let end = #"\special{ps: currentpoint grestore moveto}"#
+    private func compile(_ body: String, reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        try Baren.compile(entry: "main.tex", files: ["main.tex":
+            #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent "# + body + #"\end{document}"#],
+            fontProfile: .computerModern, engineProfile: .dvi, readerLayout: reader)
+    }
+
+    func testQuarterTurnsRotateGlyphAxesAndRuleCorners() throws {
+        let body = #"A\vrule width2pt height8pt depth2pt B"#
+        let plain = try compile(body).pages[0]
+        let origin = try XCTUnwrap(plain.runs.first)
+        for (angle, turn) in [("90", QuarterTurn.left), ("180", .half), ("-90", .right), ("450", .left)] {
+            let page = try compile(start(angle) + body + end).pages[0]
+            XCTAssertEqual(page.runs.count, plain.runs.count)
+            for (a, b) in zip(plain.runs, page.runs) {
+                let expected = turn.vector(a.xSP - origin.xSP, a.ySP - origin.ySP)
+                XCTAssertEqual(b.xSP, origin.xSP + expected.x)
+                XCTAssertEqual(b.ySP, origin.ySP + expected.y)
+                XCTAssertEqual(b.quarterTurns, turn)
+                XCTAssertEqual(b.advanceSP, a.advanceSP)
+            }
+            let rule = try XCTUnwrap(page.rules.first)
+            let unrotated = try XCTUnwrap(plain.rules.first)
+            XCTAssertEqual(rule.widthSP, turn == .half ? unrotated.widthSP : unrotated.heightSP)
+            XCTAssertEqual(rule.heightSP, turn == .half ? unrotated.heightSP : unrotated.widthSP)
+            XCTAssertEqual(page.rules.count, 1)
+        }
+    }
+
+    func testNestedCopiedAndDiscardedBoxesKeepPhysicalScope() throws {
+        let box = start() + "A" + start("-90") + "B" + end + "C" + end
+        let page = try compile(#"\setbox0=\hbox{"# + box + #"}\setbox1=\hbox{"# + start() + #"X}\copy0\kern20pt\copy0 Z"#).pages[0]
+        XCTAssertEqual(page.runs.map(\.text), ["A", "B", "C", "A", "B", "C", "Z"])
+        XCTAssertEqual(page.runs.map(\.quarterTurns), [.left, nil, .left, .left, nil, .left, nil])
+        XCTAssertEqual(page.runs[4].xSP - page.runs[1].xSP, page.runs[3].xSP - page.runs[0].xSP)
+        XCTAssertEqual(page.runs[4].ySP, page.runs[1].ySP)
+        XCTAssertTrue(page.rules.isEmpty)
+        XCTAssertEqual(page.paintOrder?.count, page.runs.count)
+    }
+
+    func testNavigationFollowsTheSamePhysicalTransform() throws {
+        let body = #"A\kern10pt\hypertarget{target}{B}\href{https://example.org}{CD}"#
+        let plainDocument = try compile(body)
+        let plain = plainDocument.pages[0]
+        let document = try compile(start() + body + end)
+        let page = document.pages[0], origin = plain.runs[0]
+        let before = try XCTUnwrap(plain.anchors.first), after = try XCTUnwrap(page.anchors.first)
+        XCTAssertEqual(after.xSP, origin.xSP + before.ySP - origin.ySP)
+        XCTAssertEqual(after.ySP, origin.ySP - before.xSP + origin.xSP)
+        XCTAssertEqual(page.runs.filter { $0.link != nil }.map(\.quarterTurns), [.left, .left])
+        let dvi = String(decoding: try document.classicDVI(), as: UTF8.self)
+        XCTAssertTrue(dvi.contains("/DEST pdfmark"))
+        XCTAssertTrue(dvi.contains("/Subtype /Link /ANN pdfmark"))
+        XCTAssertEqual(dvi.components(separatedBy: "90 neg rotate").count - 1, page.runs.count)
+        func rectangles(_ data: String) -> [[Double]] {
+            data.components(separatedBy: "/Rect [").dropFirst().map {
+                $0.prefix(while: { $0 != "]" }).split(separator: " ").compactMap { Double($0) }
+            }
+        }
+        let unrotated = try XCTUnwrap(rectangles(String(decoding: try plainDocument.classicDVI(), as: UTF8.self)).first)
+        let rotated = rectangles(dvi)
+        XCTAssertEqual(rotated.count, 2)
+        let bp = 7200.0 / (7227 * 65536)
+        let ox = Double(origin.xSP) * bp, oy = Double(page.heightSP - origin.ySP) * bp
+        let expected = [ox - (unrotated[3] - oy), oy + (unrotated[0] - ox),
+                        ox - (unrotated[1] - oy), oy + (unrotated[2] - ox)]
+        let union = [rotated.map { $0[0] }.min()!, rotated.map { $0[1] }.min()!,
+                     rotated.map { $0[2] }.max()!, rotated.map { $0[3] }.max()!]
+        // DVI pdfmark coordinates are serialized to five decimal places.
+        for (actual, value) in zip(union, expected) { XCTAssertEqual(actual, value, accuracy: 0.00002) }
+    }
+
+    func testPGFPathsAndClipsRotateAfterTheirOwnTransform() throws {
+        let picture = #"\special{ps: }\special{ps::[begin]}\special{ps:: pgfo 4 8 0 0 pgfe clip newpath [1 0 0 1 2 3] concat 0 0 moveto 5 7 lineto pgfstr pgfc}\special{ps::[end]}"#
+        let original = try compile("A" + picture).pages[0]
+        let rotated = try compile(start() + "A" + picture + end).pages[0]
+        let origin = original.runs[0]
+        let path = try XCTUnwrap(original.paths?.first), result = try XCTUnwrap(rotated.paths?.first)
+        func transformed(_ segments: [PagePath.Segment]) -> [PagePath.Segment] {
+            segments.map { item in
+                var copy = item
+                for i in stride(from: 0, to: item.pointsSP.count, by: 2) {
+                    copy.pointsSP[i] = origin.xSP + item.pointsSP[i+1] - origin.ySP
+                    copy.pointsSP[i+1] = origin.ySP - item.pointsSP[i] + origin.xSP
+                }
+                return copy
+            }
+        }
+        XCTAssertEqual(result.segments, transformed(path.segments))
+        XCTAssertEqual(result.clips[0].segments, transformed(path.clips[0].segments))
+        XCTAssertEqual(result.widthSP, path.widthSP)
+        XCTAssertThrowsError(try compile(#"\special{ps: }\special{ps::[begin]}"# + start() + end + #"\special{ps::[end]}"#))
+    }
+
+    func testReaderFrameAndJSONPreserveOrientation() throws {
+        let reader = ReaderPageLayout(paperWidthMM: 120, paperHeightMM: 160,
+            marginsMM: .init(top: 10, right: 10, bottom: 10, left: 10), textScalePercent: 150)
+        let result = try compile(start() + "ABC" + end, reader: reader)
+        let copy = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(result))
+        XCTAssertEqual(copy.pages[0].runs.map(\.quarterTurns), [.left, .left, .left])
+        XCTAssertEqual(copy.pages[0].runs[0].offset(byX: 10, y: 20).quarterTurns, .left)
+    }
+
+    func testNonOrthogonalAndUnbalancedScopesAreDiagnostics() throws {
+        for (body, message) in [
+            (start("45") + "A" + end, "exact multiple of 90"),
+            (start("90.0000000000000000000001") + "A" + end, "exact multiple of 90"),
+            (start("nan") + "A" + end, "Unsupported graphics rotation"),
+            (start("360090") + "A" + end, "Unsupported graphics rotation"),
+            (end + "A", "restore without a saved rotation"),
+            (start() + "A", "Unclosed graphics rotation"),
+            (start() + "A\\newpage B" + end, "Unclosed graphics rotation")
+        ] {
+            XCTAssertThrowsError(try compile(body)) { XCTAssertTrue(String(describing: $0).contains(message), String(describing: $0)) }
+        }
+        XCTAssertTrue(try compile(start("0") + "A" + end).pages[0].runs.allSatisfy { $0.quarterTurns == nil })
+    }
+}

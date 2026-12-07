@@ -8,6 +8,8 @@ extension EngineJob {
         13: "normallineskiplimit", 53: "jot", 68: "fboxrule", 69: "fboxsep", 58: "labelwidth", 59: "labelsep",
         91: "unitlength", 84: "tabbingsep", 85: "arraycolsep", 86: "tabcolsep", 87: "arrayrulewidth", 88: "doublerulesep",
         89: "@wholewidth", 90: "@halfwidth", 92: "@picht", 99: "@xdim", 100: "@ydim",
+        93: "@ovxx", 94: "@ovyy", 95: "@ovdx", 96: "@ovdy", 97: "@ovro", 98: "@ovri",
+        101: "@linelen", 104: "@dashdim",
         11: "p@", 12: "z@", 47: "@tempdima", 48: "@tempdimb",
         49: "@tempdimc", 113: "headheight", 114: "headsep", 115: "footskip",
         122: "marginparsep", 123: "marginparpush", 111: "oddsidemargin", 112: "evensidemargin",

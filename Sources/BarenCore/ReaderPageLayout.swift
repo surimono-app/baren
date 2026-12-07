@@ -126,7 +126,7 @@ struct ReaderPageFrame {
                          role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
                          glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
                          japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
-                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(physical), fillRGB: run.fillRGB)
+                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(physical), fillRGB: run.fillRGB, quarterTurns: run.quarterTurns)
             }
             let rules = page.rules.map {
                 PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),

@@ -106,6 +106,10 @@ private struct ClassicDVIWriter {
         try setInk(glyph.fillRGB)
         try select(Font(name: font, size: glyph.sizeSP))
         try move(glyph.xSP, glyph.ySP)
+        if let turn = glyph.quarterTurns, turn != .zero {
+            try special("ps: gsave currentpoint currentpoint translate " + String(turn.rawValue * 90)
+                        + " neg rotate neg exch neg exch translate")
+        }
         // dvips performs device-space rounding differently for relative moves
         // and ordinary character advancement. Preserve the DVI text run when
         // the next Page IR position really follows this font's natural width.
@@ -119,6 +123,9 @@ private struct ClassicDVIWriter {
         if slot < 128 { data.append(slot) }
         else { data.append(contentsOf: [128, slot]) }
         x += width
+        if let turn = glyph.quarterTurns, turn != .zero {
+            try special("ps: currentpoint grestore moveto")
+        }
     }
 
     mutating func rule(_ rule: PageRule) throws {
@@ -199,9 +206,13 @@ private struct ClassicDVIWriter {
               Int32(exactly: height) != nil, Int32(exactly: depth) != nil else {
             throw error("invalid linked glyph dimensions")
         }
+        let turn = glyph.quarterTurns ?? .zero
+        let corners = [(Int64(0), -height), (width, -height), (Int64(0), depth), (width, depth)]
+            .map { turn.vector($0.0, $0.1) }
         return LinkRectangle(target: target, baseline: glyph.ySP, source: glyph.source,
-                             maximumGap: glyph.sizeSP, left: glyph.xSP,
-                             top: glyph.ySP - height, right: glyph.xSP + width, bottom: glyph.ySP + depth)
+                             maximumGap: glyph.sizeSP, left: glyph.xSP + corners.map(\.x).min()!,
+                             top: glyph.ySP + corners.map(\.y).min()!,
+                             right: glyph.xSP + corners.map(\.x).max()!, bottom: glyph.ySP + corners.map(\.y).max()!)
     }
 
     mutating func annotation(_ rectangle: LinkRectangle, height: Int64) throws {

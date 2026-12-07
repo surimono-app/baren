@@ -112,6 +112,11 @@
       const textLines = [];
       function endLine() { line = null; previous = null; lineRecord = null; ++textBarrier; }
       function appendDrawable(node, r) {
+        if (r.quarterTurns) {
+          const group = make("g", {transform:"rotate(" + (-90 * r.quarterTurns) + " " +
+            unit(r.xSP,"rotation x") + " " + unit(r.ySP,"rotation y") + ")"});
+          group.append(node); node = group;
+        }
         const target = linkURL(r.link);
         if (!target) { svg.append(node); return; }
         const a = make("a", {href:target, "aria-label":r.text});
@@ -128,7 +133,7 @@
         const sameBaseline = previous && r.ySP === previous.ySP;
         // Separate visible baselines preserve copied line breaks and each
         // link's own hit rectangle. Only empty print aliases may later move.
-        if (!line || !sameBaseline || r.sizeSP !== previous.sizeSP ||
+        if (!line || !sameBaseline || r.quarterTurns || previous.quarterTurns || r.sizeSP !== previous.sizeSP ||
             r.link !== previous.link || r.fillRGB !== previous.fillRGB || Boolean(r.texFont) !== Boolean(previous.texFont) ||
             (!r.texFont && r.fontFace !== previous.fontFace) || r.role !== previous.role ||
             r.xSP < previous.xSP || gap > r.sizeSP * 1.5) {
@@ -211,6 +216,9 @@
         const x = unit(r.xSP,"x"), size = unit(r.sizeSP,"font size");
         let y = unit(r.ySP,"y");
         integer(r.advanceSP,"advance");
+        if (r.quarterTurns != null && (!Number.isInteger(r.quarterTurns) || r.quarterTurns < 0 || r.quarterTurns > 3))
+          throw new Error("Invalid glyph rotation");
+        if (r.quarterTurns) endLine();
         // SVG/PDF engines may ignore page-level CSS on SVG text. The font
         // attribute also lets standalone SVG select the matching packaged face.
         const attrs = {x, y, "font-family":"BarenRoman", "font-size":size, fill:ink(r.fillRGB)};
