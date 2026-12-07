@@ -112,6 +112,7 @@ struct PGFDriver {
             source = special.source
             try charge(1)
             switch special.body {
+            case .setup: break
             case .object: break
             case .origin:
                 guard !section && !picture else { throw error("Unexpected PGF origin in picture") }

@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "scope": "Exact shipped dvips setup declarations from the pinned PGF source; no whitespace or token normalization.",
+  "referenceSources": {
+    "tex/generic/pgf/systemlayer/pgfsys-dvips.def": "6e558ec5550776ad64591520db3bd8a12f7e8b92f539717fc8a4b6d883cdd3e4",
+    "tex/generic/pgf/systemlayer/pgfsys-common-postscript.def": "5f74fbd2c65686ee3c5a0b71869bfd33e041ba282a336d32b39331a4222e3304",
+    "tex/generic/pgf/utilities/pgfutil-latex.def": "6afcd415b6831a153969f66e8b06e9045fe5a5a40239ef51d76de757105396a2"
+  },
+  "declarations": [
+    {
+      "id": 0,
+      "name": "pgfHrgb",
+      "payload": "! /pgfHrgb{/pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfArgb} def /pgfdir { dup 0 moveto dup 5 index lineto } bind def} bind def",
+      "sha256": "46fd1904c08f1ca6b7c8dadf43b5f01821c65675076e285ef8241e4ea0f1b863"
+    },
+    {
+      "id": 1,
+      "name": "pgfVrgb",
+      "payload": "! /pgfVrgb{/pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfArgb} def /pgfdir { dup 0 exch moveto dup 5 index exch lineto } bind def} bind def",
+      "sha256": "799878a867b33c2692d35f595a9d19891c41d7770f5698ced127b68f9a784bbb"
+    },
+    {
+      "id": 2,
+      "name": "pgfArgb",
+      "payload": "! /pgfArgb{ /pgfdiff 8 index round cvi 8 index round cvi sub 2 mul 1 add def 2 index 6 index sub pgfdiff div 2 index 6 index sub pgfdiff div 2 index 6 index sub pgfdiff div pgfheight 9 index 9 index 9 index 14 index pgfdiff { 3 index 3 index 3 index setrgbcolor pgfdir stroke 4 -1 roll 7 index add 4 -1 roll 6 index add 4 -1 roll 5 index add 4 -1 roll .5 sub } repeat mark 15 1 roll cleartomark exch pop }bind def ",
+      "sha256": "8540bdf2aeeac9cfb4b8b5d5ce1a8d6e71ec7386d0b5c575fc339646d8de73bc"
+    },
+    {
+      "id": 3,
+      "name": "pgfR1rgb",
+      "payload": "! /pgfR1rgb{ newpath dup dup dup 0 360 arc clip newpath dup /pgfendx exch def /pgfendy exch def 0.875 setlinewidth [] 0 setdash /pgfshade {pgfRrgb} def /pgfstartx exch def /pgfstarty exch def /pgfdiffx pgfendx pgfstartx sub def /pgfdiffy pgfendy pgfstarty sub def dup /pgfdomb exch def }bind def ",
+      "sha256": "07459470552ff3a60a9927cac2b35e554969c09441aa3b7333aafeafdeda3500"
+    },
+    {
+      "id": 4,
+      "name": "pgfR2rgb",
+      "payload": "! /pgfR2rgb{ newpath 0.5 add pgfcircx pgfcircy 3 2 roll 0 360 arc setrgbcolor fill pop}bind def ",
+      "sha256": "6be4ec7e5da2f431d94a7e52d55bfb340ae1652cb8915927a13628c4cd5ccde7"
+    },
+    {
+      "id": 5,
+      "name": "pgfRrgb",
+      "payload": "! /pgfRrgb{ /pgfdiff 8 index round cvi 8 index round cvi sub 4 mul 1 add def /pgfcircx pgfstartx 9 index pgfdiffx pgfdomb div mul add def /pgfcircy pgfstarty 9 index pgfdiffy pgfdomb div mul add def /pgfcircxe pgfstartx 8 index pgfdiffx pgfdomb div mul add def /pgfcircye pgfstarty 8 index pgfdiffy pgfdomb div mul add def /pgfxstep pgfcircxe pgfcircx sub pgfdiff div def /pgfystep pgfcircye pgfcircy sub pgfdiff div def 2 index 6 index sub pgfdiff div 2 index 6 index sub pgfdiff div 2 index 6 index sub pgfdiff div 8 index 8 index 8 index 13 index pgfdiff { 3 index 3 index 3 index setrgbcolor pgfcircx pgfcircy 2 index 0 360 arc closepath stroke 4 -1 roll 6 index add 4 -1 roll 5 index add 4 -1 roll 4 index add 4 -1 roll .25 sub /pgfcircx pgfcircx pgfxstep add def /pgfcircy pgfcircy pgfystep add def } repeat mark 14 1 roll cleartomark exch pop }bind def",
+      "sha256": "c3c23c3c17750e730602b42d2d94323f091392836ee9f9cece15155aebd5275d"
+    },
+    {
+      "id": 6,
+      "name": "pgfHcmyk",
+      "payload": "! /pgfHcmyk{ /pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfAcmyk} def /pgfdir { dup 0 moveto dup 6 index lineto } bind def} bind def",
+      "sha256": "23d97d6721b17ea520b5bd029258174a8226dc9fb5bcd6b960da9991438ae12d"
+    },
+    {
+      "id": 7,
+      "name": "pgfVcmyk",
+      "payload": "! /pgfVcmyk{ /pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfAcmyk} def /pgfdir { dup 0 exch moveto dup 6 index exch lineto } bind def} bind def",
+      "sha256": "9c523ef5d11cd5c2c6a5f208da6b50d14e50c820fe2aa768bec9ad6ef14ff225"
+    },
+    {
+      "id": 8,
+      "name": "pgfAcmyk",
+      "payload": "! /pgfAcmyk{ /pgfdiff 10 index round cvi 10 index round cvi sub 2 mul 1 add def 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div pgfheight 12 index 12 index 12 index 12 index 18 index pgfdiff { 4 index 4 index 4 index 4 index setcmykcolor pgfdir stroke 5 -1 roll 9 index add 5 -1 roll 8 index add 5 -1 roll 7 index add 5 -1 roll 6 index add 5 -1 roll .5 sub } repeat mark 19 1 roll cleartomark exch pop }bind def ",
+      "sha256": "4e9738bd685534e1de144a637aaec6d532039d7807a1b0446f08b0c29ff3541f"
+    },
+    {
+      "id": 9,
+      "name": "pgfR1cmyk",
+      "payload": "! /pgfR1cmyk{ newpath dup dup dup 0 360 arc clip newpath dup /pgfendx exch def /pgfendy exch def 0.875 setlinewidth [] 0 setdash /pgfshade {pgfRcmyk} def /pgfstartx exch def /pgfstarty exch def /pgfdiffx pgfendx pgfstartx sub def /pgfdiffy pgfendy pgfstarty sub def dup /pgfdomb exch def }bind def ",
+      "sha256": "0ef6837df508db2057a163c14970cb94ba43df302cc2a40dbf0f4de8fdad9247"
+    },
+    {
+      "id": 10,
+      "name": "pgfR2cmyk",
+      "payload": "! /pgfR2cmyk{ newpath 0.5 add pgfcircx pgfcircy 3 2 roll 0 360 arc setcmykcolor fill pop}bind def ",
+      "sha256": "cb553a5d3962c46504ba264f123dc1b112c107b3267707e99fcee4f03b86b01e"
+    },
+    {
+      "id": 11,
+      "name": "pgfRcmyk",
+      "payload": "! /pgfRcmyk{ /pgfdiff 10 index round cvi 10 index round cvi sub 4 mul 1 add def /pgfcircx pgfstartx 11 index pgfdiffx pgfdomb div mul add def /pgfcircy pgfstarty 11 index pgfdiffy pgfdomb div mul add def /pgfcircxe pgfstartx 10 index pgfdiffx pgfdomb div mul add def /pgfcircye pgfstarty 10 index pgfdiffy pgfdomb div mul add def /pgfxstep pgfcircxe pgfcircx sub pgfdiff div def /pgfystep pgfcircye pgfcircy sub pgfdiff div def 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div 3 index 8 index sub pgfdiff div 11 index 11 index 11 index 11 index 17 index pgfdiff { 4 index 4 index 4 index 4 index setcmykcolor pgfcircx pgfcircy 2 index 0 360 arc closepath stroke 5 -1 roll 8 index add 5 -1 roll 7 index add 5 -1 roll 6 index add 5 -1 roll 5 index add 5 -1 roll .25 sub /pgfcircx pgfcircx pgfxstep add def /pgfcircy pgfcircy pgfystep add def } repeat mark 18 1 roll cleartomark exch pop }bind def",
+      "sha256": "c9cd6aaccbdbd59f5d378e2c697c4b7f184000d1930271b39e4528e58b47a570"
+    },
+    {
+      "id": 12,
+      "name": "pgfHgray",
+      "payload": "! /pgfHgray{ /pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfAgray} def /pgfdir { dup 0 moveto dup 3 index lineto } bind def} bind def",
+      "sha256": "b976468778298f83da16fab80879881598c454776cdd77fa5202d7327f7b884e"
+    },
+    {
+      "id": 13,
+      "name": "pgfVgray",
+      "payload": "! /pgfVgray{ /pgfheight exch def 0.75 setlinewidth [] 0 setdash /pgfshade {pgfAgray} def /pgfdir { dup 0 exch moveto dup 3 index exch lineto } bind def} bind def",
+      "sha256": "dd323fda237cf03eeadaaaa6b91effc9c369b1f3ad3bd3de710a5d8b3b234f0b"
+    },
+    {
+      "id": 14,
+      "name": "pgfAgray",
+      "payload": "! /pgfAgray{ /pgfdiff 4 index round cvi 4 index round cvi sub 2 mul 1 add def dup 2 index sub pgfdiff div pgfheight 3 index 6 index pgfdiff { 1 index setgray pgfdir stroke exch 3 index add exch .5 sub } repeat mark 7 1 roll cleartomark exch pop }bind def ",
+      "sha256": "8f4734790bd1c1aa0ed7d539abe84c9de3fc6addb52bc083776f2252375870f9"
+    },
+    {
+      "id": 15,
+      "name": "pgfR1gray",
+      "payload": "! /pgfR1gray{ newpath dup dup dup 0 360 arc clip newpath dup /pgfendx exch def /pgfendy exch def 0.875 setlinewidth [] 0 setdash /pgfshade {pgfRgray} def /pgfstartx exch def /pgfstarty exch def /pgfdiffx pgfendx pgfstartx sub def /pgfdiffy pgfendy pgfstarty sub def dup /pgfdomb exch def }bind def ",
+      "sha256": "dbe36bb1b152e11a9e0778994d45004f00394e535ae6cabc67aaed46eb64106a"
+    },
+    {
+      "id": 16,
+      "name": "pgfR2gray",
+      "payload": "! /pgfR2gray{ newpath 0.5 add pgfcircx pgfcircy 3 2 roll 0 360 arc setgray fill pop}bind def ",
+      "sha256": "060be227aa6ec8033807a7ffe6fe03223af75056982d2cb1a84d2aa981657bf7"
+    },
+    {
+      "id": 17,
+      "name": "pgfRgray",
+      "payload": "! /pgfRgray{ /pgfdiff 4 index round cvi 4 index round cvi sub 4 mul 1 add def /pgfcircx pgfstartx 5 index pgfdiffx pgfdomb div mul add def /pgfcircy pgfstarty 5 index pgfdiffy pgfdomb div mul add def /pgfcircxe pgfstartx 4 index pgfdiffx pgfdomb div mul add def /pgfcircye pgfstarty 4 index pgfdiffy pgfdomb div mul add def /pgfxstep pgfcircxe pgfcircx sub pgfdiff div def /pgfystep pgfcircye pgfcircy sub pgfdiff div def dup 2 index sub pgfdiff div 2 index 5 index pgfdiff { 1 index setgray pgfcircx pgfcircy 2 index 0 360 arc closepath stroke exch 2 index add exch .25 sub /pgfcircx pgfcircx pgfxstep add def /pgfcircy pgfcircy pgfystep add def } repeat mark 6 1 roll cleartomark exch pop }bind def",
+      "sha256": "10db0bc4a14aa2c2113eab2b531e3249277b914a0580b5dc5bc85ef1cbcbc34d"
+    },
+    {
+      "id": 18,
+      "name": "pgfsc",
+      "payload": "!  /pgfsc{}bind def/pgffc{}bind def/pgfstr{stroke}bind def/pgffill{fill}bind def/pgfeofill{eofill}bind def/pgfe{a dup 0 rlineto exch 0 exch rlineto neg 0 rlineto closepath}bind def/pgfw{setlinewidth}bind def/pgfs{save pgfpd 72 Resolution div 72 VResolution div neg scale magscale{1 DVImag div dup scale}if pgfx neg pgfy neg translate pgffoa .setopacityalpha}bind def/pgfr{pgfsd restore}bind def userdict begin/pgfo{pgfsd /pgfx currentpoint /pgfy exch def def @beginspecial}bind def /pgfc{newpath @endspecial pgfpd}bind def /pgfsd{globaldict /pgfdelta /delta where {pop delta} {0} ifelse put}bind def/pgfpd{/delta globaldict /pgfdelta get def}bind def /.setblendmode where {pop} {/.setblendmode{pop}def} ifelse /.setfillconstantalpha where {pop /.setopacityalpha {.setfillconstantalpha} def} {/.setopacityalpha where {pop} {/.setopacityalpha {pop} def} ifelse} ifelse /.pgfsetfillopacityalpha{/pgffoa exch def /.setfillconstantalpha where {pop pgffoa .setfillconstantalpha} {/pgffill{gsave pgffoa .setopacityalpha fill 1 .setopacityalpha newpath fill grestore newpath}bind def /pgfeofill{gsave pgffoa .setopacityalpha eofill 1 .setopacityalpha newpath eofill grestore newpath}bind def} ifelse} bind def /.pgfsetstrokeopacityalpha{/pgfsoa exch def /.setstrokeconstantalpha where {pop pgfsoa .setstrokeconstantalpha} {/pgfstr{gsave pgfsoa .setopacityalpha stroke grestore newpath}bind def} ifelse}bind def /pgffoa 1 def /pgfsoa 1 def /.pushpdf14devicefilter where {pop [userdict /bop-hook known {userdict /bop-hook get aload pop} if {0 .pushpdf14devicefilter} aload pop] cvx userdict exch /bop-hook exch put [userdict /eop-hook known {userdict /eop-hook get aload pop} if {.poppdf14devicefilter} aload pop] cvx userdict exch /eop-hook exch put} if systemdict /pdfmark known not {userdict /pdfmark systemdict /cleartomark get put} if end ",
+      "sha256": "a488120809541ac7b2b8275c6b1184cc0ad6ba8ee8056f4ff2772257bf318565"
+    },
+    {
+      "id": 19,
+      "name": "pgfwritesamplecmyk",
+      "payload": "!  /pgfwritesamplecmyk { 4 index 0 5 index pgfcheckcolorrange 255 mul round cvi put 4 index 1 4 index pgfcheckcolorrange 255 mul round cvi put 4 index 2 3 index pgfcheckcolorrange 255 mul round cvi put 4 index 3 2 index pgfcheckcolorrange 255 mul round cvi put pop pop pop pop } bind def /pgfwritesamplergb { 3 index 0 4 index pgfcheckcolorrange 255 mul round cvi put 3 index 1 3 index pgfcheckcolorrange 255 mul round cvi put 3 index 2 2 index pgfcheckcolorrange 255 mul round cvi put pop pop pop } bind def /pgfwritesamplegray { pgfcheckcolorrange 16777215 mul round cvi 1 index 0 2 index -16 bitshift put 1 index 1 2 index 65535 and -8 bitshift put 1 index 2 2 index 255 and put pop } bind def /pgfcheckcolorrange { dup 0.0 lt {pop 0.0} if dup 1.0 gt {pop 1.0} if } bind def /pgfchanneldepthcmyk 8 def /pgfchanneldepthrgb 8 def /pgfchanneldepthgray 24 def /pgfcolorsamplecmyk 4 string def /pgfcolorsamplergb 3 string def /pgfcolorsamplegray 3 string def /pgfrangecmyk [0 1 0 1 0 1 0 1] def /pgfrangergb [0 1 0 1 0 1] def /pgfrangegray [0 1] def ",
+      "sha256": "823a57237c09bd327d99be37bfd1d81b2a144cd971bd0022a49b9479af4a0e27"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\ELTrace#1{\typeout{BAREN-EL:#1;page=\thepage}}
+\AddToHook{shipout/foreground}{\ELTrace{foreground}}
+\AddToHook{shipout/background}{\ELTrace{background}}
+\AddToHookNext{shipout/foreground}{\ELTrace{fg-once}\AddToHookNext{shipout/foreground}{\ELTrace{fg-added-inside}}}
+\AddToHookNext{shipout/background}{\ELTrace{bg-once}\AddToHookNext{shipout/background}{\ELTrace{bg-added-inside}}}
+\begin{document}
+A\par\newpage B\par\newpage
+\ELTrace{body}
+\end{document}

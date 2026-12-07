@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\newcount\ELCalls
+\def\ELState{OUTER}
+\def\ELTrace#1{\global\advance\ELCalls1\typeout{BAREN-EL:#1;order=\the\ELCalls;state=\ELState;page=\thepage}}
+\AddToHook{shipout/before}{\def\ELState{BEFORE}\ELTrace{before}}
+\AddToHook{shipout/foreground}{\ELTrace{foreground-entry}\def\ELState{FOREGROUND}\ELTrace{foreground-local}}
+\AddToHook{shipout/background}{\ELTrace{background-entry}\def\ELState{BACKGROUND}\ELTrace{background-local}}
+\AddToHook{shipout}{\ELTrace{generic}}
+\AddToHook{shipout/after}{\ELTrace{after}}
+\begin{document}
+X\par\newpage
+\ELTrace{body}
+\end{document}

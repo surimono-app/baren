@@ -176,6 +176,7 @@ public struct EngineResult: Sendable {
     var packedColumnTopGlues: [TeXGlue] = []
     var packedFootnoteSeparators: [FootnoteSeparator] = []
     var dviHeaderFiles: [String] = []
+    var dviPGFPrologs: [Int] = []
 }
 
 public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Sendable {

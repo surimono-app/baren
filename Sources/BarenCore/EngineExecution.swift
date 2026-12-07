@@ -406,6 +406,7 @@ extension EngineJob {
         }
     }
     func execute(_ t: TeXToken) throws {
+        try checkStandardOutputLayerToken(t)
         // This continuation must not consume an assignment prefix or end a
         // text run until it has checked the public update macro. In fallback
         // mode that macro can begin with a different assignment or characters.
@@ -1109,6 +1110,16 @@ extension EngineJob {
             firstPageDVIMaterial += material
         case "special":
             let payload = try spellTokens(expandList(argument()))
+            if isPackingStandardOutputLayer {
+                guard let index = PGFStandardPrologs.index(of: payload) else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
+                // A declaration in a discarded box or an unplaced leader
+                // must never become a document prolog. The layer adapter
+                // records only nodes that reach its final packed list.
+                emit(.pgfSpecial(PGFSpecial(body: .setup(index), source: t.point), t.point))
+                break
+            }
             if let paper = try dviPaperSpecial(payload, at: t.point) {
                 guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
                 guard engineProfile == .standard || engineProfile == .dvi else {

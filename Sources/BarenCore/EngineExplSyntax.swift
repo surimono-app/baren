@@ -421,6 +421,7 @@ extension EngineJob {
     \let\prop_put:Nnx\prop_put:Nne
 
     \let\group_begin:\begingroup \let\group_end:\endgroup
+    \let\color_group_begin:\group_begin: \let\color_group_end:\group_end:
     \let\tl_set_eq:NN\cs_set_eq:NN
     \protected\def\tl_clear:N#1{\cs_set_eq:NN#1\c_empty_tl}
     \cs_generate_variant:Nn\tl_set:Nn{Ne,No,NV,cn}

@@ -271,6 +271,7 @@ extension EngineJob {
             if case .glue(let last) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
             else { verticalBoxLevels[level].lastSkip = TeXGlue() }
             let token = try expandedOperand("end of vbox")
+            try checkStandardOutputLayerToken(token)
             let name = primitiveName(token) ?? ""
             if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" { break }
             try checkRunningHeadToken(token)

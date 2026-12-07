@@ -21,6 +21,11 @@ extension EngineJob {
     // original robust sloppy call is suppressed by protect=noexpand here;
     // its underlying protected implementation must not be executed instead.
     static let standardOutputStateDefinitions = #"""
+    \newbox\baren@shipoutlayerbox
+    \expandafter\let\csname l__shipout_tmp_box\endcsname\baren@shipoutlayerbox
+    \let\@kernel@before@shipout@background\@empty
+    \let\@kernel@after@shipout@background\@empty
+    \let\@kernel@after@shipout@lastpage\@empty
     \let\document@default@language\m@ne
     \let\@dischyph\-
     \def\@activechar@info#1{\@latex@info@no@line{Active #1 character found while
@@ -134,11 +139,18 @@ extension EngineJob {
         try resetStandardTypesetProtection()
         try executeStandardOutputHook("shipout/before")
         try checkStandardShipoutContinuation()
-        try checkUnsupportedStandardPaintingHooks()
         if context.transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
+        let foregroundDeclarations = try executeStandardOutputLayer("shipout/foreground")
+        let backgroundDeclarations = try executeStandardOutputLayer("shipout/background")
+        guard dviPGFPrologs.count + foregroundDeclarations.count + backgroundDeclarations.count <= 1024 else {
+            throw fail("Standard PGF prolog declaration limit exceeded")
+        }
+        // Hooks execute foreground first, but the physical list prepends the
+        // background and appends the foreground around the shipped body.
+        dviPGFPrologs += backgroundDeclarations + foregroundDeclarations
+        try checkUnsupportedStandardLastpageHook()
         try executeStandardOutputHook("shipout")
         try checkStandardShipoutContinuation()
-        try checkUnsupportedStandardPaintingHooks()
         guard try effectiveMagnification() == 1000 else {
             throw fail("Non-default physical page magnification is not supported by the renderer")
         }
@@ -212,17 +224,6 @@ extension EngineJob {
         }
         try executeStandardOutputActions([controlToken("set@typeset@protect")])
         try checkStandardShipoutContinuation()
-    }
-
-    private func checkUnsupportedStandardPaintingHooks() throws {
-        for name in ["shipout/foreground", "shipout/background", "shipout/lastpage"] {
-            let registered = namedHooks[name] ?? DocumentHook()
-            let contributions = registered.contributions(labels: registered.names, reversed: false)
-                + registered.nextContributions
-            guard !contributions.contains(where: { !$0.tokens.isEmpty }) else {
-                throw fail("A nonempty " + name + " hook during standard page output is unsupported")
-            }
-        }
     }
 
     private func executeStandardOutputHook(_ hook: String) throws {

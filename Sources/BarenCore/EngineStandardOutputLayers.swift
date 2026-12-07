@@ -1,0 +1,189 @@
+// LaTeX-derived box grouping follows latex.ltx's shipout picture overlay.
+// See Notices/LaTeX-command-format.md for the original source and license.
+extension EngineJob {
+    private func standardOutputLayerTokens(_ source: String) throws -> [TeXToken] {
+        var categories = TeXCategories()
+        for character: Unicode.Scalar in ["@", "_", ":"] { categories[character] = 11 }
+        let reader = TeXReader(file: "<standard shipout layer>", text: source)
+        var result: [TeXToken] = []
+        while let token = try reader.next(categories: categories, endLineCharacter: -1) { result.append(token) }
+        return result
+    }
+    private func hasStandardOutputHookCode(_ name: String) -> Bool {
+        let hook = namedHooks[name] ?? DocumentHook()
+        return (hook.contributions(labels: hook.names, reversed: false) + hook.nextContributions)
+            .contains { !$0.tokens.isEmpty }
+    }
+
+    func checkUnsupportedStandardLastpageHook() throws {
+        guard !hasStandardOutputHookCode("shipout/lastpage"),
+              try hasKernelMeaning(controlToken("@kernel@after@shipout@lastpage"), named: "@kernel@after@shipout@lastpage") else {
+            throw fail("A nonempty shipout/lastpage hook during standard page output is unsupported")
+        }
+    }
+
+    // Execute real box groups so assignments, mode tests and aftergroup keep
+    // their ordinary TeX lifetime. Only an empty painted list is admitted;
+    // this is not an implementation of arbitrary page overlay drawing.
+    func executeStandardOutputLayer(_ name: String) throws -> [Int] {
+        let background = name == "shipout/background"
+        let before = controlToken("@kernel@before@shipout@background")
+        let after = controlToken("@kernel@after@shipout@background")
+        let hasBefore = try background && !hasKernelMeaning(before, named: "@kernel@before@shipout@background")
+        guard hasStandardOutputHookCode(name) || hasBefore else { return [] }
+        guard !isPackingStandardOutputLayer, !inMathMode, pending.isEmpty else {
+            throw fail("Nested or pending text at a standard shipout layer is unsupported")
+        }
+        for primitive in ["setbox", "hbox", "vbox", "kern", "box", "wd", "ht", "dp", "hss", "vss", "ignorespaces"] {
+            let token = controlToken(primitive)
+            guard sameMeaning(getMeaning(token), nil, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined " + primitive + " in a standard shipout layer is unsupported")
+            }
+        }
+        guard try hasKernelMeaning(controlToken("baren@shipoutlayerbox"), named: "baren@shipoutlayerbox") else {
+            throw fail("A redefined temporary box in a standard shipout layer is unsupported")
+        }
+        guard try hasKernelMeaning(controlToken("l__shipout_tmp_box"), named: "l__shipout_tmp_box") else {
+            throw fail("A redefined temporary box in a standard shipout layer is unsupported")
+        }
+        // The supported physical output profile has the stock one-inch
+        // origins. An emulated backend origin must not silently change the
+        // box list observed by a layer program.
+        guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
+            throw fail("A nonstandard backend origin in a standard shipout layer is unsupported")
+        }
+        let oldLayout = pageProbe
+        let oldIndex = pageProbeIndex
+        let firstEvent = events.count
+        let oldState = state
+        let oldGeometry = explicitGeometry
+        let oldSpanningDirty = spanningSettingsDirty
+        let oldGroupDepth = saved.count
+        pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: false)
+        pageProbeIndex = firstEvent
+        isPackingStandardOutputLayer = true
+        defer {
+            events.removeSubrange(firstEvent..<events.count)
+            pageProbe = oldLayout
+            pageProbeIndex = oldIndex
+            explicitGeometry = oldGeometry
+            spanningSettingsDirty = oldSpanningDirty
+            isPackingStandardOutputLayer = false
+        }
+        let fuzz = state.dimensions["vfuzz", default: 6554]
+        let badness = state.paragraph.verticalBadness
+        // The original outer vbox suppresses packing warnings; its first
+        // inner hbox restores the caller's values before evaluating the hook.
+        try scanArgument(standardOutputLayerTokens("\\vfuzz1073741823sp\\vbadness2147483647 ")) {
+            while let token = try nextExpanded() { try execute(token) }
+        }
+        let prefix = try standardOutputLayerTokens("{\\color_group_begin: \\setbox\\baren@shipoutlayerbox=\\hbox{\\color_group_begin: " +
+            "\\vfuzz\(fuzz)sp\\vbadness\(badness) " +
+            "\\kern-1in\\vbox to0pt{\\color_group_begin: \\kern-1in\\unitlength1pt\\relax" +
+            "\\setbox\\baren@shipoutlayerbox=\\hbox to0pt{\\color_group_begin: \\ignorespaces")
+        let suffix = try standardOutputLayerTokens("\\hss\\color_group_end: }\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
+            "\\box\\baren@shipoutlayerbox\\vss\\par\\color_group_end: }\\color_group_end: }" +
+            "\\wd\\baren@shipoutlayerbox0pt\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
+            "\\box\\baren@shipoutlayerbox\\par\\color_group_end: }")
+        let captured = try scanArgument((background ? [after] : []) + suffix) {
+            try useNamedHook(name)
+            if background { try push([before]) }
+            try push(prefix)
+            let box = try packVerticalBox(.vbox)
+            // Ordinary aftergroup actions at the outer vbox finish before
+            // restoring the output routine's packing-warning registers.
+            while let token = try nextExpanded() { try execute(token) }
+            return box
+        }
+        try scanArgument(standardOutputLayerTokens("\\vfuzz\(fuzz)sp\\vbadness\(badness) ")) {
+            while let token = try nextExpanded() { try execute(token) }
+        }
+        try advanceStandardOutputLayerProbe()
+        guard saved.count == oldGroupDepth, state.globalDefinitions == 0, afterAssignmentToken == nil else {
+            throw fail("Unbalanced groups or pending assignment in a standard shipout layer")
+        }
+        guard state.dimensions == oldState.dimensions, state.numberedDimensions == oldState.numberedDimensions,
+              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              state.font.selections == oldState.font.selections,
+              state.spaceFactorCodes == oldState.spaceFactorCodes,
+              state.boxes.keys.count == oldState.boxes.keys.count,
+              state.boxes.allSatisfy({ key, box in
+                  guard let old = oldState.boxes[key] else { return false }
+                  return box.id == old.id && box.width == old.width && box.height == old.height && box.depth == old.depth
+              }) else {
+            throw fail("Persistent layout or box changes in a standard shipout layer are unsupported")
+        }
+        // Rebinding a register can change the next page without changing its
+        // stored value. Local aliases have already been restored by the real
+        // box groups; a remaining change cannot reach the suspended builder.
+        var layoutSymbols = Set(oldState.dimensions.keys.map { TeXSymbol.control($0) })
+        layoutSymbols.formUnion(Self.glueParameterNames.map { TeXSymbol.control($0) })
+        for (symbol, meaning) in oldState.definitions {
+            switch meaning {
+            case .dimensionRegister, .skipRegister: layoutSymbols.insert(symbol)
+            default: break
+            }
+        }
+        guard layoutSymbols.allSatisfy({ symbol in
+            sameMeaning(oldState.definitions[symbol], state.definitions[symbol],
+                        leftSymbol: symbol, rightSymbol: symbol)
+        }) else {
+            throw fail("Persistent layout register rebinding in a standard shipout layer is unsupported")
+        }
+        guard captured.writes.isEmpty, captured.rawWrites.isEmpty,
+              let layout = pageProbe else { throw fail("Delayed I/O in a standard shipout layer is unsupported") }
+        let page = try layout.storedBoxPage(captured, role: "body")
+        guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false else {
+            throw fail("Painted or observable material in a standard shipout layer is unsupported")
+        }
+        var declarations: [Int] = []
+        var seen: Set<Int> = []
+        for step in page.paintOrder ?? [] {
+            guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
+                  let marker = page.rules[step.index].pgf, case .setup(let index) = marker.body else {
+                throw fail("Painted or observable material in a standard shipout layer is unsupported")
+            }
+            declarations.append(index)
+        }
+        guard declarations.count == page.rules.count else {
+            throw fail("Painted or observable material in a standard shipout layer is unsupported")
+        }
+        // Exact setup declarations have no native painted output. Preserve
+        // their shipped order (including duplicates) for classic DVI.
+        return declarations
+    }
+
+    func checkStandardOutputLayerToken(_ token: TeXToken) throws {
+        guard isPackingStandardOutputLayer else { return }
+        if ["mark", "marks", "insert", "vadjust", "pdfsavepos"].contains(primitiveName(token) ?? "") {
+            throw fail("Painted or observable material in a standard shipout layer is unsupported")
+        }
+    }
+
+    func advanceStandardOutputLayerProbe() throws {
+        flushText()
+        while pageProbeIndex < events.count {
+            let event = events[pageProbeIndex]
+            switch event {
+            case .pgfSpecial(let instruction, _):
+                guard case .setup = instruction.body else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
+            case .textBoundary, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
+                 .beginHorizontalBox, .endHorizontalBox, .positionedRegisterBoxes, .appendStoredBox,
+                 .unpackHorizontalBox, .horizontalKern, .horizontalGlue, .horizontalGap,
+                 .removeLastGlue, .removeLastPenalty, .paragraphParameters, .dimension, .verticalGlue,
+                 .emptyBox, .indent, .leaveVerticalMode:
+                break
+            default:
+                throw fail("Painted or observable material in a standard shipout layer is unsupported")
+            }
+            guard var builder = pageProbe else { throw fail("Missing standard shipout layer layout") }
+            pageProbe = nil
+            do { try builder.consume(event) }
+            catch { pageProbe = builder; throw error }
+            pageProbe = builder
+            pageProbeIndex += 1
+        }
+    }
+}

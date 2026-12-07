@@ -25,7 +25,10 @@
       "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab",
       "tex/latex/graphics-def/pdftex.def": "dd2fe3917cb44106daffe644902b149a57b88553f80f0df358af809b75338220",
       "tex/latex/graphics/dvipsnam.def": "84a468a5561dcb045737f7e212bf907ff77e841cdb4ffdf8fd783ad31f17d0e4",
-      "tex/latex/graphics/mathcolor.ltx": "0804bb6e9e1eeeaeda861f29206d308194ea7cc846e38abaa344cdefa1d408cd"
+      "tex/latex/graphics/mathcolor.ltx": "0804bb6e9e1eeeaeda861f29206d308194ea7cc846e38abaa344cdefa1d408cd",
+      "tex/generic/pgf/systemlayer/pgfsys-dvips.def": "6e558ec5550776ad64591520db3bd8a12f7e8b92f539717fc8a4b6d883cdd3e4",
+      "tex/generic/pgf/systemlayer/pgfsys-common-postscript.def": "5f74fbd2c65686ee3c5a0b71869bfd33e041ba282a336d32b39331a4222e3304",
+      "tex/generic/pgf/utilities/pgfutil-latex.def": "6afcd415b6831a153969f66e8b06e9045fe5a5a40239ef51d76de757105396a2"
     }
   },
   "cases": {
@@ -1016,7 +1019,6 @@
     },
     "unsupported-foreground-from-before.tex": {
       "sha256": "53ca386610d657caf5efdf336fee0c0d886d5f2495ec180e3167ca4376e0f5b3",
-      "diagnostic": "A nonempty shipout/foreground hook during standard page output is unsupported",
       "exit": 0,
       "trace": [
         "BAREN-MN:FOREGROUND"
@@ -1032,7 +1034,6 @@
     },
     "unsupported-background-hook.tex": {
       "sha256": "72f1f0ec9174be678e5aba361ddb2548e6c9b3806372bbb7990258a0d2cb6295",
-      "diagnostic": "A nonempty shipout/background hook during standard page output is unsupported",
       "exit": 0,
       "trace": [
         "BAREN-MN:BACKGROUND"
@@ -3141,6 +3142,478 @@
       },
       "tracePrefix": "BAREN-AR:",
       "diagnostic": "Changed drawing commands in the standard output paragraph reset are unsupported"
+    },
+    "layer-review-01-layer-groups-and-registers.tex": {
+      "sha256": "a004a3a71a11e7a4f5361a99624c97bb9d651434698eedbb77bd73614c59660c",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:before;level=2;type=14;mode=VI;unit=9.0pt;vfuzz=2.0pt;vbad=1234",
+        "BAREN-EL:foreground;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=2.0pt;vbad=1234",
+        "BAREN-EL:background;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=2.0pt;vbad=1234",
+        "BAREN-EL:after;level=2;type=14;mode=VI;unit=9.0pt;vfuzz=2.0pt;vbad=1234",
+        "BAREN-EL:body;level=0;type=0;mode=VO;unit=9.0pt;vfuzz=2.0pt;vbad=1234"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:before;level=2;type=14;mode=VI;unit=9.0pt;vfuzz=2.0pt;vbad=1234",
+          "BAREN-EL:foreground;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=2.0pt;vbad=1234",
+          "BAREN-EL:background;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=2.0pt;vbad=1234",
+          "BAREN-EL:after;level=2;type=14;mode=VI;unit=9.0pt;vfuzz=2.0pt;vbad=1234",
+          "BAREN-EL:body;level=0;type=0;mode=VO;unit=9.0pt;vfuzz=2.0pt;vbad=1234"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-review-02-layer-four-aftergroups.tex": {
+      "sha256": "5734220a6596185d68dcf1687f86e4ca4be0e3cbc2f5da08050a70de1e3ea26e",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:foreground;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:fg-one;level=9;type=2;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:fg-two;level=8;type=14;mode=VI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:fg-three;level=7;type=4;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:fg-four;level=6;type=14;mode=HI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:fg-five;level=5;type=2;mode=HI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:fg-six;level=4;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:fg-seven;level=3;type=4;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:fg-eight;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:background;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:bg-one;level=9;type=2;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:bg-two;level=8;type=14;mode=VI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:bg-three;level=7;type=4;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:bg-four;level=6;type=14;mode=HI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:bg-five;level=5;type=2;mode=HI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:bg-six;level=4;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:bg-seven;level=3;type=4;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:bg-eight;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+        "BAREN-EL:after;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+        "BAREN-EL:body;level=0;type=0;mode=VO;unit=17.0pt;vfuzz=0.7pt;vbad=246"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:foreground;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:fg-one;level=9;type=2;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:fg-two;level=8;type=14;mode=VI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:fg-three;level=7;type=4;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:fg-four;level=6;type=14;mode=HI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:fg-five;level=5;type=2;mode=HI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:fg-six;level=4;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:fg-seven;level=3;type=4;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:fg-eight;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:background;level=10;type=14;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:bg-one;level=9;type=2;mode=HI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:bg-two;level=8;type=14;mode=VI;unit=1.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:bg-three;level=7;type=4;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:bg-four;level=6;type=14;mode=HI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:bg-five;level=5;type=2;mode=HI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:bg-six;level=4;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:bg-seven;level=3;type=4;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:bg-eight;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=16383.99998pt;vbad=2147483647",
+          "BAREN-EL:after;level=2;type=14;mode=VI;unit=17.0pt;vfuzz=0.7pt;vbad=246",
+          "BAREN-EL:body;level=0;type=0;mode=VO;unit=17.0pt;vfuzz=0.7pt;vbad=246"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-review-03-layer-order-and-local-state.tex": {
+      "sha256": "1db8d3d74f5e2970083d4130269d9107f7ad2d3e69884c9dbe21c5b4552d57ce",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:before;order=1;state=BEFORE;page=1",
+        "BAREN-EL:foreground-entry;order=2;state=BEFORE;page=1",
+        "BAREN-EL:foreground-local;order=3;state=FOREGROUND;page=1",
+        "BAREN-EL:background-entry;order=4;state=BEFORE;page=1",
+        "BAREN-EL:background-local;order=5;state=BACKGROUND;page=1",
+        "BAREN-EL:generic;order=6;state=BEFORE;page=1",
+        "BAREN-EL:after;order=7;state=BEFORE;page=1",
+        "BAREN-EL:body;order=8;state=OUTER;page=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:before;order=1;state=BEFORE;page=1",
+          "BAREN-EL:foreground-entry;order=2;state=BEFORE;page=1",
+          "BAREN-EL:foreground-local;order=3;state=FOREGROUND;page=1",
+          "BAREN-EL:background-entry;order=4;state=BEFORE;page=1",
+          "BAREN-EL:background-local;order=5;state=BACKGROUND;page=1",
+          "BAREN-EL:generic;order=6;state=BEFORE;page=1",
+          "BAREN-EL:after;order=7;state=BEFORE;page=1",
+          "BAREN-EL:body;order=8;state=OUTER;page=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-review-04-layer-next-use-from-next-use.tex": {
+      "sha256": "fb8748bd07df262c9222509bbc3888192b9f2a1e9ba4170a76b6dde27201e54b",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:foreground;page=1",
+        "BAREN-EL:fg-once;page=1",
+        "BAREN-EL:background;page=1",
+        "BAREN-EL:bg-once;page=1",
+        "BAREN-EL:foreground;page=2",
+        "BAREN-EL:fg-added-inside;page=2",
+        "BAREN-EL:background;page=2",
+        "BAREN-EL:bg-added-inside;page=2",
+        "BAREN-EL:body;page=3"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:foreground;page=1",
+          "BAREN-EL:fg-once;page=1",
+          "BAREN-EL:background;page=1",
+          "BAREN-EL:bg-once;page=1",
+          "BAREN-EL:foreground;page=2",
+          "BAREN-EL:fg-added-inside;page=2",
+          "BAREN-EL:background;page=2",
+          "BAREN-EL:bg-added-inside;page=2",
+          "BAREN-EL:body;page=3"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-review-05-layer-clear-next-use.tex": {
+      "sha256": "6235b29954a8f5546f40ecc77e47a75cd811e3834be7e91f5b53a5bc296645ed",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:foreground;page=1",
+        "BAREN-EL:background;page=1",
+        "BAREN-EL:foreground;page=2",
+        "BAREN-EL:background;page=2",
+        "BAREN-EL:body;page=3"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:foreground;page=1",
+          "BAREN-EL:background;page=1",
+          "BAREN-EL:foreground;page=2",
+          "BAREN-EL:background;page=2",
+          "BAREN-EL:body;page=3"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-review-06-layer-registration-order.tex": {
+      "sha256": "1722c9c2d91ba350da30eb65cef2fc6e642dd4070b99530d7d07b3d5f17c60da",
+      "exit": 0,
+      "trace": [
+        "BAREN-EL:before;page=1",
+        "BAREN-EL:foreground;page=1",
+        "BAREN-EL:background;page=1",
+        "BAREN-EL:bg-added-from-fg;page=1",
+        "BAREN-EL:generic;page=1",
+        "BAREN-EL:after;page=1",
+        "BAREN-EL:before;page=2",
+        "BAREN-EL:foreground;page=2",
+        "BAREN-EL:fg-added-from-bg;page=2",
+        "BAREN-EL:bg-registered-after;page=2",
+        "BAREN-EL:background;page=2",
+        "BAREN-EL:generic;page=2",
+        "BAREN-EL:after;page=2",
+        "BAREN-EL:body;page=3"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-EL:before;page=1",
+          "BAREN-EL:foreground;page=1",
+          "BAREN-EL:background;page=1",
+          "BAREN-EL:bg-added-from-fg;page=1",
+          "BAREN-EL:generic;page=1",
+          "BAREN-EL:after;page=1",
+          "BAREN-EL:before;page=2",
+          "BAREN-EL:foreground;page=2",
+          "BAREN-EL:fg-added-from-bg;page=2",
+          "BAREN-EL:bg-registered-after;page=2",
+          "BAREN-EL:background;page=2",
+          "BAREN-EL:generic;page=2",
+          "BAREN-EL:after;page=2",
+          "BAREN-EL:body;page=3"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-EL:"
+    },
+    "layer-aftergroup-ink.tex": {
+      "sha256": "be800373d081030a263eca6f4938b83453f60a86baa1d4148169de7978e35888",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-delayed-write.tex": {
+      "sha256": "2b59441e9edb1e1a9ef027ce642c201bc6318da4227b980249ad7da9b22fe2f3",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:LAYER-WRITE"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:LAYER-WRITE"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-empty-put.tex": {
+      "sha256": "951ccdf2baf49081abefff02c2b05df2dd155e2cfd4acfd5cc65416b60f9bc87",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:EMPTY-LAYER",
+        "BAREN-MN:EMPTY-LAYER"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:EMPTY-LAYER",
+          "BAREN-MN:EMPTY-LAYER"
+        ],
+        "errors": []
+      }
+    },
+    "layer-global-box.tex": {
+      "sha256": "5bc9811121ea377f9ed1556f18acbd2209431cde0c92bb97590ce9ce665bf2e0",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Persistent layout or box changes in a standard shipout layer are unsupported"
+    },
+    "layer-global-dimension.tex": {
+      "sha256": "53d84dba04176a118687dd60554208dc51b97964f4e0a3ae223b98c2dd368f4f",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Persistent layout or box changes in a standard shipout layer are unsupported"
+    },
+    "layer-rule.tex": {
+      "sha256": "f874500f1e06826adea4e37a8d19883b0a03bf3fd996560062161f323427fd91",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-save-position.tex": {
+      "sha256": "13565a3d1250178dd9d7e675e5b118d4c53392eaf72bbe83cf68c46502403a6d",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-zero-width-ink.tex": {
+      "sha256": "7505923f52444e44c49bb89765bbebc83cb3717c980eb29e7be8f402a335e863",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prologs.tex": {
+      "sha256": "5060d36659535c7739c324024c01d715b5868b1606434a8a2ec89b8af46251f2",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prologs-repeated.tex": {
+      "sha256": "c3338e6dcfdb6d98a39fdcb92dc6a2ebd03d74959ac9cabdac7fbe669052a7d2",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prolog-mutated.tex": {
+      "sha256": "cb470c62065edabd68f3ce8cd06a59b1e75edb28734f5fa79907d36519fd8a6e",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prolog-appended.tex": {
+      "sha256": "dba0432fab71ec59df7b0a90774f67adca0030517793a7fd3a005843937a1a2b",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prolog-unknown.tex": {
+      "sha256": "45fa653890bf3820c25b9bddcc45c3570629dac704d49ecd204f1ce9961012db",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prolog-whitespace.tex": {
+      "sha256": "0bb1a191d6d177e888ae46b842134780d37a066a86e8ba72169c0c5e85cd79e6",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "diagnostic": "Painted or observable material in a standard shipout layer is unsupported"
+    },
+    "layer-pgf-prologs-exact.tex": {
+      "sha256": "351c9a3b1e1d7b7cf9ec88630a0055e9c1d04b8f9cddb0dc16c762dfad16f8de",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "layer-pgf-prologs-repeated-exact.tex": {
+      "sha256": "c379cda6b9e612d556945f4b8d9971457b60146e1573b406aa1f192e8ae14acc",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "layer-pgf-discarded-box.tex": {
+      "sha256": "d5e739581c4e7bd00c87c45931d77d9651fedf9fa4436f45103847ce55a5c36c",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "layer-pgf-unplaced-leaders.tex": {
+      "sha256": "facd9fd7108c0d50b584b31fa4bc2dae31ffc3b54371b4f33ad1752cf099cf96",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "layer-pgf-copied-boxes.tex": {
+      "sha256": "e26021fb3b7b92e0c7a23b2bb74b4c7c05e5ccbb6b67dd1233753d300332426b",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      }
+    },
+    "layer-pgf-foreground-background-order.tex": {
+      "sha256": "7f4f04858c0d931cfcbb8561f169c89b9bd3e129158526026541085658e716d2",
+      "exit": 0,
+      "trace": [
+        "BAREN-PL:foreground",
+        "BAREN-PL:background"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-PL:foreground",
+          "BAREN-PL:background"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-PL:"
+    },
+    "layer-global-layout-binding.tex": {
+      "sha256": "16ffdef1c71dab7f8d26513a72c3fdaed1b20ac540ffcfa7f75723586b439fe4",
+      "exit": 0,
+      "trace": [
+        "BAREN-MN:HEAD=25.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-MN:HEAD=25.0pt"
+        ],
+        "errors": []
+      },
+      "diagnostic": "Persistent layout register rebinding in a standard shipout layer is unsupported"
     }
   }
 }

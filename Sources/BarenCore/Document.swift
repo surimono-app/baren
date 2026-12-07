@@ -117,6 +117,9 @@ public struct PageDocument: Codable, Sendable {
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
     public internal(set) var dviHeaderFiles: [String]? = nil
+    /// Indices of complete, fixed PGF setup declarations in shipout order.
+    /// Each index selects trusted bytes; manuscript PostScript is not stored.
+    public internal(set) var dviPGFPrologs: [Int]? = nil
     /// Explicit pdfTeX glyph registrations from the final successful pass.
     /// Destinations remain hexadecimal data; an explicit suppression is distinct
     /// from an absent registration. Drawing does not apply this table; the
@@ -322,6 +325,7 @@ public enum Baren {
                 document = PageDocument(version: document.version, units: document.units, producer: document.producer,
                                         pages: document.pages, inputs: document.inputs, messages: document.messages + toolWarnings,
                                         dviHeaderFiles: document.dviHeaderFiles,
+                                        dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                                         pdfGenerateUnicode: document.pdfGenerateUnicode)
             }

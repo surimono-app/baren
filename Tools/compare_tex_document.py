@@ -23,6 +23,8 @@ from dvi_import import DVIError, Importer, MAX_INPUT, ONE_INCH_SP, read_limited
 from serve_playground import PAPER, reference_runtime, run_tex
 
 ROOT = Path(__file__).resolve().parents[1]
+PGF_PROLOGS = json.loads((ROOT / 'Notices/PGF-standard-prologs.json').read_bytes())['declarations']
+PGF_PROLOG_IDS = {row['payload'].encode('ascii'): row['id'] for row in PGF_PROLOGS}
 DIST = Path('/usr/share/texlive/texmf-dist')
 FACES = {'regular': 'barenroman', 'bold': 'barenbold', 'slanted': 'barenslanted', 'smallCaps': 'cmcsc10', 'italic': 'cmti10'}
 RULE = ('xSP', 'ySP', 'widthSP', 'heightSP')
@@ -43,8 +45,12 @@ class PhysicalDVI(Importer):
         self.virtual_paths = {}
         self.ink = None
         self.color_stack = []
+        self.pgf_prologs = []
 
     def special(self, payload):
+        if payload in PGF_PROLOG_IDS:
+            self.pgf_prologs.append(PGF_PROLOG_IDS[payload])
+            return
         if payload.split(maxsplit=1)[:1] == [b'color']:
             self.color_special(payload)
             return
@@ -403,6 +409,12 @@ def check(entry, cli, dist, runtime, work, profile=None, passes=2, inject_paper_
         return dict(result, status='baren_failed', diagnostic=process.stderr.strip()[-1600:])
     actual = json.loads((out/'pages.json').read_text())
     comparison = compare(reference, actual)
+    comparison['pgfDeclarationsEqual'] = importer.pgf_prologs == actual.get('dviPGFPrologs', [])
+    if importer.pgf_prologs or actual.get('dviPGFPrologs'):
+        comparison['referencePGFPrologs'] = importer.pgf_prologs
+        comparison['nativePGFPrologs'] = actual.get('dviPGFPrologs', [])
+    if not comparison['pgfDeclarationsEqual']:
+        comparison['status'] = 'different'
     used = {glyph[1] for page in actual['pages'] for glyph in marks(page)[0]}
     hashes = {}
     resources = ROOT/'Sources/BarenCore/Resources'
