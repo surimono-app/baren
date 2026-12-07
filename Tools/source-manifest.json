@@ -22444,8 +22444,8 @@
     },
     {
       "path": "Tools/verify_standard_output_page.py",
-      "bytes": 13765,
-      "sha256": "14487a3c9a37b9242fe02031bb8b07eb5b4c2f81c977541214eeff86cb9779e6",
+      "bytes": 14380,
+      "sha256": "5030206368a7be122012e34b3e88beb786b2c036bf7258d725a311da79e62bc9",
       "mode": "100644"
     },
     {

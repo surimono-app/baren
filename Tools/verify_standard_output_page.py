@@ -15,6 +15,9 @@ FIXTURES = ROOT / 'Tests/Fixtures/standard-output-page'
 EMPTY_CASES = {'empty-output.tex'}
 PREINSTRUMENTED_CASES = {'package-load-only.tex', 'shipout-tail-order.tex', 'tail-group-effects.tex',
                          'one-margin-note.tex', 'twoside-three-notes.tex'}
+BOUNDARY_DEPENDENCIES = {
+    'wrapfig-load-only.tex': {'wrapfig.sty': 'tex/latex/wrapfig/wrapfig.sty'},
+}
 
 
 def original(source, runtime, directory, mode, prefix='BAREN-MN:', passes=1):
@@ -124,7 +127,8 @@ def verify(cli, dist, wasm=None, keep=None):
                 request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist),
                                           '--font-profile', 'computer-modern'], capture_output=True, timeout=45)
                 # Boundary inputs stop before project export. Reuse the unchanged
-                # dependencies of a successful article and replace only its entry.
+                # dependencies of a successful article and add each boundary's
+                # explicitly frozen package inputs before replacing its entry.
                 if request.returncode:
                     seed = json.loads((work / 'package-load-only' / 'project.json').read_bytes())
                     previous = seed['entry']
@@ -133,6 +137,11 @@ def verify(cli, dist, wasm=None, keep=None):
                     seed['entry'] = name
                     seed['files'][name] = source.read_text()
                     seed.setdefault('origins', {})[name] = name
+                    for logical, relative in BOUNDARY_DEPENDENCIES.get(name, {}).items():
+                        if relative not in expected['reference']['sources']:
+                            raise ValueError('Boundary dependency is not frozen: ' + relative)
+                        seed['files'][logical] = (dist / relative).read_text(encoding='utf-8')
+                        seed['origins'][logical] = 'texmf-dist/' + relative
                     request_bytes = json.dumps(seed).encode()
                 else:
                     request_bytes = request.stdout
