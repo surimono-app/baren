@@ -62,6 +62,10 @@ final class StandardOutputPageTests: XCTestCase {
         }
     }
 
+    func testLayerUsesTheReservedFormatBoxWithoutAllocatingAnotherRegister() throws {
+        try check("layer-register-allocation", pages: 1)
+    }
+
     func testPaintedOrPersistentLayerEffectsAreExplicitBoundaries() throws {
         for name in ["layer-zero-width-ink", "layer-rule", "layer-delayed-write", "layer-save-position",
                      "layer-global-dimension", "layer-global-layout-binding", "layer-global-box", "layer-aftergroup-ink"] {

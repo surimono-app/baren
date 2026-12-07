@@ -20,8 +20,11 @@ extension EngineJob {
     // State transitions surrounding the already-packed standard page. The
     // original robust sloppy call is suppressed by protect=noexpand here;
     // its underlying protected implementation must not be executed instead.
+    // The pinned format already reserves boxes through 51. Its shipout
+    // temporary is box 47; exposing that existing register must not consume
+    // another public newbox allocation.
     static let standardOutputStateDefinitions = #"""
-    \newbox\baren@shipoutlayerbox
+    \chardef\baren@shipoutlayerbox=47
     \expandafter\let\csname l__shipout_tmp_box\endcsname\baren@shipoutlayerbox
     \let\@kernel@before@shipout@background\@empty
     \let\@kernel@after@shipout@background\@empty

@@ -1,0 +1,22 @@
+\makeatletter
+\ExplSyntaxOn
+\typeout{BAREN-ELALLOC:initial=\the\count14;tmp=\number\l__shipout_tmp_box;pic=\number\@picbox}
+\let\ALTmp\l__shipout_tmp_box
+\ExplSyntaxOff\makeatother
+\newbox\ALFirst\typeout{BAREN-ELALLOC:first=\the\ALFirst/\the\allocationnumber}
+\documentclass{article}
+\pagestyle{empty}
+% Backend setup reserves different boxes in DVI and PDF mode. Compare the
+% layer against the completed document setup, while pinning format slots above.
+\AtBeginDocument{\xdef\ALBase{\the\count14}}
+\setbox\ALFirst=\hbox to7pt{}
+\def\ALTrace#1{\edef\ALObservation{BAREN-ELALLOC:#1;level=\the\currentgrouplevel;type=\the\currentgrouptype;tmp=\number\ALTmp;allocation-delta=\number\numexpr\count14-\ALBase\relax;width=\the\wd\ALFirst}\typeout{\ALObservation}}
+\AddToHook{shipout/before}{\ALTrace{before}}
+\AddToHook{shipout/foreground}{\ALTrace{foreground}}
+\AddToHook{shipout/background}{\ALTrace{background}}
+\AddToHook{shipout/after}{\ALTrace{after}}
+\begin{document}
+X\par\newpage
+\ALTrace{body}
+\newbox\ALSecond\typeout{BAREN-ELALLOC:second-delta=\number\numexpr\ALSecond-\ALBase\relax/\number\numexpr\allocationnumber-\ALBase\relax}
+\end{document}

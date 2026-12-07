@@ -1804,8 +1804,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 14012,
-      "sha256": "5108000a68f640b5be122a0fcb34850cddf9f9f26c3126c07a2eeb71e3600e14",
+      "bytes": 14206,
+      "sha256": "ffdc6a1b0257fabbf8d87e6cff4235eddb9e324750492dacfa95cc0f2600ad73",
       "mode": "100644"
     },
     {
@@ -4906,8 +4906,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardOutputPageTests.swift",
-      "bytes": 11683,
-      "sha256": "36317786f26afaae453d4862b73e20a047da887e2288f521f17175ead6bb9a45",
+      "bytes": 11833,
+      "sha256": "fe74b003cec5597e167a8e9d03a92cd7826403fca2ca9c8f988dfbb5a34a5c55",
       "mode": "100644"
     },
     {
@@ -19822,8 +19822,8 @@
     },
     {
       "path": "Tests/Fixtures/standard-output-page/expected.json",
-      "bytes": 124439,
-      "sha256": "8871ff81b94298bc5f3194dba0d3db8231a9fa8673634f239103b0ce77fa5597",
+      "bytes": 125908,
+      "sha256": "510e3a1f8996b85153c2829e557f2eae59c983de5cefff91d4bd1f38c88a831d",
       "mode": "100644"
     },
     {
@@ -20076,6 +20076,12 @@
       "path": "Tests/Fixtures/standard-output-page/layer-pgf-unplaced-leaders.tex",
       "bytes": 3191,
       "sha256": "facd9fd7108c0d50b584b31fa4bc2dae31ffc3b54371b4f33ad1752cf099cf96",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/standard-output-page/layer-register-allocation.tex",
+      "bytes": 1155,
+      "sha256": "8ae4aeb024c4cbd424f793e3c000f7444729b8a9633c4f6ecee6537c449de285",
       "mode": "100644"
     },
     {
