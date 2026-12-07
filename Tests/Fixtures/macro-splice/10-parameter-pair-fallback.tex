@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceWrap#1{\def\SpliceNested##1{L#1##1R}}\SpliceWrap{Outer}\edef\SpliceValue{\SpliceNested{Inner}}\typeout{SPLICE:\meaning\SpliceValue}\begin{document}\SpliceValue\end{document}

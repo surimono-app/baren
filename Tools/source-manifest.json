@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 78396,
-      "sha256": "50deab8492694a1eef6c446ac57fdfc165ec549d5939410ab6f07120f4c65af6",
+      "bytes": 79435,
+      "sha256": "3c14e8b6cca8fefa7c06fc8d9e73c5e5de79691717586fa0bdd892d3a3ad424a",
       "mode": "100644"
     },
     {
@@ -1606,8 +1606,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMacroAppend.swift",
-      "bytes": 9721,
-      "sha256": "4c4431453c1d01415c19cb1606b16564375ef542d675b8492369a73359c14ca9",
+      "bytes": 9731,
+      "sha256": "17cda66e4682e9e5828a98aa9557a5aa0d8c5a5e822df9d8be9dfedd781d7f8c",
       "mode": "100644"
     },
     {
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 32025,
-      "sha256": "ee269254095bdff0b8814b2d928a93ebf803f39a488e16926c6584a3927d9a5c",
+      "bytes": 33117,
+      "sha256": "a598e28e64ac267e81067cc15b183b06785bea994c6169c05c0c460df79494fd",
       "mode": "100644"
     },
     {
@@ -4486,8 +4486,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MacroBorrowTests.swift",
-      "bytes": 5306,
-      "sha256": "bc1b07860944dbee3021c69028b57f35d1bdc000a0b62d5388d5a6ce259d4f8a",
+      "bytes": 5403,
+      "sha256": "242f91291917290601a5324050b47a83fd55e3ace386c967196a4f247f29ab58",
       "mode": "100644"
     },
     {
@@ -4506,6 +4506,12 @@
       "path": "Tests/BarenCoreTests/MacroParameterIdentityTests.swift",
       "bytes": 1902,
       "sha256": "ba682312a4a441ed162b34375095f490cd834bed7d19c763c1b6f3e4fb825285",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MacroSpliceBorrowTests.swift",
+      "bytes": 13566,
+      "sha256": "616e31a60a4d060e0de762833f82ddf362074ea31171b9001d34cec8285d6443",
       "mode": "100644"
     },
     {
@@ -14296,8 +14302,8 @@
     },
     {
       "path": "Tests/Fixtures/macro-forwarding/README.md",
-      "bytes": 1966,
-      "sha256": "677460abfda1e39550575547c3fcecb91179fa973a96e191bd7e2ea27998ad1f",
+      "bytes": 2100,
+      "sha256": "1fb253533af5a4866167d0169cfc9dea5d51a30a29185b0da640e723b8939440",
       "mode": "100644"
     },
     {
@@ -14352,6 +14358,126 @@
       "path": "Tests/Fixtures/macro-parameter-identity/nested-and-literals.tex",
       "bytes": 465,
       "sha256": "a6a34952e950ec363fb1a302c991effe005d2bbd73520734b4c91e6660d640ef",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/01-prefix-argument-suffix.tex",
+      "bytes": 191,
+      "sha256": "366c5807f283672782cd0fc5b234f8d0883ee692d679254afca95249b2a8c6bb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/02-empty-argument-and-one-sided-literals.tex",
+      "bytes": 252,
+      "sha256": "82a60ad974b3cd85449cf42931816fbbb9a0e7b8af2299daefcbf35fc54da516",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/03-grouped-argument-and-current-meaning.tex",
+      "bytes": 265,
+      "sha256": "6847b6f4a5d439fc5ece977e113de560616722f23102b83aa6fdc3689297c326",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/04-long-paragraph-argument.tex",
+      "bytes": 170,
+      "sha256": "99143a14f657ccea20e8fa346dd0c8a15b9415919e0f5e62826e4447b136fb24",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/05-prefix-and-delimited-argument.tex",
+      "bytes": 197,
+      "sha256": "164124e9cb4586916828ed3fe2842fd89a390ed91340eab6bb458cc57b07c876",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/06-second-parameter-and-unused-first.tex",
+      "bytes": 196,
+      "sha256": "5f48bb9292da9a39c799632784a2c85241706e7d206fa5225e408083637f1702",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/07-assignment-callback-and-aftergroup.tex",
+      "bytes": 315,
+      "sha256": "32164e6d43bc28313745743aad711bd2f791e6e190fc9f545237b2a069a75bd8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/08-protected-and-saved-meaning.tex",
+      "bytes": 292,
+      "sha256": "cc5e4755b4f6d387034c91f07638ed9ac2ef385f953cea3ea29409805dc4baaa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/09-repeated-parameter-fallback.tex",
+      "bytes": 180,
+      "sha256": "eb88bb3b67d34cfbb1905058a0c4ef1db08c3307bdae1ca93f18f2df4663621d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/10-parameter-pair-fallback.tex",
+      "bytes": 226,
+      "sha256": "625b8e0d6a02d93fe7b3a2e7930ced03ef452c34e909bd1bc4a3210f6753add3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/11-parameter-marker-category.tex",
+      "bytes": 204,
+      "sha256": "626da7cc782f82f65120662d956f8a082b8b8a26a08aa8c9f8f17722475c049b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/12-active-argument.tex",
+      "bytes": 204,
+      "sha256": "facce1b4e1b22bb61251cd2cbfa478e3130c41da82ab4b0c15dfa225ff1467b7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/13-rejected-nonlong-paragraph.tex",
+      "bytes": 124,
+      "sha256": "9e6913d895f20a6448086300ffb2937e741055dfe027e4d6b49103663e9ed606",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/14-rejected-unused-outer-argument.tex",
+      "bytes": 157,
+      "sha256": "fb6b963ebd4958ed0fe7f9e0424e66d87aeefd7f9bda1650efcfa8a8bf3c45ad",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/15-rejected-prefix-mismatch.tex",
+      "bytes": 125,
+      "sha256": "bad505e6e72e786cf41ce5516c6ac12cb9e35665210dc07c43bfbfceedf31b7b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/16-ligatures-and-kerning-across-slices.tex",
+      "bytes": 264,
+      "sha256": "e3c1fae127176bc1be89e609fb8814106934d2cd749624cb8043234da018092d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/17-delimiter-matching-across-slices.tex",
+      "bytes": 347,
+      "sha256": "cfc5d59611c140dfd0cce4a2958a4fb76e358045f60cef05e5ae3992aa674dab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/18-unexpanded-lookahead-across-slices.tex",
+      "bytes": 426,
+      "sha256": "624aa5b6927b2eadc3d090acb080ca442101d4178f3dfd68a74dfcc4514e5d07",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/README.md",
+      "bytes": 2334,
+      "sha256": "048c19e3ac8f5101cf14970716d915e39942378ac344f30d93784f46fcc5a089",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/macro-splice/expected.json",
+      "bytes": 4814,
+      "sha256": "1d0a9d815ea62dba032006333c5f1b4490de6f7636399927a275cb0f3c6c3b2d",
       "mode": "100644"
     },
     {
@@ -23004,6 +23130,12 @@
       "path": "Tools/verify_macro_forwarding.py",
       "bytes": 1845,
       "sha256": "f7ceac2b7befcdcc4acc1228eef1eab5d6d04791fef9ffc9d72a9fce4707606e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_macro_splice.py",
+      "bytes": 1766,
+      "sha256": "4d1114e3c9bea153795b33eba9764f41c9d2ffd4834afb72eeca0c4582897fab",
       "mode": "100644"
     },
     {

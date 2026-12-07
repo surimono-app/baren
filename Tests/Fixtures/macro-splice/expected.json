@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-prefix-argument-suffix.tex": {
+      "sha256": "366c5807f283672782cd0fc5b234f8d0883ee692d679254afca95249b2a8c6bb",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->BeforeMiddleAfter"
+      ],
+      "errors": []
+    },
+    "02-empty-argument-and-one-sided-literals.tex": {
+      "sha256": "82a60ad974b3cd85449cf42931816fbbb9a0e7b8af2299daefcbf35fc54da516",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LR;LX;YR"
+      ],
+      "errors": []
+    },
+    "03-grouped-argument-and-current-meaning.tex": {
+      "sha256": "6847b6f4a5d439fc5ece977e113de560616722f23102b83aa6fdc3689297c326",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->L{New}R"
+      ],
+      "errors": []
+    },
+    "04-long-paragraph-argument.tex": {
+      "sha256": "99143a14f657ccea20e8fa346dd0c8a15b9415919e0f5e62826e4447b136fb24",
+      "exit": 0,
+      "trace": [
+        "SPLICE:long-complete"
+      ],
+      "errors": []
+    },
+    "05-prefix-and-delimited-argument.tex": {
+      "sha256": "164124e9cb4586916828ed3fe2842fd89a390ed91340eab6bb458cc57b07c876",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->BeforeMiddleAfter"
+      ],
+      "errors": []
+    },
+    "06-second-parameter-and-unused-first.tex": {
+      "sha256": "5f48bb9292da9a39c799632784a2c85241706e7d206fa5225e408083637f1702",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LSecondR"
+      ],
+      "errors": []
+    },
+    "07-assignment-callback-and-aftergroup.tex": {
+      "sha256": "32164e6d43bc28313745743aad711bd2f791e6e190fc9f545237b2a069a75bd8",
+      "exit": 0,
+      "trace": [
+        "SPLICE:assigned=17",
+        "SPLICE:group-ended",
+        "SPLICE:outer=1"
+      ],
+      "errors": []
+    },
+    "08-protected-and-saved-meaning.tex": {
+      "sha256": "cc5e4755b4f6d387034c91f07638ed9ac2ef385f953cea3ea29409805dc4baaa",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->\\SpliceWrap {X}",
+        "SPLICE:protected-complete"
+      ],
+      "errors": []
+    },
+    "09-repeated-parameter-fallback.tex": {
+      "sha256": "eb88bb3b67d34cfbb1905058a0c4ef1db08c3307bdae1ca93f18f2df4663621d",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LXMXR"
+      ],
+      "errors": []
+    },
+    "10-parameter-pair-fallback.tex": {
+      "sha256": "625b8e0d6a02d93fe7b3a2e7930ced03ef452c34e909bd1bc4a3210f6753add3",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LOuterInnerR"
+      ],
+      "errors": []
+    },
+    "11-parameter-marker-category.tex": {
+      "sha256": "626da7cc782f82f65120662d956f8a082b8b8a26a08aa8c9f8f17722475c049b",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LXR"
+      ],
+      "errors": []
+    },
+    "12-active-argument.tex": {
+      "sha256": "facce1b4e1b22bb61251cd2cbfa478e3130c41da82ab4b0c15dfa225ff1467b7",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->LActiveR"
+      ],
+      "errors": []
+    },
+    "13-rejected-nonlong-paragraph.tex": {
+      "sha256": "9e6913d895f20a6448086300ffb2937e741055dfe027e4d6b49103663e9ed606",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\SpliceWrap was complete."
+      ]
+    },
+    "14-rejected-unused-outer-argument.tex": {
+      "sha256": "fb6b963ebd4958ed0fe7f9e0424e66d87aeefd7f9bda1650efcfa8a8bf3c45ad",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\SpliceWrap."
+      ]
+    },
+    "15-rejected-prefix-mismatch.tex": {
+      "sha256": "bad505e6e72e786cf41ce5516c6ac12cb9e35665210dc07c43bfbfceedf31b7b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\SpliceWrap doesn't match its definition."
+      ]
+    },
+    "16-ligatures-and-kerning-across-slices.tex": {
+      "sha256": "e3c1fae127176bc1be89e609fb8814106934d2cd749624cb8043234da018092d",
+      "exit": 0,
+      "trace": [
+        "SPLICE:ligatures-and-kerns"
+      ],
+      "errors": []
+    },
+    "17-delimiter-matching-across-slices.tex": {
+      "sha256": "cfc5d59611c140dfd0cce4a2958a4fb76e358045f60cef05e5ae3992aa674dab",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->[PRE];[PRE];[PRE];[PREx]"
+      ],
+      "errors": []
+    },
+    "18-unexpanded-lookahead-across-slices.tex": {
+      "sha256": "624aa5b6927b2eadc3d090acb080ca442101d4178f3dfd68a74dfcc4514e5d07",
+      "exit": 0,
+      "trace": [
+        "SPLICE:macro:->Old\\SpliceWord ",
+        "SPLICE:macro:->"
+      ],
+      "errors": []
+    }
+  }
+}

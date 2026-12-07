@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceAssign#1{\count0=#1\relax}\def\SpliceNotify{\typeout{SPLICE:assigned=\the\count0}}\def\SpliceTail{\typeout{SPLICE:group-ended}}\begin{document}{\aftergroup\SpliceTail\afterassignment\SpliceNotify\SpliceAssign{17}}\typeout{SPLICE:outer=\the\count0}X\end{document}

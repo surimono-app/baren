@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceTake#1xyz{[#1]}
+\def\SpliceWrap#1{\SpliceTake PRE#1z}
+\def\SpliceAll#1{\SpliceTake PREx#1z}
+\def\SpliceEmpty#1{\SpliceTake PRExy#1z}
+\edef\SpliceValue{\SpliceWrap{xy};\SpliceAll{y};\SpliceEmpty{};\SpliceWrap{xxy}}
+\typeout{SPLICE:\meaning\SpliceValue}
+\begin{document}\SpliceValue\end{document}

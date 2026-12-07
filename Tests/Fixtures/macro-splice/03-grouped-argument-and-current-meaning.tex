@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceWord{Old}\def\SpliceWrap#1{L{#1}R}\def\SpliceValue{\SpliceWrap{\SpliceWord}}\def\SpliceWord{New}\edef\SpliceExpanded{\SpliceValue}\typeout{SPLICE:\meaning\SpliceExpanded}\begin{document}\SpliceValue\end{document}

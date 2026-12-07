@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceBoth#1{L#1R}\def\SpliceLeft#1{L#1}\def\SpliceRight#1{#1R}\edef\SpliceValue{\SpliceBoth{};\SpliceLeft{X};\SpliceRight{Y}}\typeout{SPLICE:\meaning\SpliceValue}\begin{document}\SpliceValue\end{document}

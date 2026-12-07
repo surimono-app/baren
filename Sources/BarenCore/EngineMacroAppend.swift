@@ -128,12 +128,12 @@ extension EngineJob {
         guard !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               expansionDepth < 62, frames.count < 510,
               let frame = frames.last, frame.reader == nil,
-              frame.cursor <= frame.tokens.count - 4 else { return false }
+              frame.cursor <= frame.tokenCount - 4 else { return false }
         let start = frame.cursor
-        let expandAfter = frame.tokens[start]
-        let opening = frame.tokens[start + 1]
-        let target = frame.tokens[start + 2]
-        let closing = frame.tokens[start + 3]
+        let expandAfter = frame.token(at: start)
+        let opening = frame.token(at: start + 1)
+        let target = frame.token(at: start + 2)
+        let closing = frame.token(at: start + 3)
         guard expandAfter.symbol == .control("expandafter"), isOriginalPrimitive(expandAfter),
               !expandAfter.protected, !expandAfter.frozenRelax,
               opening.symbol.category == 1, closing.symbol.category == 2,
