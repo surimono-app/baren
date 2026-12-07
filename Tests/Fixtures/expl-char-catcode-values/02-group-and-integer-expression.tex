@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\char_set_catcode_letter:N\!
+\edef\captured{\char_value_catcode:n{30+3}}
+\typeout{CATVALUE:value=\captured}
+\typeout{CATVALUE:letter=\char_value_catcode:n{`A}}
+\group_end:
+\typeout{CATVALUE:outside=\char_value_catcode:n{33}}
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

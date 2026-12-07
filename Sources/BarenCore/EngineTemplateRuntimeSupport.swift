@@ -257,6 +257,7 @@ extension EngineJob {
     \cs_new_protected:Npn\char_set_catcode_math_superscript:N#1{\char_set_catcode:nn{`#1}{7}}
     \cs_new_protected:Npn\char_set_catcode_other:N#1{\char_set_catcode:nn{`#1}{12}}
     \cs_new_protected:Npn\char_set_catcode_space:N#1{\char_set_catcode:nn{`#1}{10}}
+    \cs_new:Npn\char_value_catcode:n#1{\tex_the:D\tex_catcode:D\int_eval:n{#1}\exp_stop_f:}
     \ExplSyntaxOff
     """#
 }

@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\savedvalue\char_value_catcode:n
+\group_begin:
+\cs_set:Npn\char_value_catcode:n#1{99}
+\typeout{CATVALUE:saved=\savedvalue{33}}
+\typeout{CATVALUE:replacement=\char_value_catcode:n{33}}
+\group_end:
+\typeout{CATVALUE:restored=\char_value_catcode:n{33}}
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\edef\deferred{\char_set_catcode_letter:N!}
+\typeout{CATVALUE:before=\char_value_catcode:n{33}}
+\deferred
+\typeout{CATVALUE:after=\char_value_catcode:n{33}}
+\group_end:
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

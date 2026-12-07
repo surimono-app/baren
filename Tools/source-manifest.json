@@ -610,8 +610,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 28018,
-      "sha256": "f32d00bcdb7a06f016de0bfb88b68a5033af37ee3802c880f0b1f31091fc7b5b",
+      "bytes": 28386,
+      "sha256": "c5bc6f74974c253d9cad90e82bb95091aa68bf83f8acff9ef02b88514fe4260c",
       "mode": "100644"
     },
     {
@@ -1852,8 +1852,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTemplateRuntimeSupport.swift",
-      "bytes": 11227,
-      "sha256": "d39339c9e0441c4a5ec6ca478c900096bd441c97ff9c53a7c2b76156fa8f7d59",
+      "bytes": 11319,
+      "sha256": "7142a32b9e32fcff8b8c4752bb2e996b0a224d33572ed15451efe2e854d772c1",
       "mode": "100644"
     },
     {
@@ -3972,6 +3972,12 @@
       "path": "Tests/BarenCoreTests/ExplCharacterCategoryTests.swift",
       "bytes": 3266,
       "sha256": "0695c7fdaa112601b5e29d7500b8be462ae745216de13b8a018c4cd740c36c35",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplCharacterCategoryValueTests.swift",
+      "bytes": 3444,
+      "sha256": "0b7c74968158bee048e901c6812ae2135557b71179bad77c834c83193a699d49",
       "mode": "100644"
     },
     {
@@ -7014,6 +7020,102 @@
       "path": "Tests/Fixtures/expl-char-catcode-helpers/expected.json",
       "bytes": 5544,
       "sha256": "f10d5683370badb6edcaadec6e801843657d7513513de188f7db4748f0dd5f6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/01-original-meaning.tex",
+      "bytes": 155,
+      "sha256": "c679e5d892ae4da8602c2f5869b50c0cf6da72893168329dc6737e8fa618c01d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/02-group-and-integer-expression.tex",
+      "bytes": 337,
+      "sha256": "a606640e5335c44f9f814d633d656b0327c652c7d488267c88954e8c4fdd78b5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/03-saved-value-alias.tex",
+      "bytes": 352,
+      "sha256": "f787d4c56b1bec2bc633cb8123e2293d3134c692bce624d74ee75c52e32a2f3c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/04-current-integer-evaluator.tex",
+      "bytes": 208,
+      "sha256": "0c565fffb3fdc685605d49d72bb41114080332988d779017273d02ce4ad3d0a6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/05-current-category-primitive-alias.tex",
+      "bytes": 273,
+      "sha256": "b9333c871f7b4740a93912804fb8f4a15354da8f940629cc0e4e75f53104714a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/06-saved-the-primitive.tex",
+      "bytes": 192,
+      "sha256": "31bc170cea83dc32145a4fd3686b65180577b72d11a6710c3e429f135f74af73",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/07-no-assignment-side-effects.tex",
+      "bytes": 379,
+      "sha256": "00ab58161e7e625e61b636c5067e1f1d01a665c0cbf7bac9bc24bd32fc4c0604",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/08-save-and-restore-categories.tex",
+      "bytes": 361,
+      "sha256": "eeecab28c8e6ad6e8f76d80a65b84f6359fa54e211a79432f471b5608154f142",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/09-tokenized-input-retains-category.tex",
+      "bytes": 431,
+      "sha256": "25a23a683a5a2cea9530b5fe1e4f095014e5fc7cdfe03dcdda1436c10120a5c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/10-rejected-negative-code.tex",
+      "bytes": 151,
+      "sha256": "10c7ffb8038b34653c72f775b2546c7694bb951506875202d96a8e17d08c3e1a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/11-protected-setter-raw-argument.tex",
+      "bytes": 281,
+      "sha256": "b25efd944bd43a33c7d9350ee83f125aa862b02e5460acc29776a0470776e1ca",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/12-space-tokenization.tex",
+      "bytes": 116,
+      "sha256": "08d922ea9165a1ca6fedc85f4e9ccc421585626e6b439a9090a677474d926e81",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/13-superscript-tokenization.tex",
+      "bytes": 129,
+      "sha256": "236a1c5265f15d96e26862e6912d85ae6522d5b8a88a2422f006d38d23e7dfdf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/14-letter-control-sequence-tokenization.tex",
+      "bytes": 153,
+      "sha256": "c5609469114a0bc86e821300ac062ac872c077d80d3d64f06ae671980bd88368",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/README.md",
+      "bytes": 1134,
+      "sha256": "400c785df6c34cc671b5bc3721e224ced976ae33a2fb802d5cc17de4f0bcedf1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-char-catcode-values/expected.json",
+      "bytes": 3820,
+      "sha256": "2b3d51f6591b0ff8527496999d5252cec69ce94ff68a4a2653a857e311fd5ce8",
       "mode": "100644"
     },
     {
@@ -21888,6 +21990,12 @@
       "path": "Tools/verify_expl_char_catcode_helpers.py",
       "bytes": 1849,
       "sha256": "dd85bb006cd566e5727ae8eaf3e58e1145132b5961aab33dac03ff0703e175b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_expl_char_catcode_values.py",
+      "bytes": 1690,
+      "sha256": "079eee18e4f54e5af4f03a90b985afe23c5ae9676f62e671ccfa5b420ff944d8",
       "mode": "100644"
     },
     {

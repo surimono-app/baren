@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\def\the{SHADOW}
+\typeout{CATVALUE:saved=\char_value_catcode:n{33}}
+\group_end:
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

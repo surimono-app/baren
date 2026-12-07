@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\count33=0\relax
+\def\callback{\typeout{CATVALUE:callback=\the\count33}}
+\afterassignment\callback
+\ifnum\char_value_catcode:n{33}=12\relax\else\errmessage{Wrong category}\fi
+\count33=17\relax
+\typeout{CATVALUE:read=\char_value_catcode:n{33}}
+\typeout{CATVALUE:after=\the\count33}
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\count33=8\relax
+\let\tex_catcode:D\count
+\typeout{CATVALUE:current=\char_value_catcode:n{33}}
+\group_end:
+\typeout{CATVALUE:restored=\char_value_catcode:n{33}}
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

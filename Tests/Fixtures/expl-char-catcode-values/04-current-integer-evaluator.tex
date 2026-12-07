@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:
+\cs_set:Npn\int_eval:n#1{33}
+\typeout{CATVALUE:evaluator=\char_value_catcode:n{65}}
+\group_end:
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}

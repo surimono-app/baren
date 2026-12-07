@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-original-meaning.tex": {
+      "sha256": "c679e5d892ae4da8602c2f5869b50c0cf6da72893168329dc6737e8fa618c01d",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:meaning=\\long macro:#1->\\tex_the:D \\tex_catcode:D \\int_eval:n {#1}\\exp_stop_f: "
+      ],
+      "errors": []
+    },
+    "02-group-and-integer-expression.tex": {
+      "sha256": "a606640e5335c44f9f814d633d656b0327c652c7d488267c88954e8c4fdd78b5",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:value=11",
+        "CATVALUE:letter=11",
+        "CATVALUE:outside=12"
+      ],
+      "errors": []
+    },
+    "03-saved-value-alias.tex": {
+      "sha256": "f787d4c56b1bec2bc633cb8123e2293d3134c692bce624d74ee75c52e32a2f3c",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:saved=12",
+        "CATVALUE:replacement=99",
+        "CATVALUE:restored=12"
+      ],
+      "errors": []
+    },
+    "04-current-integer-evaluator.tex": {
+      "sha256": "0c565fffb3fdc685605d49d72bb41114080332988d779017273d02ce4ad3d0a6",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:evaluator=12"
+      ],
+      "errors": []
+    },
+    "05-current-category-primitive-alias.tex": {
+      "sha256": "b9333c871f7b4740a93912804fb8f4a15354da8f940629cc0e4e75f53104714a",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:current=8",
+        "CATVALUE:restored=12"
+      ],
+      "errors": []
+    },
+    "06-saved-the-primitive.tex": {
+      "sha256": "31bc170cea83dc32145a4fd3686b65180577b72d11a6710c3e429f135f74af73",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:saved=12"
+      ],
+      "errors": []
+    },
+    "07-no-assignment-side-effects.tex": {
+      "sha256": "00ab58161e7e625e61b636c5067e1f1d01a665c0cbf7bac9bc24bd32fc4c0604",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:callback=17",
+        "CATVALUE:read=12",
+        "CATVALUE:after=17"
+      ],
+      "errors": []
+    },
+    "08-save-and-restore-categories.tex": {
+      "sha256": "eeecab28c8e6ad6e8f76d80a65b84f6359fa54e211a79432f471b5608154f142",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:changed=11",
+        "CATVALUE:restored=12"
+      ],
+      "errors": []
+    },
+    "09-tokenized-input-retains-category.tex": {
+      "sha256": "25a23a683a5a2cea9530b5fe1e4f095014e5fc7cdfe03dcdda1436c10120a5c7",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:current=11",
+        "CATVALUE:different",
+        "CATVALUE:restored"
+      ],
+      "errors": []
+    },
+    "10-rejected-negative-code.tex": {
+      "sha256": "10c7ffb8038b34653c72f775b2546c7694bb951506875202d96a8e17d08c3e1a",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Bad character code (-1)."
+      ]
+    },
+    "11-protected-setter-raw-argument.tex": {
+      "sha256": "b25efd944bd43a33c7d9350ee83f125aa862b02e5460acc29776a0470776e1ca",
+      "exit": 0,
+      "trace": [
+        "CATVALUE:before=12",
+        "CATVALUE:after=11"
+      ],
+      "errors": []
+    },
+    "12-space-tokenization.tex": {
+      "sha256": "08d922ea9165a1ca6fedc85f4e9ccc421585626e6b439a9090a677474d926e81",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "13-superscript-tokenization.tex": {
+      "sha256": "236a1c5265f15d96e26862e6912d85ae6522d5b8a88a2422f006d38d23e7dfdf",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "14-letter-control-sequence-tokenization.tex": {
+      "sha256": "c5609469114a0bc86e821300ac062ac872c077d80d3d64f06ae671980bd88368",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

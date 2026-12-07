@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\oldtoken{!}
+\group_begin:
+\char_set_catcode_letter:N\!
+\def\newtoken{!}
+\typeout{CATVALUE:current=\char_value_catcode:n{33}}
+\ifx\oldtoken\newtoken\typeout{CATVALUE:same}\else\typeout{CATVALUE:different}\fi
+\group_end:
+\def\restoredtoken{!}
+\ifx\oldtoken\restoredtoken\typeout{CATVALUE:restored}\else\typeout{CATVALUE:wrong}\fi
+\ExplSyntaxOff
+\begin{document}Category code.\end{document}
