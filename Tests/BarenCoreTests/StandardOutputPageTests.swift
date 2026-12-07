@@ -206,3 +206,16 @@ final class StandardOutputPageTests: XCTestCase {
                      "unsupported-explicit-shipout", "invalid-output-group-reopen",
                      "unsupported-before-afterassignment", "unsupported-generic-afterassignment",
                      "unsupported-after-afterassignment", "invalid-before-magnification",
+                     "unsupported-lastpage-hook", "unsupported-protection-helper",
+                     "output-state-normalsfcodes-current", "output-state-parboxrestore-current",
+                     "output-state-resetactivechars-current", "output-state-resetfont-current",
+                     "output-state-sloppy-current", "output-state-normalsize-current",
+                     "output-state-normalfont-implementation-current",
+                     "output-state-normalsize-implementation-current"] {
+            let diagnostic = try expected(name)["diagnostic"] as! String
+            XCTAssertThrowsError(try compile(name), name) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
+            }
+        }
+    }
+}
