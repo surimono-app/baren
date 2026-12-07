@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath}
+\pagestyle{empty}
+\makeatletter
+\let\ARExpectedPrint\print@eqnum
+\let\ARExpectedIncr\incr@eqnum
+\def\ARTrace#1{\typeout{BAREN-AR:#1;gather=\ifingather@ T\else F\fi;align=\ifinalign@ T\else F\fi;tag=\ifx\tag\dft@tag T\else F\fi;spread=\ifx\spread@equation\@spread@equation T\else F\fi;reset=\ifx\reset@equation\@empty T\else F\fi;print=\ifx\print@eqnum\ARExpectedPrint T\else F\fi;incr=\ifx\incr@eqnum\ARExpectedIncr T\else F\fi}}
+\AddToHook{shipout/before}{\ARTrace{before}}
+\AddToHook{shipout/after}{\ARTrace{after}}
+\begin{document}
+\ingather@true\inalign@true
+\def\tag{OUTERTAG}\def\spread@equation{OUTERSPREAD}
+\def\reset@equation{OUTERRESET}\def\print@eqnum{OUTERPRINT}\def\incr@eqnum{OUTERINCR}
+\ARTrace{body}
+X\par\newpage
+\ARTrace{restored}
+\end{document}

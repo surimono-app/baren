@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\let\reset@font\relax}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:reset-font=\ifx\reset@font\relax T\else F\fi}}
+\begin{document}X\par\newpage\end{document}

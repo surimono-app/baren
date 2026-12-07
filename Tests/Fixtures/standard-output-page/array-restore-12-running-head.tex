@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\pagestyle{headings}
+\def\@arrayparboxrestore{\ARSavedArray\typeout{BAREN-AR:array}}
+\begin{document}X\par\newpage\end{document}

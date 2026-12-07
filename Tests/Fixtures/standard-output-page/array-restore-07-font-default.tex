@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\def\rmdefault{cmss}}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:font-default=\rmdefault}}
+\begin{document}X\par\newpage\end{document}

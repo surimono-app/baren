@@ -14,7 +14,18 @@
       "tex/latex/marginnote/marginnote.sty": "57051b36d1cd3eef7b1fcf8540676fc961a1ea74d48705864eec268e8fe06fb8",
       "tex/latex/wrapfig/wrapfig.sty": "4695b760c84ded2507b1ddc33e15e299c718f9a556cd330983f0a000f0d10de7",
       "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
-      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+      "tex/latex/amsmath/amsbsy.sty": "ba6ab1d66a795b46adb26b1b5e329b608a6f459ce23c8194e78125254469e31e",
+      "tex/latex/amsmath/amsgen.sty": "07ba0cd2c6aeea861c19fa03ca676a1db6e6d573d49286fc1e76bba83a6ea86e",
+      "tex/latex/amsmath/amsmath.sty": "bcb034eb1b9ba90d62b9c33bb3d20ce3c906d00ae74a9f9baef81ddf14168458",
+      "tex/latex/amsmath/amsopn.sty": "fd329928672a106e9263159548380aa46c463c6bb33841ff1fdbe13a504976e9",
+      "tex/latex/amsmath/amstext.sty": "75fb45a2bc94a2f383abd95220465053f0693b9331854680079a6eb015f328dc",
+      "tex/latex/graphics/color.sty": "3077f628d43032c971c41e475d73e586e1d7c2fa87c65aeb6933ef15e4de5c1f",
+      "tex/latex/graphics-cfg/color.cfg": "a3529ccdadc8248b4c5d7c34ceea53bdc1509b54f18a192ad51b924bd297d8df",
+      "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab",
+      "tex/latex/graphics-def/pdftex.def": "dd2fe3917cb44106daffe644902b149a57b88553f80f0df358af809b75338220",
+      "tex/latex/graphics/dvipsnam.def": "84a468a5561dcb045737f7e212bf907ff77e841cdb4ffdf8fd783ad31f17d0e4",
+      "tex/latex/graphics/mathcolor.ltx": "0804bb6e9e1eeeaeda861f29206d308194ea7cc846e38abaa344cdefa1d408cd"
     }
   },
   "cases": {
@@ -587,8 +598,7 @@
           "BAREN-MN:done;page=2;level=0;type=0"
         ],
         "errors": []
-      },
-      "diagnostic": "A redefined @arrayparboxrestore during standard page output is unsupported"
+      }
     },
     "unsupported-clearpage-newpage.tex": {
       "sha256": "32cb269dc33ec213893207b4651844036a50e71695db119d25c71b45e2a14723",
@@ -964,7 +974,6 @@
     },
     "unsupported-stepcounter-wrapper.tex": {
       "sha256": "485c8532eb54690132d843c2b95f42668ed8bef5078d5879e76b46fb00892609",
-      "diagnostic": "A redefined page-counter command during standard page output is unsupported",
       "exit": 0,
       "trace": [
         "BAREN-MN:SHIPOUT-AFTER",
@@ -992,7 +1001,6 @@
     },
     "unsupported-addtocounter-wrapper.tex": {
       "sha256": "584cccdd3144a394f85d07a0421e4ace2443a0056fa33f8c134fdfb21e8a6f7d",
-      "diagnostic": "A redefined page-counter command during standard page output is unsupported",
       "exit": 0,
       "trace": [
         "BAREN-MN:COUNTER-page"
@@ -2414,6 +2422,652 @@
         ],
         "errors": []
       }
+    },
+    "array-restore-01-amsmath-output-state.tex": {
+      "sha256": "652f55250b939bb3107dc4d807875626e37593677864bfe2ffb2cb53537e3913",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:body;gather=T;align=T;tag=F;spread=F;reset=F;print=F;incr=F",
+        "BAREN-AR:before;gather=F;align=F;tag=T;spread=T;reset=T;print=T;incr=T",
+        "BAREN-AR:after;gather=F;align=F;tag=T;spread=T;reset=T;print=T;incr=T",
+        "BAREN-AR:restored;gather=T;align=T;tag=F;spread=F;reset=F;print=F;incr=F"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:body;gather=T;align=T;tag=F;spread=F;reset=F;print=F;incr=F",
+          "BAREN-AR:before;gather=F;align=F;tag=T;spread=T;reset=T;print=T;incr=T",
+          "BAREN-AR:after;gather=F;align=F;tag=T;spread=T;reset=T;print=T;incr=T",
+          "BAREN-AR:restored;gather=T;align=T;tag=F;spread=F;reset=F;print=F;incr=F"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-02-wrapfig-output-aliases.tex": {
+      "sha256": "6f10cfbc156a26b3e83996056692a436beb92cf448a682d9e2b033a0fec07c49",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:wrapper;every=F;shape=F;setpar=F;tokens=OUTER",
+        "BAREN-AR:before;every=T;shape=T;setpar=T;tokens=",
+        "BAREN-AR:after;every=T;shape=T;setpar=T;tokens=",
+        "BAREN-AR:tail;every=F;shape=F;setpar=F;tokens=OUTER",
+        "BAREN-AR:restored;every=T;shape=T;setpar=T;tokens="
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:wrapper;every=F;shape=F;setpar=F;tokens=OUTER",
+          "BAREN-AR:before;every=T;shape=T;setpar=T;tokens=",
+          "BAREN-AR:after;every=T;shape=T;setpar=T;tokens=",
+          "BAREN-AR:tail;every=F;shape=F;setpar=F;tokens=OUTER",
+          "BAREN-AR:restored;every=T;shape=T;setpar=T;tokens="
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-03-array-restore-live-wrapper.tex": {
+      "sha256": "644e026c389cf7a4abb710fbc6124d6ac5f420f47f210f20f7343c724e2a34e0",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:array;calls=1;state=INNER;indent=7.0pt",
+        "BAREN-AR:before;calls=1;state=INNER;indent=7.0pt",
+        "BAREN-AR:after;calls=1;state=INNER;indent=7.0pt",
+        "BAREN-AR:restored;calls=1;state=OUTER;indent=15.0pt",
+        "BAREN-AR:before;calls=1;state=OUTER;indent=0.0pt",
+        "BAREN-AR:after;calls=1;state=OUTER;indent=0.0pt",
+        "BAREN-AR:saved;calls=1;state=OUTER;indent=15.0pt",
+        "BAREN-AR:array;calls=2;state=INNER;indent=7.0pt",
+        "BAREN-AR:before;calls=2;state=INNER;indent=7.0pt",
+        "BAREN-AR:after;calls=2;state=INNER;indent=7.0pt",
+        "BAREN-AR:done;calls=2;state=OUTER;indent=15.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:array;calls=1;state=INNER;indent=7.0pt",
+          "BAREN-AR:before;calls=1;state=INNER;indent=7.0pt",
+          "BAREN-AR:after;calls=1;state=INNER;indent=7.0pt",
+          "BAREN-AR:restored;calls=1;state=OUTER;indent=15.0pt",
+          "BAREN-AR:before;calls=1;state=OUTER;indent=0.0pt",
+          "BAREN-AR:after;calls=1;state=OUTER;indent=0.0pt",
+          "BAREN-AR:saved;calls=1;state=OUTER;indent=15.0pt",
+          "BAREN-AR:array;calls=2;state=INNER;indent=7.0pt",
+          "BAREN-AR:before;calls=2;state=INNER;indent=7.0pt",
+          "BAREN-AR:after;calls=2;state=INNER;indent=7.0pt",
+          "BAREN-AR:done;calls=2;state=OUTER;indent=15.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-04-array-global-parindent.tex": {
+      "sha256": "c652f7eabb6342eef0f9c04bca22c9876b8f4f1c1117b1a81bc9e861c7fb1767",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:before;indent=28.0pt",
+        "BAREN-AR:restored;indent=28.0pt",
+        "BAREN-AR:before;indent=28.0pt",
+        "BAREN-AR:done;indent=28.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:before;indent=28.0pt",
+          "BAREN-AR:restored;indent=28.0pt",
+          "BAREN-AR:before;indent=28.0pt",
+          "BAREN-AR:done;indent=28.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Persistent layout changes in the standard output paragraph reset are unsupported"
+    },
+    "array-restore-05-local-headsep.tex": {
+      "sha256": "5535f52550da0489afe4fbf522483180bc409237daddea97b8e2fe7a36bb09f1",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:headsep=26.0pt",
+        "BAREN-AR:restored=25.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:headsep=26.0pt",
+          "BAREN-AR:restored=25.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported"
+    },
+    "array-restore-06-global-baseline-stretch.tex": {
+      "sha256": "b26c18e8fea0b961a538dcaf842bbca7168780f66e1246abce6574ae0be62b8f",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:baseline=12.0pt plus 3.0pt",
+        "BAREN-AR:restored=12.0pt plus 3.0pt",
+        "BAREN-AR:baseline=12.0pt plus 3.0pt"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:baseline=12.0pt plus 3.0pt",
+          "BAREN-AR:restored=12.0pt plus 3.0pt",
+          "BAREN-AR:baseline=12.0pt plus 3.0pt"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Persistent layout changes in the standard output paragraph reset are unsupported"
+    },
+    "array-restore-07-font-default.tex": {
+      "sha256": "04c57402707d2c706ca42a2cf1f85c3bf60620b0ad0d9194aca04faf2102c01e",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:font-default=cmss"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:font-default=cmss"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Changed or nonliteral font defaults during standard page output are unsupported"
+    },
+    "array-restore-08-reset-font.tex": {
+      "sha256": "1da3b4d416af2cb43011b50f233b1a13a6b1a357f5422e6f9bb445bd7fa9ac74",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:reset-font=T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:reset-font=T"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "A redefined reset@font during standard page output is unsupported"
+    },
+    "array-restore-09-delayed-write.tex": {
+      "sha256": "739bd877f3170107c411f3530b717a14daabed5de314e52bbd73e1c42de9c136",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:delayed"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:delayed"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported"
+    },
+    "array-restore-10-added-box.tex": {
+      "sha256": "0c4f3a907aba45d3d1e2d546ffde5fe2586c6601aa80a24a04aa606cabd5e30c",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported"
+    },
+    "array-restore-11-folio-counter.tex": {
+      "sha256": "73e0895cf8b995192a6e555df9656b3833fb34ac39e8c47f26f16db804a285a5",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:page=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:page=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Page geometry or folio changes in the standard output paragraph reset are unsupported"
+    },
+    "array-restore-12-running-head.tex": {
+      "sha256": "ae708dae93410eb81546894e7f902c8b3f2ba75e8c0e3e843b10b55d47ae3c1c",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:array"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:array"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "A live array paragraph reset with nonstandard running material is unsupported"
+    },
+    "array-restore-13-robust-sloppy.tex": {
+      "sha256": "786b8be8412ad97b8ccdf08a6b3ba45414f718ba8b362b895ab67bcbb1e25318",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:sloppy=0",
+        "BAREN-AR:before=0",
+        "BAREN-AR:restored=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:sloppy=0",
+          "BAREN-AR:before=0",
+          "BAREN-AR:restored=0"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-14-assignment-callback.tex": {
+      "sha256": "cc83d0e5a2b26065f89d844959fc3bd76b72df709282a9fb139b56d73f922397",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:assignment=1",
+        "BAREN-AR:before=1",
+        "BAREN-AR:restored=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:assignment=1",
+          "BAREN-AR:before=1",
+          "BAREN-AR:restored=1"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-15-final-assignment-callback.tex": {
+      "sha256": "c45eb1bbc552d902a0fbf71451eaeb9ddba5176451000542bbd3585f0957a6e5",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:linebreak=T",
+        "BAREN-AR:before=1",
+        "BAREN-AR:restored=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:linebreak=T",
+          "BAREN-AR:before=1",
+          "BAREN-AR:restored=1"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-16-counter-suppressed.tex": {
+      "sha256": "185e765d64eb95c3bdd3791db950f54a0123dd639b31fff27edef52d32331b0a",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:suppressed=page",
+        "BAREN-AR:restored=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:suppressed=page",
+          "BAREN-AR:restored=1"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-restore-17-counter-different-increment.tex": {
+      "sha256": "dbb4d9fb10aeabf0d4de2cd4937aa6dbbf051617888b50bd3f1688e8dfc94071",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:restored=3"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:restored=3"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-restore-18-counter-repeated-increment.tex": {
+      "sha256": "7e8eea9ad674e2fa8148d4f0c660807bf68ac25ab8d81b80ddc4536bcc3dd94e",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:restored=3"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:restored=3"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-restore-19-counter-local-increment.tex": {
+      "sha256": "0bdfdb8cd4f658c396a49efcc4616bfdd891d1604876da3427ea7036b601e555",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:restored=1"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:restored=1"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-restore-20-counter-added-layout.tex": {
+      "sha256": "766221ceafb4282d26966bb03db2fa3b3ee21f199cdef96a750f3a51fc6769a0",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:restored=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:restored=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Layout or delayed I/O in page-counter output actions is unsupported"
+    },
+    "array-restore-21-counter-assignment-prefix.tex": {
+      "sha256": "b605a94bb0d932afb13312d2b170561d306a98e6427397952067f68cd561ef0a",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:restored=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:restored=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "An unfinished assignment prefix in the standard page counter is unsupported"
+    },
+    "array-counter-01-amstext-page-reset.tex": {
+      "sha256": "d4c63ce09f236badbce1bc8347acb7b815dd41760075b6b76fe001bed45a4857",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5;first=T",
+        "BAREN-CT:reset;page=2;child=0;first=T",
+        "BAREN-CT:body-one;page=2;child=0;first=T",
+        "BAREN-CT:after;page=2;child=6;first=T",
+        "BAREN-CT:reset;page=3;child=0;first=T",
+        "BAREN-CT:body-two;page=3;child=0;first=T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5;first=T",
+          "BAREN-CT:reset;page=2;child=0;first=T",
+          "BAREN-CT:body-one;page=2;child=0;first=T",
+          "BAREN-CT:after;page=2;child=6;first=T",
+          "BAREN-CT:reset;page=3;child=0;first=T",
+          "BAREN-CT:body-two;page=3;child=0;first=T"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:"
+    },
+    "array-counter-02-amstext-false-skips-page.tex": {
+      "sha256": "81a6d6ec024e850ddb377f376f34d65487c23cfa5250082eed10bcd496251f24",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5;first=F",
+        "BAREN-CT:body-one;page=1;child=5;first=F",
+        "BAREN-CT:after;page=1;child=5;first=F",
+        "BAREN-CT:body-two;page=1;child=5;first=F"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5;first=F",
+          "BAREN-CT:body-one;page=1;child=5;first=F",
+          "BAREN-CT:after;page=1;child=5;first=F",
+          "BAREN-CT:body-two;page=1;child=5;first=F"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-counter-03-amstext-local-after-false.tex": {
+      "sha256": "4792a753ef64039bc6bac2154902fbf5f231480b947eaa7db9e83bffcd36e055",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5;first=F",
+        "BAREN-CT:reset;page=2;child=0;first=T",
+        "BAREN-CT:body;page=2;child=0;first=T"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5;first=F",
+          "BAREN-CT:reset;page=2;child=0;first=T",
+          "BAREN-CT:body;page=2;child=0;first=T"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:"
+    },
+    "array-counter-04-amstext-global-after-false.tex": {
+      "sha256": "47fc485ce86313b5f6498d469ef202616a68ead21fe0e5a436eee5b210a5deed",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5;first=F",
+        "BAREN-CT:body;page=1;child=5;first=F"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5;first=F",
+          "BAREN-CT:body;page=1;child=5;first=F"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-counter-05-amstext-current-one.tex": {
+      "sha256": "95da61a2d79d8269efada941f3425e99eb13b872c40bbeb64ca4807cd3a634f0",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5;one=2",
+        "BAREN-CT:reset;page=3;child=1;one=2",
+        "BAREN-CT:body;page=3;child=1;one=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5;one=2",
+          "BAREN-CT:reset;page=3;child=1;one=2",
+          "BAREN-CT:body;page=3;child=1;one=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:",
+      "diagnostic": "The standard page counter must advance globally by one exactly once"
+    },
+    "array-counter-06-amstext-live-add-alias.tex": {
+      "sha256": "98aae513c0c11e190e034fe095917a7d4977b5b06ee636bf136f78aee1defb14",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5",
+        "BAREN-CT:step-enter-page;page=1;child=5",
+        "BAREN-CT:add-enter-page;page=1;child=5",
+        "BAREN-CT:add-leave-page;page=2;child=5",
+        "BAREN-CT:step-enter-ARChild;page=2;child=-1",
+        "BAREN-CT:add-enter-ARChild;page=2;child=-1",
+        "BAREN-CT:add-leave-ARChild;page=2;child=0",
+        "BAREN-CT:step-leave-ARChild;page=2;child=0",
+        "BAREN-CT:step-leave-page;page=2;child=0",
+        "BAREN-CT:body;page=2;child=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5",
+          "BAREN-CT:step-enter-page;page=1;child=5",
+          "BAREN-CT:add-enter-page;page=1;child=5",
+          "BAREN-CT:add-leave-page;page=2;child=5",
+          "BAREN-CT:step-enter-ARChild;page=2;child=-1",
+          "BAREN-CT:add-enter-ARChild;page=2;child=-1",
+          "BAREN-CT:add-leave-ARChild;page=2;child=0",
+          "BAREN-CT:step-leave-ARChild;page=2;child=0",
+          "BAREN-CT:step-leave-page;page=2;child=0",
+          "BAREN-CT:body;page=2;child=0"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:"
+    },
+    "array-counter-07-amstext-globaldefs-scope.tex": {
+      "sha256": "b0e0b0249d2097e348d0c18ec1f93fd216b80450c7633bfc5b64d2a88f3879ac",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:negative-inside;value=6;globaldefs=-1",
+        "BAREN-CT:negative-outside;value=5;globaldefs=0",
+        "BAREN-CT:positive-inside;value=6;globaldefs=0",
+        "BAREN-CT:positive-outside;value=6;globaldefs=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:negative-inside;value=6;globaldefs=-1",
+          "BAREN-CT:negative-outside;value=5;globaldefs=0",
+          "BAREN-CT:positive-inside;value=6;globaldefs=0",
+          "BAREN-CT:positive-outside;value=6;globaldefs=0"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:"
+    },
+    "array-counter-08-amstext-assignment-callback.tex": {
+      "sha256": "0c734716c535376407d78f83b04c8c813f58e99ee2f8f94f0c5e191456ad7889",
+      "exit": 0,
+      "trace": [
+        "BAREN-CT:after;page=1;child=5",
+        "BAREN-CT:assigned;page=2;child=5",
+        "BAREN-CT:assigned;page=2;child=0",
+        "BAREN-CT:body;page=2;child=0"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-CT:after;page=1;child=5",
+          "BAREN-CT:assigned;page=2;child=5",
+          "BAREN-CT:assigned;page=2;child=0",
+          "BAREN-CT:body;page=2;child=0"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-CT:"
+    },
+    "array-restore-22-colored-stock-page.tex": {
+      "sha256": "a8e44867297ecb012c41cba5ab83692ac5c770ec85c95731c6d7069486be939f",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:done=2"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:done=2"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:"
+    },
+    "array-restore-23-color-change.tex": {
+      "sha256": "cdedbdb4b2ada6d3e3a7c5aaf4c30b41edc1a5dca81bbbc197181786bd28442a",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:changed",
+        "BAREN-AR:changed"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:changed",
+          "BAREN-AR:changed"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Text in standard output page actions is unsupported"
+    },
+    "array-restore-24-direct-color-change.tex": {
+      "sha256": "4311bdc273fea1e70b46ee1d8220550406c984cf9fc304d6dfd7bf4a91d8621b",
+      "exit": 0,
+      "trace": [
+        "BAREN-AR:changed"
+      ],
+      "errors": [],
+      "pdf": {
+        "exit": 0,
+        "trace": [
+          "BAREN-AR:changed"
+        ],
+        "errors": []
+      },
+      "tracePrefix": "BAREN-AR:",
+      "diagnostic": "Layout or delayed I/O in standard output page actions is unsupported"
     }
   }
 }

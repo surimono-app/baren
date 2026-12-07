@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\global\let\@arrayparboxrestore\ARSavedArray\write16{BAREN-AR:delayed}}
+\begin{document}X\par\newpage Y\par\newpage\end{document}

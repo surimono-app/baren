@@ -125,6 +125,9 @@ struct StandardOutputTransition {
     var isFirstPhysicalPage = false
     // The actual rendered style, after thispagestyle and folio overrides.
     var standardFontLocalHookStyle: PageStyle? = nil
+    // Paragraph-state callbacks preserve an already selected page color;
+    // omitting font hooks still needs the stricter color-free condition above.
+    var standardParagraphResetStyle: PageStyle? = nil
 }
 
 extension EngineJob {

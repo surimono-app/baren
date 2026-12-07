@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\advance\headsep1pt\relax}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:headsep=\the\headsep}}
+\begin{document}X\par\newpage\typeout{BAREN-AR:restored=\the\headsep}\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\global\baselineskip12pt plus3pt\relax}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:baseline=\the\baselineskip}}
+\begin{document}X\par\newpage\typeout{BAREN-AR:restored=\the\baselineskip}Y\par\newpage\end{document}

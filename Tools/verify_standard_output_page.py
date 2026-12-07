@@ -17,6 +17,19 @@ PREINSTRUMENTED_CASES = {'package-load-only.tex', 'shipout-tail-order.tex', 'tai
                          'one-margin-note.tex', 'twoside-three-notes.tex'}
 BOUNDARY_DEPENDENCIES = {
     'wrapfig-load-only.tex': {'wrapfig.sty': 'tex/latex/wrapfig/wrapfig.sty'},
+    **{name: {'amstext.sty': 'tex/latex/amsmath/amstext.sty',
+              'amsgen.sty': 'tex/latex/amsmath/amsgen.sty'} for name in (
+        'array-counter-02-amstext-false-skips-page.tex',
+        'array-counter-04-amstext-global-after-false.tex',
+        'array-counter-05-amstext-current-one.tex',
+    )},
+    **{name: {
+        'color.sty': 'tex/latex/graphics/color.sty',
+        'color.cfg': 'tex/latex/graphics-cfg/color.cfg',
+        'dvips.def': 'tex/latex/graphics-def/dvips.def',
+        'dvipsnam.def': 'tex/latex/graphics/dvipsnam.def',
+        'mathcolor.ltx': 'tex/latex/graphics/mathcolor.ltx',
+    } for name in ('array-restore-23-color-change.tex', 'array-restore-24-direct-color-change.tex')},
 }
 
 

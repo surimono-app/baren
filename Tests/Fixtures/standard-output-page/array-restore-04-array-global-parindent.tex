@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\global\parindent28pt\relax}
+\AddToHook{shipout/before}{\typeout{BAREN-AR:before;indent=\the\parindent}}
+\begin{document}
+A\par\newpage
+\typeout{BAREN-AR:restored;indent=\the\parindent}
+B\par\newpage
+\typeout{BAREN-AR:done;indent=\the\parindent}
+\end{document}

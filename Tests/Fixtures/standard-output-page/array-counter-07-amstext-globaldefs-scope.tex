@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amstext}
+\pagestyle{empty}
+\makeatletter
+\newcounter{ARValue}
+\def\ARTrace#1{\typeout{BAREN-CT:#1;value=\arabic{ARValue};globaldefs=\the\globaldefs}}
+\let\AROuterElt\@elt
+\begin{document}
+\setcounter{ARValue}{5}
+{\globaldefs=-1\stepcounter{ARValue}\ARTrace{negative-inside}}\ARTrace{negative-outside}
+{\globaldefs=1\stepcounter{ARValue}\globaldefs=0\ARTrace{positive-inside}}\ARTrace{positive-outside}
+\let\@elt\AROuterElt
+X\par\newpage
+\end{document}

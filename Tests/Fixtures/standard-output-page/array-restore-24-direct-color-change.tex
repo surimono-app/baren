@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{color}
+\makeatletter
+\let\ARSavedArray\@arrayparboxrestore
+\def\@arrayparboxrestore{\ARSavedArray\csname color \endcsname{red}\typeout{BAREN-AR:changed}}
+\begin{document}X\par\newpage\end{document}
