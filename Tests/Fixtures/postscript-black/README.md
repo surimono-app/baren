@@ -34,18 +34,34 @@ PDF expectation. This does not establish fresh WebKit PDF or app acceptance.
 
 The Swift tests also exercise packed vertical boxes, discarded material,
 Reader scaling, the PGF path's inherited entry color and explicit boundaries.
-An active DVI raw-black event inside a PGF section, or on a page containing
-graphics rotation, remains unsupported until the shared graphics-state
-interaction is independently observed. The Japanese engine profiles remain
+An active DVI raw-black event inside a PGF drawing section, or on a page
+containing graphics rotation, remains unsupported. The separately verified
+[PGF text-box protocol](../pgf-text-box/README.md) accepts raw black while a
+translation-only picture is suspended to paint ordinary text. Its `pgfr`
+restore returns to the saved picture ink. The Japanese engine profiles remain
 unsupported. Classic DVI's existing vector-path diagnostic is retained; this
 change does not make that exporter accept PGF paths.
 
-Run the comparison with:
+The original format embeds the absolute path of its input profile. These new
+observations use the stable logical path `/tmp/baren-reference/039/profile`,
+so a different checkout directory does not change its frozen format digest.
+The following Linux command creates an isolated mount namespace. It exposes
+the verified profile read-only at that path, without modifying the profile or
+the host's `/tmp`. Choose an output directory outside `/tmp` and place the CLI
+and its resource bundle outside `/tmp`, or add an explicit read-only bind for
+their directory. `bwrap` and mount namespaces are required; a missing facility
+is a verification failure, not a reason to relax the format check.
+
+Run from the repository root, replacing the `/absolute/...` paths:
 
 ```sh
-python3 Tools/verify_postscript_black.py --cli /path/to/baren \
-  --texmf-dist /path/to/reference/profile --driver-dist /path/to/driver/texmf-dist \
-  --wasm /path/to/baren.wasm
+mkdir -p /absolute/comparison-output
+bwrap --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp --setenv TMPDIR /tmp \
+  --ro-bind /absolute/reference/profile /tmp/baren-reference/039/profile \
+  --bind /absolute/comparison-output /absolute/comparison-output \
+  -- python3 Tools/verify_postscript_black.py --cli /absolute/distribution/baren \
+  --texmf-dist /tmp/baren-reference/039/profile --driver-dist /absolute/driver/texmf-dist \
+  --keep /absolute/comparison-output --wasm /absolute/distribution/baren.wasm
 ```
 
 PyMuPDF supplies the independent PDF ink observations. The fixed expectations

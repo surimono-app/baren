@@ -152,7 +152,16 @@ extension EngineJob {
         for index in saved.indices { saved[index].dimensions["@maxdepth"] = value }
     }
 
-    func restoreStandardOutputMaximumDepth() -> Int64 {
+    func restoreStandardOutputMaximumDepth() throws -> Int64 {
+        // The native builder supplies the kernel column directly. Until a
+        // live make-column adapter can receive that packed material, a
+        // replacement must not be skipped: packages such as lscape transform
+        // the body here, before the running heads and folio are attached.
+        // Read the current meaning after output-entry actions, since an
+        // afterassignment callback can replace it during this output group.
+        if isDefined(.control("@makecol")) {
+            throw fail("A redefined @makecol in native column output is unsupported")
+        }
         let value = state.dimensions["@maxdepth", default: 0]
         state.dimensions["maxdepth"] = value
         for index in saved.indices { saved[index].dimensions["maxdepth"] = value }
@@ -236,7 +245,7 @@ extension EngineJob {
             }
             pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] in
                 guard let self else { throw BarenError("Page output outside its document") }
-                return self.restoreStandardOutputMaximumDepth()
+                return try self.restoreStandardOutputMaximumDepth()
             }
             pageProbe?.makeFootnoteSeparator = { [weak self] width, marks in
                 guard let self else { throw BarenError("Footnote outside its document") }

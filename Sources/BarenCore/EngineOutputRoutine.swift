@@ -279,6 +279,10 @@ extension EngineJob {
                 // Its box register effects are not modeled by this adapter.
                 throw fail("Chained afterassignment during standard page output is unsupported")
             }
+            // Entry actions run before the clear-page helpers. Recheck their
+            // current meanings rather than trusting the snapshot taken before
+            // afterassignment ran: its callback can replace a live helper.
+            if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         } catch {
             discardStandardOutputEntry(scope)
             throw error

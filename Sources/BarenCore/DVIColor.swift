@@ -93,7 +93,9 @@ struct DVIColorStack {
         // prescan. A raw PostScript change does not survive that page setup.
         var physicalInk = current
         var hasSpecials = false
-        var pgfInks: [PaintStep] = []
+        // The PGF pass needs the page's starting ink even if no color whatsit
+        // occurs on this page. It resolves text-box save/restore in paint order.
+        var pgfInks: [PaintStep] = hasPGF ? [PaintStep(kind: "pgfPageInk", index: current ?? -1)] : []
         for step in order {
             switch step.kind {
             case "colorPush":
@@ -133,6 +135,7 @@ struct DVIColorStack {
                 }
             }
         }
-        if hasSpecials { page.paintOrder = hasPGF ? pgfInks : order.filter { !$0.isColor } }
+        if hasPGF { page.paintOrder = pgfInks }
+        else if hasSpecials { page.paintOrder = order.filter { !$0.isColor } }
     }
 }

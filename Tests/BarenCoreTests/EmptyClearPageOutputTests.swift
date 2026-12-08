@@ -78,6 +78,17 @@ final class EmptyClearPageOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("A redefined @doclearpage in native clearpage output is unsupported"), String(describing: $0))
         }
     }
+
+    func testOutputEntryCannotInstallAnIgnoredClearHelper() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\replacehelper{\def\@makefcolumn##1{\typeout{EMPTY:EXECUTED}}}
+        \begin{document}\afterassignment\replacehelper\clearpage X\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined @makefcolumn in native clearpage output is unsupported"), String(describing: $0))
+        }
+    }
     func testUnconsumedOutputBoxIsStillRejected() throws {
         XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}\output{\relax}\clearpage X\end{document}"#)) {
             XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))

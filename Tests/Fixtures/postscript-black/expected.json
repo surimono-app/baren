@@ -29,7 +29,7 @@
       "gs": "791baf36ffa6dc66578c3b0feeb9b9d7ebeab5ef52624b7461550f02341b90ed"
     },
     "scope": "Frozen original pdfTeX 1.40.26 / dvips 2024.1 / Ghostscript 10.05.1 observations. RGB driver colors, not named CMYK conversion. DVI integer geometry and PDF painted ink are distinct comparisons.",
-    "formatSHA256": "2203399eb5ce659b4e9090461357051aa923ddb4e1309fdcff50841bbda4d152",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
     "dvipsArguments": [
       "-R2",
       "-Ppdf",
@@ -40,7 +40,8 @@
     "ghostscriptArguments": [
       "-dSAFER",
       "-dAutoRotatePages=/None"
-    ]
+    ],
+    "formatProfilePath": "/tmp/baren-reference/039/profile"
   },
   "cases": {
     "direct-pdf.tex": {

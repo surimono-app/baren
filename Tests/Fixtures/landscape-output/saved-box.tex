@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\newsavebox\landscapebox
+\begin{document}
+\sbox\landscapebox{AB\rule{2pt}{7pt}}
+\begin{landscape}
+\noindent\usebox\landscapebox\quad\usebox\landscapebox
+\end{landscape}
+\noindent\usebox\landscapebox
+\end{document}

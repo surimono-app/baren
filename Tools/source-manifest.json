@@ -1090,8 +1090,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIColor.swift",
-      "bytes": 6458,
-      "sha256": "3f4810c211b8412553baa2d05787bd0461aeb8bcafaefb1495e56fa2aa49f8cd",
+      "bytes": 6718,
+      "sha256": "933c33e039f18f2611de5f783b3b1dbbe16c3ed14105aa7da42427e009d824b4",
       "mode": "100644"
     },
     {
@@ -1696,8 +1696,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineOutputRoutine.swift",
-      "bytes": 30958,
-      "sha256": "aef87997e6fe8bec198d87bf6ad5e579d44343cac6c31c552dbea0b94402be1c",
+      "bytes": 31272,
+      "sha256": "bf79df5c72f63450f1cb9c1fffb54d27d55b3d0e9ca370a32bcb0270eda4af58",
       "mode": "100644"
     },
     {
@@ -1720,8 +1720,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 25299,
-      "sha256": "2630905c1aa29bcf669d6d0b28fad82a193a02ab20ae8ada85a79280c2d1bead",
+      "bytes": 25901,
+      "sha256": "f1a028628e3520a60ee2d2463b56897cd055703c8699338b3be092c2a1a4eb47",
       "mode": "100644"
     },
     {
@@ -2260,14 +2260,14 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 13356,
-      "sha256": "676cadbeb2a566b90736abab8ff8cda2edbcf7f388fc6bf0028e2bd41b54bdd6",
+      "bytes": 17294,
+      "sha256": "7f5ec36e2a3abde853084b5388d109addfbebce5f5dd5bfc70491b0d91136f89",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PGFSpecial.swift",
-      "bytes": 10587,
-      "sha256": "313242ca8b9a881fb9c5c4985813b06cedefc1d89200b16b5d9a90a2d5a43a64",
+      "bytes": 10830,
+      "sha256": "3e10917bd8d469deab6b8984c39cc12d9132541d5b4e6c18c8251edaa6c089b2",
       "mode": "100644"
     },
     {
@@ -3988,8 +3988,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/EmptyClearPageOutputTests.swift",
-      "bytes": 6971,
-      "sha256": "d1d932571db2460f94696f7f2d54d069c4c417344b16e00b6d15f86e314e8fb3",
+      "bytes": 7502,
+      "sha256": "0aa2385f805ab65152e05974f1da707073de0e3fdfd168167770c1a1f2fdfca0",
       "mode": "100644"
     },
     {
@@ -4785,6 +4785,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/PGFTextBoxTests.swift",
+      "bytes": 9658,
+      "sha256": "da4aa77ce26503a608fa6d7764a0124b4ed5b9f0224c60280c16a22d30816b99",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/PSNFSSPalatinoTests.swift",
       "bytes": 6467,
       "sha256": "e83b36f20f3bd126f644bdb9e2b1bdf9543b2f916295db3216d08047ef4c963a",
@@ -5020,8 +5026,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardOutputStateTests.swift",
-      "bytes": 6970,
-      "sha256": "608b9589eba69c95090b69bb7778674ae753804c257e2dcccaafb38e0ba47ef7",
+      "bytes": 8932,
+      "sha256": "58ed5eb7a9db05bed2a371d06a38dd72d54ca5c593562e8eb1d8db233847caef",
       "mode": "100644"
     },
     {
@@ -14601,6 +14607,66 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/landscape-output/README.md",
+      "bytes": 3671,
+      "sha256": "071a9b021df85aed6d6104b34e72b48a46c767e55e40c95f36358248e58c737a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/body-rule.tex",
+      "bytes": 212,
+      "sha256": "9d79e883ca4abaeee0be7301de8c27253ca93478a915e338617d427ec595ae12",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/empty.tex",
+      "bytes": 127,
+      "sha256": "05b0b94008ceb966d40835837683793a6771c72960e851f08c32177298beea8a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/expected.json",
+      "bytes": 112781,
+      "sha256": "11704df72cb3f9f73c4aaf89b03fefa902f179bfc80be3117679887d5d8fd09f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/float-page.tex",
+      "bytes": 209,
+      "sha256": "c71992668afb4e23d19701ed88a53b7e4544f693e49f12527481a49888c61c2a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/multiple-pages.tex",
+      "bytes": 197,
+      "sha256": "c5e2aaf7331f7f62ab5285b6ed6c7470329ef5a28d9d28b30edfffbc60affc33",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/page-switch.tex",
+      "bytes": 180,
+      "sha256": "948a147ce1e7624218289debc08c13f7a1d08047a553fddedbe5a741081c9644",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/saved-box.tex",
+      "bytes": 276,
+      "sha256": "45309eeba98bd0e2fe91945183f8c152393121f822ea2b95ac532b521d8d2338",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/split-reuse.tex",
+      "bytes": 659,
+      "sha256": "dde9a33acf23b92746ed48325e6cbf666427631046897e7ba17cb6467331dac1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/landscape-output/trace.tex",
+      "bytes": 852,
+      "sha256": "25f6f614825f7cfde97bc377a17a60d40ad484eca5d99faf8dd3d68957575c2a",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/language-allocation/afterassignment-mutation.tex",
       "bytes": 306,
       "sha256": "f7b7312396b6807cf5c07eae8660fe6b976e9d02bf65b326686ab7e908e251a9",
@@ -18963,6 +19029,42 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/pgf-text-box/README.md",
+      "bytes": 4310,
+      "sha256": "6c37f3f870e230e591bc3fdd6800e9da5551354c8a1095892fd7008ee4fb93dc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pgf-text-box/black-in-text.tex",
+      "bytes": 3636,
+      "sha256": "2916058edd9433ee27f92d718829389ae06e873230a54af7ec340ef25b65a070",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pgf-text-box/expected.json",
+      "bytes": 20609,
+      "sha256": "fa321d93bc5d196a7bb85413603d94723dbf993f7fa1a9bf586e47b179683ecc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pgf-text-box/logical-stack.tex",
+      "bytes": 3660,
+      "sha256": "d75de6321b778a572f913c98a308b74202968e709e665435b555e1e6200ed018",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pgf-text-box/plain.tex",
+      "bytes": 3590,
+      "sha256": "dca665494d131d88a0ba0b585512648160586f521345b36160e7989e6c8a848c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pgf-text-box/translated.tex",
+      "bytes": 3612,
+      "sha256": "6512d5197cf1babed6193d47136b21e28049bd39c90f105cc91cda7399de0dfb",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/picture-boundary/rule-only.tex",
       "bytes": 448,
       "sha256": "032726ed461d3168913a995708de88fd7dd5bba1a0d0a8fff0b743ffd4b08841",
@@ -19030,8 +19132,8 @@
     },
     {
       "path": "Tests/Fixtures/postscript-black/README.md",
-      "bytes": 2878,
-      "sha256": "2d25cfd050b6354c1dc1d6d6ef18b486c403b855ea52e8473bd6d88168849311",
+      "bytes": 4096,
+      "sha256": "9094dd6ff1c1b8b7a6e5fe316358b8ac79fa1b767e869d78cfaf731bacb26d82",
       "mode": "100644"
     },
     {
@@ -19042,8 +19144,8 @@
     },
     {
       "path": "Tests/Fixtures/postscript-black/expected.json",
-      "bytes": 14792,
-      "sha256": "c1efcbd5ce810381470552d87e542fac2310580af05cbf48b328cce2450dfb83",
+      "bytes": 14853,
+      "sha256": "f228b6c8f7e1bf424c04429480abc41efcb04214ca8be6b70f15aa5d8ae396ab",
       "mode": "100644"
     },
     {
@@ -24184,8 +24286,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 8623,
-      "sha256": "d54b62b90b75fb114dd2088f8278b39a04d4d3419d2d46e043ffd4602dc5f572",
+      "bytes": 9826,
+      "sha256": "ce78c46b415e3d3348eeba1d75f55dee127cdc800ff75cf566b70f2b1f7f3d2d",
       "mode": "100644"
     },
     {
@@ -24349,6 +24451,12 @@
       "bytes": 4349,
       "sha256": "288621a59ac6ce6ac44e4dde4596172d90ab6bb75d1d481d40f460f9c1bcea1b",
       "mode": "100755"
+    },
+    {
+      "path": "Tools/observe_landscape_output.py",
+      "bytes": 7324,
+      "sha256": "d73a81aa3a6c3a542fac811c7bd15fdc122dc039507ffb0519af79dac16bbfbe",
+      "mode": "100644"
     },
     {
       "path": "Tools/paragraph_indent_reference.py",
@@ -24771,9 +24879,15 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_pgf_text_box.py",
+      "bytes": 16516,
+      "sha256": "b9bf0d8445e484993e907a0cd4a49c68fa37b70e45aa2cdd508897a5472daf8a",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_postscript_black.py",
-      "bytes": 10322,
-      "sha256": "d89791d57b7d4e27956c6351b9e89c10e55cea52090ab3561c8091b0ad2e2ab3",
+      "bytes": 10634,
+      "sha256": "b613aafcc8f09c728c4ab7fe6601bfe3ceabcf38868ed6c2466b888722506501",
       "mode": "100644"
     },
     {

@@ -116,6 +116,9 @@ def reference_observation(source, profile, runtime, driver_env, dist, directory)
 
 def verify(cli, dist, driver_dist, wasm=None, keep=None):
     frozen = json.loads((FIXTURES / 'expected.json').read_bytes())
+    if str(dist) != frozen['reference']['formatProfilePath']:
+        raise ValueError('Mount the reference profile at ' + frozen['reference']['formatProfilePath']
+                         + '; see Tests/Fixtures/postscript-black/README.md')
     if set(frozen['cases']) != {path.name for path in FIXTURES.glob('*.tex')}:
         raise ValueError('The fixed input set changed')
     for name, digest in frozen['reference']['inputs'].items():
@@ -183,7 +186,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
     return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
             'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows,
             'allChecksPass': bool(rows) and all(row['allChecksPass'] for row in rows),
-            'scope': 'Exact raw black grammar; DVI glyph/rule ink, logical color stack, page reset and saved boxes; direct-PDF no-effect; normalized DVI/HTML; optional Native/Wasm. Active PGF and rotation combinations remain bounded diagnostics. New WebKit printing is not tested.'}
+            'scope': 'Exact raw black grammar; DVI glyph/rule ink, logical color stack, page reset and saved boxes; direct-PDF no-effect; normalized DVI/HTML; optional Native/Wasm. Active PGF drawing sections and rotation combinations remain bounded diagnostics; suspended PGF text boxes have a separate comparison. New WebKit printing is not tested.'}
 
 
 if __name__ == '__main__':

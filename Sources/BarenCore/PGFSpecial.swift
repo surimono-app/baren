@@ -45,6 +45,7 @@ public struct PGFSpecial: Sendable, Equatable {
 
 enum PGFCommand: Sendable, Equatable {
     case open, close
+    case beginTextBox, endTextBox
     case save(Bool), restore(Bool)
     case move([Double]), line([Double]), curve([Double]), rectangle([Double]), closePath, newPath
     case paint(PagePath.Style), clip(Bool)
@@ -146,6 +147,9 @@ private struct PGFParser {
                 op = .color(try rgb(take(word == "setgray" ? 1 : word == "setrgbcolor" ? 3 : 4)))
             case "pgfo": op = .open
             case "pgfc": op = .close
+            case "pgfs", "pgfr":
+                guard !inObject else { throw error("PGF text-box protocol inside an object is unsupported") }
+                op = word == "pgfs" ? .beginTextBox : .endTextBox
             case "gsave", "save": op = .save(word == "gsave")
             case "grestore", "restore": op = .restore(word == "grestore")
             case "pgfsc", "pgffc": op = .useColor(word == "pgfsc")
