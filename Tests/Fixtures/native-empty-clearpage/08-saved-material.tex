@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\newbox\kept
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1
+  \global\setbox\kept\vbox{\hbox{A}\kern2pt\hbox{B}\write16{EMPTY:shipped}}
+  \typeout{EMPTY:saved=\number\wd\kept/\number\ht\kept/\number\dp\kept}}
+\clearpage\typeout{EMPTY:after-clear}
+\let\@makefcolumn\OriginalMake
+\copy\kept\box\kept X\end{document}

@@ -444,8 +444,10 @@ extension EngineJob {
     \cs_generate_variant:Nn\tl_if_blank:nT{e,V,o}
     \cs_generate_variant:Nn\tl_if_blank:nF{e,V,o}
     \cs_generate_variant:Nn\tl_if_blank_p:n{e,V,o}
-    \cs_generate_variant:Nn\tl_if_empty_p:n{o}
-    \cs_generate_variant:Nn\tl_if_empty:nF{o,V}
+    \cs_generate_variant:Nn\tl_if_empty_p:n{o,V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nTF{V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nT{V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nF{o,V,e}
     \protected\long\def\seq_put_right:Nn#1#2{\tl_put_right:Nn#1{\__seq_item:n{#2}}}
     \protected\def\seq_clear:N#1{\cs_set_eq:NN#1\c_empty_seq}
     \protected\def\seq_gclear:N#1{\cs_gset_eq:NN#1\c_empty_seq}

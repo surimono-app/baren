@@ -42,6 +42,24 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 });
 
 const wasmPath = process.env.BAREN_WASM;
+test('a group-heavy document fits the fixed WASM memory bound without dropping glyph boundaries', { skip: !wasmPath }, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const source = count => '\\documentclass{baren}\\begin{document}\n' + '{}'.repeat(count) +
+    '\nA{}V f{}fi {\\hbadness=700\\setbox0=\\hbox{f{}fi}\\copy0} $x_2$\\end{document}';
+  const run = count => BarenWASI.compileProject(module, {
+    entry: 'main.tex', fontProfile: 'computer-modern', files: {'main.tex': source(count)}
+  });
+  const control = await run(1);
+  // This retains more than 262,144 group-boundary events. Storing the largest
+  // math/paragraph snapshot inline in every event used to exhaust 256 MiB
+  // while Array grew, even though this manuscript paints only a few glyphs.
+  const heavy = await run(140000);
+  assert.deepEqual(heavy, control);
+  const body = heavy.document.pages[0].runs.filter(run => run.role === 'body');
+  assert.deepEqual(body.slice(0, 4).map(run => run.texSlot), [65, 86, 102, 12]);
+  assert.equal(body[1].xSP, body[0].xSP + body[0].advanceSP);
+});
+
 test('real Swift WASM processes isolated projects and fails explicitly on invalid input', { skip: !wasmPath }, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const root = path.resolve(__dirname,'../Examples/fieldnote');

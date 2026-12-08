@@ -48,17 +48,7 @@ extension EngineJob {
     }
 
     func printScaled(_ signed: Int64) -> String {
-        let value = abs(signed)
-        var result = (signed < 0 ? "-" : "") + String(value / 65536) + "."
-        var rest = 10 * (value % 65536) + 5
-        var delta: Int64 = 10
-        repeat {
-            if delta > 65536 { rest += 32768 - 50000 }
-            result += String(rest / 65536)
-            rest = 10 * (rest % 65536)
-            delta *= 10
-        } while rest > delta
-        return result + "pt"
+        TeXDimensionFormat.decimal(signed) + "pt"
     }
 
     func nextExpanded(deferBranchAt depth: Int? = nil, singleToken: Bool = false) throws -> TeXToken? {

@@ -8,14 +8,16 @@ final class FormatInitializationTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Fixtures/format-initialization")
     }
 
-    private func compare(_ name: String) throws {
+    private func compare(_ name: String, externalClass: Bool = false) throws {
         let expected = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as? [String: Any])
         let cases = try XCTUnwrap(expected["cases"] as? [String: [String: Any]])
         let source = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
+            .replacingOccurrences(of: #"\documentclass{article}"#,
+                                  with: externalClass ? #"\documentclass{formatprobe}"# : #"\documentclass{baren}"#)
         let package = try String(contentsOf: fixtures.appendingPathComponent("format-probe.sty"), encoding: .utf8)
-        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "format-probe.sty": package],
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "format-probe.sty": package,
+            "formatprobe.cls": #"\ProvidesClass{formatprobe}\LoadClass{baren}"#],
                                          fontProfile: .computerModern)
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN-") },
                        cases[name + ".tex"]?["trace"] as? [String], name)
@@ -29,6 +31,12 @@ final class FormatInitializationTests: XCTestCase {
     func testRenewalValidatorRestoresTheOrdinaryValidator() throws { try compare("renew-validator") }
     func testErrorMessageAndHelpRemainOriginalTokenLists() throws { try compare("error-payload") }
     func testRestorecrPreservesItsOriginalBodyAliasesAndAssignmentScope() throws { try compare("restorecr") }
+    func testGraphicsControlCharacterLimitUsesTheOriginalCharacterConstant() throws {
+        try compare("allocation-constant", externalClass: true)
+    }
+    func testKernelReferenceStepPreservesCounterSocketsWithoutCreatingTargets() throws {
+        try compare("kernel-refstepcounter")
+    }
 
     func testOriginalErrorsAreNotSilentlyAccepted() throws {
         let names = ["already-defined": "alreadyUsed", "reserved-end": "endReserved",

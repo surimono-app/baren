@@ -79,6 +79,12 @@ extension EngineJob {
     \def\refstepcounter#1{\UseSocket{refstepcounter}{\stepcounter{#1}\edef\@currentcounter{#1}%
       \protected@edef\@currentlabel{\ifcsname p@#1\endcsname\csname p@#1\endcsname\fi\csname the#1\endcsname}%
       \UseSocket{refstepcounter/target}{#1}\UseTaggingSocket{recordtarget}}}
+    \def\@kernel@refstepcounter#1{%
+      \UseSocket{refstepcounter}{%
+        \stepcounter{#1}%
+        \edef\@currentcounter{#1}%
+        \protected@edef\@currentlabel
+          {\csname p@#1\expandafter\endcsname\csname the#1\endcsname}}}
     \ExplSyntaxOn
     \NewSocketPlug{tagsupport/para/restore}{default}{
       \tl_set:Nn\l__tag_para_main_tag_tl{text-unit}

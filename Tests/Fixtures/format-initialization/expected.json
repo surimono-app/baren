@@ -82,6 +82,34 @@
         "BAREN-RESTORECR-RESTORED=5"
       ],
       "baselineStatus": "baren_failed"
+    },
+    "allocation-constant.tex": {
+      "sha256": "cfd0f3797a704a1a0ade5658476ec83fd003bd97ca4b1f1e257e087f2f583bc2",
+      "trace": [
+        "BAREN-CONSTANT=\\char\"20/32",
+        "BAREN-CONSTANT-KIND=character",
+        "BAREN-CONTROL-CATEGORIES=14/14/10",
+        "BAREN-RESTORED-CATEGORIES=15/13/10",
+        "BAREN-CONSTANT-ASSIGNED=7/32",
+        "BAREN-CONSTANT-LOCAL=7/32",
+        "BAREN-CONSTANT-RESTORED=32",
+        "BAREN-CONSTANT-DIVISION=3"
+      ],
+      "baselineStatus": "baren_failed"
+    },
+    "kernel-refstepcounter.tex": {
+      "sha256": "dbf588aa12e71cd9b7d39a0c58866ed957bb2a7f3743274642e5125fca202b93",
+      "exit": 0,
+      "trace": [
+        "BAREN-KREF-FIRST=1/probe/Pi/unchanged",
+        "BAREN-KREF-LOCAL=2/0/Pii/unchanged",
+        "BAREN-KREF-RESTORED=2/0/Pi/unchanged",
+        "BAREN-KREF-SKIPPED=2/Pi/unchanged",
+        "BAREN-KREF-BEFORE=2",
+        "BAREN-KREF-AFTER=4",
+        "BAREN-KREF-LIVE=4/Piv/unchanged"
+      ],
+      "errors": []
     }
   },
   "support": {

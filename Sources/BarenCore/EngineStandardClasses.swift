@@ -42,7 +42,7 @@ extension EngineJob {
         % recurse after that name is redefined (for example by wrapfig).
         \def\clearpage{\baren@clearpage}
         \chardef\voidb@x=10
-        \chardef\@ne=1 \chardef\tw@=2
+        \chardef\@ne=1 \chardef\tw@=2 \chardef\@xxxii=32
         \def\nfss@catcodes{\makeatletter
           \catcode32=9\relax\catcode9=9\relax\catcode13=9\relax
           \catcode92=0\relax\catcode123=1\relax\catcode125=2\relax
@@ -466,12 +466,15 @@ extension EngineJob {
                 throw fail("A blank verso with a custom output routine is unsupported")
             }
         } else if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
+            guard state.tokenLists[Self.everyVBoxRegister]?.isEmpty != false else {
+                throw fail("Box callbacks in a two-sided native cleardoublepage are unsupported")
+            }
             // pLaTeX's horizontal output routine suppresses the blank
             // verso's head and folio. The LaTeX kernel keeps the current style.
             emit(engineProfile.isJapanese ? .clearToOddPageWithEmptyVerso : .clearToOddPage)
         } else {
             emit(.pageBreak)
-            if name != "newpage" { emit(.flushFloats) }
+            if name != "newpage" { try flushCurrentOutput(at: command.point) }
         }
         try resetParagraphShape()
     }

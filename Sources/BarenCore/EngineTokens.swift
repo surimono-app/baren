@@ -16,7 +16,11 @@ public struct SourcePoint: Codable, Equatable, Sendable {
     }
 }
 
-public enum EngineEvent: Sendable {
+// A replay may retain hundreds of thousands of payload-free group boundaries.
+// Box associated values so those boundaries do not each reserve space for the
+// largest math/paragraph snapshot. Keep every event and its value semantics:
+// coalescing boundaries would also change replay/deadline checkpoints.
+public indirect enum EngineEvent: Sendable {
     case japaneseParagraphSettings(JapaneseSpacing)
     case japaneseSpacingParameters(JapaneseSpacingParameters)
     case japaneseCodeChange(JapaneseCodeChange)
@@ -312,6 +316,7 @@ struct TeXCategories {
     private var others: [Unicode.Scalar: UInt8] = [:]
     private var changedHighBytes = 0
     private var assignedHighBytes = Set<Unicode.Scalar>()
+    private var assignedControlBytes = Set<Int>()
 
     // An external LaTeX class uses the format's UTF-8 byte regime. Keep
     // defaults separate from explicit user assignments: malformed physical
@@ -320,6 +325,13 @@ struct TeXCategories {
 
     mutating func enableLaTeXUTF8Input() {
         latexUTF8Input = true
+        // latex.ltx installs active control bytes for UTF-8 input, retaining
+        // the null, tab, line-feed, form-feed and end-line exceptions. An
+        // explicit assignment before class selection still takes precedence.
+        let exceptions: [Int: UInt8] = [0: 15, 9: 10, 10: 12, 12: 13, 13: 5]
+        for value in 0..<32 where !assignedControlBytes.contains(value) {
+            bytes[value] = exceptions[value] ?? 13
+        }
         for value in 128..<256 where !assignedHighBytes.contains(Unicode.Scalar(value)!) {
             if bytes[value] == 12 { changedHighBytes += 1 }
             bytes[value] = 13
@@ -367,6 +379,7 @@ struct TeXCategories {
         set {
             if scalar.value < 256 {
                 let index = Int(scalar.value)
+                if index < 32 { assignedControlBytes.insert(index) }
                 if index >= 128 {
                     assignedHighBytes.insert(scalar)
                     if bytes[index] != 12 { changedHighBytes -= 1 }

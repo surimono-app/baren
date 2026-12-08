@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}\makeatletter
+\let\OriginalTry\@tryfcolumn
+\def\installhelper{\def\@tryfcolumn##1{\typeout{EMPTY:current-try}\OriginalTry##1}}
+\everyvbox{\typeout{EMPTY:vbox}\global\everyvbox{}\afterassignment\installhelper}
+\clearpage\typeout{EMPTY:after=\ifx\@tryfcolumn\OriginalTry same\else changed\fi}
+\end{document}

@@ -1,0 +1,11 @@
+\catcode123=1 \catcode125=2
+\count0=0
+\def\step{\dimen0=\count0 sp
+\immediate\write16{BAREN-DIMENSION:\the\count0:\the\dimen0}
+\advance\count0 by1
+\ifnum\count0<65536 \expandafter\step\fi}
+\step
+\dimen0=32818363sp\immediate\write16{BAREN-ADJACENT:32818363:\the\dimen0}
+\dimen0=32818364sp\immediate\write16{BAREN-ADJACENT:32818364:\the\dimen0}
+\dimen0=32818365sp\immediate\write16{BAREN-ADJACENT:32818365:\the\dimen0}
+\end

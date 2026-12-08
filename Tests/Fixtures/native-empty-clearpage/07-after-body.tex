@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\newcount\calls
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1\global\advance\calls1\typeout{EMPTY:helper=\the\calls/\the\c@page}}
+A\clearpage\typeout{EMPTY:after-body=\the\calls/\the\deadcycles/\the\c@page}
+\let\@makefcolumn\OriginalMake X\end{document}

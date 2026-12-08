@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn\let\OriginalTry\@tryfcolumn
+\def\@makefcolumn#1{\OriginalMake#1}
+\def\replacehelper{\typeout{EMPTY:entry=\the\currentgrouplevel/\the\currentgrouptype}\typeout{EMPTY:box255=\ifvbox255 vbox\else other\fi/\number\wd255/\number\ht255/\number\dp255}\def\@tryfcolumn##1{\typeout{EMPTY:live-try}\OriginalTry##1}}
+\afterassignment\replacehelper\clearpage
+\typeout{EMPTY:restored=\ifx\@tryfcolumn\OriginalTry yes\else no\fi}
+\let\@makefcolumn\OriginalMake X\end{document}

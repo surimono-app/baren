@@ -1,0 +1,8 @@
+\catcode0=12\catcode31=12
+\documentclass{article}
+\typeout{BAREN:assigned=\the\catcode0/\the\catcode1/\the\catcode31}
+\begingroup\catcode0=15\catcode31=13
+\typeout{BAREN:local=\the\catcode0/\the\catcode31}
+\endgroup
+\typeout{BAREN:restored=\the\catcode0/\the\catcode31}
+\begin{document}X\end{document}

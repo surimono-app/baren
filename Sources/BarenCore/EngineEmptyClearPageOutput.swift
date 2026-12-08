@@ -128,8 +128,50 @@ extension EngineJob {
     }
 
     func flushCurrentOutput(at source: SourcePoint) throws {
-        guard state.customOutputAt != nil else { emit(.flushFloats); return }
-        guard !explicitOutput.clearingEmptyPage, !scanningInternalVerticalList,
+        guard !explicitOutput.clearingEmptyPage else {
+            throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
+        }
+        if state.customOutputAt == nil {
+            // Only the empty native tail is interchangeable with the real
+            // vertical-list builder. Finish earlier paragraph output first,
+            // then ask the layout whether any floats, insertions, columns or
+            // unsupported prefix nodes are still pending. Never synthesize
+            // empty float lists for a page that owns actual material.
+            let liveFloatHelper = try !hasKernelMeaning(controlToken("@makefcolumn"), named: "@makefcolumn")
+                || !hasKernelMeaning(controlToken("@tryfcolumn"), named: "@tryfcolumn")
+            // The initial empty vbox runs before output. Its hook can install
+            // the first live helper, even when both helpers still have their
+            // kernel meanings at selection time.
+            let hasVBoxHook = state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false
+            if document, usesBuiltinDocumentClass, hasVBoxHook {
+                throw fail("Box callbacks with the built-in document class are unsupported")
+            }
+            guard document, pageProfileActive, !inTwoColumns, liveFloatHelper || hasVBoxHook else {
+                if document, pageProfileActive, hasVBoxHook {
+                    throw fail("Box callbacks in a nonempty or two-column native clearpage are unsupported")
+                }
+                emit(.flushFloats)
+                return
+            }
+            try advanceLayoutProbe()
+            guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
+                if hasVBoxHook {
+                    throw fail("Box callbacks in a nonempty or two-column native clearpage are unsupported")
+                }
+                // The existing native path diagnoses a changed helper when
+                // nonempty output cannot be handed to this finite adapter.
+                emit(.flushFloats)
+                return
+            }
+            for name in ["@specialoutput", "@doclearpage"] {
+                guard try hasKernelMeaning(controlToken(name), named: name) else {
+                    throw fail("A redefined " + name + " in native clearpage output is unsupported")
+                }
+            }
+            explicitOutput.capturesNativeEmptyPage = true
+        }
+        defer { explicitOutput.capturesNativeEmptyPage = false }
+        guard !scanningInternalVerticalList,
               !inRestrictedHorizontalBox else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
         }

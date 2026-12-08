@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}\newbox\kept\newbox\first\newbox\last
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1
+  \global\setbox\kept\vbox{\hbox{A}\penalty-10000\hbox{B}}}
+\clearpage\let\@makefcolumn\OriginalMake
+\setbox\first\vsplit\kept to10pt
+\setbox\kept\vbox{\unvbox\kept\global\setbox\last\lastbox}
+\typeout{EMPTY:split=\number\wd\first/\number\ht\first/\number\dp\first}
+\typeout{EMPTY:last=\ifhbox\last hbox\else other\fi/\number\wd\last/\number\ht\last/\number\dp\last}
+\box\last\box\first X\end{document}

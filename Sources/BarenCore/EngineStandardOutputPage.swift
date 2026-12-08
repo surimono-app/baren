@@ -120,6 +120,9 @@ extension EngineJob {
         // The bare engine and the built-in compact Baren profile have no
         // class NFSS stage. The class loader handles Baren directly without
         // reading a class file; actual LaTeX classes require this validation.
+        if usesBuiltinDocumentClass, state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false {
+            throw fail("Box callbacks with the built-in document class are unsupported")
+        }
         if pageProfileActive, !usesBuiltinDocumentClass {
             try validateStandardOutputFonts()
         }

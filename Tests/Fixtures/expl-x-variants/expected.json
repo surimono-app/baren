@@ -214,6 +214,53 @@
         "BAREN-XVAR:prefix=long"
       ],
       "errors": []
+    },
+    "empty-forms.tex": {
+      "sha256": "42f1605f3644b6c3b446c590b2019cbe8666e983ff475c446bf2f354bc1f59ba",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:empty-e=true",
+        "BAREN-XVAR:empty-V=false",
+        "BAREN-XVAR:empty-eT=selected",
+        "BAREN-XVAR:empty-eF=selected",
+        "BAREN-XVAR:space=nonempty",
+        "BAREN-XVAR:group=nonempty",
+        "BAREN-XVAR:noexpand=nonempty",
+        "BAREN-XVAR:protected=nonempty",
+        "BAREN-XVAR:expanded-branches=T/F",
+        "BAREN-XVAR:predicate-e=true",
+        "BAREN-XVAR:predicate-V=false",
+        "BAREN-XVAR:empty-VT=selected",
+        "BAREN-XVAR:empty-V=true"
+      ],
+      "errors": []
+    },
+    "empty-redefinition.tex": {
+      "sha256": "ced7d7486678f7b975c8923c4ed5e2bc712a734cab32f9ed1d63dbdde7b4694b",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:base-argument=[]",
+        "BAREN-XVAR:current-base=local",
+        "BAREN-XVAR:base-argument=[]",
+        "BAREN-XVAR:saved-variant=local",
+        "BAREN-XVAR:current-base=restored",
+        "BAREN-XVAR:saved-variant=restored"
+      ],
+      "errors": []
+    },
+    "global-expanded-value.tex": {
+      "sha256": "b8124526b4155ec17d55eea41c0e65b9ece1d947438625f4c67eba70c98cceb1",
+      "exit": 0,
+      "trace": [
+        "BAREN-XVAR:global-local=expanded/\\protectedProbe ",
+        "BAREN-XVAR:global-restored=expanded/\\protectedProbe ",
+        "BAREN-XVAR:assigned=5",
+        "BAREN-XVAR:negative-globaldefs=local",
+        "BAREN-XVAR:after-globaldefs=5",
+        "BAREN-XVAR:current-base=expanded",
+        "BAREN-XVAR:base-restored=restored"
+      ],
+      "errors": []
     }
   },
   "additionalDeclarationBoundaryFreezeAtUTC": "2026-12-05T15:56:00.725038+00:00",

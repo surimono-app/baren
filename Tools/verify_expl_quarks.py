@@ -41,7 +41,7 @@ def original(source, runtime, directory, trace_prefix='BAREN-QUARK:'):
 
 
 def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
-           trace_prefix='BAREN-QUARK:', scope=None):
+           trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=()):
     expected = json.loads((fixtures / 'expected.json').read_bytes())
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
@@ -53,6 +53,10 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
         raise ValueError('Fixture inputs and frozen observations differ')
     if not expected['cases'] or not set(boundary_reasons).issubset(expected['cases']):
         raise ValueError('Missing fixture observations or rejection cases')
+    if not set(zero_page_cases).issubset(expected['cases']) or set(zero_page_cases) & set(boundary_reasons):
+        raise ValueError('Invalid zero-page fixture selection')
+    if any(expected['cases'][name]['exit'] != 0 for name in zero_page_cases):
+        raise ValueError('Zero-page observations require original-engine success')
     rows, boundaries, seed = [], [], None
     with TemporaryDirectory(prefix='baren-quarks-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
         work = keep or Path(temporary)
@@ -92,9 +96,30 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                 row['allChecksPass'] = row['referenceMatchesFrozen'] and row['nativeMatchesExpected'] and row.get('wasmMatchesExpected', True)
                 boundaries.append(row)
                 continue
-            comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
+            if name in zero_page_cases:
+                # No DVI exists for a genuinely empty document. This opt-in
+                # profile checks the absence of output explicitly; a missing
+                # paper observation never makes other fixtures pass.
+                output = directory / 'physical/out'
+                native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist),
+                                         '--font-profile', 'computer-modern', '--emit', 'json',
+                                         '--max-passes', '2', '-o', str(output)],
+                                        capture_output=True, text=True, timeout=45)
+                empty = (not native.returncode and
+                         json.loads((output / 'pages.json').read_bytes())['pages'] == [])
+                reference_output = directory / 'reference'
+                reference_empty = (reference['exit'] == 0
+                    and 'No pages of output.' in (reference_output / 'console.txt').read_text()
+                    and not (reference_output / (source.stem + '.dvi')).exists()
+                    and not (reference_output / (source.stem + '.pdf')).exists())
+                comparison = {'status': 'exact-empty' if empty and reference_empty else 'empty-output-mismatch',
+                              'referencePages': 0 if reference_empty else None,
+                              'barenPages': 0 if empty else None,
+                              'nativeDiagnostic': native.stderr.strip()}
+            else:
+                comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
             row['output'] = comparison
-            if comparison['status'] not in ('exact', 'different'):
+            if comparison['status'] not in ('exact', 'different', 'exact-empty'):
                 row['allChecksPass'] = False
                 rows.append(row)
                 continue
@@ -114,7 +139,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                 auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
                 row['wasmDocumentAndAuxiliaryEqual'] = value['document'] == document and value['auxiliary'] == auxiliary
                 seed = json.loads(request.stdout)
-            row['allChecksPass'] = comparison['status'] == 'exact' and row['referenceMatchesFrozen'] and row['nativeMatchesFrozen'] and row.get('wasmDocumentAndAuxiliaryEqual', True)
+            row['allChecksPass'] = comparison['status'] in ('exact', 'exact-empty') and row['referenceMatchesFrozen'] and row['nativeMatchesFrozen'] and row.get('wasmDocumentAndAuxiliaryEqual', True)
             rows.append(row)
     unsupported = [row['case'] for row in boundaries if row['compatibility'] == 'unsupported-original-valid-input']
     rejected = [row['case'] for row in boundaries if row['compatibility'] == 'both-rejected']

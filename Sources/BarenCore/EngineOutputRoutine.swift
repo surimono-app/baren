@@ -84,6 +84,9 @@ struct ExplicitOutputState {
     var marks = TeXMarkSnapshot()
     var building = false
     var clearingEmptyPage = false
+    // A native page can hand its genuinely empty clear-page tail to this
+    // builder without redefining the document's output token register.
+    var capturesNativeEmptyPage = false
     // TeX updates last_glue/last_kern/last_penalty before processing a node,
     // including a discarded leading node or a kern whose successor is absent.
     var tracksListTail = false
@@ -315,7 +318,8 @@ extension EngineJob {
     }
 
     func captureExplicitOutput(_ nodes: [PackedVerticalNode], at source: SourcePoint) throws -> Bool {
-        guard state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+        guard state.customOutputAt != nil || explicitOutput.capturesNativeEmptyPage,
+              explicitOutput.activeDimensions == nil,
               pageProbe?.canCaptureExplicitOutput == true else { return false }
         guard explicitOutput.contributions.count + explicitOutput.page.count + nodes.count <= 65_536 else {
             throw EngineDiagnostic(point: source, reason: "Custom output contribution limit exceeded")
@@ -397,7 +401,7 @@ extension EngineJob {
         }
         guard (explicitOutput.hasPending || (explicitOutput.tracksListTail && state.customOutputAt != nil && node != nil)), explicitOutput.activeDimensions == nil,
               !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return false }
-        guard state.customOutputAt != nil else {
+        guard state.customOutputAt != nil || explicitOutput.capturesNativeEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Restoring standard output with a pending custom page is unsupported")
         }
         if node != nil {

@@ -23,6 +23,8 @@ def generate(base):
     raw = r'''\def\UseRawInputEncoding{%
 \let\inputencodingname\@undefined
 \let\DeclareUnicodeCharacter\@undefined
+\@tempcnta=1\loop\catcode\@tempcnta=15\advance\@tempcnta\@ne\ifnum\@tempcnta<32\repeat
+\catcode0=15\catcode9=10\catcode10=12\catcode12=13\catcode13=5
 \@tempcnta=128\loop\catcode\@tempcnta=12\advance\@tempcnta\@ne\ifnum\@tempcnta<256\repeat}
 '''
     content = setup + parser + declarations + mappings + '\n' + defaults + raw

@@ -140,14 +140,6 @@ private struct ClassicDVIWriter {
         try word(rule.widthSP)
     }
 
-    func paperDimension(_ value: Int64) -> String {
-        // Five decimal places distinguish every TeX scaled point. The upper
-        // bound on sheet dimensions has already been checked before calling.
-        let fraction = (value % 65536 * 100_000 + 32768) / 65536
-        let digits = String(fraction)
-        return String(value / 65536) + "." + String(repeating: "0", count: 5 - digits.count) + digits + "pt"
-    }
-
     // pdfmark view coordinates use PDF's default user space, not dvips'
     // current device transform. Keep the conversion deterministic in Wasm.
     func pdfCoordinate(_ value: Int64) throws -> String {
@@ -273,7 +265,7 @@ private struct ClassicDVIWriter {
         y = oneInchSP
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
-        try special("papersize=" + paperDimension(width) + "," + paperDimension(height))
+        try special(DVIPaperEncoding(widthSP: width, heightSP: height).payload)
         if let documentView { try special(documentView) }
         for header in headers { try special("header=" + header) }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
