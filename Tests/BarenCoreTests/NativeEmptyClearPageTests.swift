@@ -55,9 +55,42 @@ final class NativeEmptyClearPageTests: XCTestCase {
         try compare("12-local-vbox-hooks-empty.tex", pages: 0, text: "")
     }
     func testInitialVBoxHookFinishesBeforeFollowingBodyOutput() throws { try compare("13-vbox-before-body.tex") }
-    func testBuiltinClassRetainsAnExplicitVBoxBoundary() throws {
-        for name in ["11-vbox-first-helper-empty.tex", "12-local-vbox-hooks-empty.tex", "13-vbox-before-body.tex"] {
-            let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+    func testBuiltinEmptyFlushDoesNotConstructALaTeXColumnBox() throws {
+        let source = #"""
+        \documentclass{article}\begin{document}
+        \everyvbox{\message{BOX}\kern3pt}
+        \clearpage\clearpage
+        \setbox0=\vbox{\hbox{A}}\setbox1=\hbox{A}
+        \dimen0=\ht0\advance\dimen0-\ht1\message{EXTRA=\number\dimen0}
+        \end{document}
+        """#
+        let document = try compile(source, builtin: true)
+        XCTAssertEqual(document.messages, ["BOX", "EXTRA=196608"])
+        XCTAssertTrue(document.pages.isEmpty)
+    }
+    func testBuiltinEmptyFlushPreservesHookScopeAndLiveHelpers() throws {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\OriginalTry\@tryfcolumn
+        {\everyvbox{\message{UNUSED}\def\@tryfcolumn#1{}}
+         \clearpage\clearpage}
+        \ifx\@tryfcolumn\OriginalTry\message{SAME}\fi
+        \setbox0=\vbox{}\end{document}
+        """#
+        let document = try compile(source, builtin: true)
+        XCTAssertEqual(document.messages, ["SAME"])
+        XCTAssertTrue(document.pages.isEmpty)
+    }
+    func testBuiltinHookAfterAnEmptyFlushStillRejectsFollowingBodyOutput() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("13-vbox-before-body.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(source, builtin: true)) {
+            XCTAssertTrue(String(describing: $0).contains("Box callbacks with the built-in document class are unsupported"), String(describing: $0))
+        }
+    }
+    func testBuiltinPendingNodesAreNotAnEmptyPage() throws {
+        for material in [#"\hbox{}"#, #"\write16{DEFERRED}"#, #"\mark{M}"#] {
+            let source = #"\documentclass{article}\begin{document}\everyvbox{\relax}"#
+                + material + #"\clearpage\end{document}"#
             XCTAssertThrowsError(try compile(source, builtin: true)) {
                 XCTAssertTrue(String(describing: $0).contains("Box callbacks with the built-in document class are unsupported"), String(describing: $0))
             }
@@ -77,13 +110,19 @@ final class NativeEmptyClearPageTests: XCTestCase {
             ("vbox-material.tex", "Material from everyvbox in custom clearpage is unsupported")
         ] {
             let source = try String(contentsOf: fixtures.appendingPathComponent("negative/" + name), encoding: .utf8)
-            for builtin in [false, true] {
+            for builtin in name == "vbox-material.tex" ? [false] : [false, true] {
                 let expected = builtin ? "Box callbacks with the built-in document class are unsupported" : diagnostic
                 XCTAssertThrowsError(try compile(source, builtin: builtin)) {
                     XCTAssertTrue(String(describing: $0).contains(expected), String(describing: $0))
                 }
             }
         }
+    }
+    func testBuiltinUnusedVBoxMaterialDoesNotCreateAPage() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("negative/vbox-material.tex"), encoding: .utf8)
+        let document = try compile(source, builtin: true)
+        XCTAssertTrue(document.messages.isEmpty)
+        XCTAssertTrue(document.pages.isEmpty)
     }
 
     func testAnInitialVBoxHookCannotReplacePendingFloatsWithAnEmptyQueue() throws {

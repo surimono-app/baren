@@ -425,14 +425,16 @@ final class EngineJob {
         try installTokenFrame(tokens, newlyAllocated: tokens.count)
     }
 
-    private func undoAlignmentOpeningDelimiter(_ token: TeXToken) {
-        // A hash-brace macro delimiter consumes an opening brace and puts a
-        // fresh copy at the end of its replacement. Only that replacement
-        // contributes the brace; this matched delimiter is not group input.
+    func undoAlignmentBraceRead(_ token: TeXToken) {
+        // A character-code constant consumes its brace as a number, not as
+        // alignment input (TeX, section 442). A hash-brace macro delimiter
+        // likewise contributes only the fresh brace in its replacement.
+        // Never undo a different entry's read or an implicit brace alias.
         if let entry = primitiveAlignmentEntry, !entry.replaysTerminator,
            entry.active, suspendedInputs.count == entry.stream,
-           token.alignmentRead == entry.identifier, token.symbol.category == 1 {
-            entry.braces -= 1
+           token.alignmentRead == entry.identifier {
+            if token.symbol.category == 1 { entry.braces -= 1 }
+            if token.symbol.category == 2 { entry.braces += 1 }
         }
     }
 
@@ -1048,7 +1050,7 @@ final class EngineJob {
         for t in m.prefix {
             let input = try take("macro prefix")
             guard input.symbol == t.symbol else { throw fail("Macro prefix does not match") }
-            if input.symbol.category == 1 { undoAlignmentOpeningDelimiter(input) }
+            if input.symbol.category == 1 { undoAlignmentBraceRead(input) }
         }
         var args: [[TeXToken]] = []
         for (i, delim) in m.delimiters.enumerated() {
@@ -1133,7 +1135,7 @@ final class EngineJob {
                     matched += 1
                     if matched == delimiter.count {
                         found.removeLast(matched)
-                        if token.symbol.category == 1 { undoAlignmentOpeningDelimiter(token) }
+                        if token.symbol.category == 1 { undoAlignmentBraceRead(token) }
                         break
                     }
                     continue

@@ -279,6 +279,111 @@
         "ALIGN:0/0/0"
       ],
       "errors": []
+    },
+    "34-character-code-opening-brace.tex": {
+      "sha256": "a9bf5dd3ee58b05b196ad4110e6c16870292e58669a528197c5d7fab3f44ab26",
+      "exit": 0,
+      "trace": [
+        "ALIGN:OPEN=123",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "35-character-code-closing-brace.tex": {
+      "sha256": "4eab3d06b2088b762353d5507162ecd3f93b51d14b539e20048689aa5ce454a4",
+      "exit": 0,
+      "trace": [
+        "ALIGN:CLOSE=125",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "36-character-code-control-symbols.tex": {
+      "sha256": "28a6656e07ec6f0affd53751ccfa7c314fb3c8680612110ff84d14d7524b3c99",
+      "exit": 0,
+      "trace": [
+        "ALIGN:OPEN=123",
+        "ALIGN:CLOSE=125",
+        "ALIGN:ALIASOPEN=65",
+        "ALIGN:ALIASCLOSE=66",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "37-character-code-brace-categories.tex": {
+      "sha256": "cbe9af54ffc9001a8c751615674e91901cfbb4585d4179fdedbab82ad0445690",
+      "exit": 0,
+      "trace": [
+        "ALIGN:OPEN=91",
+        "ALIGN:CLOSE=93",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "38-character-code-closing-lookahead.tex": {
+      "sha256": "3d42a8bc7a6a14ef799013f8fb89f603e939e26b61183a6efa62bb0a7aeef88a",
+      "exit": 0,
+      "trace": [
+        "ALIGN:RESTORED=7",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "39-character-code-macro-reuse.tex": {
+      "sha256": "479526a0f3b73e69c93fd4e8ba58a74d770e9182b814feb9a189be7b8fe9fc73",
+      "exit": 0,
+      "trace": [
+        "ALIGN:OPEN=123",
+        "ALIGN:CLOSE=125",
+        "ALIGN:OPEN=123",
+        "ALIGN:CLOSE=125",
+        "ALIGN:1447257/447828/0"
+      ],
+      "errors": []
+    },
+    "40-character-code-nested-alignment.tex": {
+      "sha256": "84de1eb84b7a445b9d425619bbb6d05c133e3ee2d3dd0b022512e855f4cf8a7f",
+      "exit": 0,
+      "trace": [
+        "ALIGN:INNER=123",
+        "ALIGN:OUTER=125",
+        "ALIGN:1429052/447828/0"
+      ],
+      "errors": []
+    },
+    "41-eqnarray-empty-first-cell.tex": {
+      "sha256": "122c3a7dfac9f85821c29c840abed55c2645dc2640df12fdbc9689d9d3547acd",
+      "exit": 0,
+      "trace": [
+        "ALIGN:COUNTER=0"
+      ],
+      "errors": []
+    },
+    "42-eqnarray-starred-row-spacing.tex": {
+      "sha256": "cf856ab97da253e4494b65ee311daa68f61a942855a7c3e5e8328ada74ec496e",
+      "exit": 0,
+      "trace": [
+        "ALIGN:COUNTER=0"
+      ],
+      "errors": []
+    },
+    "43-eqnarray-nonempty-first-cell.tex": {
+      "sha256": "bd80f6f776d8a77eb04c97ec933ed77eed82b21c873cece84c52b8fb3a29c15a",
+      "exit": 0,
+      "trace": [
+        "ALIGN:COUNTER=0"
+      ],
+      "errors": []
+    },
+    "44-character-code-other-braces.tex": {
+      "sha256": "e3d1529aeea11185b0de8fdb2e67dbd62aa509ef95be072aa0315a34eef5606f",
+      "exit": 0,
+      "trace": [
+        "ALIGN:OPEN=123",
+        "ALIGN:CLOSE=125",
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
     }
   }
 }

@@ -317,6 +317,15 @@ struct ParagraphLayout {
 
     var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
 
+    // The compact built-in class does not initialize the LaTeX column boxes.
+    // Its native empty flush may preserve the existing output-state updates,
+    // but may not borrow a class's empty-vbox adapter or consume pending nodes.
+    // Stored TeX boxes are not page material until they are inserted.
+    var canFlushEmptyBuiltinPage: Bool {
+        needPage && enclosingLayouts.isEmpty && pendingMarks.isEmpty
+            && canCaptureEmptyCustomClearPage
+    }
+
     var emptyCustomClearPageBlocker: String? {
         if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
         if !topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty || !spanningTop.isEmpty

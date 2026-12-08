@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 36213,
-      "sha256": "8cf0cd8dc78b67421f3c99579579a76b933ff307aada88331ccbe0e0af1771f3",
+      "bytes": 36415,
+      "sha256": "8afab48c00ee23cba26225d56b149318f282b6ffb08af02793fde1d9e86a49a3",
       "mode": "100644"
     },
     {
@@ -1138,8 +1138,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 84001,
-      "sha256": "cf92705c7f13e7dfe056c00aed15367a335529c53fa323ea597417d385c334c0",
+      "bytes": 84113,
+      "sha256": "9fd497d7ff40af24416a373545a6458434ac59332ca947bceef68a7217037b68",
       "mode": "100644"
     },
     {
@@ -1252,8 +1252,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineEmptyClearPageOutput.swift",
-      "bytes": 12012,
-      "sha256": "2c3dc424287cf4f4843694b72a38c9bb8be1b9253c11edc24c6461187ee6cdc9",
+      "bytes": 12838,
+      "sha256": "96e1f6909691f45dce16133d20fdbb422ed2727dcc0a9ed97378dd4c62292b11",
       "mode": "100644"
     },
     {
@@ -1774,8 +1774,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineRegisters.swift",
-      "bytes": 21023,
-      "sha256": "8c55d508edb39245c75e77a3c2aa988c27ae4b458026536c68bd34b2fcb7df04",
+      "bytes": 21247,
+      "sha256": "d004cd58ff72227d1936986e10243a6e528544983b80ee15543409aa71d11dda",
       "mode": "100644"
     },
     {
@@ -2170,8 +2170,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 280585,
-      "sha256": "a246229d57344a626b5e68e208f382ca192283a3d7180b8d01952ebfbf6b7c09",
+      "bytes": 281056,
+      "sha256": "5ac00ff0f9b41292df635145d1d3267801c0cae10298e2e40397d6dae222a3d5",
       "mode": "100644"
     },
     {
@@ -4714,8 +4714,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeEmptyClearPageTests.swift",
-      "bytes": 10085,
-      "sha256": "411f7c75b946bccc1bd7a155109e25ccd6468a7b1a448bec7c9add7047d523f1",
+      "bytes": 12017,
+      "sha256": "69edc80ef943200c8647ecb3d97efa5b51ac99b7721f260a1e1fb8dc8a0f16f2",
       "mode": "100644"
     },
     {
@@ -4948,8 +4948,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PrimitiveAlignmentPrefixTests.swift",
-      "bytes": 7701,
-      "sha256": "3e8562d67a46eb6020d4d75c80373a7d3d25d30d4e71e76df68754de0f2c4744",
+      "bytes": 11383,
+      "sha256": "872f56d5f95e91e2bb4efb77f1d027ea55e217c6f3916af19517a548863512de",
       "mode": "100644"
     },
     {
@@ -16144,8 +16144,8 @@
     },
     {
       "path": "Tests/Fixtures/native-empty-clearpage/README.md",
-      "bytes": 2580,
-      "sha256": "dd58cb18e7621ff29bb6724d2a46fd59d411692b4055939a379df3a05ef13570",
+      "bytes": 2977,
+      "sha256": "b845c3233275e4e63b10794370c010834907e7716a087596dec8a2eaa6288e8e",
       "mode": "100644"
     },
     {
@@ -19833,15 +19833,81 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/34-character-code-opening-brace.tex",
+      "bytes": 211,
+      "sha256": "a9bf5dd3ee58b05b196ad4110e6c16870292e58669a528197c5d7fab3f44ab26",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/35-character-code-closing-brace.tex",
+      "bytes": 212,
+      "sha256": "4eab3d06b2088b762353d5507162ecd3f93b51d14b539e20048689aa5ce454a4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/36-character-code-control-symbols.tex",
+      "bytes": 381,
+      "sha256": "28a6656e07ec6f0affd53751ccfa7c314fb3c8680612110ff84d14d7524b3c99",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/37-character-code-brace-categories.tex",
+      "bytes": 286,
+      "sha256": "cbe9af54ffc9001a8c751615674e91901cfbb4585d4179fdedbab82ad0445690",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/38-character-code-closing-lookahead.tex",
+      "bytes": 229,
+      "sha256": "3d42a8bc7a6a14ef799013f8fb89f603e939e26b61183a6efa62bb0a7aeef88a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/39-character-code-macro-reuse.tex",
+      "bytes": 282,
+      "sha256": "479526a0f3b73e69c93fd4e8ba58a74d770e9182b814feb9a189be7b8fe9fc73",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/40-character-code-nested-alignment.tex",
+      "bytes": 287,
+      "sha256": "84de1eb84b7a445b9d425619bbb6d05c133e3ee2d3dd0b022512e855f4cf8a7f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/41-eqnarray-empty-first-cell.tex",
+      "bytes": 150,
+      "sha256": "122c3a7dfac9f85821c29c840abed55c2645dc2640df12fdbc9689d9d3547acd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/42-eqnarray-starred-row-spacing.tex",
+      "bytes": 156,
+      "sha256": "cf856ab97da253e4494b65ee311daa68f61a942855a7c3e5e8328ada74ec496e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/43-eqnarray-nonempty-first-cell.tex",
+      "bytes": 151,
+      "sha256": "bd80f6f776d8a77eb04c97ec933ed77eed82b21c873cece84c52b8fb3a29c15a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/primitive-alignment-prefix/44-character-code-other-braces.tex",
+      "bytes": 370,
+      "sha256": "e3d1529aeea11185b0de8fdb2e67dbd62aa509ef95be072aa0315a34eef5606f",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/primitive-alignment-prefix/README.md",
-      "bytes": 2710,
-      "sha256": "980273a859e59750dec57bdfc2a3b9abb5f65214e30d6516aa68d014c5277fbb",
+      "bytes": 3373,
+      "sha256": "3f1c5af0de40a3f4cc3dc894bdd65a3c32c0316a9be0d9dae522d78b4f08b482",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/primitive-alignment-prefix/expected.json",
-      "bytes": 8498,
-      "sha256": "b8607f78c4559c7f144f7ec87379929c253e085f9ed28bc7909d281678d84b49",
+      "bytes": 11477,
+      "sha256": "837ce59b0829d7c2b987b21d18625c1cb7993059157edc9b5947e36c4fb6a8b3",
       "mode": "100644"
     },
     {
@@ -25456,8 +25522,8 @@
     },
     {
       "path": "Tools/verify_primitive_alignment_prefix.py",
-      "bytes": 3344,
-      "sha256": "f57afa6a1212cb8fe020c8cbc1e9fcfcfec76499cb98d1f9a63ab456803a06cc",
+      "bytes": 3423,
+      "sha256": "99932d2bf5bd1f98c7037ad736897fbdcdfaa545280c8f9cc21fb3fe450851a8",
       "mode": "100644"
     },
     {

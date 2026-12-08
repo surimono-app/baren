@@ -49,7 +49,8 @@ if __name__ == '__main__':
                     scope='Primitive halign templates may inspect an entry before '
                           'opening implicit groups. Explicit input braces, scanner '
                           'lookahead, let-consumed braces, aliased tabs, empty cells, '
-                          'nested alignments and repeated templates are checked '
+                          'nested alignments, repeated templates, character-code '
+                          'constants and eqnarray row lookahead are checked '
                           'against original traces and exact physical DVI placement. '
                           'Unclosed groups remain errors. General span and arbitrary '
                           'output-routine material are outside this finite family.')

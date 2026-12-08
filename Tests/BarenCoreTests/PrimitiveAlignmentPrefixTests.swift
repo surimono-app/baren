@@ -133,4 +133,55 @@ final class PrimitiveAlignmentPrefixTests: XCTestCase {
         let result = try compile(#"\setbox0=\vbox{\halign{#\cr \noexpand\cr}}"#)
         XCTAssertEqual(result.document.messages, ["DIM=0/0/0"])
     }
+
+    func testCharacterCodeBracesDoNotChangeTheAlignmentEntryDepth() throws {
+        for (character, value) in [("{", 123), ("}", 125)] {
+            let result = try compile(#"\setbox0=\vbox{\halign{#&#\cr \count255=`"# + character +
+                #"\typeout{VALUE=\the\count255}A&B\cr}}"#)
+            XCTAssertEqual(result.document.messages, ["VALUE=\(value)", "DIM=955736/447828/0"])
+            XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+        }
+    }
+
+    func testCharacterCodeControlSymbolsDoNotUndoLiteralBraceInput() throws {
+        let result = try compile(#"\let\A={\let\B=}\setbox0=\vbox{\halign{#&#\cr \count255=`\{\typeout{OPEN=\the\count255}\count255=`\}\typeout{CLOSE=\the\count255}\count255=`\A\typeout{ALIASOPEN=\the\count255}\count255=`\B\typeout{ALIASCLOSE=\the\count255}A&B\cr}}"#)
+        XCTAssertEqual(result.document.messages, ["OPEN=123", "CLOSE=125", "ALIASOPEN=65", "ALIASCLOSE=66", "DIM=955736/447828/0"])
+    }
+
+    func testCharacterCodeBraceHandlingUsesTheTokenCategory() throws {
+        let braces = try compile(#"\catcode`\[=1 \catcode`\]=2 \setbox0=\vbox{\halign{#&#\cr \count255=`[\typeout{OPEN=\the\count255}\count255=`]\typeout{CLOSE=\the\count255}A&B\cr}}"#)
+        XCTAssertEqual(braces.document.messages, ["OPEN=91", "CLOSE=93", "DIM=955736/447828/0"])
+        let other = try compile(#"\catcode91=1 \catcode93=2 \catcode123=12 \catcode125=12 \setbox0=\vbox[\halign[#&#\cr \count255=`{\typeout[OPEN=\the\count255]\count255=`}\typeout[CLOSE=\the\count255]A&B\cr]]\catcode123=1 \catcode125=2 \catcode91=12 \catcode93=12 "#)
+        XCTAssertEqual(other.document.messages, ["OPEN=123", "CLOSE=125", "DIM=955736/447828/0"])
+    }
+
+    func testCharacterCodeRestoresBraceDepthBeforeExpandedLookahead() throws {
+        let result = try compile(#"\count255=7 \setbox0=\vbox{\halign{#&#\cr {\count255=`{}\typeout{RESTORED=\the\count255}A&B\cr}}"#)
+        XCTAssertEqual(result.document.messages, ["RESTORED=7", "DIM=955736/447828/0"])
+    }
+
+    func testCharacterCodeBracesAreConsumedAgainInFreshMacroInput() throws {
+        let result = try compile(#"\def\Codes{\count255=`{\typeout{OPEN=\the\count255}A\count255=`}\typeout{CLOSE=\the\count255}}\setbox0=\vbox{\halign{#&#\cr \Codes\Codes&B\cr}}"#)
+        XCTAssertEqual(result.document.messages, ["OPEN=123", "CLOSE=125", "OPEN=123", "CLOSE=125", "DIM=1447257/447828/0"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "AAB")
+    }
+
+    func testNestedAlignmentCharacterCodesOnlyUndoTheirOwnEntryRead() throws {
+        let result = try compile(#"\setbox0=\vbox{\halign{#&#\cr \vbox{\halign{#&#\cr \count255=`{\typeout{INNER=\the\count255}A&B\cr}}&\count255=`}\typeout{OUTER=\the\count255}C\cr}}"#)
+        XCTAssertEqual(result.document.messages, ["INNER=123", "OUTER=125", "DIM=1429052/447828/0"])
+    }
+
+    func testEqnarrayRowLookaheadCanReadAnEmptyFirstCell() throws {
+        for (rows, text) in [(#"a&=&b\\&&+c"#, "a=b+c"),
+                             (#"a&=&b\\*[2pt]&&+c"#, "a=b+c"),
+                             (#"a&=&b\\c&=&d"#, "a=bc=d")] {
+            let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex":
+                #"\documentclass{baren}\pagestyle{empty}\begin{document}\begin{eqnarray*}"# + rows +
+                #"\end{eqnarray*}\typeout{COUNTER=\theequation}\end{document}"#],
+                fontProfile: .computerModern)
+            XCTAssertEqual(result.document.messages, ["COUNTER=0"])
+            XCTAssertEqual(result.document.pages.count, 1)
+            XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), text)
+        }
+    }
 }

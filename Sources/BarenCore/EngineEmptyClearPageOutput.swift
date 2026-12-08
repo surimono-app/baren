@@ -144,7 +144,20 @@ extension EngineJob {
             // kernel meanings at selection time.
             let hasVBoxHook = state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false
             if document, usesBuiltinDocumentClass, hasVBoxHook {
-                throw fail("Box callbacks with the built-in document class are unsupported")
+                // An unused box hook does not itself put material on a page.
+                // The compact class has no LaTeX column-box initialization;
+                // keep its native empty flush instead of manufacturing that
+                // class's vbox or rejecting unrelated, unshipped box work.
+                // Consume the pending page break first so real physical
+                // output still reaches its existing callback diagnostic.
+                try advanceLayoutProbe()
+                guard !inTwoColumns, !scanningInternalVerticalList, !inRestrictedHorizontalBox,
+                      !explicitOutput.hasPending, pageProbe?.canFlushEmptyBuiltinPage == true else {
+                    throw fail("Box callbacks with the built-in document class are unsupported")
+                }
+                try validateNativeClearPageHelpers()
+                emit(.flushFloats)
+                return
             }
             guard document, pageProfileActive, !inTwoColumns, liveFloatHelper || hasVBoxHook else {
                 if document, pageProfileActive, hasVBoxHook {

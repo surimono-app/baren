@@ -19,7 +19,7 @@ an unclosed box. A macro argument cannot consume or return the private end
 marker, and a cell cannot finish unless that marker actually executed. Merely
 closing the same groups with later input braces does not complete the template.
 
-The 33 frozen original pdfTeX observations separate 24 supported successful
+The 44 frozen original pdfTeX observations separate 35 supported successful
 inputs, eight malformed inputs rejected by the original, and one original-valid
 input retained as an explicit unsupported boundary. They contain dimensions, local
 assignment traces and rejected malformed inputs. `Tools/verify_primitive_alignment_prefix.py`
@@ -33,6 +33,16 @@ The original-valid case that inspects the private end marker itself with
 `futurelet` remains an explicit unsupported boundary; the marker is not given
 the user-visible meaning of `egroup`. General spanning entries and arbitrary
 output-routine material are also outside this family.
+
+Character-code constants consume an explicit brace without retaining its
+alignment-state contribution. TeX section 442 cancels that contribution before
+expanding the optional-space lookahead. Otherwise the kernel's `eqnarray` row
+macro can prematurely finish its entry when the following row starts with `&`.
+The additional inputs cover both brace directions, control symbols and aliases,
+non-brace characters with brace categories, literal braces with category 12,
+closing-group lookahead, repeated macro input, nested alignments, and empty or
+nonempty first cells after ordinary and starred row endings. The previous 33
+original observations remain unchanged.
 
 Mount the fixed original profile at `/tmp/baren-reference/039/profile` inside a
 private namespace before running the verifier. `expected.json` fixes that path,
