@@ -31,6 +31,7 @@ DVIPS_ARGUMENTS = ['-R2', '-Ppdf', '-u', 'cm.map', '-t', 'letter']
 PGF_PROGRAMS = {
     b'ps:', b'ps::[begin]', b'ps::[end]', b'ps:: pgfo', b'ps:: pgfc', b'ps:: pgfs', b'ps:: pgfr',
     b'ps: 0 setgray', b'ps:: 1 0 0 setrgbcolor 0 0 moveto 8 0 lineto pgfstr',
+    b'ps: 0 0 1 setrgbcolor',
     b'ps:: [1 0 0 1 12 8] concat 1 0 0 setrgbcolor 0 0 moveto 8 0 lineto pgfstr',
     b'ps:: 0 2 moveto 8 2 lineto pgfstr',
 }

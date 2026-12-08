@@ -1,16 +1,26 @@
 extension EngineJob {
     func driverColorSpecial(_ payload: String, at source: SourcePoint) throws -> DVIColorSpecial? {
         guard let instruction = DVIColorSpecial.parse(payload) else { return nil }
-        guard instruction == .postScriptBlack else { return instruction }
+        let ignored: DVIColorSpecial
+        let description: String
+        switch instruction {
+        case .postScriptBlack:
+            ignored = .ignoredPostScriptBlack
+            description = "black"
+        case .postScriptRGB(let rgb):
+            ignored = .ignoredPostScriptRGB(rgb)
+            description = "RGB"
+        default: return instruction
+        }
         switch engineProfile {
-        case .dvi: return .postScriptBlack
+        case .dvi: return instruction
         case .standard:
             // pdfTeX's direct PDF backend ignores this exact dvips special.
             // Keep that finite, observed behavior distinct from DVI painting.
-            return .ignoredPostScriptBlack
+            return ignored
         case .pTeX, .upTeX:
             throw EngineDiagnostic(point: source,
-                reason: "Raw PostScript black requires the latex or pdflatex profile")
+                reason: "Raw PostScript \(description) requires the latex or pdflatex profile")
         }
     }
 }

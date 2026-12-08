@@ -61,6 +61,14 @@ struct PGFDriver {
     private enum TextBoxStage { case needsSectionEnd, text, needsRestore }
     private var textBoxStage: TextBoxStage?
     private var textBoxSavedDepth: Int?
+    private struct SuspendedPicture {
+        let origin: (x: Int64, y: Int64)
+        let state: Graphics
+        let saved: [(isGSave: Bool, state: Graphics)]
+        let textBoxSavedDepth: Int
+    }
+    private var suspendedPictures: [SuspendedPicture] = []
+    private var nestedInitialState: Graphics?
     private var entryInk: Int?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
@@ -100,17 +108,21 @@ struct PGFDriver {
             if rule.pgf == nil || rule.pgf?.isRotation == true { rules.append(rule) }
         }
         for step in order {
+            if !picture, !suspendedPictures.isEmpty, step.kind != "rule" {
+                throw error("DVI paint or color during an incomplete nested PGF picture")
+            }
             if step.kind == "pgfPageInk" {
                 entryInk = step.index >= 0 ? step.index : nil
                 continue
             }
-            if step.kind == "pgfRawBlack" {
+            if step.kind == "pgfRawBlack" || step.kind == "pgfRawRGB" {
+                let color = step.kind == "pgfRawBlack" ? 0 : step.index
                 if picture, textBoxStage == .text {
-                    state.rgb = 0
+                    state.rgb = color
                 } else if !section, !picture {
-                    entryInk = 0
+                    entryInk = color
                 } else {
-                    throw error("Raw PostScript black inside an active PGF section is unsupported")
+                    throw error("Raw PostScript color inside an active PGF section is unsupported")
                 }
                 continue
             }
@@ -138,6 +150,9 @@ struct PGFDriver {
                 throw EngineDiagnostic(point: special.source, reason: "Graphics rotation inside an active PGF section is unsupported")
             }
             guard let special = marker.pgf, !special.isRotation else {
+                guard picture || suspendedPictures.isEmpty else {
+                    throw error("DVI metadata during an incomplete nested PGF picture")
+                }
                 if picture {
                     guard marker.rotationAnchorID == nil, marker.documentView == nil,
                           marker.dviPaper == nil, marker.deferredIO == nil, !marker.savesPosition else {
@@ -157,7 +172,30 @@ struct PGFDriver {
             case .setup: break
             case .object: break
             case .origin:
-                guard !section && !picture else { throw error("Unexpected PGF origin in picture") }
+                if picture, textBoxStage == .text, !section,
+                   let parentOrigin = origin, let depth = textBoxSavedDepth {
+                    guard suspendedPictures.count < 64 else { throw error("PGF picture nesting limit exceeded") }
+                    guard state.path.isEmpty else { throw error("Nested PGF pictures require an empty suspended path") }
+                    // pgfo is legal here only because pgfs has returned to
+                    // ordinary DVI coordinates. A nested @beginspecial keeps
+                    // the inherited line style and cumulative translation,
+                    // uses the empty suspended path, and selects black ink.
+                    try charge(state.path.count + saved.count + 1)
+                    suspendedPictures.append(SuspendedPicture(origin: parentOrigin, state: state,
+                        saved: saved, textBoxSavedDepth: depth))
+                    var initial = state
+                    initial.path = []
+                    initial.rgb = 0
+                    nestedInitialState = initial
+                    saved = []
+                    textBoxStage = nil
+                    textBoxSavedDepth = nil
+                    picture = false
+                } else {
+                    guard !section, !picture, nestedInitialState == nil else {
+                        throw error("Unexpected PGF origin in picture")
+                    }
+                }
                 origin = (marker.xSP, marker.ySP)
             case .begin:
                 if picture, textBoxStage == .text, !section {
@@ -172,9 +210,17 @@ struct PGFDriver {
                     section = false
                     textBoxStage = .text
                 } else {
-                    guard section, !picture else { throw error("Unbalanced PGF section") }
+                    guard section, !picture, nestedInitialState == nil else { throw error("Unbalanced PGF section") }
                     section = false
                     origin = nil
+                    if let parent = suspendedPictures.popLast() {
+                        origin = parent.origin
+                        state = parent.state
+                        saved = parent.saved
+                        textBoxSavedDepth = parent.textBoxSavedDepth
+                        textBoxStage = .text
+                        picture = true
+                    }
                 }
             case .draw(let commands):
                 guard section else { throw error("PGF drawing outside a picture section") }
@@ -183,7 +229,8 @@ struct PGFDriver {
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             }
         }
-        guard !picture, !section, saved.isEmpty, pendingCallback == nil, textBoxStage == nil else { throw error("Unclosed PGF picture or graphics state") }
+        guard !picture, !section, saved.isEmpty, pendingCallback == nil, textBoxStage == nil,
+              suspendedPictures.isEmpty, nestedInitialState == nil else { throw error("Unclosed PGF picture or graphics state") }
         origin = nil
         page.rules = rules
         page.paths = paths.isEmpty ? nil : paths
@@ -198,9 +245,17 @@ struct PGFDriver {
             }
             if op == .open {
                 guard !picture else { throw error("Nested PGF picture") }
+                guard suspendedPictures.isEmpty || nestedInitialState != nil else {
+                    throw error("A nested PGF picture must end its section before reopening")
+                }
                 picture = true
-                state = Graphics()
-                state.rgb = entryInk
+                if let initial = nestedInitialState {
+                    state = initial
+                    nestedInitialState = nil
+                } else {
+                    state = Graphics()
+                    state.rgb = entryInk
+                }
                 continue
             }
             guard picture else { throw error("PGF command outside active picture") }

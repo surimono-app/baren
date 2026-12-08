@@ -43,7 +43,7 @@ extension EngineJob {
             return true
         }
         func interpretOriginalBody() throws -> Bool {
-            try push(replacingParameters(in: macro.body, arguments: arguments))
+            try pushExpansion(replacingParameters(in: macro.body, arguments: arguments))
             return true
         }
 

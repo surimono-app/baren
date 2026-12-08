@@ -1,0 +1,284 @@
+{
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    },
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "executables": {
+      "pdftex": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2"
+    }
+  },
+  "cases": {
+    "01-direct-implicit-box.tex": {
+      "sha256": "7bedb381b03f182af3d4296d65381aaf3add97f24d815119efe354ed4e2aaee3",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "02-lookahead-implicit-box.tex": {
+      "sha256": "3cb72251fe2b4774cc3161e6b717965bb8547fcbfb90bbfe2e058a4ba8fdf3d7",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "03-lookahead-simple-group.tex": {
+      "sha256": "a624dc1131f7ef9ddcbda4ccd43d1c161ae8197662ed45645c881619d03e17a0",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "04-lookahead-two-cells.tex": {
+      "sha256": "ed59ff35ff6f37f4369d827bc06042b44f9b5c8ed7f2784c6bed4813cee67187",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "05-lookahead-empty-cell.tex": {
+      "sha256": "ff5a8b1bd96ec578f77f95d4c4b35fae85185616f60a2fb45372c4fd6f7b3680",
+      "exit": 0,
+      "trace": [
+        "ALIGN:464215/447828/0"
+      ],
+      "errors": []
+    },
+    "06-explicit-group.tex": {
+      "sha256": "2894ef4991817ad307f2c03c89b353cdefe11312ae5c5dc08377fb6126739d7d",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "07-nested-alignment.tex": {
+      "sha256": "100d6ebf9bf1026df32b603f2a3e5ccb172519840441e05d03146252c0171a27",
+      "exit": 0,
+      "trace": [
+        "ALIGN:1429052/447828/0"
+      ],
+      "errors": []
+    },
+    "08-repeated-template.tex": {
+      "sha256": "6f100228a1c53152105b9cd840ec90f2081e7d8ae9967a76133626cfb70345cf",
+      "exit": 0,
+      "trace": [
+        "ALIGN:1429052/447828/0"
+      ],
+      "errors": []
+    },
+    "09-braced-argument.tex": {
+      "sha256": "016c569de7240f83b94df918fced10446ad73acab0fe5311a00a6fcf65401ad7",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "10-prefix-argument.tex": {
+      "sha256": "e0350e9d5cbd3c39fc8ceb6de9097f8e2e8c232fc4ef23f4495f8a995b349460",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "11-lookahead-braced-entry.tex": {
+      "sha256": "9de9006ba796b0f52827851265223db4d0e9231980d19ba5d6a92ea00f3a5c69",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "12-let-consumed-opening-brace.tex": {
+      "sha256": "0770a47068bd3816fecbe441e3d42a095300c8d4a276ac26694624cc35e91cf3",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "13-let-consumed-closing-brace.tex": {
+      "sha256": "7055ed111ac8b6182585fa482278f6b07afdc9e8248c0eb9f6b51956d619d5ef",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "14-aliased-alignment-tab.tex": {
+      "sha256": "f3e100b941a5fa32c19130f34132b14ea98a5898c3c1aa5d97e27ace8656e9af",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "15-lookahead-inside-entry.tex": {
+      "sha256": "339183b4e08bab41638ad45d4a152fbdb25d429af1be7614d5a451cf3e5a6ede",
+      "exit": 0,
+      "trace": [
+        "ALIGN:955736/447828/0"
+      ],
+      "errors": []
+    },
+    "16-braced-nested-alignment.tex": {
+      "sha256": "d134f561da6c9b8072a269e06eae78c445e7ef5e62a9cbabab7246bb946e0331",
+      "exit": 0,
+      "trace": [
+        "ALIGN:1429052/447828/0"
+      ],
+      "errors": []
+    },
+    "17-local-assignments.tex": {
+      "sha256": "3d7e06da26a4724a3a5610b9e3617b520f06a69c5aed210883d201ded9407d87",
+      "exit": 0,
+      "trace": [
+        "ALIGN:outer=7",
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "18-rejected-explicit-open-implicit-close.tex": {
+      "sha256": "5c71a0e85598f34478a1fe1d22f1dca8d7e65c55cc981e037ab5c3eff234cd96",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing } inserted."
+      ]
+    },
+    "19-rejected-implicit-open-explicit-close.tex": {
+      "sha256": "d2c4227a1e142089bccfb0847ae80edadba68f37f02289e7350bdcbe8823a465",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing { inserted."
+      ]
+    },
+    "20-rejected-tab-in-explicit-box.tex": {
+      "sha256": "84dc27ec708cee5fcabb9de1de31c3405fddcd0ad1aaca321741a8d88843b99c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing } inserted."
+      ]
+    },
+    "21-rejected-tab-in-implicit-box.tex": {
+      "sha256": "6a8972f528e7ce14dc27768269ee1f33e22e1b1d4ed452e7587774e69825b154",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing } inserted."
+      ]
+    },
+    "22-local-macro-replacement.tex": {
+      "sha256": "1a9a91af90371a6a11ba1f39d2be3cdd336e8121557b025819127cf958fe3be5",
+      "exit": 0,
+      "trace": [
+        "ALIGN:1893267/447828/0"
+      ],
+      "errors": []
+    },
+    "23-row-end-lookahead.tex": {
+      "sha256": "38526a407307ba0bac0577f698699f7bee0fd5166669b707dca0b0035217ee9c",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "24-rejected-prefix-at-entry-end.tex": {
+      "sha256": "1beaebd29e1b7c2958d3bebc64d8f527d88771002912bc9ecd24990765a3b596",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `end of alignment template'."
+      ]
+    },
+    "25-redefined-egroup.tex": {
+      "sha256": "99da58b399d183f90095157d1021354dc228fb822758ee96ddb09822260786ac",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "26-stored-token-list-reuse.tex": {
+      "sha256": "e5d25b0f8366a63bfb1c84cf76430d9b891d943529bc45cbe1f82d59f5d9786b",
+      "exit": 0,
+      "trace": [
+        "ALIGN:2384788/447828/0"
+      ],
+      "errors": []
+    },
+    "27-hash-brace-inside-entry.tex": {
+      "sha256": "5140187fe233407123d703228145ebdb8506c682cf5edd98e4973fd5c24ff47c",
+      "exit": 0,
+      "trace": [
+        "ALIGN:3358729/447828/0"
+      ],
+      "errors": []
+    },
+    "28-hash-brace-outside-entry.tex": {
+      "sha256": "0c50b6adc2e0a5ed0d0abe9598c84133c887676023e1099f9fa0ab6c0f7a4c3d",
+      "exit": 0,
+      "trace": [
+        "ALIGN:3358729/447828/0"
+      ],
+      "errors": []
+    },
+    "29-rejected-discarded-template-end.tex": {
+      "sha256": "59b41874ced45c956429929f49f39dc62ac85a8193ed6863c7e7c6d3bf066b32",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\Gobble."
+      ]
+    },
+    "30-rejected-template-end-argument.tex": {
+      "sha256": "02d44b3591d13b1095c77a7191f3b418cb5631cce286912ff4928d5c328d2129",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\Identity."
+      ]
+    },
+    "31-template-end-meaning-boundary.tex": {
+      "sha256": "730877f23346006afdfa6aaaa882c2a09ca1300f46bf089bd2a866790df3d9d8",
+      "exit": 0,
+      "trace": [
+        "ALIGN:491521/447828/0"
+      ],
+      "errors": []
+    },
+    "32-rejected-stolen-template-end.tex": {
+      "sha256": "27c5ded0700173b14f3cab4eaa6c48b506b1f4c9d25478ba5617bf8554690faa",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Emergency stop."
+      ]
+    },
+    "33-noexpand-template-end.tex": {
+      "sha256": "a115ad0684da328980aa7a6e670f3f8731894c030885040ab9beed9ac959b2e4",
+      "exit": 0,
+      "trace": [
+        "ALIGN:0/0/0"
+      ],
+      "errors": []
+    }
+  }
+}

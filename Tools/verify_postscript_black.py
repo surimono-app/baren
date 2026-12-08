@@ -98,12 +98,12 @@ def driver_environment(environment, dist, driver_dist):
         T1FONTS=f'{dist}/fonts/type1//', ENCFONTS=f'{dist}/fonts/enc//', VFFONTS=f'{dist}/fonts/vf//')
 
 
-def reference_observation(source, profile, runtime, driver_env, dist, directory):
+def reference_observation(source, profile, runtime, driver_env, dist, directory, dvi_type=BlackDVI):
     result = original_run(source, 'dvi', runtime, directory / 'dvi')
     if result['exit']:
         raise ValueError('Original DVI input failed: ' + source.name)
     original_dvi = directory / 'dvi/main.dvi'
-    shape = geometry(BlackDVI(original_dvi, dist).run())
+    shape = geometry(dvi_type(original_dvi, dist).run())
     if profile == 'latex':
         pdf = print_dvi(original_dvi, directory / 'pdf', driver_env)
     else:
@@ -114,12 +114,12 @@ def reference_observation(source, profile, runtime, driver_env, dist, directory)
     return {'geometry': shape, 'ink': pdf_ink(pdf)}
 
 
-def verify(cli, dist, driver_dist, wasm=None, keep=None):
-    frozen = json.loads((FIXTURES / 'expected.json').read_bytes())
+def verify(cli, dist, driver_dist, wasm=None, keep=None, *, fixtures=FIXTURES, dvi_type=BlackDVI, scope=None):
+    frozen = json.loads((fixtures / 'expected.json').read_bytes())
     if str(dist) != frozen['reference']['formatProfilePath']:
         raise ValueError('Mount the reference profile at ' + frozen['reference']['formatProfilePath']
                          + '; see Tests/Fixtures/postscript-black/README.md')
-    if set(frozen['cases']) != {path.name for path in FIXTURES.glob('*.tex')}:
+    if set(frozen['cases']) != {path.name for path in fixtures.glob('*.tex')}:
         raise ValueError('The fixed input set changed')
     for name, digest in frozen['reference']['inputs'].items():
         if sha(dist / name) != digest:
@@ -139,11 +139,11 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
         if sha(Path(runtime[1]['TEXFORMATS']) / 'pdflatex.fmt') != frozen['reference']['formatSHA256']:
             raise ValueError('Original format changed')
         for name, expected in frozen['cases'].items():
-            source = FIXTURES / name
+            source = fixtures / name
             if sha(source) != expected['sha256']:
                 raise ValueError('Fixed raw-black input changed: ' + name)
             directory = work / source.stem
-            reference = reference_observation(source, expected['profile'], runtime, driver_env, dist, directory / 'reference')
+            reference = reference_observation(source, expected['profile'], runtime, driver_env, dist, directory / 'reference', dvi_type)
             row = {'case': name, 'profile': expected['profile'], 'referenceMatchesFrozen': reference == expected['observation']}
             output = directory / 'native'
             options = ['--texmf', str(dist), '--latex-engine', expected['profile'], '--font-profile', 'computer-modern']
@@ -163,7 +163,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             row['nativeGeometryEqual'] = compare(actual_geometry) == compare(reference['geometry'])
             row['nativeInkEqual'] = document_ink(document) == reference['ink']
             if expected['profile'] == 'latex':
-                emitted_geometry = geometry(BlackDVI(output / 'current/document.dvi', dist).run())
+                emitted_geometry = geometry(dvi_type(output / 'current/document.dvi', dist).run())
                 row['emittedDVIGeometryEqual'] = emitted_geometry == actual_geometry
                 pdf = print_dvi(output / 'current/document.dvi', directory / 'native-pdf', driver_env)
                 row['emittedPDFInkEqual'] = pdf_ink(pdf) == reference['ink']
@@ -184,9 +184,9 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             row['allChecksPass'] = all(value for key, value in row.items() if key.endswith(('Equal', 'MatchesFrozen')))
             rows.append(row)
     return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
-            'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows,
+            'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows,
             'allChecksPass': bool(rows) and all(row['allChecksPass'] for row in rows),
-            'scope': 'Exact raw black grammar; DVI glyph/rule ink, logical color stack, page reset and saved boxes; direct-PDF no-effect; normalized DVI/HTML; optional Native/Wasm. Active PGF drawing sections and rotation combinations remain bounded diagnostics; suspended PGF text boxes have a separate comparison. New WebKit printing is not tested.'}
+            'scope': scope or 'Exact raw black grammar; DVI glyph/rule ink, logical color stack, page reset and saved boxes; direct-PDF no-effect; normalized DVI/HTML; optional Native/Wasm. Active PGF drawing sections and rotation combinations remain bounded diagnostics; suspended PGF text boxes have a separate comparison. New WebKit printing is not tested.'}
 
 
 if __name__ == '__main__':

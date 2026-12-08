@@ -1,0 +1,1 @@
+\documentclass{article}\pagestyle{empty}\begin{document}\def\Start#{A}\def\Once#1#{#1}\def\Twice#1#{#1#1}\setbox0=\vbox{\halign{#\cr \Start{B}\Once A{B}\Twice A{B}\cr}}\typeout{ALIGN:\number\wd0/\number\ht0/\number\dp0}\box0\end{document}

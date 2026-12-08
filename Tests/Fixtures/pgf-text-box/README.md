@@ -3,19 +3,20 @@
 PGF's dvips driver suspends a picture with `pgfs` and `ps::[end]` before it
 ships an ordinary TeX box. It resumes with `ps::[begin]` and `pgfr`. The text
 and rules in that box use the current PGF translation and physical ink.
-`pgfr` restores the graphics state saved by `pgfs`; a raw black or DVI color
+`pgfr` restores the graphics state saved by `pgfs`; a raw black, binary RGB or DVI color
 change inside the text does not leak into the next vector path. Ending the
 whole picture restores the ink that preceded it. Dvips' logical color stack
 continues independently and supplies the initial ink on the next page.
 
 Baren accepts this complete finite protocol only for translation matrices.
 Text with scaling, rotation, shear, clipping, pending object callbacks,
-nested pictures, destination anchors or links has an explicit diagnostic.
+destination anchors or links has an explicit diagnostic. Nested pictures are
+accepted only through the separately tested [suspended-parent protocol](../pgf-nested-picture/README.md).
 Unmatched, repeated or out-of-order protocol operations and a picture left
 open at page output also fail. A text protocol inside an object procedure is
 not accepted. No PostScript program is executed by Baren.
 
-The four fixed inputs use the byte-exact standard PGF prolog declaration
+The five fixed inputs use the byte-exact standard PGF prolog declaration
 18 from `Notices/PGF-standard-prologs.json`. The original source contract is
 the pinned `pgfsys-dvips.def` hbox implementation and its `pgfs`/`pgfr`
 definitions. `plain.tex` paints a red text box between two red paths.
@@ -25,6 +26,9 @@ the following path returns to red and following ordinary text returns to
 black. `logical-stack.tex` pushes blue inside a red picture's text box: the
 resumed path is red, later text outside the picture is the entry green, the
 next page begins in logical blue, and popping the color stack restores green.
+`rgb-in-text.tex` uses the same translated text-box protocol as the black
+case, changing the later glyph and rule to exact raw blue. `pgfr` restores
+the red path and picture end restores the preceding ordinary ink.
 The unchanged original PDF and DVI observations are frozen in
 `expected.json`, including their executable, format, package, font and
 driver hashes.
@@ -56,8 +60,9 @@ position messages exactly.
 
 The fixtures use the `latex` profile for the original-driver comparison.
 The existing standard-profile PGF bridge is not evidence that direct
-pdfTeX paints raw dvips commands. Raw `ps: 0 setgray` remains inactive in
-that profile, including inside a PGF text box. Direct-PDF PGF rendering,
+pdfTeX paints raw dvips commands. Raw `ps: 0 setgray` and the finite binary
+`setrgbcolor` special remain inactive in that profile, including inside a
+PGF text box. A logical color push still supplies its explicit ink. Direct-PDF PGF rendering,
 fresh WebKit PDF, arbitrary PostScript and complete TikZ support are outside
 this comparison.
 

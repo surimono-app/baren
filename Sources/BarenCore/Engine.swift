@@ -267,6 +267,7 @@ final class EngineJob {
     var usesBuiltinDocumentClass = false
     var tracksColumnTopGlue = false
     var primitiveAlignmentEntry: PrimitiveAlignmentEntry?
+    var nextAlignmentIdentifier: UInt32 = 1
     var tabularCellDepth: Int?
     var tabularCellHasMaterial = false
     var horizontalBoxGroups: [Int: Bool] = [:]
@@ -408,6 +409,31 @@ final class EngineJob {
     }
     func push(_ tokens: [TeXToken]) throws {
         try installTokenFrame(tokens, newlyAllocated: tokens.count)
+        // Backing up a token also backs up its contribution to align_state.
+        // Fresh macro/token-list expansions use pushExpansion or the shared
+        // frame installer, even if their stored tokens were read in this cell.
+        if let entry = primitiveAlignmentEntry, !entry.replaysTerminator,
+           entry.active, suspendedInputs.count == entry.stream {
+            for token in tokens where token.alignmentRead == entry.identifier {
+                if token.symbol.category == 1 { entry.braces -= 1 }
+                if token.symbol.category == 2 { entry.braces += 1 }
+            }
+        }
+    }
+
+    func pushExpansion(_ tokens: [TeXToken]) throws {
+        try installTokenFrame(tokens, newlyAllocated: tokens.count)
+    }
+
+    private func undoAlignmentOpeningDelimiter(_ token: TeXToken) {
+        // A hash-brace macro delimiter consumes an opening brace and puts a
+        // fresh copy at the end of its replacement. Only that replacement
+        // contributes the brace; this matched delimiter is not group input.
+        if let entry = primitiveAlignmentEntry, !entry.replaysTerminator,
+           entry.active, suspendedInputs.count == entry.stream,
+           token.alignmentRead == entry.identifier, token.symbol.category == 1 {
+            entry.braces -= 1
+        }
     }
 
     private func installTokenFrame(_ tokens: [TeXToken], newlyAllocated: Int) throws {
@@ -429,9 +455,9 @@ final class EngineJob {
         while let top = frames.last {
             try spend()
             if let reader = top.reader {
-                if let token = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
+                if var token = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
                     point = token.point
-                    if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(token, entry: entry) { continue }
+                    if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
                     return try checkOuter(token)
                 }
                 if !reader.terminalLine && !top.emittedEOF && !reader.forceEOF {
@@ -475,9 +501,9 @@ final class EngineJob {
             } else if let execution = top.optionExecution {
                 if try advanceOption(execution) { continue }
             } else if top.cursor < top.tokenCount {
-                let token = top.token(at: top.cursor); top.cursor += 1
+                var token = top.token(at: top.cursor); top.cursor += 1
                 point = token.point
-                if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(token, entry: entry) { continue }
+                if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
                 return try checkOuter(token)
             }
             if top.endsOptionBody {
@@ -496,6 +522,9 @@ final class EngineJob {
         return nil
     }
     func checkOuter(_ token: TeXToken) throws -> TeXToken {
+        if token.alignmentEnd, restrictedScanDepth > 0 {
+            throw fail("Forbidden alignment template end while scanning")
+        }
         if hasDefinedOuterMacro, restrictedScanDepth > 0, !token.protected, case .macro(let macro)? = getMeaning(token), macro.isOuter {
             throw fail("Forbidden outer control sequence while scanning: " + token.symbol.notation)
         }
@@ -610,7 +639,7 @@ final class EngineJob {
         defer { restrictedScanDepth -= 1 }
         var first = try nonspace("argument")
         if let entry = primitiveAlignmentEntry, entry.replaysTerminator,
-           try switchAlignmentTemplate(first, entry: entry, startingArgument: true) {
+           try switchAlignmentTemplate(&first, entry: entry, startingArgument: true) {
             first = try nonspace("argument")
         }
         try checkArgumentParagraph(first, allowed: allowParagraph)
@@ -1013,11 +1042,13 @@ final class EngineJob {
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
             let values = try readDocumentArguments(specification, expandable: !m.isProtected)
-            try push(replacingParameters(in: m.body, arguments: values))
+            try pushExpansion(replacingParameters(in: m.body, arguments: values))
             return
         }
         for t in m.prefix {
-            guard try take("macro prefix").symbol == t.symbol else { throw fail("Macro prefix does not match") }
+            let input = try take("macro prefix")
+            guard input.symbol == t.symbol else { throw fail("Macro prefix does not match") }
+            if input.symbol.category == 1 { undoAlignmentOpeningDelimiter(input) }
         }
         var args: [[TeXToken]] = []
         for (i, delim) in m.delimiters.enumerated() {
@@ -1073,7 +1104,7 @@ final class EngineJob {
         // Repeated parameters and literal parameter decoding create a new
         // array and retain their cumulative token charge. The shared cases
         // still use the same execution, frame, argument and deadline limits.
-        try push(replacingParameters(in: body, arguments: arguments))
+        try pushExpansion(replacingParameters(in: body, arguments: arguments))
     }
 
     private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
@@ -1102,6 +1133,7 @@ final class EngineJob {
                     matched += 1
                     if matched == delimiter.count {
                         found.removeLast(matched)
+                        if token.symbol.category == 1 { undoAlignmentOpeningDelimiter(token) }
                         break
                     }
                     continue
@@ -1142,13 +1174,14 @@ final class EngineJob {
         return result
     }
     func getMeaning(_ t: TeXToken) -> TeXMeaning? {
+        if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
         if case .character = t.symbol { return nil }
         return state.definitions[t.symbol]
     }
 
     func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
-        if t.protected || t.frozenRelax { return false }
+        if t.protected || t.frozenRelax || t.alignmentEnd { return false }
         if case .character = t.symbol { return false }
         guard expansionDepth < 64 else { throw fail("Expansion nesting limit exceeded") }
         expansionDepth += 1
@@ -1288,7 +1321,7 @@ final class EngineJob {
                 throw fail("Unsupported text case conversion: " + mode)
             }
             let tokens = try expandList(argument(), use: .caseConversion)
-            try push(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
+            try pushExpansion(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
             return true
         case "tabular", "endtabular":
             // Classes may prepend or append to these public kernel macros. A
@@ -1311,7 +1344,7 @@ final class EngineJob {
             return true
         case "expanded":
             let result = try expandList(generalText(deferBranchAt: depth), use: .expandedText)
-            try push(result)
+            try pushExpansion(result)
             return true
         case "IfBlankTF":
             let tokens = try argument()
@@ -1365,7 +1398,7 @@ final class EngineJob {
             try push(characters)
             return true
         case "unexpanded":
-            try push(generalText(deferBranchAt: depth)); return true
+            try pushExpansion(generalText(deferBranchAt: depth)); return true
         case "ptexrevision" where engineProfile == .pTeX, "uptexrevision" where engineProfile == .pTeX:
             try push(symbolList(name == "ptexrevision" ? ".1" : ".30", p)); return true
         case "eTeXrevision":
@@ -1424,7 +1457,7 @@ final class EngineJob {
             try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)
-            try push(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
+            try pushExpansion(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
         case "unless":
             let token = try take("conditional after unless")
             guard let test = primitiveName(token), test != "ifcase", let type = conditionalCode(test) else {
@@ -1451,13 +1484,13 @@ final class EngineJob {
             throw fail("Box registers of a pending float list are unsupported: " + (try textArg()))
         case "topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark",
              "topmarks", "firstmarks", "botmarks", "splitfirstmarks", "splitbotmarks":
-            try push(readMarkValue(name, deferBranchAt: depth))
+            try pushExpansion(readMarkValue(name, deferBranchAt: depth))
             return true
         case "number":
             try push(symbolList(String(try integer(deferBranchAt: depth)),p))
             return true
         case "the":
-            try push(theTokens(at: p, deferBranchAt: depth))
+            try pushExpansion(theTokens(at: p, deferBranchAt: depth))
             return true
         default: return false
         }

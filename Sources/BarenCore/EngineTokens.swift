@@ -259,6 +259,12 @@ struct TeXToken: Sendable {
     // is a single byte, even when it has the same Unicode.Scalar value.
     enum Spelling: Sendable { case single, utf8Scalar, utf8ControlName }
     var spelling: Spelling = .single
+    // The template's private end marker closes the alignment entry itself,
+    // never an extra group left open by the entry's text.
+    var alignmentEnd = false
+    // Nonzero only after a primitive alignment reads this token. Unreading
+    // that token must undo its explicit-brace contribution in the same entry.
+    var alignmentRead: UInt32 = 0
 }
 
 /// Trim only the edges, retaining a single substring and avoiding a dependency

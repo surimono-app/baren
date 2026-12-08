@@ -29,6 +29,8 @@ private enum AlignmentMaterial {
 final class PrimitiveAlignmentEntry {
     let after: [TeXToken]
     let replaysTerminator: Bool
+    var identifier: UInt32 = 0
+    var cellGroupDepth: Int?
     var arrayMathShiftFinished = false
     var group = 0, scan = 0, stream = 0, braces = 0
     var active = false
@@ -56,8 +58,35 @@ extension EngineJob {
         groups.reduce(0) { $0 + ([.mathShift, .mathLeft, .semiSimple].contains($1.kind) ? 0 : 1) }
     }
 
-    func switchAlignmentTemplate(_ token: TeXToken, entry: PrimitiveAlignmentEntry, startingArgument: Bool = false) throws -> Bool {
-        guard entry.active, suspendedInputs.count == entry.stream else { return false }
+    func switchAlignmentTemplate(_ token: inout TeXToken, entry: PrimitiveAlignmentEntry, startingArgument: Bool = false) throws -> Bool {
+        guard !token.alignmentEnd, entry.active, suspendedInputs.count == entry.stream else { return false }
+        if !entry.replaysTerminator {
+            // TeX's alignment state follows explicit input braces, including
+            // braces consumed by scanners. Implicit bgroup/egroup meanings
+            // open groups without changing that state. A template may peek
+            // into its entry before it finishes opening its implicit boxes.
+            token.alignmentRead = entry.identifier
+            if token.symbol.category == 1 { entry.braces += 1; return false }
+            if token.symbol.category == 2 {
+                // A row-ending macro may peek at the closing brace before
+                // backing it up and supplying cr. Reject an unmatched brace
+                // if executed, not while it is scanner lookahead.
+                entry.braces -= 1
+                return false
+            }
+            let name = primitiveName(token)
+            let nextColumn = mathSymbol(token).category == 4
+            guard nextColumn || name == "cr" || name == "crcr" || name == "span" else { return false }
+            guard entry.braces == 0 else { return false }
+            if name == "span" { throw fail("Spanning entries in primitive halign are unsupported") }
+            entry.moreColumns = nextColumn
+            entry.active = false
+            var end = controlToken("egroup")
+            end.alignmentEnd = true
+            end.alignmentRead = entry.identifier
+            try push(entry.after + [end])
+            return true
+        }
         let scanningCell = restrictedScanDepth == entry.scan
         // An undelimited argument can read the first token of the template.
         // Grouped argument bodies still use their own brace scanner.
@@ -94,6 +123,11 @@ extension EngineJob {
     // template's glue inside the widest entry in the same column. Only the
     // inter-column tabskip glues adjust to the requested alignment width.
     func horizontalAlignment(at source: SourcePoint) throws -> [PackedVerticalNode] {
+        // A nested alignment owns a separate align_state. Its preamble and
+        // first entry must not change the suspended enclosing entry's count.
+        let enclosingAlignment = primitiveAlignmentEntry
+        primitiveAlignmentEntry = nil
+        defer { primitiveAlignmentEntry = enclosingAlignment }
         // The scan records noalign changes for replay after column widths are
         // known. Do not leave its final depth installed before the caller
         // appends the first measured row to the real vertical list.
@@ -260,6 +294,10 @@ extension EngineJob {
         let depth = saved.count
         let outer = primitiveAlignmentEntry
         let entry = PrimitiveAlignmentEntry(after: omitted ? [] : template.after)
+        entry.cellGroupDepth = depth
+        guard nextAlignmentIdentifier < UInt32.max else { throw fail("Alignment entry limit exceeded") }
+        entry.identifier = nextAlignmentIdentifier
+        nextAlignmentIdentifier += 1
         primitiveAlignmentEntry = entry
         defer { primitiveAlignmentEntry = outer }
         if !omitted { try push([first]) }
@@ -272,6 +310,7 @@ extension EngineJob {
             if try !expandOne(token) { try execute(token) }
         }
         guard let nextCell = entry.moreColumns else { throw fail("Missing row terminator in halign") }
+        guard entry.cellGroupDepth == nil else { throw fail("Alignment template end was not executed") }
         return (try finishAlignmentBox(), nextCell)
     }
 

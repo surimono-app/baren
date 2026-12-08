@@ -406,6 +406,25 @@ extension EngineJob {
         }
     }
     func execute(_ t: TeXToken) throws {
+        if t.alignmentEnd {
+            guard !globalNext, !longNext, !protectedNext, !outerNext else {
+                throw fail("Invalid assignment prefix at end of alignment entry")
+            }
+            guard let entry = primitiveAlignmentEntry,
+                  t.alignmentRead == entry.identifier, !entry.active,
+                  let depth = entry.cellGroupDepth,
+                  saved.count == depth, groups.last?.kind == .alignment else {
+                throw fail("Unclosed group at end of alignment entry")
+            }
+            textGroupBoundary()
+            try endGroup(semi: false)
+            entry.cellGroupDepth = nil
+            return
+        }
+        if t.symbol.category == 2, let entry = primitiveAlignmentEntry,
+           !entry.replaysTerminator, entry.active, entry.braces < 0 {
+            throw fail("Missing row terminator in halign")
+        }
         try checkStandardOutputLayerToken(t)
         // This continuation must not consume an assignment prefix or end a
         // text run until it has checked the public update macro. In fallback
@@ -815,7 +834,9 @@ extension EngineJob {
         case "futurelet":
             let target = try definitionTarget(nonspace("futurelet target"))
             let first = try singleInputToken(take("futurelet continuation"))
+            guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             let lookahead = try singleInputToken(take("futurelet lookahead"))
+            guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             assign(target, getMeaning(lookahead) ?? (isDefined(lookahead.symbol) ? .alias(lookahead.symbol) : .undefined), global: global)
             try push([first, lookahead])
         case "let":

@@ -2240,6 +2240,8 @@ struct ParagraphLayout {
                 case "colorSet": prefix.append(.color(.set(step.index)))
                 case "postScriptBlack": prefix.append(.color(.postScriptBlack))
                 case "ignoredPostScriptBlack": prefix.append(.color(.ignoredPostScriptBlack))
+                case "postScriptRGB": prefix.append(.color(.postScriptRGB(step.index)))
+                case "ignoredPostScriptRGB": prefix.append(.color(.ignoredPostScriptRGB(step.index)))
                 default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
                 }
             }

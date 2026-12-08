@@ -8,12 +8,21 @@ public enum DVIColorSpecial: Equatable, Sendable {
     /// stack. The direct-PDF profile retains the parsed but inactive event.
     case postScriptBlack
     case ignoredPostScriptBlack
+    /// Exact binary RGB channels avoid silently rounding real PostScript ink
+    /// into the document's eight-bit color representation.
+    case postScriptRGB(Int)
+    case ignoredPostScriptRGB(Int)
 
     static func parse(_ text: String) -> Self? {
         func psSpace(_ byte: UInt8) -> Bool { [9, 10, 12, 13, 32].contains(byte) }
-        if text.utf8.count <= 128,
-           text.utf8.split(whereSeparator: psSpace).map({ String(decoding: $0, as: UTF8.self) })
-            == ["ps:", "0", "setgray"] { return .postScriptBlack }
+        if text.utf8.count <= 128 {
+            let ps = text.utf8.split(whereSeparator: psSpace).map { String(decoding: $0, as: UTF8.self) }
+            if ps == ["ps:", "0", "setgray"] { return .postScriptBlack }
+            if ps.count == 5, ps.first == "ps:", ps.last == "setrgbcolor",
+               ps[1...3].allSatisfy({ $0 == "0" || $0 == "1" }) {
+                return .postScriptRGB(ps[1...3].reduce(0) { ($0 << 8) | ($1 == "1" ? 255 : 0) })
+            }
+        }
         let words = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
         guard words.first == "color", words.count >= 2 else { return nil }
         if words[1] == "pop" { return words.count == 2 ? .pop : nil }
@@ -50,6 +59,8 @@ public enum DVIColorSpecial: Equatable, Sendable {
         case .set(let rgb): return PaintStep(kind: "colorSet", index: rgb)
         case .postScriptBlack: return PaintStep(kind: "postScriptBlack", index: 0)
         case .ignoredPostScriptBlack: return PaintStep(kind: "ignoredPostScriptBlack", index: 0)
+        case .postScriptRGB(let rgb): return PaintStep(kind: "postScriptRGB", index: rgb)
+        case .ignoredPostScriptRGB(let rgb): return PaintStep(kind: "ignoredPostScriptRGB", index: rgb)
         }
     }
 }
@@ -58,6 +69,7 @@ extension PaintStep {
     var isColor: Bool {
         kind == "colorPush" || kind == "colorPop" || kind == "colorSet"
             || kind == "postScriptBlack" || kind == "ignoredPostScriptBlack"
+            || kind == "postScriptRGB" || kind == "ignoredPostScriptRGB"
     }
 }
 
@@ -85,9 +97,9 @@ struct DVIColorStack {
             return
         }
         let hasPGF = page.rules.contains { $0.pgf != nil }
-        guard !order.contains(where: { $0.kind == "postScriptBlack" })
+        guard !order.contains(where: { $0.kind == "postScriptBlack" || $0.kind == "postScriptRGB" })
             || !page.rules.contains(where: { $0.pgf?.isRotation == true }) else {
-            throw BarenError("Raw PostScript black combined with graphics rotation is unsupported")
+            throw BarenError("Raw PostScript color combined with graphics rotation is unsupported")
         }
         // Each dvips page starts with the logical color preserved by its
         // prescan. A raw PostScript change does not survive that page setup.
@@ -116,7 +128,10 @@ struct DVIColorStack {
             case "postScriptBlack":
                 physicalInk = 0
                 hasSpecials = true
-            case "ignoredPostScriptBlack":
+            case "postScriptRGB":
+                physicalInk = step.index
+                hasSpecials = true
+            case "ignoredPostScriptBlack", "ignoredPostScriptRGB":
                 hasSpecials = true
                 continue
             case "run": if let physicalInk { page.runs[step.index].fillRGB = physicalInk }
@@ -130,6 +145,8 @@ struct DVIColorStack {
             if hasPGF {
                 if step.kind == "postScriptBlack" {
                     pgfInks.append(PaintStep(kind: "pgfRawBlack", index: 0))
+                } else if step.kind == "postScriptRGB" {
+                    pgfInks.append(PaintStep(kind: "pgfRawRGB", index: step.index))
                 } else {
                     pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: physicalInk ?? -1) : step)
                 }

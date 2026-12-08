@@ -92,7 +92,7 @@ final class PGFTextBoxTests: XCTestCase {
             (start + suspend + "A" + #"\special{ps::[begin]}"# + end, "requires section end"),
             (start + suspend + "A" + resume + draw("pgfr") + end, "without its matching saved state"),
             (start + suspend + "A", "Unclosed PGF picture"),
-            (start + suspend + start + "A", "Unexpected PGF origin"),
+            (start + suspend + start + "A", "DVI text or rules inside an active PGF section"),
             (start + draw("{} pgfs") + #"\special{ps::[end]}"#, "Clipped or pending")
         ] {
             XCTAssertThrowsError(try compile(body), body) {
