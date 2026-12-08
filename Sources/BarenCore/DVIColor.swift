@@ -4,8 +4,16 @@ public enum DVIColorSpecial: Equatable, Sendable {
     case push(Int)
     case pop
     case set(Int)
+    /// Raw dvips black changes the PostScript graphics state, not its color
+    /// stack. The direct-PDF profile retains the parsed but inactive event.
+    case postScriptBlack
+    case ignoredPostScriptBlack
 
     static func parse(_ text: String) -> Self? {
+        func psSpace(_ byte: UInt8) -> Bool { [9, 10, 12, 13, 32].contains(byte) }
+        if text.utf8.count <= 128,
+           text.utf8.split(whereSeparator: psSpace).map({ String(decoding: $0, as: UTF8.self) })
+            == ["ps:", "0", "setgray"] { return .postScriptBlack }
         let words = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
         guard words.first == "color", words.count >= 2 else { return nil }
         if words[1] == "pop" { return words.count == 2 ? .pop : nil }
@@ -40,12 +48,17 @@ public enum DVIColorSpecial: Equatable, Sendable {
         case .push(let rgb): return PaintStep(kind: "colorPush", index: rgb)
         case .pop: return PaintStep(kind: "colorPop", index: 0)
         case .set(let rgb): return PaintStep(kind: "colorSet", index: rgb)
+        case .postScriptBlack: return PaintStep(kind: "postScriptBlack", index: 0)
+        case .ignoredPostScriptBlack: return PaintStep(kind: "ignoredPostScriptBlack", index: 0)
         }
     }
 }
 
 extension PaintStep {
-    var isColor: Bool { kind == "colorPush" || kind == "colorPop" || kind == "colorSet" }
+    var isColor: Bool {
+        kind == "colorPush" || kind == "colorPop" || kind == "colorSet"
+            || kind == "postScriptBlack" || kind == "ignoredPostScriptBlack"
+    }
 }
 
 extension BarenPage {
@@ -72,6 +85,13 @@ struct DVIColorStack {
             return
         }
         let hasPGF = page.rules.contains { $0.pgf != nil }
+        guard !order.contains(where: { $0.kind == "postScriptBlack" })
+            || !page.rules.contains(where: { $0.pgf?.isRotation == true }) else {
+            throw BarenError("Raw PostScript black combined with graphics rotation is unsupported")
+        }
+        // Each dvips page starts with the logical color preserved by its
+        // prescan. A raw PostScript change does not survive that page setup.
+        var physicalInk = current
         var hasSpecials = false
         var pgfInks: [PaintStep] = []
         for step in order {
@@ -80,23 +100,37 @@ struct DVIColorStack {
                 guard saved.count < 32768 else { throw BarenError("DVI color stack limit exceeded") }
                 saved.append(current)
                 current = step.index
+                physicalInk = current
                 hasSpecials = true
             case "colorPop":
                 guard !saved.isEmpty else { throw BarenError("Cannot pop the empty DVI color stack") }
                 current = saved.removeLast()
+                physicalInk = current
                 hasSpecials = true
             case "colorSet":
                 current = step.index
+                physicalInk = current
                 hasSpecials = true
-            case "run": if let current { page.runs[step.index].fillRGB = current }
-            case "rule": if let current { page.rules[step.index].fillRGB = current }
+            case "postScriptBlack":
+                physicalInk = 0
+                hasSpecials = true
+            case "ignoredPostScriptBlack":
+                hasSpecials = true
+                continue
+            case "run": if let physicalInk { page.runs[step.index].fillRGB = physicalInk }
+            case "rule":
+                if let physicalInk { page.rules[step.index].fillRGB = physicalInk }
             default: throw BarenError("Unknown paint operation")
             }
             // dvips emits a color operator at each change even if the DVI
             // color value repeats. A PGF setrgbcolor can intervene between
             // them. Preserve the event, including its position in a saved box.
             if hasPGF {
-                pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: current ?? -1) : step)
+                if step.kind == "postScriptBlack" {
+                    pgfInks.append(PaintStep(kind: "pgfRawBlack", index: 0))
+                } else {
+                    pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: physicalInk ?? -1) : step)
+                }
             }
         }
         if hasSpecials { page.paintOrder = hasPGF ? pgfInks : order.filter { !$0.isColor } }

@@ -303,7 +303,7 @@ extension EngineJob {
                 }
             case "special":
                 let payload = try spellTokens(expandList(argument()))
-                if let instruction = DVIColorSpecial.parse(payload) {
+                if let instruction = try driverColorSpecial(payload, at: token.point) {
                     verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
                 } else if let special = try PGFSpecial.parse(payload, at: token.point),
                           case .object = special.body {

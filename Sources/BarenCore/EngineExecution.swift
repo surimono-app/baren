@@ -1130,7 +1130,7 @@ extension EngineJob {
                 emit(.documentViewSpecial(instruction, t.point))
             } else if let instruction = try DocumentViewSpecial.parseEmptyCatalogPut(payload, at: t.point) {
                 emit(.documentViewSpecial(instruction, t.point))
-            } else if let instruction = DVIColorSpecial.parse(payload) {
+            } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
                 guard !instruction.isRotation || engineProfile == .dvi else {

@@ -97,6 +97,13 @@ struct PGFDriver {
             if rule.pgf == nil || rule.pgf?.isRotation == true { rules.append(rule) }
         }
         for step in order {
+            if step.kind == "pgfRawBlack" {
+                guard !section, !picture else {
+                    throw error("Raw PostScript black inside an active PGF section is unsupported")
+                }
+                entryInk = 0
+                continue
+            }
             if step.kind == "pgfInk" {
                 let color: Int? = step.index >= 0 ? step.index : nil
                 if picture { state.rgb = color }
