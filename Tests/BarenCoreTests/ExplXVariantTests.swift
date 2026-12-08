@@ -35,6 +35,11 @@ final class ExplXVariantTests: XCTestCase {
     func testMixedEExpansionDoesNotCollapseLiteralParameterPairs() throws { try compare("mixed-e-double-parameter") }
     func testPredefinedAndGeneratedAdaptersUseCurrentUseXDefinition() throws { try compare("usex-override") }
     func testDefinitionPrefixesReachTheExpansionAssignment() throws { try compare("prefixed-usex") }
+    func testPredefinedEmptyVariantsKeepExpandedValuesAndBranchLaziness() throws { try compare("empty-forms") }
+    func testEmptyVariantsResolveTheirCurrentBaseWithinGroups() throws { try compare("empty-redefinition") }
+    func testGlobalExpandedTokenValuePreservesAssignmentAndCurrentBaseSemantics() throws {
+        try compare("global-expanded-value")
+    }
 
     func testInvalidConversionsAndExpansionErrorsRemainErrors() throws {
         for (name, diagnostic) in [

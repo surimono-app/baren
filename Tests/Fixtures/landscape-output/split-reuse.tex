@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\newbox\LandscapeWhole
+\newbox\LandscapeHead
+\begin{document}
+\setbox\LandscapeWhole=\vbox{\hsize=40pt\parindent=0pt A\par B\par C\par D\par}
+\splittopskip=10pt
+\setbox\LandscapeHead=\vsplit\LandscapeWhole to22pt
+\typeout{LANDSCAPE:split-head/w=\number\wd\LandscapeHead/h=\number\ht\LandscapeHead/d=\number\dp\LandscapeHead}
+\typeout{LANDSCAPE:split-tail/w=\number\wd\LandscapeWhole/h=\number\ht\LandscapeWhole/d=\number\dp\LandscapeWhole}
+\begin{landscape}
+\noindent\copy\LandscapeHead\quad\copy\LandscapeWhole
+\end{landscape}
+\noindent\copy\LandscapeHead\quad\copy\LandscapeWhole
+\end{document}

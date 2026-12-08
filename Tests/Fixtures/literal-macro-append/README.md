@@ -1,0 +1,11 @@
+# Literal macro append definitions
+
+The ordinary execution pattern `\expandafter\def\expandafter\target\expandafter{\target <tail>}` expands the current argument-free target once and scans its result into a new definition. Baren can copy an already balanced, parameter-free body into that definition without dispatching every stored token again. The tail still uses the ordinary group scanner, and the new definition still uses the usual parameter validation and local assignment.
+
+The shortcut checks the current meanings of the primitives and the target. Expanded definitions, prefixes, a pending assignment callback, nonzero `globaldefs`, outer macros, alignment scans and restricted output layers retain the ordinary path. Stored tokens and tail tokens remain unexpanded. The old definition's long and protected attributes are cleared by the ordinary unprefixed `def`; saved aliases and surrounding groups retain their original definitions. Assignment still establishes the normal text boundary, including its effect on ligatures.
+
+The seventeen frozen original-engine inputs include sixteen successful trace and exact physical-DVI comparisons and one original rejection for an illegal parameter in the new body. They cover active targets, nonstandard parameter characters, current primitive meanings, callbacks, scope, prefixes, protected definitions, literal parameter markers, old-body expansion and text boundaries. `Tools/verify_literal_macro_append.py` compares a supplied native executable and optional Wasm module against those observations.
+
+The combined definition retains the 250,000-token group bound. Execution, frame and materialized-input limits remain enabled; cancellation and deadlines are checked before copying and during classification. Tests verify rejection before input consumption, source provenance, cache invalidation and cancellation. The classification cache is invalidated when a macro body changes and does not participate in semantic equality.
+
+This change removes repeated interpreter dispatch of stored tokens. Repeated appends still copy and validate their growing arrays; it does not make the whole algorithm linear. Internal token and execution counters are not measurements of peak memory or wall-clock performance.

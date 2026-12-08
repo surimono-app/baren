@@ -106,6 +106,7 @@ extension EngineJob {
             try synchronizeFileIO()
             return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)
         case "interactionmode": return state.interactionMode
+        case "lastnodetype": return try lastNodeType()
         case "lastpenalty":
             if inWriteExpansion { return 0 }
             if scanningInternalVerticalList, let list = verticalBoxLevels.last?.nodes {
@@ -331,7 +332,11 @@ extension EngineJob {
             throw fail("Undefined control sequence " + token.symbol.notation, at: token.point)
         }
         if token.symbol.otherCharacter == "`" {
-            let character = try singleInputToken(take("character constant"))
+            let input = try take("character constant")
+            // Restore align_state before optional-space lookahead can read
+            // an alignment tab or the row-ending macro's continuation.
+            undoAlignmentBraceRead(input)
+            let character = try singleInputToken(input)
             let spelling: String
             guard character.spelling != .utf8ControlName else {
                 throw fail("Improper alphabetic constant")

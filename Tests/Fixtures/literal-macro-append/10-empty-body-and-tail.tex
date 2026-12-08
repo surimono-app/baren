@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\value{}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}\append{}\typeout{APPEND:empty=\meaning\value}\append{X}\append{}\typeout{APPEND:value=\meaning\value}\value\end{document}

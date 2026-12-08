@@ -7,11 +7,17 @@ public struct PGFSpecial: Sendable, Equatable {
         case begin, end
         case object(Int, [PGFCommand])
         case draw([PGFCommand])
+        case rotation(RotationSpecial)
     }
     let body: Body
     let source: SourcePoint
 
+    var isRotation: Bool { if case .rotation = body { return true }; return false }
+
     static func parse(_ payload: String, at source: SourcePoint) throws -> PGFSpecial? {
+        if let rotation = try RotationSpecial.parse(payload, at: source) {
+            return Self(body: .rotation(rotation), source: source)
+        }
         let text = payload.drop(while: { $0.isWhitespace })
         func node(_ body: Body) -> PGFSpecial { Self(body: body, source: source) }
         let parser = PGFParser(source: source)
@@ -39,11 +45,12 @@ public struct PGFSpecial: Sendable, Equatable {
 
 enum PGFCommand: Sendable, Equatable {
     case open, close
+    case beginTextBox, endTextBox
     case save(Bool), restore(Bool)
     case move([Double]), line([Double]), curve([Double]), rectangle([Double]), closePath, newPath
     case paint(PagePath.Style), clip(Bool)
     case width(Double), cap(Int), join(Int), miter(Double), dash([Double], Double)
-    case color(Int), useColor(Bool), defineColor(stroke: Bool, rgb: Int?)
+    case color(RGBComponents), useColor(Bool), defineColor(stroke: Bool, rgb: RGBComponents?)
     case transform([Double])
     case callback([PGFCommand]), call(Int)
 }
@@ -81,7 +88,7 @@ private struct PGFParser {
             defer { numbers.removeAll(keepingCapacity: true) }
             return numbers
         }
-        func rgb(_ values: [Double]) throws -> Int {
+        func rgb(_ values: [Double]) throws -> RGBComponents {
             guard values.allSatisfy({ (0...1).contains($0) }) else { throw error("Invalid PGF color") }
             let channels: [Double]
             switch values.count {
@@ -90,7 +97,15 @@ private struct PGFParser {
             case 4: channels = values.prefix(3).map { max(0, 1 - $0 - values[3]) }
             default: throw error("Invalid PGF color component count")
             }
-            return channels.reduce(0) { ($0 << 8) | Int(($1 * 255).rounded()) }
+            // The pinned PostScript/PDF engines retain binary32 real color
+            // operands. Preserve them through Page IR instead of quantizing
+            // every paint to eight-bit RGB. General CMYK color management is
+            // still outside this bounded RGB/gray path.
+            if values.count == 4 {
+                return RGBComponents(packed: channels.reduce(0) { ($0 << 8) | Int(($1 * 255).rounded()) })
+            }
+            return try RGBComponents(red: Double(Float(channels[0])),
+                                     green: Double(Float(channels[1])), blue: Double(Float(channels[2])))
         }
         while index < words.endIndex {
             let word = words[index]
@@ -140,6 +155,9 @@ private struct PGFParser {
                 op = .color(try rgb(take(word == "setgray" ? 1 : word == "setrgbcolor" ? 3 : 4)))
             case "pgfo": op = .open
             case "pgfc": op = .close
+            case "pgfs", "pgfr":
+                guard !inObject else { throw error("PGF text-box protocol inside an object is unsupported") }
+                op = word == "pgfs" ? .beginTextBox : .endTextBox
             case "gsave", "save": op = .save(word == "gsave")
             case "grestore", "restore": op = .restore(word == "grestore")
             case "pgfsc", "pgffc": op = .useColor(word == "pgfsc")

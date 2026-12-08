@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import struct
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import sys
@@ -83,6 +84,78 @@ POLICY = (
     "font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; "
     "object-src 'none'; frame-src 'none'; form-action 'none'"
 )
+
+
+def document_view_number(value):
+    real = struct.unpack('!f', struct.pack('!f', value))[0]
+    minimum = struct.unpack('!f', struct.pack('!f', 0.0001))[0]
+    if real != 0 and abs(real) < minimum:
+        raise ValueError('Unsupported PDF document view coordinate')
+    short = float(format(real, '.6g'))
+    return short
+
+
+def validate_document_view(value, page_count):
+    """Validate finite DOCVIEW data before touching a PDF or initializing GTK."""
+    if not isinstance(value, dict) or not value or set(value) - {'pageMode', 'destination'}:
+        raise ValueError('Invalid PDF document view')
+    result = {}
+    if 'pageMode' in value:
+        mode = value['pageMode']
+        if mode not in ('UseNone', 'UseOutlines', 'UseThumbs'):
+            raise ValueError('Unsupported PDF document PageMode')
+        result['pageMode'] = mode
+    if 'destination' in value:
+        dest = value['destination']
+        if not isinstance(dest, dict) or set(dest) != {'page', 'kind', 'parameters'}:
+            raise ValueError('Invalid PDF document destination')
+        page, kind, args = dest['page'], dest['kind'], dest['parameters']
+        arities = {'Fit': 0, 'FitH': 1, 'FitV': 1, 'XYZ': 3}
+        if (type(page) is not int or not 1 <= page <= page_count or not isinstance(kind, str)
+                or kind not in arities or not isinstance(args, list) or len(args) != arities[kind]):
+            raise ValueError('Unsupported PDF document destination')
+        if any(v is not None and (type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 999_999 or document_view_number(v) != v) for v in args):
+            raise ValueError('Unsupported PDF document view coordinate')
+        result['destination'] = {'page': page, 'kind': kind, 'parameters': args[:]}
+    return result
+
+
+def document_view_plan(html):
+    embedded = re.search(r'<script\s+type="application/json"\s+id="baren-document"'
+                         r'(?:\s+data-bitmap-origin="[^"]*")?>(.*?)</script>', html, re.S)
+    static = re.search(r'<script\s+type="application/json"\s+id="baren-document-view">(.*?)</script>', html, re.S)
+    if embedded and static:
+        raise ValueError('Conflicting PDF document view metadata')
+    if embedded:
+        ir = json.loads(embedded[1])
+        if ir.get('documentView') is None:
+            return None
+        return validate_document_view(ir['documentView'], len(ir.get('pages', [])))
+    if static:
+        value = json.loads(static[1])
+        if not isinstance(value, dict) or set(value) != {'documentView', 'pageCount'} or type(value['pageCount']) is not int:
+            raise ValueError('Invalid static PDF document view metadata')
+        return validate_document_view(value['documentView'], value['pageCount'])
+    return None
+
+
+def apply_document_view(writer, value):
+    from pypdf.generic import ArrayObject, FloatObject, NameObject, NullObject
+    from decimal import Decimal
+    class ViewNumber(FloatObject):
+        # Retain the accepted decimal operands without changing the writer
+        # policy used for page geometry or other document numbers.
+        def write_to_stream(self, stream, encryption_key=None):
+            stream.write(format(Decimal(str(float(self))), 'f').encode('ascii'))
+    view = validate_document_view(value, len(writer.pages))
+    if 'pageMode' in view:
+        writer._root_object[NameObject('/PageMode')] = NameObject('/' + view['pageMode'])
+    if 'destination' in view:
+        dest = view['destination']
+        writer._root_object[NameObject('/OpenAction')] = ArrayObject([
+            writer.pages[dest['page'] - 1].indirect_reference, NameObject('/' + dest['kind']),
+            *[NullObject() if v is None else ViewNumber(v) for v in dest['parameters']]])
+    return view
 
 
 def glyph_unicode_plan(html):
@@ -338,6 +411,7 @@ def render(source, target, width, height, timeout, *, inspect_selection=True):
     os.environ['LANGUAGE'] = 'C'
     html = source.read_text(encoding='utf-8')
     unicode_plan = glyph_unicode_plan(html)
+    view_plan = document_view_plan(html)
     GLib, Gtk, WebKit2, version = load_gtk()
     Gtk.Settings.get_default().set_property('gtk-print-backends', 'file')
     view = WebKit2.WebView(
@@ -459,6 +533,8 @@ def render(source, target, width, height, timeout, *, inspect_selection=True):
         pdf.seek(max(0, target.stat().st_size - 1024))
         if b'%%EOF' not in pdf.read():
             raise RuntimeError("Print output lacks a PDF end marker")
+    if view_plan is not None:
+        report['pdf_document_view'] = view_plan
     report.update(engine='WebKitGTK', version=version, elapsed_seconds=round(time.monotonic()-started, 4))
     if unicode_plan is not None:
         report['pdf_glyph_unicode_plan'] = unicode_plan
@@ -684,6 +760,8 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 continue
             writer.add_annotation(page_number=index,annotation=annotation)
             links += 1
+    if 'pdf_document_view' in report:
+        report['pdf_document_view_applied'] = apply_document_view(writer, report['pdf_document_view'])
     if pdf_date is not None:
         writer.add_metadata({'/CreationDate': pdf_date, '/ModDate': pdf_date})
         writer.generate_file_identifiers()

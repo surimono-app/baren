@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\char_set_catcode_active:N\!
+\keys_define:nn{probe}{command.cs_set:Np=!#1}
+\keys_set:nn{probe}{command={Active#1}}
+\typeout{CSKEY:active=!{X}}
+\char_set_catcode_other:N\!
+\ExplSyntaxOff
+\begin{document}X\end{document}

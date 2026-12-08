@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\special{ps: 0 setgray}X}%
+\setbox1=\hbox{\special{ps: 0 setgray}B}%
+\noindent\special{color rgb 0 0 0}\special{color push rgb 1 0 0}A\copy1 C\special{color pop}%
+\special{color push rgb 0 0 1}D\box1 E\special{color pop}F
+\end{document}

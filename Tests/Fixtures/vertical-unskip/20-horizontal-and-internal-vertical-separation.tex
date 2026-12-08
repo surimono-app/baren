@@ -1,0 +1,2 @@
+\documentclass{article}
+\setbox0=\hbox{A\hskip3pt\unskip B}\typeout{UNSKIP:hbox=\the\wd0}\setbox1=\vbox{\hbox{A}\vskip3pt\unskip\hbox{B}}\typeout{UNSKIP:vbox=\the\ht1/\the\dp1}\begin{document}\box0\box1\end{document}

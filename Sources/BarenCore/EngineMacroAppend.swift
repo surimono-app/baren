@@ -6,19 +6,25 @@ extension EngineJob {
         .character("}", 2), .character("}", 2)
     ]
 
-    // This is an execution optimization, not an expandable primitive. Calling
-    // this from expandOne would incorrectly perform assignments inside an edef.
+    // This is an execution optimization, not an expandable primitive. Only the
+    // ordinary document loop enables it; expansion-only scanners leave it off.
     // Neither the macro name nor the source filename determines eligibility.
     func executeUnexpandedMacroAppend(_ token: TeXToken) throws -> Bool {
+        guard case .macro(let macro)? = getMeaning(token) else { return false }
+        return try executeUnexpandedMacroAppend(token, macro: macro)
+    }
+
+    // The document dispatcher has already resolved the meaning. Reuse that
+    // value instead of looking up every non-character token a second time.
+    func executeUnexpandedMacroAppend(_ token: TeXToken, macro: TeXMacro) throws -> Bool {
         guard !token.protected, !token.frozenRelax,
               !globalNext, !longNext, !protectedNext, !outerNext,
               state.globalDefinitions == 0, afterAssignmentToken == nil,
               !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
-              case .macro(let macro)? = getMeaning(token),
+              macro.body.count == Self.unexpandedAppendBody.count,
               macro.prefix.isEmpty, macro.delimiters.count == 2,
               macro.delimiters.allSatisfy(\.isEmpty), macro.optionalFirst == nil,
               macro.documentArguments == nil, !macro.isOuter, !macro.isProtected,
-              macro.body.count == Self.unexpandedAppendBody.count,
               zip(macro.body, Self.unexpandedAppendBody).allSatisfy({ actual, expected in
                   actual.symbol == expected && !actual.protected && !actual.frozenRelax
               }),
@@ -37,7 +43,7 @@ extension EngineJob {
             return true
         }
         func interpretOriginalBody() throws -> Bool {
-            try push(replacingParameters(in: macro.body, arguments: arguments))
+            try pushExpansion(replacingParameters(in: macro.body, arguments: arguments))
             return true
         }
 
@@ -128,12 +134,12 @@ extension EngineJob {
         guard !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               expansionDepth < 62, frames.count < 510,
               let frame = frames.last, frame.reader == nil,
-              frame.cursor <= frame.tokens.count - 4 else { return false }
+              frame.cursor <= frame.tokenCount - 4 else { return false }
         let start = frame.cursor
-        let expandAfter = frame.tokens[start]
-        let opening = frame.tokens[start + 1]
-        let target = frame.tokens[start + 2]
-        let closing = frame.tokens[start + 3]
+        let expandAfter = frame.token(at: start)
+        let opening = frame.token(at: start + 1)
+        let target = frame.token(at: start + 2)
+        let closing = frame.token(at: start + 3)
         guard expandAfter.symbol == .control("expandafter"), isOriginalPrimitive(expandAfter),
               !expandAfter.protected, !expandAfter.frozenRelax,
               opening.symbol.category == 1, closing.symbol.category == 2,

@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\let\OriginalClear\@doclearpage
+\def\@doclearpage{\typeout{EMPTY:current-clear}\OriginalClear}
+\output{\global\advance\calls1\the\savedoutput}
+\clearpage\typeout{EMPTY:after=\the\calls}
+\let\@doclearpage\OriginalClear
+\PrimitiveOutput=\savedoutput
+X\end{document}

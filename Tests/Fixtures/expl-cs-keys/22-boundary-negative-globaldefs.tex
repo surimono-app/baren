@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\group_begin:\tex_globaldefs:D=-1\scan_stop:
+\keys_define:nn{probe}{command.cs_gset:Np=\probe_result:n#1}
+\keys_set:nn{probe}{command={Local#1}}
+\typeout{CSKEY:inside=\probe_result:n{X}}
+\group_end:
+\cs_if_exist:NF\probe_result:n{\typeout{CSKEY:restored}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

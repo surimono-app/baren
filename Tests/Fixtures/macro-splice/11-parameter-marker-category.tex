@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\catcode`\!=6\def\SpliceWrap!1{L!1R}\catcode`\!=12\edef\SpliceValue{\SpliceWrap{X}}\typeout{SPLICE:\meaning\SpliceValue}\begin{document}\SpliceValue\end{document}

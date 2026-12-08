@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\newtoks\delegated\delegated=\savedoutput
+\output{\global\advance\calls1\the\delegated\typeout{EMPTY:after-delegate=\the\calls/\ifvoid255 void\else full\fi}}
+\clearpage\typeout{EMPTY:after=\the\calls/\the\deadcycles}
+\PrimitiveOutput=\savedoutput
+X\end{document}

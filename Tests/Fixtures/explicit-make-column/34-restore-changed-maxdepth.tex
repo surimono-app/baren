@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{plain}\newtoks\SavedOutput
+\begin{document}\makeatletter
+\SavedOutput=\output\@colht=\textheight\vsize=100pt
+\output{\errmessage{Unexpected custom output}}
+\hbox{\vrule width1pt height10pt depth20pt Ag}\maxdepth=2pt
+\output=\SavedOutput
+\noindent X\end{document}

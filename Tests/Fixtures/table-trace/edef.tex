@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\BARENenable{\DebugTablesOn}
+\iow_term:x{BAREN-TABLE:default-on-edef=\meaning\BARENenable}
+\edef\BARENdisable{\DebugTablesOff}
+\iow_term:x{BAREN-TABLE:default-off-edef=\meaning\BARENdisable}
+\__tbl_trace:n{\BARENundefined}
+\DebugTablesOn
+\edef\BARENenabled{\DebugTablesOn}
+\iow_term:x{BAREN-TABLE:enabled-on-edef=\meaning\BARENenabled}
+\DebugTablesOff
+\BARENenabled
+\__tbl_trace:n{BAREN-TABLE:after-execution=on}
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

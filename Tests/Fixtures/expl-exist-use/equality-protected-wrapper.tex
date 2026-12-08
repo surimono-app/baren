@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\BARENvalue{A}
+\edef\BARENresult{\tl_if_eq:NnTF\BARENvalue{A}{YES}{NO}}
+\def\BARENexpected{\tl_if_eq:NnTF A{A}{YES}{NO}}
+\ifx\BARENresult\BARENexpected\iow_term:n{BAREN-EXIST:eq-edef-keeps-conditional=yes}\else\iow_term:n{BAREN-EXIST:eq-edef-keeps-conditional=no}\fi
+\cs_set_eq:NN\BARENold\tl_if_eq:NnT
+\group_begin:
+\cs_set_protected:Npn\tl_if_eq:NnTF#1#2#3#4{#4}
+\BARENold\BARENvalue{A}{\iow_term:n{BAREN-EXIST:eq-independent-T=yes}}
+\group_end:
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

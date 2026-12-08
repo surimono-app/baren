@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\newcount\calls\newcount\localcount
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\nestedmessage{\typeout{EMPTY:nested=\the\currentgrouplevel/\the\currentgrouptype}}
+\def\@makefcolumn#1{\OriginalMake#1\global\advance\calls1\localcount42
+  \begingroup\aftergroup\nestedmessage\endgroup
+  \typeout{EMPTY:inside=\the\calls/\the\localcount}}
+\clearpage\clearpage\typeout{EMPTY:outside=\the\calls/\the\localcount/\the\deadcycles}
+\let\@makefcolumn\OriginalMake X\end{document}

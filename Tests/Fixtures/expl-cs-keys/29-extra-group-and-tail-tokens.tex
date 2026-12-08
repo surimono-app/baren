@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{
+  command.cs_set:Np={\probe_result:n#1{Discarded}\typeout{CSKEY:extra-tail}},
+  command.initial:n={Initial#1}}
+\typeout{CSKEY:result=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

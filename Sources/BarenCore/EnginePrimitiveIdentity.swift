@@ -18,7 +18,7 @@ extension EngineJob {
         hfuzz hoffset holdinginserts hrule hsize hskip hss ht hyphenation hyphenchar hyphenpenalty if ifcase ifcat
         ifcsname ifdefined ifdim ifeof iffalse iffontchar ifhbox ifhmode ifincsname ifinner ifmmode
         ifnum ifodd ifpdfprimitive iftrue ifvbox ifvmode ifvoid ifx ignorespaces immediate indent
-        input inputlineno insert interlinepenalty jobname kern language lastbox lastkern lastskip lccode leaders
+        input inputlineno insert interlinepenalty jobname kern language lastbox lastkern lastskip lastnodetype lccode leaders
         left lefthyphenmin leftskip leqno let limits linepenalty lineskip lineskiplimit long
         looseness lower lowercase mag mark marks topmark firstmark botmark splitfirstmark splitbotmark
         topmarks firstmarks botmarks splitfirstmarks splitbotmarks mathaccent mathbin mathchar mathchardef mathchoice

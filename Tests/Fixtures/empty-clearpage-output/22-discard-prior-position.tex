@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\pdfsavepos
+\output{\global\advance\calls1\setbox7\box255}
+\clearpage\typeout{EMPTY:position=\the\pdflastxpos/\the\pdflastypos}
+\output=\savedoutput
+X\end{document}

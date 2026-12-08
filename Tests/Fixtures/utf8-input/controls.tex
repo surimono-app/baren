@@ -1,0 +1,14 @@
+\documentclass{article}
+\def\controlTrace#1{\typeout{BAREN:#1=\the\catcode0/\the\catcode1/\the\catcode8/\the\catcode9/\the\catcode10/\the\catcode11/\the\catcode12/\the\catcode13/\the\catcode14/\the\catcode31/\the\catcode32}}
+\controlTrace{initial}
+\begingroup
+\catcode0=12\catcode31=12
+\controlTrace{local}
+\endgroup
+\controlTrace{restored}
+\begingroup
+\UseRawInputEncoding
+\controlTrace{raw}
+\endgroup
+\controlTrace{raw-restored}
+\begin{document}X\end{document}

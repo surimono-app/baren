@@ -1,0 +1,831 @@
+{
+  "schema": 1,
+  "scope": "Original dvips paper and currentpoint observations. No acceptance of H.S parsing, named destinations or arbitrary driver/device settings.",
+  "reference": {
+    "pdftex": "3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "dvips": "2024.1 (TeX Live 2025/dev)",
+    "ghostscript": "10.05.1",
+    "dvipsDPI": 600,
+    "ghostscriptDPI": 720,
+    "magnification": 1000,
+    "texProSHA256": "e9e5effd010a8318d4d5573664f9e674a4c96e0d278c421bbfc25997814560a3",
+    "paperParserURL": "https://github.com/TeX-Live/texlive-source/blob/0b9d6e3dc16cec326eebb84bc547919e4ace78de/texk/dvipsk/papersiz.c",
+    "paperParserGitBlob": "ea1d5fddde8c927756a2364f5f294e1168823229",
+    "programSHA256": {
+      "pdftex": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+      "dvips": "b24bb8afab818d23de97cfaad076f7507713dc6bca3a72cceb2783227b712169",
+      "gs": "791baf36ffa6dc66578c3b0feeb9b9d7ebeab5ef52624b7461550f02341b90ed"
+    }
+  },
+  "cases": [
+    {
+      "case": "a4",
+      "requestedPaper": [
+        "210mm",
+        "297mm"
+      ],
+      "texPaperSP": [
+        39158276,
+        55380990
+      ],
+      "dviPaperSpecials": [
+        "papersize=597.50787pt,845.04684pt"
+      ],
+      "dvipsStartArguments": [
+        39158274,
+        55380987,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 841.889771,
+        "paperWidthBP": 595.275574,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        7699.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.000183
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        595.0,
+        842.0
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            716.894409,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            716.894409,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            720.146545,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "letter",
+      "requestedPaper": [
+        "8.5in",
+        "11in"
+      ],
+      "texPaperSP": [
+        40258437,
+        52099153
+      ],
+      "dviPaperSpecials": [
+        "papersize=614.295pt,794.96999pt"
+      ],
+      "dvipsStartArguments": [
+        40258437,
+        52099151,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 792.0,
+        "paperWidthBP": 612.0,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        7200.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.000183
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        612.0,
+        792.0
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            667.004639,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            667.004639,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            670.256775,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "a5",
+      "requestedPaper": [
+        "148mm",
+        "210mm"
+      ],
+      "texPaperSP": [
+        27597261,
+        39158276
+      ],
+      "dviPaperSpecials": [
+        "papersize=421.10078pt,597.50787pt"
+      ],
+      "dvipsStartArguments": [
+        27597259,
+        39158274,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 595.275574,
+        "paperWidthBP": 419.527527,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        5233.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.000183
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        420.0,
+        595.0
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            470.280212,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            470.280212,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            473.532349,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "iso-b6",
+      "requestedPaper": [
+        "125mm",
+        "176mm"
+      ],
+      "texPaperSP": [
+        23308497,
+        32818364
+      ],
+      "dviPaperSpecials": [
+        "papersize=355.65944pt,500.7685pt"
+      ],
+      "dvipsStartArguments": [
+        23308494,
+        32818364,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 498.897644,
+        "paperWidthBP": 354.330658,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        4269.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.0
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        354.0,
+        499.0
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            373.902283,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            373.902283,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            377.154449,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "square",
+      "requestedPaper": [
+        "180mm",
+        "180mm"
+      ],
+      "texPaperSP": [
+        33564236,
+        33564236
+      ],
+      "dviPaperSpecials": [
+        "papersize=512.1496pt,512.1496pt"
+      ],
+      "dvipsStartArguments": [
+        33564236,
+        33564236,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 510.236237,
+        "paperWidthBP": 510.236237,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        4382.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.0
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        510.24,
+        510.24
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            385.240875,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            385.240875,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            388.493042,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "wide",
+      "requestedPaper": [
+        "260mm",
+        "140mm"
+      ],
+      "texPaperSP": [
+        48481675,
+        26105517
+      ],
+      "dviPaperSpecials": [
+        "papersize=739.77165pt,398.33858pt"
+      ],
+      "dvipsStartArguments": [
+        48481675,
+        26105515,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 396.850372,
+        "paperWidthBP": 737.007874,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        3249.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.0
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        737.01,
+        396.85
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            271.855,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            271.855,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            275.107178,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "tall",
+      "requestedPaper": [
+        "140mm",
+        "260mm"
+      ],
+      "texPaperSP": [
+        26105517,
+        48481675
+      ],
+      "dviPaperSpecials": [
+        "papersize=398.33858pt,739.77165pt"
+      ],
+      "dvipsStartArguments": [
+        26105515,
+        48481675,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 737.007874,
+        "paperWidthBP": 396.850372,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        6650.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.000183
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        396.85,
+        737.01
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            612.012512,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            612.012512,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            615.264648,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "case": "a4-plus-0.01mm",
+      "requestedPaper": [
+        "210mm",
+        "297.01mm"
+      ],
+      "texPaperSP": [
+        39158276,
+        55382854
+      ],
+      "dviPaperSpecials": [
+        "papersize=597.50787pt,845.07529pt"
+      ],
+      "dvipsStartArguments": [
+        39158274,
+        55382852,
+        1000,
+        600,
+        600
+      ],
+      "driver": {
+        "resolutionDPI": 600.0,
+        "verticalResolutionDPI": 600.0,
+        "paperHeightBP": 841.918091,
+        "paperWidthBP": 595.275574,
+        "magnification": 1.0,
+        "landscape": false
+      },
+      "currentMatrix": [
+        1.19999993,
+        0.0,
+        0.0,
+        -1.19999993,
+        720.0,
+        7699.0
+      ],
+      "dviPositionsSP": [
+        [
+          8981564,
+          8865055
+        ],
+        [
+          9800764,
+          8865055
+        ],
+        [
+          9784380,
+          8652063
+        ]
+      ],
+      "hsCurrentpoint": [
+        [
+          538.0,
+          523.000122
+        ],
+        [
+          641.999939,
+          523.000122
+        ],
+        [
+          640.000061,
+          496.000183
+        ]
+      ],
+      "pdfMediaBox": [
+        0.0,
+        0.0,
+        595.0,
+        842.0
+      ],
+      "navigation": {
+        "p0": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            136.802094,
+            716.922729,
+            null
+          ]
+        },
+        "p1": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.328888,
+            716.922729,
+            null
+          ]
+        },
+        "p2": {
+          "page": 1,
+          "view": [
+            "/XYZ",
+            149.088013,
+            720.174866,
+            null
+          ]
+        }
+      }
+    }
+  ],
+  "decimalFractionOracle": {
+    "cases": 65536,
+    "input": "all-fractions.tex",
+    "recordEncoding": "index:printed-pt plus newline; index 0 through 65535",
+    "inputSHA256": "eba96d482719385ed29b522272243a0651604b16fdd0a190073f2172fd4bce28",
+    "recordsSHA256": "0c0eca1251859d7697b217bbf9d077f96a47e4e7e4767645c1aee2030eb749b7",
+    "recordsFNV1a64": "14275971977334231831",
+    "pdftexSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2"
+  }
+}

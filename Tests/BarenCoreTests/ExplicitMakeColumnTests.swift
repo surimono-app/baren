@@ -1,0 +1,93 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class ExplicitMakeColumnTests: XCTestCase {
+    private struct Reference: Decodable {
+        struct Case: Decodable { let exit: Int; let trace: [String] }
+        let cases: [String: Case]
+    }
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/explicit-make-column")
+    }
+    private func compile(_ source: String) throws -> PageDocument {
+        let initial = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \onecolumn\pagestyle{plain}
+        """#
+        return try Baren.compile(entry: "main.tex", files: [
+            "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
+            "probe.cls": initial], fontProfile: .computerModern)
+    }
+    private func compare(_ name: String, pages: Int = 1) throws {
+        let expected = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
+        let row = try XCTUnwrap(expected.cases[name])
+        XCTAssertEqual(row.exit, 0)
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        let document = try compile(source)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:") }, row.trace, name)
+        XCTAssertEqual(document.pages.count, pages, name)
+    }
+    func testSavedMeaningConsumesRealBox255AndRestoresMaximumDepth() throws { try compare("01-saved-meaning.tex") }
+    func testOriginalChildrenSurviveLastboxAndSplit() throws { try compare("02-lastbox-split.tex") }
+    func testEachCopiedOutputExecutesItsOwnWrite() throws { try compare("03-copy-write.tex") }
+    func testDiscardedOutputNeverExecutesItsWrite() throws { try compare("04-discard-write.tex") }
+    func testCurrentTopAndBottomHelpersAreExecuted() throws { try compare("05-live-hooks.tex") }
+    func testAssignmentCallbacksObserveActualBoxTransfer() throws { try compare("06-chained-assignment.tex") }
+    func testFreeListTransferAndMaximumDepthAssignmentsAreGlobal() throws { try compare("07-global-free-list.tex") }
+    func testNaturalRepackingUsesTheOriginalVerticalNodes() throws { try compare("08-natural-repacking.tex") }
+    func testBoxHooksAndNestedAftergroupRunInTheOriginalOrder() throws { try compare("09-box-hooks-and-groups.tex") }
+    func testMutableDimensionsDoNotChangeThePackedContent() throws { try compare("10-edit-height-depth.tex") }
+    func testUnboxedCopiesRetainTheirSeparateDelayedWrites() throws { try compare("11-unbox-copy-write.tex") }
+    func testVoidInputStillCreatesARealVerticalOutputBox() throws { try compare("12-void-box-is-real.tex") }
+    func testCustomOutputReceivesActualAutomaticallyCutColumnBoxes() throws { try compare("13-custom-output-column.tex", pages: 3) }
+    func testOutputEntryCallbackSeesTheBoxBeforeTheKernelConsumesIt() throws { try compare("14-output-entry-assignment.tex", pages: 2) }
+    func testSavedCustomColumnCopiesExecuteBothWritesAtPhysicalOutput() throws { try compare("15-custom-output-copy-write.tex", pages: 2) }
+    func testCustomOutputCanDiscardTheColumnAndItsWrite() throws { try compare("16-custom-output-discard-write.tex", pages: 2) }
+    func testOutputGroupDiscardsItsOwnAftergroupButRunsTheInnerGroup() throws { try compare("17-custom-output-aftergroup.tex", pages: 2) }
+    func testAssignmentCallbackCanClearAnEarlierEnlargedPageInsertion() throws { try compare("18-cleared-insertion.tex") }
+    func testOnlyAVerticalEnlargedPageInsertionSelectsTheSpecialColumnPath() throws { try compare("19-horizontal-insertion.tex") }
+    func testDirectOuterHBoxesReachTheActualCustomColumn() throws { try compare("20-direct-outer-hboxes.tex", pages: 3) }
+    func testDirectCopiedAndConsumedHorizontalAndVerticalRegistersKeepTheirDimensions() throws { try compare("21-direct-register-boxes.tex", pages: 3) }
+    func testDirectBoxesUseCurrentInterlineGlueAndPreviousDepth() throws { try compare("22-direct-interline-glue.tex", pages: 2) }
+    func testEachDirectRegisterCopyAndEachColumnCopyOwnsItsWrite() throws { try compare("23-direct-copy-writes.tex", pages: 2) }
+    func testDirectBoxContentsRunBeforeThePendingPageBuilder() throws { try compare("24-direct-box-trigger-order.tex", pages: 3) }
+    func testAnOuterRuleSuppressesInterlineGlueBeforeTheFollowingBox() throws { try compare("25-direct-rule-depth.tex", pages: 2) }
+    func testDirectBoxAftergroupRunsAfterPageBuildingAndDepthSurvivesItsGroup() throws { try compare("26-direct-box-group-order.tex", pages: 3) }
+    func testDirectVerticalBoxDimensionEditsKeepTheOriginalContentOffset() throws { try compare("27-direct-vbox-height-edit.tex", pages: 2) }
+    func testRestoredStandardOutputReceivesThePendingBoxes() throws { try compare("28-restore-pending-boxes.tex") }
+    func testRestoredStandardOutputOwnsThePendingBoxWrites() throws { try compare("29-restore-pending-writes.tex") }
+    func testRestoredStandardOutputKeepsTheProcessedGlueAndPenalty() throws { try compare("30-restore-pending-glue.tex") }
+    func testRestoringAfterATopskipChangeKeepsTheCapturedFirstBaseline() throws { try compare("31-restore-changed-topskip.tex") }
+    func testRestoringWithTrailingGlueKeepsThatContribution() throws { try compare("32-restore-unprocessed-glue.tex") }
+    func testRestoringAfterVsizeChangesKeepsTheCapturedPageGoal() throws { try compare("33-restore-changed-goal.tex") }
+    func testRestoringAfterMaxdepthChangesKeepsTheCapturedPageDepthLimit() throws { try compare("34-restore-changed-maxdepth.tex") }
+    func testRestoringKeepsTheMarkBeforeTheFirstBox() throws { try compare("35-restore-leading-mark.tex", pages: 2) }
+    func testRestoringWithAnOversizedTrailingGlueDefersItsPageBreak() throws { try compare("36-restore-overflowing-glue.tex", pages: 2) }
+    func testRestoringWithATallFirstBoxWaitsForABreakpoint() throws { try compare("37-restore-tall-first-box.tex", pages: 2) }
+    func testAWriteBeforeTheFirstBoxSurvivesTheOutputSwitch() throws { try compare("38-restore-leading-write.tex") }
+
+    func testUnrepresentedColumnMaterialRemainsAnExplicitBoundary() throws {
+        for (name, reason) in [
+            ("top-float", "Nonempty top floats"), ("bottom-float", "Nonempty bottom floats"),
+            ("footnotes", "Footnotes in an explicit make-column call"),
+            ("enlarged-page", "An enlarged-page insertion"),
+            ("enlarged-afterassignment", "An enlarged-page insertion"),
+            ("enlarged-live-combine", "An enlarged-page insertion"),
+            ("native-combine-wrapper", "A redefined @combinefloats in native column output"),
+            ("explicit-primitive-shipout", #"Unsupported material in a packed vbox: \shipout"#),
+            ("direct-primitive-shipout", #"Unsupported material in a packed vbox: \shipout"#)
+        ] {
+            let source = try String(contentsOf: fixtures.appendingPathComponent("negative/" + name + ".tex"), encoding: .utf8)
+            XCTAssertThrowsError(try compile(source), name) {
+                XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+            }
+        }
+    }
+}

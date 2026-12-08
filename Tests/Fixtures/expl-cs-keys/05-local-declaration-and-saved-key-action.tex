@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np=\probe_first:n#1}
+\cs_new_eq:Nc\probe_saved_action:n{key~code~>~probe/command}
+\group_begin:
+\keys_define:nn{probe}{command.cs_set:Np=\probe_second:n#1}
+\keys_set:nn{probe}{command={Second#1}}
+\typeout{CSKEY:local=\probe_second:n{L}}
+\group_end:
+\keys_set:nn{probe}{command={First#1}}
+\typeout{CSKEY:restored=\probe_first:n{R}}
+\probe_saved_action:n{Saved#1}
+\typeout{CSKEY:saved=\probe_first:n{S}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

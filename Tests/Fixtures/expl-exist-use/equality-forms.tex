@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\BARENvalue{A{B}C}
+\tl_if_eq:NnTF\BARENvalue{A{B}C}{\iow_term:n{BAREN-EXIST:eq-TF=yes}}{\BARENundefined}
+\tl_if_eq:NnT\BARENvalue{A{B}C}{\iow_term:n{BAREN-EXIST:eq-T=yes}}
+\tl_if_eq:NnF\BARENvalue{ABC}{\iow_term:n{BAREN-EXIST:eq-F=yes}}
+\tl_if_eq:NnTF\BARENmissing{A}{\BARENundefined}{\iow_term:n{BAREN-EXIST:eq-missing=no}}
+\def\BARENname{BARENvalue}
+\tl_if_eq:cnTF{\BARENname}{A{B}C}{\iow_term:n{BAREN-EXIST:eq-cTF=yes}}{\BARENundefined}
+\tl_if_eq:cnT{BARENvalue}{A{B}C}{\iow_term:n{BAREN-EXIST:eq-cT=yes}}
+\tl_if_eq:cnF{BARENvalue}{ABC}{\iow_term:n{BAREN-EXIST:eq-cF=yes}}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

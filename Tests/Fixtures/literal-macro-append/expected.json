@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-literal-and-grouped-tail.tex": {
+      "sha256": "bad33e98c5ebd64ed4592ff716087c0c582e0018ed2786063834a9904a4d16c7",
+      "exit": 0,
+      "trace": [
+        "APPEND:value=macro:->StartMiddle{Grouped}End"
+      ],
+      "errors": []
+    },
+    "02-current-meaning-and-group.tex": {
+      "sha256": "5d9eb44fb4330f8998020d7e0cd25529acf065658849cd0ea96edc7680ddd280",
+      "exit": 0,
+      "trace": [
+        "APPEND:local=macro:->LocalB",
+        "APPEND:outer=macro:->FirstA",
+        "APPEND:new=macro:->NewC"
+      ],
+      "errors": []
+    },
+    "03-protected-long-definition.tex": {
+      "sha256": "989103b1dd592e708ccbcb8d17e11bae4e76e1ff6cb7230cb0e0d5ac0e8bdab1",
+      "exit": 0,
+      "trace": [
+        "APPEND:meaning=macro:->OldNew"
+      ],
+      "errors": []
+    },
+    "04-afterassignment-fallback.tex": {
+      "sha256": "3969cff377b675aa4c17561cfe39aef9838926911249bb0e4a0729486dd5157d",
+      "exit": 0,
+      "trace": [
+        "APPEND:callback=macro:->AB",
+        "APPEND:after=macro:->AB"
+      ],
+      "errors": []
+    },
+    "05-globaldefs-fallback.tex": {
+      "sha256": "c8eae21255672444046a79bb90083f5315c35a62bd429b3e9fc3bcec72ef00eb",
+      "exit": 0,
+      "trace": [
+        "APPEND:global=macro:->AB",
+        "APPEND:local=macro:->ABC",
+        "APPEND:restored=macro:->AB"
+      ],
+      "errors": []
+    },
+    "06-escaped-parameter-fallback.tex": {
+      "sha256": "92063c8cd384a656b32b22a9a5bae8aa7c894b80a7437ec5ed437fe91d35a41c",
+      "exit": 0,
+      "trace": [
+        "APPEND:hash=macro:->A##",
+        "APPEND:reset=macro:->\\relax Z"
+      ],
+      "errors": []
+    },
+    "07-unexpanded-tail-and-redefinition.tex": {
+      "sha256": "3f1782b9ec78dcd6467e4862732ecb914ad24e59b3609067c2b071fa21f4e468",
+      "exit": 0,
+      "trace": [
+        "APPEND:tokens=macro:->A\\next ",
+        "APPEND:expanded=ANew"
+      ],
+      "errors": []
+    },
+    "08-prefix-fallback.tex": {
+      "sha256": "effedd6802f227e24a1378d6656db0a354c344b3b0e9dc84db7d072cdc89d27e",
+      "exit": 0,
+      "trace": [
+        "APPEND:global=macro:->AB",
+        "APPEND:long=\\long macro:->ABC"
+      ],
+      "errors": []
+    },
+    "09-redefined-primitive-fallback.tex": {
+      "sha256": "fa28637b2912facf082145e0c8f5018d4c5bb78a201ab603d5aeeee6849802be",
+      "exit": 0,
+      "trace": [
+        "APPEND:changed=macro:->AB"
+      ],
+      "errors": []
+    },
+    "10-empty-body-and-tail.tex": {
+      "sha256": "ae748354a4ff64e67e82edc260bcd7f5640ff1d93d2ccecd0ed4158ab027673b",
+      "exit": 0,
+      "trace": [
+        "APPEND:empty=macro:->",
+        "APPEND:value=macro:->X"
+      ],
+      "errors": []
+    },
+    "11-rejected-tail-parameter.tex": {
+      "sha256": "216637cd84960a79a02d63769d7b4a30327a92a7e24081edf5ccaa6a97484b7b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\value."
+      ]
+    },
+    "12-active-target.tex": {
+      "sha256": "f9b982756253ebb987327a13168fc746d591cf1eea7e1e6be563907eebc37b34",
+      "exit": 0,
+      "trace": [
+        "APPEND:active=macro:->AB"
+      ],
+      "errors": []
+    },
+    "13-expanded-definition-fallback.tex": {
+      "sha256": "67d8e36688dc66795db92a6de7b16c19180216390412c57b0649e0d4423c9e4b",
+      "exit": 0,
+      "trace": [
+        "APPEND:held=macro:->\\def A{AB}",
+        "APPEND:unchanged=macro:->A"
+      ],
+      "errors": []
+    },
+    "14-slice-boundary-and-ligature.tex": {
+      "sha256": "5ea62c2f7ab2c0bc6112f57ca7d284c8ba9601c1ab7055449d5e4f9426884725",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "15-assignment-breaks-ligatures.tex": {
+      "sha256": "7425acbe55bc679a3a3de22741825237dca197e62aa402266ffec086b395b873",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "16-existing-body-stays-unexpanded.tex": {
+      "sha256": "734359276093fc71c916ecf7ba9abda5adf0ee9d7ba5801b58bad098fa60bf29",
+      "exit": 0,
+      "trace": [
+        "APPEND:meaning=macro:->\\word Tail",
+        "APPEND:expanded=NewTail"
+      ],
+      "errors": []
+    },
+    "17-nonstandard-parameter-character.tex": {
+      "sha256": "30bed29f0f44a08728c0fec43d03e95e6957a4b30e6f927c5c0385725404bdd7",
+      "exit": 0,
+      "trace": [
+        "APPEND:other=macro:->A!!"
+      ],
+      "errors": []
+    }
+  }
+}

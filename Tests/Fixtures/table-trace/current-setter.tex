@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENsetter\cs_set_eq:NN
+\protected\def\cs_set_eq:NN#1#2{
+ \immediate\write16{BAREN-TABLE:setter=\string#1/\string#2}
+ \BARENsetter#1#2}
+\DebugTablesOn
+\__tbl_trace:n{BAREN-TABLE:enabled}
+\DebugTablesOff
+\__tbl_trace:n{\BARENundefined}
+\endgroup
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

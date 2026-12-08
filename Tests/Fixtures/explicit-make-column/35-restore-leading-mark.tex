@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{plain}\newtoks\SavedOutput
+\begin{document}\makeatletter
+\SavedOutput=\output\@colht=\textheight\vsize=100pt
+\output{\errmessage{Unexpected custom output}}
+\mark{prefix}\hbox{Ag}
+\output=\SavedOutput
+\noindent Y\newpage\typeout{COL:marks=\firstmark/\botmark}
+X\end{document}

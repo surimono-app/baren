@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\emptyValue{}
+\cs_new_eq:NN\savedEmptyVariant\tl_if_empty:eTF
+\begingroup
+\cs_set:Npn\tl_if_empty:nTF#1#2#3{\typeout{BAREN-XVAR:base-argument=[\detokenize{#1}]}#3}
+\tl_if_empty:eTF{\emptyValue}{\undefinedBranch}{\typeout{BAREN-XVAR:current-base=local}}
+\savedEmptyVariant{\emptyValue}{\undefinedBranch}{\typeout{BAREN-XVAR:saved-variant=local}}
+\endgroup
+\tl_if_empty:eTF{\emptyValue}{\typeout{BAREN-XVAR:current-base=restored}}{\undefinedBranch}
+\savedEmptyVariant{\emptyValue}{\typeout{BAREN-XVAR:saved-variant=restored}}{\undefinedBranch}
+\ExplSyntaxOff
+\begin{document}X\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\ExplSyntaxOff
+\begin{document}
+\ExplSyntaxOn
+\begingroup
+\everycr{\noalign{\__tbl_trace:n{BAREN-TABLE:between-rows}}}
+\setbox0\vbox{\halign{#\hfil&\hfil#\cr A&B\cr C&D\cr}}\box0
+\DebugTablesOn
+\setbox0\vbox{\halign{#\hfil&\hfil#\cr E&F\cr G&H\cr}}\box0
+\endgroup
+\ExplSyntaxOff
+\end{document}

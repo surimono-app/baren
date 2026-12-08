@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\setbox0=\vbox{\N{empty}\prevdepth=2pt\N{empty-depth}\hrule height0pt\N{zero-rule}\prevdepth=4pt\N{rule-depth}\penalty0\N{zero-penalty}\unpenalty\N{removed}\hbox{A}}\begin{document}\box0\end{document}

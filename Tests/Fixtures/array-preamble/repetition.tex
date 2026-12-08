@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\BARENsetup{\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv}
+\long\def\BARENinspect#1#2{\begingroup\BARENsetup\@mkpream{#2}%
+\typeout{BAREN-PREAM:#1=\meaning\@preamble}%
+\typeout{BAREN-PREAM:#1-state=\the\@lastchclass,\the\@chclass,\the\@chnum,\if@firstamp T\else F\fi}\endgroup}
+\BARENinspect{repeat}{*{3}{lr}}\BARENinspect{nested}{*{2}{r*{2}{l}}}\BARENinspect{zero}{*{0}{lr}c}
+\makeatother
+\begin{document}Probe.\end{document}

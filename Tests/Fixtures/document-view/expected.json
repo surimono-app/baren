@@ -1,0 +1,493 @@
+{
+  "reference": {
+    "scope": "Pinned Reference Profile 0.39 pdfTeX; system dvips prologs/config overlay; Ghostscript PDF Catalog observations.",
+    "engineSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatSHA256": "62e4a225b97b94c507aef4bd2b26f39039588d3bc84adbd02f26cb99bc28136e",
+    "pdftexVersion": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "dvipsVersion": "This is dvips(k) 2024.1 (TeX Live 2025/dev)  Copyright 2024 Radical Eye Software",
+    "ghostscriptVersion": "10.05.1",
+    "driverPrologs": {
+      "dvips/base/tex.pro": "e9e5effd010a8318d4d5573664f9e674a4c96e0d278c421bbfc25997814560a3",
+      "dvips/base/texps.pro": "92b41aedd7dfe69f10c7c6438b4dbbe383edd5a5aa094a47f4231945d7714ca8",
+      "dvips/base/special.pro": "7019a9b6e7f99331bb6d3e0d617d21a173946875c5c3313d696470d4048310a8",
+      "dvips/l3backend/l3backend-dvips.pro": "799e069e27047c9c4315e0edd96e22b2780c13d93b31dba85f62c6b6d85cf659"
+    },
+    "inputs": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    },
+    "numericSemantics": "Finite decimal domain: at most six significant input digits, at most 64 token bytes, and zero or nonzero binary32 magnitudes from 0.0001 to 999999. Operands normalize to six significant PDF digits; longer precision and smaller nonzero values remain explicit boundaries after independent Ghostscript observations. Underflow to zero is retained.",
+    "numericBehaviorReference": "https://github.com/ArtifexSoftware/ghostpdl/blob/master/psi/iutil.c",
+    "numericBehaviorSourceBlob": "49d606f1749345b7357dc126d6eab7887b08cd58"
+  },
+  "cases": {
+    "baseline.tex": {
+      "sha256": "1c4e0403f1283d99c66fa8ac014ebac1359dffb510520ce9715b0c235c1786cd",
+      "referencePages": 2,
+      "referenceDocumentView": null,
+      "supported": true
+    },
+    "box-reverse.tex": {
+      "sha256": "4165b671fc63ce74872fd129c3df3fb2340c62af33952dff02b21d18ed6ccd0f",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "copy.tex": {
+      "sha256": "a9f5c5ac0f0ba44ed6c9e8290715b3ff846259ce0a7eca9ae989913fde270698",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "discard.tex": {
+      "sha256": "7a67ec39bb6e4c415aa2d29e35142a43a2b167c46124851c30a15f56b0da1569",
+      "referencePages": 2,
+      "referenceDocumentView": null,
+      "supported": true
+    },
+    "duplicate-mode.tex": {
+      "sha256": "5b85154d3ef916f651655cba0e4d21251a2cc9a6ec44e68b2dee08da9ac3346d",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs"
+      },
+      "supported": false,
+      "diagnostic": "duplicate field"
+    },
+    "exact.tex": {
+      "sha256": "f05dbc845cd1ab2ee90fe792e12a74f93b63fda23f9e6df114bdc49579f63df9",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseOutlines",
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "fit-h-near-tiny-boundary.tex": {
+      "sha256": "a99c9f00c7274031cd695678ed613825ac64bcc885aa9b19514fe1ff14206534",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            0.0001
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "fractional-xyz.tex": {
+      "sha256": "e94234bed87a24b8952658155c56f51c289eee8e5ba00488452951f3f88fd8d2",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 2,
+          "kind": "XYZ",
+          "parameters": [
+            -10.25,
+            20.5,
+            1.25
+          ]
+        }
+      },
+      "supported": true
+    },
+    "long-small-underflow.tex": {
+      "sha256": "30b82b551e7c26ac58d758b902d379c7b1757000b7b1d0ccb95115c6b2645faa",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": true
+    },
+    "math-box.tex": {
+      "sha256": "8192a3fbd4b72b2e199702f7a06e1bad4e2e4a47a90d2fa04ab17b3116160e74",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "maximum-supported.tex": {
+      "sha256": "572764d04925142a7346aebc81fb92e4de161e1d6b7b69f92a8998ac4073acca",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            999999.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "midpoint-above.tex": {
+      "sha256": "81612f172de05039a3a8caa461333ba2b2dbd9aa7b885151ba60f0d72ec90431",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1.00000012
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "midpoint-below.tex": {
+      "sha256": "439c325341704aec39b172b3ba825f993a48ec5970450eace7f4394ce48c7d81",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1.00000012
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "million-integer.tex": {
+      "sha256": "1cee0f95d3483eb645f61f9b106bcbf001ffe0310c74f697f24172bed32bd512",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            1000000.0
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "expected a bounded decimal or null"
+    },
+    "minimum-supported.tex": {
+      "sha256": "a56ec6e46b3c1c5419698181c80857393f8bdab6642c3fe97256be19575ce154",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            0.0001
+          ]
+        }
+      },
+      "supported": true
+    },
+    "missing-page.tex": {
+      "sha256": "8465bb1cf0a693efc1963b41ef457735d21f76bfbcb22a8e1b38d88aeba6159a",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": null,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": false,
+      "diagnostic": "unshipped page"
+    },
+    "mode-only.tex": {
+      "sha256": "f717dace9ed2f40ee3184a60e3844674002571c2ef2ad7af1a9223718e82e7e8",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs"
+      },
+      "supported": true
+    },
+    "null-fit-h.tex": {
+      "sha256": "bf1d9cc91ed1c0d5bf770911492f33bb883a0ec939453a13e9641f1f7bab841c",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 2,
+          "kind": "FitH",
+          "parameters": [
+            null
+          ]
+        }
+      },
+      "supported": true
+    },
+    "null-xyz.tex": {
+      "sha256": "d09e987788273fac185f71990f436aed18176e81ec786fe3c784c04911609412",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            null,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": true
+    },
+    "page-only.tex": {
+      "sha256": "7c9f80a27323bd71f4ea34a072cf8331583b5b81f12a61257d4b32aff4dc20b5",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 2,
+          "kind": "XYZ",
+          "parameters": [
+            null,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "Page and View must occur together"
+    },
+    "precision-nine-digits.tex": {
+      "sha256": "d43a97c7af475d08358d1fd1b33f36a8d0f31a40cd37327ea99cb07c3309a035",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456791,
+            700.123474,
+            1.23456788
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "precision-six-digits.tex": {
+      "sha256": "7113fd7f80f29aa676f38312ef1a279a9c196d1718b5a6fc76a6871f9c078254",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456,
+            700.123,
+            1.23456
+          ]
+        }
+      },
+      "supported": true
+    },
+    "precision-xyz.tex": {
+      "sha256": "9e935e6fb75c7e997536cd172c8225da9e7d1f94d45d40f787c05abbd1d060a3",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.123456791,
+            700.123474,
+            1.23456788
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "reordered-page2.tex": {
+      "sha256": "dadc183f44dacad7371d064aa1f9d695ddab4ce4f9a35fb85805217039fd7be2",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 2,
+          "kind": "FitH",
+          "parameters": [
+            700.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "repeated.tex": {
+      "sha256": "7057a2023693cf1724ed0d6cdcc1889c9da5af3ebacbdb6a34e023169e36e101",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseNone",
+        "destination": {
+          "page": 2,
+          "kind": "XYZ",
+          "parameters": [
+            10.0,
+            20.0,
+            2.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "six-digit-real.tex": {
+      "sha256": "430cf37b75dc39d4fbbc08a7b1e215f43306b704925ac118c8783f57b7a8b88e",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            -0.000123456,
+            12345.6,
+            0.999999
+          ]
+        }
+      },
+      "supported": true
+    },
+    "small-number-roundtrip.tex": {
+      "sha256": "d61dfad9406381f00af0c829df21dd0f8e20773190d604f23abace21d6e3b683",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            1e-31,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "small nonzero coordinates are unsupported"
+    },
+    "tiny-normal.tex": {
+      "sha256": "65065fc36da4a3279561f5d6f26e30aac1d7d52cf53ec399cf22acb9bb97620e",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "FitH",
+          "parameters": [
+            -1.234568e-06
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "small nonzero coordinates are unsupported"
+    },
+    "unhbox.tex": {
+      "sha256": "37f775fb9cc8a8bc3bff4fa40c8dcc2150c6f8cc97f5ab90c1aed976ce8f7ab4",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseThumbs",
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": true
+    },
+    "view-only-second.tex": {
+      "sha256": "a9d4e89b47d9720144d258db89454c7a95bb6166ea09d77be4b83e270d947999",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "pageMode": "UseOutlines",
+        "destination": {
+          "page": 2,
+          "kind": "FitV",
+          "parameters": [
+            30.0
+          ]
+        }
+      },
+      "supported": true
+    },
+    "view-only.tex": {
+      "sha256": "e0bdf1ed31fae1995f03c6fa91a35f9669744dd71796bfb9cde064f15bd658b5",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "Fit",
+          "parameters": []
+        }
+      },
+      "supported": false,
+      "diagnostic": "Page and View must occur together"
+    },
+    "xyz-near-tiny-boundary.tex": {
+      "sha256": "418b37c3ca835da4b735d9b8ecc7d1acec4517896af545a57d8cb8fe19d08bc2",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0001,
+            null,
+            null
+          ]
+        }
+      },
+      "supported": false,
+      "diagnostic": "decimal precision exceeds six significant digits"
+    },
+    "zero-zoom.tex": {
+      "sha256": "93d98077727dab33bd0b562357ceb9f8bc8a2d41962a1821e3dd8762ed580eee",
+      "referencePages": 2,
+      "referenceDocumentView": {
+        "destination": {
+          "page": 1,
+          "kind": "XYZ",
+          "parameters": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "supported": true
+    }
+  }
+}

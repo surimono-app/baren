@@ -20,7 +20,7 @@ extension EngineJob {
     \long\def\exp_last_unbraced:No#1#2{\exp_after:wN#1#2}
     % The x variant uses the ordinary temporary expansion assignment before
     % calling the current base; an e alias would change assignment-hook order.
-    \cs_generate_variant:Nn\tl_gset:Nn{Nx}
+    \cs_generate_variant:Nn\tl_gset:Nn{Ne,Nx}
     \ExplSyntaxOff
     """#
 }

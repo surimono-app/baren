@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\HookCalls\newcount\LocalHookCalls
+\begin{document}\makeatletter
+\begingroup
+\everyvbox{\global\advance\HookCalls1\advance\LocalHookCalls1\typeout{EMPTY:vbox=\the\HookCalls/\the\LocalHookCalls/\number\currentgrouplevel/\number\currentgrouptype}}
+\clearpage\clearpage\typeout{EMPTY:inside=\the\HookCalls/\the\LocalHookCalls}
+\endgroup
+\clearpage\typeout{EMPTY:outside=\the\HookCalls/\the\LocalHookCalls}
+\end{document}

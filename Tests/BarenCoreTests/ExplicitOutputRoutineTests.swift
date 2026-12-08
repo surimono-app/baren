@@ -58,15 +58,8 @@ extension ExplicitOutputRoutineTests {
         try checkOutputFixture("live-budget-padded", prefix: "RESULT=", pages: 1, text: "X")
     }
 
-    func testAnOuterBoxCannotBeShadowedByAnEmptyCustomPageTail() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/output-routine-tail-shadow")
-        let source = try String(contentsOf: root.appendingPathComponent("main.tex"), encoding: .utf8)
-            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{baren}"#)
-        let result = try TeXEngine.inspect(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern) { _ in .stop }
-        XCTAssertNotEqual(result.status, .completed)
-        XCTAssertEqual(result.messages.filter { $0.hasPrefix("RESULT:") }, ["RESULT:A=3.0pt", "RESULT:B=0.0pt"])
-        XCTAssertTrue(result.diagnostics.contains { $0.reason == "Custom TeX output routine is not supported at page output" })
+    func testAnOuterBoxReplacesTheEmptyCustomPageTail() throws {
+        try checkOutputFixture("tail-shadow", prefix: "RESULT:", pages: 1, text: "A")
     }
 
     func testStandardOutputRestoresTheTailBeforeFollowingGlueAndGroupChanges() throws {
@@ -185,9 +178,6 @@ extension ExplicitOutputRoutineTests {
         }
         XCTAssertThrowsError(try compile(#"\unvbox255\penalty-12000"#)) {
             XCTAssertTrue(String(describing: $0).contains("2 consecutive dead cycles"), String(describing: $0))
-        }
-        XCTAssertThrowsError(try compile(#"\aftergroup\relax\setbox0\box255"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Aftergroup at the output-routine boundary"), String(describing: $0))
         }
         XCTAssertThrowsError(try compile(#"\setbox0\box255"#, tail: "\\endinput\n")) {
             XCTAssertTrue(String(describing: $0).contains("Unprocessed custom output material"), String(describing: $0))

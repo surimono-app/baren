@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\tabskip=2pt
+\setbox0\vbox{\halign{#\hfil&#\hfil&#\hfil\cr A&B&C\cr \multispan2Left wide&D\cr E&\multispan2Right wide\cr \multispan3All three columns\cr}}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

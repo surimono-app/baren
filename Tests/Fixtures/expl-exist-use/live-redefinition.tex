@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \BARENtarget { A }
+\iow_term:x { BAREN-EXIST:before=\cs_if_exist_use:c {BARENtarget} }
+\group_begin: \cs_set:Npn \BARENtarget { B }
+\iow_term:x { BAREN-EXIST:local=\cs_if_exist_use:c {BARENtarget} } \group_end:
+\iow_term:x { BAREN-EXIST:restored=\cs_if_exist_use:c {BARENtarget} }
+\cs_set:Npn \BARENtarget { C }
+\iow_term:x { BAREN-EXIST:redefined=\cs_if_exist_use:c {BARENtarget} }
+\ExplSyntaxOff
+\begin{document}\end{document}

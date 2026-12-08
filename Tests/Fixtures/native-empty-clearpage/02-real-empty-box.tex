@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}\newcount\calls
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1
+  \typeout{EMPTY:before=\ifvoid\@outputbox void\else box\fi}
+  \setbox\@outputbox\vbox{}\setbox0\copy\@outputbox
+  \typeout{EMPTY:after=\ifvbox\@outputbox vbox\else other\fi/\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox}
+  \setbox2\vbox{\unvbox0}\typeout{EMPTY:copy=\ifvoid0 void\else box\fi/\ifvbox2 vbox\else other\fi}
+  \global\advance\calls1}
+\clearpage\typeout{EMPTY:outside=\the\calls/\ifvoid\@outputbox void\else box\fi}
+\let\@makefcolumn\OriginalMake X\end{document}

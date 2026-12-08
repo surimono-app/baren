@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\let\BARENspan\span\let\BARENomit\omit\let\BARENmulti\multispan
+\def\span{CHANGED}\def\omit{CHANGED}\let\span\BARENspan\let\omit\BARENomit
+\def\multispan#1{CHANGED}
+\setbox0\vbox{\halign{#&#\cr A\BARENspan\BARENomit B\cr\BARENmulti2Saved\cr C&D\cr}}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\deadcycles=0\maxdeadcycles=2
+\output{\setbox7\box255}\clearpage\clearpage\clearpage
+\output=\savedoutput
+X\end{document}

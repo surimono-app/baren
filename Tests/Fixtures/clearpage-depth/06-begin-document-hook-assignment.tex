@@ -1,0 +1,4 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}\prevdepth=7pt
+\AtBeginDocument{\prevdepth=5pt\depth{hook}}
+\begin{document}\depth{document}X\end{document}

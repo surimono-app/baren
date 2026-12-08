@@ -1,0 +1,5 @@
+\documentclass{article}
+\setbox0=\vbox{\hbox{A}\vskip3pt}
+\setbox1=\vbox{\unvcopy0\unskip\typeout{UNSKIP:inner-tail=\the\lastskip}}
+\typeout{UNSKIP:sizes=\the\ht0/\the\ht1}
+\begin{document}\copy0\box1\end{document}

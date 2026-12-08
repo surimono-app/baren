@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\newtoks\SavedOutput
+\begin{document}\makeatletter
+\SavedOutput=\output
+\@colht=27pt\vsize=27pt\let\@texttop\relax\let\@textbottom\relax
+\def\Show#1{\typeout{COL:#1:255=\ifvoid255 V\else\number\wd255/\number\ht255/\number\dp255\fi;out=\ifvoid\@outputbox V\else\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox\fi;group=\number\currentgrouptype}}
+\output={\Show{entry}\@makecol\Show{return}\shipout\box\@outputbox\global\advance\count0 by1}
+\setbox0=\vbox{\hbox{Ag}\hbox{Bg}\hbox{Cg}\hbox{Dg}\penalty-10000}\unvbox0\penalty0
+\output=\SavedOutput\vsize=\textheight\@colht=\textheight
+X\end{document}

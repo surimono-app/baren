@@ -15,6 +15,7 @@ public struct PagePath: Codable, Sendable, Equatable {
     public let style: Style
     public var segments: [Segment]
     public let rgb: Int?
+    public var rgbComponents: RGBComponents? = nil
     public var widthSP: Int64
     public let lineCap, lineJoin: Int
     public let miterLimit: Double
@@ -47,7 +48,7 @@ struct PGFDriver {
         var transform = Transform()
         var path: [PagePath.Segment] = []
         var clips: [PagePath.Clip] = []
-        var rgb: Int?, strokeColor: Int?, fillColor: Int?
+        var rgb: RGBComponents?, strokeColor: RGBComponents?, fillColor: RGBComponents?
         var width = 1.0, miterLimit = 10.0, dashPhase = 0.0
         var dash: [Double] = []
         var cap = 0, join = 0
@@ -58,7 +59,18 @@ struct PGFDriver {
     private var origin: (x: Int64, y: Int64)?
     private var section = false, picture = false
     private var pendingCallback: [PGFCommand]?
-    private var entryInk: Int?
+    private enum TextBoxStage { case needsSectionEnd, text, needsRestore }
+    private var textBoxStage: TextBoxStage?
+    private var textBoxSavedDepth: Int?
+    private struct SuspendedPicture {
+        let origin: (x: Int64, y: Int64)
+        let state: Graphics
+        let saved: [(isGSave: Bool, state: Graphics)]
+        let textBoxSavedDepth: Int
+    }
+    private var suspendedPictures: [SuspendedPicture] = []
+    private var nestedInitialState: Graphics?
+    private var entryInk: RGBComponents?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
 
@@ -94,37 +106,123 @@ struct PGFDriver {
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf == nil { rules.append(rule) }
+            if rule.pgf == nil || rule.pgf?.isRotation == true { rules.append(rule) }
         }
         for step in order {
+            if !picture, !suspendedPictures.isEmpty, step.kind != "rule" {
+                throw error("DVI paint or color during an incomplete nested PGF picture")
+            }
+            if step.kind == "pgfPageInk" {
+                entryInk = step.index >= 0 ? RGBComponents(packed: step.index) : nil
+                continue
+            }
+            if step.kind == "pgfRawBlack" || step.kind == "pgfRawRGB" {
+                let color = RGBComponents(packed: step.kind == "pgfRawBlack" ? 0 : step.index)
+                if picture, textBoxStage == .text {
+                    state.rgb = color
+                } else if !section, !picture {
+                    entryInk = color
+                } else {
+                    throw error("Raw PostScript color inside an active PGF section is unsupported")
+                }
+                continue
+            }
             if step.kind == "pgfInk" {
-                let color: Int? = step.index >= 0 ? step.index : nil
+                let color = step.index >= 0 ? RGBComponents(packed: step.index) : nil
                 if picture { state.rgb = color }
                 else { entryInk = color }
                 continue
             }
+            if step.kind == "run" {
+                if picture {
+                    guard page.runs[step.index].link == nil else {
+                        throw error("Links inside a PGF text box are unsupported")
+                    }
+                    let offset = try textBoxTranslation()
+                    page.runs[step.index] = page.runs[step.index].offset(byX: offset.x, y: offset.y)
+                    page.runs[step.index].setInk(state.rgb)
+                } else { page.runs[step.index].setInk(entryInk) }
+                painted.append(step)
+                continue
+            }
             guard step.kind == "rule" else { painted.append(step); continue }
             let marker = page.rules[step.index]
-            guard let special = marker.pgf else {
+            if let special = marker.pgf, special.isRotation, section || picture {
+                throw EngineDiagnostic(point: special.source, reason: "Graphics rotation inside an active PGF section is unsupported")
+            }
+            guard let special = marker.pgf, !special.isRotation else {
+                guard picture || suspendedPictures.isEmpty else {
+                    throw error("DVI metadata during an incomplete nested PGF picture")
+                }
+                if picture {
+                    guard marker.rotationAnchorID == nil, marker.documentView == nil,
+                          marker.dviPaper == nil, marker.deferredIO == nil, !marker.savesPosition else {
+                        throw error("Positioned metadata inside a PGF text box is unsupported")
+                    }
+                    let offset = try textBoxTranslation()
+                    rules[ruleIndices[step.index]] = marker.offset(byX: offset.x, y: offset.y)
+                    rules[ruleIndices[step.index]].setInk(state.rgb)
+                } else { rules[ruleIndices[step.index]].setInk(entryInk) }
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 continue
             }
             source = special.source
             try charge(1)
             switch special.body {
+            case .rotation: break // Resolved after vector paths have been painted.
             case .setup: break
             case .object: break
             case .origin:
-                guard !section && !picture else { throw error("Unexpected PGF origin in picture") }
+                if picture, textBoxStage == .text, !section,
+                   let parentOrigin = origin, let depth = textBoxSavedDepth {
+                    guard suspendedPictures.count < 64 else { throw error("PGF picture nesting limit exceeded") }
+                    guard state.path.isEmpty else { throw error("Nested PGF pictures require an empty suspended path") }
+                    // pgfo is legal here only because pgfs has returned to
+                    // ordinary DVI coordinates. A nested @beginspecial keeps
+                    // the inherited line style and cumulative translation,
+                    // uses the empty suspended path, and selects black ink.
+                    try charge(state.path.count + saved.count + 1)
+                    suspendedPictures.append(SuspendedPicture(origin: parentOrigin, state: state,
+                        saved: saved, textBoxSavedDepth: depth))
+                    var initial = state
+                    initial.path = []
+                    initial.rgb = RGBComponents(packed: 0)
+                    nestedInitialState = initial
+                    saved = []
+                    textBoxStage = nil
+                    textBoxSavedDepth = nil
+                    picture = false
+                } else {
+                    guard !section, !picture, nestedInitialState == nil else {
+                        throw error("Unexpected PGF origin in picture")
+                    }
+                }
                 origin = (marker.xSP, marker.ySP)
-                entryInk = marker.fillRGB
             case .begin:
-                guard origin != nil, !section, !picture else { throw error("PGF section without origin or already open") }
-                section = true
+                if picture, textBoxStage == .text, !section {
+                    section = true
+                    textBoxStage = .needsRestore
+                } else {
+                    guard origin != nil, !section, !picture else { throw error("PGF section without origin or already open") }
+                    section = true
+                }
             case .end:
-                guard section, !picture else { throw error("Unbalanced PGF section") }
-                section = false
-                origin = nil
+                if picture, textBoxStage == .needsSectionEnd, section {
+                    section = false
+                    textBoxStage = .text
+                } else {
+                    guard section, !picture, nestedInitialState == nil else { throw error("Unbalanced PGF section") }
+                    section = false
+                    origin = nil
+                    if let parent = suspendedPictures.popLast() {
+                        origin = parent.origin
+                        state = parent.state
+                        saved = parent.saved
+                        textBoxSavedDepth = parent.textBoxSavedDepth
+                        textBoxStage = .text
+                        picture = true
+                    }
+                }
             case .draw(let commands):
                 guard section else { throw error("PGF drawing outside a picture section") }
                 let count = paths.count
@@ -132,7 +230,8 @@ struct PGFDriver {
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             }
         }
-        guard !picture, !section, saved.isEmpty, pendingCallback == nil else { throw error("Unclosed PGF picture or graphics state") }
+        guard !picture, !section, saved.isEmpty, pendingCallback == nil, textBoxStage == nil,
+              suspendedPictures.isEmpty, nestedInitialState == nil else { throw error("Unclosed PGF picture or graphics state") }
         origin = nil
         page.rules = rules
         page.paths = paths.isEmpty ? nil : paths
@@ -142,16 +241,51 @@ struct PGFDriver {
     private mutating func execute(_ commands: [PGFCommand], paths: inout [PagePath]) throws {
         try charge(commands.count)
         for op in commands {
+            guard textBoxStage == nil || op == .endTextBox else {
+                throw error("PGF text-box protocol requires section end, section begin and pgfr")
+            }
             if op == .open {
                 guard !picture else { throw error("Nested PGF picture") }
+                guard suspendedPictures.isEmpty || nestedInitialState != nil else {
+                    throw error("A nested PGF picture must end its section before reopening")
+                }
                 picture = true
-                state = Graphics()
-                state.rgb = entryInk
+                if let initial = nestedInitialState {
+                    state = initial
+                    nestedInitialState = nil
+                } else {
+                    state = Graphics()
+                    state.rgb = entryInk
+                }
                 continue
             }
             guard picture else { throw error("PGF command outside active picture") }
             switch op {
             case .open: break
+            case .beginTextBox:
+                guard pendingCallback == nil, state.clips.isEmpty else {
+                    throw error("Clipped or pending PGF text boxes are unsupported")
+                }
+                guard state.transform.a == 1, state.transform.b == 0,
+                      state.transform.c == 0, state.transform.d == 1 else {
+                    throw error("PGF text boxes currently require a translation-only transform")
+                }
+                let depth = saved.count
+                // pgfs switches back to DVI coordinates while preserving the
+                // picture transform. For a pure translation this is exactly
+                // a displacement of ordinary glyphs and rules. pgfr restores
+                // this graphics state after the suspended text has painted.
+                try execute([.save(false)], paths: &paths)
+                textBoxSavedDepth = depth
+                textBoxStage = .needsSectionEnd
+            case .endTextBox:
+                guard textBoxStage == .needsRestore, let depth = textBoxSavedDepth,
+                      saved.count == depth + 1, saved.last?.isGSave == false else {
+                    throw error("PGF text-box restore without its matching saved state")
+                }
+                textBoxStage = nil
+                textBoxSavedDepth = nil
+                try execute([.restore(false)], paths: &paths)
             case .close:
                 guard saved.isEmpty, pendingCallback == nil else { throw error("Unbalanced PGF graphics state at end of picture") }
                 picture = false
@@ -217,6 +351,13 @@ struct PGFDriver {
         }
     }
 
+    private func textBoxTranslation() throws -> (x: Int64, y: Int64) {
+        guard textBoxStage == .text, !section else {
+            throw error("DVI text or rules inside an active PGF section are unsupported")
+        }
+        return (try scaled(state.transform.x), -(try scaled(state.transform.y)))
+    }
+
     private func scaled(_ bp: Double) throws -> Int64 {
         let sp = (bp * (72.27 / 72 * 65536)).rounded()
         guard sp.isFinite, abs(sp) <= 1_073_741_823 else { throw error("PGF dimension outside TeX range") }
@@ -245,7 +386,7 @@ struct PGFDriver {
                 throw error("Nonuniform PGF stroke transformation is unsupported")
             }
         }
-        return try PagePath(style: style, segments: state.path, rgb: state.rgb,
+        return try PagePath(style: style, segments: state.path, rgb: state.rgb?.packed, rgbComponents: state.rgb?.unquantized,
                             widthSP: style == .stroke ? scaled(state.width * scale) : 0,
                             lineCap: state.cap, lineJoin: state.join, miterLimit: state.miterLimit,
                             dashSP: style == .stroke ? state.dash.map { try scaled($0 * scale) } : [],

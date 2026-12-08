@@ -1,0 +1,402 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-saved-meaning.tex": {
+      "sha256": "da59179fda58bac22c20c14fbf716645be08b7aaecbc1d75f4257283d92da112",
+      "exit": 0,
+      "trace": [
+        "COL:before:255=819202/447828/127431;out=V;max=458752",
+        "COL:after:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "02-lastbox-split.tex": {
+      "sha256": "1ffd936d7318f5a46f05936ae0bd8c7929dfb5c8743d8c8b78bae8b9c22e067c",
+      "exit": 0,
+      "trace": [
+        "COL:last=464215/447828/0",
+        "COL:split=786432/0;rest=655360/0"
+      ],
+      "errors": []
+    },
+    "03-copy-write.tex": {
+      "sha256": "285b928e8960bc27e385609759a1776f20fe63f065ab7431d088258a58d31de8",
+      "exit": 0,
+      "trace": [
+        "COL:copy=3997696/0",
+        "COL:body-write=1",
+        "COL:body-write=1"
+      ],
+      "errors": []
+    },
+    "04-discard-write.tex": {
+      "sha256": "0a971dde799c6e1d34eaa0ef931a4df9d3c82f6715c05f7821704081e276bfd8",
+      "exit": 0,
+      "trace": [
+        "COL:discard:255=V;out=0/0/0;max=327680"
+      ],
+      "errors": []
+    },
+    "05-live-hooks.tex": {
+      "sha256": "01f8ac8a96d081f1e1926672df9a38a84c3303cb16020f330b7a258294557989",
+      "exit": 0,
+      "trace": [
+        "COL:top",
+        "COL:bottom",
+        "COL:hooks:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "06-chained-assignment.tex": {
+      "sha256": "b78d97cf3bae8632440992078e3f5b2ef1baf6b3c62fc63124d0ee51a4cc96e1",
+      "exit": 0,
+      "trace": [
+        "COL:first:255=V;out=819202/447828/127431;max=327680",
+        "COL:second:255=V;out=819202/447828/127431;max=327680",
+        "COL:end:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "07-global-free-list.tex": {
+      "sha256": "195d75d25914ddc9eeb944f5f4e4e83dcf2abee45ed678b2e3cfce2865386aed",
+      "exit": 0,
+      "trace": [
+        "COL:inner=FM/;max=327680",
+        "COL:outer=FM/;max=327680"
+      ],
+      "errors": []
+    },
+    "08-natural-repacking.tex": {
+      "sha256": "81cfb503098f5f5dabb1ac3e9d25e6182478880a177ec042baa891bc1e053563",
+      "exit": 0,
+      "trace": [
+        "COL:natural:255=V;out=819202/578900/0;max=327680"
+      ],
+      "errors": []
+    },
+    "09-box-hooks-and-groups.tex": {
+      "sha256": "b170865be6ced9bb176c20a3c270b756024c31a00a58379505c8b7f507e666a8",
+      "exit": 0,
+      "trace": [
+        "COL:vbox;group=14",
+        "COL:after-vbox;group=14",
+        "COL:hook:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "10-edit-height-depth.tex": {
+      "sha256": "f60e12b5d3c65cec85b881265fc59330837fddd4df503b19341c03d438087a3a",
+      "exit": 0,
+      "trace": [
+        "COL:edited:255=V;out=819202/983040/262144;max=327680"
+      ],
+      "errors": []
+    },
+    "11-unbox-copy-write.tex": {
+      "sha256": "9024cc9beca504f0c39b6788a168af51ad8d44dcecdbf93d4eb8f14c31397c04",
+      "exit": 0,
+      "trace": [
+        "COL:unbox=895656/0",
+        "COL:unbox-write=1",
+        "COL:unbox-write=1"
+      ],
+      "errors": []
+    },
+    "12-void-box-is-real.tex": {
+      "sha256": "8bfa2c09fccf722df2f549664dbf82b901ebd773629798be9d2cda80346d2a85",
+      "exit": 0,
+      "trace": [
+        "COL:output-is-vbox=T",
+        "COL:void:255=V;out=0/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "negative/bottom-float.tex": {
+      "sha256": "03e602a88a79b97c47d49d26e6097f73d656f81a8c7c5a927d80e7bdbe0a93df",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/enlarged-page.tex": {
+      "sha256": "4b26f734ab109ac717e36fd564705a3465d24f215ef20592b0f60d0ace40ee2a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/footnotes.tex": {
+      "sha256": "ce94bdb85858952301503e77efe84b44be4531df9577a711725f3fa0c0f1b394",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/native-combine-wrapper.tex": {
+      "sha256": "bd9bf178c6b81d064db0d8af30b183489036512ab095e4760c24f55403484626",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/top-float.tex": {
+      "sha256": "cca6e159e45625178976e8b6cb4fa92946b645ec56f240642b113c596220cc53",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "13-custom-output-column.tex": {
+      "sha256": "524fc8cd60010c7bfdbf68f4b607bf20462ba620bc1e03234bbc1d1b296a4957",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14",
+        "COL:entry:255=828304/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=828304/1769472/0;group=14"
+      ],
+      "errors": []
+    },
+    "14-output-entry-assignment.tex": {
+      "sha256": "eeb56baf7e929b5c639535bded6832379fd9cf1521272a6a4b88c686037d89b4",
+      "exit": 0,
+      "trace": [
+        "COL:first:255=819202/1769472/127431;out=V;group=14",
+        "COL:second:255=V;out=819202/1769472/127431;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14"
+      ],
+      "errors": []
+    },
+    "15-custom-output-copy-write.tex": {
+      "sha256": "c6aa665711d051bd7d9d2060058d2f91f4f9ac548e322a477dae31b51c292ed5",
+      "exit": 0,
+      "trace": [
+        "COL:copy-output-write=1",
+        "COL:copy-output-write=1"
+      ],
+      "errors": []
+    },
+    "16-custom-output-discard-write.tex": {
+      "sha256": "56554bbc260a41690f6276ba39790e5a087a0a5701bed50e0899f9f9cf05861c",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "17-custom-output-aftergroup.tex": {
+      "sha256": "f296b87317e44a7ae7ae4b033d471ba71669f707154a4c09a92b766ac9d937a2",
+      "exit": 0,
+      "trace": [
+        "COL:inner-aftergroup;group=14"
+      ],
+      "errors": []
+    },
+    "negative/enlarged-afterassignment.tex": {
+      "sha256": "f1dd069b5ccc4a9982bde5875828db173910359ba0b1e1794bc112ec27bcbf22",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/enlarged-live-combine.tex": {
+      "sha256": "62d18cd1040c2d7ce2fd899de00df4fa8e3f5c84cc1c086219c92f78295b0b29",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "18-cleared-insertion.tex": {
+      "sha256": "d82bd6fdeb986b49afd066755c3fd3476bfed21d98bb2708132a97b17349e238",
+      "exit": 0,
+      "trace": [
+        "COL:cleared:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "19-horizontal-insertion.tex": {
+      "sha256": "cc8da75145174464aadb6a24fda6b5c4688585c055429f96d7358eba9f19f280",
+      "exit": 0,
+      "trace": [
+        "COL:horizontal:255=V;out=819202/1966080/0;max=327680"
+      ],
+      "errors": []
+    },
+    "negative/direct-primitive-shipout.tex": {
+      "sha256": "7789e72b657a1c8edc39b9c12b57030a14c06dac7f5884056bb7a1804316396c",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14",
+        "COL:entry:255=828304/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=828304/1769472/0;group=14"
+      ],
+      "errors": []
+    },
+    "negative/explicit-primitive-shipout.tex": {
+      "sha256": "7070bcdf0ba71bf2fdf7cc7aff98b6dbe9f10c7828696bdc53219507f97c3056",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14",
+        "COL:entry:255=828304/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=828304/1769472/0;group=14"
+      ],
+      "errors": []
+    },
+    "20-direct-outer-hboxes.tex": {
+      "sha256": "d2c1871bea571512d5c95567f7d4e3fcc30a3cf449d9ffc14f19b3656dc2ad8a",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14",
+        "COL:entry:255=828304/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=828304/1769472/0;group=14"
+      ],
+      "errors": []
+    },
+    "21-direct-register-boxes.tex": {
+      "sha256": "ac19d0e9598dea29cf24db02d9978e6785fc43117d46992d43cbfa1c4a76d333",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:return:255=V;out=819202/1769472/0;group=14",
+        "COL:entry:255=828304/1769472/327680;out=V;group=14",
+        "COL:return:255=V;out=828304/1769472/0;group=14",
+        "COL:registers:one=N;two=V;three=V"
+      ],
+      "errors": []
+    },
+    "22-direct-interline-glue.tex": {
+      "sha256": "09a892654b6c107078d1ebdae23351f46e4efd5bc73fa19f21405885f0195aeb",
+      "exit": 0,
+      "trace": [
+        "COL:depth-a=127431",
+        "COL:depth-c=127431",
+        "COL:entry:255=828304/6553600/127431;out=V;group=14"
+      ],
+      "errors": []
+    },
+    "23-direct-copy-writes.tex": {
+      "sha256": "b486ee13ab3d77d43ec1c58f7253a991e817a284ea24742088a6d164fa70d9b1",
+      "exit": 0,
+      "trace": [
+        "COL:copied-register-write=1",
+        "COL:copied-register-write=1",
+        "COL:copied-register-write=1",
+        "COL:copied-register-write=1"
+      ],
+      "errors": []
+    },
+    "24-direct-box-trigger-order.tex": {
+      "sha256": "bbfac3a05cb0a908ba5ab57e186585904ca02c38beb6ab2c9805ef34fe6c8079",
+      "exit": 0,
+      "trace": [
+        "COL:inside-hbox:calls=0",
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:after-hbox:calls=1",
+        "COL:entry:255=791896/1769472/127431;out=V;group=14"
+      ],
+      "errors": []
+    },
+    "25-direct-rule-depth.tex": {
+      "sha256": "ae894d05d46001b6c672ac0e2924ab5de21d9326ab84bd70b6370f13d8a251ef",
+      "exit": 0,
+      "trace": [
+        "COL:rule-depth=-65536000",
+        "COL:entry:255=1310720/6553600/127431;out=V;group=14"
+      ],
+      "errors": []
+    },
+    "26-direct-box-group-order.tex": {
+      "sha256": "092fe0873f0bcfebecf04d9e2f793c1318792ee56d217a49e872cb47c16785ff",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/1769472/127431;out=V;group=14",
+        "COL:after-box:calls=1;depth=127431",
+        "COL:outer-depth=127431",
+        "COL:entry:255=791896/1769472/127431;out=V;group=14"
+      ],
+      "errors": []
+    },
+    "27-direct-vbox-height-edit.tex": {
+      "sha256": "422868bd15a0fa32e18c3a918cc057c6300ac3eaeb182247ba65ed7b62e276b2",
+      "exit": 0,
+      "trace": [
+        "COL:entry:255=819202/6553600/127431;out=V;group=14"
+      ],
+      "errors": []
+    },
+    "28-restore-pending-boxes.tex": {
+      "sha256": "9088375790e0662007b6971a9df480200e6e68a6a9f5f3e470a85293128788fa",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "29-restore-pending-writes.tex": {
+      "sha256": "d6ae06bc7cd92de899444f6ffe3070dae574e4242ce95bc62340035a16cc349b",
+      "exit": 0,
+      "trace": [
+        "COL:restored-first-write=1",
+        "COL:restored-second-write=1"
+      ],
+      "errors": []
+    },
+    "30-restore-pending-glue.tex": {
+      "sha256": "cfb2ae1ef46b223801095dd963abb41b6d364939efdc5048b8857c95ea047687",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "31-restore-changed-topskip.tex": {
+      "sha256": "e8203969c6c6d943b51cd2e90e49bf7eb9bfd490bb7952f24cdc0283992196ce",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "32-restore-unprocessed-glue.tex": {
+      "sha256": "03e40e3aa2a89cf1f938e77d155c097fe575315563a50199c0b367b37bb3bbb6",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "33-restore-changed-goal.tex": {
+      "sha256": "4986ee1727295dbbc2a8e9de407ec66f9287385faa35eb42662867be6c340c8a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "34-restore-changed-maxdepth.tex": {
+      "sha256": "fa7fe38cf45a2a801f6bc742734c051584ecc5b502c85294455678563e8d9ad6",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "35-restore-leading-mark.tex": {
+      "sha256": "734d7914291893fe4dcef109273c640b6453c71b18225dda537ae466c6fa7b63",
+      "exit": 0,
+      "trace": [
+        "COL:marks=prefix/prefix"
+      ],
+      "errors": []
+    },
+    "36-restore-overflowing-glue.tex": {
+      "sha256": "a255bd2ac08060d370b3cbb43365c8a5eda416237b29cc677eadb21cade65800",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "37-restore-tall-first-box.tex": {
+      "sha256": "0facb5a8bcce677f7f5c9efa7fafa194436bd1c7d1c02bd79f3275d439df9098",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "38-restore-leading-write.tex": {
+      "sha256": "342106dae9031e253337cf71e352397dd3c6fd735f2a2d33e525166245c3d648",
+      "exit": 0,
+      "trace": [
+        "COL:leading-write=1"
+      ],
+      "errors": []
+    }
+  }
+}

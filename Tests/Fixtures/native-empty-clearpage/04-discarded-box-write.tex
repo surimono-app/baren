@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1
+  \setbox\@outputbox\vbox{\write16{EMPTY:UNSHIPPED}}
+  \typeout{EMPTY:stored=\ifvbox\@outputbox vbox\else other\fi}}
+\clearpage\typeout{EMPTY:after-clear}
+\let\@makefcolumn\OriginalMake X\end{document}

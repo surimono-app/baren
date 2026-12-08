@@ -38,7 +38,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
@@ -48,17 +48,7 @@ extension EngineJob {
     }
 
     func printScaled(_ signed: Int64) -> String {
-        let value = abs(signed)
-        var result = (signed < 0 ? "-" : "") + String(value / 65536) + "."
-        var rest = 10 * (value % 65536) + 5
-        var delta: Int64 = 10
-        repeat {
-            if delta > 65536 { rest += 32768 - 50000 }
-            result += String(rest / 65536)
-            rest = 10 * (rest % 65536)
-            delta *= 10
-        } while rest > delta
-        return result + "pt"
+        TeXDimensionFormat.decimal(signed) + "pt"
     }
 
     func nextExpanded(deferBranchAt depth: Int? = nil, singleToken: Bool = false) throws -> TeXToken? {
@@ -325,9 +315,12 @@ extension EngineJob {
             throw fail("Aftergroup at the outer running-head box boundary is unsupported")
         }
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
-        guard groups.popLast()?.semi == semi else { throw fail("Mismatched group terminator") }
+        let group = groups.popLast()
+        guard group?.semi == semi else { throw fail("Mismatched group terminator") }
         let deferred = afterGroupTokens.removeValue(forKey: saved.count + 1) ?? []
-        if !deferred.isEmpty { try push(deferred) }
+        // TeX discards tokens saved on the outer output group when fire_up
+        // returns. Inner simple/vbox groups still insert theirs normally.
+        if group?.kind != .output, !deferred.isEmpty { try push(deferred) }
         if localSpanningSettings.remove(saved.count + 1) != nil { spanningSettingsDirty = true }
         if state.explicitPDFMedia.width != previous.explicitPDFMedia.width {
             emit(.pdfMedia(axis: .width, value: previous.explicitPDFMedia.width, global: false))
@@ -406,6 +399,25 @@ extension EngineJob {
         }
     }
     func execute(_ t: TeXToken) throws {
+        if t.alignmentEnd {
+            guard !globalNext, !longNext, !protectedNext, !outerNext else {
+                throw fail("Invalid assignment prefix at end of alignment entry")
+            }
+            guard let entry = primitiveAlignmentEntry,
+                  t.alignmentRead == entry.identifier, !entry.active,
+                  let depth = entry.cellGroupDepth,
+                  saved.count == depth, groups.last?.kind == .alignment else {
+                throw fail("Unclosed group at end of alignment entry")
+            }
+            textGroupBoundary()
+            try endGroup(semi: false)
+            entry.cellGroupDepth = nil
+            return
+        }
+        if t.symbol.category == 2, let entry = primitiveAlignmentEntry,
+           !entry.replaysTerminator, entry.active, entry.braces < 0 {
+            throw fail("Missing row terminator in halign")
+        }
         try checkStandardOutputLayerToken(t)
         // This continuation must not consume an assignment prefix or end a
         // text run until it has checked the public update macro. In fallback
@@ -655,7 +667,8 @@ extension EngineJob {
             try finishAssignment()
         case "hbox":
             let kind: GroupKind = try inHorizontalList() ? .hbox : .adjustedHBox
-            if explicitOutput.hasPending || explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
+            if explicitOutput.hasPending || explicitOutput.tracksListTail || (state.customOutputAt != nil && kind == .adjustedHBox),
+               explicitOutput.activeDimensions == nil,
                !scanningInternalVerticalList, !inRestrictedHorizontalBox {
                 // Package its body before appending the box and invoking
                 // the outer page builder, as TeX's box_end does.
@@ -815,7 +828,9 @@ extension EngineJob {
         case "futurelet":
             let target = try definitionTarget(nonspace("futurelet target"))
             let first = try singleInputToken(take("futurelet continuation"))
+            guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             let lookahead = try singleInputToken(take("futurelet lookahead"))
+            guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             assign(target, getMeaning(lookahead) ?? (isDefined(lookahead.symbol) ? .alias(lookahead.symbol) : .undefined), global: global)
             try push([first, lookahead])
         case "let":
@@ -832,9 +847,6 @@ extension EngineJob {
         case "protected": protectedNext = true; globalNext = explicitGlobal; longNext = isLong; outerNext = isOuter
         case "outer": outerNext = true; protectedNext = isProtected; globalNext = explicitGlobal; longNext = isLong
         case "aftergroup":
-            guard groups.last?.kind != .output || (isApplyingPageCounterActions && standardOutputDimensions != nil) else {
-                throw fail("Aftergroup at the output-routine boundary is unsupported")
-            }
             let token = try take("token after group")
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(token) }
         case "afterassignment": afterAssignmentToken = try take("token after assignment")
@@ -1126,9 +1138,16 @@ extension EngineJob {
                     throw fail("Direct papersize special requires the latex or pdflatex profile")
                 }
                 emit(.dviPaperSpecial(paper, t.point))
-            } else if let instruction = DVIColorSpecial.parse(payload) {
+            } else if let instruction = try DocumentViewSpecial.parse(payload, at: t.point) {
+                emit(.documentViewSpecial(instruction, t.point))
+            } else if let instruction = try DocumentViewSpecial.parseEmptyCatalogPut(payload, at: t.point) {
+                emit(.documentViewSpecial(instruction, t.point))
+            } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
+                guard !instruction.isRotation || engineProfile == .dvi else {
+                    throw fail("Graphics rotation special requires the latex DVI profile", at: t.point)
+                }
                 emit(.pgfSpecial(instruction, t.point))
             } else {
                 throw fail("Unsupported DVI special: " + String(payload.prefix(160)))

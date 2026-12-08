@@ -1,0 +1,3 @@
+\documentclass{article}
+\catcode`\!=13\def!{A}\def\append#1{\expandafter\def\expandafter!\expandafter{!#1}}
+\begin{document}\append{B}\typeout{APPEND:active=\meaning!}!\end{document}

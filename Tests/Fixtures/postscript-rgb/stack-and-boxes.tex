@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\special{ps: 0 0 1 setrgbcolor}X}%
+\setbox1=\hbox{\special{ps: 0 0 1 setrgbcolor}B}%
+\noindent\special{color rgb 1 0 0}A\copy1 C%
+\special{color push rgb 0 1 0}D\box1 E\special{color pop}F%
+\special{ps: 0 0 1 setrgbcolor}G\special{color rgb 1 0 0}H%
+\vrule width4pt height6pt depth0pt
+\end{document}

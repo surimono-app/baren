@@ -1,0 +1,13 @@
+\makeatletter
+\def\LandscapeState#1{%
+  \expandafter\LandscapeStateAtLevel\expandafter{\number\currentgrouplevel}{#1}}
+\def\LandscapeStateAtLevel#1#2{%
+  \typeout{LANDSCAPE:#2/page=\thepage/group=#1/type=\ifvoid\@outputbox void\else\ifvbox\@outputbox vbox\else hbox\fi\fi/w=\number\wd\@outputbox/h=\number\ht\@outputbox/d=\number\dp\@outputbox}}
+\let\LandscapeMakeColumn\@makecol
+\def\@makecol{\LandscapeState{makecol-before}\LandscapeMakeColumn\LandscapeState{makecol-after}}
+\let\LandscapeMakeFloatColumn\@makefcolumn
+\def\@makefcolumn#1{\LandscapeState{makefcolumn-before}\LandscapeMakeFloatColumn{#1}\LandscapeState{makefcolumn-after}}
+\let\LandscapeRotate\LS@rot
+\def\LS@rot{\LandscapeState{rotate-before}\LandscapeRotate\LandscapeState{rotate-after}}
+\AtBeginDocument{\typeout{LANDSCAPE:driver=\Gin@driver/pdfoutput=\the\pdfoutput}}
+\makeatother

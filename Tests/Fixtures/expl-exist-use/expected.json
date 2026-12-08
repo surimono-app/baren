@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "namedQueryBranch": "Portable branch; lastnamedcs is not defined in the pinned pdfTeX"
+  },
+  "cases": {
+    "absent-and-relax.tex": {
+      "sha256": "124916b74ac03247517808074ae5a80292c2d6944c9970f70b4946865602c7d8",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:absent=<>",
+        "BAREN-EXIST:missing-created=no",
+        "BAREN-EXIST:relax=<>"
+      ],
+      "errors": []
+    },
+    "branch-order.tex": {
+      "sha256": "8fdf755d9114c02ca2012d0abd7ab5fde0626305a501ff0c73572a95555993ed",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:TF=[TRUE]{TAIL}",
+        "BAREN-EXIST:T=[TRUE]{TAIL}",
+        "BAREN-EXIST:F=[ARG]",
+        "BAREN-EXIST:missing-TF=FALSE",
+        "BAREN-EXIST:missing-T=<>",
+        "BAREN-EXIST:missing-F=FALSE"
+      ],
+      "errors": []
+    },
+    "defined-expanded-name.tex": {
+      "sha256": "814c4ae5552537d4f424b57df7cd3ab2955b7afb53b09cc800aa886d340bcd2b",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:defined=VALUE"
+      ],
+      "errors": []
+    },
+    "empty-arguments.tex": {
+      "sha256": "9c96efe01f47894aa7082e669aedc62a375b721dd006720a4a81a9c6c188aabe",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:empty=<>TAIL",
+        "BAREN-EXIST:group=[{A}B]",
+        "BAREN-EXIST:long-argument=accepted"
+      ],
+      "errors": []
+    },
+    "empty-name.tex": {
+      "sha256": "ede4c4f704448a96365c03463d26df0115f408843a0ae92019914e157fa939c0",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:empty-absent=<>",
+        "BAREN-EXIST:empty-created=no",
+        "BAREN-EXIST:empty-defined=EMPTY"
+      ],
+      "errors": []
+    },
+    "equality-assignment-callback.tex": {
+      "sha256": "077aae435add90174b81bea471c69ba211e964a4e3d682835dcefbc898a076b9",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-callback-level=1",
+        "BAREN-EXIST:eq-after-callback=yes",
+        "BAREN-EXIST:eq-scratch-restored=SAVED"
+      ],
+      "errors": []
+    },
+    "equality-current-setter.tex": {
+      "sha256": "0893135f071bd6c271b0bc6acc0b1ea374150df263df28ee375d4e29ea7761e1",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-current-setter=called",
+        "BAREN-EXIST:eq-current-setter-result=no",
+        "BAREN-EXIST:eq-scratch=SAVED",
+        "BAREN-EXIST:eq-restored-setter=yes"
+      ],
+      "errors": []
+    },
+    "equality-forms.tex": {
+      "sha256": "82b93b7a76f210d00d7cbf120e368dec6dbdc172bdd6b83d96fe75be8082fcc8",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-TF=yes",
+        "BAREN-EXIST:eq-T=yes",
+        "BAREN-EXIST:eq-F=yes",
+        "BAREN-EXIST:eq-missing=no",
+        "BAREN-EXIST:eq-cTF=yes",
+        "BAREN-EXIST:eq-cT=yes",
+        "BAREN-EXIST:eq-cF=yes"
+      ],
+      "errors": []
+    },
+    "equality-globaldefs.tex": {
+      "sha256": "d72abcd3bf0e49711cf18cf90ee708a27a1fffd3c9646ece7cd950619ad1b67c",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-global=yes",
+        "BAREN-EXIST:eq-global-scratch=A"
+      ],
+      "errors": []
+    },
+    "equality-meaning.tex": {
+      "sha256": "1d6d63d523f102a5a2d91012922d1181d837c0ede2bbfa5d2b76059900d25425",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-long=no",
+        "BAREN-EXIST:eq-short=yes",
+        "BAREN-EXIST:eq-protected=no",
+        "BAREN-EXIST:eq-category=no"
+      ],
+      "errors": []
+    },
+    "equality-protected-wrapper.tex": {
+      "sha256": "449c6494a94ee5da6ca941c97a06a0963acba4ffbf6619b0f2d6d7fbf32862f5",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:eq-edef-keeps-conditional=yes",
+        "BAREN-EXIST:eq-independent-T=yes"
+      ],
+      "errors": []
+    },
+    "following-argument.tex": {
+      "sha256": "4afba951f7cd42de19e28aad023431a4b9021030220f67d18bbdaaa4ece2d96c",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:argument=[ARG]"
+      ],
+      "errors": []
+    },
+    "live-redefinition.tex": {
+      "sha256": "e1b704b61bd91f84db05eeeea4e85ecee3107b0f80c2843c2f6957387c124469",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:before=A",
+        "BAREN-EXIST:local=B",
+        "BAREN-EXIST:restored=A",
+        "BAREN-EXIST:redefined=C"
+      ],
+      "errors": []
+    },
+    "name-reexpansion.tex": {
+      "sha256": "9cf4d7c52b8537bd9e6a7e2a4b6f0fb01e366cafd98e919a839e5d7010cbe3b8",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:second-name=SECOND",
+        "BAREN-EXIST:marker=created",
+        "BAREN-EXIST:missing-first=<>",
+        "BAREN-EXIST:missing-marker=created"
+      ],
+      "errors": []
+    },
+    "name-relax-second-pass.tex": {
+      "sha256": "63bd024422afca0c27fb7123dcc6393d38afbb8085242ce0b8144882a4ac6f0b",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:second-relax=<FALSE>"
+      ],
+      "errors": []
+    },
+    "negative/noexpand-name.tex": {
+      "sha256": "6adfff6345b21609d930d87abf0bdcf0bb5c7682a848f59cbbca8326de79df28",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing \\endcsname inserted."
+      ]
+    },
+    "negative/outer-target.tex": {
+      "sha256": "fdf939fb280729a4ee95ed1f2e1e4419000d6805852cffd5ca4094dab258061c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\__cs_if_exist_use_aux:Nnn."
+      ]
+    },
+    "negative/undefined-name.tex": {
+      "sha256": "97d9c0f1f0da611d549c7cf27619bb9c98bcee697d6ead4a97c96d003b39ed4c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "noexpand-and-protection.tex": {
+      "sha256": "fbe0a21b6fc3d738dca354b5608ab4d94c1c2463ba1d24c0a6442cc372c9abce",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:deferred=yes",
+        "BAREN-EXIST:executed=VALUE",
+        "BAREN-EXIST:protected-argument-retained=yes",
+        "BAREN-EXIST:protected-argument=ARG"
+      ],
+      "errors": []
+    },
+    "pending-assignment.tex": {
+      "sha256": "38c3d9aa669e2eb65eacdbcdcaded44157c58a207c50d250196d194dbf878e93",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:before=VALUE",
+        "BAREN-EXIST:missing=<>",
+        "BAREN-EXIST:assignment-fired",
+        "BAREN-EXIST:after=DONE"
+      ],
+      "errors": []
+    },
+    "protected-name.tex": {
+      "sha256": "134ccbbc51a29b418860acaaa4653e9a5576416e2d8d725c9626ab5fb60305c7",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:protected-name=VALUE"
+      ],
+      "errors": []
+    },
+    "protected-target.tex": {
+      "sha256": "52941a742baa56233ad6cb36a0ade7ba11b292e16cec6d359726d1bf1116304a",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:protected-retained=yes",
+        "BAREN-EXIST:protected-ran"
+      ],
+      "errors": []
+    },
+    "relax-identities.tex": {
+      "sha256": "e54a1914e6e8f83270f7d23675723504aa348ab4b7485c3358378042a29cd59c",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:primitive=<>",
+        "BAREN-EXIST:alias=<>",
+        "BAREN-EXIST:redefined-relax=NEW",
+        "BAREN-EXIST:saved-relax=<>",
+        "BAREN-EXIST:current-stop=<>"
+      ],
+      "errors": []
+    },
+    "saved-wrapper.tex": {
+      "sha256": "e1f1ba6bf069dd6d590325670df7938ac8d4fd4ab258b0e6c59067c59dba5fab",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:saved=VALUE",
+        "BAREN-EXIST:current=REDEFINED",
+        "BAREN-EXIST:restored=VALUE"
+      ],
+      "errors": []
+    },
+    "wrapper-redefinition.tex": {
+      "sha256": "28857646b123320e83f45dbf45e0e37f1caa24accc5bb0f98036cdf6106a7bfa",
+      "exit": 0,
+      "trace": [
+        "BAREN-EXIST:predicate-independent=VALUE",
+        "BAREN-EXIST:current-base=OVERRIDE",
+        "BAREN-EXIST:saved-wrapper-current-base=OVERRIDE",
+        "BAREN-EXIST:restored-base=VALUE"
+      ],
+      "errors": []
+    }
+  }
+}

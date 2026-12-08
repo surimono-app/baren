@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\noindent X\mark{A}\footnote{First note.}\par\N{mark-then-insert}\noindent Y\footnote{Second note.}\mark{B}\par\N{insert-then-mark}
+\noindent End.\end{document}

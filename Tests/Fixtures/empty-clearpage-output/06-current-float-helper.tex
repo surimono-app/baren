@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\let\OriginalTry\@tryfcolumn
+\def\@tryfcolumn#1{\edef\frame{EMPTY:try=\the\currentgrouplevel/\the\currentgrouptype}\typeout{\frame}\OriginalTry#1}
+\output{\global\advance\calls1\the\savedoutput}
+\clearpage\typeout{EMPTY:after=\the\calls}
+\let\@tryfcolumn\OriginalTry
+\PrimitiveOutput=\savedoutput
+X\end{document}

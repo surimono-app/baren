@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_undefine:c { BARENmissing }
+\iow_term:x { BAREN-EXIST:absent=<\cs_if_exist_use:c {BARENmissing}> }
+\ifcsname BARENmissing\endcsname
+\iow_term:n { BAREN-EXIST:missing-created=yes }
+\else \iow_term:n { BAREN-EXIST:missing-created=no } \fi
+\cs_set_eq:NN \BARENrelax \scan_stop:
+\iow_term:x { BAREN-EXIST:relax=<\cs_if_exist_use:c {BARENrelax}> }
+\ExplSyntaxOff
+\begin{document}\end{document}

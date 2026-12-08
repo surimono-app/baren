@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\let\SavedNode\lastnodetype\begin{document}\special{color gray 0}\count255=\numexpr\SavedNode+1\relax\typeout{NODE:expression=\the\count255}{\def\lastnodetype{88}\count255=\SavedNode\typeout{NODE:alias=\the\count255}}\N{restored}\ifpdfprimitive\lastnodetype\typeout{NODE:primitive=yes}\else\typeout{NODE:primitive=no}\fi X\end{document}

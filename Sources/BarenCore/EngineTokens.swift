@@ -16,7 +16,11 @@ public struct SourcePoint: Codable, Equatable, Sendable {
     }
 }
 
-public enum EngineEvent: Sendable {
+// A replay may retain hundreds of thousands of payload-free group boundaries.
+// Box associated values so those boundaries do not each reserve space for the
+// largest math/paragraph snapshot. Keep every event and its value semantics:
+// coalescing boundaries would also change replay/deadline checkpoints.
+public indirect enum EngineEvent: Sendable {
     case japaneseParagraphSettings(JapaneseSpacing)
     case japaneseSpacingParameters(JapaneseSpacingParameters)
     case japaneseCodeChange(JapaneseCodeChange)
@@ -77,6 +81,7 @@ public enum EngineEvent: Sendable {
     case colorSpecial(DVIColorSpecial, SourcePoint)
     case pgfSpecial(PGFSpecial, SourcePoint)
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)
+    case documentViewSpecial(DocumentViewSpecial, SourcePoint)
     case pageStyleInk(Int)
     case deferredIO(Int, savesPosition: Bool = false)
     case inlineAnchor(String, SourcePoint)
@@ -258,6 +263,12 @@ struct TeXToken: Sendable {
     // is a single byte, even when it has the same Unicode.Scalar value.
     enum Spelling: Sendable { case single, utf8Scalar, utf8ControlName }
     var spelling: Spelling = .single
+    // The template's private end marker closes the alignment entry itself,
+    // never an extra group left open by the entry's text.
+    var alignmentEnd = false
+    // Nonzero only after a primitive alignment reads this token. Unreading
+    // that token must undo its explicit-brace contribution in the same entry.
+    var alignmentRead: UInt32 = 0
 }
 
 /// Trim only the edges, retaining a single substring and avoiding a dependency
@@ -305,6 +316,7 @@ struct TeXCategories {
     private var others: [Unicode.Scalar: UInt8] = [:]
     private var changedHighBytes = 0
     private var assignedHighBytes = Set<Unicode.Scalar>()
+    private var assignedControlBytes = Set<Int>()
 
     // An external LaTeX class uses the format's UTF-8 byte regime. Keep
     // defaults separate from explicit user assignments: malformed physical
@@ -313,6 +325,13 @@ struct TeXCategories {
 
     mutating func enableLaTeXUTF8Input() {
         latexUTF8Input = true
+        // latex.ltx installs active control bytes for UTF-8 input, retaining
+        // the null, tab, line-feed, form-feed and end-line exceptions. An
+        // explicit assignment before class selection still takes precedence.
+        let exceptions: [Int: UInt8] = [0: 15, 9: 10, 10: 12, 12: 13, 13: 5]
+        for value in 0..<32 where !assignedControlBytes.contains(value) {
+            bytes[value] = exceptions[value] ?? 13
+        }
         for value in 128..<256 where !assignedHighBytes.contains(Unicode.Scalar(value)!) {
             if bytes[value] == 12 { changedHighBytes += 1 }
             bytes[value] = 13
@@ -360,6 +379,7 @@ struct TeXCategories {
         set {
             if scalar.value < 256 {
                 let index = Int(scalar.value)
+                if index < 32 { assignedControlBytes.insert(index) }
                 if index >= 128 {
                     assignedHighBytes.insert(scalar)
                     if bytes[index] != 12 { changedHighBytes -= 1 }
@@ -683,10 +703,31 @@ final class TeXReader {
     }
 }
 
+// A replacement with one parameter occurrence can retain the original body
+// around the already scanned argument. Three slices keep one execution frame
+// and never flatten implicitly while a scanner suspends or peeks at its input.
+struct TeXTokenSplice {
+    var prefix: ArraySlice<TeXToken>
+    var argument: ArraySlice<TeXToken>
+    var suffix: ArraySlice<TeXToken>
+
+    @inline(__always) var count: Int { prefix.count + argument.count + suffix.count }
+    @inline(__always) subscript(index: Int) -> TeXToken {
+        if index < prefix.count { return prefix[prefix.startIndex + index] }
+        let remainder = index - prefix.count
+        if remainder < argument.count { return argument[argument.startIndex + remainder] }
+        return suffix[suffix.startIndex + remainder - argument.count]
+    }
+}
+
 final class TeXFrame {
     var reader: TeXReader?
-    var tokens: [TeXToken]
+    var tokens: [TeXToken] { didSet { borrowedTokens = nil; tokenCount = tokens.count } }
+    private(set) var borrowedTokens: TeXTokenSplice?
     var cursor = 0
+
+    private(set) var tokenCount: Int
+    @inline(__always) func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? tokens[index] }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
                           limit: Int) -> (count: Int, last: SourcePoint)? {
@@ -695,9 +736,9 @@ final class TeXFrame {
         }
         guard limit > 0 else { return nil }
         let start = cursor
-        let stop = start + min(tokens.count - start, limit)
+        let stop = start + min(tokenCount - start, limit)
         while cursor < stop {
-            let token = tokens[cursor]
+            let token = token(at: cursor)
             guard !token.frozenRelax, case .character(let scalar, let category) = token.symbol,
                   (10...12).contains(category), scalar.value < 128,
                   !(scalar == " " && category != 10),
@@ -705,12 +746,12 @@ final class TeXFrame {
             output.unicodeScalars.append(scalar)
             cursor += 1
         }
-        return cursor == start ? nil : (cursor - start, tokens[cursor - 1].point)
+        return cursor == start ? nil : (cursor - start, token(at: cursor - 1).point)
     }
     /// Only a plain, exhausted token list has no return action. Loaders, hooks
     /// and display boundaries must still unwind through raw().
     var canFinishBeforeExpansion: Bool {
-        reader == nil && cursor == tokens.count && optionExecution == nil &&
+        reader == nil && cursor == tokenCount && optionExecution == nil &&
             !startsAlignmentEntry && displayDelimiterSite == nil && completesDocumentHook == nil && !endsOptionBody && !endsLoader
     }
     var optionExecution: LaTeXOptionExecution?
@@ -725,8 +766,9 @@ final class TeXFrame {
     var emittedLoaderBoundary = false
     var emittedEOF = false
     var restoreAt: Int?
-    init(_ tokens: [TeXToken]) { self.tokens = tokens }
+    init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
+    init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
-        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []
+        self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; tokenCount = 0
     }
 }

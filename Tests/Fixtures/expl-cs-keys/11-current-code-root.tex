@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_nopar:Npn\c__keys_code_root_str{different~root~>~}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\keys_if_exist:nnTF{probe}{command}{\typeout{CSKEY:exists}}{\typeout{CSKEY:missing}}
+\keys_set:nn{probe}{command={Chosen#1}}
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

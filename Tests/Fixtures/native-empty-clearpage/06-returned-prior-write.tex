@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\newcount\calls
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn
+\def\@makefcolumn#1{\OriginalMake#1\global\advance\calls1\typeout{EMPTY:helper=\the\calls}}
+\write16{EMPTY:prior=\the\calls}\clearpage\typeout{EMPTY:after-clear=\the\calls}
+\let\@makefcolumn\OriginalMake X\end{document}

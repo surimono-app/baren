@@ -1,0 +1,25 @@
+\documentclass{article}
+\makeatletter
+\typeout{BAREN-CONSTANT=\meaning\@xxxii/\number\@xxxii}
+\let\savedLimit\@xxxii
+\chardef\expectedLimit=32
+\ifx\savedLimit\expectedLimit\typeout{BAREN-CONSTANT-KIND=character}\fi
+\begingroup
+\@tempcnta\z@
+\loop\ifnum\@tempcnta<\@xxxii
+  \catcode\@tempcnta14
+  \advance\@tempcnta\@ne
+\repeat
+\typeout{BAREN-CONTROL-CATEGORIES=\the\catcode0/\the\catcode31/\the\catcode32}
+\endgroup
+\typeout{BAREN-RESTORED-CATEGORIES=\the\catcode0/\the\catcode31/\the\catcode32}
+\def\afterLimit{\typeout{BAREN-CONSTANT-ASSIGNED=\number\@xxxii/\number\savedLimit}}
+\begingroup
+\afterassignment\afterLimit\chardef\@xxxii=7
+\typeout{BAREN-CONSTANT-LOCAL=\number\@xxxii/\number\savedLimit}
+\endgroup
+\typeout{BAREN-CONSTANT-RESTORED=\number\@xxxii}
+\@tempcnta=100 \divide\@tempcnta\@xxxii
+\typeout{BAREN-CONSTANT-DIVISION=\the\@tempcnta}
+\makeatother
+\begin{document}\noindent A graphics reader keeps spaces outside its control-character loop.\end{document}

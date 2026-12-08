@@ -83,11 +83,24 @@ struct ExplicitOutputState {
     var activeDimensions: (goal: Int64, total: Int64)?
     var marks = TeXMarkSnapshot()
     var building = false
+    var clearingEmptyPage = false
+    // A native page can hand its genuinely empty clear-page tail to this
+    // builder without redefining the document's output token register.
+    var capturesNativeEmptyPage = false
     // TeX updates last_glue/last_kern/last_penalty before processing a node,
     // including a discarded leading node or a kern whose successor is absent.
     var tracksListTail = false
     var lastExamined = ExplicitOutputListTail()
     var hasPending: Bool { !contributions.isEmpty || !page.isEmpty }
+}
+
+struct ExplicitPageHandoff {
+    var page: [PackedVerticalNode]
+    var contributions: [PackedVerticalNode]
+    var previousDepth: Int64
+    var topSkip: TeXGlue
+    var goal: Int64
+    var maxDepth: Int64
 }
 
 struct StandardOutputDimensions {
@@ -221,6 +234,7 @@ extension EngineJob {
     }
 
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {
+        if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard state.globalDefinitions == 0 else {
             throw fail("Standard-output entry actions with nonzero globaldefs are unsupported")
         }
@@ -277,6 +291,10 @@ extension EngineJob {
                 // Its box register effects are not modeled by this adapter.
                 throw fail("Chained afterassignment during standard page output is unsupported")
             }
+            // Entry actions run before the clear-page helpers. Recheck their
+            // current meanings rather than trusting the snapshot taken before
+            // afterassignment ran: its callback can replace a live helper.
+            if entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         } catch {
             discardStandardOutputEntry(scope)
             throw error
@@ -309,7 +327,8 @@ extension EngineJob {
     }
 
     func captureExplicitOutput(_ nodes: [PackedVerticalNode], at source: SourcePoint) throws -> Bool {
-        guard state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+        guard state.customOutputAt != nil || explicitOutput.capturesNativeEmptyPage,
+              explicitOutput.activeDimensions == nil,
               pageProbe?.canCaptureExplicitOutput == true else { return false }
         guard explicitOutput.contributions.count + explicitOutput.page.count + nodes.count <= 65_536 else {
             throw EngineDiagnostic(point: source, reason: "Custom output contribution limit exceeded")
@@ -323,6 +342,90 @@ extension EngineJob {
         explicitOutput.contributions += nodes
         if !explicitOutput.contributions.isEmpty { explicitOutput.tracksListTail = true }
         return true
+    }
+
+    func captureExplicitOutputBox(_ box: StoredHorizontalBox, at source: SourcePoint) throws -> Bool {
+        guard state.customOutputAt != nil, explicitOutput.activeDimensions == nil,
+              !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return false }
+        try advanceLayoutProbe()
+        guard pageProbe?.canCaptureExplicitOutput == true,
+              let previousDepth = pageProbe?.currentPreviousDepth else { return false }
+        // box_end appends interline glue and the complete child before it
+        // runs build_page. In contrast, unvbox splices existing nodes and
+        // does not alter the enclosing vertical list's previous depth.
+        var nodes: [PackedVerticalNode] = []
+        if previousDepth > -1000 * 65536 {
+            let baseline = glue(.parameter("baselineskip"))
+            let gap = baseline.widthSP - previousDepth - box.height
+            let spacing = gap < state.dimensions["lineskiplimit", default: 0]
+                ? glue(.parameter("lineskip"))
+                : TeXGlue(widthSP: gap, stretch: baseline.stretch, shrink: baseline.shrink)
+            nodes.append(.glue(spacing))
+        }
+        nodes.append(.box(box))
+        guard try captureExplicitOutput(nodes, at: source) else { return false }
+        emit(.setPreviousDepth(box.depth, source))
+        _ = try buildExplicitOutput(at: source)
+        return true
+    }
+
+    func takeExplicitPageForStandardOutput() throws -> ExplicitPageHandoff {
+        try advanceLayoutProbe()
+        // Replay the page with its captured parameters, then restore the
+        // currently assigned ones. Changing topskip/vsize/maxdepth after the
+        // first box must not alter the page already under construction.
+        guard explicitOutput.activeDimensions == nil, !inRestrictedHorizontalBox,
+              !scanningInternalVerticalList,
+              explicitOutput.hasBox,
+              pageProbe?.canCaptureExplicitOutput == true,
+              let previousDepth = pageProbe?.currentPreviousDepth,
+              let firstIndex = explicitOutput.page.firstIndex(where: { if case .box = $0 { return true }; return false }),
+              firstIndex > 0,
+              case .glue(let top) = explicitOutput.page[firstIndex - 1],
+              case .box(let first) = explicitOutput.page[firstIndex] else {
+            throw fail("Restoring standard output with a pending custom page is unsupported")
+        }
+        for node in explicitOutput.page.prefix(firstIndex - 1) {
+            switch node {
+            case .mark, .deferredIO, .color, .pgfDeclaration: break
+            default: throw fail("Restoring standard output with an unsupported custom-page prefix")
+            }
+        }
+        // Glue/kerns/whatsits use the existing native pending-material
+        // path. A still-unprocessed box list has different build_page timing.
+        for node in explicitOutput.contributions {
+            switch node {
+            case .glue, .kern, .mark, .deferredIO, .color, .pgfDeclaration: break
+            default: throw fail("Restoring standard output with unprocessed custom page boxes is unsupported")
+            }
+        }
+        var page = explicitOutput.page
+        page.remove(at: firstIndex - 1)
+        let result = ExplicitPageHandoff(page: page,
+            contributions: explicitOutput.contributions, previousDepth: previousDepth,
+            topSkip: TeXGlue(widthSP: first.height + top.widthSP, stretch: top.stretch, shrink: top.shrink),
+            goal: explicitOutput.goal, maxDepth: explicitOutput.maxDepth)
+        explicitOutput.page.removeAll(keepingCapacity: true)
+        explicitOutput.contributions.removeAll(keepingCapacity: true)
+        explicitOutput.hasBox = false
+        explicitOutput.total = 0
+        explicitOutput.depth = 0
+        explicitOutput.flex = PageFlex()
+        explicitOutput.bestBreak = nil
+        explicitOutput.tracksListTail = false
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+        return result
+    }
+
+    func appendResumedExplicitPage(_ handoff: ExplicitPageHandoff, at source: SourcePoint) throws {
+        emit(.outputParameter(.verticalPageSize(handoff.goal), global: false))
+        emit(.dimension("maxdepth", handoff.maxDepth))
+        emit(.verticalGlue("topskip", handoff.topSkip))
+        try appendUnboxedVerticalNodes(handoff.page, restoringPreviousDepth: handoff.previousDepth, at: source)
+        emit(.outputParameter(.verticalPageSize(state.dimensions["vsize", default: 0]), global: false))
+        emit(.dimension("maxdepth", state.dimensions["maxdepth", default: 0]))
+        emit(.verticalGlue("topskip", glue(.parameter("topskip"))))
+        try appendUnboxedVerticalNodes(handoff.contributions, restoringPreviousDepth: handoff.previousDepth, at: source)
     }
 
     var explicitOutputListTail: ExplicitOutputListTail? {
@@ -391,7 +494,7 @@ extension EngineJob {
         }
         guard (explicitOutput.hasPending || (explicitOutput.tracksListTail && state.customOutputAt != nil && node != nil)), explicitOutput.activeDimensions == nil,
               !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return false }
-        guard state.customOutputAt != nil else {
+        guard state.customOutputAt != nil || explicitOutput.capturesNativeEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Restoring standard output with a pending custom page is unsupported")
         }
         if node != nil {
@@ -478,7 +581,7 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
-            case .mark, .deferredIO:
+            case .mark, .deferredIO, .color, .pgfDeclaration:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -514,7 +617,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?, .deferredIO?: return true
+        case .box?, .rule?, .mark?, .deferredIO?, .color?, .pgfDeclaration?: return true
         default: return false
         }
     }
@@ -601,8 +704,12 @@ extension EngineJob {
         // A mark preceding the next box belongs to that next page, even if
         // the forced-output sequence has otherwise emptied its contribution list.
         for node in explicitOutput.page {
-            guard case let .mark(mark, point) = node else { throw fail("Unprocessed custom output material") }
-            emit(.primitiveMark(mark, point))
+            switch node {
+            case let .mark(mark, point): emit(.primitiveMark(mark, point))
+            case let .color(instruction, point): emit(.colorSpecial(instruction, point))
+            case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
+            default: throw fail("Unprocessed custom output material")
+            }
         }
         explicitOutput.page.removeAll(keepingCapacity: true)
         explicitOutput.tracksListTail = false

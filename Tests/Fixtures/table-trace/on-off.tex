@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\BARENword{expanded}
+\DebugTablesOn
+\__tbl_trace:n{BAREN-TABLE:on=\BARENword}
+\DebugTablesOff
+\__tbl_trace:n{BAREN-TABLE:must-not-appear=\BARENundefined}
+\iow_term:n{BAREN-TABLE:off=done}
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-live-helpers.tex": {
+      "sha256": "34c7108683104395edce562e218941a19b588ffeea5122438b74ea6ffd3b782d",
+      "exit": 0,
+      "trace": [
+        "EMPTY:make=2/14",
+        "EMPTY:try=3/14",
+        "EMPTY:make-end=empty",
+        "EMPTY:after=2/1"
+      ],
+      "errors": []
+    },
+    "02-real-empty-box.tex": {
+      "sha256": "a8b1827a2cf684f65466269b17af316f741fe3d8e7737ac0c7316c929d16e51b",
+      "exit": 0,
+      "trace": [
+        "EMPTY:before=void",
+        "EMPTY:after=vbox/0/0/0",
+        "EMPTY:copy=void/vbox",
+        "EMPTY:outside=1/void"
+      ],
+      "errors": []
+    },
+    "03-local-and-repeat.tex": {
+      "sha256": "07f38cd47d59f36dc210aff7413e91a90af808616e4534883c7e17741908c84b",
+      "exit": 0,
+      "trace": [
+        "EMPTY:nested=2/14",
+        "EMPTY:inside=1/42",
+        "EMPTY:nested=2/14",
+        "EMPTY:inside=2/42",
+        "EMPTY:outside=2/0/3"
+      ],
+      "errors": []
+    },
+    "04-discarded-box-write.tex": {
+      "sha256": "a7ca76becbd7b95ee2f34731d1643d011e5e29bd2c85c0aafbed37aa297ac451",
+      "exit": 0,
+      "trace": [
+        "EMPTY:stored=vbox",
+        "EMPTY:after-clear"
+      ],
+      "errors": []
+    },
+    "05-entry-live-lookup.tex": {
+      "sha256": "4bfac44b660402a4f989f9bbbe966294a13a0fc45262f45d016d00069a0da5eb",
+      "exit": 0,
+      "trace": [
+        "EMPTY:entry=2/14",
+        "EMPTY:box255=vbox/0/36044800/0",
+        "EMPTY:live-try",
+        "EMPTY:restored=yes"
+      ],
+      "errors": []
+    },
+    "06-returned-prior-write.tex": {
+      "sha256": "ebcc70d2ffe48546aff1e9a3be43b00cc0f4ff549dcc202d57f90b0c88282c9f",
+      "exit": 0,
+      "trace": [
+        "EMPTY:helper=1",
+        "EMPTY:after-clear=1",
+        "EMPTY:prior=1"
+      ],
+      "errors": []
+    },
+    "07-after-body.tex": {
+      "sha256": "6ea65b5bcd2307264f4f1ac97b756a5b92b25df8afa374c6fd6aebd7ef1b6950",
+      "exit": 0,
+      "trace": [
+        "EMPTY:helper=1/2",
+        "EMPTY:after-body=1/1/2"
+      ],
+      "errors": []
+    },
+    "08-saved-material.tex": {
+      "sha256": "7f2860c560b5c4350db606bdab63f7500676d5dacf1e85f094b5c71919d38bb8",
+      "exit": 0,
+      "trace": [
+        "EMPTY:saved=491521/1365332/0",
+        "EMPTY:after-clear",
+        "EMPTY:shipped",
+        "EMPTY:shipped"
+      ],
+      "errors": []
+    },
+    "09-split-saved-material.tex": {
+      "sha256": "a70acd5d01bb6255100b28b934f74609ee6c2c09a44cafe050e83bede1f5a33c",
+      "exit": 0,
+      "trace": [
+        "EMPTY:split=491521/655360/0",
+        "EMPTY:last=hbox/464215/447828/0"
+      ],
+      "errors": []
+    },
+    "10-vbox-live-lookup.tex": {
+      "sha256": "5fbe795b0cdd6e827d6ccb0b9d92b49c44cde9f2aba14f872e2f873059869876",
+      "exit": 0,
+      "trace": [
+        "EMPTY:vbox",
+        "EMPTY:current-try",
+        "EMPTY:restored=yes/yes"
+      ],
+      "errors": []
+    },
+    "11-vbox-first-helper-empty.tex": {
+      "sha256": "8142c837289c47de65f2c78179924951b28400e892a2254c80b649e5400a5bad",
+      "exit": 0,
+      "trace": [
+        "EMPTY:vbox",
+        "EMPTY:current-try",
+        "EMPTY:after=same"
+      ],
+      "errors": []
+    },
+    "12-local-vbox-hooks-empty.tex": {
+      "sha256": "855d6373a3fec4917844dfc807b92f815e1043ee338cc92fe9ad50d451c4eb0e",
+      "exit": 0,
+      "trace": [
+        "EMPTY:vbox=1/1/3/14",
+        "EMPTY:vbox=2/1/3/14",
+        "EMPTY:inside=2/0",
+        "EMPTY:outside=2/0"
+      ],
+      "errors": []
+    },
+    "13-vbox-before-body.tex": {
+      "sha256": "f4e57862db9996b3e07418468e74d2d16b93cb83e7114d557e45d441bfc9d728",
+      "exit": 0,
+      "trace": [
+        "EMPTY:before-body"
+      ],
+      "errors": []
+    },
+    "negative/body-with-vbox-hook.tex": {
+      "sha256": "d73092fb1f74767d4d2b6a61e98ed1bf8f4b9df82969d47e74c33eb0e6682473",
+      "exit": 0,
+      "trace": [
+        "EMPTY:body-hook"
+      ],
+      "errors": []
+    },
+    "negative/two-column-vbox-hook.tex": {
+      "sha256": "fc3d43960216e7cd4ce8469d02dc61ff848a47c8bd097fbb40117c175750224b",
+      "exit": 0,
+      "trace": [
+        "EMPTY:two-column-hook"
+      ],
+      "errors": []
+    },
+    "negative/vbox-material.tex": {
+      "sha256": "cb798c92e14de2b854ef0a2b0a0176d9bbc954f56878e9c24a7554c58e7d70ad",
+      "exit": 0,
+      "trace": [
+        "EMPTY:material-hook"
+      ],
+      "errors": []
+    },
+    "negative/two-sided-vbox-hook.tex": {
+      "sha256": "1a61ab596e0ca044568e28448c43c4cddc9540922f6fd93c7987e450d87d88bb",
+      "exit": 0,
+      "trace": [
+        "EMPTY:two-sided-hook"
+      ],
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\BARENtarget{VALUE}
+\cs_set_eq:NN\BARENsaved\cs_if_exist_use:c
+\group_begin:
+\cs_set:Npn\cs_if_exist:cTF#1#2#3{#3}
+\cs_set:Npn\cs_if_exist:NTF#1#2#3{#3}
+\iow_term:x{BAREN-EXIST:predicate-independent=\cs_if_exist_use:c{BARENtarget}}
+\cs_set:Npn\cs_if_exist_use:cTF#1#2#3{OVERRIDE}
+\iow_term:x{BAREN-EXIST:current-base=\cs_if_exist_use:c{BARENtarget}}
+\iow_term:x{BAREN-EXIST:saved-wrapper-current-base=\BARENsaved{BARENtarget}}
+\group_end:
+\iow_term:x{BAREN-EXIST:restored-base=\cs_if_exist_use:c{BARENtarget}}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

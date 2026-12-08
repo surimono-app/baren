@@ -444,8 +444,10 @@ extension EngineJob {
     \cs_generate_variant:Nn\tl_if_blank:nT{e,V,o}
     \cs_generate_variant:Nn\tl_if_blank:nF{e,V,o}
     \cs_generate_variant:Nn\tl_if_blank_p:n{e,V,o}
-    \cs_generate_variant:Nn\tl_if_empty_p:n{o}
-    \cs_generate_variant:Nn\tl_if_empty:nF{o,V}
+    \cs_generate_variant:Nn\tl_if_empty_p:n{o,V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nTF{V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nT{V,e}
+    \cs_generate_variant:Nn\tl_if_empty:nF{o,V,e}
     \protected\long\def\seq_put_right:Nn#1#2{\tl_put_right:Nn#1{\__seq_item:n{#2}}}
     \protected\def\seq_clear:N#1{\cs_set_eq:NN#1\c_empty_seq}
     \protected\def\seq_gclear:N#1{\cs_gset_eq:NN#1\c_empty_seq}
@@ -679,6 +681,9 @@ extension EngineJob {
     \def\g__tbl_span_tl{1}\def\g__tbl_table_cols_tl{0}
     \def\l__tbl_saved_col_tl{0}\def\l__tbl_saved_row_tl{0}
     \def\l__tbl_saved_span_tl{1}\def\l__tbl_saved_table_cols_tl{0}
+    \def\DebugTablesOn{\cs_set_eq:NN\__tbl_trace:n\typeout}
+    \def\DebugTablesOff{\cs_set_eq:NN\__tbl_trace:n\use_none:n}
+    \cs_new_eq:NN\__tbl_trace:n\use_none:n
     \protected\def\tbl_save_outer_table_cols:{\let\l__tbl_saved_table_cols_tl\g__tbl_table_cols_tl}
     \def\baren@tbl@end{\baren@tbl@end}
     \long\def\baren@tbl@column#1&{\advance\@tempcnta\@ne\futurelet\@let@token\baren@tbl@next}

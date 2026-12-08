@@ -109,6 +109,50 @@ final class StandardOutputStateTests: XCTestCase {
         XCTAssertEqual(try frozen("clearpage-deadcycles").pages.count, 3)
     }
 
+    func testChangedMakeColumnIsNotSilentlySkippedAtAnExplicitPageBreak() throws {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \def\@makecol{\typeout{BAREN-MAKECOL:EXECUTED}}
+        Alpha\newpage
+        \let\@makecol\undefined Bravo\end{document}
+        """#
+        XCTAssertThrowsError(try compileArticle(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+        }
+    }
+
+    func testChangedMakeColumnIsNotSilentlySkippedAtANaturalPageBreak() throws {
+        let source = #"""
+        \documentclass{article}\textheight=24pt
+        \begin{document}\makeatletter\def\@makecol{\relax}
+        A\par B\par C\par D\par E\par F\par
+        \let\@makecol\undefined\end{document}
+        """#
+        XCTAssertThrowsError(try compileArticle(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+        }
+    }
+
+    func testOutputEntryCannotInstallAnIgnoredMakeColumn() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\replacecolumn{\def\@makecol{\relax}}
+        \begin{document}Alpha\afterassignment\replacecolumn\newpage Bravo\end{document}
+        """#
+        XCTAssertThrowsError(try compileArticle(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+        }
+    }
+
+    func testMakeColumnRestoredBeforeOutputDoesNotChangeAcceptedPages() throws {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\savedcolumn\@makecol\def\@makecol{\relax}\let\@makecol\savedcolumn
+        Alpha\newpage Bravo\end{document}
+        """#
+        XCTAssertEqual(try compileArticle(source).pages.count, 2)
+    }
+
     func testStandardOutputRejectsTheOriginalDeadcycleLimit() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/standard-output-invalid")

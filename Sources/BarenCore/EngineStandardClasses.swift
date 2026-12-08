@@ -42,7 +42,7 @@ extension EngineJob {
         % recurse after that name is redefined (for example by wrapfig).
         \def\clearpage{\baren@clearpage}
         \chardef\voidb@x=10
-        \chardef\@ne=1 \chardef\tw@=2
+        \chardef\@ne=1 \chardef\tw@=2 \chardef\@xxxii=32
         \def\nfss@catcodes{\makeatletter
           \catcode32=9\relax\catcode9=9\relax\catcode13=9\relax
           \catcode92=0\relax\catcode123=1\relax\catcode125=2\relax
@@ -382,6 +382,7 @@ extension EngineJob {
             floatAllocationDefinitions,
             listItemDefinitions,
             commandDefinitions,
+            arrayPreambleDefinitions,
             footnoteDefinitions,
             japaneseMathAlphabetDefinitions,
             explSyntaxDefinitions,
@@ -417,6 +418,8 @@ extension EngineJob {
             templateRuntimeSupportDefinitions,
             templateCodeDefinitions,
             templateInstanceDefinitions,
+            emptyCustomClearPageDefinitions,
+            makeColumnDefinitions,
             templateKeyApplicationDefinitions,
             explMetaKeyDefinitions,
             explFExpansionDefinitions,
@@ -449,6 +452,7 @@ extension EngineJob {
     }
 
     func performPageBreak(_ command: TeXToken) throws {
+        if command.symbol.name == "cleardoublepage" { try checkColumnClearpageMeaning() }
         if explicitOutput.hasPending {
             _ = try queueExplicitOutputNode(.glue(TeXGlue(stretch: .init(amountSP: 65_536, order: 1))), at: command.point)
             _ = try buildExplicitOutput(at: command.point, adding: .penalty(-10_000))
@@ -456,13 +460,23 @@ extension EngineJob {
         if document && pageProfileActive { emit(.floatColumnLimits(try floatColumnLimits())) }
         cancelHeadingEveryPar()
         let name = command.symbol.name
-        if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
+        if name != "newpage", state.customOutputAt != nil {
+            emit(.pageBreak)
+            try flushCurrentOutput(at: command.point)
+            if name == "cleardoublepage", sameMeaning(controlToken("if@twoside"), controlToken("iftrue")),
+               try currentPage().isMultiple(of: 2) {
+                throw fail("A blank verso with a custom output routine is unsupported")
+            }
+        } else if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {
+            guard state.tokenLists[Self.everyVBoxRegister]?.isEmpty != false else {
+                throw fail("Box callbacks in a two-sided native cleardoublepage are unsupported")
+            }
             // pLaTeX's horizontal output routine suppresses the blank
             // verso's head and folio. The LaTeX kernel keeps the current style.
             emit(engineProfile.isJapanese ? .clearToOddPageWithEmptyVerso : .clearToOddPage)
         } else {
             emit(.pageBreak)
-            if name != "newpage" { emit(.flushFloats) }
+            if name != "newpage" { try flushCurrentOutput(at: command.point) }
         }
         try resetParagraphShape()
     }
@@ -476,13 +490,14 @@ extension EngineJob {
     }
 
     func selectColumns(two: Bool) throws {
+        try checkColumnClearpageMeaning()
         let heading = try two ? option() : nil
         if heading != nil, !document { throw fail("Full-width column heading before document body") }
         if document {
             cancelHeadingEveryPar()
             emit(.pageBreak)
         }
-        emit(.flushFloats)
+        try flushCurrentOutput(at: point)
         // Finish the old two-column sheet while its output routine is active.
         if document, tracksColumnShipouts { try advanceLayoutProbe() }
         usesColumnGeometry = true
@@ -506,6 +521,20 @@ extension EngineJob {
             emit(.beginColumnHeading(point))
             let open = ["begingroup", "hsize", "textwidth", "@parboxrestore", "col@number", "@ne", "relax"]
             try push(open.map(controlToken) + heading + ["par", "endgroup", "baren@endcolumnheading"].map(controlToken))
+        }
+    }
+
+    private func checkColumnClearpageMeaning() throws {
+        let clear = controlToken("clearpage")
+        guard try hasKernelMeaning(clear, named: "clearpage") else {
+            throw fail("A redefined clearpage inside native column or double-page switching is unsupported")
+        }
+        for name in ["baren@clearpage", "newpage"] {
+            let token = controlToken(name)
+            guard isDefined(token.symbol), sameMeaning(getMeaning(token), nil,
+                leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined " + name + " inside native column or double-page switching is unsupported")
+            }
         }
     }
 }

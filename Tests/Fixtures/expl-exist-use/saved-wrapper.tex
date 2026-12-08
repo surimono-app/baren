@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\BARENtarget{VALUE}
+\cs_set_eq:NN\BARENsaved\cs_if_exist_use:c
+\group_begin:
+\cs_set:Npn\cs_if_exist_use:c#1{REDEFINED}
+\iow_term:x{BAREN-EXIST:saved=\BARENsaved{BARENtarget}}
+\iow_term:x{BAREN-EXIST:current=\cs_if_exist_use:c{BARENtarget}}
+\group_end:
+\iow_term:x{BAREN-EXIST:restored=\cs_if_exist_use:c{BARENtarget}}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\setbox0\vbox{\halign{#&#\cr\multispan3X\cr}}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

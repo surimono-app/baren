@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set_protected:Np=\probe_result:nn#1#2}
+\typeout{CSKEY:action=\expandafter\meaning\csname key~code~>~probe/command\endcsname}
+\typeout{CSKEY:helper=\meaning\__keys_cs_set:NNpn}
+\typeout{CSKEY:named-helper=\meaning\__keys_cs_set:Ncpn}
+\ExplSyntaxOff
+\begin{document}X\end{document}

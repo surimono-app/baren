@@ -1,0 +1,5 @@
+\documentclass{article}
+\def\value{First}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\let\saved\append
+\begin{document}\append{A}{\def\value{Local}\saved{B}\typeout{APPEND:local=\meaning\value}}
+\typeout{APPEND:outer=\meaning\value}\def\value{New}\saved{C}\typeout{APPEND:new=\meaning\value}\value\end{document}

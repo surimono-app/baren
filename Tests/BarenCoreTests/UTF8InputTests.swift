@@ -49,6 +49,24 @@ final class UTF8InputTests: XCTestCase {
         XCTAssertEqual(document.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.text).joined(), "AB")
     }
 
+    func testControlCharacterCategoriesAndRawInputMatchTheOriginalFormat() throws {
+        _ = try check("controls")
+        _ = try check("control-overrides")
+        _ = try check("controls-raw-before-class")
+    }
+
+    func testControlCharacterInputRetainsActiveAndInvalidDiagnostics() throws {
+        XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}^^_\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unicode character"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\UseRawInputEncoding\documentclass{article}\begin{document}^^_\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid input character"), String(describing: $0))
+        }
+        let bare = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex":
+            #"\typeout{BAREN:\the\catcode0/\the\catcode31}"#])
+        XCTAssertTrue(bare.messages.contains("BAREN:9/12"))
+    }
+
     func testRingAndDotCompositesPreserveCharacterKernsAndLigaturesAtBoundaries() throws {
         _ = try check("composites")
     }

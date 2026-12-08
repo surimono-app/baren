@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newcount\localcount\newcount\vboxcalls
+\newtoks\savedoutput\savedoutput=\output
+\let\PrimitiveOutput\output
+\begin{document}\makeatletter
+\def\later{before}
+\output{\global\advance\calls1\the\savedoutput\write16{EMPTY:delayed=\later}}
+\clearpage\typeout{EMPTY:after-callback=\the\calls}
+\def\later{after}
+\PrimitiveOutput=\savedoutput
+X\end{document}

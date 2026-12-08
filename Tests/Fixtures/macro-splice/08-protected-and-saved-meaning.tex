@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\protected\def\SpliceWrap#1{L#1R}\let\SpliceSaved\SpliceWrap\edef\SpliceValue{\SpliceWrap{X}}\typeout{SPLICE:\meaning\SpliceValue}\def\SpliceWrap#1{Changed}\begin{document}\SpliceSaved{Old}\SpliceValue\typeout{SPLICE:protected-complete}\end{document}

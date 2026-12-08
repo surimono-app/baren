@@ -1,0 +1,3 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass[twoside]{article}
+\begin{document}g\par\depth{before}\cleardoublepage\depth{after}X\end{document}

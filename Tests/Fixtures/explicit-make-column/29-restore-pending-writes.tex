@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{plain}\newtoks\SavedOutput
+\begin{document}\makeatletter
+\SavedOutput=\output\@colht=\textheight\vsize=100pt
+\output{\errmessage{Unexpected custom output}}
+\hbox{Ag\write16{COL:restored-first-write=\thepage}}\hbox{Bg\write16{COL:restored-second-write=\thepage}}
+\output=\SavedOutput
+\noindent X\end{document}

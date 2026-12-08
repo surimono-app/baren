@@ -239,8 +239,24 @@ struct ParagraphLayout {
     // TeX still exposes a glue node that the page builder discarded at the
     // top of a page. Only retained glue may be removed from pending geometry.
     private var observedVerticalGlue: TeXGlue?
+    private var observedVerticalNodeType: Int? = -1
+    private var observedVerticalBoxMaterial: Int?
+    var currentLastNodeType: Int? { horizontalMode ? nil : observedVerticalNodeType }
+    var currentLastNodeBoxMaterial: Int? { horizontalMode ? nil : observedVerticalBoxMaterial }
+
+    private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil) {
+        observedVerticalNodeType = type
+        observedVerticalBoxMaterial = material
+    }
+    // Starting a paragraph contributes parskip before entering horizontal
+    // mode. An empty paragraph leaves that glue on the page builder's list,
+    // where unskip cannot retrieve it even when lastskip reports zero.
+    private var hasUnremovableParagraphGlue = false
     private var lastVerticalGlue: TeXGlue? {
-        didSet { observedVerticalGlue = lastVerticalGlue }
+        didSet {
+            observedVerticalGlue = lastVerticalGlue
+            hasUnremovableParagraphGlue = false
+        }
     }
     private var pendingVerticalWidth: Int64 = 0
     private var pendingOutputDepth: Int64 = 0
@@ -297,6 +313,74 @@ struct ParagraphLayout {
         !horizontalMode && boxes.isEmpty && (needPage || !hasBody) && topFloats.isEmpty
             && bottomFloats.isEmpty && columnFootnotes.isEmpty
             && pendingMarks.allSatisfy { if case .pageMark(.tex) = $0 { return true }; return false }
+    }
+
+    var canCaptureEmptyCustomClearPage: Bool { emptyCustomClearPageBlocker == nil }
+
+    // The compact built-in class does not initialize the LaTeX column boxes.
+    // Its native empty flush may preserve the existing output-state updates,
+    // but may not borrow a class's empty-vbox adapter or consume pending nodes.
+    // Stored TeX boxes are not page material until they are inserted.
+    var canFlushEmptyBuiltinPage: Bool {
+        needPage && enclosingLayouts.isEmpty && pendingMarks.isEmpty
+            && canCaptureEmptyCustomClearPage
+    }
+
+    var emptyCustomClearPageBlocker: String? {
+        if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
+        if !topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty || !spanningTop.isEmpty
+            || !columnFootnotes.isEmpty || openFloat != nil { return "floating material or insertions" }
+        if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
+        for mark in pendingMarks {
+            switch mark {
+            case .pageMark(.tex), .write, .savePosition, .color: continue
+            case .pgf(let special):
+                if case .object = special.body { continue }
+                return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .dviPaper: return "a paper special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .anchor: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
+            default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
+            }
+        }
+        return nil
+    }
+
+    private var emptyCustomOutputPendingKinds: String {
+        var order: [String] = [], counts: [String: Int] = [:]
+        for mark in pendingMarks {
+            let kind: String
+            switch mark {
+            case .pageMark(.tex): kind = "TeX mark"
+            case .write: kind = "stream operation"
+            case .savePosition: kind = "saved position"
+            case .color: kind = "color"
+            case .pgf: kind = "PGF"
+            case .dviPaper: kind = "paper"
+            case .anchor: kind = "anchor"
+            default: kind = "layout mark"
+            }
+            if counts[kind] == nil { order.append(kind) }
+            counts[kind, default: 0] += 1
+        }
+        return order.map { $0 + " (" + String(counts[$0, default: 0]) + ")" }.joined(separator: ", ")
+    }
+
+    mutating func takeEmptyCustomOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
+        var nodes: [PackedVerticalNode] = []
+        for mark in pendingMarks {
+            switch mark {
+            case .pageMark(.tex(let value)): nodes.append(.mark(value, source))
+            case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
+            case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
+            case .color(let instruction): nodes.append(.color(instruction, source))
+            case .pgf(let special):
+                guard case .object = special.body else { throw BarenError("Unsupported PGF node in an empty custom-output prefix") }
+                nodes.append(.pgfDeclaration(special))
+            default: throw BarenError("Unsupported mark in an empty custom-output prefix")
+            }
+        }
+        pendingMarks.removeAll(keepingCapacity: true)
+        return nodes
     }
 
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {
@@ -536,6 +620,7 @@ struct ParagraphLayout {
         var colors = DVIColorStack()
         for index in pages.indices { try colors.apply(to: &pages[index]) }
         try PGFDriver.resolve(&pages)
+        try PageRotation.resolve(&pages)
         for page in pages {
             for run in page.runs {
                 if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.fontFace, source: run.source) }
@@ -575,12 +660,13 @@ struct ParagraphLayout {
             let face = try StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP)
             let shaped = try face.shape(run.text, at: run.sizeSP, limit: budget)
             budget -= shaped.glyphs.count
-            var x = run.xSP
+            var offset: Int64 = 0
             for glyph in shaped.glyphs {
-                result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: x, ySP: run.ySP, sizeSP: run.sizeSP,
+                let delta = (run.quarterTurns ?? .zero).vector(offset, 0)
+                result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: run.xSP + delta.x, ySP: run.ySP + delta.y, sizeSP: run.sizeSP,
                     advanceSP: glyph.width, role: run.role, link: run.link, source: run.source,
-                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot))
-                x += glyph.width + glyph.kernAfter
+                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns))
+                offset += glyph.width + glyph.kernAfter
             }
         }
         starts.append(result.runs.count)
@@ -616,7 +702,7 @@ struct ParagraphLayout {
         if let open = horizontalBoxes.last {
             if open.isDiscretionaryList {
                 switch event {
-                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .deferredIO, .anchor, .inlineAnchor:
+                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
                     throw EngineDiagnostic(point: open.source, reason: "Improper discretionary list")
                 default: break
                 }
@@ -632,7 +718,7 @@ struct ParagraphLayout {
         if measuredBoxDepth > 0 {
             switch event {
             case .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
-                 .verticalGlue, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
+                 .verticalGlue, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
@@ -662,6 +748,7 @@ struct ParagraphLayout {
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
             lastVerticalGlue = nil
+            observeVerticalNode(12)
             if !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil {
                 pendingVerticalWidth += amount
                 pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
@@ -704,7 +791,17 @@ struct ParagraphLayout {
                 lastHorizontalGlue = word.trailingGlue
             }
         case .removeLastGlue(let point):
-            guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing vertical glue with unskip is unsupported") }
+            if !horizontalMode {
+                // TeX does nothing when the vertical tail is not glue. Keep
+                // the page geometry and previous depth intact in that case.
+                // Observed glue includes a zero-width or discarded top skip;
+                // neither may silently become a no-op merely because this
+                // builder has no retained width available to remove.
+                guard observedVerticalGlue == nil && !hasUnremovableParagraphGlue else {
+                    throw EngineDiagnostic(point: point, reason: "Removing vertical glue with unskip is unsupported")
+                }
+                break
+            }
             if let last = word.fragments.last, last.flexGlue != nil {
                 let prefix = word.leaderPrefixExtents.removeValue(forKey: word.fragments.count - 1)
                 word.width -= last.width
@@ -800,6 +897,8 @@ struct ParagraphLayout {
             addMark(.pgf(instruction), source: source)
         case let .dviPaperSpecial(instruction, source):
             addMark(.dviPaper(instruction), source: source)
+        case let .documentViewSpecial(instruction, source):
+            addMark(.documentView(instruction), source: source)
         case let .deferredIO(id, savesPosition):
             addMark(savesPosition ? .savePosition(id) : .write(id), source: SourcePoint(file: "", line: 0, column: 0))
         case let .inlineAnchor(id, source):
@@ -841,6 +940,7 @@ struct ParagraphLayout {
                 pendingVerticalWidth = 0
                 pendingOutputDepth = 0
                 lastVerticalGlue = nil
+                observeVerticalNode(1)
                 pendingVerticalFlex = PageFlex()
                 boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex))
                 previousDepthOverride = nil
@@ -1015,6 +1115,11 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             try finishPage()
+            // newpage ends in a penalty even when the page builder had no
+            // material to ship. Its non-glue tail replaces any empty
+            // paragraph skip or discarded top glue observed beforehand.
+            lastVerticalGlue = nil
+            observeVerticalNode(13)
         case .classDocument:
             classDocument = true
             // The standard LaTeX output routine restores punctuation space factors
@@ -1050,6 +1155,7 @@ struct ParagraphLayout {
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
                                              limit: 1_073_741_823, writes: [], source: source))
+            observeVerticalNode(4)
         case let .columnFootnote(note):
             guard openFloat == nil, capturingColumnHeading == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
@@ -1061,6 +1167,7 @@ struct ParagraphLayout {
                 lastVerticalGlue = nil
                 glueBreakAllowed = true
                 try admitFootnote(note)
+                observeVerticalNode(4)
             }
         case let .classRunningHead(id, once):
             if once { onceStyle = .headings; onceClassHead = id }
@@ -1238,7 +1345,13 @@ struct ParagraphLayout {
             }
             word.height = max(previousHeight, height)
             word.depth = max(previousDepth, depth)
-            if !wasHorizontal { horizontalMode = false; try flushVerticalBox() }
+            if !wasHorizontal {
+                horizontalMode = false
+                try flushVerticalBox()
+                if parts.count == 1, let part = parts.first, part.boxNode {
+                    observeVerticalNode(1, material: part.material)
+                } else { observeVerticalNode(nil) }
+            }
         case let .appendStoredBox(id, width, height, depth, writes, point):
             appendPendingDisplacement(at: point)
             guard let content = storedBoxes[id] ?? (StoredHorizontalBox.isCompactStrutMaterial(id) ? Word() : nil) else {
@@ -1291,7 +1404,10 @@ struct ParagraphLayout {
             recordPackedDiscretionaryNode(from: firstFragment)
             word.height = max(word.height, height)
             word.depth = max(word.depth, depth)
-            if !wasHorizontal { try flushVerticalBox() }
+            if !wasHorizontal {
+                try flushVerticalBox()
+                observeVerticalNode(1, material: id)
+            }
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
         case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
         case let .packedVerticalAdjustment(id, point):
@@ -1368,7 +1484,8 @@ struct ParagraphLayout {
                 // A vertical PDF destination is laid down at the bottom of the
                 // accumulated vertical list, before the next line's baseline glue.
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                pages[pages.count - 1].anchors.append(PageAnchor(id: id, xSP: left, ySP: bottom + pendingVerticalWidth))
+                placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
+                observeVerticalNode(9)
             }
         }
     }
@@ -1466,7 +1583,7 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, deferredIO: part.deferredIO, savesPosition: part.savesPosition
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
         pendingIO[page, default: []].append(contentsOf: math.deferredOperationIDs)
@@ -1678,6 +1795,14 @@ struct ParagraphLayout {
 
     private mutating func addMark(_ mark: LayoutMark, source: SourcePoint) {
         if horizontalMode { lastHorizontalGlue = nil } else { lastVerticalGlue = nil }
+        if !horizontalMode {
+            switch mark {
+            case .pageMark: observeVerticalNode(5)
+            case .footnote: observeVerticalNode(4)
+            case .float: observeVerticalNode(nil)
+            default: observeVerticalNode(9)
+            }
+        }
         if horizontalMode {
             word.fragments.append(Fragment(mark: mark, text: "", source: source, link: nil, size: size, width: 0))
         } else if needPage || pages.isEmpty {
@@ -1709,9 +1834,20 @@ struct ParagraphLayout {
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, dviPaper: special))
-        case .footnote(let note): lineFootnotes.append(note)
+        case .documentView(let special):
+            pages[page].trackPaintOrder()
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, documentView: special))
+        case .footnote(let note):
+            // TeX moves insertions and marks out of a paragraph line, in
+            // their original order. Ordinary whatsits stay inside its hbox.
+            lineFootnotes.append(note)
+            observeVerticalNode(4)
         case .float(let box): lineFloats.append(box)
-        case .pageMark(let mark): runningMarks[page, default: []].append(mark)
+        case .pageMark(let mark):
+            runningMarks[page, default: []].append(mark)
+            observeVerticalNode(5)
         case .write(let id), .savePosition(let id):
             pendingIO[page, default: []].append(id)
             pages[page].trackPaintOrder()
@@ -1721,7 +1857,15 @@ struct ParagraphLayout {
             if case .savePosition = mark { savesPosition = true } else { savesPosition = false }
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0,
                                               deferredIO: id, savesPosition: savesPosition))
-        case .anchor(let id): pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
+        case .anchor(let id):
+            pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
+            // Record chronology immediately: a later page break can return
+            // to a cut saved before this anchor. Only the final exported
+            // order may be omitted when no other operation needed it.
+            pages[page].trackPaintOrder(forAnchorsOnly: true)
+            let index = pages[page].rules.count
+            pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, rotationAnchorID: id))
         }
     }
 
@@ -1788,6 +1932,7 @@ struct ParagraphLayout {
     mutating func insertVerticalGlue(_ glue: TeXGlue) throws {
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
+        observeVerticalNode(11)
         guard !boxes.isEmpty || openFloat != nil || capturingColumnHeading != nil else {
             lastVerticalGlue = nil
             observedVerticalGlue = glue
@@ -1822,6 +1967,7 @@ struct ParagraphLayout {
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try considerBreak(penalty)
         glueBreakAllowed = false
+        observeVerticalNode(13)
     }
 
     // LaTeX's explicit newpage family terminates the no-break state even
@@ -1841,6 +1987,8 @@ struct ParagraphLayout {
         spaceFactor = 1000
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
+        hasUnremovableParagraphGlue = true
+        observeVerticalNode(11)
     }
 
     private func total(at box: PageBox) -> Int64 {
@@ -2056,6 +2204,7 @@ struct ParagraphLayout {
         let remainingRuns = Array(pages[index].runs.dropFirst(cut.runs))
         let remainingRules = Array(pages[index].rules.dropFirst(cut.rules))
         let remainingOrder = pages[index].paintOrder.map { Array($0.dropFirst(cut.painted)) }
+        let remainingAnchorOnlyOrder = pages[index].anchorOnlyPaintOrder
         pages[index].paintOrder?.removeSubrange(cut.painted...)
         let remainingAnchors = Array(pages[index].anchors.dropFirst(cut.anchors))
         let remainingMarks = Array((runningMarks[index] ?? []).dropFirst(cut.marks))
@@ -2081,7 +2230,7 @@ struct ParagraphLayout {
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
         if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil }) {
+           remainingRules.allSatisfy({ $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
             let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
             var prefix: [LayoutMark] = []
             for step in order {
@@ -2093,13 +2242,20 @@ struct ParagraphLayout {
                         verticalIOFlex.removeValue(forKey: id)
                     } else if let special = rule.pgf { prefix.append(.pgf(special)) }
                     else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
+                    else if let special = rule.documentView { prefix.append(.documentView(special)) }
+                    else if let id = rule.rotationAnchorID { prefix.append(.anchor(id)) }
                 case "colorPush": prefix.append(.color(.push(step.index)))
                 case "colorPop": prefix.append(.color(.pop))
                 case "colorSet": prefix.append(.color(.set(step.index)))
+                case "postScriptBlack": prefix.append(.color(.postScriptBlack))
+                case "ignoredPostScriptBlack": prefix.append(.color(.ignoredPostScriptBlack))
+                case "postScriptRGB": prefix.append(.color(.postScriptRGB(step.index)))
+                case "ignoredPostScriptRGB": prefix.append(.color(.ignoredPostScriptRGB(step.index)))
                 default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
                 }
             }
-            prefix.append(contentsOf: remainingAnchors.map { .anchor($0.id) })
+            let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
+            prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
             prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
             pendingMarks.insert(contentsOf: prefix, at: 0)
             previousLine = nil
@@ -2117,7 +2273,7 @@ struct ParagraphLayout {
         let offset = cut.boxes == 0 ? top - previousTop
             : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
         if let remainingOrder {
-            pages[next].trackPaintOrder()
+            pages[next].trackPaintOrder(forAnchorsOnly: remainingAnchorOnlyOrder)
             let ruleOffset = pages[next].rules.count - cut.rules
             let runOffset = pages[next].runs.count - cut.runs
             pages[next].paintOrder?.append(contentsOf: remainingOrder.map {
@@ -3159,7 +3315,7 @@ struct ParagraphLayout {
         for var fragment in word.fragments {
             fragment.resolveRule(height: stored.height, depth: stored.depth)
             switch fragment.mark {
-            case .color, .pgf, .dviPaper, .write, .savePosition:
+            case .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             default: break
@@ -3194,7 +3350,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         return box
     }
@@ -4079,6 +4235,7 @@ struct ParagraphLayout {
             pendingVerticalWidth = 0
             pendingOutputDepth = 0
             lastVerticalGlue = nil
+            observeVerticalNode(1)
             pendingVerticalFlex = PageFlex()
             var adjustment = adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
@@ -4153,7 +4310,12 @@ struct ParagraphLayout {
             cursor += max(0, leading)
             let notes = lineFootnotes
             lineFootnotes.removeAll(keepingCapacity: true)
+            // Footnote placement may rebase a page and replay retained marks.
+            // Preserve the tail selected by this line's actual migration order.
+            let migratedTail = observedVerticalNodeType
+            let migratedBoxMaterial = observedVerticalBoxMaterial
             for note in notes { try admitFootnote(note) }
+            observeVerticalNode(migratedTail, material: migratedBoxMaterial)
             let inserts = lineFloats
             lineFloats.removeAll(keepingCapacity: true)
             for box in inserts { try admitFloat(box, verticalCall: false) }
@@ -4484,6 +4646,7 @@ extension ParagraphLayout {
     }
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool) throws {
+        observeVerticalNode(nil)
         defer {
             // LaTeX's special output reinserts the held page and then
             // globally assigns vsize from colroom, even without shipout.
@@ -4801,7 +4964,15 @@ extension ParagraphLayout {
     }
 
     private mutating func clearStandardOutput() throws {
-        guard customOutputAt == nil else { try flushFloatPages(); return }
+        // The empty box and final penalty run even on an otherwise empty
+        // page. The native clear operation cannot omit a custom callback.
+        if let customOutputAt {
+            throw EngineDiagnostic(point: customOutputAt,
+                reason: "Custom TeX output routine at clearpage's empty-box output is unsupported")
+        }
+        // The kernel's clearpage adds an empty vbox before its final output
+        // penalty. Its zero depth survives even when no physical page ships.
+        previousDepthOverride = 0
         // clearpage contributes an empty box and penalty -10001 even when
         // no physical sheet remains. That output entry advances deadcycles,
         // consumes a pending afterassignment, and does not run @makecol.
@@ -4813,6 +4984,7 @@ extension ParagraphLayout {
         try flushFloatPages()
         try finishStandardOutput()
         outputCompleted = true
+        observeVerticalNode(13)
     }
 
     private mutating func completePendingSheet() throws {

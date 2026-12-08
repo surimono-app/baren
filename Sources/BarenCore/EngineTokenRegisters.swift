@@ -102,11 +102,12 @@ extension EngineJob {
         if index == Self.outputRegister {
             let standard = try Self.formatOutputRoutine.get()
             let customAt = tokens.elementsEqual(standard, by: { $0.symbol == $1.symbol }) ? nil : token.point
-            if customAt == nil && explicitOutput.hasPending {
-                throw fail("Restoring standard output with a pending custom page is unsupported")
-            }
+            let resumed = customAt == nil && explicitOutput.hasPending ? try takeExplicitPageForStandardOutput() : nil
             state.customOutputAt = customAt
             if global { for i in saved.indices { saved[i].customOutputAt = customAt } }
+            if let resumed {
+                try appendResumedExplicitPage(resumed, at: token.point)
+            }
             emit(.outputParameter(.customRoutine(customAt), global: global))
         }
         state.tokenLists[index] = tokens

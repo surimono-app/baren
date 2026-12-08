@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\bool_set_true:N\l__keys_precompile_bool
+\tl_clear:N\l__keys_precompile_tl
+\keys_set:nn{probe}{command={Deferred#1}}
+\cs_if_exist:NF\probe_result:n{\typeout{CSKEY:deferred}}
+\bool_set_false:N\l__keys_precompile_bool
+\tl_use:N\l__keys_precompile_tl
+\typeout{CSKEY:value=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

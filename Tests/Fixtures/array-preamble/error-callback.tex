@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\BARENsetup{\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv}
+\long\def\BARENinspect#1#2{\begingroup\BARENsetup\@mkpream{#2}%
+\typeout{BAREN-PREAM:#1=\meaning\@preamble}%
+\typeout{BAREN-PREAM:#1-state=\the\@lastchclass,\the\@chclass,\the\@chnum,\if@firstamp T\else F\fi}\endgroup}
+\begingroup\BARENsetup
+\def\MessageBreak{ / }
+\long\def\@latex@error#1#2{\typeout{BAREN-PREAM:error=#1}\typeout{BAREN-PREAM:help=#2}}
+\@mkpream{q}\typeout{BAREN-PREAM:recovered=\meaning\@preamble}
+\endgroup
+\makeatother
+\begin{document}Probe.\end{document}

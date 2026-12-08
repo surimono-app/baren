@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\begin{document}\makeatletter
+\let\OriginalWrite\write
+\def\write#1#2{\immediate\OriginalWrite16{EMPTY:changed-write}}
+\output{\global\advance\calls1\setbox7\box255}
+\clearpage
+\let\write\OriginalWrite
+\output=\savedoutput
+X\end{document}

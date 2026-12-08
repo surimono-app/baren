@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    }
+  },
+  "cases": {
+    "01-return-declaration.tex": {
+      "sha256": "2b5ce4972f4e0b01b6802fea5febbd1fd2e407308c77041055b7a60728f3d48b",
+      "exit": 0,
+      "trace": [
+        "EMPTY-PGF:returned=1"
+      ],
+      "errors": [],
+      "nodes": {
+        "shippedDeclarations": [
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def"
+        ],
+        "probeOriginsSP": [
+          [
+            10274080,
+            8865055
+          ]
+        ],
+        "specials": [
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def",
+          "ps: ",
+          "ps::[begin]",
+          "ps:: pgfo",
+          "ps:: {} pgf1",
+          "ps:: pgfc",
+          "ps::[end]"
+        ]
+      }
+    },
+    "02-copy-declaration.tex": {
+      "sha256": "580bc456c5b9d8a1ca8ddc24428cd167458463cb7cd08e8c724925e876371277",
+      "exit": 0,
+      "trace": [
+        "EMPTY-PGF:copied=1"
+      ],
+      "errors": [],
+      "nodes": {
+        "shippedDeclarations": [
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def",
+          "! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def",
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def"
+        ],
+        "probeOriginsSP": [
+          [
+            10274080,
+            8865055
+          ]
+        ],
+        "specials": [
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def",
+          "! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def",
+          "! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def",
+          "ps: ",
+          "ps::[begin]",
+          "ps:: pgfo",
+          "ps:: {} pgf1",
+          "ps:: pgfc",
+          "ps::[end]"
+        ]
+      }
+    },
+    "03-discard-declaration.tex": {
+      "sha256": "ad20d436cb153772cbe34c5da9a7210f254069498184e6bb566ffebdd96bb687",
+      "exit": 0,
+      "trace": [
+        "EMPTY-PGF:discarded=1"
+      ],
+      "errors": [],
+      "nodes": {
+        "shippedDeclarations": [],
+        "probeOriginsSP": [
+          [
+            10274080,
+            8865055
+          ]
+        ],
+        "specials": [
+          "ps: ",
+          "ps::[begin]",
+          "ps:: pgfo",
+          "ps:: {} pgf1",
+          "ps:: pgfc",
+          "ps::[end]"
+        ]
+      },
+      "nativeDiagnostic": "Undefined PGF object pgf1"
+    },
+    "04-created-declaration.tex": {
+      "sha256": "7e987c9da1259886fb31ed8d20df1f86e32ad69ce50cc1e17a7f43c862a62b64",
+      "exit": 0,
+      "trace": [
+        "EMPTY-PGF:created=1"
+      ],
+      "errors": [],
+      "nodes": {
+        "shippedDeclarations": [
+          "! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def"
+        ],
+        "probeOriginsSP": [
+          [
+            10274080,
+            8865055
+          ]
+        ],
+        "specials": [
+          "! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def",
+          "ps: ",
+          "ps::[begin]",
+          "ps:: pgfo",
+          "ps:: {} pgf1",
+          "ps:: pgfc",
+          "ps::[end]"
+        ]
+      }
+    },
+    "05-declaration-node-shape.tex": {
+      "sha256": "9327c08086075719157b66dd70b9e1dc4fcdee56e95d57eb7627988ce1dcf39a",
+      "exit": 0,
+      "trace": [
+        "EMPTY-PGF:vtop=0/447828",
+        "EMPTY-PGF:lastbox=void/0",
+        "EMPTY-PGF:vbox=447828/0"
+      ],
+      "errors": [],
+      "nodes": {
+        "shippedDeclarations": [],
+        "probeOriginsSP": [],
+        "specials": []
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\__tbl_trace:n { \BARENundefined \par \BARENundefined }
+\edef\BARENresult{A\__tbl_trace:n{\BARENundefined}B}
+\iow_term:x{BAREN-TABLE:default=\BARENresult}
+\cs_if_eq:NNTF\__tbl_trace:n\use_none:n
+ {\iow_term:n{BAREN-TABLE:default-meaning=yes}}
+ {\iow_term:n{BAREN-TABLE:default-meaning=no}}
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

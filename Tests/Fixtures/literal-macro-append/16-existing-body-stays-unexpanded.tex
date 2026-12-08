@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\word{Old}\def\value{\word}\def\append#1{\expandafter\def\expandafter\value\expandafter{\value#1}}
+\begin{document}\append{Tail}\def\word{New}\typeout{APPEND:meaning=\meaning\value}\typeout{APPEND:expanded=\value}\value\end{document}

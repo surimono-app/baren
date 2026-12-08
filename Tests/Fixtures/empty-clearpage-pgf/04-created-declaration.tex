@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\newcount\calls\newtoks\savedoutput\savedoutput=\output
+\def\declaration{\special{! /pgf1{gsave exec 2 pgfw 0 0 moveto 8 0 lineto pgfstr grestore} bind def}}
+\def\replacement{\special{! /pgf1{gsave exec 4 pgfw 0 0 moveto 4 0 lineto pgfstr grestore} bind def}}
+\def\drawing{\special{ps: }\special{ps::[begin]}\special{ps:: pgfo}\special{ps:: {} pgf1}\special{ps:: pgfc}\special{ps::[end]}}
+\begin{document}
+\output{\global\advance\calls1\setbox0\box255\replacement}
+\clearpage\typeout{EMPTY-PGF:created=\the\calls}
+\output=\savedoutput
+X\drawing\end{document}

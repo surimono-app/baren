@@ -22,7 +22,7 @@ private struct ClassicDVIWriter {
     var data = Data()
     var fonts: [Font] = []
     var fontIDs: [Font: UInt8] = [:]
-    var ink = 0
+    var ink = RGBComponents(packed: 0)
     var selected: UInt8?
     var x: Int64 = 0
     var y: Int64 = 0
@@ -89,11 +89,14 @@ private struct ClassicDVIWriter {
         if newY != y { data.append(160); try word(newY - y); y = newY }
     }
 
-    mutating func setInk(_ rgb: Int?) throws {
-        let next = rgb ?? 0
-        guard (0...0xffffff).contains(next) else { throw error("invalid RGB color") }
+    mutating func setInk(_ rgb: Int?, components: RGBComponents?) throws {
+        guard rgb.map({ (0...0xffffff).contains($0) }) ?? true else { throw error("invalid RGB color") }
+        if let components, let rgb, components.packed != rgb {
+            throw error("RGB components do not match their packed projection")
+        }
+        let next = components ?? RGBComponents(packed: rgb ?? 0)
         if next == ink { return }
-        let channels = [16, 8, 0].map { String(Double((next >> $0) & 255) / 255) }
+        let channels = next.values.map { String($0) }
         try special("color rgb " + channels.joined(separator: " "))
         ink = next
     }
@@ -103,9 +106,13 @@ private struct ClassicDVIWriter {
               let font = glyph.texFont, let slot = glyph.texSlot else {
             throw error("expected an encoded Computer Modern glyph")
         }
-        try setInk(glyph.fillRGB)
+        try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
         try select(Font(name: font, size: glyph.sizeSP))
         try move(glyph.xSP, glyph.ySP)
+        if let turn = glyph.quarterTurns, turn != .zero {
+            try special("ps: gsave currentpoint currentpoint translate " + String(turn.rawValue * 90)
+                        + " neg rotate neg exch neg exch translate")
+        }
         // dvips performs device-space rounding differently for relative moves
         // and ordinary character advancement. Preserve the DVI text run when
         // the next Page IR position really follows this font's natural width.
@@ -119,10 +126,13 @@ private struct ClassicDVIWriter {
         if slot < 128 { data.append(slot) }
         else { data.append(contentsOf: [128, slot]) }
         x += width
+        if let turn = glyph.quarterTurns, turn != .zero {
+            try special("ps: currentpoint grestore moveto")
+        }
     }
 
     mutating func rule(_ rule: PageRule) throws {
-        try setInk(rule.fillRGB)
+        try setInk(rule.fillRGB, components: rule.fillRGBComponents)
         guard rule.widthSP >= 0, rule.heightSP >= 0,
               let y = Int32(exactly: rule.ySP), let h = Int32(exactly: rule.heightSP) else {
             throw error("invalid rule rectangle")
@@ -131,14 +141,6 @@ private struct ClassicDVIWriter {
         data.append(137)
         try word(rule.heightSP)
         try word(rule.widthSP)
-    }
-
-    func paperDimension(_ value: Int64) -> String {
-        // Five decimal places distinguish every TeX scaled point. The upper
-        // bound on sheet dimensions has already been checked before calling.
-        let fraction = (value % 65536 * 100_000 + 32768) / 65536
-        let digits = String(fraction)
-        return String(value / 65536) + "." + String(repeating: "0", count: 5 - digits.count) + digits + "pt"
     }
 
     // pdfmark view coordinates use PDF's default user space, not dvips'
@@ -199,9 +201,13 @@ private struct ClassicDVIWriter {
               Int32(exactly: height) != nil, Int32(exactly: depth) != nil else {
             throw error("invalid linked glyph dimensions")
         }
+        let turn = glyph.quarterTurns ?? .zero
+        let corners = [(Int64(0), -height), (width, -height), (Int64(0), depth), (width, depth)]
+            .map { turn.vector($0.0, $0.1) }
         return LinkRectangle(target: target, baseline: glyph.ySP, source: glyph.source,
-                             maximumGap: glyph.sizeSP, left: glyph.xSP,
-                             top: glyph.ySP - height, right: glyph.xSP + width, bottom: glyph.ySP + depth)
+                             maximumGap: glyph.sizeSP, left: glyph.xSP + corners.map(\.x).min()!,
+                             top: glyph.ySP + corners.map(\.y).min()!,
+                             right: glyph.xSP + corners.map(\.x).max()!, bottom: glyph.ySP + corners.map(\.y).max()!)
     }
 
     mutating func annotation(_ rectangle: LinkRectangle, height: Int64) throws {
@@ -245,7 +251,7 @@ private struct ClassicDVIWriter {
         if let pending { try annotation(pending, height: height) }
     }
 
-    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int]) throws {
+    mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, emptyCatalogPutCount: Int) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
         guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
@@ -262,9 +268,13 @@ private struct ClassicDVIWriter {
         y = oneInchSP
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
-        try special("papersize=" + paperDimension(width) + "," + paperDimension(height))
+        try special(DVIPaperEncoding(widthSP: width, heightSP: height).payload)
+        if let documentView { try special(documentView) }
         for header in headers { try special("header=" + header) }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
+        // Empty updates preserve the Catalog and can be emitted at the start
+        // of their shipped page. Only the fixed trusted payload is reconstructed.
+        for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
         try navigation(page, height: height)
         if let order = page.paintOrder {
             var runs = Set<Int>(), rules = Set<Int>()
@@ -282,7 +292,7 @@ private struct ClassicDVIWriter {
             for item in page.rules { try rule(item) }
             for item in page.runs { try run(item) }
         }
-        try setInk(nil)
+        try setInk(nil, components: nil)
         data.append(140)
     }
 
@@ -290,6 +300,10 @@ private struct ClassicDVIWriter {
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
+        let documentView = try document.documentView?.dviPayload(pageCount: document.pages.count)
+        let catalogPuts = document.dviEmptyCatalogPuts ?? []
+        try EmptyCatalogPut.validate(catalogPuts, pageCount: document.pages.count)
+        let catalogPutCounts = catalogPuts.reduce(into: [Int: Int]()) { $0[$1, default: 0] += 1 }
         guard headers.count <= 1024, headers.allSatisfy({ $0 == "l3backend-dvips.pro" }) else {
             throw error("unsupported PostScript header dependency")
         }
@@ -309,7 +323,8 @@ private struct ClassicDVIWriter {
         for (index, item) in document.pages.enumerated() {
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
-                     pgfPrologs: index == 0 ? pgfPrologs : [])
+                     pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
+                     emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }
         let post = Int64(data.count)

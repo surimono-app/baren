@@ -32,6 +32,8 @@ enum PackedVerticalNode {
     case previousDepth(Int64)
     case mark(TeXPageMark, SourcePoint)
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
+    case color(DVIColorSpecial, SourcePoint)
+    case pgfDeclaration(PGFSpecial)
 }
 
 extension EngineJob {
@@ -180,6 +182,7 @@ extension EngineJob {
         try advanceLayoutProbe()
         let node = try readHorizontalRule(at: point)
         if try captureExplicitOutput([node], at: point) {
+            emit(.setPreviousDepth(-1000 * 65536, point))
             _ = try buildExplicitOutput(at: point)
             return
         }
@@ -199,7 +202,8 @@ extension EngineJob {
         emit(.beginBoxMeasurement(point))
         emit(.inlineRule(width: width, height: height + depth, raise: -depth, point))
         emit(.storeMeasuredBox(id))
-        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [], width: width, height: height, depth: depth)
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [],
+                                   representedVerticalNodeType: 3, width: width, height: height, depth: depth)
     }
 
     private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
@@ -217,6 +221,11 @@ extension EngineJob {
         try advanceLayoutProbe()
         if try captureExplicitOutput(contents, at: point) { return }
         let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+        try appendUnboxedVerticalNodes(contents, restoringPreviousDepth: outerDepth, at: point)
+    }
+
+    func appendUnboxedVerticalNodes(_ contents: [PackedVerticalNode], restoringPreviousDepth outerDepth: Int64,
+                                   at point: SourcePoint) throws {
         for node in contents {
             switch node {
             case .box(let box):
@@ -234,6 +243,8 @@ extension EngineJob {
             case let .mark(mark, source): emit(.primitiveMark(mark, source))
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
+            case let .color(instruction, source): emit(.colorSpecial(instruction, source))
+            case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
             }
@@ -295,6 +306,16 @@ extension EngineJob {
             case "openout", "write", "closeout":
                 if let id = try outputCommand(name, immediate: false, at: token.point, emitNode: false) {
                     verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, token.point))
+                }
+            case "special":
+                let payload = try spellTokens(expandList(argument()))
+                if let instruction = try driverColorSpecial(payload, at: token.point) {
+                    verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
+                } else if let special = try PGFSpecial.parse(payload, at: token.point),
+                          case .object = special.body {
+                    verticalBoxLevels[level].nodes.append(.pgfDeclaration(special))
+                } else {
+                    throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation + " (" + String(payload.prefix(160)) + ")")
                 }
             case "halign":
                 for node in try horizontalAlignment(at: token.point) {
@@ -414,7 +435,7 @@ extension EngineJob {
                 depth = ruleDepth
             case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -455,6 +476,12 @@ extension EngineJob {
             case .kern(let amount): y += amount
             case let .deferredIO(operation, savesPosition, point):
                 let carrier = verticalOperationMaterial(operation, savesPosition: savesPosition, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case let .color(instruction, point):
+                let carrier = verticalColorMaterial(instruction, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case .pgfDeclaration(let special):
+                let carrier = verticalPGFDeclarationMaterial(special)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .penalty, .mark, .previousDepth: break
             }

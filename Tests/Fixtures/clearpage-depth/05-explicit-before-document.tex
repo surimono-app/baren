@@ -1,0 +1,4 @@
+\def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+\documentclass{article}\prevdepth=7pt\depth{preamble}
+\setbox0=\vbox{\hbox{A}}\depth{after-box}
+\begin{document}\depth{document}\unvcopy0\depth{copied}\unvbox0\depth{moved}X\end{document}

@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\BARENtarget{VALUE}
+\edef\BARENdeferred{\noexpand\cs_if_exist_use:c{BARENtarget}}
+\def\BARENexpected{\cs_if_exist_use:c{BARENtarget}}
+\ifx\BARENdeferred\BARENexpected\iow_term:n{BAREN-EXIST:deferred=yes}\else\iow_term:n{BAREN-EXIST:deferred=no}\fi
+\iow_term:x{BAREN-EXIST:executed=\BARENdeferred}
+\cs_new_protected:Npn\BARENprotected#1{\iow_term:n{BAREN-EXIST:protected-argument=#1}}
+\edef\BARENresult{\cs_if_exist_use:c{BARENprotected}{ARG}}
+\def\BARENexpected{\BARENprotected{ARG}}
+\ifx\BARENresult\BARENexpected\iow_term:n{BAREN-EXIST:protected-argument-retained=yes}\fi
+\BARENresult
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\rotatebox{90}{$\frac{a}{b}$}}
+\typeout{ROTATION: fraction=\the\wd0,\the\ht0,\the\dp0}
+\noindent X\copy0 Y $\hbox{\rotatebox{-90}{AB}}$ Z
+\end{document}

@@ -11,7 +11,13 @@ struct TypesetFloat {
 extension BarenPage {
     mutating func appendContents(of page: BarenPage, x: Int64, y: Int64) {
         if paintOrder != nil || page.paintOrder != nil || !rules.isEmpty || !page.rules.isEmpty {
-            trackPaintOrder()
+            // Preserve an order's reason as well as its sequence. An explicit
+            // child or ordinary rule requires an exported order; anchor-only
+            // material does not promote the enclosing page on its own.
+            let anchorsOnly = (page.paintOrder == nil || page.anchorOnlyPaintOrder)
+                && rules.allSatisfy { $0.rotationAnchorID != nil }
+                && page.rules.allSatisfy { $0.rotationAnchorID != nil }
+            trackPaintOrder(forAnchorsOnly: anchorsOnly)
             let order = page.paintOrder ?? (page.rules.indices.map { PaintStep(kind: "rule", index: $0) }
                                             + page.runs.indices.map { PaintStep(kind: "run", index: $0) })
             let runBase = runs.count, ruleBase = rules.count

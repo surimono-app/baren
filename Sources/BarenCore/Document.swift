@@ -36,20 +36,29 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var outlineSizeSP: Int64? = nil
     /// Packed sRGB as 0xRRGGBB. Absent when the document uses default ink.
     public internal(set) var fillRGB: Int? = nil
+    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    public internal(set) var fillRGBComponents: RGBComponents? = nil
+    /// Counterclockwise quarter turns of the physical glyph about its baseline
+    /// origin. Advances and glyph offsets remain in the glyph's local axes.
+    public internal(set) var quarterTurns: QuarterTurn? = nil
 }
 
 public struct PageRule: Codable, Sendable {
     public let xSP, ySP, widthSP, heightSP: Int64
     public internal(set) var fillRGB: Int? = nil
+    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    public internal(set) var fillRGBComponents: RGBComponents? = nil
     // A zero-size driver node follows the same box placement, vertical glue,
     // float and page-break translations as a rule. Resolve it before export.
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
+    var documentView: DocumentViewSpecial? = nil
+    var rotationAnchorID: String? = nil
     // Nonpainting shipout nodes use the same translations as surrounding ink.
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
     var savesPosition = false
-    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB }
+    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents }
 }
 
 public struct PageAnchor: Codable, Sendable {
@@ -82,10 +91,20 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var anchors: [PageAnchor] = []
     public internal(set) var paintOrder: [PaintStep]? = nil
     public internal(set) var paths: [PagePath]? = nil
+    // Anchors need a chronological order while page cuts and enclosing boxes
+    // can still move them. This records why tracking began, not page contents.
+    // An order needed only for anchors is omitted from the final public IR.
+    var anchorOnlyPaintOrder = false
+
+    enum CodingKeys: String, CodingKey {
+        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths
+    }
 }
 
 extension BarenPage {
-    mutating func trackPaintOrder() {
+    mutating func trackPaintOrder(forAnchorsOnly: Bool = false) {
+        if paintOrder == nil { anchorOnlyPaintOrder = forAnchorsOnly }
+        else if !forAnchorsOnly { anchorOnlyPaintOrder = false }
         guard paintOrder == nil else { return }
         paintOrder = rules.indices.map { PaintStep(kind: "rule", index: $0) }
                    + runs.indices.map { PaintStep(kind: "run", index: $0) }
@@ -129,6 +148,11 @@ public struct PageDocument: Codable, Sendable {
     /// Final raw pdfgentounicode value, after the final auxiliary replay.
     /// The format default (1) is omitted, preserving legacy JSON documents.
     public internal(set) var pdfGenerateUnicode: Int64? = nil
+    /// Final DOCVIEW fields selected in physical shipout order.
+    public internal(set) var documentView: DocumentView? = nil
+    /// One-based physical page numbers of shipped empty Catalog PUT declarations.
+    /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
+    public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -327,7 +351,8 @@ public enum Baren {
                                         dviHeaderFiles: document.dviHeaderFiles,
                                         dviPGFPrologs: document.dviPGFPrologs,
                                         pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                                        pdfGenerateUnicode: document.pdfGenerateUnicode)
+                                        pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
+                                        dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }

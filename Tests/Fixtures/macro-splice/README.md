@@ -1,0 +1,11 @@
+# Shared macro replacements with one parameter occurrence
+
+An ordinary macro whose body contains one parameter occurrence and fixed tokens around it can execute from three existing slices: the body's prefix, its scanned argument and the body's suffix. The frame presents one continuous token sequence to every scanner and retains the original source points, categories, spelling and protection flags. No replacement token array is constructed or hidden behind a computed flattening property.
+
+The single frame keeps the existing execution-step and frame accounting. Raw reads, adjacent literal runs and the four-token `unexpanded` transfer lookahead cross slice boundaries without flattening. Temporarily suspended input retains the same frame and cursor; reusing a frame for a concrete token array explicitly discards its slices. Tests compare actual buffer addresses, copy-on-write isolation, raw tokens and step counts against the materialized path.
+
+Argument scanning still happens before sharing. Prefixes, delimiters, long/protected meanings, unused arguments, outer tokens, saved meanings and assignment callbacks therefore keep their ordinary semantics. Repeated parameters, doubled parameter markers, invalid markers and document-command argument specifications keep their existing materialized replacement path. The original parameter-insertion bound is checked at the same point: the prefix plus argument may contain at most 250,000 tokens; following literal tokens retain the pre-existing macro-body bound. The five-million-token cumulative allocation cap, frame and execution caps, cancellation and deadlines are unchanged.
+
+The allocation counter keeps its existing accounting for materialized token inputs. A shared splice omits a replacement-array charge because that array is not built. This is not a measurement of total scanner allocation, process memory or runtime speed. The bounded three-slice descriptor is still stored in the execution frame.
+
+The eighteen frozen original-engine cases contain fifteen successful trace and physical-DVI comparisons and three explicit original rejections. Independent cross-slice inputs also preserve ligatures and kerning, a multi-token delimiter and the four-token unexpanded lookahead. Public Native and Wasm comparisons are available through `Tools/verify_macro_splice.py`.

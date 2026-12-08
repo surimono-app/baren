@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent\special{color rgb 0 0 0}\special{color push rgb 1 0 0}A%
+\special{ps: 0 0 1 setrgbcolor}B
+\newpage
+\noindent C\special{color pop}D\special{ps: 0 1 0 setrgbcolor}E
+\newpage
+\noindent F
+\end{document}

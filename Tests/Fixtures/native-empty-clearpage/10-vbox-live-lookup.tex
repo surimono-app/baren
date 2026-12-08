@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn\let\OriginalTry\@tryfcolumn
+\def\@makefcolumn#1{\typeout{EMPTY:STALE-MAKE}\OriginalMake#1}
+\def\installhelper{\def\@tryfcolumn##1{\typeout{EMPTY:current-try}\OriginalTry##1}}
+\everyvbox{\typeout{EMPTY:vbox}\global\let\@makefcolumn\OriginalMake\global\everyvbox{}\afterassignment\installhelper}
+\clearpage\typeout{EMPTY:restored=\ifx\@makefcolumn\OriginalMake yes\else no\fi/\ifx\@tryfcolumn\OriginalTry yes\else no\fi}
+X\end{document}

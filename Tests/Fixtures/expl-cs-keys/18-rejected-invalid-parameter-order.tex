@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#2}
+\typeout{CSKEY:declared}
+\keys_set:nn{probe}{command={Value#2}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

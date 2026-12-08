@@ -1,0 +1,13 @@
+\documentclass{article}
+\begin{document}\makeatletter
+\begingroup
+\@colht=30pt\let\@texttop\relax\let\@textbottom\relax
+\def\Show#1{\typeout{COL:#1:255=\ifvoid255 V\else\number\wd255/\number\ht255/\number\dp255\fi;out=\ifvoid\@outputbox V\else\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox\fi;max=\number\maxdepth}}
+\setbox255=\vbox{\hbox{Ag}\kern3pt\penalty8\hbox{B}}
+\@makecol\setbox0=\vbox{\unvcopy\@outputbox\unskip\global\setbox1=\lastbox}
+\typeout{COL:last=\number\wd1/\number\ht1/\number\dp1}
+\setbox2=\vsplit\@outputbox to12pt
+\typeout{COL:split=\number\ht2/\number\dp2;rest=\number\ht\@outputbox/\number\dp\@outputbox}
+\box2\box\@outputbox\box1
+\endgroup
+X\end{document}

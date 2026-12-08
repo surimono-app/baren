@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\BARENvalue{A}
+\tl_set:Nn\l__tl_internal_b_tl{BEFORE}
+\group_begin:
+\globaldefs=1
+\tl_if_eq:NnT\BARENvalue{A}{\immediate\write16{BAREN-EXIST:eq-global=yes}}
+\globaldefs=0
+\group_end:
+\iow_term:x{BAREN-EXIST:eq-global-scratch=\l__tl_internal_b_tl}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

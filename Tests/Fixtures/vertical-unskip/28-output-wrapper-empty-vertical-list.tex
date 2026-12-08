@@ -1,0 +1,6 @@
+\documentclass{article}
+\makeatletter
+\let\savedoutputpage\@outputpage
+\def\@outputpage{\unskip\typeout{UNSKIP:output-tail=\the\lastskip}\savedoutputpage}
+\makeatother
+\begin{document}First\clearpage Second\end{document}

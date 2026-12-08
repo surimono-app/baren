@@ -1,0 +1,3 @@
+\documentclass{article}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\setbox0=\vbox{\hbox{A}\vskip2pt}\setbox1=\vbox{\unvcopy0\N{copy}\unskip\N{unskip}\unvbox0\N{consume}\unskip\N{consume-unskip}\unvbox0\N{void}\setbox2=\lastbox\N{lastbox}}\begin{document}\box1\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.code:n={\typeout{CSKEY:old=#1}}}
+\cs_new_eq:NN\probe_original_constructor:\cs_set_protected:cpe
+\cs_set_protected:Npn\cs_set_protected:cpe#1{\probe_original_constructor:{key~code~>~probe/redirected}}
+\keys_define:nn{probe}{command.cs_set:Np=\probe_result:n#1}
+\cs_set_eq:NN\cs_set_protected:cpe\probe_original_constructor:
+\keys_set:nn{probe}{command=Kept,redirected={New#1}}
+\keys_if_exist:nnTF{probe}{redirected}{\typeout{CSKEY:redirected=yes}}{\typeout{CSKEY:redirected=no}}
+\typeout{CSKEY:result=\probe_result:n{X}}
+\ExplSyntaxOff
+\begin{document}X\end{document}

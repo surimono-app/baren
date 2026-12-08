@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\BARENcallback{
+ \ifx\__tbl_trace:n\typeout
+   \immediate\write16{BAREN-TABLE:callback=enabled}
+ \else
+   \immediate\write16{BAREN-TABLE:callback=disabled}
+ \fi}
+\afterassignment\BARENcallback\DebugTablesOn
+\__tbl_trace:n{BAREN-TABLE:after-callback=on}
+\afterassignment\BARENcallback\DebugTablesOff
+\__tbl_trace:n{\BARENundefined}
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

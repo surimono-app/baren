@@ -374,6 +374,17 @@ extension EngineJob {
             key.checksSetterHook = false
             afterDefinition = [controlToken("__keys_cmd_set:nn")]
                 + braceKeyArgument(symbolList(path.full, point)) + braceKeyArgument(value)
+        case "cs_set:Np", "cs_set:cp", "cs_set_protected:Np", "cs_set_protected:cp",
+             "cs_gset:Np", "cs_gset:cp", "cs_gset_protected:Np", "cs_gset_protected:cp":
+            key.action = .controlSequence("key code > " + path.full)
+            key.checksSetterHook = false
+            let helper = property.hasSuffix(":cp") ? "__keys_cs_set:Ncpn" : "__keys_cs_set:NNpn"
+            let setter = String(property.prefix { $0 != ":" }) + ":Npn"
+            // The original helper scans the target and parameter text and
+            // creates an ordinary protected key action. Keep that stream
+            // intact so current helpers, target categories and extra tokens
+            // have their ordinary TeX effects at declaration and assignment.
+            afterDefinition = [controlToken(helper), controlToken(setter)] + value + braceKeyArgument([])
         case "pass-to-packages":
             let flag = try raw == nil ? "true" : textValue(value)
             guard ["true", "false"].contains(flag) else { throw fail("Invalid pass-to-packages value: " + flag) }

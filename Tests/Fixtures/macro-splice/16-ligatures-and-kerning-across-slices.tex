@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceLig#1{f#1i}
+\def\SplicePair#1{A#1A}
+\def\SpliceRun#1{of#1ce}
+\begin{document}
+\SpliceLig{f} \SplicePair{V} \SpliceRun{fi}\par
+\hbox{\SpliceLig{} \SplicePair{}}
+\typeout{SPLICE:ligatures-and-kerns}
+\end{document}

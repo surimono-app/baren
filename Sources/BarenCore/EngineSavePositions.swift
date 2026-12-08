@@ -72,9 +72,13 @@ extension BarenPage {
             guard step.kind == "rule" else { return step }
             return ruleIndices[step.index].map { PaintStep(kind: "rule", index: $0) }
         }
-        if rules.isEmpty, paths == nil,
-           paintOrder == runs.indices.map({ PaintStep(kind: "run", index: $0) }) {
+        // Anchor carriers must not inhibit the existing removal of an order
+        // needed only by deferred I/O. Other rules and color operations still
+        // keep their explicit order.
+        if rules.allSatisfy({ $0.rotationAnchorID != nil }), paths == nil,
+           paintOrder?.filter({ $0.kind != "rule" }) == runs.indices.map({ PaintStep(kind: "run", index: $0) }) {
             paintOrder = nil
+            anchorOnlyPaintOrder = false
         }
         return positions
     }

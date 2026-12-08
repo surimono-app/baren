@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn\BARENtarget{VALUE}
+\cs_new:Npn\BARENcallback{\immediate\write16{BAREN-EXIST:assignment-fired}}
+\afterassignment\BARENcallback
+\immediate\write16{BAREN-EXIST:before=\cs_if_exist_use:c{BARENtarget}}
+\immediate\write16{BAREN-EXIST:missing=<\cs_if_exist_use:c{BARENmissing}>}
+\def\BARENassigned{DONE}
+\immediate\write16{BAREN-EXIST:after=\BARENassigned}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

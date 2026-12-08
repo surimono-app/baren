@@ -1,0 +1,2 @@
+\documentclass{article}\pagestyle{empty}
+\def\SpliceWrap#1#2{L#2R}\edef\SpliceValue{\SpliceWrap{\undefined}{Second}}\typeout{SPLICE:\meaning\SpliceValue}\begin{document}\SpliceValue\end{document}

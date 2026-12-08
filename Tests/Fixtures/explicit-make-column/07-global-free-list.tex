@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}\makeatletter
+\begingroup
+\@colht=30pt\let\@texttop\relax\let\@textbottom\relax
+\def\Show#1{\typeout{COL:#1:255=\ifvoid255 V\else\number\wd255/\number\ht255/\number\dp255\fi;out=\ifvoid\@outputbox V\else\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox\fi;max=\number\maxdepth}}
+\setbox255=\vbox{\hbox{Ag}}
+\def\@freelist{F}\def\@midlist{M}\maxdepth=7pt\@maxdepth=5pt
+{\@makecol\typeout{COL:inner=\@freelist/\@midlist;max=\number\maxdepth}\global\setbox0=\box\@outputbox}
+\typeout{COL:outer=\@freelist/\@midlist;max=\number\maxdepth}\box0
+\endgroup
+X\end{document}

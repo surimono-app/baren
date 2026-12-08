@@ -15,6 +15,30 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('quarter turns preserve selectable text, outline orientation and the link hit region', async () => {
+  const glyph = (text, slot, x, y, quarterTurns) => ({text, texFont:'cmr10', texSlot:slot,
+    xSP:x*pt, ySP:y*pt, sizeSP:10*pt, advanceSP:5*pt, quarterTurns});
+  const document = {version:1, units:'sp', pages:[{widthSP:200*pt, heightSP:100*pt,
+    anchors:[{id:'rotated', xSP:30*pt, ySP:15*pt}],
+    runs:[{...glyph('A',65,30,20,1),link:'#rotated'},glyph('B',66,30,15,1),
+      glyph('',0,40,25,2),glyph('C',67,50,30,3),glyph('D',68,60,40,0)]}]};
+  const before = JSON.stringify(document);
+  const html = await prerenderHTML(wrap(document));
+  assert.match(html, /id="rotated" transform="translate\(30 15\)"/);
+  assert.match(html, /<a href="#rotated"[^>]*><g transform="rotate\(-90 30 20\)"><text /);
+  assert.match(html, /<g transform="rotate\(-90 30 15\)"><text /);
+  assert.match(html, /<g transform="rotate\(-180 40 25\)"><path /);
+  assert.match(html, /<g transform="rotate\(-270 50 30\)"><text /);
+  assert.equal((html.match(/transform="rotate\(/g)||[]).length, 4);
+  assert.equal((html.match(/data-x-sp=/g)||[]).length, 5);
+  assert.equal(JSON.stringify(document), before);
+  for (const quarterTurns of [-1,4,0.5,'1']) {
+    const invalid = structuredClone(document);
+    invalid.pages[0].runs[0].quarterTurns = quarterTurns;
+    await assert.rejects(prerenderHTML(wrap(invalid)), /Invalid glyph rotation/);
+  }
+});
+
 test('glyph Unicode metadata does not replace drawn text or alter static output', async () => {
   const document = {version:1, units:'sp', producer:'baren-swift', pages:[{
     widthSP:200*pt, heightSP:100*pt, runs:[
@@ -406,4 +430,47 @@ test('physical stock changes the sheet and SVG viewport without scaling TeX coor
   assert.match(html, /<text x="13" y="23"/);
   page.widthSP = 0;
   await assert.rejects(prerenderHTML(wrap({version:1,units:'sp',producer:'baren-swift',pages:[page]})), /Invalid page dimension/);
+});
+
+test('static HTML preserves DOCVIEW for PDF export without executing input scripts', async () => {
+  const view = {pageMode:'UseOutlines', destination:{page:2, kind:'XYZ', parameters:[null,20.5,1.25]}};
+  const html = await prerenderHTML(wrap({...doc, documentView:view}));
+  const metadata = /<script type="application\/json" id="baren-document-view">([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(metadata);
+  assert.deepEqual(JSON.parse(metadata[1]), {documentView:view,pageCount:2});
+  assert.doesNotMatch(html, /input code was run/);
+  assert.doesNotMatch(html, /id="baren-document"/);
+  const withoutView = await prerenderHTML(wrap(doc));
+  assert.equal(html.replace(metadata[0], ''), withoutView);
+});
+
+
+test('precise PGF components survive SVG paths, text grouping and rules', async () => {
+  const precise = [0.25, 0.5, 0.75];
+  const glyph = (text, x, components) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt, fillRGB:0x4080bf,
+    fillRGBComponents:components});
+  const page = {widthSP:200*pt, heightSP:100*pt,
+    runs:[glyph('A',1,precise), glyph('B',6,[0.251,0.5,0.75]), glyph('C',11,precise)],
+    rules:[{xSP:pt,ySP:30*pt,widthSP:3*pt,heightSP:pt,fillRGB:0x4080bf,fillRGBComponents:precise}],
+    paths:[{style:'stroke',segments:[{kind:'move',pointsSP:[pt,pt]},{kind:'line',pointsSP:[8*pt,pt]}],
+      rgb:0x4080bf,rgbComponents:precise,widthSP:pt,lineCap:0,lineJoin:0,miterLimit:10,dashSP:[],dashPhaseSP:0,clips:[]}],
+    paintOrder:[{kind:'path',index:0},{kind:'rule',index:0},{kind:'run',index:0},{kind:'run',index:1},{kind:'run',index:2}]};
+  const input = {version:1,units:'sp',pages:[page]};
+  const before = JSON.stringify(input);
+  const html = await prerenderHTML(wrap(input));
+  assert.match(html, /stroke="rgb\(25%,50%,75%\)"/);
+  assert.match(html, /<rect[^>]*fill="rgb\(25%,50%,75%\)"/);
+  assert.equal((html.match(/<text /g)||[]).length, 3, 'distinct precise inks must not share one text element');
+  assert.match(html, /fill="rgb\(25.1%,50%,75%\)"/);
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('invalid precise RGB data fails before static output is accepted', async () => {
+  const glyph = {text:'A',xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:5*pt,fillRGB:0x4080bf};
+  for (const components of [[],[0,1],[0,0,0,1],[-0.1,0,0],[0,1.1,0],[0,null,0],[0,'0.5',1],[0,0,0]]) {
+    const input = {version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,
+      runs:[{...glyph,fillRGBComponents:components}]}]};
+    await assert.rejects(prerenderHTML(wrap(input)), /sRGB components|packed projection/);
+  }
 });

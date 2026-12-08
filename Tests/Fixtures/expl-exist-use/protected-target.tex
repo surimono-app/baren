@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new_protected:Npn \BARENprotected { \iow_term:n { BAREN-EXIST:protected-ran } }
+\tl_set:Nx \l_tmpa_tl { \cs_if_exist_use:c {BARENprotected} }
+\tl_if_eq:NnTF \l_tmpa_tl {\BARENprotected}
+ {\iow_term:n {BAREN-EXIST:protected-retained=yes}}
+ {\iow_term:n {BAREN-EXIST:protected-retained=no}}
+\tl_use:N \l_tmpa_tl
+\ExplSyntaxOff
+\begin{document}\end{document}

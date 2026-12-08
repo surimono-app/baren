@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\footnotetext{Leading note.}\N{leading-insert}\hbox{X}\N{following-box}
+\noindent End.\end{document}

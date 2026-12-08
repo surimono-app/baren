@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}\makeatletter
+\let\OriginalMake\@makefcolumn\let\OriginalTry\@tryfcolumn
+\def\@makefcolumn#1{\typeout{EMPTY:make=\the\currentgrouplevel/\the\currentgrouptype}\OriginalMake#1\typeout{EMPTY:make-end=\if@fcolmade made\else empty\fi}}
+\def\@tryfcolumn#1{\typeout{EMPTY:try=\the\currentgrouplevel/\the\currentgrouptype}\OriginalTry#1}
+\clearpage\typeout{EMPTY:after=\the\deadcycles/\the\c@page}
+\let\@makefcolumn\OriginalMake\let\@tryfcolumn\OriginalTry
+X\end{document}

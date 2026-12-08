@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{command.cs_set:Np={\probe_result:w P#1,#2\q_stop}}
+\keys_set:nn{probe}{command={[#2/#1]}}
+\typeout{CSKEY:delimited=\probe_result:w P{A,B},C\q_stop}
+\ExplSyntaxOff
+\begin{document}X\end{document}

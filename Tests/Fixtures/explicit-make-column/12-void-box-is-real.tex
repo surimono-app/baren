@@ -1,0 +1,9 @@
+\documentclass{article}
+\begin{document}\makeatletter
+\begingroup
+\@colht=30pt\let\@texttop\relax\let\@textbottom\relax
+\def\Show#1{\typeout{COL:#1:255=\ifvoid255 V\else\number\wd255/\number\ht255/\number\dp255\fi;out=\ifvoid\@outputbox V\else\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox\fi;max=\number\maxdepth}}
+\setbox255=\box\voidb@x\@makecol
+\typeout{COL:output-is-vbox=\ifvbox\@outputbox T\else F\fi}\Show{void}\box\@outputbox
+\endgroup
+X\end{document}

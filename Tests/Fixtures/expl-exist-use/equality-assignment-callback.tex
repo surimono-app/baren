@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\BARENvalue{ALTERED}
+\tl_set:Nn\l__tl_internal_b_tl{SAVED}
+\cs_new:Npn\BARENcallback{\immediate\write16{BAREN-EXIST:eq-callback-level=\the\currentgrouplevel}\tl_set:Nn\l__tl_internal_b_tl{ALTERED}}
+\afterassignment\BARENcallback
+\tl_if_eq:NnTF\BARENvalue{OTHER}{\iow_term:n{BAREN-EXIST:eq-after-callback=yes}}{\iow_term:n{BAREN-EXIST:eq-after-callback=no}}
+\iow_term:x{BAREN-EXIST:eq-scratch-restored=\l__tl_internal_b_tl}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

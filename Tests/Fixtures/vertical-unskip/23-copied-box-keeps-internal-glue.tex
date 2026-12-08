@@ -1,0 +1,7 @@
+\documentclass{article}
+\setbox0=\vbox{\hbox{A}\vskip3pt}
+\typeout{UNSKIP:source-size=\the\ht0/\the\dp0}
+\begin{document}
+\copy0\unskip\typeout{UNSKIP:copied-tail=\the\lastskip}
+\copy0\unskip\typeout{UNSKIP:source-still=\the\ht0/\the\dp0}
+\end{document}

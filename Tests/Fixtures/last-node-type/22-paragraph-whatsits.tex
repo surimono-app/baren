@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\N#1{\count255=\lastnodetype\relax\typeout{NODE:#1=\the\count255}}
+\begin{document}
+\noindent X\special{color gray 0}\write16{LATER}\pdfsavepos\par\N{boxed-whatsits}
+\noindent End.\end{document}
