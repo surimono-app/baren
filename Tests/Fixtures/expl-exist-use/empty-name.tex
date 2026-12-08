@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_term:x{BAREN-EXIST:empty-absent=<\cs_if_exist_use:c{}>}
+\ifcsname\endcsname\iow_term:n{BAREN-EXIST:empty-created=yes}\else\iow_term:n{BAREN-EXIST:empty-created=no}\fi
+\exp_after:wN\def\csname\endcsname{EMPTY}
+\iow_term:x{BAREN-EXIST:empty-defined=\cs_if_exist_use:c{}}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-callback.tex": {
+      "sha256": "dad1e59af7b5c8f3ff95c0fb28973c0e166e4867229f85155eadcb704482b118",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:entry=42/T",
+        "BAREN-PREAM:after-hook=macro:->HOOK&HOOK\\hskip \\tabcolsep "
+      ],
+      "errors": []
+    },
+    "at-expressions.tex": {
+      "sha256": "91b4177329c93b1046586701dbe969112b9c4f30ccddb563bee757e221c5808c",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:at=macro:->LEFT{\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }{M}ID&{\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }RIGHT",
+        "BAREN-PREAM:at-state=4,4,2,F",
+        "BAREN-PREAM:at-empty=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }&{\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:at-empty-state=0,0,2,F"
+      ],
+      "errors": []
+    },
+    "current-helpers.tex": {
+      "sha256": "57e2a13630dd4fb3439e6748c3aec07c2bb4c93e9243040604e19be9afdb8a60",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:current-class=macro:->CUSTOM&CUSTOM\\hskip \\tabcolsep ",
+        "BAREN-PREAM:current-sep=macro:->SEP{\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }SEP&SEP{\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }SEP"
+      ],
+      "errors": []
+    },
+    "error-callback.tex": {
+      "sha256": "cf99b7e812c230877277f021f33d2013c6ca17d33158f24542c592397d72eea5",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:error=Illegal character in array arg",
+        "BAREN-PREAM:help=You're in trouble here.  Try typing  <return>  to proceed. / If that doesn't work, type  X <return>  to quit.",
+        "BAREN-PREAM:recovered=macro:->\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep "
+      ],
+      "errors": []
+    },
+    "expanded-preamble.tex": {
+      "sha256": "699b78a32ce57302b6bb3e1ac753011b09a443f28c223c006b009c509d6eb6d4",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:expanded=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:expanded-state=0,0,2,F",
+        "BAREN-PREAM:expanded-repeat=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:expanded-repeat-state=0,0,2,F"
+      ],
+      "errors": []
+    },
+    "math-columns.tex": {
+      "sha256": "a062196e02478ad96b76e401269ef25cb0acff62f4a43c96b6159e5071bc86a7",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:math=macro:->\\hskip \\arraycolsep \\hfil $\\relax \\@sharp $\\hfil $+$&$\\relax \\@sharp $\\hfil \\hskip \\arraycolsep &\\hskip \\arraycolsep \\hfil $\\relax \\@sharp $\\hskip \\arraycolsep "
+      ],
+      "errors": []
+    },
+    "negative/missing-at-expression.tex": {
+      "sha256": "25d467e398e13a7904278410404f214e3011d98c60366c5f6c93044d02ee9380",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Missing @-exp in array arg."
+      ]
+    },
+    "negative/missing-paragraph-width.tex": {
+      "sha256": "b2905da7eea32e2881d33131f5580205fd1eb556ca8e97dfc777bcb0d847c12f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Missing p-arg in array arg."
+      ]
+    },
+    "negative/outer-physical-rules.tex": {
+      "sha256": "81366522ab8228c36ccd090e251ed5c75d8ad31ba505bff12cea3f59f45b5cd4",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/outer-physical-text.tex": {
+      "sha256": "4c2c09f762785d67c9025f13d1f7ccc5cba9f7664eb7b45087588a8e3b82ba66",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/unknown-column.tex": {
+      "sha256": "d9820be8ec349af1b309b61f29f43b1780115e4d72916f8f434bdab055b977f2",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Illegal character in array arg."
+      ]
+    },
+    "paragraph-column.tex": {
+      "sha256": "f037c1132e350e084b86f0680ce4fb9a3e83ad52725dd9b0cb3f7ad6f5037991",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:paragraph=macro:->\\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth \\hskip \\tabcolsep \\@startpbox {18pt}\\ignorespaces \\@sharp \\@endpbox \\hskip \\tabcolsep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth ",
+        "BAREN-PREAM:paragraph-state=1,1,2,F",
+        "BAREN-PREAM:paragraph-expression=macro:->\\hskip \\tabcolsep \\@startpbox {2\\tabcolsep }\\ignorespaces \\@sharp \\@endpbox \\hskip \\tabcolsep &\\hskip \\tabcolsep \\@startpbox {10pt}\\ignorespaces \\@sharp \\@endpbox \\hskip \\tabcolsep ",
+        "BAREN-PREAM:paragraph-expression-state=5,5,0,F"
+      ],
+      "errors": []
+    },
+    "physical-rules.tex": {
+      "sha256": "2081dfd0ae07a559c73d49983f8ee1a92cb185cff036e3db6e5587e4aef8121c",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "physical-text.tex": {
+      "sha256": "dd7424fd99f145f326a159b12de4ea6afdf70c9e9ef137bb962309d7b6609ad7",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "protected-insertion.tex": {
+      "sha256": "4628f91f2ffca1cf0b442aa3d70d3a9df534686f6d3d07dffd03947deab05774",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:protected=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\protect \\BARENrobust &{\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:protected-state=0,0,2,F",
+        "BAREN-PREAM:unprotected=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }EXPANDED&{\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:unprotected-state=0,0,2,F"
+      ],
+      "errors": []
+    },
+    "repetition.tex": {
+      "sha256": "c9924bc6c756bf9cdf638555ee44452b2b4691e7c211076d2a572641613a724d",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:repeat=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:repeat-state=0,0,2,F",
+        "BAREN-PREAM:nested=macro:->\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:nested-state=0,0,1,F",
+        "BAREN-PREAM:zero=macro:->",
+        "BAREN-PREAM:zero-state=6,0,0,T"
+      ],
+      "errors": []
+    },
+    "rules.tex": {
+      "sha256": "6e4396eda9e5f89dc8b1f7c42f3696772b14bd13f44338fd9bfd6d5970b8bb34",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:rules=macro:->\\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth \\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth \\hskip \\doublerulesep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth ",
+        "BAREN-PREAM:rules-state=1,1,2,F",
+        "BAREN-PREAM:only-rules=macro:->\\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth \\hskip \\doublerulesep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth \\hskip \\doublerulesep \\hskip -.5\\arrayrulewidth \\vrule width\\arrayrulewidth \\hskip -.5\\arrayrulewidth ",
+        "BAREN-PREAM:only-rules-state=1,1,0,T"
+      ],
+      "errors": []
+    },
+    "scope-and-alias.tex": {
+      "sha256": "20891563e7a606a59752b3c0087e3ec3d4ac1d6ec6b8dbf0d0b768fa68e7ece9",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:saved=macro:->\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:current=macro:->REPLACED",
+        "BAREN-PREAM:restored=OUTER/42"
+      ],
+      "errors": []
+    },
+    "simple-columns.tex": {
+      "sha256": "99c0380735b5df9ea4515218a71eabd2e6eed6cbd02015a2708f46f8ef20627e",
+      "exit": 0,
+      "trace": [
+        "BAREN-PREAM:rllr=macro:->\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:rllr-state=0,0,2,F",
+        "BAREN-PREAM:clr=macro:->\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hskip 1sp\\ignorespaces \\@sharp \\unskip \\hfil }\\hskip \\tabcolsep &\\hskip \\tabcolsep {\\hfil \\hskip 1sp\\ignorespaces \\@sharp \\unskip }\\hskip \\tabcolsep ",
+        "BAREN-PREAM:clr-state=0,0,2,F",
+        "BAREN-PREAM:empty=macro:->",
+        "BAREN-PREAM:empty-state=6,0,0,T"
+      ],
+      "errors": []
+    }
+  }
+}

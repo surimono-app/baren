@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\tabskip=3pt
+\setbox0\vbox{\halign{\hfil#\hfil&\hfil#\hfil\cr \multispan{2}Longer\hfil\cr A&B\cr}}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

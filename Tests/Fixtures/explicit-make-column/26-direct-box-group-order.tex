@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}\newtoks\SavedOutput\newcount\Calls
+\begin{document}\makeatletter
+\SavedOutput=\output
+\@colht=27pt\vsize=27pt\let\@texttop\relax\let\@textbottom\relax
+\def\Show#1{\typeout{COL:#1:255=\ifvoid255 V\else\number\wd255/\number\ht255/\number\dp255\fi;out=\ifvoid\@outputbox V\else\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox\fi;group=\number\currentgrouptype}}
+\output={\global\advance\Calls1\relax\Show{entry}\@makecol\ifnum\Calls=1\global\setbox7=\box\@outputbox\else\global\setbox8=\box\@outputbox\fi}
+\def\AfterBox{\edef\Depth{\number\prevdepth}\typeout{COL:after-box:calls=\the\Calls;depth=\Depth}}
+\setbox0=\vbox{\hbox{Ag}\penalty-10000}\unvbox0
+{\hbox{\aftergroup\AfterBox Bg}}\edef\Depth{\number\prevdepth}\typeout{COL:outer-depth=\Depth}\penalty-10000
+\output=\SavedOutput\vsize=\textheight\@colht=\textheight
+\noindent\box7\newpage\noindent\box8\newpage
+X\end{document}

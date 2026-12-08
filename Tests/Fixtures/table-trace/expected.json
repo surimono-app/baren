@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "assignment-callback.tex": {
+      "sha256": "a00c1cdb6125967c284458e56abb335239fae88119977808d3b9151bf3ec6c27",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:callback=enabled",
+        "BAREN-TABLE:after-callback=on",
+        "BAREN-TABLE:callback=disabled"
+      ],
+      "errors": []
+    },
+    "between-rows.tex": {
+      "sha256": "37870efcd02d4decd18cbe86c2461bc8a9983424134cd1b84fa4cc17e80c8d30",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:between-rows",
+        "BAREN-TABLE:between-rows",
+        "BAREN-TABLE:between-rows"
+      ],
+      "errors": []
+    },
+    "capture-and-live.tex": {
+      "sha256": "a6c0415229dc789326553ed9d3cbcbefeb3d94df3b1168dfdaa60a286d8cdfa9",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:first=captured",
+        "BAREN-TABLE:second=current",
+        "BAREN-TABLE:off-helper=captured",
+        "BAREN-TABLE:later-helper=current",
+        "BAREN-TABLE:saved-default=done"
+      ],
+      "errors": []
+    },
+    "current-setter.tex": {
+      "sha256": "99c54390c049696c3d2e304df0f783863fee9313142dfe234f41e94876b84a05",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:setter=\\__tbl_trace:n/\\typeout",
+        "BAREN-TABLE:enabled",
+        "BAREN-TABLE:setter=\\__tbl_trace:n/\\use_none:n"
+      ],
+      "errors": []
+    },
+    "default.tex": {
+      "sha256": "8e811dfd9a202d0552818702b49fc4526e5837f0ca98b11b9011fa970a1cf2b6",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:default=AB",
+        "BAREN-TABLE:default-meaning=yes"
+      ],
+      "errors": []
+    },
+    "edef.tex": {
+      "sha256": "d56a73c22cdabac84b82d874059399707b5400eefcc837ee59bee1b394fd9776",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:default-on-edef=macro:->\\cs_set_eq:NN ",
+        "BAREN-TABLE:default-off-edef=macro:->\\cs_set_eq:NN ",
+        "BAREN-TABLE:enabled-on-edef=macro:->\\cs_set_eq:NN \\__tbl_trace:n \\typeout ",
+        "BAREN-TABLE:after-execution=on"
+      ],
+      "errors": []
+    },
+    "globaldefs.tex": {
+      "sha256": "e841d05efd493923a95684f316a2f9b72ebbbb45303d70e48154aa8b6406cb35",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:global-on=retained",
+        "BAREN-TABLE:negative-globaldefs=restored"
+      ],
+      "errors": []
+    },
+    "on-off.tex": {
+      "sha256": "aecaa5b4bf9989aa10c028b6531d88891a2ff9d918160cabe71dd252a23898bc",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:on=expanded",
+        "BAREN-TABLE:off=done"
+      ],
+      "errors": []
+    },
+    "scope-and-saved.tex": {
+      "sha256": "49800b397147e65d09c1199712063dfbff5e696e1aad88129378ff4c42fb8018",
+      "exit": 0,
+      "trace": [
+        "BAREN-TABLE:outer=on",
+        "BAREN-TABLE:inner=on",
+        "BAREN-TABLE:restored=on",
+        "BAREN-TABLE:replacement"
+      ],
+      "errors": []
+    }
+  }
+}

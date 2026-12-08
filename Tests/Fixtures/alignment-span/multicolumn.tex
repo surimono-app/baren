@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv
+\@mkpream{rlr}\edef\BARENpream{\halign\bgroup\@preamble\cr}\let\@sharp#
+\setbox0\vbox{\BARENpream A&B&C\cr\multicolumn{2}{|c|}{Wide heading}&D\cr E&F&G\cr\egroup}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

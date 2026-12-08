@@ -22,7 +22,7 @@ private struct ClassicDVIWriter {
     var data = Data()
     var fonts: [Font] = []
     var fontIDs: [Font: UInt8] = [:]
-    var ink = 0
+    var ink = RGBComponents(packed: 0)
     var selected: UInt8?
     var x: Int64 = 0
     var y: Int64 = 0
@@ -89,11 +89,14 @@ private struct ClassicDVIWriter {
         if newY != y { data.append(160); try word(newY - y); y = newY }
     }
 
-    mutating func setInk(_ rgb: Int?) throws {
-        let next = rgb ?? 0
-        guard (0...0xffffff).contains(next) else { throw error("invalid RGB color") }
+    mutating func setInk(_ rgb: Int?, components: RGBComponents?) throws {
+        guard rgb.map({ (0...0xffffff).contains($0) }) ?? true else { throw error("invalid RGB color") }
+        if let components, let rgb, components.packed != rgb {
+            throw error("RGB components do not match their packed projection")
+        }
+        let next = components ?? RGBComponents(packed: rgb ?? 0)
         if next == ink { return }
-        let channels = [16, 8, 0].map { String(Double((next >> $0) & 255) / 255) }
+        let channels = next.values.map { String($0) }
         try special("color rgb " + channels.joined(separator: " "))
         ink = next
     }
@@ -103,7 +106,7 @@ private struct ClassicDVIWriter {
               let font = glyph.texFont, let slot = glyph.texSlot else {
             throw error("expected an encoded Computer Modern glyph")
         }
-        try setInk(glyph.fillRGB)
+        try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
         try select(Font(name: font, size: glyph.sizeSP))
         try move(glyph.xSP, glyph.ySP)
         if let turn = glyph.quarterTurns, turn != .zero {
@@ -129,7 +132,7 @@ private struct ClassicDVIWriter {
     }
 
     mutating func rule(_ rule: PageRule) throws {
-        try setInk(rule.fillRGB)
+        try setInk(rule.fillRGB, components: rule.fillRGBComponents)
         guard rule.widthSP >= 0, rule.heightSP >= 0,
               let y = Int32(exactly: rule.ySP), let h = Int32(exactly: rule.heightSP) else {
             throw error("invalid rule rectangle")
@@ -289,7 +292,7 @@ private struct ClassicDVIWriter {
             for item in page.rules { try rule(item) }
             for item in page.runs { try run(item) }
         }
-        try setInk(nil)
+        try setInk(nil, components: nil)
         data.append(140)
     }
 

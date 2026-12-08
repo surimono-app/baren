@@ -159,8 +159,11 @@ extension EngineJob {
         // the body here, before the running heads and folio are attached.
         // Read the current meaning after output-entry actions, since an
         // afterassignment callback can replace it during this output group.
-        if isDefined(.control("@makecol")) {
+        if try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol") {
             throw fail("A redefined @makecol in native column output is unsupported")
+        }
+        if try !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats") {
+            throw fail("A redefined @combinefloats in native column output is unsupported")
         }
         let value = state.dimensions["@maxdepth", default: 0]
         state.dimensions["maxdepth"] = value

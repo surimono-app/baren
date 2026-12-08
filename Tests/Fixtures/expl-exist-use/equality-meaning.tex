@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\long\def\BARENlong{A}
+\def\BARENshort{A}
+\protected\long\def\BARENprotected{A}
+\tl_if_eq:NnTF\BARENlong{A}{\iow_term:n{BAREN-EXIST:eq-long=yes}}{\iow_term:n{BAREN-EXIST:eq-long=no}}
+\tl_if_eq:NnTF\BARENshort{A}{\iow_term:n{BAREN-EXIST:eq-short=yes}}{\iow_term:n{BAREN-EXIST:eq-short=no}}
+\tl_if_eq:NnTF\BARENprotected{A}{\iow_term:n{BAREN-EXIST:eq-protected=yes}}{\iow_term:n{BAREN-EXIST:eq-protected=no}}
+\tl_set:Nn\BAREN{a}
+\group_begin:\catcode`a=12\relax
+\tl_if_eq:NnTF\BAREN{a}{\iow_term:n{BAREN-EXIST:eq-category=yes}}{\iow_term:n{BAREN-EXIST:eq-category=no}}
+\group_end:
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

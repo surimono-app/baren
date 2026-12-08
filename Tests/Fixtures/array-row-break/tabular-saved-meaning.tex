@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\setbox\@arstrutbox\hbox{\vrule width0pt height8pt depth3pt}
+\let\BARENrow\@tabularcr
+\edef\BARENheld{\BARENrow}
+\typeout{BAREN-ROW:held=\meaning\BARENheld}
+\def\@tabularcr{CHANGED}
+\setbox0\vbox{\halign{#&#\cr A&B\BARENrow C&D\BARENrow}}
+
+\typeout{BAREN-ROW:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

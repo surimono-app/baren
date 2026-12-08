@@ -1,0 +1,5 @@
+\documentclass{article}
+\ExplSyntaxOn
+\outer\def\BARENouter{OUTER}\cs_if_exist_use:c{BARENouter}
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

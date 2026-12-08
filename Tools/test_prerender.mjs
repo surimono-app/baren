@@ -443,3 +443,34 @@ test('static HTML preserves DOCVIEW for PDF export without executing input scrip
   const withoutView = await prerenderHTML(wrap(doc));
   assert.equal(html.replace(metadata[0], ''), withoutView);
 });
+
+
+test('precise PGF components survive SVG paths, text grouping and rules', async () => {
+  const precise = [0.25, 0.5, 0.75];
+  const glyph = (text, x, components) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt, fillRGB:0x4080bf,
+    fillRGBComponents:components});
+  const page = {widthSP:200*pt, heightSP:100*pt,
+    runs:[glyph('A',1,precise), glyph('B',6,[0.251,0.5,0.75]), glyph('C',11,precise)],
+    rules:[{xSP:pt,ySP:30*pt,widthSP:3*pt,heightSP:pt,fillRGB:0x4080bf,fillRGBComponents:precise}],
+    paths:[{style:'stroke',segments:[{kind:'move',pointsSP:[pt,pt]},{kind:'line',pointsSP:[8*pt,pt]}],
+      rgb:0x4080bf,rgbComponents:precise,widthSP:pt,lineCap:0,lineJoin:0,miterLimit:10,dashSP:[],dashPhaseSP:0,clips:[]}],
+    paintOrder:[{kind:'path',index:0},{kind:'rule',index:0},{kind:'run',index:0},{kind:'run',index:1},{kind:'run',index:2}]};
+  const input = {version:1,units:'sp',pages:[page]};
+  const before = JSON.stringify(input);
+  const html = await prerenderHTML(wrap(input));
+  assert.match(html, /stroke="rgb\(25%,50%,75%\)"/);
+  assert.match(html, /<rect[^>]*fill="rgb\(25%,50%,75%\)"/);
+  assert.equal((html.match(/<text /g)||[]).length, 3, 'distinct precise inks must not share one text element');
+  assert.match(html, /fill="rgb\(25.1%,50%,75%\)"/);
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('invalid precise RGB data fails before static output is accepted', async () => {
+  const glyph = {text:'A',xSP:pt,ySP:20*pt,sizeSP:10*pt,advanceSP:5*pt,fillRGB:0x4080bf};
+  for (const components of [[],[0,1],[0,0,0,1],[-0.1,0,0],[0,1.1,0],[0,null,0],[0,'0.5',1],[0,0,0]]) {
+    const input = {version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,
+      runs:[{...glyph,fillRGBComponents:components}]}]};
+    await assert.rejects(prerenderHTML(wrap(input)), /sRGB components|packed projection/);
+  }
+});

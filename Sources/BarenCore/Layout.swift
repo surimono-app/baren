@@ -665,7 +665,7 @@ struct ParagraphLayout {
                 let delta = (run.quarterTurns ?? .zero).vector(offset, 0)
                 result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: run.xSP + delta.x, ySP: run.ySP + delta.y, sizeSP: run.sizeSP,
                     advanceSP: glyph.width, role: run.role, link: run.link, source: run.source,
-                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, quarterTurns: run.quarterTurns))
+                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns))
                 offset += glyph.width + glyph.kernAfter
             }
         }

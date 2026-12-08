@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "current-helpers.tex": {
+      "sha256": "1ba27bd672e55d66ad6d4e9e0640525e86255b55f445a800b58a19424385fb94",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:positive=2pt",
+        "BAREN-ROW:nonpositive=-1pt",
+        "BAREN-ROW:box=15.13892pt/29.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "negative/invalid-dimension.tex": {
+      "sha256": "5e230b6e79faadcaf1eb86a17a75e32b372a6918512367f4bc513ffab70c85f6",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing number, treated as zero."
+      ]
+    },
+    "negative-gap.tex": {
+      "sha256": "4126b6d629e104caed9b779727c318d5c5a2c984609cab0cf82eefc935c4f17e",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/16.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "plain.tex": {
+      "sha256": "3c0e4f5733415fffa766f8e22c19866f78578a9837670b8dc4bc80f3bf25e043",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "positive-depth.tex": {
+      "sha256": "f041fe6c15628cadb02fcaa0b34470513b2b3c246e0d9905955f314b1ebfd983",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/22.66663pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "saved-meaning.tex": {
+      "sha256": "1da238353fc4cafb9e0b95e4f7cd55e26dae1f4cc7e13dd97ed273aa5e135004",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:held=macro:->\\BARENrow ",
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "star.tex": {
+      "sha256": "4987ce21c524602af950b683893480d8ede8aa00ab61157dabfc029779959f10",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "zero-gap.tex": {
+      "sha256": "01ecbd64a968b4934aa4186bb3e7403f30e1ab0ef7aa37f8c5648829bcae7f67",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-current-helpers.tex": {
+      "sha256": "c3a8310e53e6aa0f41bfdb5bfbe10cdbf96c5547160dddd2f0d8b7c0facda648",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:positive=2pt",
+        "BAREN-ROW:nonpositive=-1pt",
+        "BAREN-ROW:box=15.13892pt/29.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-negative-gap.tex": {
+      "sha256": "4419bd24c59ad68ce5ae19817e6475bb0bf5eb4d5182c06b75ce4c1c17d5ab8c",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/16.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-plain.tex": {
+      "sha256": "31a1bb72314aba4d4cfc424c8c205f72758cc8572d0a112969e2981d461774ea",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-positive-depth.tex": {
+      "sha256": "5400b18e0b9d877f964bb8cefd778cb754c353edcb53f5b7dd8308c0207c38d5",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/22.66663pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-saved-meaning.tex": {
+      "sha256": "32090655c8610320171f833ed725599cf158dac0034a1ba4cba25e68ce46ff67",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:held=macro:->\\BARENrow ",
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-star.tex": {
+      "sha256": "45dd529fe240768b93161237dc5be44b96cb4335b9a72494c394c93c8986f719",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "tabular-zero-gap.tex": {
+      "sha256": "3030e158e662ef94173e9890646ffc239f78283e288d8306c1e1cd6e221fed44",
+      "exit": 0,
+      "trace": [
+        "BAREN-ROW:box=15.13892pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "negative/tabular-invalid-dimension.tex": {
+      "sha256": "81cd7b0bebbf8cf29f6ac448bcb7eaa39bbefb8cd59bcceb262b2653ed591c3c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing number, treated as zero."
+      ]
+    }
+  }
+}

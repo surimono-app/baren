@@ -36,6 +36,8 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var outlineSizeSP: Int64? = nil
     /// Packed sRGB as 0xRRGGBB. Absent when the document uses default ink.
     public internal(set) var fillRGB: Int? = nil
+    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    public internal(set) var fillRGBComponents: RGBComponents? = nil
     /// Counterclockwise quarter turns of the physical glyph about its baseline
     /// origin. Advances and glyph offsets remain in the glyph's local axes.
     public internal(set) var quarterTurns: QuarterTurn? = nil
@@ -44,6 +46,8 @@ public struct GlyphRun: Codable, Sendable {
 public struct PageRule: Codable, Sendable {
     public let xSP, ySP, widthSP, heightSP: Int64
     public internal(set) var fillRGB: Int? = nil
+    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    public internal(set) var fillRGBComponents: RGBComponents? = nil
     // A zero-size driver node follows the same box placement, vertical glue,
     // float and page-break translations as a rule. Resolve it before export.
     var pgf: PGFSpecial? = nil
@@ -54,7 +58,7 @@ public struct PageRule: Codable, Sendable {
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
     var savesPosition = false
-    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB }
+    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents }
 }
 
 public struct PageAnchor: Codable, Sendable {

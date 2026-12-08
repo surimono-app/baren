@@ -49,6 +49,7 @@ final class EmptyClearPageOutputTests: XCTestCase {
     func testReturnedWriteWaitsForPhysicalOutput() throws { try compare("08-deferred-return.tex") }
     func testLocalOutputAssignmentRestoresAfterGroup() throws { try compare("09-local-output-restoration.tex") }
     func testColumnAndDoublePageCommandsUseTheCallback() throws { try compare("10-column-switch.tex") }
+    func testOuterOutputAftergroupTokensAreDiscarded() throws { try compare("16-outer-aftergroup.tex") }
 
     func testDiscardedPriorWriteNeverRuns() throws { try compare("19-discard-prior-write.tex") }
     func testReturnedPriorWriteWaitsForPhysicalOutput() throws { try compare("20-return-prior-write.tex") }

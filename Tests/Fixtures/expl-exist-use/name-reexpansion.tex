@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \BARENfirst {FIRST}
+\cs_new:Npn \BARENsecond {SECOND}
+\cs_new:Npn \BARENname {
+ \ifcsname BARENmarker\endcsname BARENsecond
+ \else \exp_after:wN\use_none:n\csname BARENmarker\endcsname BARENfirst\fi}
+\iow_term:x {BAREN-EXIST:second-name=\cs_if_exist_use:c {\BARENname}}
+\ifcsname BARENmarker\endcsname\iow_term:n{BAREN-EXIST:marker=created}\fi
+\cs_undefine:c{BARENmarker}
+\cs_undefine:N\BARENfirst
+\iow_term:x {BAREN-EXIST:missing-first=<\cs_if_exist_use:c {\BARENname}>}
+\ifcsname BARENmarker\endcsname\iow_term:n{BAREN-EXIST:missing-marker=created}\fi
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

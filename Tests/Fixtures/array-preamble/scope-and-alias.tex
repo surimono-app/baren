@@ -1,0 +1,18 @@
+\documentclass{article}
+\makeatletter
+\def\BARENsetup{\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv}
+\long\def\BARENinspect#1#2{\begingroup\BARENsetup\@mkpream{#2}%
+\typeout{BAREN-PREAM:#1=\meaning\@preamble}%
+\typeout{BAREN-PREAM:#1-state=\the\@lastchclass,\the\@chclass,\the\@chnum,\if@firstamp T\else F\fi}\endgroup}
+\def\@preamble{OUTER}\@lastchclass=42\relax
+\let\BARENsaved\@mkpream
+\begingroup
+\BARENsetup
+\def\@mkpream#1{\def\@preamble{REPLACED}}
+\BARENsaved{lr}
+\typeout{BAREN-PREAM:saved=\meaning\@preamble}
+\@mkpream{lr}\typeout{BAREN-PREAM:current=\meaning\@preamble}
+\endgroup
+\typeout{BAREN-PREAM:restored=\@preamble/\the\@lastchclass}
+\makeatother
+\begin{document}Probe.\end{document}

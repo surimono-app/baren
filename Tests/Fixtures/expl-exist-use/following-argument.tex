@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \BARENarg #1 { [#1] }
+\iow_term:x { BAREN-EXIST:argument=\cs_if_exist_use:c { BARENarg } {ARG} }
+\ExplSyntaxOff
+\begin{document}\end{document}

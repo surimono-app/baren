@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\tabskip=2pt
+\setbox0\vbox{\halign{#&#&#\cr A&B&C\cr \multispan3Long\cr}\global\setbox1\lastbox}
+\setbox2\hbox{\unhcopy1\unskip\global\setbox3\lastbox\unskip\global\setbox4\lastbox\unskip\global\setbox5\lastbox}
+\typeout{BAREN-SPAN:nodes=\the\wd5/\the\wd4/\the\wd3}
+\setbox0\vbox{\box0\box1}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

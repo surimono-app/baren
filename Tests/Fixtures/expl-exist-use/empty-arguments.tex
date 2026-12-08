@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \BARENempty #1 {}
+\cs_new:Npn \BARENlong #1 {[\tl_to_str:n{#1}]}
+\iow_term:x {BAREN-EXIST:empty=<\cs_if_exist_use:c {BARENempty}{ARG}>TAIL}
+\iow_term:x {BAREN-EXIST:group=\cs_if_exist_use:c {BARENlong}{{A}B}}
+\cs_if_exist_use:c {BARENempty}{\par}
+\iow_term:n {BAREN-EXIST:long-argument=accepted}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}

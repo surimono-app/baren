@@ -17,11 +17,22 @@
     if (points <= 0 || points > 4000) throw new Error("Invalid page dimension: " + field);
     return points;
   };
-  const ink = (rgb) => {
-    if (rgb == null) return "currentColor";
-    if (!Number.isInteger(rgb) || rgb < 0 || rgb > 0xffffff) throw new Error("Invalid sRGB ink");
-    return "#" + rgb.toString(16).padStart(6, "0");
+  const ink = (rgb, components) => {
+    if (rgb != null && (!Number.isInteger(rgb) || rgb < 0 || rgb > 0xffffff)) {
+      throw new Error("Invalid sRGB ink");
+    }
+    if (components != null) {
+      if (!Array.isArray(components) || components.length !== 3 ||
+          !components.every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+        throw new Error("Invalid sRGB components");
+      }
+      const packed = components.reduce((value, channel) => (value << 8) | Math.round(channel * 255), 0);
+      if (rgb != null && packed !== rgb) throw new Error("RGB components do not match their packed projection");
+      return "rgb(" + components.map(value => String(value * 100) + "%").join(",") + ")";
+    }
+    return rgb == null ? "currentColor" : "#" + rgb.toString(16).padStart(6, "0");
   };
+  const sameInk = (a, b) => ink(a.fillRGB, a.fillRGBComponents) === ink(b.fillRGB, b.fillRGBComponents);
   const linkURL = (s) => {
     if (typeof s !== "string" || /[\x00-\x1f\x7f]/.test(s)) return null;
     // PageDocument stores the literal TeX anchor name. Escape it exactly once
@@ -70,7 +81,7 @@
       }
       function addRule(r) {
         svg.append(make("rect", {x:unit(r.xSP,"x"), y:unit(r.ySP,"y"),
-          width:unit(r.widthSP,"width"), height:unit(r.heightSP,"height"), fill:ink(r.fillRGB)}));
+          width:unit(r.widthSP,"width"), height:unit(r.heightSP,"height"), fill:ink(r.fillRGB, r.fillRGBComponents)}));
       }
       function pathData(segments) {
         return segments.map(segment => {
@@ -86,7 +97,7 @@
         if (path.style === "stroke") {
           if (![0,1,2].includes(path.lineCap) || ![0,1,2].includes(path.lineJoin) ||
               !Number.isFinite(path.miterLimit) || path.miterLimit < 1) throw new Error("Invalid vector line style");
-          Object.assign(attrs, {fill:"none", stroke:ink(path.rgb), "stroke-width":unit(path.widthSP,"stroke width"),
+          Object.assign(attrs, {fill:"none", stroke:ink(path.rgb, path.rgbComponents), "stroke-width":unit(path.widthSP,"stroke width"),
             "stroke-linecap":["butt","round","square"][path.lineCap],
             "stroke-linejoin":["miter","round","bevel"][path.lineJoin], "stroke-miterlimit":path.miterLimit});
           if (path.dashSP.length) {
@@ -94,7 +105,7 @@
             attrs["stroke-dashoffset"] = unit(path.dashPhaseSP,"dash phase");
           }
         } else if (path.style === "fill" || path.style === "evenOdd") {
-          attrs.fill = ink(path.rgb); attrs["fill-rule"] = path.style === "evenOdd" ? "evenodd" : "nonzero";
+          attrs.fill = ink(path.rgb, path.rgbComponents); attrs["fill-rule"] = path.style === "evenOdd" ? "evenodd" : "nonzero";
         } else throw new Error("Invalid vector path style");
         let target = svg;
         for (const clip of path.clips) {
@@ -134,7 +145,7 @@
         // Separate visible baselines preserve copied line breaks and each
         // link's own hit rectangle. Only empty print aliases may later move.
         if (!line || !sameBaseline || r.quarterTurns || previous.quarterTurns || r.sizeSP !== previous.sizeSP ||
-            r.link !== previous.link || r.fillRGB !== previous.fillRGB || Boolean(r.texFont) !== Boolean(previous.texFont) ||
+            r.link !== previous.link || !sameInk(r, previous) || Boolean(r.texFont) !== Boolean(previous.texFont) ||
             (!r.texFont && r.fontFace !== previous.fontFace) || r.role !== previous.role ||
             r.xSP < previous.xSP || gap > r.sizeSP * 1.5) {
           line = make("text", lineAttrs);
@@ -176,7 +187,7 @@
         let host = null, pending = [], previousLine = null;
         const compatible = (a, b) => a.barrier === b.barrier && a.uniformStyle && b.uniformStyle &&
           a.style === b.style && !a.run.link && !b.run.link &&
-          a.run.sizeSP === b.run.sizeSP && a.run.fillRGB === b.run.fillRGB && a.run.role === b.run.role &&
+          a.run.sizeSP === b.run.sizeSP && sameInk(a.run, b.run) && a.run.role === b.run.role &&
           Boolean(a.run.texFont) === Boolean(b.run.texFont) &&
           (a.run.texFont || a.run.fontFace === b.run.fontFace);
         function takeAliases(source) {
@@ -221,7 +232,7 @@
         if (r.quarterTurns) endLine();
         // SVG/PDF engines may ignore page-level CSS on SVG text. The font
         // attribute also lets standalone SVG select the matching packaged face.
-        const attrs = {x, y, "font-family":"BarenRoman", "font-size":size, fill:ink(r.fillRGB)};
+        const attrs = {x, y, "font-family":"BarenRoman", "font-size":size, fill:ink(r.fillRGB, r.fillRGBComponents)};
         const db = window.BarenCM || {};
         if (r.japaneseFont != null) {
           const family = ["jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h", "ujlreq", "ujlreq-jidori"].includes(r.japaneseFont) ? "BarenJPMincho" :
@@ -282,7 +293,7 @@
           const path = face.paths[r.texSlot];
           if (typeof path !== "string") throw new Error("Missing TeX glyph outline");
           const element = make("path", {d:path, transform:"translate(" + x + " " + y + ") scale(" +
-            size/1000 + " " + -size/1000 + ")", fill:ink(r.fillRGB)});
+            size/1000 + " " + -size/1000 + ")", fill:ink(r.fillRGB, r.fillRGBComponents)});
           if (r.text) {
             element.setAttribute("role", "img");
             element.setAttribute("aria-label", r.text);

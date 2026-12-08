@@ -1,0 +1,18 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_eq:NN\BARENenable\DebugTablesOn
+\def\DebugTablesOn{\immediate\write16{BAREN-TABLE:replacement}}
+\BARENenable
+\__tbl_trace:n{BAREN-TABLE:outer=on}
+\begingroup
+  \DebugTablesOff
+  \__tbl_trace:n{\BARENundefined}
+  \begingroup\BARENenable\__tbl_trace:n{BAREN-TABLE:inner=on}\endgroup
+  \__tbl_trace:n{\BARENundefined}
+\endgroup
+\__tbl_trace:n{BAREN-TABLE:restored=on}
+\DebugTablesOn
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

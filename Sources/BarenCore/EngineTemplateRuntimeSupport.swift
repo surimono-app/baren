@@ -169,6 +169,8 @@ extension EngineJob {
     \cs_new:Npn\__cs_if_exist_use_aux:Nnn#1#2{
       \if_meaning:w#1\scan_stop:\exp_after:wN\use_iii:nnn\fi:\use_i:nn{#1#2}}
     \cs_new:Npn\cs_if_exist_use:cF#1{\cs_if_exist_use:cTF{#1}{}}
+    \cs_new:Npn\cs_if_exist_use:cT#1#2{\cs_if_exist_use:cTF{#1}{#2}{}}
+    \cs_new:Npn\cs_if_exist_use:c#1{\cs_if_exist_use:cTF{#1}{}{}}
     
     \let\clist_if_exist:NTF\cs_if_exist:NTF
     \cs_new:Npn\exp_args:Nf#1#2{\exp_after:wN#1\exp_after:wN{\exp:w\exp_end_continue_f:w#2}}

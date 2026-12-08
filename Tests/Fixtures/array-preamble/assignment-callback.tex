@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\def\BARENsetup{\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv}
+\long\def\BARENinspect#1#2{\begingroup\BARENsetup\@mkpream{#2}%
+\typeout{BAREN-PREAM:#1=\meaning\@preamble}%
+\typeout{BAREN-PREAM:#1-state=\the\@lastchclass,\the\@chclass,\the\@chnum,\if@firstamp T\else F\fi}\endgroup}
+\begingroup\BARENsetup
+\@lastchclass=42\relax
+\def\BARENcallback{\typeout{BAREN-PREAM:entry=\the\@lastchclass/\if@firstamp T\else F\fi}\def\@classz{\@addamp\@addtopreamble{HOOK}}}
+\afterassignment\BARENcallback
+\@mkpream{lc}\typeout{BAREN-PREAM:after-hook=\meaning\@preamble}
+\endgroup
+\makeatother
+\begin{document}Probe.\end{document}

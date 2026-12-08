@@ -1,0 +1,7 @@
+\documentclass{article}\pagestyle{plain}\newtoks\SavedOutput
+\begin{document}\makeatletter
+\SavedOutput=\output\@colht=\textheight\vsize=100pt
+\output{\errmessage{Unexpected custom output}}
+\hbox{Ag}\hbox{Bg}
+\output=\SavedOutput
+\noindent X\end{document}

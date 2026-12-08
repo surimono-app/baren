@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\tabskip=-4pt plus2fil
+\setbox0\vbox{\halign spread25.00003pt{#\hfil\tabskip3pt plus1fil&\hfil#\hfil\tabskip-2pt plus3fil&#\hfil\tabskip5pt plus1fil\cr A&B&C\cr\multispan2\hfil Wide\hfil&D\cr}}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

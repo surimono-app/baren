@@ -13,7 +13,6 @@ BOUNDARIES = {
     '13-column-heading-condition.tex': 'A pending double-column heading in custom clearpage is unsupported',
     '14-everyvbox-material.tex': 'Material from everyvbox in custom clearpage is unsupported',
     '15-returned-page-material.tex': 'Page material returned by custom clearpage is unsupported',
-    '16-outer-aftergroup.tex': 'Aftergroup at the output-routine boundary is unsupported',
     '17-dead-cycle-limit.tex': '2 consecutive dead cycles',
     '18-unconsumed-box.tex': 'Output routine did not use all of box 255',
 }

@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\count255=5
+\def\BARENafter{\typeout{BAREN-SPAN:after=\the\count255}}
+\setbox0\vbox{\halign{#&#\cr
+\count255=7\aftergroup\BARENafter A\span\omit\typeout{BAREN-SPAN:inside=\the\count255}B\cr
+C&D\cr}}
+\typeout{BAREN-SPAN:restored=\the\count255}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

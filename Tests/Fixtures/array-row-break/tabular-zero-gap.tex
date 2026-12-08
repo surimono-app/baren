@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\setbox\@arstrutbox\hbox{\vrule width0pt height8pt depth3pt}
+\setbox0\vbox{\halign{#&#\cr A&B\@tabularcr[0pt] C&D\@tabularcr}}
+
+\typeout{BAREN-ROW:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

@@ -154,7 +154,7 @@ enum PageRotation {
                             .map { transform.point($0.0, $0.1) }
                         let x = corners.map(\.x).min()!, y = corners.map(\.y).min()!
                         rules[ruleIndices[step.index]] = PageRule(xSP: x, ySP: y,
-                            widthSP: corners.map(\.x).max()! - x, heightSP: corners.map(\.y).max()! - y, fillRGB: rule.fillRGB)
+                            widthSP: corners.map(\.x).max()! - x, heightSP: corners.map(\.y).max()! - y, fillRGB: rule.fillRGB, fillRGBComponents: rule.fillRGBComponents)
                     }
                     painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 }

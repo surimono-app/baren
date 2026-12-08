@@ -182,6 +182,7 @@ extension EngineJob {
         try advanceLayoutProbe()
         let node = try readHorizontalRule(at: point)
         if try captureExplicitOutput([node], at: point) {
+            emit(.setPreviousDepth(-1000 * 65536, point))
             _ = try buildExplicitOutput(at: point)
             return
         }
@@ -220,6 +221,11 @@ extension EngineJob {
         try advanceLayoutProbe()
         if try captureExplicitOutput(contents, at: point) { return }
         let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
+        try appendUnboxedVerticalNodes(contents, restoringPreviousDepth: outerDepth, at: point)
+    }
+
+    func appendUnboxedVerticalNodes(_ contents: [PackedVerticalNode], restoringPreviousDepth outerDepth: Int64,
+                                   at point: SourcePoint) throws {
         for node in contents {
             switch node {
             case .box(let box):

@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup\globaldefs=1\DebugTablesOn\endgroup
+\__tbl_trace:n{BAREN-TABLE:global-on=retained}
+\begingroup\globaldefs=-1\DebugTablesOff\endgroup
+\__tbl_trace:n{BAREN-TABLE:negative-globaldefs=restored}
+\DebugTablesOff
+\__tbl_trace:n{\BARENundefined}
+\ExplSyntaxOff
+\begin{document}
+T
+\end{document}

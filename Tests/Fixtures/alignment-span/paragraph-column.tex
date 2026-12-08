@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\begingroup
+\let\@acol\@tabacol\let\@classz\@tabclassz\let\@classiv\@tabclassiv
+\@mkpream{lr}\edef\BARENpream{\halign\bgroup\@preamble\cr}\let\@sharp#
+\setbox0\vbox{\BARENpream A&B\cr\multicolumn{2}{p{60pt}}{A short line.}\cr\egroup}
+
+\typeout{BAREN-SPAN:box=\the\wd0/\the\ht0/\the\dp0}
+\box0
+\endgroup
+\end{document}

@@ -15,6 +15,7 @@ public struct PagePath: Codable, Sendable, Equatable {
     public let style: Style
     public var segments: [Segment]
     public let rgb: Int?
+    public var rgbComponents: RGBComponents? = nil
     public var widthSP: Int64
     public let lineCap, lineJoin: Int
     public let miterLimit: Double
@@ -47,7 +48,7 @@ struct PGFDriver {
         var transform = Transform()
         var path: [PagePath.Segment] = []
         var clips: [PagePath.Clip] = []
-        var rgb: Int?, strokeColor: Int?, fillColor: Int?
+        var rgb: RGBComponents?, strokeColor: RGBComponents?, fillColor: RGBComponents?
         var width = 1.0, miterLimit = 10.0, dashPhase = 0.0
         var dash: [Double] = []
         var cap = 0, join = 0
@@ -69,7 +70,7 @@ struct PGFDriver {
     }
     private var suspendedPictures: [SuspendedPicture] = []
     private var nestedInitialState: Graphics?
-    private var entryInk: Int?
+    private var entryInk: RGBComponents?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
 
@@ -112,11 +113,11 @@ struct PGFDriver {
                 throw error("DVI paint or color during an incomplete nested PGF picture")
             }
             if step.kind == "pgfPageInk" {
-                entryInk = step.index >= 0 ? step.index : nil
+                entryInk = step.index >= 0 ? RGBComponents(packed: step.index) : nil
                 continue
             }
             if step.kind == "pgfRawBlack" || step.kind == "pgfRawRGB" {
-                let color = step.kind == "pgfRawBlack" ? 0 : step.index
+                let color = RGBComponents(packed: step.kind == "pgfRawBlack" ? 0 : step.index)
                 if picture, textBoxStage == .text {
                     state.rgb = color
                 } else if !section, !picture {
@@ -127,7 +128,7 @@ struct PGFDriver {
                 continue
             }
             if step.kind == "pgfInk" {
-                let color: Int? = step.index >= 0 ? step.index : nil
+                let color = step.index >= 0 ? RGBComponents(packed: step.index) : nil
                 if picture { state.rgb = color }
                 else { entryInk = color }
                 continue
@@ -139,8 +140,8 @@ struct PGFDriver {
                     }
                     let offset = try textBoxTranslation()
                     page.runs[step.index] = page.runs[step.index].offset(byX: offset.x, y: offset.y)
-                    page.runs[step.index].fillRGB = state.rgb
-                } else { page.runs[step.index].fillRGB = entryInk }
+                    page.runs[step.index].setInk(state.rgb)
+                } else { page.runs[step.index].setInk(entryInk) }
                 painted.append(step)
                 continue
             }
@@ -160,8 +161,8 @@ struct PGFDriver {
                     }
                     let offset = try textBoxTranslation()
                     rules[ruleIndices[step.index]] = marker.offset(byX: offset.x, y: offset.y)
-                    rules[ruleIndices[step.index]].fillRGB = state.rgb
-                } else { rules[ruleIndices[step.index]].fillRGB = entryInk }
+                    rules[ruleIndices[step.index]].setInk(state.rgb)
+                } else { rules[ruleIndices[step.index]].setInk(entryInk) }
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 continue
             }
@@ -185,7 +186,7 @@ struct PGFDriver {
                         saved: saved, textBoxSavedDepth: depth))
                     var initial = state
                     initial.path = []
-                    initial.rgb = 0
+                    initial.rgb = RGBComponents(packed: 0)
                     nestedInitialState = initial
                     saved = []
                     textBoxStage = nil
@@ -385,7 +386,7 @@ struct PGFDriver {
                 throw error("Nonuniform PGF stroke transformation is unsupported")
             }
         }
-        return try PagePath(style: style, segments: state.path, rgb: state.rgb,
+        return try PagePath(style: style, segments: state.path, rgb: state.rgb?.packed, rgbComponents: state.rgb?.unquantized,
                             widthSP: style == .stroke ? scaled(state.width * scale) : 0,
                             lineCap: state.cap, lineJoin: state.join, miterLimit: state.miterLimit,
                             dashSP: style == .stroke ? state.dash.map { try scaled($0 * scale) } : [],

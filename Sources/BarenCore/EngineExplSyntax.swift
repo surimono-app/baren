@@ -681,6 +681,9 @@ extension EngineJob {
     \def\g__tbl_span_tl{1}\def\g__tbl_table_cols_tl{0}
     \def\l__tbl_saved_col_tl{0}\def\l__tbl_saved_row_tl{0}
     \def\l__tbl_saved_span_tl{1}\def\l__tbl_saved_table_cols_tl{0}
+    \def\DebugTablesOn{\cs_set_eq:NN\__tbl_trace:n\typeout}
+    \def\DebugTablesOff{\cs_set_eq:NN\__tbl_trace:n\use_none:n}
+    \cs_new_eq:NN\__tbl_trace:n\use_none:n
     \protected\def\tbl_save_outer_table_cols:{\let\l__tbl_saved_table_cols_tl\g__tbl_table_cols_tl}
     \def\baren@tbl@end{\baren@tbl@end}
     \long\def\baren@tbl@column#1&{\advance\@tempcnta\@ne\futurelet\@let@token\baren@tbl@next}

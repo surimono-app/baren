@@ -18,8 +18,14 @@ private struct AlignmentPreamble {
     }
 }
 
+private struct AlignmentCell {
+    let box: StoredHorizontalBox
+    let column: Int
+    let span: Int
+}
+
 private enum AlignmentMaterial {
-    case row([StoredHorizontalBox])
+    case row([AlignmentCell])
     case vertical(PackedVerticalNode)
 }
 
@@ -27,7 +33,8 @@ private enum AlignmentMaterial {
 // read. A math scanner or an hbox argument can still be open at this point.
 // Its following template must enter that same scanner at the row/column mark.
 final class PrimitiveAlignmentEntry {
-    let after: [TeXToken]
+    var after: [TeXToken]
+    var continuesSpan = false
     let replaysTerminator: Bool
     var identifier: UInt32 = 0
     var cellGroupDepth: Int?
@@ -78,7 +85,7 @@ extension EngineJob {
             let nextColumn = mathSymbol(token).category == 4
             guard nextColumn || name == "cr" || name == "crcr" || name == "span" else { return false }
             guard entry.braces == 0 else { return false }
-            if name == "span" { throw fail("Spanning entries in primitive halign are unsupported") }
+            entry.continuesSpan = name == "span"
             entry.moreColumns = nextColumn
             entry.active = false
             var end = controlToken("egroup")
@@ -140,7 +147,8 @@ extension EngineJob {
         guard saved.count < 510 else { throw fail("Alignment group nesting limit exceeded") }
         beginGroup(.alignment, semi: false)
         let preamble = try readAlignmentPreamble()
-        var widths: [Int64] = [], material: [AlignmentMaterial] = []
+        var measuredWidths: [Int64?] = [], material: [AlignmentMaterial] = []
+        var spans: [(column: Int, count: Int, width: Int64)] = []
         var cellCount = 0
         while true {
             if let hook = state.tokenLists[Self.everyCRRegister] { try push(hook) }
@@ -157,15 +165,19 @@ extension EngineJob {
                 }
                 if first.symbol.category == 2 || primitiveName(first) == "egroup" { break }
             }
-            var cells: [StoredHorizontalBox] = []
+            var cells: [AlignmentCell] = []
+            var column = 0
             while true {
-                guard cells.count < 256, cellCount < 65_536, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
-                guard let template = preamble.column(cells.count) else { throw fail("Extra alignment tab in halign") }
-                let (box, nextCell) = try readAlignmentCell(first: first, template: template, at: source)
-                if widths.count == cells.count { widths.append(box.width) }
-                else { widths[cells.count] = max(widths[cells.count], box.width) }
-                cells.append(box)
-                cellCount += 1
+                guard column < 256, cellCount < 65_536, material.count < 8192 else { throw fail("Alignment material limit exceeded") }
+                guard preamble.column(column) != nil else { throw fail("Extra alignment tab in halign") }
+                let (box, nextCell, span) = try readAlignmentCell(first: first, column: column, preamble: preamble, at: source)
+                guard span <= 65_536 - cellCount else { throw fail("Alignment material limit exceeded") }
+                while measuredWidths.count < column + span { measuredWidths.append(nil) }
+                if span == 1 { measuredWidths[column] = max(measuredWidths[column] ?? box.width, box.width) }
+                else { spans.append((column, span, box.width)) }
+                cells.append(AlignmentCell(box: box, column: column, span: span))
+                column += span
+                cellCount += span
                 if !nextCell { break }
                 first = try expandedOperand("next alignment entry")
             }
@@ -174,7 +186,7 @@ extension EngineJob {
             // that glue instead of rebuilding every row with the last value.
             if let level = verticalBoxLevels.indices.last {
                 let previous = verticalBoxLevels[level].previousDepth
-                let height = max(0, cells.map(\.height).max() ?? 0)
+                let height = max(0, cells.map { $0.box.height }.max() ?? 0)
                 if previous > -1000 * 65536 {
                     let baseline = glue(.parameter("baselineskip"))
                     let gap = baseline.widthSP - previous - height
@@ -184,13 +196,30 @@ extension EngineJob {
                     material.append(.vertical(.glue(skip)))
                 }
                 material.append(.vertical(.previousDepth(-1000 * 65536)))
-                verticalBoxLevels[level].previousDepth = max(0, cells.map(\.depth).max() ?? 0)
+                verticalBoxLevels[level].previousDepth = max(0, cells.map { $0.box.depth }.max() ?? 0)
             }
             material.append(.row(cells))
         }
         try endGroup(semi: false)
 
-        let skips = [preamble.leadingGlue] + widths.indices.compactMap { preamble.column($0)?.followingGlue }
+        var skips = [preamble.leadingGlue] + measuredWidths.indices.compactMap { preamble.column($0)?.followingGlue }
+        var widths: [Int64] = []
+        // A spanning entry constrains its last column after the earlier
+        // columns and their natural tabskips have acquired their widths.
+        // A column with no entry or ending span has zero width and no
+        // following tabskip, as in TeX's unset-preamble resolution.
+        for column in measuredWidths.indices {
+            var width = measuredWidths[column]
+            for span in spans where span.column + span.count - 1 == column {
+                let preceding = (span.column..<column).reduce(Int64(0)) { $0 + widths[$1] + skips[$1 + 1].widthSP }
+                let required = span.width - preceding
+                width = max(width ?? required, required)
+            }
+            if width == nil { skips[column + 1] = TeXGlue() }
+            let resolved = width ?? 0
+            guard abs(resolved) <= 1_073_741_823 else { throw fail("Alignment column exceeds the TeX dimension range") }
+            widths.append(resolved)
+        }
         let natural = widths.reduce(0,+) + skips.reduce(0) { $0 + $1.widthSP }
         let target: Int64
         switch extent {
@@ -199,6 +228,10 @@ extension EngineJob {
         case .spread(let extra): target = natural + extra
         }
         guard abs(natural) <= 1_073_741_823, abs(target) <= 1_073_741_823 else { throw fail("Alignment exceeds the TeX dimension range") }
+        var elasticity = LineElasticity()
+        for skip in skips { elasticity.add(skip) }
+        var adjustment = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
+        let resolvedSkips = try skips.map { try adjustment.width(of: $0) }
         return try material.map { item in
             switch item {
             case let .vertical(.rule(width, height, depth, point)):
@@ -207,28 +240,45 @@ extension EngineJob {
                 return .rule(width: width ?? target, height: height, depth: depth, point: point)
             case .vertical(let node): return node
             case .row(let cells):
-                let rowHeight = max(0, cells.map(\.height).max() ?? 0)
-                let rowDepth = max(0, cells.map(\.depth).max() ?? 0)
+                let rowHeight = max(0, cells.map { $0.box.height }.max() ?? 0)
+                let rowDepth = max(0, cells.map { $0.box.depth }.max() ?? 0)
                 emit(.beginBoxMeasurement(source))
                 emit(.beginHorizontalBox(.to(target), leader: false, source))
                 emit(.alignmentGlueSetting(target: target, natural: natural, skips: skips))
                 emit(.horizontalGlue(skips[0], source))
-                for (i, cell) in cells.enumerated() {
-                    var packed = cell
-                    if cell.width != widths[i] {
+                for cell in cells {
+                    let i = cell.column
+                    let last = i + cell.span - 1
+                    let measure = (i...last).reduce(Int64(0)) { $0 + widths[$1] }
+                        + (i..<last).reduce(Int64(0)) { $0 + resolvedSkips[$1 + 1] }
+                    guard abs(measure) <= 1_073_741_823 else { throw fail("Alignment span exceeds the TeX dimension range") }
+                    var packed = cell.box
+                    if packed.width != measure {
                         emit(.beginBoxMeasurement(source))
-                        emit(.beginHorizontalBox(.to(widths[i]), leader: false, source))
-                        emit(.unpackHorizontalBox(cell.material, writes: [:], source))
+                        emit(.beginHorizontalBox(.to(measure), leader: false, source))
+                        emit(.unpackHorizontalBox(cell.box.material, writes: [:], source))
                         emit(.endHorizontalBox(nil))
                         packed = try finishAlignmentBox()
                     }
                     // TeX turns each unset entry into a box with the whole
                     // row's vertical dimensions. Running rules use those
                     // dimensions, even when this particular cell is shorter.
+                    packed.width = widths[i]
                     packed.height = rowHeight
                     packed.depth = rowDepth
                     try appendStoredBox(packed, at: source)
                     emit(.horizontalGlue(skips[i + 1], source))
+                    if cell.span > 1 {
+                        // TeX retains the first column's box width while its
+                        // material is set to the whole span. Empty following
+                        // column boxes preserve the ordinary row node list.
+                        for column in (i + 1)...last {
+                            let empty = StoredHorizontalBox(id: allocateBoxID(), material: -1, writes: [],
+                                                            width: widths[column], height: 0, depth: 0)
+                            try appendStoredBox(empty, at: source)
+                            emit(.horizontalGlue(skips[column + 1], source))
+                        }
+                    }
                 }
                 emit(.endHorizontalBox(nil))
                 return .box(try finishAlignmentBox())
@@ -286,7 +336,9 @@ extension EngineJob {
         }
     }
 
-    private func readAlignmentCell(first: TeXToken, template: AlignmentColumn, at source: SourcePoint) throws -> (StoredHorizontalBox, Bool) {
+    private func readAlignmentCell(first: TeXToken, column: Int, preamble: AlignmentPreamble,
+                                   at source: SourcePoint) throws -> (StoredHorizontalBox, Bool, Int) {
+        guard let template = preamble.column(column) else { throw fail("Extra alignment tab in halign") }
         let omitted = primitiveName(first) == "omit"
         emit(.beginBoxMeasurement(source))
         try push([TeXToken(symbol: .character("{", 1), point: source)])
@@ -305,13 +357,36 @@ extension EngineJob {
         boundary.startsAlignmentEntry = true
         frames.append(boundary)
         if !omitted { try push(template.before) }
+        var span = 1
         while saved.count >= depth {
             let token = try take("end of alignment cell")
+            if token.alignmentEnd, entry.continuesSpan {
+                guard !globalNext, !longNext, !protectedNext, !outerNext else {
+                    throw fail("Invalid assignment prefix at end of alignment entry")
+                }
+                guard token.alignmentRead == entry.identifier, !entry.active,
+                      saved.count == depth, groups.last?.kind == .alignment else {
+                    throw fail("Unclosed group at end of alignment entry")
+                }
+                guard span < 256, column + span < 256 else { throw fail("Alignment exceeds 256 columns") }
+                guard let nextTemplate = preamble.column(column + span) else { throw fail("Extra alignment tab in halign") }
+                let first = try expandedOperand("next spanned alignment entry")
+                let omitted = primitiveName(first) == "omit"
+                span += 1
+                entry.continuesSpan = false
+                entry.after = omitted ? [] : nextTemplate.after
+                if !omitted { try push([first]) }
+                let boundary = TeXFrame([])
+                boundary.startsAlignmentEntry = true
+                frames.append(boundary)
+                if !omitted { try push(nextTemplate.before) }
+                continue
+            }
             if try !expandOne(token) { try execute(token) }
         }
         guard let nextCell = entry.moreColumns else { throw fail("Missing row terminator in halign") }
         guard entry.cellGroupDepth == nil else { throw fail("Alignment template end was not executed") }
-        return (try finishAlignmentBox(), nextCell)
+        return (try finishAlignmentBox(), nextCell, span)
     }
 
     func readBetweenAlignmentRows(limit: Int = 8192) throws -> [PackedVerticalNode] {

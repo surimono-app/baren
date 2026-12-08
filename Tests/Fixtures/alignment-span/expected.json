@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    }
+  },
+  "cases": {
+    "aliases.tex": {
+      "sha256": "3010073fae19a6035caa129a4b2b18f1cb55d42d9467113915da1fb9f6657519",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=25.27783pt/30.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "multicolumn.tex": {
+      "sha256": "a25ed442b932fba5ecdb8e6b4cd9d25af7f89f4aba555da2069fb00091174606",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=92.12517pt/30.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "negative/assignment-prefix.tex": {
+      "sha256": "bc4a5e79e83a34a06c3347a7ec632577eb1c9842c2a4f7434fdbf326d2b871a4",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use a prefix with `end of alignment template'."
+      ]
+    },
+    "negative/extra-span.tex": {
+      "sha256": "3f5ce43c9fe740cb517c193fae3be72bc726b827f99d4e0a5e86ffd34bf556e0",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Extra alignment tab has been changed to \\cr."
+      ]
+    },
+    "negative/unclosed-group.tex": {
+      "sha256": "e3282bb4aa1f5142dee9af1689d98dbcbfd25b65b794e11a024144f4f52c16f5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing } inserted."
+      ]
+    },
+    "nested.tex": {
+      "sha256": "7205c30e87ccc7ea42d68f0124fbef7207dc67b806ab50f066545ee172d2cf48",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=15.00003pt/30.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "omitted.tex": {
+      "sha256": "e09013c1e442ec940cf04bef6803d8489d6ebd47e3531a7e7276e50f2f9b4459",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=36.16673pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "overlapping.tex": {
+      "sha256": "ffd12acc6075e17d9bb7cc61c80be78d4dd590ca6d4338eee4a48f75f3f09f98",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=81.58347pt/42.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "paragraph-column.tex": {
+      "sha256": "b344f15c8437be0ed1a453be76eac6460f7da11c8a9e9d0732564a6e0e4df1cf",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=72.0pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "row-nodes.tex": {
+      "sha256": "fd13928e5b3d27cd49b3056f22ede6d6f094f03975ba14a6fd62a31084f28365",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:nodes=7.50002pt/7.08336pt/7.22223pt",
+        "BAREN-SPAN:box=29.8056pt/24.0pt/1.94444pt"
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "0f6d4543dcb1b619226911089e5284c0fc4ae473b12d28da46e0594ddac25ce6",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:inside=7",
+        "BAREN-SPAN:after=5",
+        "BAREN-SPAN:restored=5",
+        "BAREN-SPAN:box=14.86113pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "shrink.tex": {
+      "sha256": "81bc1127b0d059238813b2e934396daf54dc588354c677440d2789d87bb67a92",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=60.0pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "simple.tex": {
+      "sha256": "f1f2280a81e7efbd5fb19521f9cd28ca278785505354c6c8387b11c2b2b0a5fe",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=27.91672pt/19.5pt/2.5pt"
+      ],
+      "errors": []
+    },
+    "stretch.tex": {
+      "sha256": "adbdae97307b19021ea918a6df19f3debb5403b0a0c62f35bf6ecfc90071d121",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=100.00003pt/30.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "unmeasured-columns.tex": {
+      "sha256": "2beb28475fcf361cc8a14005d1bae0d5047a0d4aa06009b1051bed94fdd61405",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=100.0pt/6.94444pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "negative-residual-width.tex": {
+      "sha256": "46fdb05f6d9b4c9dc55897571af25de685b5355966f0a93cbbc39ab846138ab0",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=10.0pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "signed-tabskip-spread.tex": {
+      "sha256": "3441bdb5415ff988b76d8e7021043cd6b567c3897b7d67c947406011bed92260",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=54.69453pt/18.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "stored-writes.tex": {
+      "sha256": "0628f93bb03b43d8c0ecc870f68506a6aa9ce5fc6bbe327d2f8a7e95ddbd0200",
+      "exit": 0,
+      "trace": [
+        "BAREN-SPAN:box=14.58337pt/18.83331pt/0.0pt",
+        "BAREN-SPAN:write=0",
+        "BAREN-SPAN:write=0",
+        "BAREN-SPAN:write=0"
+      ],
+      "errors": []
+    },
+    "negative/column-range.tex": {
+      "sha256": "072d034abcbe5f593c8cfbce4fe9c6ef87f52dc42f975ec29255f132f9504262",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/span-range.tex": {
+      "sha256": "f6236f21380b7f713dad8693e2e7475d336819b8739f3901dea39fa55225c21c",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

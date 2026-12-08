@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_new:Npn \BARENname { BARENtarget }
+\cs_new:Npn \BARENtarget { VALUE }
+\iow_term:x { BAREN-EXIST:defined=\cs_if_exist_use:c {\BARENname} }
+\ExplSyntaxOff
+\begin{document}\end{document}

@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_set:Nn\BARENvalue{A}
+\tl_set:Nn\l__tl_internal_b_tl{SAVED}
+\cs_set_eq:NN\BARENoriginal\tl_set:Nn
+\group_begin:
+\cs_set_protected:Npn\tl_set:Nn#1#2{\iow_term:n{BAREN-EXIST:eq-current-setter=called}\BARENoriginal#1{ALTERED}}
+\tl_if_eq:NnTF\BARENvalue{A}{\iow_term:n{BAREN-EXIST:eq-current-setter-result=yes}}{\iow_term:n{BAREN-EXIST:eq-current-setter-result=no}}
+\group_end:
+\iow_term:x{BAREN-EXIST:eq-scratch=\l__tl_internal_b_tl}
+\tl_if_eq:NnT\BARENvalue{A}{\iow_term:n{BAREN-EXIST:eq-restored-setter=yes}}
+
+\ExplSyntaxOff
+\begin{document}Probe.\end{document}
