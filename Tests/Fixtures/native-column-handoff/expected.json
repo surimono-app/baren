@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "Frozen original-engine full traces and DVI pages for native column output. Cases 11, 12 and 18 preserve explicit float, footnote and ignore-depth boundaries; the original 17 input bytes are unchanged.",
+  "scope": "Frozen original-engine full traces and DVI pages for native column output. Cases 11, 12 and 18 preserve explicit float, footnote and ignore-depth boundaries; cases 19 and 20 verify local restoration and global persistence of maxdepth. The original eighteen input bytes and case observations are unchanged.",
   "reference": {
     "engine": "pdfTeX 1.40.26 (TeX Live 2025/dev/Debian)",
     "profileAssetRelativePath": "build-environment/reference-039/profile",
@@ -1271,6 +1271,426 @@
       "errors": [],
       "referencePasses": 1,
       "observation": "One pinned original run at the ignore-depth boundary; the original succeeds."
+    },
+    "19-local-maxdepth-restoration.tex": {
+      "sha256": "1f8940c19eec3f5ada3c76692382e112402920659de928d0eb94a0f2c1d1a8cc",
+      "firstColumnTrace": [
+        "COL:enter=1/1/2/14/10000",
+        "COL:box255=vbox/22609920/1769472/127431",
+        "COL:parameters=1769472/2228224/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0"
+      ],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 9651487,
+                "advanceSP": 464215,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9263734,
+                "ySP": 9651487,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ],
+            "anchors": []
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9272835,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 9651487,
+                "advanceSP": 500623,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9300142,
+                "ySP": 9651487,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ],
+            "anchors": []
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9245529,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ],
+            "anchors": []
+          }
+        ]
+      },
+      "exit": 0,
+      "trace": [
+        "COL:enter=1/1/2/14/10000",
+        "COL:box255=vbox/22609920/1769472/127431",
+        "COL:parameters=1769472/2228224/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0",
+        "COL:bodymaxdepth=327680",
+        "COL:enter=2/2/2/14/150",
+        "COL:box255=vbox/22609920/1769472/127431",
+        "COL:parameters=1769472/2228224/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0",
+        "COL:enter=3/3/2/14/-10000",
+        "COL:box255=vbox/22609920/1769472/0",
+        "COL:parameters=1769472/655360/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0"
+      ],
+      "errors": [],
+      "referencePasses": 1,
+      "originalDVISHA256": "079ca43ecde0883dcbdd6f480b74639e7517d8f27919fa9c7c107902c141716f",
+      "observation": "One pinned original run; local and global maxdepth scope, live shipout observations, and following-page material."
+    },
+    "20-global-maxdepth-persistence.tex": {
+      "sha256": "7fc99d0fb04ee774dd71e09f7e907bdfa757cb8169c338ecb4051adb77118820",
+      "firstColumnTrace": [
+        "COL:enter=1/1/2/14/10000",
+        "COL:box255=vbox/22609920/1769472/127431",
+        "COL:parameters=1769472/2228224/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0"
+      ],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 9651487,
+                "advanceSP": 464215,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9263734,
+                "ySP": 9651487,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ],
+            "anchors": []
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9272835,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 9651487,
+                "advanceSP": 500623,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9300142,
+                "ySP": 9651487,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ],
+            "anchors": []
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 103,
+                "sizeSP": 655360,
+                "xSP": 9245529,
+                "ySP": 8865055,
+                "advanceSP": 327681,
+                "quarterTurns": 0,
+                "fillRGB": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ],
+            "anchors": []
+          }
+        ]
+      },
+      "exit": 0,
+      "trace": [
+        "COL:enter=1/1/2/14/10000",
+        "COL:box255=vbox/22609920/1769472/127431",
+        "COL:parameters=1769472/2228224/1769472/327680/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0",
+        "COL:bodymaxdepth=0",
+        "COL:enter=2/2/2/14/150",
+        "COL:box255=vbox/22609920/1769472/0",
+        "COL:parameters=1769472/2355655/1769472/0/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0",
+        "COL:enter=3/3/2/14/-10000",
+        "COL:box255=vbox/22609920/1769472/0",
+        "COL:parameters=1769472/782791/1769472/0/327680",
+        "COL:output=vbox/22609920/1769472/0",
+        "COL:after=consumed/0",
+        "COL:shipmaxdepth=0"
+      ],
+      "errors": [],
+      "referencePasses": 1,
+      "originalDVISHA256": "079ca43ecde0883dcbdd6f480b74639e7517d8f27919fa9c7c107902c141716f",
+      "observation": "One pinned original run; local and global maxdepth scope, live shipout observations, and following-page material."
     }
   }
 }

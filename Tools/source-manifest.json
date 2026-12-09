@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 39831,
-      "sha256": "076203fc4d5d6471e0ad27120ed0a87120227deaac70decd1e963dd153c97288",
+      "bytes": 39968,
+      "sha256": "c531618d1b4355663ab6b25e0d9cd1e842e93eeb67f64d88838a006ea1edcfc5",
       "mode": "100644"
     },
     {
@@ -1720,8 +1720,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 10681,
-      "sha256": "be64df4a3e0898c7f466fddfef5d944424bf4437d475cb46338f5b536a5b70cb",
+      "bytes": 11088,
+      "sha256": "0841ffdb786fb026a9d394ca6bc4e8a264ce0775a1f257e5cf5f6d56a843b32c",
       "mode": "100644"
     },
     {
@@ -4852,8 +4852,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 10620,
-      "sha256": "6f565904e334308db51e551f76bc76d8c2f9a1b27a442cd10d22f16f62302df2",
+      "bytes": 11488,
+      "sha256": "cb31609bf3b8735dc7e66830add2a733fcc2ac0f9b54b0d90e0df954e51b1c4a",
       "mode": "100644"
     },
     {
@@ -17715,15 +17715,27 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/native-column-handoff/19-local-maxdepth-restoration.tex",
+      "bytes": 1119,
+      "sha256": "1f8940c19eec3f5ada3c76692382e112402920659de928d0eb94a0f2c1d1a8cc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/native-column-handoff/20-global-maxdepth-persistence.tex",
+      "bytes": 1126,
+      "sha256": "7fc99d0fb04ee774dd71e09f7e907bdfa757cb8169c338ecb4051adb77118820",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/native-column-handoff/README.md",
-      "bytes": 4149,
-      "sha256": "551535380e577880ccb346b04e9b8cf75e868b152594d29f4d2817555d43c716",
+      "bytes": 4434,
+      "sha256": "87c073891b729abb631122ab4317a12bfd9a877adef67348b29ee298ed897a62",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/native-column-handoff/expected.json",
-      "bytes": 37472,
-      "sha256": "4359e2ad0b4e861b641b7fb7e4f015add61d0aa3c8797061dbd3f9651b4baf28",
+      "bytes": 49878,
+      "sha256": "4f18976274d8a98739ea0470df2317f9a514655f03bbc8b2cc9622bf54fda314",
       "mode": "100644"
     },
     {
@@ -27622,8 +27634,8 @@
     },
     {
       "path": "Tools/verify_native_column_output.py",
-      "bytes": 2431,
-      "sha256": "3a03815c1c562071dd00cca0b1264d8af9bf13d78008bacb15cb89d39d253a90",
+      "bytes": 2472,
+      "sha256": "68d284ba82e033b09a3ca2a498e9dfa5a5ed7311cb6baf862d0edbba1fde5844",
       "mode": "100644"
     },
     {

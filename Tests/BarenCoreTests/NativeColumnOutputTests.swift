@@ -97,6 +97,21 @@ final class NativeColumnOutputTests: XCTestCase {
     func testOutputGroupLifetimeIncludesPhysicalWrites() throws { try compare("16-output-group-aftertokens.tex") }
     func testReturnedDepthMovesTheFolio() throws { try compare("17-frame-returned-depth.tex") }
 
+    func testLocalMaximumDepthIsVisibleToShipoutAndRestoredForFollowingColumns() throws {
+        let document = try compare("19-local-maxdepth-restoration.tex")
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:shipmaxdepth=") },
+            Array(repeating: "COL:shipmaxdepth=0", count: 3))
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:bodymaxdepth=") },
+            ["COL:bodymaxdepth=327680"])
+    }
+    func testGlobalMaximumDepthPersistsIntoFollowingColumns() throws {
+        let document = try compare("20-global-maxdepth-persistence.tex")
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:shipmaxdepth=") },
+            Array(repeating: "COL:shipmaxdepth=0", count: 3))
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:bodymaxdepth=") },
+            ["COL:bodymaxdepth=0"])
+    }
+
     func testReturnedIgnoreDepthRemainsExplicitBeforePhysicalOutput() throws {
         let source = try String(contentsOf: fixtures.appendingPathComponent("18-ignore-depth-boundary.tex"), encoding: .utf8)
         for depth in ["-1000pt", "-1001pt"] {

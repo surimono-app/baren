@@ -19,6 +19,12 @@ extension EngineJob {
             guard box.depth > -65_536_000 else {
                 throw self.fail("Returned native column depth at or below -1000pt is unsupported")
             }
+            // The suspended builder needs the value that survives this
+            // output group. The live value may be a helper-local assignment;
+            // global assignments also update this saved restoration state.
+            guard let restoredMaximumDepth = self.saved.last?.dimensions["maxdepth", default: 0] else {
+                throw self.fail("Missing native column output-group restoration state")
+            }
             let replacements = try self.copyStoredOperations(box.writes, stored: false)
             var page = try material.storedBoxPage(box, role: "body")
             for index in page.rules.indices {
@@ -31,7 +37,7 @@ extension EngineJob {
             }
             try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
                 writes: box.writes.map { replacements[$0]! },
-                maximumDepth: self.state.dimensions["maxdepth", default: 0], material: material,
+                maximumDepth: restoredMaximumDepth, material: material,
                 pageDimensions: self.standardOutputDimensions ?? column.entry.dimensions))
         }
     }

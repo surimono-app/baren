@@ -35,11 +35,11 @@ if __name__ == '__main__':
                     args.keep.resolve() if args.keep else None,
                     fixtures=FIXTURES, boundary_reasons=BOUNDARIES, trace_prefix='COL:',
                     require_reference_format=True,
-                    scope='Fifteen finite native-column inputs: actual box255 ownership, live '
+                    scope='Seventeen finite native-column inputs: actual box255 ownership, live '
                           'helper execution, copied/discarded writes, natural glue, page carry, '
-                          'returned height/depth, physical folio and output-group lifetime. '
+                          'returned height/depth, local/global maximum-depth restoration, physical folio and output-group lifetime. '
                           'Float and footnote ownership, and returned depth at or below -1000pt, '
-                          'remain explicit boundaries; the original seventeen input bytes are unchanged.')
+                          'remain explicit boundaries; the original eighteen input bytes are unchanged.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)
