@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 39764,
-      "sha256": "3d569ae59db3d2503b40deb3e0fc9bdac21664502bafb782c1ba4e9d48832119",
+      "bytes": 39831,
+      "sha256": "076203fc4d5d6471e0ad27120ed0a87120227deaac70decd1e963dd153c97288",
       "mode": "100644"
     },
     {
@@ -1720,8 +1720,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 10300,
-      "sha256": "76472214a7a09fe4d23ab0f5723b941abbc018be3a86ddec098f963fa292b961",
+      "bytes": 10681,
+      "sha256": "be64df4a3e0898c7f466fddfef5d944424bf4437d475cb46338f5b536a5b70cb",
       "mode": "100644"
     },
     {
@@ -4852,8 +4852,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 10024,
-      "sha256": "1f633395ea71c298fb7403ab4109a77bf5152c7b7d504a5f5e62cd3a875cb0c8",
+      "bytes": 10620,
+      "sha256": "6f565904e334308db51e551f76bc76d8c2f9a1b27a442cd10d22f16f62302df2",
       "mode": "100644"
     },
     {
@@ -17709,15 +17709,21 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/native-column-handoff/18-ignore-depth-boundary.tex",
+      "bytes": 1064,
+      "sha256": "e1d5b5ac401c8b737098d7a250197c91fa25f384bc9c635121d0e626f47a4d05",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/native-column-handoff/README.md",
-      "bytes": 3641,
-      "sha256": "2efba1560146b82b30f815a535881eba26368b7158714b08c843db399f36e876",
+      "bytes": 4149,
+      "sha256": "551535380e577880ccb346b04e9b8cf75e868b152594d29f4d2817555d43c716",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/native-column-handoff/expected.json",
-      "bytes": 35109,
-      "sha256": "1759cdfc564db599ea88a18b0756457dbb333bced2ab039049fef2746d72c397",
+      "bytes": 37472,
+      "sha256": "4359e2ad0b4e861b641b7fb7e4f015add61d0aa3c8797061dbd3f9651b4baf28",
       "mode": "100644"
     },
     {
@@ -27616,8 +27622,8 @@
     },
     {
       "path": "Tools/verify_native_column_output.py",
-      "bytes": 2208,
-      "sha256": "41497bb64fa9ece8de6c9e9722017af22cff9008615b6f4d1c1a0c914bf9f502",
+      "bytes": 2431,
+      "sha256": "3a03815c1c562071dd00cca0b1264d8af9bf13d78008bacb15cb89d39d253a90",
       "mode": "100644"
     },
     {

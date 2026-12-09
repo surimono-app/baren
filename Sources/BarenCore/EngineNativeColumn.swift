@@ -13,6 +13,12 @@ extension EngineJob {
     func applyNativeColumnOutput(_ column: NativeColumnMaterial,
         consume: (NativeColumnOutput) throws -> Void) throws {
         try withNativeColumnOutput(column, at: point) { box, material in
+            // TeX suppresses interline glue at its ignore-depth sentinel. The
+            // finite physical frame uses ordinary baseline glue, so accepting
+            // this depth would place the folio incorrectly.
+            guard box.depth > -65_536_000 else {
+                throw self.fail("Returned native column depth at or below -1000pt is unsupported")
+            }
             let replacements = try self.copyStoredOperations(box.writes, stored: false)
             var page = try material.storedBoxPage(box, role: "body")
             for index in page.rules.indices {

@@ -97,6 +97,17 @@ final class NativeColumnOutputTests: XCTestCase {
     func testOutputGroupLifetimeIncludesPhysicalWrites() throws { try compare("16-output-group-aftertokens.tex") }
     func testReturnedDepthMovesTheFolio() throws { try compare("17-frame-returned-depth.tex") }
 
+    func testReturnedIgnoreDepthRemainsExplicitBeforePhysicalOutput() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("18-ignore-depth-boundary.tex"), encoding: .utf8)
+        for depth in ["-1000pt", "-1001pt"] {
+            let program = source.replacingOccurrences(of: "-1000pt", with: depth)
+            XCTAssertThrowsError(try compile(program)) {
+                XCTAssertTrue(String(describing: $0).contains(
+                    "Returned native column depth at or below -1000pt is unsupported"), String(describing: $0))
+            }
+        }
+    }
+
     func testGloballySavedHelperBoxCanBeUsedOnTheFollowingPage() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

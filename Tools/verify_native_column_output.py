@@ -12,6 +12,7 @@ FIXTURES = ROOT / 'Tests/Fixtures/native-column-handoff'
 BOUNDARIES = {
     '11-float-boundary.tex': 'Floating material requires a separate ownership handoff',
     '12-footnote-boundary.tex': 'Floating material requires a separate ownership handoff',
+    '18-ignore-depth-boundary.tex': 'Returned native column depth at or below -1000pt is unsupported',
 }
 
 
@@ -37,7 +38,8 @@ if __name__ == '__main__':
                     scope='Fifteen finite native-column inputs: actual box255 ownership, live '
                           'helper execution, copied/discarded writes, natural glue, page carry, '
                           'returned height/depth, physical folio and output-group lifetime. '
-                          'Float and footnote ownership remain explicit boundaries.')
+                          'Float and footnote ownership, and returned depth at or below -1000pt, '
+                          'remain explicit boundaries; the original seventeen input bytes are unchanged.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)
