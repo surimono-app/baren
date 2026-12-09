@@ -1112,7 +1112,7 @@ final class EngineJob {
         try pushExpansion(replacingParameters(in: body, arguments: arguments))
     }
 
-    private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
+    func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
         // A failed partial match keeps its tokens in the argument. A suffix of
         // that partial match may already start the next delimiter (e.g. aabab).
         try spend(delimiter.count)
@@ -1197,6 +1197,7 @@ final class EngineJob {
             case .macro(let m):
                 if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
+                    if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
                     try macroCall(m)
                 } catch let error as InterruptedMacroArgument {
                     // TeX abandons the incomplete call and rereads its par.

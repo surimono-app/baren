@@ -147,6 +147,7 @@ public indirect enum EngineEvent: Sendable {
     case packedVerticalAdjustment(Int, SourcePoint)
     case positionedRegisterBoxes([PositionedRegisterBox], Int64, Int64, Int64, SourcePoint)
     case appendStoredBox(id: Int, width: Int64, height: Int64, depth: Int64, writes: [Int: Int], SourcePoint)
+    case directShipout(DirectShipoutBox)
     case coalescingVerticalGlue(TeXGlue)
     case addParagraphPenalty(Int64)
     case heading(String, SourcePoint)

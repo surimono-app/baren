@@ -23,19 +23,8 @@ extension EngineJob {
             let part = try inspectedGluePart(stretch: primitiveName(token) == "gluestretch", deferBranchAt: depth)
             return TeXGlue(widthSP: part.amountSP)
         case "fontdimen": return try TeXGlue(widthSP: textFontDimension(deferBranchAt: depth))
-        case "pagegoal", "pagetotal":
-            if let active = standardOutputDimensions {
-                return TeXGlue(widthSP: primitiveName(token) == "pagegoal" ? active.goal : active.total)
-            }
-            if let active = explicitOutput.activeDimensions {
-                return TeXGlue(widthSP: primitiveName(token) == "pagegoal" ? active.goal : active.total)
-            }
-            if explicitOutput.hasBox {
-                return TeXGlue(widthSP: primitiveName(token) == "pagegoal" ? explicitOutput.goal : explicitOutput.total)
-            }
-            try advanceLayoutProbe()
-            guard let values = pageProbe?.currentPageDimensions else { throw fail("Missing outer page builder") }
-            return TeXGlue(widthSP: primitiveName(token) == "pagegoal" ? values.goal : values.total)
+        case "pagegoal", "pagetotal", "pageshrink":
+            return try TeXGlue(widthSP: readPageDimension(primitiveName(token)!))
         case "prevdepth":
             guard !inWriteExpansion else { throw fail("Previous depth is undefined during write expansion") }
             if scanningInternalVerticalList, let inner = verticalBoxLevels.last { return TeXGlue(widthSP: inner.previousDepth) }

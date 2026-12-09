@@ -1,16 +1,45 @@
 // The native builder and TeX box primitives share one job and one material
 // identity space. Only their layout consumption contexts are separated.
 extension EngineJob {
-    // This low-level handoff deliberately does not select the normal output
-    // path. Its caller must consume the returned box (including its writes,
-    // height and depth) in place of the original selected column. Until that
-    // page/folio adapter is connected, the ordinary native guard stays active.
+    func needsLiveNativeColumnOutput() throws -> Bool {
+        // Their existing native adapters retain their own output-entry and
+        // unsupported-helper checks; the real-box handoff is single-column.
+        if inTwoColumns || usesBuiltinDocumentClass { return false }
+        if afterAssignmentToken != nil { return true }
+        return try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol")
+            || !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats")
+    }
+
+    func applyNativeColumnOutput(_ column: NativeColumnMaterial,
+        consume: (NativeColumnOutput) throws -> Void) throws {
+        try withNativeColumnOutput(column, at: point) { box, material in
+            let replacements = try self.copyStoredOperations(box.writes, stored: false)
+            var page = try material.storedBoxPage(box, role: "body")
+            for index in page.rules.indices {
+                if let id = page.rules[index].deferredIO {
+                    guard let replacement = replacements[id] else {
+                        throw self.fail("A returned native column contains an unowned stream operation")
+                    }
+                    page.rules[index].deferredIO = replacement
+                }
+            }
+            try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
+                writes: box.writes.map { replacements[$0]! },
+                maximumDepth: self.state.dimensions["maxdepth", default: 0], material: material,
+                pageDimensions: self.standardOutputDimensions ?? column.entry.dimensions))
+        }
+    }
+
+    // Keep the output group alive while its caller adopts the returned box,
+    // runs physical writes and shipout hooks, and advances the page counter.
     func withNativeColumnOutput<Result>(_ column: NativeColumnMaterial, at source: SourcePoint,
         consume: (StoredHorizontalBox, ParagraphLayout) throws -> Result) throws -> Result {
+        if column.entry.penalty == -10_001 { try validateNativeClearPageHelpers() }
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
         }
-        guard !isMeasuringNativeColumn, !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
+        guard !isMeasuringNativeColumn, standardOutputDimensions == nil,
+              !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty else {
             throw fail("Nested or pending material in a native column handoff is unsupported", at: source)
         }
@@ -28,6 +57,8 @@ extension EngineJob {
         let firstEvent = events.count
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
+        let oldState = state
+        let oldHyphenCharacters = fontHyphenCharacters
         pageProbe = column.measurementLayout
         pageProbeIndex = firstEvent
         isMeasuringNativeColumn = true
@@ -75,6 +106,9 @@ extension EngineJob {
                 if token.symbol.category == 10 { continue }
                 try execute(token)
                 try advanceNativeColumnProbe()
+                guard state.globalDefinitions == 0 else {
+                    throw fail("Standard-output entry actions with nonzero globaldefs are unsupported", at: source)
+                }
             }
         }
         try advanceNativeColumnProbe()
@@ -87,7 +121,36 @@ extension EngineJob {
         guard let result = state.boxes[outputRegister], let layout = pageProbe else {
             throw fail("A void native column output box has no page handoff", at: source)
         }
+        // The suspended outer builder cannot yet accept changed page or
+        // paragraph geometry. Box-local changes have already been restored;
+        // reject remaining changes instead of silently deleting their events.
+        let layoutDimensions = oldState.dimensions.filter { $0.key != "maxdepth" }
+        let persistentFont = saved[scope.depth].font
+        let originalFont = oldState.font
+        guard state.dimensions.filter({ $0.key != "maxdepth" }) == layoutDimensions,
+              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              state.pagePenalties == oldState.pagePenalties,
+              state.font.selections == oldState.font.selections,
+              persistentFont.isNull == originalFont.isNull,
+              persistentFont.face == originalFont.face,
+              persistentFont.explicitFields == originalFont.explicitFields,
+              persistentFont.sizeSP == originalFont.sizeSP,
+              persistentFont.baselineSP == originalFont.baselineSP,
+              persistentFont.spreadSP == originalFont.spreadSP,
+              persistentFont.selectedRequestSP == originalFont.selectedRequestSP,
+              persistentFont.declaredSizeSP == originalFont.declaredSizeSP,
+              persistentFont.pending == originalFont.pending,
+              persistentFont.selections == originalFont.selections,
+              state.spaceFactorCodes == oldState.spaceFactorCodes,
+              fontHyphenCharacters == oldHyphenCharacters else {
+            throw fail("Persistent layout changes in a native column helper are unsupported", at: source)
+        }
         takeBox(outputRegister)
+        // Physical output owns its own execution/measurement contexts. The
+        // live output snapshot continues to prevent recursive column entry.
+        isApplyingPageCounterActions = false
+        isMeasuringNativeColumn = false
+        pageProbe = nil
         return try consume(result, layout)
     }
 
@@ -98,9 +161,10 @@ extension EngineJob {
             switch event {
             case .textBoundary, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
                  .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
-                 .fontHyphenation, .textFontParameter, .spaceFactorCodes,
-                 .hyphenationExceptions, .languageHyphenationExceptions:
+                 .fontHyphenation, .textFontParameter, .spaceFactorCodes:
                 break
+            case .hyphenationExceptions, .languageHyphenationExceptions:
+                throw fail("Hyphenation table changes in a native column helper are unsupported")
             default:
                 guard pageProbe?.isMeasuringNativeColumnBox == true else {
                     throw fail("Outer material from a native column helper is unsupported")

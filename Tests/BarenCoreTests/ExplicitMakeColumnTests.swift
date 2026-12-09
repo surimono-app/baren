@@ -72,6 +72,9 @@ final class ExplicitMakeColumnTests: XCTestCase {
     func testRestoringWithAnOversizedTrailingGlueDefersItsPageBreak() throws { try compare("36-restore-overflowing-glue.tex", pages: 2) }
     func testRestoringWithATallFirstBoxWaitsForABreakpoint() throws { try compare("37-restore-tall-first-box.tex", pages: 2) }
     func testAWriteBeforeTheFirstBoxSurvivesTheOutputSwitch() throws { try compare("38-restore-leading-write.tex") }
+    func testCurrentCombineHelperCanRunOnNativeMaterial() throws { try compare("negative/native-combine-wrapper.tex") }
+    func testExplicitColumnBoxCanShipAtTheBackendOrigin() throws { try compare("negative/explicit-primitive-shipout.tex", pages: 3) }
+    func testDirectlyContributedColumnCanShipAtTheBackendOrigin() throws { try compare("negative/direct-primitive-shipout.tex", pages: 3) }
 
     func testUnrepresentedColumnMaterialRemainsAnExplicitBoundary() throws {
         for (name, reason) in [
@@ -79,10 +82,7 @@ final class ExplicitMakeColumnTests: XCTestCase {
             ("footnotes", "Footnotes in an explicit make-column call"),
             ("enlarged-page", "An enlarged-page insertion"),
             ("enlarged-afterassignment", "An enlarged-page insertion"),
-            ("enlarged-live-combine", "An enlarged-page insertion"),
-            ("native-combine-wrapper", "A redefined @combinefloats in native column output"),
-            ("explicit-primitive-shipout", #"Unsupported material in a packed vbox: \shipout"#),
-            ("direct-primitive-shipout", #"Unsupported material in a packed vbox: \shipout"#)
+            ("enlarged-live-combine", "An enlarged-page insertion")
         ] {
             let source = try String(contentsOf: fixtures.appendingPathComponent("negative/" + name + ".tex"), encoding: .utf8)
             XCTAssertThrowsError(try compile(source), name) {

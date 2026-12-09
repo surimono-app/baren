@@ -1,0 +1,12 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\hbox{A}\vskip0pt minus1pt\penalty10000
+\immediate\write16{BAREN-SHRINK:before=\number\pageshrink}
+\def\BARENassigned{\immediate\write16{BAREN-SHRINK:assigned=\number\pageshrink}}
+\afterassignment\BARENassigned\pageshrink=3pt
+\vskip0pt minus2pt\penalty10000
+\immediate\write16{BAREN-SHRINK:added=\number\pageshrink}
+\pageshrink=0pt
+\vskip0pt minus-1pt\penalty10000
+\immediate\write16{BAREN-SHRINK:negative=\number\pageshrink}
+\end{document}

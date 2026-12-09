@@ -147,17 +147,26 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         }
     }
 
-    func testOuterBoxesAreReportedAsMissingColumnMaterialInsteadOfFakeParagraphLines() throws {
-        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\hbox{Outer}\noindent Body\end{document}"#
-        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
-        let events = try job.run("main.tex")
-        var columns: [NativeColumnLineSlice] = []
-        var layout = try ParagraphLayout.start(profile: .computerModern)
-        layout.captureNativeColumnLines = { columns.append($0) }
-        _ = try layout.build(events)
-        let column = try XCTUnwrap(columns.first)
-        XCTAssertEqual(column.selectedBoxCount, 2)
-        XCTAssertEqual(column.lines.count, 1)
-        XCTAssertTrue(column.containsUnrepresentedBoxes)
+    func testOuterHBoxRetainsItsMaterialAndOuterVBoxRemainsExplicitlyIncomplete() throws {
+        for (outer, complete) in [(#"\hbox{Outer}"#, true), (#"\vbox{\hbox{Outer}}"#, false)] {
+            let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}"# + outer
+                + #"\noindent Body\end{document}"#
+            let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
+            let events = try job.run("main.tex")
+            var columns: [NativeColumnLineSlice] = []
+            var layout = try ParagraphLayout.start(profile: .computerModern)
+            layout.captureNativeColumnLines = { columns.append($0) }
+            _ = try layout.build(events)
+            let column = try XCTUnwrap(columns.first)
+            XCTAssertEqual(column.selectedBoxCount, 2)
+            XCTAssertEqual(column.lines.count, complete ? 2 : 1)
+            XCTAssertEqual(column.containsUnrepresentedBoxes, !complete)
+            if complete {
+                let box = try XCTUnwrap(column.lines.first)
+                let paragraph = try XCTUnwrap(column.lines.dropFirst().first)
+                XCTAssertLessThan(box.width, paragraph.width)
+                XCTAssertEqual(try page(box).runs.compactMap(\.texSlot), [79, 117, 116, 101, 114])
+            }
+        }
     }
 }

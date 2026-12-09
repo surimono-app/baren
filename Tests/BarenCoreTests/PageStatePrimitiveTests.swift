@@ -1,0 +1,159 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class PageStatePrimitiveTests: XCTestCase {
+    private struct Reference: Decodable {
+        struct Case: Decodable { let exit: Int; let trace: [String] }
+        let cases: [String: Case]
+    }
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/page-state-primitives")
+    }
+    private let articleDefaults = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \onecolumn\raggedbottom\pagestyle{plain}
+    """#
+
+    private func compile(_ name: String, engine: BarenEngineProfile = .standard) throws -> PageDocument {
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        return try compileSource(source, engine: engine)
+    }
+
+    private func compileSource(_ source: String, engine: BarenEngineProfile = .standard) throws -> PageDocument {
+        let twoColumns = source.contains(#"\documentclass[twocolumn]{article}"#)
+        return try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": source.replacingOccurrences(of: #"\documentclass[twocolumn]{article}"#, with: #"\documentclass{probe}"#)
+                .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
+            "probe.cls": articleDefaults + (twoColumns ? "\n\\twocolumn" : "")
+        ], fontProfile: .computerModern, engineProfile: engine).document
+    }
+
+    @discardableResult private func compare(_ name: String) throws -> PageDocument {
+        let reference = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
+        let expected = try XCTUnwrap(reference.cases[name])
+        XCTAssertEqual(expected.exit, 0)
+        var result: PageDocument?
+        for engine in [BarenEngineProfile.standard, .dvi] {
+            let document = try compile(name, engine: engine)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN-SHRINK:") || $0.hasPrefix("BAREN-GOAL:") },
+                           expected.trace, name + "/" + engine.rawValue)
+            XCTAssertNoThrow(try document.classicDVI())
+            result = document
+        }
+        return try XCTUnwrap(result)
+    }
+
+    func testShrinkAssignmentsIgnoreGroupingAndGlobaldefs() throws {
+        try compare("pageshrink/assignment-scope-and-reset.tex")
+    }
+    func testShrinkCountsOnlyContributedGlueAndReadsTheOuterPageFromInnerBoxes() throws {
+        try compare("pageshrink/contribution-timing.tex")
+    }
+    func testShrinkAssignmentHookPrecedesFurtherAccumulation() throws {
+        try compare("pageshrink/assignment-hook-and-accumulation.tex")
+    }
+    func testDiscardedLeadingGlueDoesNotReplaceTopskipShrink() throws {
+        try compare("pageshrink/topskip-and-leading-discard.tex")
+    }
+    func testOutputRetainsItsShrinkSnapshotThroughShipout() throws {
+        try compare("pageshrink/output-lifetime.tex")
+    }
+    func testOutputShrinkAssignmentsResetOnlyWhenOutputEnds() throws {
+        try compare("pageshrink/output-assignment.tex")
+    }
+    func testSavedShrinkPrimitiveSupportsDimensionExpressions() throws {
+        try compare("pageshrink/saved-primitive-and-expression.tex")
+    }
+    func testAssignedShrinkChangesTheBreakWithoutChangingPackedNodeGlue() throws {
+        let document = try compare("pageshrink/assignment-changes-break-not-node-glue.tex")
+        let visible = document.pages[0].rules.filter { $0.widthSP > 0 && $0.heightSP > 0 }
+        XCTAssertEqual(visible.count, 2)
+        XCTAssertEqual(visible[0].heightSP, 6 * 65536)
+        XCTAssertEqual(visible[1].ySP - visible[0].ySP, 8 * 65536)
+    }
+    func testEarlierBreakKeepsTheTriggerSnapshotRatherThanSelectedNodeTotals() throws {
+        let document = try compare("pageshrink/earlier-break-output-snapshot.tex")
+        XCTAssertEqual(document.pages.prefix(2).map { $0.rules.filter { $0.widthSP > 0 && $0.heightSP > 0 }.count }, [1, 1])
+    }
+    func testEmptyGoalAssignmentsDoNotChangeTheFirstBoxFreeze() throws {
+        try compare("pagegoal/empty-and-first-box.tex")
+    }
+    func testGoalAssignmentsIgnoreGroupingAndGlobaldefs() throws {
+        try compare("pagegoal/nonempty-assignment-scope.tex")
+    }
+    func testGoalAliasAndAssignmentHookObserveTheNewValue() throws {
+        try compare("pagegoal/assignment-hook-and-saved-alias.tex")
+    }
+    func testGoalAssignmentInOutputDoesNotRepackBox255() throws {
+        try compare("pagegoal/output-assignment-and-reset.tex")
+    }
+    func testParagraphGlueContributesBeforeTextAndSurvivesAnEmptyParagraph() throws {
+        try compare("pageshrink/paragraph-shrink.tex")
+    }
+    func testInternalBoxAssignmentsChangeTheOuterPageBuilder() throws {
+        try compare("pageshrink/inner-assignment.tex")
+    }
+    func testRestoredStandardOutputDoesNotDoubleCountPendingGlue() throws {
+        try compare("pageshrink/restored-pending-shrink.tex")
+    }
+    func testEmptyClearPageOutputIncludesTopskipShrink() throws {
+        try compare("pageshrink/empty-clear-output.tex")
+    }
+    func testEmptyRightColumnOutputIncludesTopskipShrink() throws {
+        try compare("pageshrink/empty-right-output.tex")
+    }
+    func testClearPageEntryGroupEndsBeforeTheEmptyRightColumnShips() throws {
+        let scopeFixtures = fixtures.deletingLastPathComponent().appendingPathComponent("page-state-scope")
+        let source = try String(contentsOf: scopeFixtures.appendingPathComponent("empty-right-scope.tex"), encoding: .utf8)
+        let reference = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: scopeFixtures.appendingPathComponent("expected.json")))
+        let expected = try XCTUnwrap(reference.cases["empty-right-scope.tex"])
+        for engine in [BarenEngineProfile.standard, .dvi] {
+            let document = try compileSource(source, engine: engine)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN-SCOPE:") }, expected.trace,
+                           engine.rawValue)
+        }
+    }
+    func testArithmeticCannotTargetPageBuilderDimensions() throws {
+        for name in ["pageshrink/negative/advance.tex", "pagegoal/negative/advance-target.tex"] {
+            XCTAssertThrowsError(try compile(name)) {
+                XCTAssertTrue(String(describing: $0).contains("Expected a count or dimension register after advance"), String(describing: $0))
+            }
+        }
+    }
+    func testShrinkOverflowAndInfiniteNodeShrinkAreRejected() throws {
+        XCTAssertThrowsError(try compile("pageshrink/negative/overflow.tex"))
+        XCTAssertThrowsError(try compile("pageshrink/negative/infinite-shrink.tex")) {
+            XCTAssertTrue(String(describing: $0).contains("Infinite glue shrinkage"), String(describing: $0))
+        }
+    }
+    func testInfiniteParagraphShrinkIsRejectedBeforeItsFirstRead() throws {
+        for engine in [BarenEngineProfile.standard, .dvi] {
+            XCTAssertThrowsError(try compile("pageshrink/negative/infinite-paragraph.tex", engine: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Infinite glue shrinkage found on current page"), String(describing: $0))
+            }
+        }
+    }
+    func testInsertionOnlyGoalAssignmentHasAnExplicitBoundary() throws {
+        let name = "pagegoal/boundary/insertion-only.tex"
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        for engine in [BarenEngineProfile.standard, .dvi] {
+            XCTAssertThrowsError(try compile(name, engine: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("Page-goal assignment to an insertion-only native page is not supported"), String(describing: $0))
+            }
+            // An earlier body box keeps ordinary supported insertion pages
+            // outside this narrowly defined first-insertion boundary.
+            let withBody = source.replacingOccurrences(of: #"\insert"#, with: #"\hbox{B}\insert"#)
+            let document = try compileSource(withBody, engine: engine)
+            XCTAssertTrue(document.messages.contains("BAREN-GOAL:insertion-only=2621440"))
+            XCTAssertTrue(document.messages.contains("BAREN-GOAL:after-box=2621440"))
+        }
+    }
+}

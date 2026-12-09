@@ -21,9 +21,9 @@ final class NativeColumnHandoffTests: XCTestCase {
     \onecolumn\pagestyle{plain}
     """#
 
-    // This intentionally stops at the internal handoff. The ordinary page
-    // builder still rejects changed helpers until the returned box, folio,
-    // and physical-write ownership have been connected and verified.
+    // This intentionally stops at the internal handoff. Full returned-box,
+    // folio, page-carry and physical-write behavior has separate tests in
+    // NativeColumnOutputTests and the pinned original-engine verifier.
     private func firstColumn(_ name: String) throws -> (EngineJob, NativeColumnMaterial, StoredHorizontalBox, ParagraphLayout) {
         let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
         let job = EngineJob(project: try ProjectInputs(files: [

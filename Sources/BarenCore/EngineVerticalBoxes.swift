@@ -296,6 +296,8 @@ extension EngineJob {
                 if let child = try boxOperand(token, hboxGroup: .adjustedHBox) { appendBox(child) }
             case "setbox":
                 try executeNestedBoxAssignment(token)
+            case "shipout":
+                try shipExplicitStoredBox(at: token.point)
             case "immediate":
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.

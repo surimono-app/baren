@@ -1,0 +1,14 @@
+\documentclass{article}
+\newtoks\standard\standard=\output
+\begin{document}\pagestyle{empty}
+\output{\shipout\box255}
+\hbox{A}\vskip0pt minus2pt\penalty10000
+\pageshrink=5pt
+\vskip0pt minus3pt
+\output=\standard
+\immediate\write16{BAREN-SHRINK:restored=\number\pageshrink}
+\penalty10000
+\immediate\write16{BAREN-SHRINK:contributed=\number\pageshrink}
+\hbox{B}
+\immediate\write16{BAREN-SHRINK:after-box=\number\pageshrink}
+\end{document}

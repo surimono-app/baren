@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\newcount\Calls
+\def\Inside{outer}
+\let\SavedSpDef\pgfkeys@spdef
+\begingroup
+\long\def\pgfkeys@spdef#1#2{\global\advance\Calls1\relax\SavedSpDef#1{#2}}
+\pgfkeys@spdef\Inside{ inner }\Trace\Inside
+\typeout{R38KEY:calls-inside=\the\Calls}
+\endgroup
+\Trace\Inside
+\pgfkeys@spdef\Outside{ after }\Trace\Outside
+\typeout{R38KEY:calls-after=\the\Calls}
+\end{document}

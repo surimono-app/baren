@@ -5,13 +5,15 @@
     "trace": [
       "BAREN-SECOND=1/14/2"
     ],
-    "diagnostic": "Chained afterassignment during standard page output is unsupported"
+    "historicalDiagnostic": "Chained afterassignment during standard page output is unsupported",
+    "supported": true
   },
   "pending-entry-text": {
     "sourceSHA256": "94940a9a00a3902b3e35a4b1b443e94654560e93f4c17160367990a59ad59891",
     "referenceExit": 0,
     "trace": [],
-    "diagnostic": "Text in standard-output entry actions is unsupported"
+    "diagnostic": "Outer material from a native column helper is unsupported",
+    "historicalDiagnostic": "Text in standard-output entry actions is unsupported"
   },
   "pending-natural-deadcycles": {
     "sourceSHA256": "06beb3acabb17e831658725e6100fc16a98aa2a4b3e0f897fb41f36bc2280656",

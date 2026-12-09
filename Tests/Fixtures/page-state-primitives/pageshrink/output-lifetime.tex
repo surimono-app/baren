@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\output{\immediate\write16{BAREN-SHRINK:output=\number\pageshrink/\number\pagegoal/\number\pagetotal}
+  \shipout\box255
+  \immediate\write16{BAREN-SHRINK:after-shipout=\number\pageshrink}}
+\hbox{A}\vskip0pt minus3pt\penalty-10000
+\immediate\write16{BAREN-SHRINK:after-output=\number\pageshrink}
+\hbox{B}
+\immediate\write16{BAREN-SHRINK:next-first-box=\number\pageshrink}
+\vskip0pt minus2pt\penalty-10000
+\end{document}

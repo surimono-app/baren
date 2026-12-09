@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\def\Saved{outer}
+\pgfkeys{/probe/value/.store in=\Saved,/probe/value/.default=DEFAULT}
+\pgfkeys{/probe/value=}\Trace\Saved
+\pgfkeys{/probe/value}\Trace\Saved
+\pgfkeys{/probe/value={ }}\Trace\Saved
+\end{document}

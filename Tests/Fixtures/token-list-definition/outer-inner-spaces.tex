@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\pgfkeys@spdef\Trimmed{ alpha beta }\Trace\Trimmed
+\pgfkeys@spdef\Trimmed{{ alpha beta }}\Trace\Trimmed
+\def\Space{ }
+\pgfkeys@spdef\Trimmed{\Space alpha\Space}\Trace\Trimmed
+\end{document}

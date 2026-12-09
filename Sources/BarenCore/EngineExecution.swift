@@ -8,7 +8,7 @@ import Foundation
 #endif
 
 extension EngineJob {
-    static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
+    static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "pageshrink", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
         "baren@fpparse", "baren@fpdecimal",
         "baren@executeunknownkey", "baren@checkkeyhook",
         "baren@executepresentkey", "baren@executelegacyunknown",
@@ -31,7 +31,7 @@ extension EngineJob {
         "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
         "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
-        "@onlypreamble","baren@notpreamble","AtBeginDvi","special","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
+        "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
         "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
@@ -527,7 +527,7 @@ extension EngineJob {
         let explicitGlobal = globalNext; globalNext = false
         let global = assignmentIsGlobal(explicitGlobal || symbol.name == "gdef" || symbol.name == "xdef")
         if explicitGlobal {
-            let assignments: Set<String> = ["nullfont","fontdimen","everyeof","everyhbox","everyvbox","everycr","output","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
+            let assignments: Set<String> = ["pagegoal","pageshrink","nullfont","fontdimen","everyeof","everyhbox","everyvbox","everycr","output","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
             guard let name = symbol.name, name == "font" || (engineProfile == .pTeX && name == "kchardef") || assignments.contains(name) || Self.interactionModePrimitives.contains(name) || (engineProfile.isJapanese && ["jfam", "kcatcode", "kansujichar", "jfont", "tfont", "font", "kanjiskip", "xkanjiskip", "autoxspacing", "noautoxspacing", "xspcode", "inhibitxspcode", "autospacing", "noautospacing", "prebreakpenalty", "postbreakpenalty", "jcharwidowpenalty"].contains(name)) || ["muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","skip","skipdef","newskip","toks","toksdef","newtoks"].contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil else { throw fail("Invalid assignment after global prefix") }
         }
         if symbol == .loaderBoundary { return }
@@ -717,6 +717,7 @@ extension EngineJob {
         case "-":
             if fontProfile == .bundled { emit(.discretionaryHyphen(t.point)) }
             else { emit(.discretionary(implicitDiscretionary(at: t.point), t.point)) }
+        case "pagegoal", "pageshrink": try assignPageDimension(name, value: scanDimension())
         case "prevdepth": emit(.setPreviousDepth(try scanDimension(), t.point))
         case "vskip":
             let value = try readGlue()
@@ -1120,6 +1121,7 @@ extension EngineJob {
             if try applyPDFStockDriver(material, at: t.point) { break }
             guard firstPageDVIMaterial.count + material.count <= 250_000 else { throw fail("First-page DVI material exceeds token limit") }
             firstPageDVIMaterial += material
+        case "shipout": try shipExplicitStoredBox(at: t.point)
         case "special":
             let payload = try spellTokens(expandList(argument()))
             if isPackingStandardOutputLayer {

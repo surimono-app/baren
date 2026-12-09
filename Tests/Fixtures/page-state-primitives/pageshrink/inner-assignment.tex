@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\hbox{A}\vskip0pt minus1pt\penalty10000
+\setbox0\vbox{\pageshrink=5pt\pagegoal=40pt\hbox{X}}
+\immediate\write16{BAREN-SHRINK:outside=\number\pageshrink/\number\pagegoal}
+\vskip0pt minus2pt\penalty10000
+\immediate\write16{BAREN-SHRINK:added=\number\pageshrink}
+\end{document}

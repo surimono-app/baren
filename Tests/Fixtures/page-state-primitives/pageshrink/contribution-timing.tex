@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\hbox{A}
+\immediate\write16{BAREN-SHRINK:first-box=\number\pageshrink}
+\vskip2pt minus1.5pt
+\immediate\write16{BAREN-SHRINK:pending-glue=\number\pageshrink}
+\penalty10000
+\immediate\write16{BAREN-SHRINK:after-penalty=\number\pageshrink}
+\vskip1pt minus2pt\hbox{B}
+\immediate\write16{BAREN-SHRINK:after-second-box=\number\pageshrink}
+\setbox0=\vbox{\vskip0pt minus7pt\hbox{X}
+  \immediate\write16{BAREN-SHRINK:inside-inner-box=\number\pageshrink}}
+\immediate\write16{BAREN-SHRINK:after-inner-box=\number\pageshrink}
+\end{document}

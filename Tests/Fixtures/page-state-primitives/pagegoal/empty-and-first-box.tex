@@ -1,0 +1,13 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\vsize=24pt
+\immediate\write16{BAREN-GOAL:empty=\number\pagegoal/\number\vsize}
+\pagegoal=7pt
+\immediate\write16{BAREN-GOAL:empty-assigned=\number\pagegoal}
+\vsize=32pt
+\hbox{A}
+\immediate\write16{BAREN-GOAL:first-box=\number\pagegoal/\number\vsize}
+\pagegoal=12pt
+\vsize=40pt
+\immediate\write16{BAREN-GOAL:later-vsize=\number\pagegoal/\number\vsize}
+\end{document}

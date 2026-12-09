@@ -1,0 +1,25 @@
+{
+  "scope": "One supplementary scope regression, separate from the 26-input page-state family. Its original input and trace are frozen; the Swift test substitutes article defaults.",
+  "cases": {
+    "empty-right-scope.tex": {
+      "sha256": "2400fe561581b2abf4f561d78bbdc07289759fa291f16f8108e574822af5aaf0",
+      "exit": 0,
+      "trace": [
+        "BAREN-SCOPE:entry=99/131072",
+        "BAREN-SCOPE:ship=10",
+        "BAREN-SCOPE:after=10/1"
+      ],
+      "errors": []
+    }
+  },
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  }
+}

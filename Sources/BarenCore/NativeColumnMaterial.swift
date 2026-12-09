@@ -92,3 +92,15 @@ struct NativeColumnMaterial {
         return result
     }
 }
+
+// The live helper owns the returned box and its delayed operations. The
+// physical-page continuation must consume this while the output group lives.
+struct NativeColumnOutput {
+    var page: BarenPage
+    let height: Int64
+    let depth: Int64
+    let writes: [Int]
+    let maximumDepth: Int64
+    let material: ParagraphLayout
+    let pageDimensions: StandardOutputDimensions
+}

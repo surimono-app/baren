@@ -1,0 +1,11 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\hbox{A}
+\let\BARENshrink\pageshrink
+\def\pageshrink{replacement}
+\BARENshrink=1.5pt
+\immediate\write16{BAREN-SHRINK:meaning=\meaning\BARENshrink}
+\immediate\write16{BAREN-SHRINK:dimension=\the\BARENshrink}
+\immediate\write16{BAREN-SHRINK:expression=\number\dimexpr2\BARENshrink+1pt\relax}
+\ifdim\BARENshrink>1pt\immediate\write16{BAREN-SHRINK:comparison=true}\fi
+\end{document}

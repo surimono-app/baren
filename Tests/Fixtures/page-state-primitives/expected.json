@@ -1,0 +1,291 @@
+{
+  "provenance": "Pinned LaTeX reference observations; original inputs are unchanged. The Swift tests substitute article defaults; the external verifier uses the original class.",
+  "cases": {
+    "pageshrink/assignment-changes-break-not-node-glue.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:output=6553600/1048576/655360",
+        "BAREN-SHRINK:output=0/0/655360"
+      ],
+      "errors": [],
+      "sha256": "5e87a380e4f4e4e7ee32f81471d929f142fbe2c7ce2da944da3b0703e1ad7170"
+    },
+    "pageshrink/assignment-hook-and-accumulation.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:before=65536",
+        "BAREN-SHRINK:assigned=196608",
+        "BAREN-SHRINK:added=327680",
+        "BAREN-SHRINK:negative=-65536"
+      ],
+      "errors": [],
+      "sha256": "7e6499ffe4bca2a476cbe6290bb7a475896052d524a387b9891bc77ef5283298"
+    },
+    "pageshrink/assignment-scope-and-reset.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:initial=0",
+        "BAREN-SHRINK:outside-group=0",
+        "BAREN-SHRINK:negative-globaldefs=0",
+        "BAREN-SHRINK:after-first-box=0",
+        "BAREN-SHRINK:nonempty=196608",
+        "BAREN-SHRINK:nonempty-outside-group=262144",
+        "BAREN-SHRINK:nonempty-negative-globaldefs=327680",
+        "BAREN-SHRINK:explicit-global=393216"
+      ],
+      "errors": [],
+      "sha256": "a8b101bc64d67c8a12a5ee432545a4d62b98d79a3b79199746ab39d6f2636105"
+    },
+    "pageshrink/contribution-timing.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:first-box=0",
+        "BAREN-SHRINK:pending-glue=0",
+        "BAREN-SHRINK:after-penalty=98304",
+        "BAREN-SHRINK:after-second-box=229376",
+        "BAREN-SHRINK:inside-inner-box=229376",
+        "BAREN-SHRINK:after-inner-box=229376"
+      ],
+      "errors": [],
+      "sha256": "1c0b52ebf0bd12cd7087b1e46bb1899e2a29ad4d33dfda8333b11cc56247d2d8"
+    },
+    "pageshrink/earlier-break-output-snapshot.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:output=131072/1048576/655360",
+        "BAREN-SHRINK:output=0/393216/655360",
+        "BAREN-SHRINK:output=0/0/655360"
+      ],
+      "errors": [],
+      "sha256": "0647c52ae9d0e33184fe6f5a8f6961a8f2dbf57e8a1562a5af16b0db9c4447ec"
+    },
+    "pageshrink/negative/advance.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\pageshrink' after \\advance."
+      ],
+      "sha256": "40feae5e70448a0d25d8d38c52d5b099792e9d9d0128fb381a1ba714125854a8"
+    },
+    "pageshrink/negative/infinite-shrink.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Infinite glue shrinkage found on current page."
+      ],
+      "sha256": "45b318227ceece7f05cb20632410cb79939b4d4d0c5665354138bcaf52c4db91"
+    },
+    "pageshrink/negative/overflow.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Dimension too large."
+      ],
+      "sha256": "1216ea90a266e17071c79bcc7ef91c5a8cfc01b5cf1762a3699c6d5d3a6d448f"
+    },
+    "pageshrink/output-assignment.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:entry=196608",
+        "BAREN-SHRINK:assigned-in-output=458752",
+        "BAREN-SHRINK:after-output=0",
+        "BAREN-SHRINK:next-page=0",
+        "BAREN-SHRINK:entry=0",
+        "BAREN-SHRINK:assigned-in-output=458752",
+        "BAREN-SHRINK:entry=0",
+        "BAREN-SHRINK:assigned-in-output=458752"
+      ],
+      "errors": [],
+      "sha256": "e29be8b7f70b1fb8bd322dd32e0e7565bd5bb8d1b8b820f444965686af9b917b"
+    },
+    "pageshrink/output-lifetime.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:output=196608/36044800/655360",
+        "BAREN-SHRINK:after-shipout=196608",
+        "BAREN-SHRINK:after-output=0",
+        "BAREN-SHRINK:next-first-box=0",
+        "BAREN-SHRINK:output=131072/36044800/655360",
+        "BAREN-SHRINK:after-shipout=131072",
+        "BAREN-SHRINK:output=0/36044800/655360",
+        "BAREN-SHRINK:after-shipout=0"
+      ],
+      "errors": [],
+      "sha256": "ec45bb2455fe3cec2b8b428a075ae1fef2d45ffd0f8c045fdc2a2390fe7f794d"
+    },
+    "pageshrink/saved-primitive-and-expression.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:meaning=\\pageshrink",
+        "BAREN-SHRINK:dimension=1.5pt",
+        "BAREN-SHRINK:expression=262144",
+        "BAREN-SHRINK:comparison=true"
+      ],
+      "errors": [],
+      "sha256": "470b8afda665aa8c60d6457ff917e77c518bb453c8a6efa557709c6f913454e4"
+    },
+    "pageshrink/topskip-and-leading-discard.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:discarded-leading=0",
+        "BAREN-SHRINK:first-box=131072"
+      ],
+      "errors": [],
+      "sha256": "c59bbc86bb5508f598783c39c7d698ac68b95924159fe7b878c775d822092e72"
+    },
+    "pagegoal/assignment-hook-and-saved-alias.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GOAL:hook=1572864",
+        "BAREN-GOAL:meaning=\\pagegoal",
+        "BAREN-GOAL:dimension=24.0pt",
+        "BAREN-GOAL:adjusted=1376256",
+        "BAREN-GOAL:expression=1441792",
+        "BAREN-GOAL:comparison=true",
+        "BAREN-GOAL:after-group=1376256"
+      ],
+      "errors": [],
+      "sha256": "34e68778d6a5f75fea4ee4fa338427e54c660358b829996f32b7be6e17300443"
+    },
+    "pagegoal/empty-and-first-box.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GOAL:empty=1073741823/1572864",
+        "BAREN-GOAL:empty-assigned=1073741823",
+        "BAREN-GOAL:first-box=2097152/2097152",
+        "BAREN-GOAL:later-vsize=786432/2621440"
+      ],
+      "errors": [],
+      "sha256": "7a3dcbcb0c2e1eef09f52b26830a53d65c41b95f3b32225a51d2b3139e4cc96f"
+    },
+    "pagegoal/negative/advance-target.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\pagegoal' after \\advance."
+      ],
+      "sha256": "697bdda874abaa716d3632157fae6fd0caa03564b2cd665e2b60e686dba42d6a"
+    },
+    "pagegoal/nonempty-assignment-scope.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GOAL:ordinary=1310720",
+        "BAREN-GOAL:outside-group=1966080",
+        "BAREN-GOAL:negative-globaldefs=2621440",
+        "BAREN-GOAL:positive-globaldefs=3276800",
+        "BAREN-GOAL:explicit-global=3932160"
+      ],
+      "errors": [],
+      "sha256": "76aa01ae4a772078e68051bcaade74721b3239f6133fc2ea7a410f2359140f0b"
+    },
+    "pagegoal/output-assignment-and-reset.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GOAL:before-output=1310720",
+        "BAREN-GOAL:entry=1310720/1310720",
+        "BAREN-GOAL:assigned-in-output=458752/1310720",
+        "BAREN-GOAL:after-shipout=458752",
+        "BAREN-GOAL:after-output=1073741823",
+        "BAREN-GOAL:next-first-box=2621440",
+        "BAREN-GOAL:entry=2621440/2621440",
+        "BAREN-GOAL:assigned-in-output=458752/2621440",
+        "BAREN-GOAL:after-shipout=458752",
+        "BAREN-GOAL:entry=2621440/2621440",
+        "BAREN-GOAL:assigned-in-output=458752/2621440",
+        "BAREN-GOAL:after-shipout=458752"
+      ],
+      "errors": [],
+      "sha256": "73f7eaee187089d26fd02050e230cb3c8329307e2850beea1e8e2a06f090d303"
+    },
+    "pageshrink/inner-assignment.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:outside=327680/2621440",
+        "BAREN-SHRINK:added=458752"
+      ],
+      "errors": [],
+      "sha256": "211211d87839c7366d151da41b98b883a1979755d2502b661bdbc124ad1eb640"
+    },
+    "pageshrink/paragraph-shrink.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:in-paragraph=131072",
+        "BAREN-SHRINK:after-paragraph=131072",
+        "BAREN-SHRINK:empty-paragraph=262144",
+        "BAREN-SHRINK:after-empty=262144",
+        "BAREN-SHRINK:next-paragraph=393216",
+        "BAREN-SHRINK:after-next=393216"
+      ],
+      "errors": [],
+      "sha256": "1c02e4cd8e03d6b295d59e2ea45b0e86d9e27396e3fac92513e2b1b38245535e"
+    },
+    "pageshrink/restored-pending-shrink.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHRINK:restored=327680",
+        "BAREN-SHRINK:contributed=524288",
+        "BAREN-SHRINK:after-box=524288"
+      ],
+      "errors": [],
+      "sha256": "5b9c3a2527594fcf0c02066f46a75e4388a6cf1dd58f1666eab689d92157fbcb"
+    },
+    "pageshrink/negative/infinite-paragraph.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": ["! Infinite glue shrinkage found on current page."],
+      "sha256": "f4fe375fa351723b6a169f1ca4fc830d7300d8331d85ff5a2225704049e719a8"
+    },
+    "pagegoal/boundary/insertion-only.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GOAL:insertion-only=2621440",
+        "BAREN-GOAL:after-box=2621440"
+      ],
+      "errors": [],
+      "sha256": "529429004520c94c4f71dbf12c085215921c0be5dcae8286d1a665ead6fda0ee"
+    },
+    "pageshrink/empty-clear-output.tex": {
+      "exit": 0,
+      "trace": ["BAREN-SHRINK:empty-clear=131072"],
+      "errors": [],
+      "sha256": "4f5fbc97ae6b7ad311943e9b0d5caa0cc0c56c8475b3591df7936b4ebd771aae"
+    },
+    "pageshrink/empty-right-output.tex": {
+      "exit": 0,
+      "trace": ["BAREN-SHRINK:empty-right=131072"],
+      "errors": [],
+      "sha256": "45b5235df0eca72875303e7c63a7e792e5601c6bbf3f1102ca1537f05659027a"
+    },
+    "shipout/boundary/everyhbox.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHIPOUT:before",
+        "BAREN-SHIPOUT:everyhbox",
+        "BAREN-SHIPOUT:everyhbox",
+        "BAREN-SHIPOUT:after"
+      ],
+      "errors": [],
+      "sha256": "9849841ea660627740bd3234eb5f40d0e43ff1bb732f0d0bb91e4930e5744970"
+    },
+    "shipout/boundary/everyvbox.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-SHIPOUT:before",
+        "BAREN-SHIPOUT:everyvbox",
+        "BAREN-SHIPOUT:after"
+      ],
+      "errors": [],
+      "sha256": "4554873ad28ea1548b056df123674e59857ce9cd3a94e45efa5f8d5fdbf74080"
+    }
+  },
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  }
+}

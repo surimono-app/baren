@@ -15,9 +15,6 @@ BOUNDARIES = {
     'negative/enlarged-page.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-afterassignment.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-live-combine.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
-    'negative/native-combine-wrapper.tex': 'A redefined @combinefloats in native column output is unsupported',
-    'negative/explicit-primitive-shipout.tex': r'Unsupported material in a packed vbox: \shipout',
-    'negative/direct-primitive-shipout.tex': r'Unsupported material in a packed vbox: \shipout',
 }
 
 if __name__ == '__main__':
@@ -35,7 +32,8 @@ if __name__ == '__main__':
                           'box255 material, preserving vertical children, split/lastbox, live hooks, '
                           'assignment callbacks, delayed-write ownership, dimensions and scope. '
                           'Nonempty float queues, footnotes and enlarged-page insertions are '
-                          'explicit boundaries. Native paragraph columns are not handed to a '
-                          'changed helper by this adapter; landscape is not accepted here.')
+                          'explicit boundaries. The native combine-wrapper input is checked '
+                          'here; full native-column behavior has its own verifier. Landscape '
+                          'is not accepted by this family.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

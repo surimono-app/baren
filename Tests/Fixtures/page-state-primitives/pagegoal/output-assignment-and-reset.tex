@@ -1,0 +1,18 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\vsize=30pt\topskip=0pt\maxdepth=0pt
+\output{\immediate\write16{BAREN-GOAL:entry=\number\pagegoal/\number\ht255}
+  \begingroup\pagegoal=7pt\endgroup
+  \immediate\write16{BAREN-GOAL:assigned-in-output=\number\pagegoal/\number\ht255}
+  \shipout\box255
+  \immediate\write16{BAREN-GOAL:after-shipout=\number\pagegoal}}
+\hbox{\vrule width1pt height6pt depth0pt}
+\pagegoal=20pt
+\immediate\write16{BAREN-GOAL:before-output=\number\pagegoal}
+\penalty-10000
+\immediate\write16{BAREN-GOAL:after-output=\number\pagegoal}
+\vsize=40pt
+\hbox{\vrule width2pt height6pt depth0pt}
+\immediate\write16{BAREN-GOAL:next-first-box=\number\pagegoal}
+\penalty-10000
+\end{document}

@@ -1,0 +1,17 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\vsize=80pt\hbox{A}
+\begingroup
+\let\BARENgoal\pagegoal
+\def\pagegoal{replacement}
+\def\BARENassigned{\immediate\write16{BAREN-GOAL:hook=\number\BARENgoal}}
+\afterassignment\BARENassigned\BARENgoal=24pt
+\immediate\write16{BAREN-GOAL:meaning=\meaning\BARENgoal}
+\immediate\write16{BAREN-GOAL:dimension=\the\BARENgoal}
+\dimen0\BARENgoal\advance\dimen0-3pt\BARENgoal\dimen0
+\immediate\write16{BAREN-GOAL:adjusted=\number\BARENgoal}
+\immediate\write16{BAREN-GOAL:expression=\number\dimexpr\BARENgoal+1pt\relax}
+\ifdim\BARENgoal=21pt\immediate\write16{BAREN-GOAL:comparison=true}\fi
+\endgroup
+\immediate\write16{BAREN-GOAL:after-group=\number\pagegoal}
+\end{document}

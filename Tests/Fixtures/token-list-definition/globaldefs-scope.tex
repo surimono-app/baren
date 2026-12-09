@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\def\Value{old}
+\begingroup\globaldefs=1\pgfkeys@sp@c global\pgfkeys@stop ignored\relax\Value\endgroup
+\Trace\Value
+\begingroup\globaldefs=-1\pgfkeys@sp@c local\pgfkeys@stop ignored\relax\Value\Trace\Value\endgroup
+\Trace\Value
+\end{document}

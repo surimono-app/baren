@@ -219,6 +219,9 @@ struct ParagraphLayout {
         return footnoteReserve - (footnoteSkip?.widthSP ?? 0) + (outputFootnoteSkip?.widthSP ?? 0) + packedSeparator.height - lastDepth
     }
     private var pageGoal = 155 * sp
+    // Assigning pageshrink changes the page-builder accumulator, never the
+    // actual node glue retained for packing. A new page discards this offset.
+    private var pageShrinkAdjustment: Int64 = 0
     private var columnPackingGoal = 155 * sp
     // vsize controls the next page's break goal. Once the first box has
     // entered the page, later assignments leave its frozen goal unchanged.
@@ -261,6 +264,13 @@ struct ParagraphLayout {
     private var pendingVerticalWidth: Int64 = 0
     private var pendingOutputDepth: Int64 = 0
     private var pendingVerticalFlex = PageFlex()
+    // Trailing glue remains on the contribution list until a box, penalty,
+    // or paragraph boundary runs build_page. Reads do not process it.
+    private var contributedPendingShrink: Int64 = 0
+    // TeX contributes parskip when horizontal mode begins. Keep that exact
+    // glue until the paragraph's first line (or its empty end) materializes;
+    // a later assignment to parskip must not replace the existing node.
+    private var activeParagraphGlue: TeXGlue?
     private var pageGlues: [String: TeXGlue] = [:]
     private var runningMarks: [Int: [ColumnMark]] = [:]
     private var texMarks = TeXMarkSnapshot()
@@ -279,6 +289,8 @@ struct ParagraphLayout {
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
     var endStandardOutput: (() throws -> Void)?
     var abortStandardOutput: (() -> Void)?
+    var needsNativeColumnOutput: (() throws -> Bool)?
+    var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
@@ -299,14 +311,29 @@ struct ParagraphLayout {
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
     private var faces: [FaceKey: ScaledFace]
     private var previousDepthOverride: Int64?
-    var currentPageDimensions: (goal: Int64, total: Int64) {
+    var currentPageDimensions: StandardOutputDimensions {
         if let outer = enclosingLayouts.last { return outer.currentPageDimensions }
         // TeX keeps the most recent box depth separately. Trailing glue on
         // the contribution list enters page_total when the next box arrives.
         guard !needPage, let last = boxes.last else {
-            return (columnFootnotes.isEmpty ? 1_073_741_823 : bodyColumnHeight - footnoteReserve, 0)
+            return StandardOutputDimensions(goal: columnFootnotes.isEmpty ? 1_073_741_823 : bodyColumnHeight - footnoteReserve,
+                total: 0, shrink: columnFootnotes.isEmpty ? 0 : currentPageShrink)
         }
-        return (pageGoal, total(at: last))
+        return StandardOutputDimensions(goal: pageGoal, total: total(at: last), shrink: currentPageShrink)
+    }
+
+    private var currentPageShrink: Int64 {
+        (boxes.last?.cumulativeFlex.shrink ?? 0) + contributedPendingShrink
+            + (activeParagraphGlue?.shrink.amountSP ?? 0)
+            + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment
+    }
+
+    var pageGoalAssignmentBoundary: String? {
+        if let outer = enclosingLayouts.last { return outer.pageGoalAssignmentBoundary }
+        // A leading insertion can freeze TeX's page goal before the first
+        // ordinary box. That separate freeze is not modeled by this adapter.
+        return boxes.isEmpty && !columnFootnotes.isEmpty
+            ? "Page-goal assignment to an insertion-only native page is not supported" : nil
     }
 
     var canCaptureExplicitOutput: Bool {
@@ -426,11 +453,13 @@ struct ParagraphLayout {
     private var nativeColumnLines: [NativeParagraphLineMaterial] = []
     private var nativeColumnNodes: [NativeColumnNode] = []
     private var flushingOuterVerticalBox = false
+    private var nativeOuterBoxRaw: Word?
+    private var nativeFramePrefix: PageCut?
     private var capturedNativeLine: Word?
     private var capturedNativeLineOrigin: Int64 = 0
     private var capturedNativeLineMigrations: [LayoutMark] = []
     private var recordsNativeColumnNodes: Bool {
-        captureNativeColumnMaterial != nil && enclosingLayouts.isEmpty && measuredBoxDepth == 0
+        (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil) && enclosingLayouts.isEmpty && measuredBoxDepth == 0
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private var leaderPacking = HorizontalLeaderPacking()
@@ -760,6 +789,7 @@ struct ParagraphLayout {
             clearPageWritePending = true
             if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
         case .raggedBottom(let value): raggedBottom = value
+        case .directShipout(let box): try shipExplicitBox(box)
         case .spaceFactorCodes(let values): spaceFactorCodes = values
         case .verticalKern(let amount):
             guard !horizontalMode else { throw BarenError("A vertical kern requires vertical mode") }
@@ -960,6 +990,7 @@ struct ParagraphLayout {
                 lastVerticalGlue = nil
                 observeVerticalNode(1)
                 pendingVerticalFlex = PageFlex()
+                contributedPendingShrink = 0
                 boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex))
                 previousDepthOverride = nil
                 previousLine = (cursor, 0, 0)
@@ -1425,6 +1456,9 @@ struct ParagraphLayout {
             word.height = max(word.height, height)
             word.depth = max(word.depth, depth)
             if !wasHorizontal {
+                let oldRaw = nativeOuterBoxRaw
+                nativeOuterBoxRaw = rawStoredBoxes[id]?.remappingWrites(writes)
+                defer { nativeOuterBoxRaw = oldRaw }
                 try flushVerticalBox()
                 observeVerticalNode(1, material: id)
             }
@@ -1752,6 +1786,7 @@ struct ParagraphLayout {
         pendingOutputDepth = 0
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
+        contributedPendingShrink = 0
         drawMath(math, x: x, baseline: baseline, at: point)
         boxes.append(PageBox(start: boxStart, baseline: baseline, height: math.ascentSP,
                              depth: math.descentSP, cumulativeFlex: flex))
@@ -1910,7 +1945,7 @@ struct ParagraphLayout {
             let available = needPage ? bodyColumnHeight - footnoteReserve : pageGoal
             let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
             let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
-                + (footnoteSkip ?? note.skip).shrink.amountSP
+                + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
             if classHeight <= note.limit, added <= available - used + shrink {
                 columnFootnotes.append(note)
                 footnoteReserve += added
@@ -1944,7 +1979,8 @@ struct ParagraphLayout {
     private func nextFlex(height: Int64, paragraph: Bool) throws -> PageFlex {
         guard let last = boxes.last else { return try topFlex() }
         var flex = last.cumulativeFlex + pendingVerticalFlex
-        if paragraph, let glue = pageGlues["parskip"] { try flex.add(glue) }
+        if paragraph, !flushingOuterVerticalBox,
+           let glue = activeParagraphGlue ?? pageGlues["parskip"] { try flex.add(glue) }
         if let override = previousDepthOverride, override <= -1000 * sp { return flex }
         let usesLineSkip = leading - (previousDepthOverride ?? last.depth) - height < lineSkipLimit
         if let glue = pageGlues[usesLineSkip ? "lineskip" : "baselineskip"] { try flex.add(glue) }
@@ -1992,6 +2028,7 @@ struct ParagraphLayout {
     }
 
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
+        contributedPendingShrink = pendingVerticalFlex.shrink
         try considerBreak(penalty)
         if recordsNativeColumnNodes, !boxes.isEmpty { nativeColumnNodes.append(.penalty(penalty)) }
         glueBreakAllowed = false
@@ -2008,12 +2045,21 @@ struct ParagraphLayout {
     }
 
     private mutating func startParagraph() throws {
+        contributedPendingShrink = pendingVerticalFlex.shrink
         previousParagraphLines = 0
         currentWordLanguage = WordLanguage(paragraphParameters)
         if !resumesAfterDisplay { previousLine?.paragraphSkip = paragraphSkip }
         holdHeadingBreak = false
         spaceFactor = 1000
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
+        activeParagraphGlue = !boxes.isEmpty && !resumesAfterDisplay
+            ? pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip) : nil
+        if let glue = activeParagraphGlue {
+            // Starting the paragraph already contributes this glue. Reject
+            // infinite shrink before any in-paragraph dimension can read it.
+            var contributed = PageFlex()
+            try contributed.add(glue)
+        }
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.glue(pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)))
         }
@@ -2033,6 +2079,7 @@ struct ParagraphLayout {
         let notes = columnFootnotes.prefix(point.cut.footnotes)
         let goal = pageGoal + (notes.count == columnFootnotes.count ? 0 : footnoteReserve - reservedByNotes(notes))
         var flex = point.trailingFlex
+        flex.shrink += pageShrinkAdjustment
         if let skip = notes.first?.skip {
             // The insertion glue joins the page builder's stretch and shrink
             // totals when the first note is accepted in this column.
@@ -2103,6 +2150,9 @@ struct ParagraphLayout {
     }
 
     private mutating func clearPageHistory() {
+        pageShrinkAdjustment = 0
+        contributedPendingShrink = 0
+        activeParagraphGlue = nil
         boxes.removeAll(keepingCapacity: true)
         nativeColumnLines.removeAll(keepingCapacity: true)
         nativeColumnNodes.removeAll(keepingCapacity: true)
@@ -2201,7 +2251,10 @@ struct ParagraphLayout {
         let accumulated = count == 0 ? 0 : total(at: boxes[count - 1])
         return StandardOutputDimensions(goal: pageGoal,
             total: accumulated + (observed?.trailingWidth ?? pendingVerticalWidth)
-                + (observed?.contributedDepth ?? pendingOutputDepth))
+                + (observed?.contributedDepth ?? pendingOutputDepth),
+            shrink: (count == 0 ? 0 : boxes[count - 1].cumulativeFlex.shrink)
+                + (observed?.trailingFlex.shrink ?? pendingVerticalFlex.shrink)
+                + (footnoteSkip?.shrink.amountSP ?? 0) + pageShrinkAdjustment)
     }
 
     private mutating func ship(at point: PageBreakPoint, observedAt: PageBreakPoint? = nil) throws {
@@ -2228,7 +2281,8 @@ struct ParagraphLayout {
                 outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
-        if let captureNativeColumnMaterial {
+        let useLiveColumn = try needsNativeColumnOutput?() ?? false
+        if captureNativeColumnMaterial != nil || useLiveColumn {
             var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
             if point.bottomFill {
                 let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
@@ -2241,28 +2295,45 @@ struct ParagraphLayout {
             if representedBoxes != cut.boxes {
                 originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
             }
-            try captureNativeColumnMaterial(NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
+            let column = NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
                 maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
                 selectedBoxCount: cut.boxes, hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty,
                 entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                     penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
                     hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
-                measurementLayout: try nativeColumnMeasurementLayout()))
+                measurementLayout: try nativeColumnMeasurementLayout())
+            try captureNativeColumnMaterial?(column)
+            if useLiveColumn, let applyNativeColumnOutput {
+                if let customOutputAt {
+                    throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
+                }
+                guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
+                    throw BarenError("A native column helper requires a single unframed column")
+                }
+                var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
+                try applyNativeColumnOutput(column) { output in
+                    next = try completeSelectedColumn(at: point, dimensions: dimensions,
+                        carriedNotes: carriedNotes, nativeOutput: output)
+                }
+                return next
+            }
         }
         try startStandardOutput(at: point, dimensions: dimensions)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
         try packPage(at: point, withBottomFill: point.bottomFill)
-        guard cut.boxes < boxes.count || cut.writes < (pendingIO[index]?.count ?? 0)
-                || cut.marks < (runningMarks[index]?.count ?? 0) || cut.anchors < pages[index].anchors.count || !carriedNotes.isEmpty else {
-            try shipPage(at: index, breakPoint: point, dimensions: dimensions, outputStarted: true)
-            outputCompleted = true
-            clearPageHistory()
-            needPage = true
-            previousLine = nil
-            return nil
-        }
+        let next = try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
+        outputCompleted = true
+        return next
+    }
 
+    private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
+        carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil)
+        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        let cut = point.cut
+        let index = pages.count - 1
+        // Save every suffix using the original cut before the helper's box
+        // changes any glyph, rule, paint or delayed-operation counts.
         let remainingBoxes = Array(boxes.dropFirst(cut.boxes))
         let remainingNativeLines = Array(nativeColumnLines.dropFirst(cut.nativeLines))
         let remainingNativeNodes = Array(nativeColumnNodes.dropFirst(cut.nativeNodes))
@@ -2283,15 +2354,34 @@ struct ParagraphLayout {
         let savedVerticalWidth = pendingVerticalWidth
         let savedOutputDepth = pendingOutputDepth
         let savedVerticalFlex = pendingVerticalFlex
+        let savedContributedShrink = contributedPendingShrink
         let savedPrevious = previousLine
         let savedCursor = cursor
         let savedGlueBreak = glueBreakAllowed
         let previousLeft = left
         let previousTop = top
-        try shipPage(at: index, breakPoint: point, dimensions: dimensions, outputStarted: true)
-        outputCompleted = true
+        if let nativeOutput {
+            guard let prefix = nativeFramePrefix else { throw BarenError("Missing native page frame prefix") }
+            pages[index].runs.removeSubrange(prefix.runs...)
+            pages[index].rules.removeSubrange(prefix.rules...)
+            pages[index].anchors.removeSubrange(prefix.anchors...)
+            pages[index].paintOrder?.removeSubrange(prefix.painted...)
+            pages[index].appendContents(of: nativeOutput.page, x: left,
+                y: top - firstBaselineOffset + nativeOutput.height)
+            pendingIO[index] = nativeOutput.writes
+            adoptNativeColumnMaterial(nativeOutput.material)
+            try setDimension("maxdepth", nativeOutput.maximumDepth)
+        }
+        try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
+            nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
         clearPageHistory()
         needPage = true
+        guard !remainingBoxes.isEmpty || !remainingWrites.isEmpty || !remainingMarks.isEmpty
+                || !remainingAnchors.isEmpty || !remainingRuns.isEmpty || !remainingRules.isEmpty
+                || !(remainingOrder?.isEmpty ?? true) || !carriedNotes.isEmpty else {
+            previousLine = nil
+            return nil
+        }
         // Whatsits alone do not start a new page. Keep a carried prefix on
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
@@ -2403,6 +2493,7 @@ struct ParagraphLayout {
             pendingVerticalWidth = savedVerticalWidth
             pendingOutputDepth = savedOutputDepth
             pendingVerticalFlex = savedVerticalFlex
+            contributedPendingShrink = savedContributedShrink
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
             for var candidate in remainingPoints {
                 candidate.cut = candidate.cut.rebased(from: cut, adding: headerRuns, painted: headerPaint, nativePrefixDelta: nativePrefixDelta)
@@ -2479,6 +2570,13 @@ struct ParagraphLayout {
         case .verticalPageSize(let value):
             // Inner vertical lists are boxes, not independent TeX pages.
             if enclosingLayouts.isEmpty { verticalPageSize = value }
+        case .currentPageGoal(let value):
+            if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty { pageGoal = value }
+        case let .currentPageShrink(value, includingContributions):
+            if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty {
+                if includingContributions { contributedPendingShrink = pendingVerticalFlex.shrink }
+                pageShrinkAdjustment += value - currentPageShrink
+            }
         case .holdingInserts(let value): holdingInserts = value
         case .marks(let value): texMarks = value
         case .detachedPendingMarks: pendingMarks.removeAll(keepingCapacity: true)
@@ -2514,7 +2612,8 @@ struct ParagraphLayout {
 
     private mutating func shipPage(at index: Int, breakPoint: PageBreakPoint? = nil,
                                   fullWidthFloatPage: Bool = false, dimensions: StandardOutputDimensions? = nil,
-                                  outputStarted: Bool = false, floatOnly: Bool = false) throws {
+                                  outputStarted: Bool = false, floatOnly: Bool = false,
+                                  nativeColumnDimensions: (height: Int64, depth: Int64)? = nil) throws {
         // The triggering contribution can lie past the chosen cut. Capture
         // its page_total before packing or rebasing the carried lines.
         let observed = dimensions ?? outputDimensions()
@@ -2543,7 +2642,7 @@ struct ParagraphLayout {
         if hasBody { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
-        if !floatOnly, let restoreStandardOutputMaximumDepth {
+        if !floatOnly, nativeColumnDimensions == nil, let restoreStandardOutputMaximumDepth {
             try setDimension("maxdepth", restoreStandardOutputMaximumDepth())
         }
         columnFootnotes.removeAll(keepingCapacity: true)
@@ -2653,7 +2752,8 @@ struct ParagraphLayout {
                 let folio = RunningHeadText(text: prefix + text)
                 let metrics = try textMetrics(for: font, at: footerSize)
                 let height = (mark.text + folio.text).utf8.compactMap { metrics.height(of: $0, at: footerSize) }.max() ?? 0
-                let baseline = top - firstBaselineOffset + textHeight + max(footSkip, height)
+                let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
+                    + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height)
                 let fields = verso ? [(folio, false), (mark, true)] : [(mark, false), (folio, true)]
                 for (field, right) in fields where !field.isEmpty {
                     for run in try runningText(field, atRight: right, font: font, size: footerSize, baseline: baseline, role: "footer") {
@@ -2665,7 +2765,8 @@ struct ParagraphLayout {
                 let folioMetrics = try textMetrics(for: font, at: footerSize)
                 let height = text.utf8.compactMap { folioMetrics.height(of: $0, at: footerSize) }.max() ?? 0
                 let run = GlyphRun(text: text, xSP: left + (textWidth - width + 1) / 2,
-                    ySP: top - firstBaselineOffset + textHeight + max(footSkip, height), sizeSP: footerSize,
+                    ySP: top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
+                        + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height), sizeSP: footerSize,
                     advanceSP: width, role: "footer", link: nil, source: nil, fontFace: font == .regular ? nil : font,
                     glyphOffsetsSP: try glyphOffsets(text, at: footerSize, font: font))
                 pages[index].appendRun(run)
@@ -2754,6 +2855,7 @@ struct ParagraphLayout {
                                sizeSP: 9 * sp, advanceSP: width, role: "header", link: nil, source: nil, glyphOffsetsSP: try glyphOffsets(header, at: 9 * sp))
             pages[pages.count - 1].appendRun(run)
         }
+        nativeFramePrefix = currentCut()
         // The output routine contributes a zero-height write after clearpage
         // (also used by onecolumn). Like a real deferred write it can precede
         // a legal break at topskip, even on a page with no visible text.
@@ -3527,6 +3629,9 @@ struct ParagraphLayout {
         word.height = max(word.height, content.height)
         word.depth = max(word.depth, content.depth)
         if !open.wasHorizontal {
+            let oldRaw = nativeOuterBoxRaw
+            nativeOuterBoxRaw = rawContent
+            defer { nativeOuterBoxRaw = oldRaw }
             try flushVerticalBox()
             horizontalMode = false
         }
@@ -3775,6 +3880,45 @@ struct ParagraphLayout {
         lastHorizontalGlue = nil
         word.fragments.append(Fragment(paragraphIndent: true, text: "", source: source, link: nil, size: size, width: paragraphIndent))
         word.width += paragraphIndent
+    }
+
+    private mutating func shipExplicitBox(_ shipped: DirectShipoutBox) throws {
+        guard enclosingLayouts.isEmpty, !horizontalMode, boxes.isEmpty,
+              pages.count == shippedPages, columnFootnotes.isEmpty,
+              firstColumn == nil, openFloat == nil, capturingColumnHeading == nil else {
+            throw EngineDiagnostic(point: shipped.source,
+                reason: "Direct shipout requires an empty outer native page")
+        }
+        guard pages.count < 4096 else { throw BarenError("Page limit exceeded") }
+        let box = StoredHorizontalBox(id: shipped.material, material: shipped.material,
+            writes: [], packedHeight: shipped.packedHeight,
+            width: shipped.width, height: shipped.height, depth: shipped.depth)
+        var content = try storedBoxPage(box, role: "body")
+        for index in content.rules.indices {
+            if let id = content.rules[index].deferredIO {
+                guard let replacement = shipped.writes[id] else {
+                    throw BarenError("A directly shipped box contains an unowned stream operation")
+                }
+                content.rules[index].deferredIO = replacement
+            }
+        }
+        var page = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
+        page.appendContents(of: content, x: shipped.x, y: shipped.y)
+        page.mediaWidthSP = pdfMedia.width
+        page.mediaHeightSP = pdfMedia.height
+        let locations = try page.takeDeferredLocations()
+        var occurrences: [Int: Int] = [:]
+        let writes = shipped.writeOrder.map { id -> ShippedTeXOperation in
+            let occurrence = occurrences[id, default: 0]
+            occurrences[id] = occurrence + 1
+            let position = locations[id].flatMap { $0.indices.contains(occurrence) ? $0[occurrence] : nil }
+            return ShippedTeXOperation(id: id, page: pageNumber, marks: shipped.marks,
+                xSP: position?.x, ySP: position?.y)
+        }
+        pages.append(page)
+        shippedPages += 1
+        standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
+            writes: writes, directShipout: true))
     }
 
     // Font dimensions are global to the physical font instance. A paragraph
@@ -4274,7 +4418,19 @@ struct ParagraphLayout {
             appendGap(0, at: point)
         }
         try finishWord()
-        guard !words.isEmpty else { return nil }
+        guard !words.isEmpty else {
+            if let glue = activeParagraphGlue {
+                // An empty paragraph leaves its already contributed parskip
+                // on the page; retain its geometry and accumulator exactly.
+                pendingVerticalWidth += glue.widthSP
+                pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
+                try pendingVerticalFlex.add(glue)
+                contributedPendingShrink = pendingVerticalFlex.shrink
+                previousLine?.paragraphSkip = 0
+                activeParagraphGlue = nil
+            }
+            return nil
+        }
         let beginsNewParagraph = !resumesAfterDisplay
         resumesAfterDisplay = false
         horizontalMode = false
@@ -4341,16 +4497,18 @@ struct ParagraphLayout {
             cursor += pendingVerticalWidth
             let boxStart = currentCut()
             let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
+            if number == 0 { activeParagraphGlue = nil }
             pendingVerticalWidth = 0
             pendingOutputDepth = 0
             lastVerticalGlue = nil
             observeVerticalNode(1)
             pendingVerticalFlex = PageFlex()
+            contributedPendingShrink = 0
             var adjustment = adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = Word() }
-            if captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil,
-               packedParagraphLines == nil, enclosingLayouts.isEmpty, !flushingOuterVerticalBox {
+            if captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil,
+               packedParagraphLines == nil, enclosingLayouts.isEmpty, !flushingOuterVerticalBox || nativeOuterBoxRaw != nil {
                 capturedNativeLine = Word()
                 capturedNativeLineOrigin = left + lineMeasure.indentSP
                 capturedNativeLineMigrations.removeAll(keepingCapacity: true)
@@ -4437,8 +4595,10 @@ struct ParagraphLayout {
             }
             if let captured = capturedNativeLine {
                 capturedNativeLine = nil
-                try deliverNativeLine(captured, measure: lineMeasure, height: height, depth: depth,
-                                      penalty: verticalPenalty)
+                let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
+                try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
+                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw,
+                                      source: line.lazy.compactMap { $0.fragments.first?.source }.first)
             }
             lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
@@ -4653,13 +4813,30 @@ extension ParagraphLayout {
     private func nativeColumnMeasurementLayout() throws -> ParagraphLayout {
         var child = try internalVerticalBox(width: measure)
         child.enclosingLayouts.removeAll()
+        child.leading = leading
+        child.lineSkip = lineSkip
+        child.lineSkipLimit = lineSkipLimit
+        child.paragraphIndent = paragraphIndent
+        child.paragraphSkip = paragraphSkip
         return child
     }
 
+    private mutating func adoptNativeColumnMaterial(_ measured: ParagraphLayout) {
+        storedBoxes = measured.storedBoxes
+        rawStoredBoxes = measured.rawStoredBoxes
+        storedFragmentCount = measured.storedFragmentCount
+        faces = measured.faces
+        fontParameters = measured.fontParameters
+    }
+
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
-                                            height: Int64, depth: Int64, penalty: Int64) throws {
-        guard captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil else { return }
-        guard let source = original.fragments.first?.source else {
+                                            height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
+                                            source fallbackSource: SourcePoint? = nil) throws {
+        guard captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil else { return }
+        // A mark-only paragraph still contributes an empty line box after
+        // its marks migrate. Keep the source of that original horizontal
+        // list instead of treating its empty painted contents as missing.
+        guard let source = original.fragments.first?.source ?? fallbackSource else {
             throw BarenError("A captured native line has no source material")
         }
         var line = original
@@ -4684,17 +4861,20 @@ extension ParagraphLayout {
                 guard destination.fontProfile == profile else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line font profile does not match its measurement layout")
                 }
-                guard line.fragments.count <= 1_000_000 - destination.storedFragmentCount else {
+                let retainedFragments = line.fragments.count + (raw?.fragments.count ?? 0)
+                guard retainedFragments <= 1_000_000 - destination.storedFragmentCount else {
                     throw EngineDiagnostic(point: source, reason: "Stored box material limit exceeded")
                 }
                 destination.faces.merge(snapshotFaces) { current, _ in current }
                 destination.fontParameters.merge(snapshotParameters) { _, original in original }
                 destination.storedBoxes[id] = line
-                destination.storedFragmentCount += line.fragments.count
+                destination.rawStoredBoxes[id] = raw
+                destination.storedFragmentCount += retainedFragments
                 return StoredHorizontalBox(id: id, material: id, writes: writes,
+                    rawWrites: raw?.fragments.flatMap(\.deferredOperationIDs) ?? [],
                     precedingPenalty: penalty, width: line.width, height: height, depth: depth)
             }
-        if captureNativeColumnLines != nil || captureNativeColumnMaterial != nil { nativeColumnLines.append(packet) }
+        if captureNativeColumnLines != nil { nativeColumnLines.append(packet) }
         if recordsNativeColumnNodes {
             nativeColumnNodes.append(.line(packet))
             for mark in capturedNativeLineMigrations { nativeColumnNodes.append(.mark(mark, source)) }
@@ -4937,11 +5117,13 @@ extension ParagraphLayout {
         // tail. A following addvspace cannot remove glue from before the box.
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
+        contributedPendingShrink = 0
         try considerBreak(penalties.interline)
         guard !needPage else { return }
         pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
         pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
         pendingVerticalFlex = PageFlex()
+        contributedPendingShrink = 0
         try pendingVerticalFlex.add(p.inTextSep)
         if verticalCall, let parSkipGlue = pageGlues["parskip"] {
             var cancellation = PageFlex()
@@ -5139,7 +5321,7 @@ extension ParagraphLayout {
         try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
     }
 
-    private mutating func flushFloatPages() throws {
+    private mutating func flushFloatPages(inClearOutput: Bool = false) throws {
         // A forced ordinary float column may finish a physical sheet. The
         // kernel then tries double-column float pages and top placement before
         // forcing the next ordinary column. A lone left column gets a blank
@@ -5156,7 +5338,15 @@ extension ParagraphLayout {
                 try prepareSpanningPage()
             }
             if firstColumn != nil || columnHeading != nil {
+                // @doclearpage returns an empty box and another clearpage
+                // to the contribution list. Its output group ends before
+                // that material starts the right-column output routine.
+                if inClearOutput { try finishStandardOutput() }
                 try completePendingSheet()
+                if inClearOutput {
+                    try clearStandardOutput()
+                    return
+                }
                 continue
             }
             deferredFloats = spanningTop + deferredFloats
@@ -5184,12 +5374,12 @@ extension ParagraphLayout {
         // clearpage contributes an empty box and penalty -10001 even when
         // no physical sheet remains. That output entry advances deadcycles,
         // consumes a pending afterassignment, and does not run @makecol.
-        let dimensions = StandardOutputDimensions(goal: verticalPageSize ?? bodyColumnHeight,
-            total: max(0, firstBaselineOffset))
+        let dimensions = try StandardOutputDimensions(goal: verticalPageSize ?? bodyColumnHeight,
+            total: max(0, firstBaselineOffset), shrink: topFlex().shrink)
         try startStandardOutput(dimensions: dimensions, penalty: -10_001)
         var outputCompleted = false
         defer { if !outputCompleted { abortStandardOutput?() } }
-        try flushFloatPages()
+        try flushFloatPages(inClearOutput: true)
         try finishStandardOutput()
         outputCompleted = true
         observeVerticalNode(13)
@@ -5209,7 +5399,8 @@ extension ParagraphLayout {
         hasBody = false
         // The kernel completes the right column with an empty box. Its
         // zero height still admits topskip into the new column's page_total.
-        let emptyColumn = StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset))
+        let emptyColumn = try StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset),
+            shrink: topFlex().shrink)
         try shipPage(at: pages.count - 1, dimensions: emptyColumn)
     }
 

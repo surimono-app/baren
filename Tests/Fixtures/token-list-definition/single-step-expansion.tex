@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\def\Value{old}
+\expandafter\def\expandafter\Delayed\expandafter{\pgfkeys@sp@c later\pgfkeys@stop ignored\relax\Value}
+\Trace\Value\Trace\Delayed
+\Delayed\Trace\Value
+\end{document}

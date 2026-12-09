@@ -3,6 +3,8 @@
 public enum OutputParameterAssignment: Sendable {
     case customRoutine(SourcePoint?)
     case verticalPageSize(Int64)
+    case currentPageGoal(Int64)
+    case currentPageShrink(Int64, includingContributions: Bool)
     case holdingInserts(Int64)
     case marks(TeXMarkSnapshot)
     case detachedPendingMarks
@@ -80,7 +82,7 @@ struct ExplicitOutputState {
     var flex = PageFlex()
     var bestBreak: (index: Int, cost: Int64)?
     var deadCycles: Int64 = 0
-    var activeDimensions: (goal: Int64, total: Int64)?
+    var activeDimensions: StandardOutputDimensions?
     var marks = TeXMarkSnapshot()
     var building = false
     var clearingEmptyPage = false
@@ -100,12 +102,14 @@ struct ExplicitPageHandoff {
     var previousDepth: Int64
     var topSkip: TeXGlue
     var goal: Int64
+    var shrink: Int64
     var maxDepth: Int64
 }
 
 struct StandardOutputDimensions {
     var goal: Int64
     var total: Int64
+    var shrink: Int64 = 0
 }
 
 struct StandardOutputEntry {
@@ -141,6 +145,7 @@ struct StandardOutputTransition {
     // Paragraph-state callbacks preserve an already selected page color;
     // omitting font hooks still needs the stricter color-free condition above.
     var standardParagraphResetStyle: PageStyle? = nil
+    var directShipout = false
 }
 
 extension EngineJob {
@@ -167,7 +172,10 @@ extension EngineJob {
                 if let step = transition.pageCounterStep, tracksColumnShipouts {
                     assign(.control("if@firstcolumn"), .alias(.control(step.firstColumn ? "iftrue" : "iffalse")), global: true)
                 }
-                try runStandardOutputPage(transition)
+                if transition.directShipout {
+                    defer { explicitOutput.deadCycles = 0 }
+                    try applyShippedIO(transition.writes)
+                } else { try runStandardOutputPage(transition) }
                 if afterAssignmentToken != nil {
                     throw fail("Pending afterassignment during standard page output is unsupported")
                 }
@@ -178,7 +186,7 @@ extension EngineJob {
             if let dimensions = transition.columnDimensions {
                 updateOutputColumnDimensions(dimensions)
             }
-            if transition.penalty != nil || transition.ships {
+            if transition.penalty != nil || (transition.ships && !transition.directShipout) {
                 // Standard output closes an output group too. Discards from
                 // an earlier explicit list must not survive that page into a
                 // later custom routine. Merely switching output tokens does
@@ -404,7 +412,7 @@ extension EngineJob {
         let result = ExplicitPageHandoff(page: page,
             contributions: explicitOutput.contributions, previousDepth: previousDepth,
             topSkip: TeXGlue(widthSP: first.height + top.widthSP, stretch: top.stretch, shrink: top.shrink),
-            goal: explicitOutput.goal, maxDepth: explicitOutput.maxDepth)
+            goal: explicitOutput.goal, shrink: explicitOutput.flex.shrink, maxDepth: explicitOutput.maxDepth)
         explicitOutput.page.removeAll(keepingCapacity: true)
         explicitOutput.contributions.removeAll(keepingCapacity: true)
         explicitOutput.hasBox = false
@@ -422,6 +430,7 @@ extension EngineJob {
         emit(.dimension("maxdepth", handoff.maxDepth))
         emit(.verticalGlue("topskip", handoff.topSkip))
         try appendUnboxedVerticalNodes(handoff.page, restoringPreviousDepth: handoff.previousDepth, at: source)
+        emit(.outputParameter(.currentPageShrink(handoff.shrink, includingContributions: true), global: true))
         emit(.outputParameter(.verticalPageSize(state.dimensions["vsize", default: 0]), global: false))
         emit(.dimension("maxdepth", state.dimensions["maxdepth", default: 0]))
         emit(.verticalGlue("topskip", glue(.parameter("topskip"))))
@@ -666,7 +675,8 @@ extension EngineJob {
         let box = try packVerticalNodes(list, to: .to(explicitOutput.goal), maxDepth: explicitOutput.maxDepth, at: source)
         storeBox(box, in: 255, global: true)
         explicitOutput.marks.advance(list.compactMap { if case .mark(let mark, _) = $0 { return mark }; return nil })
-        explicitOutput.activeDimensions = (explicitOutput.goal, explicitOutput.total)
+        explicitOutput.activeDimensions = StandardOutputDimensions(goal: explicitOutput.goal,
+            total: explicitOutput.total, shrink: explicitOutput.flex.shrink)
         let previousMarks = activeOutputMarks
         activeOutputMarks = explicitOutput.marks
         explicitOutput.page.removeAll(keepingCapacity: true)

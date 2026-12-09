@@ -117,7 +117,7 @@ final class StandardOutputStateTests: XCTestCase {
         \let\@makecol\undefined Bravo\end{document}
         """#
         XCTAssertThrowsError(try compileArticle(source)) {
-            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+            XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))
         }
     }
 
@@ -129,7 +129,7 @@ final class StandardOutputStateTests: XCTestCase {
         \let\@makecol\undefined\end{document}
         """#
         XCTAssertThrowsError(try compileArticle(source)) {
-            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+            XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))
         }
     }
 
@@ -140,7 +140,7 @@ final class StandardOutputStateTests: XCTestCase {
         \begin{document}Alpha\afterassignment\replacecolumn\newpage Bravo\end{document}
         """#
         XCTAssertThrowsError(try compileArticle(source)) {
-            XCTAssertTrue(String(describing: $0).contains("A redefined @makecol in native column output is unsupported"), String(describing: $0))
+            XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))
         }
     }
 
@@ -169,6 +169,12 @@ final class StandardOutputStateTests: XCTestCase {
             as! [String: [String: Any]]
         for (name, record) in expected {
             let source = try String(contentsOf: folder.appendingPathComponent(name + ".tex"), encoding: .utf8)
+            if record["supported"] as? Bool == true {
+                let document = try compileArticle(source)
+                XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN-") }, record["trace"] as? [String], name)
+                XCTAssertEqual(document.pages.count, 2, name)
+                continue
+            }
             XCTAssertThrowsError(try compileArticle(source)) { error in
                 XCTAssertTrue(String(describing: error).contains(record["diagnostic"] as! String), String(describing: error))
             }

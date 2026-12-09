@@ -1,0 +1,6 @@
+\documentclass{article}
+\def\afterhook{\immediate\write16{BAREN-SHRINK:empty-clear=\number\pageshrink}}
+\begin{document}\pagestyle{empty}
+\topskip=10pt minus2pt\relax
+\afterassignment\afterhook\clearpage
+A\end{document}

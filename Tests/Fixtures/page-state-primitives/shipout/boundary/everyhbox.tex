@@ -1,0 +1,13 @@
+\documentclass{article}
+\begin{document}
+\newtoks\SavedOutput\SavedOutput=\output
+\vsize=40pt
+\output{%
+  \immediate\write16{BAREN-SHIPOUT:before}%
+  \everyhbox{\immediate\write16{BAREN-SHIPOUT:everyhbox}}%
+  \shipout\box255
+  \immediate\write16{BAREN-SHIPOUT:after}%
+  \global\output=\SavedOutput
+}
+\hbox{A}\penalty-10000
+\end{document}

@@ -3,7 +3,7 @@ extension EngineJob {
     // when a group ended or an unrelated command ran after its registration.
     static let primitiveAssignments: Set<String> = [
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
-        "wd", "ht", "dp",
+        "wd", "ht", "dp", "pagegoal", "pageshrink",
         "everyeof","everyhbox","everyvbox","everycr","output",
         "nullfont","fontdimen","font","jfont","tfont","prebreakpenalty","postbreakpenalty","jcharwidowpenalty","kanjiskip","xkanjiskip","xspcode","inhibitxspcode","autoxspacing","noautoxspacing","autospacing","noautospacing","parshape","kcatcode","kansujichar",
         "mag","read","readline","endlinechar","newlinechar","def","edef","gdef","xdef","let","futurelet","catcode","sfcode","spacefactor","escapechar","advance","multiply","divide",

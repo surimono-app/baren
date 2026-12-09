@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\newcount\Calls
+\let\SavedFinal\pgfkeys@sp@c
+\long\def\pgfkeys@sp@c#1\pgfkeys@stop#2\relax#3{\global\advance\Calls1\SavedFinal#1\pgfkeys@stop#2\relax#3}
+\pgfkeys@spdef\Value{ one }\Trace\Value
+\typeout{R38KEY:final-calls=\the\Calls}
+\end{document}

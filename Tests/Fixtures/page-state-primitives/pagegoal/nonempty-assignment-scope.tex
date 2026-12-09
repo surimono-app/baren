@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\vsize=80pt\hbox{A}
+\pagegoal=20pt
+\immediate\write16{BAREN-GOAL:ordinary=\number\pagegoal}
+\begingroup\pagegoal=30pt\endgroup
+\immediate\write16{BAREN-GOAL:outside-group=\number\pagegoal}
+\begingroup\globaldefs=-1\pagegoal=40pt\endgroup
+\immediate\write16{BAREN-GOAL:negative-globaldefs=\number\pagegoal}
+\begingroup\globaldefs=1\pagegoal=50pt\endgroup
+\immediate\write16{BAREN-GOAL:positive-globaldefs=\number\pagegoal}
+\global\pagegoal=60pt
+\immediate\write16{BAREN-GOAL:explicit-global=\number\pagegoal}
+\end{document}

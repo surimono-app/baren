@@ -1,0 +1,7 @@
+\documentclass[twocolumn]{article}
+\def\afterhook{\immediate\write16{BAREN-SHRINK:empty-right=\number\pageshrink}}
+\begin{document}\pagestyle{empty}
+\topskip=10pt minus2pt\relax
+A\newpage
+\afterassignment\afterhook\clearpage
+\end{document}

@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -40,8 +41,39 @@ def original(source, runtime, directory, trace_prefix='BAREN-QUARK:'):
             'errors': [line for line in console.splitlines() if line.startswith('!')]}
 
 
+def enforce_boundary_diagnostic_parity(report):
+    """Opt in to complete stopped-diagnostic parity for an identified pair.
+
+    Native runs a fixture relative to its parent directory. The boundary
+    request instead retains the fixture-relative path as its entry/origin.
+    Normalize exactly that recorded location path and the two CLI prefixes;
+    retain reason text, source lines/columns, and the complete call stack.
+    Existing families keep their previous behavior unless they call this.
+    """
+    if report.get('wasmSHA256') is None:
+        return report
+    for row in report['boundaries']:
+        name = row['case']
+        native = row['nativeDiagnostic']
+        portable = row['wasmDiagnostic']
+        prefixes_match = native.startswith('baren: ') and portable.startswith('baren-wasm: ')
+        native = native.removeprefix('baren: ')
+        portable = portable.removeprefix('baren-wasm: ')
+        location = re.escape(name) + r'(?=:\d+:\d+\b)'
+        portable = re.sub(location, lambda _: Path(name).name, portable)
+        equal = prefixes_match and native == portable
+        row['diagnosticEntryPathRelocation'] = {'wasm': name, 'native': Path(name).name}
+        row['nativeWasmFullDiagnosticEqualAfterEntryRelocation'] = equal
+        row['allChecksPass'] = row['allChecksPass'] and equal
+    report['boundaryFullDiagnosticParityRequired'] = True
+    report['allChecksPass'] = report['allChecksPass'] and all(
+        row['allChecksPass'] for row in report['cases'] + report['boundaries'])
+    return report
+
+
 def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
-           trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=(), require_reference_format=False):
+           trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=(), require_reference_format=False,
+           latex_engine=None):
     expected = json.loads((fixtures / 'expected.json').read_bytes())
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
@@ -58,6 +90,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
     if any(expected['cases'][name]['exit'] != 0 for name in zero_page_cases):
         raise ValueError('Zero-page observations require original-engine success')
     rows, boundaries, seed = [], [], None
+    engine_arguments = ['--latex-engine', latex_engine] if latex_engine is not None else []
     reference_format = None
     with TemporaryDirectory(prefix='baren-quarks-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
         work = keep or Path(temporary)
@@ -78,7 +111,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
             if name in boundary_reasons:
                 native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist),
                                          '--font-profile', 'computer-modern', '--emit', 'json',
-                                         '-o', str(directory / 'out')],
+                                         '-o', str(directory / 'out'), *engine_arguments],
                                         capture_output=True, text=True, timeout=45)
                 row.update(nativeExit=native.returncode, nativeDiagnostic=native.stderr.strip(),
                            nativeMatchesExpected=native.returncode == 1 and boundary_reasons[name] in native.stderr,
@@ -110,7 +143,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                 output = directory / 'physical/out'
                 native = subprocess.run([str(cli), 'build', str(source), '--texmf', str(dist),
                                          '--font-profile', 'computer-modern', '--emit', 'json',
-                                         '--max-passes', '2', '-o', str(output)],
+                                         '--max-passes', '2', '-o', str(output), *engine_arguments],
                                         capture_output=True, text=True, timeout=45)
                 empty = (not native.returncode and
                          json.loads((output / 'pages.json').read_bytes())['pages'] == [])
@@ -124,7 +157,8 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                               'barenPages': 0 if empty else None,
                               'nativeDiagnostic': native.stderr.strip()}
             else:
-                comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern')
+                comparison = check(source, cli, dist, runtime, directory / 'physical', 'computer-modern',
+                                   latex_engine=latex_engine)
             row['output'] = comparison
             if comparison['status'] not in ('exact', 'different', 'exact-empty'):
                 row['allChecksPass'] = False
@@ -136,7 +170,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
             row.update(nativeTrace=actual, nativeMatchesFrozen=actual == frozen['trace'])
             if wasm:
                 request = subprocess.run([str(cli), 'project', str(source), '--texmf', str(dist),
-                                          '--font-profile', 'computer-modern'],
+                                          '--font-profile', 'computer-modern', *engine_arguments],
                                          capture_output=True, timeout=45, check=True)
                 path = directory / 'project.json'
                 path.write_bytes(request.stdout)
@@ -158,6 +192,8 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
             'scope': scope or 'Public quark and scan construction, nil/no-value comparisons, their pinned variants, recursion stop/do/break functions, and delimiter helpers. Private kernel quark-function generators are not included.'}
     if require_reference_format:
         report['referenceFormat'] = reference_format
+    if latex_engine is not None:
+        report['latexEngine'] = latex_engine
     return report
 
 

@@ -82,8 +82,15 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertLessThan(emptyWrite, topSkip)
     }
 
-    func testOuterBoxesAndStarredSpaceAreExplicitlyIncomplete() throws {
-        for source in [#"\hbox{A}\noindent B\par"#, #"\vspace*{2pt}\noindent A\par"#] {
+    func testOuterHBoxKeepsCompleteMaterial() throws {
+        let (columns, _) = try capture(#"\hbox{A}\noindent B\par"#)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty)
+        XCTAssertEqual(column.nodes.compactMap { if case .line(let line) = $0 { return line }; return nil }.count, 2)
+    }
+
+    func testUnrepresentedOuterVBoxAndStarredSpaceAreExplicitlyIncomplete() throws {
+        for source in [#"\vbox{\hbox{A}}\noindent B\par"#, #"\vspace*{2pt}\noindent A\par"#] {
             let (columns, _) = try capture(source)
             XCTAssertFalse(try XCTUnwrap(columns.first).unsupportedReasons.isEmpty)
         }

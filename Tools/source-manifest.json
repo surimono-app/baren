@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 36415,
-      "sha256": "8afab48c00ee23cba26225d56b149318f282b6ffb08af02793fde1d9e86a49a3",
+      "bytes": 39764,
+      "sha256": "3d569ae59db3d2503b40deb3e0fc9bdac21664502bafb782c1ba4e9d48832119",
       "mode": "100644"
     },
     {
@@ -1138,8 +1138,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 84298,
-      "sha256": "3d1d72ada76d54d53780b8944027689dfa6aaa702602d0e22de9f2aafc5197f1",
+      "bytes": 84392,
+      "sha256": "c7b86557fdaee78330cd03ef54c0827f3ef27526be6b87f362d8d1842a503b39",
       "mode": "100644"
     },
     {
@@ -1227,6 +1227,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EngineDirectShipout.swift",
+      "bytes": 4536,
+      "sha256": "4f09753b1bd5888eb580bfcac85cfe8526b3de0e5e5c388277926c4c613ca008",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EngineDiscretionary.swift",
       "bytes": 3714,
       "sha256": "054c9f7aa2fd96acdf74e15567c4b10ae775cb01907093b2171469e69432c08b",
@@ -1270,8 +1276,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 100950,
-      "sha256": "d8e34d3ba2b25fd01457827c14b6d4e913c5561cc493884df9a2fc2f7760c55d",
+      "bytes": 101154,
+      "sha256": "d720f95b7f55c44baedec5fb6d1cd7234681de8c24398582bfb42fce249e5de5",
       "mode": "100644"
     },
     {
@@ -1498,8 +1504,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExtendedExpression.swift",
-      "bytes": 10380,
-      "sha256": "5f85b035c30b464c6f5b43c97c94ba1c102f3294ae576f006aa6fef97ee67c92",
+      "bytes": 9695,
+      "sha256": "48679ac18e3c2920038b02c71f40a08fde121b448e2c5006cbc0c522b5032e48",
       "mode": "100644"
     },
     {
@@ -1714,14 +1720,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 6444,
-      "sha256": "6d52e33951aee2ee652d8258acea91a18118e07872d803217c7bb9f9ae69e90c",
+      "bytes": 10300,
+      "sha256": "76472214a7a09fe4d23ab0f5723b941abbc018be3a86ddec098f963fa292b961",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineOutputRoutine.swift",
-      "bytes": 36565,
-      "sha256": "910fa01af0c51f201858860f69d9418bfc9a9d01a3419a074c2be2bc21928406",
+      "bytes": 37174,
+      "sha256": "4fc6e275852f7c493571f84289ae2d7a8ef457b1f5016f7f6597a85629bdf60e",
       "mode": "100644"
     },
     {
@@ -1743,9 +1749,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EnginePageDimensions.swift",
+      "bytes": 2292,
+      "sha256": "2796923862fbd05fa6868e5959b7c22f1d18462e6f5fdfa45f97544245f12b31",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 26239,
-      "sha256": "e7252e1875c07629d9a52af9887974e17d4a48aa35f0184a48c91b00e09c8176",
+      "bytes": 26738,
+      "sha256": "b1c1cf50f4de4d61f634b8b5a6557bffe117060e2f6fa7b0bdea1865c5023672",
       "mode": "100644"
     },
     {
@@ -1774,14 +1786,14 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 5880,
-      "sha256": "1d6a6448191489bbbbc88fb10117baa166aa9f031ce60f27ad9a9e288071dcd5",
+      "bytes": 5891,
+      "sha256": "66254465ac27499b0a8bc214ee459b55baad7ab5463a3c6a01a45f929c9f6594",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineProtection.swift",
-      "bytes": 8549,
-      "sha256": "ff077210046b6323d034ffff65636b03c31121f3a273684b301ec4b6fc111c72",
+      "bytes": 8575,
+      "sha256": "f7c1ccdb212c10f74b87f6b3065daec6beba99a4625e52c49ba17ee938268c9b",
       "mode": "100644"
     },
     {
@@ -1947,6 +1959,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EngineTokenListDefinition.swift",
+      "bytes": 4257,
+      "sha256": "c18c9df4761c2df39b117db14050a57d4ed015bf58babe1f350a3bf26a855784",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EngineTokenRegisters.swift",
       "bytes": 7094,
       "sha256": "76b96f60992368e3b517cab197a8968ed7790b5da9ef4ff7e7e3dcc21b40de30",
@@ -1954,8 +1972,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 34608,
-      "sha256": "fca76d69de0c78627a9ecbd509cf4d9687c8b48335ac8af82bbb59ca492da829",
+      "bytes": 34649,
+      "sha256": "e479ee95e170a102cd2ca94eff9a55dec4c255c1caa7cdb6a089dd22ad3ecaa2",
       "mode": "100644"
     },
     {
@@ -1978,8 +1996,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 29195,
-      "sha256": "28bc53bf4e1f3c8580741e401fbb3445c2306f51fe020e83c4bf8c95612310cc",
+      "bytes": 29282,
+      "sha256": "f2ca00d67b93fb0658c5f26e34842fa4aa107c614fda17be7015782db09d1ad2",
       "mode": "100644"
     },
     {
@@ -2022,6 +2040,12 @@
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
       "bytes": 9076,
       "sha256": "953b406364dc67ed810b440a97f860db4d84760665636a3f52db6cc0eb8fa86c",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/HyperrefPosition.swift",
+      "bytes": 12272,
+      "sha256": "c14dbb0b96afc74a238a6b5d49555cc1eced5f82b1d4de4b512a1d1e42912164",
       "mode": "100644"
     },
     {
@@ -2188,8 +2212,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 294263,
-      "sha256": "a1630b438fd31aeabe49863517ac311dd6bb63754f81dffde0063162639d3bf2",
+      "bytes": 305695,
+      "sha256": "b7d7749e4e8f90ed02fcf13285ba71904f3e37d77da2011fde27c7842ff801b4",
       "mode": "100644"
     },
     {
@@ -2260,8 +2284,8 @@
     },
     {
       "path": "Sources/BarenCore/NativeColumnMaterial.swift",
-      "bytes": 4277,
-      "sha256": "aef66bb7538e688e740da99b743deb7341754ac5679b15bd9f47aa8ec98996fd",
+      "bytes": 4659,
+      "sha256": "ba01e8a857d93b1f0e5d0d8f89c706dd9a885fe27688abd8b97ec7b3ea3eda82",
       "mode": "100644"
     },
     {
@@ -4017,6 +4041,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/DirectShipoutTests.swift",
+      "bytes": 2791,
+      "sha256": "74a897c645a96c2ca8655e0611676219904bcdce50882f1f6432c4c640896397",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/DisplayAlignmentTests.swift",
       "bytes": 5324,
       "sha256": "6308bff9e9daebf57fc0eddf3c47f01d571f4d70d1fab228762549c603b8e38e",
@@ -4408,8 +4438,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplicitMakeColumnTests.swift",
-      "bytes": 7582,
-      "sha256": "f4ee31878186a51dfa22711f9c279f0f5a442ef2aa1b01e2c2faad2b38d9f48a",
+      "bytes": 7690,
+      "sha256": "f1894c6bd5f9154a23a88af57f079f1000a583c2e9d77abaacb4c64964678eac",
       "mode": "100644"
     },
     {
@@ -4554,6 +4584,12 @@
       "path": "Tests/BarenCoreTests/HorizontalRuleTests.swift",
       "bytes": 2196,
       "sha256": "cd55bf922c1a329ee60cf421484aca704e6503f48b6afa111fb65b2a3d3abe8a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/HyperrefPositionTests.swift",
+      "bytes": 13679,
+      "sha256": "3f83c7dfc5f3b2b239124b72a37945b5b80767f060912a85ac62eb4c3c8a6097",
       "mode": "100644"
     },
     {
@@ -4804,14 +4840,20 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnHandoffTests.swift",
-      "bytes": 6128,
-      "sha256": "ae9ad0c23ceceab40ce4b398a39edfed29db3d21d0fbcc4011b29919d0cbee8a",
+      "bytes": 6130,
+      "sha256": "713ce53ea07c882f2a6369cc166395f4ff7c0afb5fddb9ed35cc979f476b3162",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnMaterialTests.swift",
-      "bytes": 5359,
-      "sha256": "984ad261b2e6cc37c727e1661bb623f5b3f48693ce18493ee083f404c8262e85",
+      "bytes": 5733,
+      "sha256": "5953f70590fc3a4afc6849b21193b69dfe722b24bbf375d39dbc90185d356bb3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
+      "bytes": 10024,
+      "sha256": "1f633395ea71c298fb7403ab4109a77bf5152c7b7d504a5f5e62cd3a875cb0c8",
       "mode": "100644"
     },
     {
@@ -4822,8 +4864,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeParagraphLineMaterialTests.swift",
-      "bytes": 9406,
-      "sha256": "51188ab1ae81ef81ad04e63eaed8015711b72ebc5e2f20eecb92f56221c32148",
+      "bytes": 9936,
+      "sha256": "fd5e4f9b59fffdf2160bf398766682d84d38fe51fba39630c8fa64316211faaa",
       "mode": "100644"
     },
     {
@@ -4992,6 +5034,12 @@
       "path": "Tests/BarenCoreTests/PagePenaltyTests.swift",
       "bytes": 9152,
       "sha256": "b34f40a6c50eeb5b90f6db18e4745ceebb07aad1131e2a5c84826df551e060bb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/PageStatePrimitiveTests.swift",
+      "bytes": 8661,
+      "sha256": "3381276afc4f4329c4eeb0c1dc253eef37b95d6b16e6613c33bfa8621229e43a",
       "mode": "100644"
     },
     {
@@ -5188,8 +5236,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardOutputStateTests.swift",
-      "bytes": 8932,
-      "sha256": "58ed5eb7a9db05bed2a371d06a38dd72d54ca5c593562e8eb1d8db233847caef",
+      "bytes": 9211,
+      "sha256": "7440d171c9a1dc87355276cef4b277e1e2e21a0b692e98f7d49ae34af51528ae",
       "mode": "100644"
     },
     {
@@ -5256,6 +5304,12 @@
       "path": "Tests/BarenCoreTests/TextTabularTests.swift",
       "bytes": 5510,
       "sha256": "74f21179860fae6493a672b44cc52432a5c6aea44050483f96580c013520ded3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/TokenListDefinitionTests.swift",
+      "bytes": 6114,
+      "sha256": "df041bd5b2837834dbf0a5804c41d0ee09d38df18a01715c86c3e1a27fa4bb16",
       "mode": "100644"
     },
     {
@@ -14158,8 +14212,8 @@
     },
     {
       "path": "Tests/Fixtures/explicit-make-column/README.md",
-      "bytes": 2821,
-      "sha256": "9433f4462a1a6e1ca577dd6e7aed35f3d05a50e9f79c68b9f8d71929ad5da07f",
+      "bytes": 3123,
+      "sha256": "cb220da6ad23c1f6a1aedb358c8f39afb63106ac64bd7f569d0e84c62eaf23b3",
       "mode": "100644"
     },
     {
@@ -15444,6 +15498,12 @@
       "path": "Tests/Fixtures/hyperref-nfss/skewchar.tex",
       "bytes": 722,
       "sha256": "b37eacd74673d5cbb76cab261870607ab313fc300a0bffea93d117fd73afccb9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyperref-position-core/expected.json",
+      "bytes": 22785,
+      "sha256": "32f1e21083a5bc255ff5c8c02639e3f49697fae8caf26b45519a784e8e0a310f",
       "mode": "100644"
     },
     {
@@ -17650,14 +17710,14 @@
     },
     {
       "path": "Tests/Fixtures/native-column-handoff/README.md",
-      "bytes": 2666,
-      "sha256": "75ede2b00974c3f370e35012755567a0ec7e2e9ed42117a35d71707c7c4a8029",
+      "bytes": 3641,
+      "sha256": "2efba1560146b82b30f815a535881eba26368b7158714b08c843db399f36e876",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/native-column-handoff/expected.json",
-      "bytes": 28913,
-      "sha256": "2e556bcd0643daceb92f3418cde08fb4661023570063bbf130c23e05b8e9b5ee",
+      "bytes": 35109,
+      "sha256": "1759cdfc564db599ea88a18b0756457dbb333bced2ab039049fef2746d72c397",
       "mode": "100644"
     },
     {
@@ -19926,6 +19986,186 @@
       "path": "Tests/Fixtures/page-penalties/main.tex",
       "bytes": 238,
       "sha256": "87bcd39e944152bfa2f8ca9f99ce5f90c46966ecbc7104dbecf9f83d2f371076",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/README.md",
+      "bytes": 4705,
+      "sha256": "6341af4c74c49b7a4e8b99917b97319e63de67fccd4e6564b7e475db45bd3f35",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/expected.json",
+      "bytes": 10234,
+      "sha256": "f5810e98d9d036bc50f93aa9921bd3b543b4ed36e232537b26c117cab25af38b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/assignment-hook-and-saved-alias.tex",
+      "bytes": 721,
+      "sha256": "34e68778d6a5f75fea4ee4fa338427e54c660358b829996f32b7be6e17300443",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/boundary/insertion-only.tex",
+      "bytes": 244,
+      "sha256": "529429004520c94c4f71dbf12c085215921c0be5dcae8286d1a665ead6fda0ee",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/empty-and-first-box.tex",
+      "bytes": 424,
+      "sha256": "7a3dcbcb0c2e1eef09f52b26830a53d65c41b95f3b32225a51d2b3139e4cc96f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/negative/advance-target.tex",
+      "bytes": 89,
+      "sha256": "697bdda874abaa716d3632157fae6fd0caa03564b2cd665e2b60e686dba42d6a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/nonempty-assignment-scope.tex",
+      "bytes": 581,
+      "sha256": "76aa01ae4a772078e68051bcaade74721b3239f6133fc2ea7a410f2359140f0b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pagegoal/output-assignment-and-reset.tex",
+      "bytes": 715,
+      "sha256": "73f7eaee187089d26fd02050e230cb3c8329307e2850beea1e8e2a06f090d303",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/assignment-changes-break-not-node-glue.tex",
+      "bytes": 446,
+      "sha256": "5e87a380e4f4e4e7ee32f81471d929f142fbe2c7ce2da944da3b0703e1ad7170",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/assignment-hook-and-accumulation.tex",
+      "bytes": 499,
+      "sha256": "7e6499ffe4bca2a476cbe6290bb7a475896052d524a387b9891bc77ef5283298",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/assignment-scope-and-reset.tex",
+      "bytes": 860,
+      "sha256": "a8b101bc64d67c8a12a5ee432545a4d62b98d79a3b79199746ab39d6f2636105",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/contribution-timing.tex",
+      "bytes": 588,
+      "sha256": "1c0b52ebf0bd12cd7087b1e46bb1899e2a29ad4d33dfda8333b11cc56247d2d8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/earlier-break-output-snapshot.tex",
+      "bytes": 375,
+      "sha256": "0647c52ae9d0e33184fe6f5a8f6961a8f2dbf57e8a1562a5af16b0db9c4447ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/empty-clear-output.tex",
+      "bytes": 220,
+      "sha256": "4f5fbc97ae6b7ad311943e9b0d5caa0cc0c56c8475b3591df7936b4ebd771aae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/empty-right-output.tex",
+      "bytes": 240,
+      "sha256": "45b5235df0eca72875303e7c63a7e792e5601c6bbf3f1102ca1537f05659027a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/inner-assignment.tex",
+      "bytes": 333,
+      "sha256": "211211d87839c7366d151da41b98b883a1979755d2502b661bdbc124ad1eb640",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/negative/advance.tex",
+      "bytes": 82,
+      "sha256": "40feae5e70448a0d25d8d38c52d5b099792e9d9d0128fb381a1ba714125854a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/negative/infinite-paragraph.tex",
+      "bytes": 178,
+      "sha256": "f4fe375fa351723b6a169f1ca4fc830d7300d8331d85ff5a2225704049e719a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/negative/infinite-shrink.tex",
+      "bytes": 97,
+      "sha256": "45b318227ceece7f05cb20632410cb79939b4d4d0c5665354138bcaf52c4db91",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/negative/overflow.tex",
+      "bytes": 76,
+      "sha256": "1216ea90a266e17071c79bcc7ef91c5a8cfc01b5cf1762a3699c6d5d3a6d448f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/output-assignment.tex",
+      "bytes": 461,
+      "sha256": "e29be8b7f70b1fb8bd322dd32e0e7565bd5bb8d1b8b820f444965686af9b917b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/output-lifetime.tex",
+      "bytes": 477,
+      "sha256": "ec45bb2455fe3cec2b8b428a075ae1fef2d45ffd0f8c045fdc2a2390fe7f794d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/paragraph-shrink.tex",
+      "bytes": 541,
+      "sha256": "1c02e4cd8e03d6b295d59e2ea45b0e86d9e27396e3fac92513e2b1b38245535e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/restored-pending-shrink.tex",
+      "bytes": 436,
+      "sha256": "5b9c3a2527594fcf0c02066f46a75e4388a6cf1dd58f1666eab689d92157fbcb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/saved-primitive-and-expression.tex",
+      "bytes": 437,
+      "sha256": "470b8afda665aa8c60d6457ff917e77c518bb453c8a6efa557709c6f913454e4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/pageshrink/topskip-and-leading-discard.tex",
+      "bytes": 269,
+      "sha256": "c59bbc86bb5508f598783c39c7d698ac68b95924159fe7b878c775d822092e72",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/shipout/boundary/everyhbox.tex",
+      "bytes": 338,
+      "sha256": "9849841ea660627740bd3234eb5f40d0e43ff1bb732f0d0bb91e4930e5744970",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-primitives/shipout/boundary/everyvbox.tex",
+      "bytes": 338,
+      "sha256": "4554873ad28ea1548b056df123674e59857ce9cd3a94e45efa5f8d5fdbf74080",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-scope/empty-right-scope.tex",
+      "bytes": 411,
+      "sha256": "2400fe561581b2abf4f561d78bbdc07289759fa291f16f8108e574822af5aaf0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-state-scope/expected.json",
+      "bytes": 1025,
+      "sha256": "2f2506f0dd301ab1e37b8db8212a385678adaadde9e2019dfb9ac258c34a724e",
       "mode": "100644"
     },
     {
@@ -22978,8 +23218,8 @@
     },
     {
       "path": "Tests/Fixtures/standard-output-afterassignment-unsupported/expected.json",
-      "bytes": 2486,
-      "sha256": "627668ed7564db19adc782743e7448ded45838100c7a43c8d52d3432be833c99",
+      "bytes": 2608,
+      "sha256": "3222777affcb37483ec4f9007549118579a8cb2159041521a5ef44e9aa893052",
       "mode": "100644"
     },
     {
@@ -25509,6 +25749,126 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/token-list-definition/README.md",
+      "bytes": 4376,
+      "sha256": "3780bb70ecb658783ddbb812a6b6883d4c9871d7dd7449963b8e0f7359769e66",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/assignment-hook-between-assignments.tex",
+      "bytes": 337,
+      "sha256": "2866def9edd55632eca7a7240224334f474623ee2506888e154aeb5e1a374931",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/category-space.tex",
+      "bytes": 569,
+      "sha256": "8d5d0e2a44397a685c3c068b8c26850e1c54ab89c73c112cde5c18b4635fde01",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/empty-values.tex",
+      "bytes": 341,
+      "sha256": "660903640e05b4108a079c80f64e03956149db0577b75169a7cb3cf69b7f4b6d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/expected.json",
+      "bytes": 6170,
+      "sha256": "a94cb1eb998d759728ea96dfa0cd7fd382c384fffd42f36dee0948315ecb4598",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/globaldefs-scope.tex",
+      "bytes": 371,
+      "sha256": "c4b3c1bda6bcdbf294eb60b29ac0dffb17266d175b88baee97e6a491d0f3b64a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/group-delimiters.tex",
+      "bytes": 257,
+      "sha256": "9b6d8f48bbedfa3b19b558e15d1de1a064eaf5464fd5d37cd059ae3c6a07f0f2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/literal-parameters.tex",
+      "bytes": 251,
+      "sha256": "50802bea9882a8428c7f2573495348d861ab44cc77b35849a166614564093892",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/live-final-helper.tex",
+      "bytes": 376,
+      "sha256": "63433055adf97af15dfb68bc7d7820afbce7cb66924729a9fbe678e5f162c18b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/live-path-splitter.tex",
+      "bytes": 462,
+      "sha256": "cf30f5324bf1c8791c018cae38f87654bae7b439600ec1aafe7b3aef75bb696b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/live-space-helper-and-scope.tex",
+      "bytes": 490,
+      "sha256": "ebb2805f8732e1a1a3d04e2e998c2182452aeee25b8fc50cb8a197f5121d7e90",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/live-token-register.tex",
+      "bytes": 262,
+      "sha256": "a2095a53a010b995b98797c54c633704bbb5e9ab153c8c395ae00cb607730e95",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/negative/invalid-target.tex",
+      "bytes": 195,
+      "sha256": "fd1cafcd792a2437a6f8c7eb9c2f83735762c56a886f03e103de941efeab0247",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/negative/nonlong-paragraph.tex",
+      "bytes": 279,
+      "sha256": "919c9ca97ca7af154ebdef8138ec0a2923503a93b68fb61253fd4d57dca7e37f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/negative/outer-argument.tex",
+      "bytes": 200,
+      "sha256": "e99970cd2db212b13adf8b225b6eb56f71e61b839987c54c4300b776b5dd6546",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/negative/unknown-key.tex",
+      "bytes": 174,
+      "sha256": "56b7820e43c287bf4c3a4325f13a22998fea76ecdd9f61b4dc9784dac191c22c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/outer-inner-spaces.tex",
+      "bytes": 318,
+      "sha256": "6aa2bedc8bdc75fcf4a82641b2bcdc4305958ccf3d431fcc5197cc26c22ac24c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/redefined-edef.tex",
+      "bytes": 358,
+      "sha256": "007136ef94af3240339e1a0de8e048365caa8ae6fa83ca2b9e0c758680695b42",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/relative-absolute-paths.tex",
+      "bytes": 364,
+      "sha256": "0285c1629687754e323d079c3adbd765d2f4a8b2521a49a818c4a86f8df6bc56",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/token-list-definition/single-step-expansion.tex",
+      "bytes": 310,
+      "sha256": "c27e2e1b73ec0fa1ea6886bb88bce32f613a6d0b14778e6e5e7640d61fccee52",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/two-column/article/float-heading.tex",
       "bytes": 330,
       "sha256": "65b1ff5ddab6d6af07d87d936852c4035ba92e2f93b11c08fe9e484be2b2c9e8",
@@ -27166,8 +27526,8 @@
     },
     {
       "path": "Tools/verify_expl_quarks.py",
-      "bytes": 11410,
-      "sha256": "2b775084ae5406921e12b5b397d8bb5d481bcc4d7e94975fdfd4b593698fadc1",
+      "bytes": 13280,
+      "sha256": "6d3ab5b271acd606106233722adc5f027a076b98e47753a707e619b29183ef66",
       "mode": "100644"
     },
     {
@@ -27202,8 +27562,8 @@
     },
     {
       "path": "Tools/verify_explicit_make_column.py",
-      "bytes": 2557,
-      "sha256": "6a33feb25beac6db0c8af6661889161a13dc20759f32ef032b796c1dbf13633a",
+      "bytes": 2311,
+      "sha256": "52edb703512819c37083f361677afd4f5e78b506e0b882507b964a12242dce54",
       "mode": "100644"
     },
     {
@@ -27255,6 +27615,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_native_column_output.py",
+      "bytes": 2208,
+      "sha256": "41497bb64fa9ece8de6c9e9722017af22cff9008615b6f4d1c1a0c914bf9f502",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_native_empty_clearpage.py",
       "bytes": 2244,
       "sha256": "1c601caf7ef91a21b6d023b823ea5378608f734e47e49ff375296adec565fd78",
@@ -27270,6 +27636,12 @@
       "path": "Tools/verify_packed_vertical_adjustments.py",
       "bytes": 10672,
       "sha256": "d3d2f2a17fabc5bec3ebd4507fa78a196aba69c0dfb4717f81b4268ba8af47bf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_page_state_primitives.py",
+      "bytes": 3436,
+      "sha256": "6688fc69b6302c49f396918f53b4767340f940574a20962d56f9eb1c13188506",
       "mode": "100644"
     },
     {
@@ -27360,6 +27732,12 @@
       "path": "Tools/verify_template_declarations.py",
       "bytes": 2759,
       "sha256": "337c08e5a9a653d57a471bc252b5a8d3e1f24bf7c3e314fb1adff1a702792adf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_token_list_definition.py",
+      "bytes": 2254,
+      "sha256": "238f99be1407322e67478e8379c30f712338a06eaeb3394f29e3a0e134295826",
       "mode": "100644"
     },
     {

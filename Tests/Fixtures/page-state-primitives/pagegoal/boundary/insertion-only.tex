@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\insert\footins{\hbox{X}}
+\pagegoal=40pt
+\immediate\write16{BAREN-GOAL:insertion-only=\number\pagegoal}
+\hbox{A}
+\immediate\write16{BAREN-GOAL:after-box=\number\pagegoal}
+\end{document}

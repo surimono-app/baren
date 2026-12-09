@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\newcount\Calls\let\SavedEdef\edef
+\long\def\edef#1#2{\global\advance\Calls1\def#1{#2}}
+\pgfkeys@sp@c material\pgfkeys@stop ignored\relax\Value
+\let\edef\SavedEdef
+\Trace\Value\typeout{R38KEY:edef-calls=\the\Calls}
+\end{document}

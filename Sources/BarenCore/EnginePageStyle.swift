@@ -226,6 +226,14 @@ extension EngineJob {
         if pageProbe == nil {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true)
             var entryScope: StandardOutputEntryScope?
+            pageProbe?.needsNativeColumnOutput = { [weak self] in
+                guard let self else { throw BarenError("Page output outside its document") }
+                return try self.needsLiveNativeColumnOutput()
+            }
+            pageProbe?.applyNativeColumnOutput = { [weak self] column, consume in
+                guard let self else { throw BarenError("Page output outside its document") }
+                try self.applyNativeColumnOutput(column, consume: consume)
+            }
             pageProbe?.beginStandardOutput = { [weak self] entry in
                 guard let self else { throw BarenError("Page output outside its document") }
                 guard entryScope == nil else {

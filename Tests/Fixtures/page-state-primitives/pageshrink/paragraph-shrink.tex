@@ -1,0 +1,10 @@
+\documentclass{article}
+\begin{document}\pagestyle{empty}
+\hbox{A}\parskip=0pt minus2pt
+\noindent B\immediate\write16{BAREN-SHRINK:in-paragraph=\number\pageshrink}\par
+\immediate\write16{BAREN-SHRINK:after-paragraph=\number\pageshrink}
+\noindent\immediate\write16{BAREN-SHRINK:empty-paragraph=\number\pageshrink}\par
+\immediate\write16{BAREN-SHRINK:after-empty=\number\pageshrink}
+\noindent C\immediate\write16{BAREN-SHRINK:next-paragraph=\number\pageshrink}\par
+\immediate\write16{BAREN-SHRINK:after-next=\number\pageshrink}
+\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{pgfkeys}
+\makeatletter
+\def\Trace#1{\typeout{R38KEY:\string#1=\meaning#1}}
+\begin{document}
+\pgfkeys{/probe/value/.code={\def\Seen{#1}\Trace\Seen}}
+\pgfkeys{/probe/value={a,b=c/{d}},/probe/value={{x,y}=z}}
+\end{document}

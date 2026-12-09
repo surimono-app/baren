@@ -1,0 +1,826 @@
+{
+  "schema": 1,
+  "origin": "Pinned pdfTeX, dvips 600 dpi, Ghostscript 10.05.1 original procedure traces. This is a numerical and parser prerequisite, not compiler acceptance.",
+  "originalTraceSHA256": "04c4232c247fbc889b18223cc9721165eb5df4d8aa77e199eaa3dea08a67bf1f",
+  "cases": [
+    {
+      "case": "01-anchor-point",
+      "sourceSHA256": "1629fccaebac4bb2a459ace86d3cd89bf34a039d02bb6f1026cf538a870451b3",
+      "steps": [
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": null,
+            "ury": null,
+            "hoff": 134.031754,
+            "voff": null,
+            "baselineMinusTwoPt": null,
+            "baselineMinusTwoDevice": null
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (Doc-Start) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            660.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 651.697876,
+            "lly": 531.302307,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 151.497009,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            660.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 651.697876,
+            "lly": 531.302307,
+            "urx": 660.000061,
+            "ury": 439.978119,
+            "hoff": 151.497009,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (point) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            660.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 651.697876,
+            "lly": 531.302307,
+            "urx": 660.000061,
+            "ury": 439.978119,
+            "hoff": 151.497009,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            616.0,
+            788.999878
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 607.697815,
+            "lly": 797.302063,
+            "urx": 660.000061,
+            "ury": 439.978119,
+            "hoff": 146.197205,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            616.0,
+            788.999878
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 607.697815,
+            "lly": 797.302063,
+            "urx": 616.0,
+            "ury": 705.977905,
+            "hoff": 146.197205,
+            "voff": 634.964966,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (lower) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            616.0,
+            788.999878
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 607.697815,
+            "lly": 797.302063,
+            "urx": 616.0,
+            "ury": 705.977905,
+            "hoff": 146.197205,
+            "voff": 634.964966,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        }
+      ]
+    },
+    {
+      "case": "04-copy-discard",
+      "sourceSHA256": "1a674244965a245267d5914456e6a3d2d08475cd21bd152f681e911460fa271e",
+      "steps": [
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": null,
+            "ury": null,
+            "hoff": 134.031754,
+            "voff": null,
+            "baselineMinusTwoPt": null,
+            "baselineMinusTwoDevice": null
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (Doc-Start) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 141.499634,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (copied) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            888.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 879.697876,
+            "lly": 531.302307,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 178.959595,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            888.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 879.697876,
+            "lly": 531.302307,
+            "urx": 888.000061,
+            "ury": 439.978119,
+            "hoff": 178.959595,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (copied) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            888.000061,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 879.697876,
+            "lly": 531.302307,
+            "urx": 888.000061,
+            "ury": 439.978119,
+            "hoff": 178.959595,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        }
+      ]
+    },
+    {
+      "case": "05-nested-starts",
+      "sourceSHA256": "0c14978bdb6cd9f6f53b6689d8f03df41aa666ecbaa3ed0d425812a19cfcdcfa",
+      "steps": [
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": null,
+            "ury": null,
+            "hoff": 134.031754,
+            "voff": null,
+            "baselineMinusTwoPt": null,
+            "baselineMinusTwoDevice": null
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (Doc-Start) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 141.499634,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            743.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 734.697815,
+            "lly": 531.302307,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 161.494354,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            826.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 734.697815,
+            "lly": 531.302307,
+            "urx": 826.0,
+            "ury": 439.978119,
+            "hoff": 161.494354,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [ /View [/XYZ H.V] /Dest (nested) /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            826.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 734.697815,
+            "lly": 531.302307,
+            "urx": 826.0,
+            "ury": 439.978119,
+            "hoff": 161.494354,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        }
+      ]
+    },
+    {
+      "case": "06-custom-margin",
+      "sourceSHA256": "8804708087a210847fb865cbdf2f3d890c4cac576835c23a1f7a589c24aee6f5",
+      "steps": [
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": null,
+            "ury": null,
+            "hoff": 134.031754,
+            "voff": null,
+            "baselineMinusTwoPt": null,
+            "baselineMinusTwoDevice": null
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (Doc-Start) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin /HyperBorder{3 PDFToDvips}def end",
+          "page": 1
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 552.093323,
+            "lly": 547.906738,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 141.499634,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 552.093323,
+            "lly": 547.906738,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (margin) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 552.093323,
+            "lly": 547.906738,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 552.093323,
+            "lly": 547.906738,
+            "urx": 576.999939,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        }
+      ]
+    },
+    {
+      "case": "07-destination-reuse",
+      "sourceSHA256": "fb4398272785f383e198cd8a492445657600528239ef911b904c8b76f16e2bbe",
+      "steps": [
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": null,
+            "ury": null,
+            "hoff": 134.031754,
+            "voff": null,
+            "baselineMinusTwoPt": null,
+            "baselineMinusTwoDevice": null
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [/View [/XYZ H.V]/Dest (Doc-Start) cvn /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            515.000061,
+            440.000031
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 506.697876,
+            "lly": 448.302246,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 134.031754,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin H.S end",
+          "page": 1,
+          "currentpoint": [
+            576.999939,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 515.000061,
+            "ury": 356.978027,
+            "hoff": 141.499634,
+            "voff": 677.002,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin 12 H.A end",
+          "page": 1,
+          "currentpoint": [
+            743.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 743.0,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [ /View [/XYZ H.V] /Dest (first) /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            743.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 743.0,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        },
+        {
+          "payload": "ps:SDict begin [ /View [/XYZ H.V] /Dest (reused) /DEST pdfmark end",
+          "page": 1,
+          "currentpoint": [
+            992.0,
+            523.000122
+          ],
+          "paperHeightBP": 792.0,
+          "expected": {
+            "llx": 568.697754,
+            "lly": 531.302307,
+            "urx": 743.0,
+            "ury": 439.978119,
+            "hoff": 141.499634,
+            "voff": 667.004639,
+            "baselineMinusTwoPt": 10.0,
+            "baselineMinusTwoDevice": 83.022
+          }
+        }
+      ]
+    }
+  ],
+  "rectangles": [
+    {
+      "case": "02-anchor-box-link",
+      "currentpoint": [
+        576.999939,
+        523.000122
+      ],
+      "paperHeightBP": 792.0,
+      "borderDevice": 8.3022,
+      "expected": {
+        "urx": 585.302124,
+        "ury": 514.697937,
+        "voff": 657.004639
+      }
+    },
+    {
+      "case": "02-anchor-box-link",
+      "currentpoint": [
+        909.0,
+        466.000183
+      ],
+      "paperHeightBP": 792.0,
+      "borderDevice": 8.3022,
+      "expected": {
+        "urx": 917.302185,
+        "ury": 457.698,
+        "voff": 663.8703
+      }
+    },
+    {
+      "case": "02-anchor-box-link",
+      "currentpoint": [
+        1193.99988,
+        465.000031
+      ],
+      "paperHeightBP": 792.0,
+      "borderDevice": 8.3022,
+      "expected": {
+        "urx": 1202.30212,
+        "ury": 456.697815,
+        "voff": 663.990723
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+\documentclass[twocolumn]{article}
+\newcount\Probe\Probe=10
+\def\afterhook{\Probe=99\immediate\write16{BAREN-SCOPE:entry=\number\Probe/\number\pageshrink}}
+\AddToHook{shipout/before}{\typeout{BAREN-SCOPE:ship=\number\Probe}}
+\begin{document}\pagestyle{empty}
+\topskip=10pt minus2pt\relax
+A\newpage
+\afterassignment\afterhook\clearpage
+\typeout{BAREN-SCOPE:after=\number\Probe/\number\deadcycles}
+\end{document}

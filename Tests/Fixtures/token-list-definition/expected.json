@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "reference": {
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "sources": {
+      "tex/generic/pgf/utilities/pgfkeys.code.tex": "212f64f8641fb944a006a3c0825e78d30b0a2c5e3b4c4d62ff59ef61214caeed",
+      "tex/latex/pgf/utilities/pgfkeys.sty": "b90072b20d0590f23fd0ad273d059e3b7737319b3fb61e3bea6102fd77f24b3d",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "empty-values.tex": {
+      "sha256": "660903640e05b4108a079c80f64e03956149db0577b75169a7cb3cf69b7f4b6d",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Saved=macro:->",
+        "R38KEY:\\Saved=macro:->DEFAULT",
+        "R38KEY:\\Saved=macro:->"
+      ],
+      "errors": []
+    },
+    "relative-absolute-paths.tex": {
+      "sha256": "0285c1629687754e323d079c3adbd765d2f4a8b2521a49a818c4a86f8df6bc56",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Seen=macro:->A:REL",
+        "R38KEY:\\pgfkeysdefaultpath=macro:->/probe/",
+        "R38KEY:\\Seen=macro:->O:ABS",
+        "R38KEY:\\pgfkeysdefaultpath=macro:->/probe/",
+        "R38KEY:\\Seen=macro:->A:BACK",
+        "R38KEY:\\pgfkeysdefaultpath=macro:->/probe/",
+        "R38KEY:\\pgfkeysdefaultpath=macro:->/"
+      ],
+      "errors": []
+    },
+    "group-delimiters.tex": {
+      "sha256": "9b6d8f48bbedfa3b19b558e15d1de1a064eaf5464fd5d37cd059ae3c6a07f0f2",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Seen=macro:->a,b=c/{d}",
+        "R38KEY:\\Seen=macro:->{x,y}=z"
+      ],
+      "errors": []
+    },
+    "outer-inner-spaces.tex": {
+      "sha256": "6aa2bedc8bdc75fcf4a82641b2bcdc4305958ccf3d431fcc5197cc26c22ac24c",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Trimmed=macro:->alpha beta",
+        "R38KEY:\\Trimmed=macro:-> alpha beta ",
+        "R38KEY:\\Trimmed=macro:->\\Space alpha\\Space "
+      ],
+      "errors": []
+    },
+    "category-space.tex": {
+      "sha256": "8d5d0e2a44397a685c3c068b8c26850e1c54ab89c73c112cde5c18b4635fde01",
+      "exit": 0,
+      "trace": [
+        "R38KEY:other-space-retained=true",
+        "R38KEY:ordinary-space-removed=true"
+      ],
+      "errors": []
+    },
+    "live-space-helper-and-scope.tex": {
+      "sha256": "ebb2805f8732e1a1a3d04e2e998c2182452aeee25b8fc50cb8a197f5121d7e90",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Inside=macro:->inner",
+        "R38KEY:calls-inside=1",
+        "R38KEY:\\Inside=macro:->outer",
+        "R38KEY:\\Outside=macro:->after",
+        "R38KEY:calls-after=1"
+      ],
+      "errors": []
+    },
+    "live-path-splitter.tex": {
+      "sha256": "cf30f5324bf1c8791c018cae38f87654bae7b439600ec1aafe7b3aef75bb696b",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\pgfkeyscurrentname=macro:->c",
+        "R38KEY:path=/a/b",
+        "R38KEY:splitter-calls=4"
+      ],
+      "errors": []
+    },
+    "assignment-hook-between-assignments.tex": {
+      "sha256": "2866def9edd55632eca7a7240224334f474623ee2506888e154aeb5e1a374931",
+      "exit": 0,
+      "trace": [
+        "R38KEY:hook=original",
+        "R38KEY:\\Value=macro:->replacement"
+      ],
+      "errors": []
+    },
+    "globaldefs-scope.tex": {
+      "sha256": "c4b3c1bda6bcdbf294eb60b29ac0dffb17266d175b88baee97e6a491d0f3b64a",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->global",
+        "R38KEY:\\Value=macro:->local",
+        "R38KEY:\\Value=macro:->global"
+      ],
+      "errors": []
+    },
+    "literal-parameters.tex": {
+      "sha256": "50802bea9882a8428c7f2573495348d861ab44cc77b35849a166614564093892",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->##1{##2}",
+        "R38KEY:\\Other=macro:-> ##3 "
+      ],
+      "errors": []
+    },
+    "live-final-helper.tex": {
+      "sha256": "63433055adf97af15dfb68bc7d7820afbce7cb66924729a9fbe678e5f162c18b",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->one",
+        "R38KEY:final-calls=1"
+      ],
+      "errors": []
+    },
+    "live-token-register.tex": {
+      "sha256": "a2095a53a010b995b98797c54c633704bbb5e9ab153c8c395ae00cb607730e95",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->one {two} three",
+        "R38KEY:register=one {two} three"
+      ],
+      "errors": []
+    },
+    "negative/invalid-target.tex": {
+      "sha256": "fd1cafcd792a2437a6f8c7eb9c2f83735762c56a886f03e103de941efeab0247",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing control sequence inserted."
+      ]
+    },
+    "negative/nonlong-paragraph.tex": {
+      "sha256": "919c9ca97ca7af154ebdef8138ec0a2923503a93b68fb61253fd4d57dca7e37f",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\Transfer was complete."
+      ]
+    },
+    "negative/outer-argument.tex": {
+      "sha256": "e99970cd2db212b13adf8b225b6eb56f71e61b839987c54c4300b776b5dd6546",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\pgfkeys@spdef."
+      ]
+    },
+    "negative/unknown-key.tex": {
+      "sha256": "56b7820e43c287bf4c3a4325f13a22998fea76ecdd9f61b4dc9784dac191c22c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Package pgfkeys Error: I do not know the key '/r38/undefined', to which you passed 'value', and I am going to ignore it. Perhaps you misspelled it."
+      ]
+    },
+    "redefined-edef.tex": {
+      "sha256": "007136ef94af3240339e1a0de8e048365caa8ae6fa83ca2b9e0c758680695b42",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->\\the \\pgfkeys@temptoks ",
+        "R38KEY:edef-calls=1"
+      ],
+      "errors": []
+    },
+    "single-step-expansion.tex": {
+      "sha256": "c27e2e1b73ec0fa1ea6886bb88bce32f613a6d0b14778e6e5e7640d61fccee52",
+      "exit": 0,
+      "trace": [
+        "R38KEY:\\Value=macro:->old",
+        "R38KEY:\\Delayed=macro:->\\pgfkeys@temptoks {later}\\edef \\Value {\\the \\pgfkeys@temptoks }",
+        "R38KEY:\\Value=macro:->later"
+      ],
+      "errors": []
+    }
+  }
+}
