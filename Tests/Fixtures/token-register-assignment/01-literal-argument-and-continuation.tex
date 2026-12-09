@@ -1,0 +1,12 @@
+\documentclass{article}
+\newtoks\storage
+\def\later{Old}
+\long\def\store#1#2{\storage{#1}\def\result{#2}}
+\store{A{B}#1\later}{Tail}
+\edef\stored{\the\storage}
+\typeout{R39SET:value=\meaning\stored}
+\typeout{R39SET:continuation=\meaning\result}
+\store{}{Empty}
+\edef\stored{\the\storage}
+\typeout{R39SET:empty=\meaning\stored}
+\begin{document}\end{document}

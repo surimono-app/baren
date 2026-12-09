@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-literal-prefix-and-tail.tex": {
+      "sha256": "9843b4e97f5dfbab93262343ed75a920bed8b376e743c450f31bf9d1fc5fa1ad",
+      "exit": 0,
+      "trace": [
+        "R39TOK:value=macro:->A{B}##1\\delayed {C}##2\\relax "
+      ],
+      "errors": []
+    },
+    "02-local-global-scope.tex": {
+      "sha256": "92fd423a1b9401980725ad6aca84c1bd1d42910a23b21d422c4e7a6144ac109c",
+      "exit": 0,
+      "trace": [
+        "R39TOK:local=macro:->AB",
+        "R39TOK:restored=macro:->A",
+        "R39TOK:global=macro:->AB",
+        "R39TOK:forcedlocal=macro:->ABB",
+        "R39TOK:final=macro:->AB"
+      ],
+      "errors": []
+    },
+    "03-live-register-aliases.tex": {
+      "sha256": "79b3bc447d5b54175f6840decf90d693e930f4617f4027d3567c65cf649a91ff",
+      "exit": 0,
+      "trace": [
+        "R39TOK:same=macro:->AB",
+        "R39TOK:different=macro:->CB",
+        "R39TOK:redirected=macro:->CB"
+      ],
+      "errors": []
+    },
+    "04-afterassignment.tex": {
+      "sha256": "1a04847ed3c55568bd9f5d7cd2d3b4701c09bb1f4a83bf841c28e8c712c6c4f3",
+      "exit": 0,
+      "trace": [
+        "R39TOK:callback=macro:->AB",
+        "R39TOK:after=macro:->AB"
+      ],
+      "errors": []
+    },
+    "05-redefined-primitive.tex": {
+      "sha256": "2a92faf3700fb41ef4d9006ff7a9989033e2a7bc664d4d02f385176e29189bcf",
+      "exit": 0,
+      "trace": [
+        "R39TOK:redefined=macro:->ChangedB"
+      ],
+      "errors": []
+    },
+    "06-expansion-only.tex": {
+      "sha256": "20d89c7630edfba15d06e1bd48a4fac45cbb3697cac59f922dc3fe45000268e9",
+      "exit": 0,
+      "trace": [
+        "R39TOK:pending=macro:->A",
+        "R39TOK:executed=macro:->AB"
+      ],
+      "errors": []
+    },
+    "07-unexpanded-empty-and-paragraph.tex": {
+      "sha256": "95301e7916cfdc317e324e22d76bafa15db395ef8b82465b4e5e474b4b8c6d5b",
+      "exit": 0,
+      "trace": [
+        "R39TOK:literal=macro:->\\delayed \\par ",
+        "R39TOK:emptytail=macro:->EmptyTail"
+      ],
+      "errors": []
+    },
+    "08-output-and-box-scope.tex": {
+      "sha256": "dd2768adde972b5cd68eed06301b8c0cc065228325e486d6cf4bc6ecc09c1c32",
+      "exit": 0,
+      "trace": [
+        "R39TOK:restored=macro:->AB"
+      ],
+      "errors": []
+    },
+    "negative/invalid-prefix.tex": {
+      "sha256": "7b6e92f1384949fb420a3671eafb524bd7741dc892fa9711d10786613d829f56",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\long' or `\\outer' or `\\protected' with `\\toks17'."
+      ]
+    },
+    "negative/outer-in-stored-prefix.tex": {
+      "sha256": "ca0f4d4aaaa31fc97d8693e806f09e1e5ec1a3da2c667826c24908037902ede6",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning text of \\storage."
+      ]
+    }
+  }
+}

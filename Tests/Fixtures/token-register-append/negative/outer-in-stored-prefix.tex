@@ -1,0 +1,7 @@
+\documentclass{article}
+\newtoks\storage
+\storage{\Later}
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\outer\def\Later{Forbidden}
+\append
+\begin{document}\end{document}

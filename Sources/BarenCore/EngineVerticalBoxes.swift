@@ -33,6 +33,7 @@ enum PackedVerticalNode {
     case mark(TeXPageMark, SourcePoint)
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
     case color(DVIColorSpecial, SourcePoint)
+    case emptySpecial(SourcePoint)
     case pgfDeclaration(PGFSpecial)
 }
 
@@ -244,6 +245,7 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
+            case .emptySpecial(let source): emit(.emptySpecial(source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
@@ -311,7 +313,12 @@ extension EngineJob {
                 }
             case "special":
                 let payload = try spellTokens(expandList(argument()))
-                if let instruction = try driverColorSpecial(payload, at: token.point) {
+                if payload.isEmpty {
+                    guard !isPackingRunningHead else {
+                        throw fail("An empty special in a running head is unsupported", at: token.point)
+                    }
+                    verticalBoxLevels[level].nodes.append(.emptySpecial(token.point))
+                } else if let instruction = try driverColorSpecial(payload, at: token.point) {
                     verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
                 } else if let special = try PGFSpecial.parse(payload, at: token.point),
                           case .object = special.body {
@@ -438,7 +445,7 @@ extension EngineJob {
                 depth = ruleDepth
             case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .pgfDeclaration: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -482,6 +489,9 @@ extension EngineJob {
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case let .color(instruction, point):
                 let carrier = verticalColorMaterial(instruction, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case .emptySpecial(let point):
+                let carrier = verticalEmptySpecialMaterial(at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .pgfDeclaration(let special):
                 let carrier = verticalPGFDeclarationMaterial(special)

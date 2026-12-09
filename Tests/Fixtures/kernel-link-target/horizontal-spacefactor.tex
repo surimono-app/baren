@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\noindent A\spacefactor=2000
+\MakeLinkTarget*{horizontal}
+\edef\TargetFactor{\number\spacefactor}
+\typeout{TARGET:FACTOR=\TargetFactor/HREF=\@currentHref}
+ B\par
+\makeatother
+\end{document}

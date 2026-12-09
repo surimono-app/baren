@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "scope": "Original-engine kernel link-target and empty-special traces, physical positions and output order. Original-valid unsupported cases remain separate compiler boundaries.",
+  "reference": {
+    "engine": "pdfTeX 1.40.26 (TeX Live 2025/dev/Debian)",
+    "profileAssetRelativePath": "build-environment/reference-039/profile",
+    "fontProfile": "computer-modern",
+    "driver": "DVI / l3backend-dvips.def",
+    "referencePasses": 2,
+    "bundledFontOverride": false,
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+    },
+    "metricFiles": {
+      "fonts/tfm/baren-reference/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "16b-positive-globaldefs-reset.tex": {
+      "sha256": "d7e48aaa593884d594feb17fe8941e3b111c1a891b7197de72441be336340bab",
+      "exit": 0,
+      "trace": [
+        "TARGET:INNER=target*.1",
+        "TARGET:OUTER=target*.1",
+        "TARGET:AFTER=target*.2"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 49,
+                "sizeSP": 655360,
+                "xSP": 19940639,
+                "ySP": 46220575,
+                "advanceSP": 327681
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              },
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              },
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              }
+            ],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "16c-saved-alias-afterassignment.tex": {
+      "sha256": "b12e70cdf1991fcacd4515e55cc48917d54e9f4eb9dcb739fe32c3739e9a5ac4",
+      "exit": 0,
+      "trace": [
+        "TARGET:ALIAS=saved.alias",
+        "TARGET:AFTERASSIGN=8",
+        "TARGET:AFTER=target*.9"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 49,
+                "sizeSP": 655360,
+                "xSP": 19940639,
+                "ySP": 46220575,
+                "advanceSP": 327681
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              },
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              },
+              {
+                "xSP": 8799519,
+                "ySP": 8209695,
+                "widthSP": 0,
+                "heightSP": 0,
+                "dviEmptySpecial": "empty"
+              }
+            ],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "zeroPageCases": [],
+  "originalRejectedCases": []
+}

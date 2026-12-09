@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\special{}\hbox{A}\kern3pt\special{}}
+\copy0\box0
+\setbox1=\vbox{\special{}\hbox{Z}\special{}}
+\setbox1=\box2
+\ifvoid0\typeout{TARGET:CONSUMED=YES}\else\typeout{TARGET:CONSUMED=NO}\fi
+\ifvoid1\typeout{TARGET:DISCARDED=YES}\else\typeout{TARGET:DISCARDED=NO}\fi
+\hbox{B}
+\end{document}

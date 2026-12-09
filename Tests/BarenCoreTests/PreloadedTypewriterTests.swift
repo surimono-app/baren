@@ -100,10 +100,37 @@ final class PreloadedTypewriterTests: XCTestCase {
         }
     }
 
-    func testDeclaringAnOriginalShapeDoesNotClaimUnsupportedFontOutlines() throws {
+    func testItalicTypewriterUsesItsOriginalPhysicalFace() throws {
+        try compare("unsupported/italic.tex")
+        let document = try compile("unsupported/italic.tex")
+        XCTAssertEqual(document.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.texFont), ["cmitt10"])
+    }
+
+    func testItalicAndSlantedTypewriterKeepTheirOriginalSlotMeanings() throws {
+        let symbols: [(UInt8, String)] = [(11, "↑"), (12, "↓"), (13, "'"), (14, "¡"), (15, "¿"),
+                                         (32, "␣"), (34, "\""), (39, "’"), (60, "<"), (62, ">"),
+                                         (92, "\\"), (94, "^"), (95, "_"), (96, "‘"),
+                                         (123, "{"), (124, "|"), (125, "}"), (126, "~")]
+        for name in ["cmitt10", "cmsltt10"] {
+            let face = try XCTUnwrap(StockTextFace.catalog.get()[name])
+            for (slot, logical) in symbols {
+                XCTAssertNotNil(face.metrics.width(of: slot, at: 655360), name)
+                let source = String(Unicode.Scalar(Int(slot))!)
+                XCTAssertEqual(StockTextGlyph(slot: slot, text: source, width: 0).logicalText(in: name), logical, name)
+            }
+            XCTAssertEqual(StockTextGlyph(slot: 36, text: "$", width: 0).logicalText(in: name),
+                           name == "cmitt10" ? "£" : "$")
+        }
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex":
+            #"\documentclass{baren}\begin{document}{\usefont{OT1}{cmtt}{m}{sl}X}\end{document}"#],
+            fontProfile: .computerModern)
+        XCTAssertEqual(document.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.texFont), ["cmsltt10"])
+    }
+
+    func testDeclaringAnOriginalShapeDoesNotClaimUnsupportedSmallCapOutlines() throws {
         let reference = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
-        for (name, font) in [("unsupported/italic.tex", "cmitt10"), ("unsupported/sc.tex", "cmtcsc10")] {
+        for (name, font) in [("unsupported/sc.tex", "cmtcsc10")] {
             XCTAssertEqual(reference.cases[name]?.exit, 0, name)
             XCTAssertThrowsError(try compile(name)) { error in
                 XCTAssertTrue((error as? EngineDiagnostic)?.reason.contains("Missing stock TFM: " + font) == true,

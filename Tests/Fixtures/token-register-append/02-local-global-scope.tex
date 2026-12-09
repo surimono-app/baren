@@ -1,0 +1,11 @@
+\documentclass{article}
+\newtoks\storage
+\storage{A}
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\begingroup\append\edef\stored{\the\storage}\typeout{R39TOK:local=\meaning\stored}\endgroup
+\edef\stored{\the\storage}\typeout{R39TOK:restored=\meaning\stored}
+\begingroup\globaldefs=1\append\endgroup
+\edef\stored{\the\storage}\typeout{R39TOK:global=\meaning\stored}
+\begingroup\globaldefs=-1\global\append\edef\stored{\the\storage}\typeout{R39TOK:forcedlocal=\meaning\stored}\endgroup
+\edef\stored{\the\storage}\typeout{R39TOK:final=\meaning\stored}
+\begin{document}\end{document}

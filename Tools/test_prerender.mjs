@@ -15,6 +15,30 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('empty DVI specials preserve the page without painting or splitting selectable text', async () => {
+  const plain = {version:1, units:'sp', producer:'reference-dvi', pages:[{
+    widthSP:100*pt, heightSP:120*pt,
+    runs:[{text:'A',xSP:pt,ySP:10*pt,sizeSP:10*pt,advanceSP:5*pt},
+          {text:'B',xSP:6*pt,ySP:10*pt,sizeSP:10*pt,advanceSP:5*pt}]
+  }]};
+  const special = structuredClone(plain);
+  special.pages[0].rules = [{xSP:6*pt,ySP:10*pt,widthSP:0,heightSP:0,dviEmptySpecial:'empty'}];
+  special.pages[0].paintOrder = [{kind:'run',index:0},{kind:'rule',index:0},{kind:'run',index:1}];
+  assert.equal(await prerenderHTML(wrap(special)), await prerenderHTML(wrap(plain)));
+  const empty = structuredClone(special);
+  empty.pages[0].runs = [];
+  empty.pages[0].paintOrder = [{kind:'rule',index:0}];
+  const html = await prerenderHTML(wrap(empty));
+  assert.equal((html.match(/data-baren-page=/g) || []).length, 1);
+  assert.doesNotMatch(html, /<rect\b|<text\b/);
+  for (const fields of [{dviEmptySpecial:'unknown'}, {dviEmptySpecial:null},
+                        {widthSP:1}, {heightSP:-1}, {xSP:0.5}]) {
+    const invalid = structuredClone(special);
+    Object.assign(invalid.pages[0].rules[0], fields);
+    await assert.rejects(prerenderHTML(wrap(invalid)), /Invalid/);
+  }
+});
+
 test('quarter turns preserve selectable text, outline orientation and the link hit region', async () => {
   const glyph = (text, slot, x, y, quarterTurns) => ({text, texFont:'cmr10', texSlot:slot,
     xSP:x*pt, ySP:y*pt, sizeSP:10*pt, advanceSP:5*pt, quarterTurns});

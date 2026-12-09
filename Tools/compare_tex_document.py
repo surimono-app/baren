@@ -177,9 +177,28 @@ def painted_colors(page, kind):
         if step['kind'] != kind:
             continue
         mark = page['runs' if kind == 'run' else 'rules'][step['index']]
+        if kind == 'rule' and is_empty_special(mark):
+            continue
         count = len(mark['text']) if kind == 'run' and 'texSlot' not in mark else 1
         colors.extend([mark.get('fillRGB', 0)] * count)
     return colors
+
+
+def is_empty_special(mark):
+    if 'dviEmptySpecial' not in mark:
+        return False
+    if (mark['dviEmptySpecial'] != 'empty'
+            or any(type(mark.get(k)) is not int for k in RULE)
+            or mark['widthSP'] != 0 or mark['heightSP'] != 0):
+        raise ValueError('invalid empty DVI special carrier')
+    return True
+
+
+def empty_specials(page):
+    """Read nonpainting whatsits after marks() has validated complete order."""
+    return [(mark['xSP'], mark['ySP']) for step in paint_steps(page)
+            if step['kind'] == 'rule'
+            for mark in [page.get('rules', [])[step['index']]] if is_empty_special(mark)]
 
 
 def marks(page):
@@ -194,6 +213,9 @@ def marks(page):
             raise ValueError('invalid or repeated paint index')
         seen.add((kind, i))
         if kind == 'rule':
+            if is_empty_special(rules_in[i]):
+                order.append('e')
+                continue
             rules.append(tuple(rules_in[i][k] for k in RULE))
             order.append('r')
             continue
@@ -252,6 +274,18 @@ def compare(reference, actual):
         r = ap[index] if index < len(ap) else None
         lg, lr, lo = marks(l) if l is not None else ([], [], [])
         rg, rr, ro = marks(r) if r is not None else ([], [], [])
+        le, re = empty_specials(l) if l is not None else [], empty_specials(r) if r is not None else []
+        if le or re:
+            for key, value in [('referenceEmptySpecials', len(le)), ('barenEmptySpecials', len(re))]:
+                counts[key] = counts.get(key, 0) + value
+            for special_index in range(max(len(le), len(re))):
+                left = le[special_index] if special_index < len(le) else None
+                right = re[special_index] if special_index < len(re) else None
+                counts.setdefault('emptySpecialDifferences', 0)
+                if left != right:
+                    counts['emptySpecialDifferences'] += 1
+                    note('emptySpecial', {'page': index + 1, 'special': special_index + 1,
+                                          'reference': left, 'baren': right})
         for k, value in [('referenceGlyphs', len(lg)), ('barenGlyphs', len(rg)),
                          ('referenceRules', len(lr)), ('barenRules', len(rr))]:
             counts[k] += value

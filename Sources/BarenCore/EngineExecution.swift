@@ -1134,7 +1134,12 @@ extension EngineJob {
                 emit(.pgfSpecial(PGFSpecial(body: .setup(index), source: t.point), t.point))
                 break
             }
-            if let paper = try dviPaperSpecial(payload, at: t.point) {
+            if payload.isEmpty {
+                guard !isPackingRunningHead, !inMathMode else {
+                    throw fail("An empty special in this mode is unsupported", at: t.point)
+                }
+                if try !queueExplicitOutputNode(.emptySpecial(t.point), at: t.point) { emit(.emptySpecial(t.point)) }
+            } else if let paper = try dviPaperSpecial(payload, at: t.point) {
                 guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
                 guard engineProfile == .standard || engineProfile == .dvi else {
                     throw fail("Direct papersize special requires the latex or pdflatex profile")

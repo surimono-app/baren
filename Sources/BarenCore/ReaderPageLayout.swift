@@ -130,7 +130,7 @@ struct ReaderPageFrame {
             }
             let rules = page.rules.map {
                 PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
-                         widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents)
+                         widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents, dviEmptySpecial: $0.dviEmptySpecial)
             }
             let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }
             return BarenPage(widthSP: width, heightSP: height, runs: runs, rules: rules, anchors: anchors,

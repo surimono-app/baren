@@ -271,6 +271,12 @@
       "sha256": "70ca3442c95cd6cf3437ab7c2d0e4b9797531eacfe400dccc61d04bda288bae0"
     },
     {
+      "path": "Sources/BarenCore/Resources/cmitt10.tfm",
+      "symbol": "cmitt10_tfm",
+      "bytes": 768,
+      "sha256": "bef521b29b7f2cd162767471db15078e30fd2df5a4bb1e1293a1a4c081ed3f6a"
+    },
+    {
       "path": "Sources/BarenCore/Resources/cmmi10.tfm",
       "symbol": "cmmi10_tfm",
       "bytes": 1528,
@@ -419,6 +425,12 @@
       "symbol": "cmsl9_tfm",
       "bytes": 1504,
       "sha256": "bb0f9deb6852caed902cb04bfc8e8333345a37946bd0b6bd56d11848e729d3ca"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/cmsltt10.tfm",
+      "symbol": "cmsltt10_tfm",
+      "bytes": 772,
+      "sha256": "c093023e8958e30678808a843f4f4248f5ab609f8994182fded845590fe19cc3"
     },
     {
       "path": "Sources/BarenCore/Resources/cmss10.tfm",

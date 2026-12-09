@@ -42,7 +42,8 @@ struct StockTextGlyph {
             default: return CorkText.characters[slot] ?? text
             }
         }
-        if fontName.hasPrefix("rm-lmt") || fontName.hasPrefix("cmtt") {
+        let cmTypewriter = fontName.hasPrefix("cmtt") || fontName == "cmitt10" || fontName == "cmsltt10"
+        if fontName.hasPrefix("rm-lmt") || cmTypewriter {
             switch slot {
             case 11: return "↑"
             case 12: return "↓"
@@ -50,10 +51,11 @@ struct StockTextGlyph {
             case 14: return "¡"
             case 15: return "¿"
             case 32: return "␣"
+            case 36 where fontName == "cmitt10": return "£"
             case 39: return "’"
-            case 94: return fontName.hasPrefix("cmtt") ? "^" : "ˆ"
+            case 94: return cmTypewriter ? "^" : "ˆ"
             case 96: return "‘"
-            case 126: return fontName.hasPrefix("cmtt") ? "~" : "˜"
+            case 126: return cmTypewriter ? "~" : "˜"
             default: return text
             }
         }
@@ -137,6 +139,8 @@ struct StockTextFace {
             ("cmtt9", PackageResources.cmtt9_tfm),
             ("cmtt10", PackageResources.cmtt10_tfm),
             ("cmtt12", PackageResources.cmtt12_tfm),
+            ("cmitt10", PackageResources.cmitt10_tfm),
+            ("cmsltt10", PackageResources.cmsltt10_tfm),
             ("cmss8", PackageResources.cmss8_tfm),
             ("cmss9", PackageResources.cmss9_tfm),
             ("cmss10", PackageResources.cmss10_tfm),

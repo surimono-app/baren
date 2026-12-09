@@ -64,6 +64,7 @@ extension EngineJob {
             case .mark: throw fail("Marks between tabular rows are unsupported")
             case .deferredIO: throw fail("Deferred stream operations between tabular rows are unsupported")
             case .color: throw fail("Color specials between tabular rows are unsupported")
+            case .emptySpecial: throw fail("Empty specials between tabular rows are unsupported")
             case .pgfDeclaration: throw fail("PGF declarations between tabular rows are unsupported")
             case .box: throw fail("Boxes between tabular rows are unsupported")
             }

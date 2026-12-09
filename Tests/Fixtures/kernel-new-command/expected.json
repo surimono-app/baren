@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "scope": "Ordinary new@command and @newcommand dispatch, live optional helpers, saved aliases, assignment prefixes and groups; original rejection of duplicate, illegal and short-paragraph definitions.",
+  "reference": {
+    "engine": "pdfTeX 1.40.26 (TeX Live 2025/dev/Debian)",
+    "profileAssetRelativePath": "build-environment/reference-039/profile",
+    "fontProfile": "computer-modern",
+    "driver": "DVI / l3backend-dvips.def",
+    "referencePasses": 2,
+    "bundledFontOverride": false,
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+    },
+    "metricFiles": {
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "current-optional-helper.tex": {
+      "sha256": "d47007c233f336e6c5f9c2a27bd996718dce0851a3ef6503e50f65cdc1d9aefe",
+      "exit": 0,
+      "trace": [
+        "COMMAND:helper=2/live",
+        "COMMAND:value=live/A",
+        "COMMAND:value=B/C"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "global-and-local.tex": {
+      "sha256": "0a14648e8448683703d1b79f71db90ce0e689e9f16217e6d30be2db8ac80c51f",
+      "exit": 0,
+      "trace": [
+        "COMMAND:global=G",
+        "COMMAND:local=L",
+        "COMMAND:local-gone"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "globaldefs.tex": {
+      "sha256": "bc13a10289d5ee44f888da882bfae1bfa493e7bdd538567a3c269a312b50527a",
+      "exit": 0,
+      "trace": [
+        "COMMAND:negative-inside=local",
+        "COMMAND:negative-gone",
+        "COMMAND:positive-outside=global"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "long-arguments.tex": {
+      "sha256": "e88eb079daf59ae9ae1315113731f05796d51d59a5a73ca0b13bec0f3f645ded",
+      "exit": 0,
+      "trace": [
+        "COMMAND:a\\par b"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "negative/duplicate.tex": {
+      "sha256": "7478db0d51aa41b605239bd2433fd18433e7725eaf92f324dcd21820c468283c",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Command \\probe already defined."
+      ]
+    },
+    "negative/illegal-name.tex": {
+      "sha256": "864c6a9503591a07c3787bf5cf68f8551934f07d5724e1f320cdc32482493243",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Command \\endprobe already defined."
+      ]
+    },
+    "negative/short-paragraph.tex": {
+      "sha256": "b0372a15ab3759e8f4ec7a2b124fd4c8754fbb4fe8c909760bd807e7ee185ab5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\probe was complete."
+      ]
+    },
+    "optional-default.tex": {
+      "sha256": "a388ba28692f30684d5fcb689d635f549d09b78c8b3f38e3a6569786af1b0893",
+      "exit": 0,
+      "trace": [
+        "COMMAND:fallback/A",
+        "COMMAND:given/B",
+        "COMMAND:/C",
+        "COMMAND:a][b/D"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "saved-dispatcher.tex": {
+      "sha256": "08563192afd089df980fa15e24e33aceb1dc7b82f67fba82bfb8fa974f41e434",
+      "exit": 0,
+      "trace": [
+        "COMMAND:current-testopt=0",
+        "COMMAND:argument=kept"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "zero-and-positional.tex": {
+      "sha256": "91996bf0e2aa994d0740f85bba89819fddbf475dad4d0bdca4ddd2db3bd9b700",
+      "exit": 0,
+      "trace": [
+        "COMMAND:zero/[A|B]"
+      ],
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -79,6 +79,8 @@ FONTS = (names("cmr", (5, 6, 7, 8, 9, 10, 12, 17)) +
          names("cmmi", (5, 7, 10)) + names("cmsy", (5, 7, 10)) + ["cmex10", "cmti10", "cmcsc10"] + names("cmti", (7, 8, 9, 12)) +
          names("cmmi", (6, 8, 9, 12)) + names("cmsy", (6, 8, 9)) + [prefix + str(n) for prefix in ("msam", "msbm", "eufm", "eufb") for n in (5, 7, 10)] +
          names("cmmib", (5, 6, 7, 8, 9, 10)) + names("cmbsy", (5, 6, 7, 8, 9, 10)) + names("cmss", (8, 9, 10, 12, 17)) + names("cmtt", (8, 9, 10, 12)) + ["cmbxti10", "cmssbx10"] + names("cmex", (7, 8, 9)) + names("cmssi", (8, 9, 10, 12, 17)) + ["cmssdc10"] + [prefix + str(n) for prefix in ("eurm", "eurb") for n in (5, 7, 10)])
+# Append new faces to preserve every existing display ID and font program.
+FONTS += ["cmitt10", "cmsltt10"]
 DELIMITERS = {"parenleft":"(", "parenright":")", "bracketleft":"[", "bracketright":"]",
               "floorleft":"⌊", "floorright":"⌋", "ceilingleft":"⌈", "ceilingright":"⌉",
               "braceleft":"{", "braceright":"}", "angbracketleft":"⟨", "angbracketright":"⟩",
@@ -99,7 +101,7 @@ def characters(name, number, original):
     # per Unicode scalar. This retains an unambiguous PDF ToUnicode map when
     # WebKit exports a font subset by glyph ID.
     options = []
-    if name.startswith(("cmr", "cmbx", "cmsl", "cmti", "cmcsc", "cmss", "cmtt")):
+    if name.startswith(("cmr", "cmbx", "cmsl", "cmti", "cmcsc", "cmss", "cmtt", "cmitt")):
         if 33 <= number < 127:
             options.append(chr(number))
         if original in LIGATURES:
@@ -166,7 +168,7 @@ def display_face(name, font_id, glyphs, encoding, family, parts, math_symbols, a
         aliases += ams_aliases.get((name[:4], n), [])
         if name.startswith(("eurm", "eurb")):
             aliases += {1: ["Δ"], 10: ["Ω"], 15: ["ϵ"], 22: ["μ"], 36: ["ϖ"], 96: ["ℓ"], 124: ["ȷ"]}.get(n, [])
-        if name.startswith(("cmr", "cmbx", "cmti", "cmsl", "cmcsc", "cmss", "cmtt")) and n == 17:
+        if name.startswith(("cmr", "cmbx", "cmti", "cmsl", "cmcsc", "cmss", "cmtt", "cmitt")) and n == 17:
             aliases.append("ȷ")  # OT1 dotless j, modern Unicode in addition to the historical AGL value
         if family == 2 and n in (102, 103, 106, 110):
             aliases.append({102: "{", 103: "}", 106: "|", 110: "\\"}[n])
@@ -177,7 +179,7 @@ def display_face(name, font_id, glyphs, encoding, family, parts, math_symbols, a
         pairs.extend((n, char) for char in dict.fromkeys(aliases))
     # Plain SVG words in the legacy profile select variant zero. Reserve its
     # ASCII map before admitting alternate Unicode names for the same slots.
-    if name.startswith(("cmr", "cmbx", "cmsl", "cmti", "cmcsc", "cmss", "cmtt")):
+    if name.startswith(("cmr", "cmbx", "cmsl", "cmti", "cmcsc", "cmss", "cmtt", "cmitt")):
         pairs.sort(key=lambda pair: not (33 <= pair[0] <= 126 and ord(pair[1]) == pair[0]))
     for n, char in pairs:
         for group_index, group in enumerate(groups):

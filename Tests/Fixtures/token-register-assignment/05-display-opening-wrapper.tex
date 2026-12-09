@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\storage
+\let\oldopen\[
+\def\[#1{\storage{#1}\oldopen}
+\begin{document}
+A\par
+\[{saved}x\]
+B
+\end{document}

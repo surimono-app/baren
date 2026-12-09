@@ -1,0 +1,10 @@
+\documentclass{article}
+\newtoks\storage
+\storage{A}
+\let\originalthe\the
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\def\the#1{Changed}
+\append
+\let\the\originalthe
+\edef\stored{\the\storage}\typeout{R39TOK:redefined=\meaning\stored}
+\begin{document}\end{document}

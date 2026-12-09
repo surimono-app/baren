@@ -26,6 +26,7 @@ enum LayoutMark {
     case footnote(ColumnFootnote)
     case float(TypesetFloat)
     case pageMark(ColumnMark)
+    case emptySpecial
     case color(DVIColorSpecial)
     case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
@@ -190,6 +191,9 @@ struct HorizontalLeaderPacking {
                     default:
                         throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
                     }
+                }
+                if fragment.formula?.box.rules.contains(where: { $0.dviEmptySpecial != nil }) == true {
+                    throw EngineDiagnostic(point: point, reason: "An empty special inside horizontal leaders is unsupported")
                 }
                 fragment.suppressDeferredMathWrites()
                 result.append(fragment)

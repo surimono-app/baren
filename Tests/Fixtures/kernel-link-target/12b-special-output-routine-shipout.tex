@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\output{\shipout\box255}
+\special{}\hbox{A\special{}\kern7pt B}\vskip9pt\special{}\hbox{C}
+\typeout{TARGET:OUTPUT=READY}
+\eject
+\end{document}

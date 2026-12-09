@@ -73,8 +73,9 @@ def enforce_boundary_diagnostic_parity(report):
 
 def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
            trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=(), require_reference_format=False,
-           latex_engine=None):
-    expected = json.loads((fixtures / 'expected.json').read_bytes())
+           latex_engine=None, expectations_file='expected.json'):
+    expectations_path = fixtures / expectations_file
+    expected = json.loads(expectations_path.read_bytes())
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
             raise ValueError('Original source differs from frozen quark observations: ' + name)
@@ -185,7 +186,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
     unsupported = [row['case'] for row in boundaries if row['compatibility'] == 'unsupported-original-valid-input']
     rejected = [row['case'] for row in boundaries if row['compatibility'] == 'both-rejected']
     report = {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
-            'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'frozenExpectationsSHA256': sha(expectations_path), 'cases': rows, 'boundaries': boundaries,
             'originalValidSupportedCases': len(rows), 'originalValidUnsupportedCases': unsupported,
             'originalRejectedCases': rejected,
             'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),

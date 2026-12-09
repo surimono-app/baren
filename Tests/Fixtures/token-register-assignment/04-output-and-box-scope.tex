@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\storage
+\def\store#1{\storage{#1}\def\result{Done}}
+\begin{document}
+\noindent f\store{Outer}i A\store{Again}B.
+\setbox0=\hbox{Box\store{Inner}Tail}
+\edef\stored{\the\storage}\typeout{R39SET:restored=\meaning\stored}
+\noindent\copy0\quad\box0\par
+\end{document}

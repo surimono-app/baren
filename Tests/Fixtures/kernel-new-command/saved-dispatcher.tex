@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\l@ngrel@x\relax
+\let\savednew\new@command
+\def\new@command{\typeout{COMMAND:wrong-dispatcher}}
+\let\savedtestopt\@testopt
+\long\def\@testopt#1#2{\typeout{COMMAND:current-testopt=#2}\savedtestopt{#1}{#2}}
+\savednew\probe[1]{\typeout{COMMAND:argument=#1}}
+\probe{kept}
+\noindent X\par
+\end{document}

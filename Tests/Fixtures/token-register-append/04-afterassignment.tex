@@ -1,0 +1,8 @@
+\documentclass{article}
+\newtoks\storage
+\storage{A}
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\def\callback{\edef\stored{\the\storage}\typeout{R39TOK:callback=\meaning\stored}}
+\afterassignment\callback\append
+\edef\stored{\the\storage}\typeout{R39TOK:after=\meaning\stored}
+\begin{document}\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\newtoks\storage
+\def\delayed{Old}
+\storage{A{B}#1\delayed}
+\def\append{\expandafter\storage\expandafter{\the\storage{C}##2\relax}}
+\append
+\edef\stored{\the\storage}
+\typeout{R39TOK:value=\meaning\stored}
+\begin{document}\end{document}

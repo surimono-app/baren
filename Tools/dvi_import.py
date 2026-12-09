@@ -316,6 +316,13 @@ class Importer:
             self.reject(f'unsupported opcode {op}')
 
     def special(self, payload):
+        # An empty special is still a shipped whatsit. Keep its exact position
+        # and order; zero-length xxx1 through xxx4 have the same meaning.
+        if payload == b'':
+            x, y = self.position()
+            self.mark('rules', {'xSP': x, 'ySP': y, 'widthSP': 0, 'heightSP': 0,
+                                'dviEmptySpecial': 'empty'})
+            return
         # The stock format emits this declaration before ordinary text. This
         # importer captures page geometry and never executes a driver prologue.
         if payload != b'header=l3backend-dvips.pro':
