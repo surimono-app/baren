@@ -1,0 +1,11 @@
+\documentclass{article}
+\newtoks\storage\newtoks\other
+\storage{A}\other{C}
+\let\source\storage
+\def\append{\expandafter\storage\expandafter{\the\source B}}
+\append\edef\stored{\the\storage}\typeout{R39TOK:same=\meaning\stored}
+\let\source\other
+\append\edef\stored{\the\storage}\typeout{R39TOK:different=\meaning\stored}
+\let\storage\other\let\source\other
+\append\edef\stored{\the\other}\typeout{R39TOK:redirected=\meaning\stored}
+\begin{document}\end{document}

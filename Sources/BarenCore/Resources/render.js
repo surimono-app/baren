@@ -80,6 +80,14 @@
         svg.append(anchor);
       }
       function addRule(r) {
+        if (Object.hasOwn(r, "dviEmptySpecial")) {
+          if (r.dviEmptySpecial !== "empty" || r.widthSP !== 0 || r.heightSP !== 0) {
+            throw new Error("Invalid empty DVI special carrier");
+          }
+          unit(r.xSP, "empty special x"); unit(r.ySP, "empty special y");
+          return;
+        }
+        endLine();
         svg.append(make("rect", {x:unit(r.xSP,"x"), y:unit(r.ySP,"y"),
           width:unit(r.widthSP,"width"), height:unit(r.heightSP,"height"), fill:ink(r.fillRGB, r.fillRGBComponents)}));
       }
@@ -327,7 +335,7 @@
       }
       if (Array.isArray(page.paintOrder)) {
         for (const item of page.paintOrder) {
-          if (item.kind === "rule") { endLine(); addRule(page.rules[item.index]); }
+          if (item.kind === "rule") addRule(page.rules[item.index]);
           else if (item.kind === "run") addRun(page.runs[item.index]);
           else if (item.kind === "path") { endLine(); addPath(page.paths[item.index]); }
           else throw new Error("Unknown paint operation");

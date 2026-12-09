@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\splittopskip=10pt
+\setbox0=\vbox{\special{}\hbox{A}\vskip12pt\special{}\hbox{B}\vskip12pt\special{}\hbox{C}}
+\setbox1=\vsplit0 to20pt
+\typeout{TARGET:SPLIT=\number\ht1/\number\dp1/\number\ht0/\number\dp0}
+\box1\box0
+\end{document}

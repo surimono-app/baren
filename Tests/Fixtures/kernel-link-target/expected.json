@@ -1,0 +1,67 @@
+{
+  "reference": "Pinned LaTeX format (latex.ltx SHA-256 8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32)",
+  "cases": {
+    "vertical-names": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:STAR=fixed.name/NODE=9",
+        "TARGET:AUTO=target*.1/NODE=9",
+        "TARGET:SECOND=target*.2"
+      ],
+      "inputSHA256": "6d49d370efd5bdc80d6f5ae5cef754d857ffa3c0bdc376aac98bdc6ae6c59b14"
+    },
+    "global-name-and-counter": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:INNER=target*.1",
+        "TARGET:OUTER=target*.1",
+        "TARGET:AFTER=target*.2"
+      ],
+      "inputSHA256": "f5dad8b7f3175924afccd19d1cca4eb63e9251595703475ab3b7e817671e2463"
+    },
+    "horizontal-spacefactor": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:FACTOR=2000/HREF=horizontal"
+      ],
+      "inputSHA256": "f69a528c196aa365b81a9b6b92dad9b547cfabf407bf3630ed410460cfe5a613"
+    },
+    "socket-live-lookup": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:SOCKET=recordtarget/HREF=socket.star",
+        "TARGET:SOCKET=recordtarget/HREF=target*.1"
+      ],
+      "inputSHA256": "01ee943b09531cbe359def818ed08ebd99d25457fbde831e9fd771d6abbe48d2"
+    },
+    "copied-and-discarded-boxes": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:BOXED=boxed",
+        "TARGET:DISCARDED=target*.1"
+      ],
+      "inputSHA256": "51df50b97290a643211301df00d359c5c2a9449ed5c568e13e94e6ab5bf5204c"
+    },
+    "negative-globaldefs": {
+      "exit": 0,
+      "trace": [
+        "TARGET:REGISTER=\\count133",
+        "TARGET:INITIAL=0",
+        "TARGET:INNER=target*.1",
+        "TARGET:OUTER=before",
+        "TARGET:AFTER=target*.1"
+      ],
+      "inputSHA256": "7ed5d1bb0734fa8e5ae2d5b67a5889555e95ee8ca7812688b0821a13c8d1caa8"
+    }
+  }
+}

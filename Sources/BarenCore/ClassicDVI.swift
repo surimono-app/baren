@@ -132,6 +132,12 @@ private struct ClassicDVIWriter {
     }
 
     mutating func rule(_ rule: PageRule) throws {
+        if rule.dviEmptySpecial != nil {
+            guard rule.widthSP == 0, rule.heightSP == 0 else { throw error("invalid empty special carrier") }
+            try move(rule.xSP, rule.ySP)
+            try special("")
+            return
+        }
         try setInk(rule.fillRGB, components: rule.fillRGBComponents)
         guard rule.widthSP >= 0, rule.heightSP >= 0,
               let y = Int32(exactly: rule.ySP), let h = Int32(exactly: rule.heightSP) else {

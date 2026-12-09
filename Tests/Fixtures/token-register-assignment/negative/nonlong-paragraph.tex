@@ -1,0 +1,5 @@
+\documentclass{article}
+\newtoks\storage
+\def\store#1\STOP#2{\storage{#1}\def\result{#2}}
+\store A\par\STOP{Tail}
+\begin{document}\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\l@ngrel@x\relax
+\new@command\probe[1]{#1}
+\probe{a\par b}
+\noindent X\par
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\special{}\hbox{A}\kern5pt\special{}\hbox{B}}
+\unvcopy0\unvbox0
+\ifvoid0\typeout{TARGET:UNBOXED=YES}\else\typeout{TARGET:UNBOXED=NO}\fi
+\end{document}

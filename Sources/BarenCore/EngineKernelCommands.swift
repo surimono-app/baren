@@ -476,4 +476,15 @@ extension EngineJob {
     \long\def\@reargdef#1[#2]{%
       \@yargdef#1\@ne{#2}}
     """## + "\n" + pictureDefinitions
+
+    // Append new kernel interfaces after the established format source, so
+    // existing token locations do not move when an interface is added.
+    static let packageCommandDefinitions = #"""
+    \def\new@command#1{%
+      \@testopt{\@newcommand#1}0}
+    \def\@newcommand#1[#2]{%
+      \kernel@ifnextchar [{\@xargdef#1[#2]}%
+                    {\@argdef#1[#2]}}
+    \def\eject{\par\break}
+    """#
 }

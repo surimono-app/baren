@@ -43,6 +43,17 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var quarterTurns: QuarterTurn? = nil
 }
 
+/// A zero-length DVI extension. It retains shipout order and position without
+/// painting a rectangle or admitting arbitrary driver instructions.
+public enum DVIEmptySpecial: String, Codable, Sendable { case empty }
+
+// Keep an optional glue prefix out of every ordinary rule's inline storage.
+// Copies can share this immutable payload; updating a page creates a new one.
+final class VerticalSpecialGluePrefix: Sendable {
+    let value: PageFlex
+    init(_ value: PageFlex) { self.value = value }
+}
+
 public struct PageRule: Codable, Sendable {
     public let xSP, ySP, widthSP, heightSP: Int64
     public internal(set) var fillRGB: Int? = nil
@@ -53,12 +64,20 @@ public struct PageRule: Codable, Sendable {
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
+    public internal(set) var dviEmptySpecial: DVIEmptySpecial? = nil
+    // An outer vertical whatsit has its own glue prefix, separate from the
+    // preceding box. This is layout state, never part of exported Page IR.
+    var verticalSpecialGluePrefix: VerticalSpecialGluePrefix? = nil
+    var emptySpecialVerticalFlex: PageFlex? {
+        get { verticalSpecialGluePrefix?.value }
+        set { verticalSpecialGluePrefix = newValue.map(VerticalSpecialGluePrefix.init) }
+    }
     var rotationAnchorID: String? = nil
     // Nonpainting shipout nodes use the same translations as surrounding ink.
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
     var savesPosition = false
-    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents }
+    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents, dviEmptySpecial }
 }
 
 public struct PageAnchor: Codable, Sendable {

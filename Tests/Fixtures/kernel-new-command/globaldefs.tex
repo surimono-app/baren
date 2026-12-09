@@ -1,0 +1,20 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\begingroup
+\let\l@ngrel@x\global
+\globaldefs=-1\relax
+\new@command\negativeword{local}
+\typeout{COMMAND:negative-inside=\negativeword}
+\endgroup
+\ifdefined\negativeword\typeout{COMMAND:negative-leaked}\else\typeout{COMMAND:negative-gone}\fi
+\begingroup
+\let\l@ngrel@x\relax
+\globaldefs=1\relax
+\new@command\positiveword{global}
+\globaldefs=0\relax
+\endgroup
+\typeout{COMMAND:positive-outside=\positiveword}
+\noindent X\par
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\storage
+\storage{A}
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\begin{document}
+\noindent Before\append After.
+\setbox0=\hbox{Box\append Tail}
+\edef\stored{\the\storage}\typeout{R39TOK:restored=\meaning\stored}
+\noindent\copy0\quad\box0\par
+\end{document}

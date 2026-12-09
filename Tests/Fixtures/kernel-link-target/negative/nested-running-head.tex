@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\ps@headings{\let\@oddfoot\@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+\makeatother
+\pagestyle{headings}
+\begin{document}
+\markright{\vbox{\special{}}}Alpha.
+\end{document}

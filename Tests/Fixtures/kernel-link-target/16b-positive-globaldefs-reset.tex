@@ -1,0 +1,15 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\MakeLinkTarget*{before}
+\begingroup
+\globaldefs=1
+\MakeLinkTarget{table}
+\globaldefs=0
+\typeout{TARGET:INNER=\@currentHref}
+\endgroup
+\typeout{TARGET:OUTER=\@currentHref}
+\MakeLinkTarget{table}\typeout{TARGET:AFTER=\@currentHref}
+X
+\makeatother
+\end{document}

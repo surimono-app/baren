@@ -1,0 +1,13 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\let\TargetSocket\UseTaggingSocket
+\def\UseTaggingSocket#1{\typeout{TARGET:SOCKET=#1/HREF=\@currentHref}\TargetSocket{#1}}
+\MakeLinkTarget*{socket.star}\MakeLinkTarget{table}
+X
+\makeatother
+\end{document}

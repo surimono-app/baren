@@ -2,7 +2,7 @@
 
 The reference LaTeX format reads `ot1cmtt.fd` from `fonttext.ltx` before document classes and packages. A package can therefore replace an `OT1/cmtt` shape without first declaring that family. Defining the family alone is insufficient: its shape rules and `hyphenchar` setup must remain available when the compiler selects the font.
 
-The fixed original observations cover eighteen accepted inputs, one input rejected by the original engine, and two original-valid inputs whose physical italic/small-cap faces Baren does not render. Those two inputs remain explicit unsupported boundaries. Declaring their original shape metadata does not claim support for their font outlines.
+The fixed original observations cover nineteen accepted inputs, one input rejected by the original engine, and one original-valid input whose physical small-cap face Baren does not render. The italic input retains its original path `unsupported/italic.tex` and unchanged bytes and expectations, but is now accepted using the original `cmitt10` metrics and outlines. The small-cap input remains an explicit unsupported boundary.
 
 Document-entry probes also verify that external LaTeX classes reset the active font after `begindocument/before`, invoking the normal-font hook once. The later `process@table` font request reset uses the current defaults before `normalsize`, without adding another hook invocation. The compact built-in `baren` class retains its existing contract of preserving a physical font selected in the preamble.
 
@@ -10,4 +10,4 @@ The hyphen-character probes read current, explicitly named and mathematical font
 
 `ot1cmtt.fd` in this fixture directory is an intentional error probe. An already preloaded family must not load a same-named local file during selection. The Swift tests also compile two consecutive jobs to check that a changed declaration does not leak to a later document.
 
-`expected.json` records the unmodified input hashes, original source hashes, output traces and rejection messages. Run `Tools/verify_preloaded_typewriter.py --help` for the native/DVI and optional WebAssembly comparison. The supplied reference distribution must include the pinned LaTeX sources and original Computer Modern metrics, including `cmitt10.tfm` and `cmtcsc10.tfm` for the original-valid unsupported inputs. The stored reference was measured with pdfTeX1.40.26 and the LaTeX2024-11-01 format.
+`expected.json` records the unmodified input hashes, original source hashes, output traces and rejection messages. Run `Tools/verify_preloaded_typewriter.py --help` for the native/DVI and optional WebAssembly comparison. The supplied reference distribution must include the pinned LaTeX sources and original Computer Modern metrics, including `cmitt10.tfm` and `cmtcsc10.tfm` for the original italic and small-cap inputs. The stored reference was measured with pdfTeX1.40.26 and the LaTeX2024-11-01 format.

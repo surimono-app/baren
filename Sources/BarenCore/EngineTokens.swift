@@ -78,6 +78,7 @@ public indirect enum EngineEvent: Sendable {
     case endFloat
     case flushFloats
     case pageBreak
+    case emptySpecial(SourcePoint)
     case colorSpecial(DVIColorSpecial, SourcePoint)
     case pgfSpecial(PGFSpecial, SourcePoint)
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)

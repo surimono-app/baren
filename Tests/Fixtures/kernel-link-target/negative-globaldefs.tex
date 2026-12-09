@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\MakeLinkTarget*{before}
+{\globaldefs=-1\MakeLinkTarget{table}\typeout{TARGET:INNER=\@currentHref}}
+\typeout{TARGET:OUTER=\@currentHref}
+\MakeLinkTarget{table}\typeout{TARGET:AFTER=\@currentHref}
+X
+\makeatother
+\end{document}

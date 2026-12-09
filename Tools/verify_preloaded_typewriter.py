@@ -9,7 +9,6 @@ from verify_expl_quarks import verify
 
 BOUNDARIES = {
     'negative/unknown-family.tex': 'Unknown font family: OT1+barenunknown',
-    'unsupported/italic.tex': 'Missing stock TFM: cmitt10',
     'unsupported/sc.tex': 'Missing stock TFM: cmtcsc10',
 }
 
@@ -30,6 +29,7 @@ if __name__ == '__main__':
                     'global redeclarations, unspecified setup preservation, document-entry font defaults and hook counts, '
                     'running-head state propagation, '
                     'discretionary-hyphen rendering, local selection and retention of loaded font instances. '
-                    'Original-valid italic and small-cap faces remain explicitly unsupported at selection.')
+                    'Original italic typewriter metrics and outlines are accepted; '
+                    'the original-valid small-cap face remains explicitly unsupported at selection.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

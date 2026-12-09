@@ -147,8 +147,11 @@ enum PageRotation {
                         page.anchors[index] = PageAnchor(id: id, xSP: p.x, ySP: p.y)
                     }
                 } else {
+                    if rule.dviEmptySpecial != nil, !saved.isEmpty {
+                        throw BarenError("An empty special inside graphics rotation is unsupported")
+                    }
                     // Document-level and I/O whatsits have no painted geometry.
-                    if rule.dviPaper == nil && rule.documentView == nil && rule.deferredIO == nil {
+                    if rule.dviPaper == nil && rule.documentView == nil && rule.dviEmptySpecial == nil && rule.deferredIO == nil {
                         let corners = [(rule.xSP, rule.ySP), (rule.xSP + rule.widthSP, rule.ySP),
                                        (rule.xSP, rule.ySP + rule.heightSP), (rule.xSP + rule.widthSP, rule.ySP + rule.heightSP)]
                             .map { transform.point($0.0, $0.1) }

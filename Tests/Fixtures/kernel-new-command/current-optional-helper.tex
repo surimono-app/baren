@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\l@ngrel@x\relax
+\let\savedxargdef\@xargdef
+\long\def\@xargdef#1[#2][#3]#4{%
+  \typeout{COMMAND:helper=#2/#3}%
+  \savedxargdef#1[#2][#3]{#4}}
+\new@command\probe[2][live]{\typeout{COMMAND:value=#1/#2}}
+\probe{A}\probe[B]{C}
+\noindent X\par
+\end{document}

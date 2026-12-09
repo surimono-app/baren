@@ -78,6 +78,7 @@ struct NativeColumnMaterial {
                 case .pageMark(.tex(let value)): result.append(.mark(value, source))
                 case .write(let id): result.append(.deferredIO(id, savesPosition: false, source))
                 case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
+                case .emptySpecial: result.append(.emptySpecial(source))
                 case .color(let value): result.append(.color(value, source))
                 case .pgf(let special):
                     guard case .object = special.body else {

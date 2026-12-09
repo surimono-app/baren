@@ -47,6 +47,7 @@ The following mappings identify the source and scope of the ported definitions. 
 | `EngineFloats.swift` | `ltfloat.dtx` float-placement definitions and author-footnote struts; see also [LaTeX-float-format.md](LaTeX-float-format.md). |
 | `EngineSockets.swift` and hook, socket, option, and accent interfaces | `lthooks.dtx`, `ltsockets.dtx`, `ltxref.dtx`, `ltclass.dtx`, and `ltoutenc.dtx`. Ported socket and reference-counter macros retain the LPPL, including the kernel-only counter step without target creation; Baren supplies Swift ordering and scope handling. Option handlers include the original `ds@...` and `default@ds` definitions. |
 | `EngineCounters.swift` | Counter registration, reset-list expansion, and page-counter registration are compared with `ltcounts.dtx` and `ltdefns.dtx`. |
+| `EngineKernelLinkTargets.swift` | `ltmeta.dtx` supplies the ordinary `MakeLinkTarget`, `LinkTargetOn`, `LinkTargetOff`, and `NextLinkTarget` definitions for the untagged kernel. The reserved target counter remains count133. Baren preserves empty-special whatsits independently of name assignment and later hyperref replacement. A finite guard rejects positive `globaldefs`, whose document-command helper lifetimes are not yet modeled. |
 | `EngineVerticalBoxes.swift` | Centering inside a saved vertical box follows `ltmiscen.dtx` and invokes the list operations derived from `ltlist.dtx`. |
 | `EngineRunningMarks.swift` | `ltpage.dtx` paired running marks, `markboth`, `markright`, `leftmark`, `rightmark`, and helpers. The port uses Baren's classic class-0 pair; it does not add the modern kernel's independent extra mark classes. |
 | `EnginePicture.swift` | `ltpictur.dtx` and `ltboxes.dtx`, adapted for coordinates and rectangular boxes. Unsupported curves report diagnostics. |
@@ -56,6 +57,14 @@ The `@newl@bel` definition corresponds to lines 13317–13325 of the pinned gene
 The unchanged `vline` macro from the referenced `latex.ltx` is also supplied for the original colortbl wrapper; it scans `arrayrulewidth` when invoked. Ported file-existence branches follow `ltfiles.dtx`. Baren's own dvips color interpretation supplies sRGB values to its SVG and PDF output paths.
 
 The `color@setgroup` and `color@endgroup` definitions in `EngineKernelCommands.swift` retain the original `ltboxes.dtx` bodies, including the current `color@begingroup` and `endgraf` calls, so saved box wrappers preserve the kernel's group and paragraph-ending behavior.
+
+`EngineKernelCommands.swift` also retains `new@command` and `@newcommand`
+from `ltdefns.dtx` (the pinned generated `latex.ltx`, lines 1241–1246).
+They call the current optional-argument helpers and preserve the caller's
+`l@ngrel@x` assignment prefix, including the global definition path used by
+`listings`. The definitions are ordinary format macros under LPPL 1.3c or later.
+The ordinary `eject` wrapper follows `ltplain.dtx` (the same pinned
+`latex.ltx`, line 621) and calls the current `par` and `break` commands.
 
 ## LaTeX3 ports and adaptations
 

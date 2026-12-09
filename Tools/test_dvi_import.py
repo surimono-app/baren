@@ -73,7 +73,7 @@ class DVIImportTests(unittest.TestCase):
 
     def test_invalid_documents_rejected(self):
         bad = [synthetic(bytes([65])), synthetic(bytes([142])), synthetic(bytes([141])),
-               synthetic(bytes([171, 133, 128])), synthetic(bytes([239, 0])),
+               synthetic(bytes([171, 133, 128])), synthetic(bytes([239, 1, 32])),
                synthetic(bytes([171, 65]), depth=2),
                synthetic(bytes([172])),
                synthetic(bytes([171, 65]), postfont=b''),
@@ -93,6 +93,23 @@ class DVIImportTests(unittest.TestCase):
         self.assertEqual(importer.run()[0]['runs'], [])
         self.assertEqual(len(importer.messages), 1)
         for payload in (b'header=../l3backend-dvips.pro', declaration + b' ', declaration[:-1] + b'X'):
+            with self.subTest(payload=payload), self.assertRaises(dvi.DVIError):
+                page(synthetic(bytes([239, len(payload)]) + payload))
+
+    def test_empty_special_opcodes_preserve_position_order_and_stack(self):
+        empty = lambda length_bytes: bytes([238 + length_bytes]) + bytes(length_bytes)
+        commands = bytes([171, 133, 65, 143, 19, 157, 249]) + empty(1)
+        commands += bytes([141, 143, 5]) + empty(2) + bytes([142]) + empty(3) + empty(4)
+        p = page(synthetic(commands, stack=1), origin=(100, 200))
+        self.assertEqual([(r['xSP'], r['ySP']) for r in p['rules']],
+                         [(119, 193), (124, 193), (119, 193), (119, 193)])
+        self.assertEqual(p['paintOrder'], [{'kind': 'run', 'index': 0}]
+                         + [{'kind': 'rule', 'index': i} for i in range(4)])
+        self.assertTrue(all(r['dviEmptySpecial'] == 'empty'
+                            and r['widthSP'] == r['heightSP'] == 0 for r in p['rules']))
+
+    def test_empty_special_does_not_accept_whitespace_or_unknown_payload(self):
+        for payload in (b' ', b'\t', b'\0', b'unknown'):
             with self.subTest(payload=payload), self.assertRaises(dvi.DVIError):
                 page(synthetic(bytes([239, len(payload)]) + payload))
 

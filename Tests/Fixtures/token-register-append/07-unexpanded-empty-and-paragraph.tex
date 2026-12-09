@@ -1,0 +1,13 @@
+\documentclass{article}
+\newtoks\storage
+\storage{}
+\def\delayed{Old}
+\long\def\append{\expandafter\storage\expandafter{\the\storage\delayed\par}}
+\append
+\def\delayed{New}
+\edef\stored{\the\storage}\typeout{R39TOK:literal=\meaning\stored}
+\storage{EmptyTail}
+\def\emptyappend{\expandafter\storage\expandafter{\the\storage}}
+\emptyappend
+\edef\stored{\the\storage}\typeout{R39TOK:emptytail=\meaning\stored}
+\begin{document}\end{document}

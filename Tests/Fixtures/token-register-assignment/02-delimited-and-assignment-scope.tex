@@ -1,0 +1,13 @@
+\documentclass{article}
+\newtoks\storage
+\long\def\store#1\STOP#2{\storage{#1}\def\result{#2}}
+\storage{Base}
+{\store B{C}#1\STOP{Local}
+ \edef\stored{\the\storage}\typeout{R39SET:local=\meaning\stored}}
+\edef\stored{\the\storage}\typeout{R39SET:restored=\meaning\stored}
+{\globaldefs=1\store Global\STOP{GlobalResult}\globaldefs=0}
+\edef\stored{\the\storage}\typeout{R39SET:global=\meaning\stored}
+{\globaldefs=-1\global\store ForcedLocal\STOP{LocalResult}}
+\edef\stored{\the\storage}\typeout{R39SET:negative-globaldefs=\meaning\stored}
+\typeout{R39SET:continuation=\meaning\result}
+\begin{document}\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\let\l@ngrel@x\relax
+\new@command\word{zero}
+\new@command\pair[2]{[#1|#2]}
+\typeout{COMMAND:\word/\pair{A}{B}}
+\noindent X\par
+\end{document}
