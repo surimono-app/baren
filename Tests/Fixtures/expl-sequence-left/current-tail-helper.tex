@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\l__BARENrows_seq
+\seq_put_left:Nn\l__BARENrows_seq{old}
+\begingroup
+\def\__seq_put_left_aux:w\s__seq\__seq_item:n#1{\exp_stop_f:}
+\seq_gput_left:Nn\l__BARENrows_seq{new}
+\endgroup
+\immediate\write16{BAREN-ALIGN:sequence=\meaning\l__BARENrows_seq}
+\ExplSyntaxOff
+\begin{document}T\end{document}

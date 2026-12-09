@@ -60,14 +60,16 @@ final class PostScriptBlackTests: XCTestCase {
         }
     }
 
-    func testFollowingPGFPathsInheritBlackAndKeepTheirPaintOrder() throws {
+    func testFollowingPGFPathsSelectBlackAndKeepTheirPaintOrder() throws {
         let start = #"\special{ps: }\special{ps::[begin]}\special{ps:: pgfo}"#
         let line = #"\special{ps:: 0 0 moveto 8 0 lineto pgfstr}"#
         let end = #"\special{ps:: pgfc}\special{ps::[end]}"#
         let document = try compile(#"\special{color push rgb 1 0 0}A"# + black + start + line + end
             + #"B\special{color pop}C"#)
         let page = document.pages[0]
-        XCTAssertEqual(page.paths?.map(\.rgb), [0])
+        // The original PGF canvas selects its default black independently of
+        // the surrounding raw assignment; closing it restores that assignment.
+        XCTAssertEqual(page.paths?.map(\.rgb), [nil])
         XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0, nil])
         XCTAssertEqual(page.paintOrder?.map(\.kind), ["run", "path", "run", "run"])
         XCTAssertThrowsError(try document.classicDVI()) {

@@ -41,7 +41,7 @@ def original(source, runtime, directory, trace_prefix='BAREN-QUARK:'):
 
 
 def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
-           trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=()):
+           trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=(), require_reference_format=False):
     expected = json.loads((fixtures / 'expected.json').read_bytes())
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
@@ -58,10 +58,17 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
     if any(expected['cases'][name]['exit'] != 0 for name in zero_page_cases):
         raise ValueError('Zero-page observations require original-engine success')
     rows, boundaries, seed = [], [], None
+    reference_format = None
     with TemporaryDirectory(prefix='baren-quarks-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
         work = keep or Path(temporary)
         work.mkdir(parents=True, exist_ok=True)
         runtime[1]['max_print_line'] = '4096'
+        if require_reference_format:
+            reference_format = {'profilePath': str(dist.resolve()),
+                                'formatSHA256': sha(Path(runtime[1]['TEXFORMATS']) / 'pdflatex.fmt')}
+            if (reference_format['profilePath'] != expected['reference'].get('formatProfilePath')
+                    or reference_format['formatSHA256'] != expected['reference'].get('formatSHA256')):
+                raise ValueError('The reference profile path or format bytes differ from the frozen observations')
         for name in sorted(set(expected['cases']) - set(boundary_reasons)) + sorted(boundary_reasons):
             source, frozen = fixtures / name, expected['cases'][name]
             directory = work / Path(name).stem
@@ -143,12 +150,15 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
             rows.append(row)
     unsupported = [row['case'] for row in boundaries if row['compatibility'] == 'unsupported-original-valid-input']
     rejected = [row['case'] for row in boundaries if row['compatibility'] == 'both-rejected']
-    return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
+    report = {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
             'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
             'originalValidSupportedCases': len(rows), 'originalValidUnsupportedCases': unsupported,
             'originalRejectedCases': rejected,
             'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
             'scope': scope or 'Public quark and scan construction, nil/no-value comparisons, their pinned variants, recursion stop/do/break functions, and delimiter helpers. Private kernel quark-function generators are not included.'}
+    if require_reference_format:
+        report['referenceFormat'] = reference_format
+    return report
 
 
 if __name__ == '__main__':

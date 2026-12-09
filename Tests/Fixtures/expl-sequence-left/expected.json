@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "current-setters-and-saved-alias.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:local-setter=\\l__BARENrows_seq",
+        "BAREN-ALIGN:global-setter=\\l__BARENrows_seq",
+        "BAREN-ALIGN:local-setter=\\l__BARENrows_seq",
+        "BAREN-ALIGN:inside=macro:->\\s__seq \\__seq_item:n {C}\\__seq_item:n {B}\\__seq_item:n {A}",
+        "BAREN-ALIGN:outside=macro:->\\s__seq \\__seq_item:n {B}\\__seq_item:n {A}"
+      ],
+      "errors": [],
+      "sha256": "5edfcc163e676a16aa0b01af39e2a1f1302e893695845f978374fc9ba806a951"
+    },
+    "current-tail-helper.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:sequence=macro:->\\s__seq \\__seq_item:n {new}"
+      ],
+      "errors": [],
+      "sha256": "d7c38ebb909b71c8b5b86e74405104c6a58aae9d485122e0b6351047a140fa57"
+    },
+    "items-and-variants.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:meaning=macro:->\\s__seq \\__seq_item:n {{A} B}\\__seq_item:n {value}\\__seq_item:n {expanded}\\__seq_item:n {\\BARENexpanded }\\__seq_item:n {}"
+      ],
+      "errors": [],
+      "sha256": "507a04657202fdd7e8bea3377eee24e25a53ff599e6302da791724ae84eb89b7"
+    },
+    "named-inline-noalign.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:sequence=macro:->\\s__seq \\__seq_item:n {2}\\__seq_item:n {3}\\__seq_item:n {4}",
+        "BAREN-ALIGN:map=0"
+      ],
+      "errors": [],
+      "sha256": "e9c85202d07ab58b38fca0b4d729c8ce2e81cb49f372ebb4f3a418b6cd793ec2"
+    },
+    "negative/malformed-sequence.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\__seq_put_left_aux:w doesn't match its definition."
+      ],
+      "sha256": "de2cc4977358fea23b6de24436242f051a63ad1887839e090fef6171c9714fbe"
+    },
+    "negative/noalign-text.tex": {
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "sha256": "7888b17a8b7a31eac05372d57ef819fa4d9372ee1970a40f5a187c0d52228d6d"
+    },
+    "negative/undefined-sequence.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "sha256": "3cfbded12798094131545902348a90a7eda0c8a9c1cd27a6e37d8d8de4046413"
+    },
+    "scope-noalign.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:local-inside=macro:->\\s__seq \\__seq_item:n {local}\\__seq_item:n {initial}",
+        "BAREN-ALIGN:local-outside=macro:->\\s__seq \\__seq_item:n {initial}",
+        "BAREN-ALIGN:negative-inside=macro:->\\s__seq \\__seq_item:n {negative}\\__seq_item:n {initial}",
+        "BAREN-ALIGN:negative-outside=macro:->\\s__seq \\__seq_item:n {initial}",
+        "BAREN-ALIGN:positive-inside=macro:->\\s__seq \\__seq_item:n {positive}\\__seq_item:n {initial}",
+        "BAREN-ALIGN:positive-outside=macro:->\\s__seq \\__seq_item:n {positive}\\__seq_item:n {initial}"
+      ],
+      "errors": [],
+      "sha256": "49ba64156e7378c43688be52f5e742065fea7244c8ab08187f63ea0858aaa85b"
+    },
+    "sequence-noalign.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-ALIGN:assigned=macro:->\\s__seq \\__seq_item:n {5}",
+        "BAREN-ALIGN:inside=macro:->\\s__seq \\__seq_item:n {5}",
+        "BAREN-ALIGN:outside=macro:->\\s__seq \\__seq_item:n {5}"
+      ],
+      "errors": [],
+      "sha256": "eee502bef046550b3f8b67e4214220c60afd7244a2c3ef74bc17c51ef84ce6d3"
+    }
+  }
+}

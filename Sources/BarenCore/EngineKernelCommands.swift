@@ -351,7 +351,8 @@ extension EngineJob {
       \if@pboxsw\m@th$\fi\@end@tempboxa}
     \dimendef\@ovri=98
     \let\color@begingroup\begingroup
-    \def\color@endgroup{\@@par\@endpefalse\endgroup}
+    \def\color@setgroup{\color@begingroup}
+    \def\color@endgroup{\endgraf\@endpefalse\endgroup}
     \long\def\@begin@tempboxa#1#2{\begingroup
       \setbox\@tempboxa#1{\color@begingroup#2\color@endgroup}%
       \def\width{\wd\@tempboxa}\def\height{\ht\@tempboxa}\def\depth{\dp\@tempboxa}%

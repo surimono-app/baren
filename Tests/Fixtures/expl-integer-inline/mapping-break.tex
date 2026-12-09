@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_step_inline:nn{3}{
+  \iow_term:x{BAREN-STEP:before=#1}
+  \prg_map_break:Nn\scan_stop:{\iow_term:x{BAREN-STEP:break-map=\int_use:N\g__kernel_prg_map_int}}}
+\iow_term:x{BAREN-STEP:after=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

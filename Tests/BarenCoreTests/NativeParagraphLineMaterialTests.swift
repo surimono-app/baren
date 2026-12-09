@@ -1,0 +1,163 @@
+import XCTest
+@testable import BarenCore
+
+final class NativeParagraphLineMaterialTests: XCTestCase {
+    private func replay(_ body: String, preamble: String = "") throws
+        -> (PageDocument, [NativeParagraphLineMaterial], [StandardOutputTransition]) {
+        let source = #"\documentclass{baren}\pagestyle{empty}\raggedbottom"# + preamble
+            + #"\begin{document}"# + body + #"\end{document}"#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
+        let result = try job.run("main.tex")
+        var unchanged = try ParagraphLayout.start(profile: .computerModern)
+        let expected = try unchanged.build(result)
+        let expectedTransitions = unchanged.takeStandardOutputTransitions()
+        var lines: [NativeParagraphLineMaterial] = []
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        layout.captureNativeParagraphLine = { lines.append($0) }
+        let captured = try layout.build(result)
+        let transitions = layout.takeStandardOutputTransitions()
+        XCTAssertEqual(try Baren.json(captured), try Baren.json(expected))
+        XCTAssertEqual(transitions.flatMap(\.writes).map(\.id), expectedTransitions.flatMap(\.writes).map(\.id))
+        return (captured, lines, transitions)
+    }
+
+    private func page(_ line: NativeParagraphLineMaterial, id: Int = 1000) throws -> BarenPage {
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        let box = try line.install(as: id, in: &layout)
+        XCTAssertEqual(box.width, line.width)
+        XCTAssertEqual(box.height, line.height)
+        XCTAssertEqual(box.depth, line.depth)
+        XCTAssertEqual(box.writes, line.deferredOperations)
+        return try layout.storedBoxPage(box, role: "body")
+    }
+
+    func testCapturedLinePreservesGlyphsDimensionsAndSourceWithoutRepainting() throws {
+        let (document, lines, _) = try replay(#"\noindent Ag office ffi."#)
+        let line = try XCTUnwrap(lines.first)
+        XCTAssertEqual(lines.count, 1)
+        let actual = try page(line)
+        let original = document.pages[line.pageIndex].runs.filter { $0.role == "body" }
+        XCTAssertEqual(actual.runs.map(\.texSlot), original.map(\.texSlot))
+        XCTAssertEqual(actual.runs.map(\.advanceSP), original.map(\.advanceSP))
+        XCTAssertEqual(actual.runs.map(\.source), original.map(\.source))
+        XCTAssertEqual(actual.runs.map(\.xSP), original.map { $0.xSP - line.originX })
+        XCTAssertEqual(actual.runs.map(\.ySP), original.map { $0.ySP - line.baseline })
+    }
+
+    func testCaptureKeepsEachLineAtItsSelectedPageAndUsesIndependentMaterialIDs() throws {
+        let (_, lines, _) = try replay(Array(repeating: "Alpha bravo charlie delta echo.", count: 8).joined(separator: " "),
+                                     preamble: #"\textwidth=70pt\textheight=42pt"#)
+        XCTAssertGreaterThan(lines.count, 5)
+        XCTAssertGreaterThan(Set(lines.map(\.pageIndex)).count, 1)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        let job = EngineJob(project: .memory([:]))
+        let boxes = try lines.map { try $0.install(as: job.allocateBoxID(), in: &layout) }
+        XCTAssertEqual(Set(boxes.map(\.material)).count, boxes.count)
+        for (line, box) in zip(lines, boxes) {
+            let material = try layout.storedBoxPage(box, role: "body")
+            XCTAssertEqual(material.runs.map(\.texSlot), try page(line).runs.map(\.texSlot))
+        }
+    }
+
+    func testLineShiftIsSeparateFromTheRealLineBoxWidth() throws {
+        let (_, lines, _) = try replay(Array(repeating: "Alpha beta gamma delta.", count: 6).joined(separator: " "),
+                                     preamble: #"\parshape=2 10pt 60pt 20pt 50pt"#)
+        XCTAssertGreaterThan(lines.count, 2)
+        XCTAssertEqual(lines[0].shift, 10 * 65536)
+        XCTAssertEqual(lines[0].width, 60 * 65536)
+        XCTAssertEqual(lines[1].shift, 20 * 65536)
+        XCTAssertEqual(lines[1].width, 50 * 65536)
+    }
+
+    func testInlineMathRulesAndRaisedBoxesRetainTheirLocalCoordinates() throws {
+        let (document, lines, _) = try replay(#"\noindent A $\frac{x}{y}$ \raise2pt\hbox{B}\rule{4pt}{2pt} C"#)
+        let line = try XCTUnwrap(lines.first)
+        XCTAssertEqual(lines.count, 1)
+        let actual = try page(line)
+        let original = document.pages[0]
+        XCTAssertEqual(actual.runs.map(\.xSP), original.runs.map { $0.xSP - line.originX })
+        XCTAssertEqual(actual.runs.map(\.ySP), original.runs.map { $0.ySP - line.baseline })
+        XCTAssertEqual(actual.rules.map(\.xSP), original.rules.map { $0.xSP - line.originX })
+        XCTAssertEqual(actual.rules.map(\.ySP), original.rules.map { $0.ySP - line.baseline })
+        XCTAssertEqual(actual.rules.map(\.widthSP), original.rules.map(\.widthSP))
+        XCTAssertEqual(actual.rules.map(\.heightSP), original.rules.map(\.heightSP))
+    }
+
+    func testWritesStayInsideLineMaterialAndMarksMigrateOnlyOnce() throws {
+        let (document, lines, transitions) = try replay(#"\noindent A\mark{one}\write16{LINE:one} B\par C\write16{LINE:two}"#)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("LINE:") }, ["LINE:one", "LINE:two"])
+        XCTAssertEqual(lines.flatMap(\.deferredOperations).count, 2)
+        XCTAssertEqual(lines.flatMap(\.migrations).count, 1)
+        let writes = transitions.flatMap(\.writes).map(\.id)
+        for line in lines {
+            let stored = try page(line)
+            let ids = stored.rules.compactMap(\.deferredIO)
+            XCTAssertEqual(ids, line.deferredOperations)
+            for id in ids { XCTAssertEqual(writes.filter { $0 == id }.count, 1) }
+        }
+    }
+
+    func testAnInstalledLineCannotReplaceAnotherMaterialOrChangeItsFontProfile() throws {
+        let (_, lines, _) = try replay("Ag")
+        let line = try XCTUnwrap(lines.first)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        _ = try line.install(as: 40, in: &layout)
+        XCTAssertThrowsError(try line.install(as: 40, in: &layout)) {
+            XCTAssertTrue(String(describing: $0).contains("material ID is already in use"))
+        }
+        var other = try ParagraphLayout.start(profile: .bundled)
+        XCTAssertThrowsError(try line.install(as: 41, in: &other)) {
+            XCTAssertTrue(String(describing: $0).contains("font profile does not match"))
+        }
+    }
+
+    func testRawHorizontalUnpackingRemainsAnExplicitBoundary() throws {
+        let (_, lines, _) = try replay("Ag")
+        let line = try XCTUnwrap(lines.first)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        let box = try line.install(as: 40, in: &layout)
+        XCTAssertThrowsError(try layout.consume(.unpackHorizontalBox(box.material, writes: [:], line.source))) {
+            XCTAssertTrue(String(describing: $0).contains("Missing unpacked horizontal box material"))
+        }
+    }
+
+    func testPageCutsSelectOnlyTheirOwnLineMaterialsAndRebaseCarriedLines() throws {
+        let source = #"\documentclass{baren}\pagestyle{empty}\raggedbottom\textwidth=80pt\textheight=36pt\begin{document}"#
+            + Array(repeating: "Alpha bravo charlie delta echo foxtrot.", count: 9).joined(separator: " ")
+            + #"\end{document}"#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
+        let events = try job.run("main.tex")
+        var columns: [NativeColumnLineSlice] = []
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        layout.captureNativeColumnLines = { columns.append($0) }
+        let document = try layout.build(events)
+        XCTAssertEqual(columns.count, document.pages.count)
+        XCTAssertGreaterThan(columns.count, 2)
+        for (index, column) in columns.enumerated() {
+            XCTAssertFalse(column.containsUnrepresentedBoxes)
+            XCTAssertEqual(Set(column.lines.map(\.pageIndex)), [index])
+            let original = document.pages[index].runs.filter { $0.role == "body" }
+            var materialRuns: [GlyphRun] = []
+            for line in column.lines {
+                materialRuns += try page(line).runs.map { $0.offset(byX: line.originX, y: line.baseline) }
+            }
+            XCTAssertEqual(materialRuns.map(\.texSlot), original.map(\.texSlot), "page \(index)")
+            XCTAssertEqual(materialRuns.map(\.xSP), original.map(\.xSP), "page \(index)")
+            XCTAssertEqual(materialRuns.map(\.ySP), original.map(\.ySP), "page \(index)")
+        }
+    }
+
+    func testOuterBoxesAreReportedAsMissingColumnMaterialInsteadOfFakeParagraphLines() throws {
+        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\hbox{Outer}\noindent Body\end{document}"#
+        let job = EngineJob(project: try ProjectInputs(files: ["main.tex": source]), fontProfile: .computerModern)
+        let events = try job.run("main.tex")
+        var columns: [NativeColumnLineSlice] = []
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        layout.captureNativeColumnLines = { columns.append($0) }
+        _ = try layout.build(events)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertEqual(column.selectedBoxCount, 2)
+        XCTAssertEqual(column.lines.count, 1)
+        XCTAssertTrue(column.containsUnrepresentedBoxes)
+    }
+}

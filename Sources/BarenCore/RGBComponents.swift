@@ -1,4 +1,4 @@
-/// Unquantized sRGB components carried by a painted PGF element. The compact
+/// Unquantized sRGB components carried by a painted element. The compact
 /// JSON representation is [red, green, blue]. The existing packed RGB field
 /// remains a nearest-eight-bit projection for older Page IR consumers.
 public struct RGBComponents: Codable, Sendable, Equatable {

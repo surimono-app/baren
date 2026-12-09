@@ -1,0 +1,7306 @@
+{
+  "reference": {
+    "inputs": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511",
+      "tex/latex/l3backend/l3backend-pdftex.def": "4cf193b7fa14aec9b936abc740bc6a54066feedadc6fbd6adfaf43a3fd9b6d29",
+      "tex/latex/graphics-def/pdftex.def": "dd2fe3917cb44106daffe644902b149a57b88553f80f0df358af809b75338220",
+      "tex/latex/xcolor/xcolor.sty": "478888f8e8f00345fd645b6cdd6fa7db1e9efdd6f585b25c89bb3665d9029295",
+      "tex/latex/graphics-cfg/color.cfg": "a3529ccdadc8248b4c5d7c34ceea53bdc1509b54f18a192ad51b924bd297d8df",
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244",
+      "fonts/map/dvips/amsfonts/cm.map": "fe2bdcbf7d33fd3e63443c3ee19d84abaaf2d9cff88593799b0f354e53c06df8",
+      "fonts/type1/public/amsfonts/cm/cmr10.pfb": "fdcede8794018df5f2b58f0905fb20a2b418ed8f67b73ee12445855dfbe5b1be",
+      "tex/generic/pgf/systemlayer/pgfsys-dvips.def": "6e558ec5550776ad64591520db3bd8a12f7e8b92f539717fc8a4b6d883cdd3e4",
+      "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab",
+      "tex/generic/pgf/frontendlayer/tikz/tikz.code.tex": "e7c6e44b8fb9fe8fab049144fbe3e430dbc2b441148d72999e309cd5fc3a83c5",
+      "tex/generic/pgf/basiclayer/pgfcore.code.tex": "ec94fcfeeda3204c4e43d2008be50b6005da0e642deafaead137284d66e82926",
+      "tex/latex/pgf/basiclayer/pgf.sty": "99e08946749446e0b9b7faa985f8202740a94476f9e99bab5286cca5ce4766e9",
+      "fonts/tfm/public/cm/cmsl10.tfm": "dcbfc25c5aac16dc2b820e089a00aedef20a1af6d8d3c2efa54f6f17a985d33f",
+      "fonts/type1/public/amsfonts/cm/cmsl10.pfb": "2f7889c542b515c31c533f278b20aeee3cc963d1dff8bf6f83d5710c91890823"
+    },
+    "driverPrologs": {
+      "dvips/base/tex.pro": "e9e5effd010a8318d4d5573664f9e674a4c96e0d278c421bbfc25997814560a3",
+      "dvips/base/texps.pro": "92b41aedd7dfe69f10c7c6438b4dbbe383edd5a5aa094a47f4231945d7714ca8",
+      "dvips/base/special.pro": "7019a9b6e7f99331bb6d3e0d617d21a173946875c5c3313d696470d4048310a8",
+      "dvips/base/color.pro": "fdd1dad3003faa82439bea5423a434fa7899454a6e6f239a65ddd736a0a386fb",
+      "dvips/l3backend/l3backend-dvips.pro": "799e069e27047c9c4315e0edd96e22b2780c13d93b31dba85f62c6b6d85cf659",
+      "dvips/tetex/config.pdf": "bbf017df4ba8547ec0412a5a24084beffee106688c9a4effd855ca5c2f35fa8e",
+      "dvips/config/config.ps": "b1ba029f5162d127c30dbf9e3fb2072ddd3e4a19dfeb1595cbce5bb1c70bdba8",
+      "dvips/config/alt-rule.pro": "3e4bd891418174e9cf627e33ef07e8ab40cec9920368d05969239a1841efd7b4"
+    },
+    "executables": {
+      "pdftex": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+      "dvips": "b24bb8afab818d23de97cfaad076f7507713dc6bca3a72cceb2783227b712169",
+      "gs": "791baf36ffa6dc66578c3b0feeb9b9d7ebeab5ef52624b7461550f02341b90ed"
+    },
+    "scope": "Original finite ordinary DVI RGB/gray operations, exact TeX layout, independent dvips/PDF paint and package direct-PDF controls.",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "dvipsArguments": [
+      "-R2",
+      "-Ppdf",
+      "-u",
+      "cm.map",
+      "-t",
+      "letter"
+    ],
+    "driverResolutionDPI": 8000,
+    "ghostscriptArguments": [
+      "-dSAFER",
+      "-dAutoRotatePages=/None"
+    ],
+    "pdfToleranceBP": 0.02,
+    "pdfObservationPyMuPDFVersion": "1.26.6",
+    "pgfStandardPrologsSHA256": "29d3c3c4a739002eae29ef8616aa9514edb80e48887209a5ed95ff8294fe88d6",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "physicalMediaBP": [
+      612,
+      792
+    ],
+    "nominalTraceProgramSHA256": "3b7f9322a693e457d3c0dda1457bc4134599d21aa543005e1aeeed3b95fc5208",
+    "scalarObservation": {
+      ".000000001": {
+        "ghostscriptPrinted": "1e-09",
+        "binary32": 9.999999717180685e-10,
+        "inputBinary32": 9.999999717180685e-10
+      },
+      ".000000003": {
+        "ghostscriptPrinted": "3e-09",
+        "binary32": 3.000000026176508e-09,
+        "inputBinary32": 3.000000026176508e-09
+      },
+      ".000000007": {
+        "ghostscriptPrinted": "7e-09",
+        "binary32": 7.000000135093387e-09,
+        "inputBinary32": 7.000000135093387e-09
+      },
+      ".0000001": {
+        "ghostscriptPrinted": "1e-07",
+        "binary32": 1.0000000116860974e-07,
+        "inputBinary32": 1.0000000116860974e-07
+      },
+      ".0000002": {
+        "ghostscriptPrinted": "2e-07",
+        "binary32": 2.0000000233721948e-07,
+        "inputBinary32": 2.0000000233721948e-07
+      },
+      ".0000003": {
+        "ghostscriptPrinted": "3e-07",
+        "binary32": 3.000000106112566e-07,
+        "inputBinary32": 3.000000106112566e-07
+      },
+      ".25": {
+        "ghostscriptPrinted": "0.25",
+        "binary32": 0.25,
+        "inputBinary32": 0.25
+      },
+      ".4": {
+        "ghostscriptPrinted": "0.4",
+        "binary32": 0.4000000059604645,
+        "inputBinary32": 0.4000000059604645
+      },
+      ".5": {
+        "ghostscriptPrinted": "0.5",
+        "binary32": 0.5,
+        "inputBinary32": 0.5
+      },
+      ".50000001": {
+        "ghostscriptPrinted": "0.5",
+        "binary32": 0.5,
+        "inputBinary32": 0.5
+      },
+      ".50000002": {
+        "ghostscriptPrinted": "0.5",
+        "binary32": 0.5,
+        "inputBinary32": 0.5
+      },
+      ".50000003": {
+        "ghostscriptPrinted": "0.50000006",
+        "binary32": 0.5000000596046448,
+        "inputBinary32": 0.5000000596046448
+      },
+      ".6": {
+        "ghostscriptPrinted": "0.6",
+        "binary32": 0.6000000238418579,
+        "inputBinary32": 0.6000000238418579
+      },
+      ".7": {
+        "ghostscriptPrinted": "0.7",
+        "binary32": 0.699999988079071,
+        "inputBinary32": 0.699999988079071
+      },
+      ".75": {
+        "ghostscriptPrinted": "0.75",
+        "binary32": 0.75,
+        "inputBinary32": 0.75
+      },
+      "0": {
+        "ghostscriptPrinted": "0",
+        "binary32": 0.0,
+        "inputBinary32": 0.0
+      },
+      "1": {
+        "ghostscriptPrinted": "1",
+        "binary32": 1.0,
+        "inputBinary32": 1.0
+      }
+    },
+    "scalarObservationProgramSHA256": "8af3527deebcb1ad9137ab6e6b635607bbdc330003d7c500f8b340e631fc9830"
+  },
+  "cases": {
+    "rgb-palette.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "8db3a0f01954a7a6d9246336b3613d06db5b77cbd0f9ff537fb917ed134bbe1d",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.5,
+            0.0
+          ],
+          [
+            0.0,
+            0.5,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10490715,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 11122410,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10359643,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10991338,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                157.48200279474258,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                159.47999572753906,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                167.08499962091446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                169.08299255371094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "299371ba4c796af8b58b135ffb44b370be46c90a5a6d21edfb58018deb2402d3",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb 0 .5 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "9e8ff3e361fd828897ab166bbbf3e08a82927fdb7a7f353937714b49003e3aa2",
+        "driverDiagnostics": []
+      }
+    },
+    "gray-palette.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "Nominal equal RGB channels do not claim DeviceGray color management.",
+      "sha256": "7a4b5c11e17c2ff3ae63072bc25760d1c58c3ef8814f97575d4eea87fca82b0c",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.4000000059604645,
+            0.4000000059604645,
+            0.4000000059604645
+          ],
+          [
+            0.4000000059604645,
+            0.4000000059604645,
+            0.4000000059604645
+          ],
+          [
+            0.699999988079071,
+            0.699999988079071,
+            0.699999988079071
+          ],
+          [
+            0.699999988079071,
+            0.699999988079071,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10490715,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 11122410,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10359643,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10991338,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.49996185302734375,
+                0.5000381469726562,
+                0.49993133544921875
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.49996185302734375,
+                0.5000381469726562,
+                0.49993133544921875
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.399862676858902,
+                0.399923712015152,
+                0.399862676858902
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                157.48200279474258,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.399862676858902,
+                0.399923712015152,
+                0.399862676858902
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                159.47999572753906,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.6991378664970398,
+                0.6992599368095398,
+                0.6991226077079773
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                167.08499962091446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.6991378664970398,
+                0.6992599368095398,
+                0.6991226077079773
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                169.08299255371094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "a51c16330b1432ba9894f27c51f6da636d66b186496ccc079e175b92ede6932b",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push gray .5"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray .4"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.4000000059604645,
+              0.4000000059604645,
+              0.4000000059604645
+            ],
+            [
+              0.4000000059604645,
+              0.4000000059604645,
+              0.4000000059604645
+            ],
+            [
+              0.699999988079071,
+              0.699999988079071,
+              0.699999988079071
+            ],
+            [
+              0.699999988079071,
+              0.699999988079071,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.4000000059604645,
+                0.4000000059604645
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.4000000059604645,
+                0.4000000059604645
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.699999988079071,
+                0.699999988079071,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.699999988079071,
+                0.699999988079071,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "cddf793723458860ef5a6d94be5e7e6765374b8dcdf135cbb48ac1935560d201",
+        "driverDiagnostics": []
+      }
+    },
+    "near-small.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "Ghostscript PDF color quantization is observed separately from nominal PostScript operands.",
+      "sha256": "23ba7144ea15df9b3b7f1549bb9707a6973266122cb211c455fc54dd55c0f231",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5000000596046448
+          ],
+          [
+            0.5,
+            0.5,
+            0.5000000596046448
+          ],
+          [
+            1.0000000116860974e-07,
+            2.0000000233721948e-07,
+            3.000000106112566e-07
+          ],
+          [
+            1.0000000116860974e-07,
+            2.0000000233721948e-07,
+            3.000000106112566e-07
+          ],
+          [
+            9.999999717180685e-10,
+            3.000000026176508e-09,
+            7.000000135093387e-09
+          ],
+          [
+            9.999999717180685e-10,
+            3.000000026176508e-09,
+            7.000000135093387e-09
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10490715,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 11122410,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10359643,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10991338,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0000000116860974e-07,
+                2.0000000233721948e-07,
+                3.000000106112566e-07
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                157.48200279474258,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                1.0000000116860974e-07,
+                2.0000000233721948e-07,
+                3.000000106112566e-07
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                159.47999572753906,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                9.99999993922529e-09
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                167.08499962091446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.0,
+                0.0,
+                9.99999993922529e-09
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                169.08299255371094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "4c09167a0a5ac22c42c55cd8aff9a393d5b5acf933b6dd07256a685d8ff2f46a",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .50000001 .50000002 .50000003"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .0000001 .0000002 .0000003"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .000000001 .000000003 .000000007"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5000000596046448
+            ],
+            [
+              0.5,
+              0.5,
+              0.5000000596046448
+            ],
+            [
+              1.0000000116860974e-07,
+              2.0000000233721948e-07,
+              3.000000106112566e-07
+            ],
+            [
+              1.0000000116860974e-07,
+              2.0000000233721948e-07,
+              3.000000106112566e-07
+            ],
+            [
+              9.999999717180685e-10,
+              3.000000026176508e-09,
+              7.000000135093387e-09
+            ],
+            [
+              9.999999717180685e-10,
+              3.000000026176508e-09,
+              7.000000135093387e-09
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.5,
+                0.5,
+                0.5000000596046448
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.5,
+                0.5,
+                0.5000000596046448
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                1.0000000116860974e-07,
+                2.0000000233721948e-07,
+                3.000000106112566e-07
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                1.0000000116860974e-07,
+                2.0000000233721948e-07,
+                3.000000106112566e-07
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                9.999999717180685e-10,
+                3.000000026176508e-09,
+                7.000000135093387e-09
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                9.999999717180685e-10,
+                3.000000026176508e-09,
+                7.000000135093387e-09
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "cc72f0384a9dab99de30ae2023441b80262eb63ee23b0d0ffb5ad2f6d35569e0",
+        "driverDiagnostics": []
+      }
+    },
+    "stack-set.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "The original driver warns about a global color change inside nested colors; the new color remains active after both pops. This original warning does not make the observed output disappear.",
+      "productBoundary": "A global DVI color change inside a pushed color scope is unsupported",
+      "sha256": "9ddaacdff343a716f9bb18fec5bba4b587be9f2f3fa09183a53a3635c26a9bf8",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9755255,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10228571,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 10729194,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                148.29299926757812,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                155.48399353027344,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                163.09799194335938,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "6654544353e23910854df393ce62389b38ea8f5c0b944cf393e5a55ecadf3cd5",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "096ba4f25620fd7f2f53b187e0f6bc4af748598d4d688b1ea900d0c01bc50957",
+        "driverDiagnostics": [
+          "You've mistakenly made a global color change to rgb .6 .6 1 within nested colors",
+          "on page 1. Will try to recover."
+        ]
+      }
+    },
+    "same-set.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "2161a260e5eb9394087b31708fe592a58f9c93d252d3464c069cdd20559bc0f9",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9755255,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10359643,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 10228571,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                148.29299926757812,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                155.49300438165665,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                157.49099731445312,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "7de024ac12278c6d172c68577a17db67f1dd22f7e94b3c38651d318e4c061ab5",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color rgb 0 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "a129bf155d462e6c342b1a8b0e5747d4b1a8d4e5c19b1816c9d7e70ab68c48d9",
+        "driverDiagnostics": []
+      }
+    },
+    "copy-discard.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "46f06be801d54bb35cd7ac111a85c8d9fa4c73cb5b20757b8f0297aa8c837431",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 10017399,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10612686,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10481614,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                152.27999877929688,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                159.33600670099258,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                161.33399963378906,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "376db91c78ac330989ad69132c1b600f232c0b4d35586e5e43b47c510e271493",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "a088a8615e71a2005737fc3fdfb64e1555c4bc2c83e68f6bc8d853bee9029168",
+        "driverDiagnostics": []
+      }
+    },
+    "reordered-boxes.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "aa28f1da9437596ccc9ef5153cd74b0f80a0791a43cd0dc4f3ff80c49d2f3ea2",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9272835,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 9737050,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 10228571,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 10692786,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 11184307,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              },
+              {
+                "kind": "run",
+                "index": 5
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                140.95799255371094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                148.0229949951172,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                155.4929962158203,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                162.5489959716797,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                170.0189971923828,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "57182649f3067d51ea845eb08d3e2e86f94846d2737fcc449264657518a38c1a",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "2cdcb56791dc56abd1778282897a8af1e78c72a9136e7a8277620437c6110f7d",
+        "driverDiagnostics": []
+      }
+    },
+    "page-continuation.tex": {
+      "directPDFControl": false,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "12afd9964e70dd91b4b1d6cfddb5a0315bbf99dbe53f40effcf8b725c4394746",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ]
+        ],
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ]
+        ],
+        [
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9263734,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 9300142,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 70,
+                "sizeSP": 655360,
+                "xSP": 9746152,
+                "ySP": 8865055,
+                "advanceSP": 427806,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                140.822998046875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                141.38099670410156,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 70,
+              "positionBP": [
+                148.1580047607422,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "5cd347f5e230c1692bd1e5c99a981346dbaec69d843f5e84c2560f566621de90",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 2,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 3,
+            "payload": "color pop"
+          },
+          {
+            "page": 3,
+            "payload": "color rgb 0 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ]
+          ],
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ]
+          ],
+          [
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "be2856225b659a1045cbb06fe09d6cf14bf835296908bc0b30c111e608b957cc",
+        "driverDiagnostics": []
+      }
+    },
+    "pgf-inherit.tex": {
+      "directPDFControl": false,
+      "vector": true,
+      "dviExportExpected": false,
+      "notes": "",
+      "sha256": "ef03e0277a368b67ad4da3875bd07c21b54f4af9aa55784efc835ff40d7f096b",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10359643,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                134.7659912109375,
+                149.23699951171875,
+                134.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                132.7659912109375,
+                149.23699951171875,
+                132.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                157.48199462890625,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "30418f2b6f9105bc120b53bcc310d999d089fbdd9f1ef11730a90e372622ab2f",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "cd3716f0cb3518055f926b66ebecedf8a17fb5c2b894619b78239aa72370527d",
+        "driverDiagnostics": []
+      }
+    },
+    "pgf-text-stack.tex": {
+      "directPDFControl": false,
+      "vector": true,
+      "dviExportExpected": false,
+      "notes": "",
+      "sha256": "3ef080b160b404b0e55c85cdde8d88b1d5d2e410bd4f12266fe0818c02126813",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10359643,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 10860266,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                134.7659912109375,
+                149.23699951171875,
+                134.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                132.7659912109375,
+                149.23699951171875,
+                132.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                157.48199462890625,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                165.0959930419922,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.13669031858444214,
+                0.12195010483264923,
+                0.1252918243408203
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "fa2505e3bd89cef182bddd1c4853ee0443ab8638d3517a2b712645eeda92dc5f",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "9d332fa33c2b9d774910c37573d9d27105018f08fd20e748269936b17bd67b8d",
+        "driverDiagnostics": []
+      }
+    },
+    "pgf-reassign.tex": {
+      "directPDFControl": false,
+      "vector": true,
+      "dviExportExpected": false,
+      "notes": "",
+      "sha256": "7e9ff68c745084b6fa809ee931d8e3fc37db3fd4ac8c769995c8a0a509b7df5c",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9755255,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                134.7659912109375,
+                149.23699951171875,
+                134.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                132.7659912109375,
+                149.23699951171875,
+                132.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                148.29299926757812,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "b73581c0eea484509c9c4ce17634146f0a43315a3ddd6a23032ca6be3996c560",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color rgb 0 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "495f6acd86203ba915486754400de2f38d6342a1e2789bfe61dde45d68460983",
+        "driverDiagnostics": []
+      }
+    },
+    "pgf-page-ink.tex": {
+      "directPDFControl": false,
+      "vector": true,
+      "dviExportExpected": false,
+      "notes": "",
+      "sha256": "1c5bc875d7bdbac50a9ef5f4d5ebdb65d76a8904ab7356427c44e8e4d6ad1875",
+      "nominalComponents": [
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ]
+        ],
+        [
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9263734,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 9868122,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 10368745,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9737050,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                140.822998046875,
+                134.7659912109375,
+                148.822998046875,
+                134.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                140.822998046875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.02300316095352,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                150.02099609375,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                157.63499450683594,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "982f86ef658cbd28aaab0bdadefc0506a92cba3d37c303a9e78598c42570c65d",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color rgb .4 .6 .7"
+          },
+          {
+            "page": 2,
+            "payload": "color rgb 0 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ]
+          ],
+          [
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "b6b353b1d4f23940d2b99057ebe376ebcd7951a74bd7c62ddf76df5dc25b8275",
+        "driverDiagnostics": []
+      }
+    },
+    "xcolor-palette.tex": {
+      "directPDFControl": true,
+      "vector": false,
+      "dviExportExpected": true,
+      "notes": "",
+      "sha256": "84e4e6b84bd1a679bbee42a989269f79c8eb772ef6150abd2dc89d7053917e6b",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.5,
+            0.0
+          ],
+          [
+            0.0,
+            0.5,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9886327,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 10490715,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 11122410,
+                "ySP": 8865055,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [
+              {
+                "xSP": 9755255,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10359643,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              },
+              {
+                "xSP": 10991338,
+                "ySP": 8602911,
+                "widthSP": 131072,
+                "heightSP": 262144
+              }
+            ],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "rule",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "rule",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "rule",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 4
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                148.29300743341446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                150.29100036621094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                157.48200279474258,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                159.47999572753906,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "rule",
+              "boundsBP": [
+                167.08499962091446,
+                130.77899169921875,
+                1.9980000257492065,
+                3.98699951171875
+              ],
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                169.08299255371094,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "28e2f344578662916505cf2ec7df4c524e618d15b102b2244ccdb290652354b1",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb 0 .5 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.4000000059604645,
+              0.6000000238418579,
+              0.699999988079071
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.6000000238418579,
+              0.6000000238418579,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.5,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "9e8ff3e361fd828897ab166bbbf3e08a82927fdb7a7f353937714b49003e3aa2",
+        "driverDiagnostics": [],
+        "directPDFControl": [
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 65,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 66,
+                "positionBP": [
+                  141.23995971679688,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.5,
+                  0.0
+                ]
+              },
+              {
+                "kind": "drawing",
+                "type": "f",
+                "boundsBP": [
+                  148.2969970703125,
+                  130.78001403808594,
+                  150.2899932861328,
+                  134.7650146484375
+                ],
+                "strokeComponents": null,
+                "fillComponents": [
+                  0.0,
+                  0.5,
+                  0.0
+                ],
+                "widthBP": null
+              },
+              {
+                "kind": "glyph",
+                "unicode": 67,
+                "positionBP": [
+                  150.2899932861328,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.4000000059604645,
+                  0.6000000238418579,
+                  0.699999988079071
+                ]
+              },
+              {
+                "kind": "drawing",
+                "type": "f",
+                "boundsBP": [
+                  157.48500061035156,
+                  130.78001403808594,
+                  159.47799682617188,
+                  134.7650146484375
+                ],
+                "strokeComponents": null,
+                "fillComponents": [
+                  0.4000000059604645,
+                  0.6000000238418579,
+                  0.699999988079071
+                ],
+                "widthBP": null
+              },
+              {
+                "kind": "glyph",
+                "unicode": 68,
+                "positionBP": [
+                  159.47799682617188,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.6000000238418579,
+                  0.6000000238418579,
+                  1.0
+                ]
+              },
+              {
+                "kind": "drawing",
+                "type": "f",
+                "boundsBP": [
+                  167.08799743652344,
+                  130.78001403808594,
+                  169.08099365234375,
+                  134.7650146484375
+                ],
+                "strokeComponents": null,
+                "fillComponents": [
+                  0.6000000238418579,
+                  0.6000000238418579,
+                  1.0
+                ],
+                "widthBP": null
+              },
+              {
+                "kind": "glyph",
+                "unicode": 69,
+                "positionBP": [
+                  169.0800018310547,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "xcolor-pgf.tex": {
+      "directPDFControl": true,
+      "vector": true,
+      "dviExportExpected": false,
+      "notes": "The standard PGF package installs its own driver declarations.",
+      "sha256": "059f4ca4b400a32c283a2851f6d8d734cf4368f3d56d0fe0f96d76b6cfeb6780",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.4000000059604645,
+            0.6000000238418579,
+            0.699999988079071
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.6000000238418579,
+            0.6000000238418579,
+            1.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9843508,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 10860191,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.43499755859375,
+                134.5679931640625,
+                149.43499755859375,
+                134.5679931640625
+              ],
+              "widthBP": 0.398499995470047,
+              "rgb": [
+                0.39990198612213135,
+                0.5996090173721313,
+                0.6992189884185791
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                149.64300537109375,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                156.89700317382812,
+                134.5679931640625,
+                164.89700317382812,
+                134.5679931640625
+              ],
+              "widthBP": 0.398499995470047,
+              "rgb": [
+                0.5996090173721313,
+                0.5996090173721313,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                165.0959930419922,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "0970c75c472de182a2b895a7da09a7c1a7fcf7067d85a31e5a15a79beaa884e0",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .4 .6 .7"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .6 .6 1"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.4000000059604645,
+                0.6000000238418579,
+                0.699999988079071
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.6000000238418579,
+                0.6000000238418579,
+                1.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "9eb0b1acc16ccc315698ce39a107a9fe55ad667dafcd4fa59548970560391b3c",
+        "driverDiagnostics": [],
+        "directPDFControl": [
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 65,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "drawing",
+                "type": "s",
+                "boundsBP": [
+                  141.44000244140625,
+                  134.56500244140625,
+                  149.44009399414062,
+                  134.56500244140625
+                ],
+                "strokeComponents": [
+                  0.4000000059604645,
+                  0.6000000238418579,
+                  0.699999988079071
+                ],
+                "fillComponents": null,
+                "widthBP": 0.398499995470047
+              },
+              {
+                "kind": "glyph",
+                "unicode": 66,
+                "positionBP": [
+                  149.63900756835938,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "drawing",
+                "type": "s",
+                "boundsBP": [
+                  156.89500427246094,
+                  134.56500244140625,
+                  164.8950958251953,
+                  134.56500244140625
+                ],
+                "strokeComponents": [
+                  0.6000000238418579,
+                  0.6000000238418579,
+                  1.0
+                ],
+                "fillComponents": null,
+                "widthBP": 0.398499995470047
+              },
+              {
+                "kind": "glyph",
+                "unicode": 67,
+                "positionBP": [
+                  165.093994140625,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "raw-blue-pgf-entry.tex": {
+      "vector": true,
+      "dviExportExpected": false,
+      "directPDFControl": false,
+      "notes": "An ordinary red run precedes a raw blue graphics color. The original pgfo resets the path to black and pgfc restores raw blue for the following run.",
+      "sha256": "8f786a86dde3901efcda67a4ffc24abc098e718da9587e9e39327d4b7bbc6670",
+      "nominalComponents": [
+        [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 9291040,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "path",
+              "pointsBP": [
+                141.23699951171875,
+                134.7659912109375,
+                149.23699951171875,
+                134.7659912109375
+              ],
+              "widthBP": 1.0,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                141.23699951171875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "bb223ee0e3abeadb16f0e597628ea43990bceb6f80865b172d1db16abc25046a",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color rgb 1 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "paint",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "65ad51e2a1b004e9b3da1a81aa0b15769ecd673cb2511860886e510c1271a625",
+        "driverDiagnostics": []
+      }
+    },
+    "fractional-folio.tex": {
+      "vector": false,
+      "dviExportExpected": true,
+      "directPDFControl": true,
+      "notes": "The real xcolor package preserves fractional default page-style ink for the folio and optional heading while the body is red. Named groups compare their nominal components and exact original DVI positions separately.",
+      "paintGroups": [
+        [
+          {
+            "name": "body",
+            "paintIndices": [
+              0
+            ]
+          },
+          {
+            "name": "folio",
+            "paintIndices": [
+              1
+            ]
+          }
+        ],
+        [
+          {
+            "name": "body",
+            "paintIndices": [
+              0
+            ]
+          },
+          {
+            "name": "folio",
+            "paintIndices": [
+              1
+            ]
+          }
+        ]
+      ],
+      "sha256": "b4320a5bad5e8c8098d2dc1a358e7ae5570a1eb7363ba1674a9490ad7931510a",
+      "nominalComponents": [
+        [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ]
+        ],
+        [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 49,
+                "sizeSP": 655360,
+                "xSP": 19940639,
+                "ySP": 46220575,
+                "advanceSP": 327681,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 50,
+                "sizeSP": 655360,
+                "xSP": 19940639,
+                "ySP": 46220575,
+                "advanceSP": 327681,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 49,
+              "positionBP": [
+                303.1289978027344,
+                702.6390991210938
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 50,
+              "positionBP": [
+                303.1289978027344,
+                702.6390991210938
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "3d213ca9401fbd4f95f729fef53141961c8a4ec39159f30f6d2805728dba3a36",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb 1 0 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 2,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 2,
+            "payload": "color pop"
+          },
+          {
+            "page": 2,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 2,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ],
+          [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "4fb5bbddf5cb6d4db15e4ae6f5eceee618eaf709b51df6bfb5ad8eb8921bc0a6",
+        "driverDiagnostics": [],
+        "directPDFControl": [
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 65,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 49,
+                "positionBP": [
+                  303.13299560546875,
+                  702.635009765625
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              }
+            ]
+          },
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 66,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 50,
+                "positionBP": [
+                  303.13299560546875,
+                  702.635009765625
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fractional-headings.tex": {
+      "vector": false,
+      "dviExportExpected": true,
+      "directPDFControl": true,
+      "notes": "The real xcolor package preserves fractional default page-style ink for the folio and optional heading while the body is red. Named groups compare their nominal components and exact original DVI positions separately.",
+      "paintGroups": [
+        [
+          {
+            "name": "body",
+            "paintIndices": [
+              6
+            ]
+          },
+          {
+            "name": "folio",
+            "paintIndices": [
+              5
+            ]
+          },
+          {
+            "name": "heading",
+            "paintIndices": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        ],
+        [
+          {
+            "name": "body",
+            "paintIndices": [
+              6
+            ]
+          },
+          {
+            "name": "folio",
+            "paintIndices": [
+              5
+            ]
+          },
+          {
+            "name": "heading",
+            "paintIndices": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        ]
+      ],
+      "sha256": "9b6bbb7612e581affb05ed1657785ef3e14ba91952ba50eea4418076ce0118e1",
+      "nominalComponents": [
+        [
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmsl10",
+                "texSlot": 84,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 6571295,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 73,
+                "sizeSP": 655360,
+                "xSP": 9272835,
+                "ySP": 6571295,
+                "advanceSP": 236658,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 84,
+                "sizeSP": 655360,
+                "xSP": 9509493,
+                "ySP": 6571295,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 76,
+                "sizeSP": 655360,
+                "xSP": 9982809,
+                "ySP": 6571295,
+                "advanceSP": 409601,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 10392410,
+                "ySP": 6571295,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 49,
+                "sizeSP": 655360,
+                "xSP": 31081758,
+                "ySP": 6571295,
+                "advanceSP": 327681,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              },
+              {
+                "kind": "run",
+                "index": 5
+              },
+              {
+                "kind": "run",
+                "index": 6
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmsl10",
+                "texSlot": 84,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 6571295,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 73,
+                "sizeSP": 655360,
+                "xSP": 9272835,
+                "ySP": 6571295,
+                "advanceSP": 236658,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 84,
+                "sizeSP": 655360,
+                "xSP": 9509493,
+                "ySP": 6571295,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 76,
+                "sizeSP": 655360,
+                "xSP": 9982809,
+                "ySP": 6571295,
+                "advanceSP": 409601,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmsl10",
+                "texSlot": 69,
+                "sizeSP": 655360,
+                "xSP": 10392410,
+                "ySP": 6571295,
+                "advanceSP": 446010,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 50,
+                "sizeSP": 655360,
+                "xSP": 31081758,
+                "ySP": 6571295,
+                "advanceSP": 327681,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              },
+              {
+                "kind": "run",
+                "index": 3
+              },
+              {
+                "kind": "run",
+                "index": 4
+              },
+              {
+                "kind": "run",
+                "index": 5
+              },
+              {
+                "kind": "run",
+                "index": 6
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 84,
+              "positionBP": [
+                133.76699829101562,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 73,
+              "positionBP": [
+                140.95799255371094,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 84,
+              "positionBP": [
+                144.55799865722656,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 76,
+              "positionBP": [
+                151.7489776611328,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                157.97698974609375,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 49,
+              "positionBP": [
+                472.5,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 84,
+              "positionBP": [
+                133.76699829101562,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 73,
+              "positionBP": [
+                140.95799255371094,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 84,
+              "positionBP": [
+                144.55799865722656,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 76,
+              "positionBP": [
+                151.7489776611328,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 69,
+              "positionBP": [
+                157.97698974609375,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 50,
+              "positionBP": [
+                472.5,
+                99.8909912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "0962cb434d0f1408b47c74948d1b9dd929419e4c8bc77f2f0e5ed3079f881066",
+        "colorSpecials": [
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 1,
+            "payload": "color push gray 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb 1 0 0"
+          },
+          {
+            "page": 1,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 1,
+            "payload": "color pop"
+          },
+          {
+            "page": 2,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 2,
+            "payload": "color pop"
+          },
+          {
+            "page": 2,
+            "payload": "color push rgb .25 .5 .75"
+          },
+          {
+            "page": 2,
+            "payload": "color pop"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              1.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              1.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "58617cf3e92a316e37b5c4ae609a6a2bc50ff6677eacc81ea0c81575773246e4",
+        "driverDiagnostics": [],
+        "directPDFControl": [
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 84,
+                "positionBP": [
+                  133.76800537109375,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 73,
+                "positionBP": [
+                  140.96099853515625,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 84,
+                "positionBP": [
+                  144.5574951171875,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 76,
+                "positionBP": [
+                  151.75048828125,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 69,
+                "positionBP": [
+                  157.97711181640625,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 49,
+                "positionBP": [
+                  472.4980163574219,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 65,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ]
+          },
+          {
+            "mediaBoxBP": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "paint": [
+              {
+                "kind": "glyph",
+                "unicode": 84,
+                "positionBP": [
+                  133.76800537109375,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 73,
+                "positionBP": [
+                  140.96099853515625,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 84,
+                "positionBP": [
+                  144.5574951171875,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 76,
+                "positionBP": [
+                  151.75048828125,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 69,
+                "positionBP": [
+                  157.97711181640625,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 50,
+                "positionBP": [
+                  472.4980163574219,
+                  99.89501953125
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  0.25,
+                  0.5,
+                  0.75
+                ]
+              },
+              {
+                "kind": "glyph",
+                "unicode": 66,
+                "positionBP": [
+                  133.76800537109375,
+                  134.7650146484375
+                ],
+                "direction": [
+                  1.0,
+                  0.0
+                ],
+                "components": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "whatsit-prefix-carry.tex": {
+      "vector": false,
+      "dviExportExpected": true,
+      "directPDFControl": false,
+      "notes": "After an earlier selected break, only set/push color events and a deferred write remain before the next page receives text. Both precise colors survive the carried prefix; pop restores the precise global color and the write runs once.",
+      "tracePrefix": "BAREN-CARRY:",
+      "sha256": "cfc0e2fe2501a8231b5066f5f0c1692fbae1c660bfdb2ac36dcf844d85c54254",
+      "nominalComponents": [
+        [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.25,
+            0.5,
+            0.75
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "observation": {
+        "layout": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 464215,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 67,
+                "sizeSP": 655360,
+                "xSP": 9263734,
+                "ySP": 8865055,
+                "advanceSP": 473316,
+                "quarterTurns": 0
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 68,
+                "sizeSP": 655360,
+                "xSP": 9737050,
+                "ySP": 8865055,
+                "advanceSP": 500623,
+                "quarterTurns": 0
+              }
+            ],
+            "rules": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              },
+              {
+                "kind": "run",
+                "index": 2
+              }
+            ]
+          }
+        ],
+        "paint": [
+          [
+            {
+              "kind": "run",
+              "slot": 65,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "slot": 66,
+              "positionBP": [
+                133.76699829101562,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.49996185302734375,
+                0.5000381469726562,
+                0.49993133544921875
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 67,
+              "positionBP": [
+                140.822998046875,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "slot": 68,
+              "positionBP": [
+                148.01400756835938,
+                134.7659912109375
+              ],
+              "sizeBP": 9.962639808654785,
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "mediaBoxesBP": [
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ],
+          [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        ],
+        "dviSHA256": "ce4e48a7ca61b6ecff61756348e95de75b083ccbb7ea51b2294634d66a5d9e7c",
+        "colorSpecials": [
+          {
+            "page": 2,
+            "payload": "color rgb .25 .5 .75"
+          },
+          {
+            "page": 2,
+            "payload": "color push gray .5"
+          },
+          {
+            "page": 2,
+            "payload": "color pop"
+          },
+          {
+            "page": 2,
+            "payload": "color rgb 0 0 0"
+          }
+        ],
+        "ordinaryDVINominalGlyphAndRuleColors": [
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            [
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ],
+        "nominalPostScriptPaint": [
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          [
+            {
+              "kind": "run",
+              "rgb": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.25,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "kind": "run",
+              "rgb": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        ],
+        "nominalTraceSHA256": "4bbf4148c0e5397ff10736e4eefe83caa0d00bbb5e44400c74053593814df724",
+        "driverDiagnostics": [],
+        "trace": [
+          "BAREN-CARRY:retained"
+        ]
+      }
+    }
+  }
+}

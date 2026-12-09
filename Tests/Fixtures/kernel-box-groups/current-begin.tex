@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\begin{document}
+\let\savedgroup\color@begingroup
+\def\color@begingroup{\savedgroup\typeout{BAREN-KBOX:current-begin}}
+\setbox0=\vbox{\color@setgroup\hbox{Ag}\color@endgroup}
+\let\color@begingroup\savedgroup
+\typeout{BAREN-KBOX:box=\the\wd0/\the\ht0/\the\dp0}\box0\end{document}

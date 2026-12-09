@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_step_inline:nn{1}{\iow_term:x{BAREN-STEP:outer=#1}}
+\begingroup
+\globaldefs=-1
+\int_step_inline:nn{2}{\iow_term:x{BAREN-STEP:local=#1}}
+\iow_term:x{BAREN-STEP:local-map=\int_use:N\g__kernel_prg_map_int}
+\endgroup
+\use:c{__int_map_1:w}{8}
+\iow_term:x{BAREN-STEP:outer-map=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

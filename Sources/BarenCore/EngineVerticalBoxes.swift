@@ -400,6 +400,7 @@ extension EngineJob {
                         if Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil ||
                             ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "global", "long", "protected", "outer", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
                              "baren@afterindenttrue", "baren@afterindentfalse",
+                             "setcounter", "addtocounter",
                              "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
                              "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
                              "fontencoding", "fontfamily", "fontseries", "fontshape",

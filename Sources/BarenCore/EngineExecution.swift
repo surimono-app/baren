@@ -1267,10 +1267,10 @@ extension EngineJob {
             if loader.loaded["xcolor.sty"] != nil || loader.loaded["color.sty"] != nil,
                isDefined(.control("default@color")) {
                 let name = try textValue([controlToken("default@color")])
-                guard case .set(let rgb)? = DVIColorSpecial.parse("color " + name) else {
+                guard let rgb = DVIColorSpecial.parse("color " + name)?.assignedInk else {
                     throw fail("Unsupported default page-style ink: " + name)
                 }
-                emit(.pageStyleInk(rgb))
+                emit(.pageStyleRGBInk(rgb))
             }
             if sameMeaning(controlToken("@listfiles"), controlToken("@undefined")) {
                 assign(.control("@filelist"), .alias(.control("relax")), global: true)

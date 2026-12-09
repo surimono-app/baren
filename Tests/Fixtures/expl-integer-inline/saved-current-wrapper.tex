@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set_eq:NN\BARENsaved\int_step_inline:nn
+\cs_set_protected:Npn\int_step_inline:nn#1#2{\iow_term:n{BAREN-STEP:replaced}}
+\BARENsaved{2}{\iow_term:x{BAREN-STEP:saved=#1}}
+\cs_set_protected:Npn\int_step_inline:nnnn#1#2#3#4{\iow_term:x{BAREN-STEP:current=#1/#2/#3}}
+\BARENsaved{4}{ignored}
+\ExplSyntaxOff
+\begin{document}T\end{document}

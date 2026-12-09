@@ -36,7 +36,7 @@ public struct GlyphRun: Codable, Sendable {
     public internal(set) var outlineSizeSP: Int64? = nil
     /// Packed sRGB as 0xRRGGBB. Absent when the document uses default ink.
     public internal(set) var fillRGB: Int? = nil
-    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    /// Exact RGB/gray components when eight-bit RGB would lose precision.
     public internal(set) var fillRGBComponents: RGBComponents? = nil
     /// Counterclockwise quarter turns of the physical glyph about its baseline
     /// origin. Advances and glyph offsets remain in the glyph's local axes.
@@ -46,7 +46,7 @@ public struct GlyphRun: Codable, Sendable {
 public struct PageRule: Codable, Sendable {
     public let xSP, ySP, widthSP, heightSP: Int64
     public internal(set) var fillRGB: Int? = nil
-    /// Exact PGF RGB/gray components when eight-bit RGB would lose precision.
+    /// Exact RGB/gray components when eight-bit RGB would lose precision.
     public internal(set) var fillRGBComponents: RGBComponents? = nil
     // A zero-size driver node follows the same box placement, vertical glue,
     // float and page-break translations as a rule. Resolve it before export.
@@ -69,6 +69,28 @@ public struct PageAnchor: Codable, Sendable {
 public struct PaintStep: Codable, Sendable, Equatable {
     public let kind: String
     public let index: Int
+    // Color whatsits are resolved before export. Keep their original operands
+    // through saved boxes and page composition without changing public order
+    // records, whose only members remain kind and index.
+    // Most paint rows have no color operand. Keep the three components out
+    // of every row's inline storage, and share immutable operands when boxes
+    // or page cuts copy a color whatsit.
+    private final class InkPayload: Sendable, Equatable {
+        let value: RGBComponents
+        init(_ value: RGBComponents) { self.value = value }
+        static func == (left: InkPayload, right: InkPayload) -> Bool {
+            left.value == right.value
+        }
+    }
+    private var storedInk: InkPayload? = nil
+    var ink: RGBComponents? { storedInk?.value }
+    enum CodingKeys: String, CodingKey { case kind, index }
+
+    init(kind: String, index: Int, ink: RGBComponents? = nil) {
+        self.kind = kind
+        self.index = index
+        storedInk = ink.map(InkPayload.init)
+    }
 
     func rebased(runs: Int, rules: Int) -> Self {
         switch kind {
@@ -115,11 +137,11 @@ extension BarenPage {
         runs.append(run)
     }
 
-    mutating func prependRuns(_ head: [GlyphRun], ink: Int? = nil) {
+    mutating func prependRuns(_ head: [GlyphRun], ink: RGBComponents? = nil) {
         if ink != nil { trackPaintOrder() }
         if let order = paintOrder {
             var prefix = head.indices.map { PaintStep(kind: "run", index: $0) }
-            if let ink { prefix = [DVIColorSpecial.push(ink).paintStep] + prefix + [DVIColorSpecial.pop.paintStep] }
+            if let ink { prefix = [DVIColorSpecial.pushRGB(ink).paintStep] + prefix + [DVIColorSpecial.pop.paintStep] }
             paintOrder = prefix + order.map { $0.rebased(runs: head.count, rules: 0) }
         }
         runs.insert(contentsOf: head, at: 0)

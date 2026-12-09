@@ -207,6 +207,10 @@ extension EngineJob {
     }
 
     func advanceLayoutProbe() throws {
+        if isMeasuringNativeColumn {
+            try advanceNativeColumnProbe()
+            return
+        }
         if isPackingStandardOutputLayer {
             try advanceStandardOutputLayerProbe()
             return

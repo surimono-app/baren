@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\setlength{\textheight}{20pt}
+\begin{document}
+\noindent A\par\vskip0pt plus1fil\penalty-300
+\special{color rgb .25 .5 .75}\special{color push gray .5}
+\write16{BAREN-CARRY:retained}\vskip100pt\penalty0
+\noindent B\special{color pop}C\special{color rgb 0 0 0}D
+\end{document}

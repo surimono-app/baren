@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\escapechar=63
+\iow_term:x{BAREN-CSSTR:question=[\cs_to_str:N\BARENname]/[\cs_to_str:N\?]/[\cs_to_str:N\ ]}
+\escapechar=32
+\iow_term:x{BAREN-CSSTR:space=[\cs_to_str:N\BARENname]/[\cs_to_str:N\?]/[\cs_to_str:N\ ]}
+\escapechar=0
+\iow_term:x{BAREN-CSSTR:zero=[\cs_to_str:N\BARENname]/[\cs_to_str:N\?]/[\cs_to_str:N\ ]}
+\escapechar=-1
+\iow_term:x{BAREN-CSSTR:negative=[\cs_to_str:N\BARENname]/[\cs_to_str:N\?]/[\cs_to_str:N\ ]}
+\escapechar=256
+\iow_term:x{BAREN-CSSTR:high=[\cs_to_str:N\BARENname]/[\cs_to_str:N\?]/[\cs_to_str:N\ ]}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

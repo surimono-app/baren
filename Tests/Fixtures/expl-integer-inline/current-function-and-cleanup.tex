@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENfunction\int_step_function:nnnN
+\cs_set_eq:NN\BARENdecr\int_gdecr:N
+\cs_set_protected:Npn\int_step_function:nnnN#1#2#3#4{
+  \iow_term:x{BAREN-STEP:bounds=#1/#2/#3}
+  \BARENfunction{#1}{#2}{#3}#4}
+\cs_set_protected:Npn\int_gdecr:N#1{
+  \iow_term:x{BAREN-STEP:cleanup-before=\int_use:N#1}
+  \BARENdecr#1}
+\int_step_inline:nnn{2}{3}{\iow_term:x{BAREN-STEP:item=#1}}
+\iow_term:x{BAREN-STEP:map=\int_use:N\g__kernel_prg_map_int}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

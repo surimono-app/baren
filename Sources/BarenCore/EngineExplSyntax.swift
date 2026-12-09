@@ -480,8 +480,15 @@ extension EngineJob {
     \protected\def\prop_get:NnNTF{\baren@getpropif}
     \protected\long\def\prop_get:NnNF#1#2#3{\prop_get:NnNTF#1{#2}#3{}}
     \cs_generate_variant:Nn\prop_get:NnNF{No}
-    \protected\def\seq_put_left:Nn{\baren@seqputleft}
-    \protected\def\seq_gput_left:Nn{\baren@seqgputleft}
+    \protected\long\def\seq_put_left:Nn#1#2{
+      \__kernel_tl_set:Nx#1{
+        \exp_not:n{\s__seq\__seq_item:n{#2}}
+        \exp_not:f{\exp_after:wN\__seq_put_left_aux:w#1}}}
+    \protected\long\def\seq_gput_left:Nn#1#2{
+      \__kernel_tl_gset:Nx#1{
+        \exp_not:n{\s__seq\__seq_item:n{#2}}
+        \exp_not:f{\exp_after:wN\__seq_put_left_aux:w#1}}}
+    \long\def\__seq_put_left_aux:w\s__seq{\exp_stop_f:}
     \cs_generate_variant:Nn\seq_put_left:Nn{NV,Ne,No,c,cV,ce,co}
     \let\seq_put_left:Nx\seq_put_left:Ne \let\seq_put_left:cx\seq_put_left:ce
     \cs_generate_variant:Nn\seq_gput_left:Nn{NV,Ne,No,c,cV,ce,co}

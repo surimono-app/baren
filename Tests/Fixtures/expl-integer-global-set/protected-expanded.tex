@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\edef\BARENheld{\int_gset:Nn\g__BARENvalue_int{9}}
+\immediate\write16{BAREN-GSET:before=\int_use:N\g__BARENvalue_int}
+\immediate\write16{BAREN-GSET:held=\meaning\BARENheld}
+\BARENheld
+\immediate\write16{BAREN-GSET:after=\int_use:N\g__BARENvalue_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

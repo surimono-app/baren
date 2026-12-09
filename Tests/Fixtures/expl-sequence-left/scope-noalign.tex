@@ -1,0 +1,31 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\g__BARENscope_seq
+\seq_gput_left:Nn\g__BARENscope_seq{initial}
+\begin{document}
+\pagestyle{empty}
+\vbox{\halign{#\hfil\cr
+  A\cr
+  \noalign{
+    \seq_put_left:Nn\g__BARENscope_seq{local}
+    \immediate\write16{BAREN-ALIGN:local-inside=\meaning\g__BARENscope_seq}}
+  B\cr}}
+\immediate\write16{BAREN-ALIGN:local-outside=\meaning\g__BARENscope_seq}
+\vbox{\halign{#\hfil\cr
+  C\cr
+  \noalign{
+    \globaldefs=-1
+    \seq_gput_left:Nn\g__BARENscope_seq{negative}
+    \immediate\write16{BAREN-ALIGN:negative-inside=\meaning\g__BARENscope_seq}}
+  D\cr}}
+\immediate\write16{BAREN-ALIGN:negative-outside=\meaning\g__BARENscope_seq}
+\vbox{\halign{#\hfil\cr
+  E\cr
+  \noalign{
+    \globaldefs=1
+    \seq_put_left:Nn\g__BARENscope_seq{positive}
+    \globaldefs=0
+    \immediate\write16{BAREN-ALIGN:positive-inside=\meaning\g__BARENscope_seq}}
+  F\cr}}
+\immediate\write16{BAREN-ALIGN:positive-outside=\meaning\g__BARENscope_seq}
+\end{document}

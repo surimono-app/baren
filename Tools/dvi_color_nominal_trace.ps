@@ -1,0 +1,22 @@
+/BarenOriginalShow /show load def
+/BarenOriginalAShow /ashow load def
+/BarenOriginalWidthShow /widthshow load def
+/BarenOriginalAWidthShow /awidthshow load def
+/BarenOriginalXShow /xshow load def
+/BarenOriginalYShow /yshow load def
+/BarenOriginalXYShow /xyshow load def
+/BarenOriginalStroke /stroke load def
+/BarenOriginalFill /fill load def
+/BarenOriginalEOFill /eofill load def
+/BarenTraceText { (BAREN-INK:run:) print =only (:) print currentrgbcolor 3 array astore == } bind def
+/show { dup length BarenTraceText BarenOriginalShow } bind def
+/ashow { dup length BarenTraceText BarenOriginalAShow } bind def
+/widthshow { dup length BarenTraceText BarenOriginalWidthShow } bind def
+/awidthshow { dup length BarenTraceText BarenOriginalAWidthShow } bind def
+/xshow { 1 index length BarenTraceText BarenOriginalXShow } bind def
+/yshow { 1 index length BarenTraceText BarenOriginalYShow } bind def
+/xyshow { 1 index length BarenTraceText BarenOriginalXYShow } bind def
+/BarenTracePaint { (BAREN-INK:paint:1:) print currentrgbcolor 3 array astore == } bind def
+/stroke { BarenTracePaint BarenOriginalStroke } bind def
+/fill { BarenTracePaint BarenOriginalFill } bind def
+/eofill { BarenTracePaint BarenOriginalEOFill } bind def

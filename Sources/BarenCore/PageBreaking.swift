@@ -39,10 +39,13 @@ struct PageCut {
     var writes = 0
     var marks = 0
     var footnotes = 0
+    var nativeLines = 0
+    var nativeNodes = 0
 
-    func rebased(from cut: PageCut, adding headerRuns: Int, painted headerPaint: Int) -> PageCut {
+    func rebased(from cut: PageCut, adding headerRuns: Int, painted headerPaint: Int, nativePrefixDelta: Int = 0) -> PageCut {
         PageCut(boxes: boxes - cut.boxes, runs: runs - cut.runs + headerRuns,
-                rules: rules - cut.rules, painted: painted - cut.painted + headerPaint, anchors: anchors - cut.anchors, writes: writes - cut.writes, marks: marks - cut.marks, footnotes: footnotes - cut.footnotes)
+                rules: rules - cut.rules, painted: painted - cut.painted + headerPaint, anchors: anchors - cut.anchors, writes: writes - cut.writes, marks: marks - cut.marks, footnotes: footnotes - cut.footnotes,
+                nativeLines: nativeLines - cut.nativeLines, nativeNodes: nativeNodes - cut.nativeNodes + nativePrefixDelta)
     }
 }
 

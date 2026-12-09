@@ -1,0 +1,117 @@
+// The native builder and TeX box primitives share one job and one material
+// identity space. Only their layout consumption contexts are separated.
+extension EngineJob {
+    // This low-level handoff deliberately does not select the normal output
+    // path. Its caller must consume the returned box (including its writes,
+    // height and depth) in place of the original selected column. Until that
+    // page/folio adapter is connected, the ordinary native guard stays active.
+    func withNativeColumnOutput<Result>(_ column: NativeColumnMaterial, at source: SourcePoint,
+        consume: (StoredHorizontalBox, ParagraphLayout) throws -> Result) throws -> Result {
+        guard column.unsupportedReasons.isEmpty else {
+            throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
+        }
+        guard !isMeasuringNativeColumn, !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
+              !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty else {
+            throw fail("Nested or pending material in a native column handoff is unsupported", at: source)
+        }
+        guard !inTwoColumns, state.globalDefinitions == 0, saved.count < 512 else {
+            throw fail("Native column handoff requires a single column and ordinary assignment scope", at: source)
+        }
+        guard state.boxes[255] == nil else { throw fail("Output box 255 is not void before page output", at: source) }
+        for id in Set(column.deferredOperations) {
+            guard io.pending[id] != nil || io.storedWrites[id] != nil else {
+                throw fail("Missing native column stream operation", at: source)
+            }
+        }
+        let oldLayout = pageProbe
+        let oldIndex = pageProbeIndex
+        let firstEvent = events.count
+        let oldGeometry = explicitGeometry
+        let oldSpanningDirty = spanningSettingsDirty
+        pageProbe = column.measurementLayout
+        pageProbeIndex = firstEvent
+        isMeasuringNativeColumn = true
+        defer {
+            events.removeSubrange(firstEvent..<events.count)
+            pageProbe = oldLayout
+            pageProbeIndex = oldIndex
+            explicitGeometry = oldGeometry
+            spanningSettingsDirty = oldSpanningDirty
+            isMeasuringNativeColumn = false
+        }
+        // Original pending nodes now belong to box255. Copies made by TeX
+        // allocate independent operations; no original write may be shipped
+        // again from the suspended page's pending-I/O array.
+        for id in Set(column.deferredOperations) {
+            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+        }
+        var measurement = pageProbe!
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID) {
+            let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
+            return .deferredIO(id, savesPosition: false, source)
+        }
+        pageProbe = measurement
+        let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+        storeBox(original, in: 255, global: true)
+        try applyStandardOutputTransitions([StandardOutputTransition(penalty: column.entry.penalty, ships: false,
+            writes: [], pageDimensions: column.entry.dimensions)])
+        let scope = StandardOutputEntryScope(depth: saved.count, eventStart: events.count,
+            oldPage: io.shippingPage, oldMarks: activeOutputMarks, oldDimensions: standardOutputDimensions)
+        io.shippingPage = column.entry.number
+        activeOutputMarks = column.entry.marks
+        standardOutputDimensions = column.entry.dimensions
+        beginGroup(.output, semi: false)
+        isApplyingPageCounterActions = true
+        defer {
+            isApplyingPageCounterActions = false
+            discardStandardOutputEntry(scope)
+            pageDiscardList.removeAll(keepingCapacity: true)
+        }
+        // box255 exists before this first assignment, so a chained
+        // afterassignment can inspect it and then the real outputbox transfer.
+        let program = [controlToken("let"), controlToken("par"), controlToken("@@par"), controlToken("@makecol")]
+        try scanArgument(program) {
+            while let token = try nextExpanded() {
+                if token.symbol.category == 10 { continue }
+                try execute(token)
+                try advanceNativeColumnProbe()
+            }
+        }
+        try advanceNativeColumnProbe()
+        guard saved.count == scope.depth + 1, groups.last?.kind == .output,
+              !inMathMode, state.globalDefinitions == 0, afterAssignmentToken == nil else {
+            throw fail("Unbalanced groups or pending assignment in a native column helper", at: source)
+        }
+        guard state.boxes[255] == nil else { throw fail("Output routine did not use all of box 255", at: source) }
+        let outputRegister = try scanArgument([controlToken("@outputbox")]) { try countIndex() }
+        guard let result = state.boxes[outputRegister], let layout = pageProbe else {
+            throw fail("A void native column output box has no page handoff", at: source)
+        }
+        takeBox(outputRegister)
+        return try consume(result, layout)
+    }
+
+    func advanceNativeColumnProbe() throws {
+        flushText()
+        while pageProbeIndex < events.count {
+            let event = events[pageProbeIndex]
+            switch event {
+            case .textBoundary, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
+                 .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
+                 .fontHyphenation, .textFontParameter, .spaceFactorCodes,
+                 .hyphenationExceptions, .languageHyphenationExceptions:
+                break
+            default:
+                guard pageProbe?.isMeasuringNativeColumnBox == true else {
+                    throw fail("Outer material from a native column helper is unsupported")
+                }
+            }
+            guard var builder = pageProbe else { throw fail("Missing native column measurement layout") }
+            pageProbe = nil
+            do { try builder.consume(event) }
+            catch { pageProbe = builder; throw error }
+            pageProbe = builder
+            pageProbeIndex += 1
+        }
+    }
+}

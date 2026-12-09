@@ -2,8 +2,13 @@
 /// being drawn, and the same box can later be painted under different colors.
 public enum DVIColorSpecial: Equatable, Sendable {
     case push(Int)
+    /// RGB/gray components retain the original driver's binary32 operands.
+    /// The packed cases remain available for the fixed palette and legacy
+    /// CMYK/HSB projection; they do not claim color-managed conversion.
+    case pushRGB(RGBComponents)
     case pop
     case set(Int)
+    case setRGB(RGBComponents)
     /// Raw dvips black changes the PostScript graphics state, not its color
     /// stack. The direct-PDF profile retains the parsed but inactive event.
     case postScriptBlack
@@ -37,8 +42,8 @@ public enum DVIColorSpecial: Equatable, Sendable {
         guard values.count == spec.count - 1, values.allSatisfy({ (0...1).contains($0) }) else { return nil }
         let channels: [Double]
         switch (model, values.count) {
-        case ("gray", 1): channels = Array(repeating: values[0], count: 3)
-        case ("rgb", 3): channels = values
+        case ("gray", 1): channels = Array(repeating: Double(Float(values[0])), count: 3)
+        case ("rgb", 3): channels = values.map { Double(Float($0)) }
         case ("cmyk", 4): channels = values.prefix(3).map { max(0, 1 - $0 - values[3]) }
         case ("hsb", 3):
             let h = values[0] * 6, s = values[1], v = values[2]
@@ -48,15 +53,30 @@ public enum DVIColorSpecial: Equatable, Sendable {
                         [low, down, v], [up, low, v], [v, low, down]][Int(h) % 6]
         default: return nil
         }
+        if model == "rgb" || model == "gray" {
+            guard let rgb = try? RGBComponents(red: channels[0], green: channels[1], blue: channels[2]) else { return nil }
+            if rgb.unquantized != nil { return push ? .pushRGB(rgb) : .setRGB(rgb) }
+            return push ? .push(rgb.packed) : .set(rgb.packed)
+        }
         let rgb = channels.reduce(0) { ($0 << 8) | Int(($1 * 255).rounded()) }
         return push ? .push(rgb) : .set(rgb)
+    }
+
+    var assignedInk: RGBComponents? {
+        switch self {
+        case .set(let rgb): return RGBComponents(packed: rgb)
+        case .setRGB(let rgb): return rgb
+        default: return nil
+        }
     }
 
     var paintStep: PaintStep {
         switch self {
         case .push(let rgb): return PaintStep(kind: "colorPush", index: rgb)
+        case .pushRGB(let rgb): return PaintStep(kind: "colorPush", index: rgb.packed, ink: rgb)
         case .pop: return PaintStep(kind: "colorPop", index: 0)
         case .set(let rgb): return PaintStep(kind: "colorSet", index: rgb)
+        case .setRGB(let rgb): return PaintStep(kind: "colorSet", index: rgb.packed, ink: rgb)
         case .postScriptBlack: return PaintStep(kind: "postScriptBlack", index: 0)
         case .ignoredPostScriptBlack: return PaintStep(kind: "ignoredPostScriptBlack", index: 0)
         case .postScriptRGB(let rgb): return PaintStep(kind: "postScriptRGB", index: rgb)
@@ -85,14 +105,14 @@ extension BarenPage {
 /// Resolve only after floats, page breaks, copied boxes and running heads have
 /// acquired their final paint order. The exported IR contains ordinary sRGB ink.
 struct DVIColorStack {
-    private var current: Int?
-    private var saved: [Int?] = []
+    private var current: RGBComponents?
+    private var saved: [RGBComponents?] = []
 
     mutating func apply(to page: inout BarenPage) throws {
         guard let order = page.paintOrder else {
             if let current {
-                for i in page.runs.indices { page.runs[i].fillRGB = current }
-                for i in page.rules.indices { page.rules[i].fillRGB = current }
+                for i in page.runs.indices { page.runs[i].setInk(current) }
+                for i in page.rules.indices { page.rules[i].setInk(current) }
             }
             return
         }
@@ -107,13 +127,13 @@ struct DVIColorStack {
         var hasSpecials = false
         // The PGF pass needs the page's starting ink even if no color whatsit
         // occurs on this page. It resolves text-box save/restore in paint order.
-        var pgfInks: [PaintStep] = hasPGF ? [PaintStep(kind: "pgfPageInk", index: current ?? -1)] : []
+        var pgfInks: [PaintStep] = hasPGF ? [PaintStep(kind: "pgfPageInk", index: current?.packed ?? -1, ink: current)] : []
         for step in order {
             switch step.kind {
             case "colorPush":
                 guard saved.count < 32768 else { throw BarenError("DVI color stack limit exceeded") }
                 saved.append(current)
-                current = step.index
+                current = step.ink ?? RGBComponents(packed: step.index)
                 physicalInk = current
                 hasSpecials = true
             case "colorPop":
@@ -122,21 +142,27 @@ struct DVIColorStack {
                 physicalInk = current
                 hasSpecials = true
             case "colorSet":
-                current = step.index
+                // dvips discards its complete color history and warns for a
+                // global change inside pushed scopes. Its recovery also
+                // tolerates extra pops; this bounded stack does neither.
+                guard saved.isEmpty else {
+                    throw BarenError("A global DVI color change inside a pushed color scope is unsupported")
+                }
+                current = step.ink ?? RGBComponents(packed: step.index)
                 physicalInk = current
                 hasSpecials = true
             case "postScriptBlack":
-                physicalInk = 0
+                physicalInk = RGBComponents(packed: 0)
                 hasSpecials = true
             case "postScriptRGB":
-                physicalInk = step.index
+                physicalInk = RGBComponents(packed: step.index)
                 hasSpecials = true
             case "ignoredPostScriptBlack", "ignoredPostScriptRGB":
                 hasSpecials = true
                 continue
-            case "run": if let physicalInk { page.runs[step.index].fillRGB = physicalInk }
+            case "run": if let physicalInk { page.runs[step.index].setInk(physicalInk) }
             case "rule":
-                if let physicalInk { page.rules[step.index].fillRGB = physicalInk }
+                if let physicalInk { page.rules[step.index].setInk(physicalInk) }
             default: throw BarenError("Unknown paint operation")
             }
             // dvips emits a color operator at each change even if the DVI
@@ -148,7 +174,7 @@ struct DVIColorStack {
                 } else if step.kind == "postScriptRGB" {
                     pgfInks.append(PaintStep(kind: "pgfRawRGB", index: step.index))
                 } else {
-                    pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: physicalInk ?? -1) : step)
+                    pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: physicalInk?.packed ?? -1, ink: physicalInk) : step)
                 }
             }
         }

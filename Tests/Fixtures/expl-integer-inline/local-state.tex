@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l__BARENresult_tl
+\int_step_inline:nn{3}{\tl_set:Nn\l__BARENresult_tl{#1}}
+\iow_term:x{BAREN-STEP:result=\l__BARENresult_tl}
+\begingroup\int_step_inline:nn{2}{\tl_set:Nn\l__BARENresult_tl{inner#1}}\endgroup
+\iow_term:x{BAREN-STEP:restored=\l__BARENresult_tl}
+\ExplSyntaxOff
+\begin{document}T\end{document}

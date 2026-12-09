@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_term:x{BAREN-STEP:register=\meaning\g__kernel_prg_map_int}
+\begingroup
+\count31=4
+\int_step_inline:nn{2}{\iow_term:x{BAREN-STEP:item=#1/\int_use:N\g__kernel_prg_map_int}}
+\endgroup
+\iow_term:x{BAREN-STEP:after=\int_use:N\g__kernel_prg_map_int/\the\count31}
+\global\count31=0
+\ExplSyntaxOff
+\begin{document}T\end{document}

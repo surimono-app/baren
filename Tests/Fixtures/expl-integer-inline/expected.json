@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "assignment-callback.tex": {
+      "sha256": "2bbdea274217310f8ca5381947bd31d48163f154bf4ef197528ceeb79d9cd921",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:assignment=1",
+        "BAREN-STEP:item=1",
+        "BAREN-STEP:item=2",
+        "BAREN-STEP:after=0"
+      ],
+      "errors": []
+    },
+    "break-cleanup.tex": {
+      "sha256": "134d97d24be9545014266b0061473a0d9fb555023ff412f1ab8b68b2d4d2bbd0",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:before-break=1",
+        "BAREN-STEP:before-break=2",
+        "BAREN-STEP:after=0"
+      ],
+      "errors": []
+    },
+    "forms.tex": {
+      "sha256": "09edbd52b5d52782663ac664dc4bd17aeb5d1f6bc059f83f182d86d02ab0e781",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:n=1",
+        "BAREN-STEP:n=2",
+        "BAREN-STEP:n=3",
+        "BAREN-STEP:nn=2",
+        "BAREN-STEP:nn=3",
+        "BAREN-STEP:nn=4",
+        "BAREN-STEP:descending=5",
+        "BAREN-STEP:descending=3",
+        "BAREN-STEP:descending=1",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "frozen-bounds.tex": {
+      "sha256": "b851760f8c656435a5b229f8e389b015e4052569968fd8bec83e93c2e5802641",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:frozen=1",
+        "BAREN-STEP:frozen=2",
+        "BAREN-STEP:frozen=3",
+        "BAREN-STEP:after=0"
+      ],
+      "errors": []
+    },
+    "local-state.tex": {
+      "sha256": "5b9fcca49e585e15669cc575ef01fb4aedaaa6606bbed55e2ed1ad176cf28352",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:result=3",
+        "BAREN-STEP:restored=3"
+      ],
+      "errors": []
+    },
+    "nested.tex": {
+      "sha256": "4e917831a13a8c400facaa98d89db51786b29f77404f9c50bbf31f6bfc4ef38e",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:nested=1/1/2",
+        "BAREN-STEP:nested=1/2/2",
+        "BAREN-STEP:nested=2/1/2",
+        "BAREN-STEP:nested=2/2/2",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "protected-edef.tex": {
+      "sha256": "b9c211ff9b86deaa219084fc0cf60698a8cafff14b215768a94976868c648549",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:held=macro:->\\int_step_inline:nn {2}{\\iow_term:n {BAREN-STEP:callback}}",
+        "BAREN-STEP:before=0",
+        "BAREN-STEP:callback",
+        "BAREN-STEP:callback",
+        "BAREN-STEP:after=0"
+      ],
+      "errors": []
+    },
+    "saved-current-wrapper.tex": {
+      "sha256": "01a1b57b114365146d1641394f003063f20dc9898082a851ce7ce1df1ba941d1",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:saved=1",
+        "BAREN-STEP:saved=2",
+        "BAREN-STEP:current=1/1/4"
+      ],
+      "errors": []
+    },
+    "negative/zero-step.tex": {
+      "sha256": "b52df64d4c7369a85c6d67ae9fb2939b7bfa35c67246b2b91f4c18ba1d2ed048",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Use of \\??? doesn't match its definition."
+      ]
+    },
+    "assignment-changes-bounds.tex": {
+      "sha256": "2a538c61b32e6117c6f90a024c468e7601ec28fe4db207c1ca9fde713a6f9dea",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:item=1",
+        "BAREN-STEP:item=2",
+        "BAREN-STEP:item=3",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "body-layout.tex": {
+      "sha256": "7e5a6e87b929bf3b69a084353ffaf61293b4f53f423d9ded54cfdcdd64268f97",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "current-callback.tex": {
+      "sha256": "ad33fc9548da0bf0c06ebed4cd3aadd2872edfbda6494c93ff6bbe2956e40688",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:old=1",
+        "BAREN-STEP:new=2",
+        "BAREN-STEP:new=3",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "current-function-and-cleanup.tex": {
+      "sha256": "176ce09597f30e05cb5c0af376b81526b7865cc4a479f74bd14ef6a763548a3e",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:bounds=2/1/3",
+        "BAREN-STEP:item=2",
+        "BAREN-STEP:item=3",
+        "BAREN-STEP:cleanup-before=1",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "current-setter.tex": {
+      "sha256": "3c2764175698eb7d34f92183e6a81b3dd841fdfbaece1e3ac63898efaba0f9af",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:setter=\\__int_map_1:w",
+        "BAREN-STEP:item=1",
+        "BAREN-STEP:item=2",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "global-callback.tex": {
+      "sha256": "c464c86495eee74b53d3bfff0c37c75a4d886b89a1ef48f011b0edd4c3a486cb",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:persisted=1",
+        "BAREN-STEP:persisted=7",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "mapping-break.tex": {
+      "sha256": "a16954bec05de6ca7c44616598f0a9d3ebf72ee238ec52a44d642784634fe9f8",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:before=1",
+        "BAREN-STEP:break-map=0",
+        "BAREN-STEP:after=0"
+      ],
+      "errors": []
+    },
+    "negative/invalid-callback-parameter.tex": {
+      "sha256": "6dd1304c222fcc6aa252c0bf6b0b0ad0070c055c90558640aef87c754090a565",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Illegal parameter number in definition of \\__int_map_1:w."
+      ]
+    },
+    "negative/overflow.tex": {
+      "sha256": "71434db956700973e3fc634851837befbd5c4073c4bf1c46e921f115ce68650c",
+      "exit": 1,
+      "trace": [
+        "BAREN-STEP:item=2147483647"
+      ],
+      "errors": [
+        "! Arithmetic overflow."
+      ]
+    },
+    "negative/undefined-bound.tex": {
+      "sha256": "b5dbe0ace24cd1a65b8a7af9538f5132ca531ac50712ab077c86846b5041c841",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ]
+    },
+    "negative-globaldefs.tex": {
+      "sha256": "90d296d91e52d7469d9886db7d819f55c11d09a30a67f9f3a39fa173fd9119c1",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:outer=1",
+        "BAREN-STEP:local=1",
+        "BAREN-STEP:local=2",
+        "BAREN-STEP:local-map=0",
+        "BAREN-STEP:outer=8",
+        "BAREN-STEP:outer-map=0"
+      ],
+      "errors": []
+    },
+    "nested-break.tex": {
+      "sha256": "80022652eae60411ba06fcb8c2dc5d4e4c35307537ecb0f5a55931d8d7e54ba2",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:before=1/1/2",
+        "BAREN-STEP:before=1/2/2",
+        "BAREN-STEP:outer=1/1",
+        "BAREN-STEP:before=2/1/2",
+        "BAREN-STEP:before=2/2/2",
+        "BAREN-STEP:outer=2/1",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "positive-globaldefs.tex": {
+      "sha256": "67097f128187e73dea700da1cbd8658a3a1d8020071b177b422419cc570d4a6f",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:global-value=after2",
+        "BAREN-STEP:map=0"
+      ],
+      "errors": []
+    },
+    "counter-alias.tex": {
+      "sha256": "7a83ad6a7553ce0aa79f1dd8c3328664d556d6d842fd27db39e76049a0974310",
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:register=\\count31",
+        "BAREN-STEP:item=1/5",
+        "BAREN-STEP:item=2/5",
+        "BAREN-STEP:after=4/4"
+      ],
+      "errors": []
+    },
+    "empty-range-lifecycle.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-STEP:assignment=1",
+        "BAREN-STEP:setter=\\__int_map_1:w",
+        "BAREN-STEP:map=0",
+        "BAREN-STEP:retained=9"
+      ],
+      "errors": [],
+      "sha256": "1f23c1040533a8ef206c5ea1d8c01b4fa78ad48ab58f337c9e63dcd0a94467d2"
+    }
+  }
+}

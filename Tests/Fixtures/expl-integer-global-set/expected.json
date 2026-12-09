@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "assignment-hook.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:assigned=6",
+        "BAREN-GSET:after=6"
+      ],
+      "errors": [],
+      "sha256": "c16f65afd60d52eaa32e852b58cad8fd96d5cf74049aceadeaded5ab748ff518"
+    },
+    "current-and-saved-primitives.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:saved-primitives=5",
+        "BAREN-GSET:saved-wrapper=6"
+      ],
+      "errors": [],
+      "sha256": "1756ae1320a626442afafa7ccf5d3773de818bc422ed6c9066e99479b938a929"
+    },
+    "global-expression-scope.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:global=14",
+        "BAREN-GSET:negative-inside=7",
+        "BAREN-GSET:negative-outside=14"
+      ],
+      "errors": [],
+      "sha256": "2f5a712dd4af35e86f55763fa8bfd785bc4c472473c0d508956e105627a285d7"
+    },
+    "negative/overflow.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Arithmetic overflow."
+      ],
+      "sha256": "bba36095b00779f458344aa4e9ac3878c0fd4687abc2d7ee16405ce4767e4178"
+    },
+    "negative/undefined-expression.tex": {
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "sha256": "c7d6af7bd56ce5cd210555ee4a012a99e37daabec9e162e8caba9b649f16b6f2"
+    },
+    "noalign-global-expression.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:outside=12"
+      ],
+      "errors": [],
+      "sha256": "0edb84d4522acda6cde0fe15a30ce67d8a3deea21482cc25229dca633e3a360b"
+    },
+    "protected-expanded.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:before=0",
+        "BAREN-GSET:held=macro:->\\int_gset:Nn \\g__BARENvalue_int {9}",
+        "BAREN-GSET:after=9"
+      ],
+      "errors": [],
+      "sha256": "4649720a0cb3c41610da43aacaa9e337bd76f152ffbda86d3982dd4ff4737e87"
+    },
+    "value-variant.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-GSET:value=7"
+      ],
+      "errors": [],
+      "sha256": "8b4254a881e48b5340ef69e24de5a65559d4fc44d2e4c656a6db0c3d1f5f61b2"
+    }
+  }
+}

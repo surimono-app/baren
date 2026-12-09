@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}
+\pagestyle{empty}
+\ExplSyntaxOn
+\int_step_inline:nn{4}{\hbox{A#1\kern1.5pt B}\penalty0}
+\int_step_inline:nnnn{4}{-1}{1}{\vrule width#1pt height2pt\kern2pt}
+\ExplSyntaxOff
+\end{document}

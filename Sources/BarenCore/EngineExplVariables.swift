@@ -25,6 +25,10 @@ extension EngineJob {
     \global\mathchardef\c_one_int=1\relax
     \protected\long\def\int_gzero:N#1{\tex_global:D#1=\c_zero_int}
     \protected\long\def\int_gincr:N#1{\tex_global:D\tex_advance:D#1\c_one_int}
+    \protected\long\def\int_gdecr:N#1{\tex_global:D\tex_advance:D#1-\c_one_int}
+    % Retain the numbered register observed in the pinned LaTeX format without
+    % advancing user allocation. This remains an ordinary mutable count.
+    \countdef\g__kernel_prg_map_int=31~
     \let\tl_if_exist:NTF\cs_if_exist:NTF
     \protected\long\def\tl_gclear:N#1{\tex_global:D\tex_let:D#1\c_empty_tl}
     \protected\long\def\tl_gclear_new:N#1{\tl_if_exist:NTF#1{\tl_gclear:N#1}{\tl_new:N#1}}

@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\begin{document}
+\let\savedendgraf\endgraf
+\def\endgraf{\typeout{BAREN-KBOX:current-endgraf}\savedendgraf}
+\setbox0=\vbox{\color@setgroup A\color@endgroup}
+\let\endgraf\savedendgraf
+\typeout{BAREN-KBOX:box=\the\wd0/\the\ht0/\the\dp0}\box0\end{document}

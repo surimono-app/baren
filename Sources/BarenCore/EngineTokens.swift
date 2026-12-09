@@ -83,6 +83,7 @@ public indirect enum EngineEvent: Sendable {
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)
     case documentViewSpecial(DocumentViewSpecial, SourcePoint)
     case pageStyleInk(Int)
+    case pageStyleRGBInk(RGBComponents)
     case deferredIO(Int, savesPosition: Bool = false)
     case inlineAnchor(String, SourcePoint)
     case pageNumber(Int64, localDepth: Int?)

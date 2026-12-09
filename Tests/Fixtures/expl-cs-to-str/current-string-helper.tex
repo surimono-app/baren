@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENname\cs_to_str:N
+\cs_set_eq:NN\BARENstring\token_to_str:N
+\cs_set:Npn\token_to_str:N#1{?current}
+\iow_term:x{BAREN-CSSTR:current-token-helper=[\BARENname\BARENtarget]}
+\endgroup
+\begingroup
+\cs_set:Npn\string#1{replacement}
+\iow_term:x{BAREN-CSSTR:saved-primitive=[\cs_to_str:N\BARENtarget]}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

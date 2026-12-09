@@ -1,0 +1,94 @@
+// Preserve the original vertical nodes independently of the already-painted
+// page. In particular, an unset glue specification must survive page packing
+// so @makecol, lastbox and vsplit can inspect and repack the original list.
+enum NativeColumnNode {
+    case line(NativeParagraphLineMaterial)
+    case glue(TeXGlue)
+    case kern(Int64)
+    case penalty(Int64)
+    case mark(LayoutMark, SourcePoint)
+    case emptyWrite
+    case unsupported(String)
+
+    var discardableAtPageTop: Bool {
+        switch self {
+        case .glue, .kern, .penalty: return true
+        default: return false
+        }
+    }
+}
+
+struct NativeColumnMaterial {
+    let nodes: [NativeColumnNode]
+    let goal: Int64
+    let maximumDepth: Int64
+    let outputPenalty: Int64
+    let selectedBoxCount: Int
+    let hasFloatingMaterial: Bool
+    let entry: StandardOutputEntry
+    // This contains actual stored/raw material and font metrics, without the
+    // suspended document page or its output callbacks.
+    let measurementLayout: ParagraphLayout
+
+    var deferredOperations: [Int] {
+        nodes.flatMap { node -> [Int] in
+            switch node {
+            case .line(let line): return line.deferredOperations
+            case .mark(let mark, _): return mark.deferredOperationID.map { [$0] } ?? []
+            default: return []
+            }
+        }
+    }
+
+    var unsupportedReasons: [String] {
+        var reasons = nodes.compactMap { node -> String? in
+            switch node {
+            case .unsupported(let reason): return reason
+            case .mark(.footnote, _): return "A footnote insertion has no native column node handoff"
+            case .mark(.float, _): return "A float has no native column node handoff"
+            case .mark(.pageMark(.running), _): return "A legacy running mark has no TeX mark node"
+            case .mark(.anchor, _), .mark(.dviPaper, _), .mark(.documentView, _):
+                return "This vertical special has no packed native column node"
+            case .mark(.pgf(let special), _):
+                if case .object = special.body { return nil }
+                return "A non-declaration PGF special has no native column node handoff"
+            case .line(let line) where line.shift != 0: return "A shifted native paragraph line has no vertical box shift node"
+            default: return nil
+            }
+        }
+        if hasFloatingMaterial { reasons.append("Floating material requires a separate ownership handoff") }
+        return reasons
+    }
+
+    func install(in layout: inout ParagraphLayout, allocateID: () -> Int,
+                 emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
+        guard unsupportedReasons.isEmpty else {
+            throw BarenError("Incomplete native column material: " + unsupportedReasons.joined(separator: "; "))
+        }
+        var result: [PackedVerticalNode] = []
+        for node in nodes {
+            switch node {
+            case .line(let line): result.append(.box(try line.install(as: allocateID(), in: &layout)))
+            case .glue(let glue): result.append(.glue(glue))
+            case .kern(let amount): result.append(.kern(amount))
+            case .penalty(let penalty): result.append(.penalty(penalty))
+            case .emptyWrite: result.append(try emptyWrite())
+            case .mark(let mark, let source):
+                switch mark {
+                case .pageMark(.tex(let value)): result.append(.mark(value, source))
+                case .write(let id): result.append(.deferredIO(id, savesPosition: false, source))
+                case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
+                case .color(let value): result.append(.color(value, source))
+                case .pgf(let special):
+                    guard case .object = special.body else {
+                        throw BarenError("A non-declaration PGF special has no native column node handoff")
+                    }
+                    result.append(.pgfDeclaration(special))
+                default: throw BarenError("Incomplete native column mark material")
+                }
+            case .unsupported: throw BarenError("Incomplete native column material")
+            }
+        }
+        return result
+    }
+}

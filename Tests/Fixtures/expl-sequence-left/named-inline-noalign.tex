@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\g__BAREN_BARENhead_rows_seq
+\cs_set:Npn\BARENhead{must-not-expand}
+\begin{document}
+\pagestyle{empty}
+\vbox{\halign{#\hfil\cr
+  A\cr
+  \noalign{
+    \int_step_inline:nn{3}{
+      \seq_gput_left:ce{g__BAREN_\cs_to_str:N\BARENhead _rows_seq}{\int_eval:n{5-#1}}}}
+  B\cr}}
+\immediate\write16{BAREN-ALIGN:sequence=\meaning\g__BAREN_BARENhead_rows_seq}
+\immediate\write16{BAREN-ALIGN:map=\int_use:N\g__kernel_prg_map_int}
+\end{document}

@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\g__BARENrows_seq
+\begin{document}
+\pagestyle{empty}
+\vbox{\halign{#\hfil\cr
+  A\cr
+  \noalign{
+    \def\BARENassigned{\immediate\write16{BAREN-ALIGN:assigned=\meaning\g__BARENrows_seq}}
+    \afterassignment\BARENassigned
+    \seq_gput_left:Ne\g__BARENrows_seq{\int_eval:n{2+3}}
+    \immediate\write16{BAREN-ALIGN:inside=\meaning\g__BARENrows_seq}}
+  B\cr}}
+\immediate\write16{BAREN-ALIGN:outside=\meaning\g__BARENrows_seq}
+\end{document}

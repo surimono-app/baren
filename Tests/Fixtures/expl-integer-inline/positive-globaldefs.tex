@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\tl_new:N\l__BARENvalue_tl
+\tl_set:Nn\l__BARENvalue_tl{before}
+\begingroup
+\globaldefs=1
+\int_step_inline:nn{2}{\tl_set:Nn\l__BARENvalue_tl{after#1}}
+\globaldefs=0
+\endgroup
+\iow_term:x{BAREN-STEP:global-value=\l__BARENvalue_tl}
+\iow_term:x{BAREN-STEP:map=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\BARENheld{\int_step_inline:nn{2}{\iow_term:n{BAREN-STEP:callback}}}
+\iow_term:x{BAREN-STEP:held=\meaning\BARENheld}
+\iow_term:x{BAREN-STEP:before=\int_use:N\g__kernel_prg_map_int}
+\BARENheld
+\iow_term:x{BAREN-STEP:after=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

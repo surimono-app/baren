@@ -1,0 +1,9 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\def\BARENassigned{\immediate\write16{BAREN-GSET:assigned=\int_use:N\g__BARENvalue_int}}
+\afterassignment\BARENassigned
+\int_gset:Nn\g__BARENvalue_int{8-2}
+\immediate\write16{BAREN-GSET:after=\int_use:N\g__BARENvalue_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

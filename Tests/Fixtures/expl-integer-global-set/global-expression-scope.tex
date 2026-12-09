@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\int_set:Nn\g__BARENvalue_int{2}
+\begingroup
+\int_gset:Nn\g__BARENvalue_int{(3+4)*2}
+\endgroup
+\immediate\write16{BAREN-GSET:global=\int_use:N\g__BARENvalue_int}
+\begingroup
+\globaldefs=-1
+\int_gset:Nn\g__BARENvalue_int{7}
+\immediate\write16{BAREN-GSET:negative-inside=\int_use:N\g__BARENvalue_int}
+\endgroup
+\immediate\write16{BAREN-GSET:negative-outside=\int_use:N\g__BARENvalue_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

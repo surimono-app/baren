@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "aftergroup.tex": {
+      "sha256": "e5b449e879bc008e49123e0328812fd9e29c42c865248bf1a5af3bce1f6a96dd",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:aftergroup=9",
+        "BAREN-KBOX:outer=9",
+        "BAREN-KBOX:aftergroup=7",
+        "BAREN-KBOX:after=7"
+      ],
+      "errors": []
+    },
+    "box-copy-discard.tex": {
+      "sha256": "d1330f1685d7cc96f018fd86bbf800ec1a39062801ba5e0fb63dbe64547a6508",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:draw",
+        "BAREN-KBOX:draw"
+      ],
+      "errors": []
+    },
+    "counter-assignment-hook.tex": {
+      "sha256": "5bbf7ffa74700f2ee3b06211b78379dec21cf40393a88880d4093db5b4c4d31d",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:assignment=5",
+        "BAREN-KBOX:assignment=8",
+        "BAREN-KBOX:after=8"
+      ],
+      "errors": []
+    },
+    "counter-current-register.tex": {
+      "sha256": "658cf24c50b0e462990a9b0c3c4201025b9948fa0827004a138c4481af7b5781",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:probe=8,other=8"
+      ],
+      "errors": []
+    },
+    "counter-negative-globaldefs.tex": {
+      "sha256": "f2a34cded01ff29e967f290c4823434b34c8b065bb19ea3257731e618aa4e112",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:inside=8",
+        "BAREN-KBOX:after=3"
+      ],
+      "errors": []
+    },
+    "counter-positive-globaldefs.tex": {
+      "sha256": "fdd962a63eb9123b253dbb5f4fb2d69802331122df840ac3dd9ff39827d51123",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:inside=8",
+        "BAREN-KBOX:after=8"
+      ],
+      "errors": []
+    },
+    "counter-vbox-hook.tex": {
+      "sha256": "514b5eea729fc42a3183b2fbb300afde573a51dba593458a1bd533f0cdc117dc",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:vbox=4",
+        "BAREN-KBOX:vbox=6",
+        "BAREN-KBOX:after=9"
+      ],
+      "errors": []
+    },
+    "counter-vbox.tex": {
+      "sha256": "3340bbb7aec4f3dd73ad07428fa1358aa16ae0531e9a6728758cac9e2bc562a6",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:after=8"
+      ],
+      "errors": []
+    },
+    "current-begin.tex": {
+      "sha256": "0e610fb7cd9a69e9a84b9390f4e66ffb63552475d569f95f908e35e4ba04d1c7",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:current-begin",
+        "BAREN-KBOX:box=12.50003pt/6.83331pt/1.94444pt"
+      ],
+      "errors": []
+    },
+    "current-endgraf.tex": {
+      "sha256": "9dfb3f6f04be299c351c8266881ea15a40c30edab9ead2e0404c16e0b300720b",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:current-endgraf",
+        "BAREN-KBOX:box=345.0pt/6.83331pt/0.0pt"
+      ],
+      "errors": []
+    },
+    "group-scope.tex": {
+      "sha256": "f5959f3afcb4b464b590d03a9830928ca7aaaa0d94380364c2d5aa71456772a0",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:before,level=1,type=14,c=7",
+        "BAREN-KBOX:inside,level=2,type=14,c=9",
+        "BAREN-KBOX:after,level=1,type=14,c=7"
+      ],
+      "errors": []
+    },
+    "negative/undefined-counter.tex": {
+      "sha256": "34656e988094bd0d5bf6ee621bd0be1a45b58acfa66574df207bc07f6bf8c1a5",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: No counter 'missing' defined."
+      ]
+    },
+    "saved-wrapper.tex": {
+      "sha256": "f0089aef83d33c608e7d41ef308ecc735882fe0a6e22782d459127ac42c62064",
+      "exit": 0,
+      "trace": [
+        "BAREN-KBOX:current-begin",
+        "BAREN-KBOX:replacement"
+      ],
+      "errors": []
+    }
+  }
+}

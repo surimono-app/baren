@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\l__BARENbound_int\int_set:Nn\l__BARENbound_int{3}
+\int_step_inline:nn{\l__BARENbound_int}{\iow_term:x{BAREN-STEP:frozen=#1}\int_zero:N\l__BARENbound_int}
+\iow_term:x{BAREN-STEP:after=\int_use:N\l__BARENbound_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

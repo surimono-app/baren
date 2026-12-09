@@ -60,7 +60,8 @@ final class ColorSpecialTests: XCTestCase {
     func testColorParsingsAndUnsupportedSpecials() throws {
         XCTAssertEqual(DVIColorSpecial.parse("color push cmyk 0 0 .25 0"), .push(0xffffbf))
         XCTAssertEqual(DVIColorSpecial.parse("color push hsb 0.5 1 1"), .push(0x00ffff))
-        XCTAssertEqual(DVIColorSpecial.parse("color rgb 1 .5 0"), .set(0xff8000))
+        XCTAssertEqual(DVIColorSpecial.parse("color rgb 1 .5 0"),
+                       .setRGB(try RGBComponents(red: 1, green: 0.5, blue: 0)))
         for invalid in ["color pop red", "color push rgb 1 0 2", "color push gray nan", "color push unknown", "ps: painted"] {
             XCTAssertNil(DVIColorSpecial.parse(invalid))
         }

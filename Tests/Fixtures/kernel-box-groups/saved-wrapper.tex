@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\begin{document}
+\let\savedset\color@setgroup\let\savedgroup\color@begingroup
+\def\color@begingroup{\begingroup\typeout{BAREN-KBOX:current-begin}}
+\def\color@setgroup{\begingroup\typeout{BAREN-KBOX:replacement}}
+\savedset\count255=9\color@endgroup
+\color@setgroup\count255=11\color@endgroup
+\let\color@begingroup\savedgroup A\end{document}

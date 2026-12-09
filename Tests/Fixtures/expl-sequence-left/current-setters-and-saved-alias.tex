@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\l__BARENrows_seq
+\begingroup
+\let\BARENlocal\__kernel_tl_set:Nx
+\let\BARENglobal\__kernel_tl_gset:Nx
+\def\__kernel_tl_set:Nx#1#2{
+  \immediate\write16{BAREN-ALIGN:local-setter=\token_to_str:N#1}
+  \BARENlocal#1{#2}}
+\def\__kernel_tl_gset:Nx#1#2{
+  \immediate\write16{BAREN-ALIGN:global-setter=\token_to_str:N#1}
+  \BARENglobal#1{#2}}
+\seq_put_left:Nn\l__BARENrows_seq{A}
+\seq_gput_left:Nn\l__BARENrows_seq{B}
+\let\BARENpush\seq_push:Nn
+\def\seq_put_left:Nn#1#2{\immediate\write16{BAREN-ALIGN:replacement}}
+\BARENpush\l__BARENrows_seq{C}
+\immediate\write16{BAREN-ALIGN:inside=\meaning\l__BARENrows_seq}
+\endgroup
+\immediate\write16{BAREN-ALIGN:outside=\meaning\l__BARENrows_seq}
+\ExplSyntaxOff
+\begin{document}T\end{document}

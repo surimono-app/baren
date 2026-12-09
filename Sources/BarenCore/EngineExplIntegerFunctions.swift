@@ -47,6 +47,18 @@ extension EngineJob {
     \let\int_step_tokens:nn\int_step_function:nN
     \let\int_step_tokens:nnn\int_step_function:nnN
     \let\int_step_tokens:nnnn\int_step_function:nnnN
+    % Inline iteration retains the kernel's shared counter, live definition
+    % setter, generated protected callback, and mapping cleanup boundary.
+    \protected\long\def\int_step_inline:nn{\int_step_inline:nnnn{1}{1}}
+    \protected\long\def\int_step_inline:nnn#1{\int_step_inline:nnnn{#1}{1}}
+    \protected\long\def\int_step_inline:nnnn{
+      \int_gincr:N\g__kernel_prg_map_int
+      \exp_args:NNc\__int_step:NNnnnn\cs_gset_protected:Npn
+        {__int_map_\int_use:N\g__kernel_prg_map_int :w}}
+    \protected\long\def\__int_step:NNnnnn#1#2#3#4#5#6{
+      #1#2##1{#6}
+      \int_step_function:nnnN{#3}{#4}{#5}#2
+      \prg_break_point:Nn\scan_stop:{\int_gdecr:N\g__kernel_prg_map_int}}
     \ExplSyntaxOff
     """#
 }

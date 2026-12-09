@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENname\cs_to_str:N
+\cs_set:Npn\cs_to_str:N#1{replacement}
+\iow_term:x{BAREN-CSSTR:current=[\cs_to_str:N\BARENtarget]}
+\iow_term:x{BAREN-CSSTR:saved=[\BARENname\BARENtarget]}
+\cs_set:Npn\__cs_to_str:N#1{\c_zero_int helper-}
+\iow_term:x{BAREN-CSSTR:helper=[\BARENname\BARENtarget]}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

@@ -1,0 +1,23 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\newcount\ColumnCalls
+\newcount\LocalCalls
+\newbox\SavedColumn
+\newbox\FirstPart
+\newbox\LastPart
+\let\KernelMakeColumn\@makecol
+\def\ColumnBefore{\global\advance\ColumnCalls1
+  \typeout{COL:enter=\the\ColumnCalls/\thepage/\number\currentgrouplevel/\number\currentgrouptype/\number\outputpenalty}
+  \typeout{COL:box255=\ifvoid\@cclv void\else\ifvbox\@cclv vbox\else hbox\fi\fi/\number\wd\@cclv/\number\ht\@cclv/\number\dp\@cclv}
+  \typeout{COL:parameters=\number\pagegoal/\number\pagetotal/\number\@colht/\number\maxdepth/\number\@maxdepth}}
+\def\ColumnAfter{\typeout{COL:output=\ifvoid\@outputbox void\else\ifvbox\@outputbox vbox\else hbox\fi\fi/\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox}
+  \typeout{COL:after=\ifvoid\@cclv consumed\else retained\fi/\number\maxdepth}}
+\def\@makecol{\ColumnBefore\KernelMakeColumn\ColumnAfter}
+\begin{document}
+\def\@makecol{\ColumnBefore
+  \typeout{COL:owners=\ifvoid\footins void\else nonvoid\fi/\ifx\@toplist\@empty empty\else nonempty\fi/\ifx\@botlist\@empty empty\else nonempty\fi/\ifx\@midlist\@empty empty\else nonempty\fi}
+  \KernelMakeColumn\ColumnAfter}
+\begin{figure}[t]\hbox{F}\end{figure}
+\noindent A\par\clearpage
+\end{document}

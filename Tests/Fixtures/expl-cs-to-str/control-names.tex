@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set:Npn\BARENdefined{expansion-must-not-run}
+\iow_term:x{BAREN-CSSTR:defined=[\cs_to_str:N\BARENdefined]}
+\iow_term:x{BAREN-CSSTR:undefined=[\cs_to_str:N\BARENundefined]}
+\ifdefined\BARENundefined\iow_term:n{BAREN-CSSTR:undefined-created}\else\iow_term:n{BAREN-CSSTR:undefined-preserved}\fi
+\iow_term:x{BAREN-CSSTR:symbol=[\cs_to_str:N\?]}
+\iow_term:x{BAREN-CSSTR:percent=[\cs_to_str:N\%]}
+\iow_term:x{BAREN-CSSTR:slash=[\cs_to_str:N\\]}
+\iow_term:x{BAREN-CSSTR:space=[\cs_to_str:N\ ]}
+\iow_term:x{BAREN-CSSTR:empty=[\exp_after:wN\cs_to_str:N\cs:w\cs_end:]}
+\ExplSyntaxOff
+\begin{document}T\end{document}

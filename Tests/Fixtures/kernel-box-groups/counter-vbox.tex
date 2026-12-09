@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\newcounter{probe}
+\begin{document}\setcounter{probe}{5}
+\setbox0=\vbox{\addtocounter{probe}{3}\hbox{A}}
+\typeout{BAREN-KBOX:after=\theprobe}\box0\end{document}

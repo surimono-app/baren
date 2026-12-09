@@ -1,0 +1,119 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class NativeColumnHandoffTests: XCTestCase {
+    private struct StoppedAfterColumn: Error {}
+    private struct Reference: Decodable {
+        struct Case: Decodable { let firstColumnTrace: [String] }
+        let cases: [String: Case]
+    }
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/native-column-handoff")
+    }
+    private let initial = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \onecolumn\pagestyle{plain}
+    """#
+
+    // This intentionally stops at the internal handoff. The ordinary page
+    // builder still rejects changed helpers until the returned box, folio,
+    // and physical-write ownership have been connected and verified.
+    private func firstColumn(_ name: String) throws -> (EngineJob, NativeColumnMaterial, StoredHorizontalBox, ParagraphLayout) {
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        let job = EngineJob(project: try ProjectInputs(files: [
+            "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
+            "probe.cls": initial]), fontProfile: .computerModern)
+        try job.advanceLayoutProbe()
+        var captured: (NativeColumnMaterial, StoredHorizontalBox, ParagraphLayout)?
+        job.pageProbe?.captureNativeColumnMaterial = { [unowned job] column in
+            try job.withNativeColumnOutput(column, at: job.point) { box, material in
+                captured = (column, box, material)
+            }
+            throw StoppedAfterColumn()
+        }
+        do {
+            _ = try job.run("main.tex")
+            XCTFail("The handoff probe must stop before physical output")
+        } catch is StoppedAfterColumn {}
+        let value = try XCTUnwrap(captured)
+        return (job, value.0, value.1, value.2)
+    }
+
+    private func compareFirstColumn(_ name: String) throws {
+        let expected = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
+        let (job, column, box, material) = try firstColumn(name)
+        XCTAssertEqual(job.messages.filter { $0.hasPrefix("COL:") }, try XCTUnwrap(expected.cases[name]).firstColumnTrace, name)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty)
+        XCTAssertNil(job.state.boxes[255])
+        XCTAssertFalse(job.isMeasuringNativeColumn)
+        XCTAssertFalse(job.isApplyingPageCounterActions)
+        XCTAssertEqual(job.state.dimensions["maxdepth"], 5 * 65536)
+        _ = try material.storedBoxPage(box, role: "body")
+    }
+
+    func testRealBox255PrecedesTheLiveHelperAndRestoresMaximumDepth() throws {
+        try compareFirstColumn("01-one-line.tex")
+    }
+    func testNaturalCutPreservesTheLastLineDepthAndObservedPageTotal() throws {
+        try compareFirstColumn("02-natural-deep-tail.tex")
+    }
+    func testEntryAssignmentSelectsTheCurrentHelperInTheSameJob() throws {
+        try compareFirstColumn("03-entry-current-meaning.tex")
+    }
+    func testCopiedOutputHasIndependentStoredWritesWithoutExecutingThem() throws {
+        let (job, _, box, material) = try firstColumn("04-copy-output-writes.tex")
+        XCTAssertEqual(box.height, 1100 * 65536)
+        // The original clearpage also contributes a real empty write. The
+        // observed COL:shipped trace counts only the two nonempty writes.
+        let contentWrites = box.writes.filter { id in
+            if case .write(_, let tokens)? = job.io.storedWrites[id]?.operation { return !tokens.isEmpty }
+            return false
+        }
+        XCTAssertEqual(contentWrites.count, 2)
+        XCTAssertEqual(Set(box.writes).count, box.writes.count)
+        XCTAssertTrue(box.writes.allSatisfy { job.io.storedWrites[$0] != nil })
+        XCTAssertFalse(job.messages.contains { $0.hasPrefix("COL:shipped=") })
+        let page = try material.storedBoxPage(box, role: "body")
+        XCTAssertEqual(page.runs.map(\.texSlot), [65, 65])
+        let first = try XCTUnwrap(page.runs.first)
+        let second = try XCTUnwrap(page.runs.dropFirst().first)
+        XCTAssertEqual(second.ySP - first.ySP, 550 * 65536)
+    }
+    func testDiscardedOutputDoesNotReviveTheOriginalPendingWrite() throws {
+        let (job, column, box, material) = try firstColumn("05-discard-output-write.tex")
+        XCTAssertTrue(box.writes.isEmpty)
+        XCTAssertTrue(try material.storedBoxPage(box, role: "body").runs.isEmpty)
+        XCTAssertTrue(column.deferredOperations.allSatisfy { job.io.pending[$0] == nil })
+        XCTAssertFalse(job.messages.contains { $0.hasPrefix("COL:shipped=") })
+    }
+    func testOriginalChildrenRemainAvailableToLastboxAndSplit() throws {
+        try compareFirstColumn("06-lastbox-and-split.tex")
+    }
+    func testNaturalGlueSurvivesRepacking() throws {
+        try compareFirstColumn("07-natural-glue-repacking.tex")
+    }
+    func testLeadingWhatsitsCanFormAZeroGlyphColumn() throws {
+        try compareFirstColumn("08-leading-whatsit-cut.tex")
+    }
+    func testReturnedBodyKeepsTheActualNaturalHeight() throws {
+        try compareFirstColumn("10-frame-returned-kern.tex")
+    }
+    func testChainedAssignmentsObserveBox255AndTheConsumedOutputBox() throws {
+        try compareFirstColumn("14-chained-assignment.tex")
+    }
+    func testOuterOutputAftergroupIsDiscardedAndInnerAftergroupRuns() throws {
+        try compareFirstColumn("16-output-group-aftertokens.tex")
+    }
+    func testReturnedDepthRemainsAvailableForFutureFolioPlacement() throws {
+        let (_, _, box, _) = try firstColumn("17-frame-returned-depth.tex")
+        XCTAssertEqual(box.height, 550 * 65536)
+        XCTAssertEqual(box.depth, 40 * 65536)
+    }
+}

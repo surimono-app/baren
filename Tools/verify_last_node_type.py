@@ -12,7 +12,7 @@ BOUNDARIES = {
     "17-boundary-horizontal.tex": "Lastnodetype in horizontal or unmodeled vertical material is unsupported",
     "18-boundary-hbox.tex": "Lastnodetype in horizontal mode is unsupported",
     "19-boundary-math.tex": "Lastnodetype in math mode is unsupported",
-    "20-boundary-custom-output.tex": "Custom TeX output routine is not supported at page output",
+    "20-boundary-custom-output.tex": "Lastnodetype in the custom output page builder is unsupported",
 }
 
 if __name__ == "__main__":

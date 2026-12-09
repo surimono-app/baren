@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\begingroup
+\let\global\relax
+\def\numexpr{123}
+\int_gset:Nn\g__BARENvalue_int{2+3}
+\endgroup
+\immediate\write16{BAREN-GSET:saved-primitives=\int_use:N\g__BARENvalue_int}
+\begingroup
+\let\BARENset\int_gset:Nn
+\def\int_gset:Nn#1#2{#1=99\relax}
+\BARENset\g__BARENvalue_int{4+2}
+\endgroup
+\immediate\write16{BAREN-GSET:saved-wrapper=\int_use:N\g__BARENvalue_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

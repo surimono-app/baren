@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\seq_new:N\l__BARENrows_seq
+\tl_new:N\l__BARENvalue_tl
+\tl_set:Nn\l__BARENvalue_tl{value}
+\def\BARENexpanded{expanded}
+\seq_put_left:Nn\l__BARENrows_seq{}
+\seq_put_left:Nn\l__BARENrows_seq{\BARENexpanded}
+\seq_put_left:Ne\l__BARENrows_seq{\BARENexpanded}
+\seq_put_left:NV\l__BARENrows_seq\l__BARENvalue_tl
+\seq_put_left:cn{l__BARENrows_seq}{{A}~B}
+\immediate\write16{BAREN-ALIGN:meaning=\meaning\l__BARENrows_seq}
+\ExplSyntaxOff
+\begin{document}T\end{document}

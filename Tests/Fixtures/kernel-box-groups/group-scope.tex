@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\def\N#1{\typeout{BAREN-KBOX:#1,level=\the\currentgrouplevel,type=\the\currentgrouptype,c=\the\count255}}
+\begin{document}\count255=7\N{before}
+\color@setgroup\count255=9\N{inside}\color@endgroup\N{after}A\end{document}

@@ -8,6 +8,13 @@ Three original-valid inputs define the explicit horizontal and math boundaries.
 Input 20 is also rejected by the original engine because its output
 routine leaves box 255 unused.
 
+Baren rejects input 20 when the query reaches the custom output page builder,
+before that builder attempts a page output. The verifier requires this specific
+lastnodetype diagnostic; an unrelated error or the older page-output diagnostic
+does not satisfy the boundary. The original input, trace and rejection in
+`expected.json` remain unchanged. This boundary does not assert that Baren and
+pdfTeX reject at the same point or for the same reason.
+
 The probe saves the internal integer to a register before terminal output.
 A direct read during write expansion sees TeX's temporary empty list and
 returns -1; it does not reveal the surrounding list. A newly loaded article

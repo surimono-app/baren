@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\int_new:N\l__BARENsource_int
+\int_set:Nn\l__BARENsource_int{7}
+\begingroup
+\int_gset:NV\g__BARENvalue_int\l__BARENsource_int
+\endgroup
+\immediate\write16{BAREN-GSET:value=\int_use:N\g__BARENvalue_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

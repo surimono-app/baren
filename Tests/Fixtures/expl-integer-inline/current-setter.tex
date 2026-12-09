@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENsetter\cs_gset_protected:Npn
+\cs_set_protected:Npn\cs_gset_protected:Npn#1{
+  \iow_term:x{BAREN-STEP:setter=\token_to_str:N#1}
+  \BARENsetter#1}
+\int_step_inline:nn{2}{\iow_term:x{BAREN-STEP:item=#1}}
+\iow_term:x{BAREN-STEP:map=\int_use:N\g__kernel_prg_map_int}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

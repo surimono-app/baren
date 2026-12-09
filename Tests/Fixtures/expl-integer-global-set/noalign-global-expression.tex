@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_new:N\g__BARENvalue_int
+\begin{document}
+\pagestyle{empty}
+\vbox{\halign{#\hfil\cr
+ A\cr
+ \noalign{\int_gset:Nn\g__BARENvalue_int{3*4}}
+ B\cr}}
+\immediate\write16{BAREN-GSET:outside=\int_use:N\g__BARENvalue_int}
+\end{document}

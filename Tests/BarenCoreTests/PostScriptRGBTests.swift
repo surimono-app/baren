@@ -105,11 +105,12 @@ final class PostScriptRGBTests: XCTestCase {
         }
     }
 
-    func testFollowingPGFPathsInheritRawInkAndRestoreEntryInk() throws {
+    func testFollowingPGFPathsSelectBlackAndRestoreRawEntryInk() throws {
         let body = #"\special{color rgb 1 0 0}A"# + blue + start
             + draw("0 0 moveto 8 0 lineto pgfstr") + end + "B"
         let page = try compile(body).pages[0]
-        XCTAssertEqual(page.paths?.map(\.rgb), [0x0000ff])
+        // The fixed dvips @beginspecial / normalscale prolog selects black.
+        XCTAssertEqual(page.paths?.map(\.rgb), [nil])
         XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0x0000ff])
         XCTAssertThrowsError(try compile(start + blue + end)) {
             XCTAssertTrue(String(describing: $0).contains("inside an active PGF section"))

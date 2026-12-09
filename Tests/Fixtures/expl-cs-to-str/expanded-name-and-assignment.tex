@@ -1,0 +1,12 @@
+\documentclass{article}
+\ExplSyntaxOn
+\cs_set:Npn\BARENhead{must-not-expand}
+\cs_set:cpn{g__BAREN_\cs_to_str:N\BARENhead _rows}{42}
+\iow_term:x{BAREN-CSSTR:named=[\use:c{g__BAREN_BARENhead_rows}]}
+\def\BARENassigned{\iow_term:n{BAREN-CSSTR:assignment-hook}}
+\afterassignment\BARENassigned
+\immediate\write16{BAREN-CSSTR:before-assignment=[\cs_to_str:N\BARENhead]}
+\count255=3
+\iow_term:n{BAREN-CSSTR:after-assignment}
+\ExplSyntaxOff
+\begin{document}T\end{document}

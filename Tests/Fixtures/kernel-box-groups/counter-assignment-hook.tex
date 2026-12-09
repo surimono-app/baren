@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\newcounter{probe}
+\def\afterprobe{\typeout{BAREN-KBOX:assignment=\theprobe}}
+\begin{document}
+\setbox0=\vbox{\afterassignment\afterprobe\setcounter{probe}{5}
+\afterassignment\afterprobe\addtocounter{probe}{3}\hbox{A}}
+\typeout{BAREN-KBOX:after=\theprobe}\box0\end{document}

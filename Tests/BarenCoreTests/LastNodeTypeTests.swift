@@ -74,4 +74,17 @@ final class LastNodeTypeTests: XCTestCase {
             }
         }
     }
+
+    func testCustomOutputBuilderQueryIsDiagnosedBeforePageOutput() throws {
+        for profile in [BarenEngineProfile.standard, .dvi] {
+            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: [
+                "main.tex": source("20-boundary-custom-output.tex"),
+                "probe.cls": "",
+            ], fontProfile: .computerModern, engineProfile: profile)) { error in
+                XCTAssertTrue(String(describing: error).contains(
+                    "Lastnodetype in the custom output page builder is unsupported"),
+                    String(describing: error))
+            }
+        }
+    }
 }

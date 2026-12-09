@@ -113,7 +113,7 @@ struct PGFDriver {
                 throw error("DVI paint or color during an incomplete nested PGF picture")
             }
             if step.kind == "pgfPageInk" {
-                entryInk = step.index >= 0 ? RGBComponents(packed: step.index) : nil
+                entryInk = step.ink ?? (step.index >= 0 ? RGBComponents(packed: step.index) : nil)
                 continue
             }
             if step.kind == "pgfRawBlack" || step.kind == "pgfRawRGB" {
@@ -128,7 +128,7 @@ struct PGFDriver {
                 continue
             }
             if step.kind == "pgfInk" {
-                let color = step.index >= 0 ? RGBComponents(packed: step.index) : nil
+                let color = step.ink ?? (step.index >= 0 ? RGBComponents(packed: step.index) : nil)
                 if picture { state.rgb = color }
                 else { entryInk = color }
                 continue
@@ -254,8 +254,11 @@ struct PGFDriver {
                     state = initial
                     nestedInitialState = nil
                 } else {
+                    // pgfo enters @beginspecial. The pinned special.pro
+                    // normalscale selects black, even when the surrounding
+                    // DVI or raw PostScript ink is colored. Keep entryInk for
+                    // the graphics state restored at the picture's end.
                     state = Graphics()
-                    state.rgb = entryInk
                 }
                 continue
             }

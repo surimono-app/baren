@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\iow_term:x{BAREN-CSSTR:letter=[\cs_to_str:N A]}
+\iow_term:x{BAREN-CSSTR:digit=[\cs_to_str:N 7]}
+\iow_term:x{BAREN-CSSTR:punctuation=[\cs_to_str:N ?]}
+\begingroup
+\catcode`\!=13
+\def!{active-must-not-expand}
+\iow_term:x{BAREN-CSSTR:active=[\cs_to_str:N!]}
+\escapechar=-1
+\iow_term:x{BAREN-CSSTR:negative-letter=[\cs_to_str:N A]}
+\iow_term:x{BAREN-CSSTR:negative-active=[\cs_to_str:N!]}
+\endgroup
+\ExplSyntaxOff
+\begin{document}T\end{document}

@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newcounter{probe}\newcounter{other}
+\begin{document}\setcounter{probe}{2}\setcounter{other}{9}
+\let\c@probe\c@other
+\setbox0=\vbox{\setcounter{probe}{5}\addtocounter{probe}{3}\hbox{Ag}}
+\typeout{BAREN-KBOX:probe=\theprobe,other=\theother}\box0\end{document}

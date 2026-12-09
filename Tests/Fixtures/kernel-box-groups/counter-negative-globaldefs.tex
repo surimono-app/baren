@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newcounter{probe}
+\begin{document}\setcounter{probe}{3}\globaldefs=-1
+\setbox0=\vbox{\setcounter{probe}{5}\addtocounter{probe}{3}
+\typeout{BAREN-KBOX:inside=\theprobe}\hbox{Ag}}
+\globaldefs=0\typeout{BAREN-KBOX:after=\theprobe}\box0\end{document}

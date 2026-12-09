@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent \setbox0=\hbox{\special{color push rgb .4 .6 .7}A\special{color pop}}\setbox1=\hbox{\special{color push rgb .6 .6 1}B\special{color pop}}C\copy1\copy0\box1\box0 D
+\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\int_step_inline:nn{2}{
+  \int_step_inline:nn{4}{
+    \iow_term:x{BAREN-STEP:before=#1/##1/\int_use:N\g__kernel_prg_map_int}
+    \int_compare:nNnT{##1}={2}{\prg_break:}}
+  \iow_term:x{BAREN-STEP:outer=#1/\int_use:N\g__kernel_prg_map_int}}
+\iow_term:x{BAREN-STEP:map=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}

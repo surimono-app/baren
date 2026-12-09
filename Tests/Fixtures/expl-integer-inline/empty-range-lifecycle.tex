@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\begingroup
+\cs_set_eq:NN\BARENsetter\cs_gset_protected:Npn
+\cs_set_protected:Npn\cs_gset_protected:Npn#1{
+  \iow_term:x{BAREN-STEP:setter=\token_to_str:N#1}
+  \BARENsetter#1}
+\def\BARENassigned{\immediate\write16{BAREN-STEP:assignment=\int_use:N\g__kernel_prg_map_int}}
+\afterassignment\BARENassigned
+\int_step_inline:nn{0}{\iow_term:x{BAREN-STEP:retained=#1}}
+\iow_term:x{BAREN-STEP:map=\int_use:N\g__kernel_prg_map_int}
+\endgroup
+\use:c{__int_map_1:w}{9}
+\ExplSyntaxOff
+\begin{document}T\end{document}

@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "control-names.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:defined=[BARENdefined]",
+        "BAREN-CSSTR:undefined=[BARENundefined]",
+        "BAREN-CSSTR:undefined-preserved",
+        "BAREN-CSSTR:symbol=[?]",
+        "BAREN-CSSTR:percent=[%]",
+        "BAREN-CSSTR:slash=[\\]",
+        "BAREN-CSSTR:space=[ ]",
+        "BAREN-CSSTR:empty=[csname\\endcsname]"
+      ],
+      "errors": [],
+      "sha256": "e74fc29847c52d8beeb790379f9605c1ec948638649648d25bbb77fd2cf71e66"
+    },
+    "current-string-helper.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:current-token-helper=[current]",
+        "BAREN-CSSTR:saved-primitive=[BARENtarget]"
+      ],
+      "errors": [],
+      "sha256": "7fbdeb25a1d9ee2a3320cebb878ac0fb91e3a05899c8fb74f56b904f2288216d"
+    },
+    "escape-characters.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:question=[BARENname]/[?]/[ ]",
+        "BAREN-CSSTR:space=[BARENname]/[?]/[ ]",
+        "BAREN-CSSTR:zero=[BARENname]/[?]/[ ]",
+        "BAREN-CSSTR:negative=[BARENname]/[?]/[ ]",
+        "BAREN-CSSTR:high=[BARENname]/[?]/[ ]"
+      ],
+      "errors": [],
+      "sha256": "1a304b9e6e3f34b65e8663b62915227d6b8b0347548fdeb12a46a7d6107bcce2"
+    },
+    "expanded-name-and-assignment.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:named=[42]",
+        "BAREN-CSSTR:before-assignment=[BARENhead]",
+        "BAREN-CSSTR:assignment-hook",
+        "BAREN-CSSTR:after-assignment"
+      ],
+      "errors": [],
+      "sha256": "ccc51c966e0fbae17c90c8d8d95fd85aa52b4586f17c8ea825b0510f657eab30"
+    },
+    "ordinary-and-active.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:letter=[]",
+        "BAREN-CSSTR:digit=[]",
+        "BAREN-CSSTR:punctuation=[]",
+        "BAREN-CSSTR:active=[]",
+        "BAREN-CSSTR:negative-letter=[A]",
+        "BAREN-CSSTR:negative-active=[!]"
+      ],
+      "errors": [],
+      "sha256": "b20ad03e55cd036374791d10daf4984161ed160c12e30077474b99067ad88569"
+    },
+    "saved-and-current-helper.tex": {
+      "exit": 0,
+      "trace": [
+        "BAREN-CSSTR:current=[replacement]",
+        "BAREN-CSSTR:saved=[BARENtarget]",
+        "BAREN-CSSTR:helper=[helper-BARENtarget]"
+      ],
+      "errors": [],
+      "sha256": "6b56f6ce11ca0ea4792a232c89808b809b09bba28758227a0e5f9a2f532850c5"
+    }
+  }
+}

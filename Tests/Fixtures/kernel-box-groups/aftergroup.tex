@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\begin{document}\count255=7
+\def\afterprobe{\typeout{BAREN-KBOX:aftergroup=\the\count255}}
+\color@setgroup\count255=9\aftergroup\afterprobe
+\color@setgroup\count255=11\aftergroup\afterprobe\color@endgroup
+\typeout{BAREN-KBOX:outer=\the\count255}\color@endgroup
+\typeout{BAREN-KBOX:after=\the\count255}A\end{document}

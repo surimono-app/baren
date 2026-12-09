@@ -1,0 +1,8 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\BARENassigned{\immediate\write16{BAREN-STEP:assignment=\int_use:N\g__kernel_prg_map_int}}
+\afterassignment\BARENassigned
+\int_step_inline:nn{2}{\iow_term:x{BAREN-STEP:item=#1}}
+\iow_term:x{BAREN-STEP:after=\int_use:N\g__kernel_prg_map_int}
+\ExplSyntaxOff
+\begin{document}T\end{document}
