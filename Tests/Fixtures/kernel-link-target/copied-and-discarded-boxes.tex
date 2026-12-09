@@ -1,0 +1,16 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\setbox0=\vbox{\MakeLinkTarget*{boxed}\hbox{A}}
+\typeout{TARGET:BOXED=\@currentHref}
+\copy0\box0
+\setbox1=\vbox{\MakeLinkTarget{table}\hbox{B}}
+\setbox1=\box2
+\typeout{TARGET:DISCARDED=\@currentHref}
+X
+\makeatother
+\end{document}

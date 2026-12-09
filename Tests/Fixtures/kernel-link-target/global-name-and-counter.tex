@@ -1,0 +1,15 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\MakeLinkTarget*{before}
+{\MakeLinkTarget{table}\typeout{TARGET:INNER=\@currentHref}}
+\typeout{TARGET:OUTER=\@currentHref}
+\MakeLinkTarget*{star.after}\MakeLinkTarget{section}
+\typeout{TARGET:AFTER=\@currentHref}
+X
+\makeatother
+\end{document}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\newtoks\storage
+\newtoks\other
+\let\target\storage
+\storage{Original}\other{Other}
+\def\store#1{\target{#1}\relax}
+\edef\pending{\store{Deferred}}
+\edef\stored{\the\storage}\typeout{R39SET:before=\meaning\stored}
+\let\target\other
+\pending
+\edef\stored{\the\storage}\typeout{R39SET:old-target=\meaning\stored}
+\edef\stored{\the\other}\typeout{R39SET:new-target=\meaning\stored}
+\def\done{\edef\stored{\the\other}\typeout{R39SET:hook=\meaning\stored}}
+\afterassignment\done\store{HookValue}
+\edef\stored{\the\other}\typeout{R39SET:after=\meaning\stored}
+\begin{document}\end{document}

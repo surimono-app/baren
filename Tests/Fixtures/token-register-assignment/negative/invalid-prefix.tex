@@ -1,0 +1,5 @@
+\documentclass{article}
+\newtoks\storage
+\def\store#1{\storage{#1}\def\result{Done}}
+\long\store{Value}
+\begin{document}\end{document}

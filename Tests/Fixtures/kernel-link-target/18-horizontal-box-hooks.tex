@@ -1,0 +1,18 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\makeatletter
+\setbox0=\hbox{Q}
+\count252=0
+\def\TargetName{hook.\number\count133}
+\typeout{TARGET:BOXBEFORE=\number\wd0/\number\ht0/\number\dp0}
+\noindent A\spacefactor=2000
+{\everyhbox{\global\advance\count252 by1\relax\typeout{TARGET:HBOX=\number\count252}}
+\MakeLinkTarget*[unused]{\TargetName}
+\edef\TargetFactor{\number\spacefactor}
+\typeout{TARGET:FACTOR=\TargetFactor/HREF=\@currentHref}
+\typeout{TARGET:BOXINSIDE=\number\wd0/\number\ht0/\number\dp0}}
+\typeout{TARGET:BOXAFTER=\number\wd0/\number\ht0/\number\dp0/HOOKS=\number\count252}
+B\copy0\par
+\makeatother
+\end{document}

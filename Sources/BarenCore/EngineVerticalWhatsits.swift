@@ -1,4 +1,13 @@
 extension EngineJob {
+    func verticalEmptySpecialMaterial(at source: SourcePoint) -> StoredHorizontalBox {
+        let id = allocateBoxID()
+        emit(.beginBoxMeasurement(source))
+        emit(.emptySpecial(source))
+        emit(.storeMeasuredBox(id))
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
+                                   material: id, writes: [], width: 0, height: 0, depth: 0)
+    }
+
     func verticalPGFDeclarationMaterial(_ special: PGFSpecial) -> StoredHorizontalBox {
         let id = allocateBoxID()
         emit(.beginBoxMeasurement(special.source))

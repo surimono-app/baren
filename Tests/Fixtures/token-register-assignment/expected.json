@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-literal-argument-and-continuation.tex": {
+      "sha256": "5e3ac321a5a6a9dbdd8f231b56fa12bde5d0be31fb4d697310b566024170589e",
+      "exit": 0,
+      "trace": [
+        "R39SET:value=macro:->A{B}##1\\later ",
+        "R39SET:continuation=macro:->Tail",
+        "R39SET:empty=macro:->"
+      ],
+      "errors": []
+    },
+    "02-delimited-and-assignment-scope.tex": {
+      "sha256": "e2fc9aa4ceb0a373952f9b25b63d1b2fa06f2b34a7a669744047e498d89c5be7",
+      "exit": 0,
+      "trace": [
+        "R39SET:local=macro:->B{C}##1",
+        "R39SET:restored=macro:->Base",
+        "R39SET:global=macro:->Global",
+        "R39SET:negative-globaldefs=macro:->Global",
+        "R39SET:continuation=macro:->GlobalResult"
+      ],
+      "errors": []
+    },
+    "03-live-target-expansion-and-hook.tex": {
+      "sha256": "d7e53141f2a6693ca239558f0a4fe5ca623b4c8514e52d9af0b583181b17c273",
+      "exit": 0,
+      "trace": [
+        "R39SET:before=macro:->Original",
+        "R39SET:old-target=macro:->Original",
+        "R39SET:new-target=macro:->Deferred",
+        "R39SET:hook=macro:->HookValue",
+        "R39SET:after=macro:->HookValue"
+      ],
+      "errors": []
+    },
+    "04-output-and-box-scope.tex": {
+      "sha256": "396187a9dfe98a0e669d7b374f2a2aebfbbcf414ca612552dd7991ad0af96512",
+      "exit": 0,
+      "trace": [
+        "R39SET:restored=macro:->Again"
+      ],
+      "errors": []
+    },
+    "05-display-opening-wrapper.tex": {
+      "sha256": "2e186aeba76091556b47ad1d53ca0aaee77ca48465f2e29c169b99c8c7f854c3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/invalid-prefix.tex": {
+      "sha256": "7ec42fe976b91b1b0fe33f46688ab4efbd84ba8df490f8213203622d100552f6",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! You can't use `\\long' or `\\outer' or `\\protected' with `\\toks17'."
+      ]
+    },
+    "negative/nonlong-paragraph.tex": {
+      "sha256": "f65001a0482ab3e2610e8738d3b0631cf9a2055a6b4205de74e6ec1a8e998520",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\store was complete."
+      ]
+    }
+  }
+}

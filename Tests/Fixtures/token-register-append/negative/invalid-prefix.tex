@@ -1,0 +1,6 @@
+\documentclass{article}
+\newtoks\storage
+\storage{A}
+\def\append{\expandafter\storage\expandafter{\the\storage B}}
+\long\append
+\begin{document}\end{document}

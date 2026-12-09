@@ -28,6 +28,7 @@ public struct MathRule: Sendable, Equatable {
     var pgf: PGFSpecial? = nil
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
+    var dviEmptySpecial: DVIEmptySpecial? = nil
     var deferredIO: Int? = nil
     var savesPosition = false
 }

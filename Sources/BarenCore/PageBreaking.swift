@@ -1,7 +1,7 @@
 // TeX's vertical breakpoint cost for the finite, line-box page profile.
 // Stretch of any infinite order gives badness zero. An overfull candidate
 // with inadequate shrink makes the best earlier candidate take effect.
-struct PageFlex {
+struct PageFlex: Sendable {
     var stretch: Int64 = 0
     var fil: Int64 = 0
     var fill: Int64 = 0
@@ -108,7 +108,7 @@ extension GlyphRun {
 }
 extension PageRule {
     func offset(byX dx: Int64, y dy: Int64) -> PageRule {
-        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, fillRGBComponents: fillRGBComponents, pgf: pgf, dviPaper: dviPaper, documentView: documentView, rotationAnchorID: rotationAnchorID, deferredIO: deferredIO, savesPosition: savesPosition)
+        PageRule(xSP: xSP + dx, ySP: ySP + dy, widthSP: widthSP, heightSP: heightSP, fillRGB: fillRGB, fillRGBComponents: fillRGBComponents, pgf: pgf, dviPaper: dviPaper, documentView: documentView, dviEmptySpecial: dviEmptySpecial, verticalSpecialGluePrefix: verticalSpecialGluePrefix, rotationAnchorID: rotationAnchorID, deferredIO: deferredIO, savesPosition: savesPosition)
     }
 }
 extension PageAnchor {

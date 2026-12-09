@@ -30,6 +30,8 @@ extension EngineJob {
         // Keep the pointer in its ordinary count register so local/global
         // assignments and afterassignment are handled by the TeX evaluator.
         state.counts[19] = 2
+        state.definitions[.control("g__kernel_target_int")] = .countRegister(133)
+        state.counts[133] = 0
         state.definitions[.control("l@nohyphenation")] = .characterConstant(2)
         state.definitions[.control("@raw@classoptionslist")] = .alias(.control("relax"))
         state.definitions[.control("l_keys_choice_int")] = .countRegister(39)

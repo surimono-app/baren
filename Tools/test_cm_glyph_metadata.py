@@ -10,6 +10,27 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Frozen R39 additions, independently checked against the original AMS PFB
+# Encoding arrays and TFM bytes. Keep these outside the unchanged 89-face pin.
+TYPEWRITER_SHAPES = {
+    'cmitt10': {
+        'id': 'BarenForms89', 'currencyName': 'sterling',
+        'displaySHA256': '6254fc7e663b4ef7f0ebbb9ca65294d4de4bdfd5ba4b3526d78bc75ef3ed970c',
+        'tfmSHA256': 'bef521b29b7f2cd162767471db15078e30fd2df5a4bb1e1293a1a4c081ed3f6a',
+        'pfbSHA256': '3f2478a72dd208e15491869d806694854d4f700de103363f398a32043b761087',
+    },
+    'cmsltt10': {
+        'id': 'BarenForms90', 'currencyName': 'dollar',
+        'displaySHA256': 'cb3b0287795e502b27eaf36bba4a6bcbc17474416915ba769719cc48f5f9b032',
+        'tfmSHA256': 'c093023e8958e30678808a843f4f4248f5ab609f8994182fded845590fe19cc3',
+        'pfbSHA256': 'e2fb64ccb390ca467c6b42c43d79eab19083bbf67e15a0810ff282f7bcd31859',
+    },
+}
+
+
+def catalog_bytes(value):
+    return (json.dumps(value, separators=(',', ':'), ensure_ascii=True) + '\n').encode()
+
 
 class ComputerModernGlyphMetadataTests(unittest.TestCase):
     @classmethod
@@ -49,12 +70,31 @@ class ComputerModernGlyphMetadataTests(unittest.TestCase):
     def test_source_names_leave_existing_display_data_byte_identical(self):
         # Pin the pre-metadata catalog, including generated font programs,
         # outlines, slot aliases, and family IDs. Adding source names must not
-        # change any glyph rendering or placement.
+        # change any glyph rendering or placement. The two independently pinned
+        # R39 additions do not replace the existing 89-face baseline.
+        existing = {name: face for name, face in self.catalog.items() if name not in TYPEWRITER_SHAPES}
+        self.assertEqual(len(existing), 89)
+        # Full catalog bytes at R38 commit 111fabdde7e6f853f5f81f5ae66d102060b84f3b;
+        # preserve the original glyphNames as well as the pre-metadata data.
+        self.assertEqual(hashlib.sha256(catalog_bytes(existing)).hexdigest(),
+                         'be200aafc1f094324cb0802cdf69625bab5d1c49548cc1d19cd144c4ea0f31d0')
         previous = {name: {key: value for key, value in face.items() if key != 'glyphNames'}
-                    for name, face in self.catalog.items()}
-        data = (json.dumps(previous, separators=(',', ':'), ensure_ascii=True) + '\n').encode()
-        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                    for name, face in existing.items()}
+        self.assertEqual(hashlib.sha256(catalog_bytes(previous)).hexdigest(),
                          '996a2a6650732948f239a3f55a9f32888c2fcd6688b430638b3992e53673e181')
+
+    def test_added_typewriter_shapes_match_pinned_source_and_display_records(self):
+        sources = {line.split()[1].removesuffix('.pfb'): line.split()[0]
+                   for line in (ROOT / 'Notices/AMS-Type1-sources.sha256').read_text().splitlines()}
+        for name, expected in TYPEWRITER_SHAPES.items():
+            with self.subTest(font=name):
+                face = self.catalog[name]
+                self.assertEqual(face['id'], expected['id'])
+                self.assertEqual(face['glyphNames'][36], expected['currencyName'])
+                self.assertEqual(hashlib.sha256(catalog_bytes(face)).hexdigest(), expected['displaySHA256'])
+                self.assertEqual(sources[name], expected['pfbSHA256'])
+                metric = ROOT / 'Sources/BarenCore/Resources' / (name + '.tfm')
+                self.assertEqual(hashlib.sha256(metric.read_bytes()).hexdigest(), expected['tfmSHA256'])
 
     def test_pdf_font_family_and_variant_have_unambiguous_scalar_slot_bindings(self):
         families = set()

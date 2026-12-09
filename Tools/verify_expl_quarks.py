@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compare quarks and scan marks with frozen original pdfTeX observations."""
 import argparse
+import base64
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -8,7 +10,7 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-from compare_tex_document import ROOT, check, sha
+from compare_tex_document import ROOT, check, sha, stage_project
 from serve_playground import reference_runtime
 
 FIXTURES = ROOT / 'Tests/Fixtures/expl-quarks'
@@ -71,10 +73,73 @@ def enforce_boundary_diagnostic_parity(report):
     return report
 
 
+def boundary_dependency_project(cli, dist, source, name, directory, engine_arguments):
+    """Capture a selected stopped case's preamble dependencies, then restore it.
+
+    A successful sibling may not load a package needed by a rejected input.
+    This probe is used only to collect dependencies; the actual Wasm run must
+    receive the original complete input, including its unsupported operation.
+    The opt-in profile requires one standalone, literal begin-document line.
+    """
+    original_bytes = source.read_bytes()
+    beginnings = list(re.finditer(rb'(?m)^[ \t]*\\begin\{document\}[ \t]*(?:%[^\r\n]*)?\r?$',
+                                 original_bytes))
+    if len(beginnings) != 1:
+        raise ValueError('Boundary dependency probe needs one literal begin-document line: ' + name)
+    probe_bytes = original_bytes[:beginnings[0].end()] + b'\nX\n\\end{document}\n'
+    probe_root = directory / 'dependency-probe'
+    probe_root.mkdir(parents=True, exist_ok=True)
+    stage_project(source, probe_root)
+    probe_source = probe_root / source.name
+    probe_source.write_bytes(probe_bytes)
+    capture = subprocess.run([str(cli), 'project', str(probe_source), '--texmf', str(dist),
+                              '--font-profile', 'computer-modern', *engine_arguments],
+                             capture_output=True, timeout=45, check=True)
+    (directory / 'dependency-probe-project.json').write_bytes(capture.stdout)
+    request = json.loads(capture.stdout)
+    old = request['entry']
+    for key in ('files', 'byteFiles', 'origins'):
+        request.get(key, {}).pop(old, None)
+        request.get(key, {}).pop(name, None)
+    if 'distributionFiles' in request:
+        request['distributionFiles'] = [path for path in request['distributionFiles']
+                                        if path not in (old, name)]
+    request['entry'] = name
+    request.setdefault('origins', {})[name] = name
+    try:
+        original_text = original_bytes.decode('utf-8')
+    except UnicodeDecodeError:
+        original_text = None
+    # Native retains a physical BOM in byteFiles because Foundation's UTF-8
+    # decoder can consume it. Preserve that same spelling and decoding mode.
+    if original_text is None or original_bytes.startswith(b'\xef\xbb\xbf'):
+        request.setdefault('byteFiles', {})[name] = base64.b64encode(original_bytes).decode('ascii')
+        restored_bytes = base64.b64decode(request['byteFiles'][name], validate=True)
+    else:
+        request.setdefault('files', {})[name] = original_text
+        restored_bytes = request['files'][name].encode('utf-8')
+    if restored_bytes != original_bytes or source.read_bytes() != original_bytes:
+        raise ValueError('Boundary input was not restored byte-for-byte: ' + name)
+    record = {
+        'method': 'same-preamble-with-standard-body',
+        'probeOnlyForDependencyCapture': True,
+        'probeInputSHA256': hashlib.sha256(probe_bytes).hexdigest(),
+        'probeProjectSHA256': hashlib.sha256(capture.stdout).hexdigest(),
+        'originalInputSHA256': hashlib.sha256(original_bytes).hexdigest(),
+        'restoredInputSHA256': hashlib.sha256(restored_bytes).hexdigest(),
+        'originalEntryRestored': request['entry'] == name and request['origins'][name] == name,
+        'originalBytesRestored': True,
+        'dependencyFiles': sorted((set(request.get('files', {}))
+                                   | set(request.get('byteFiles', {}))) - {name}),
+    }
+    return request, record
+
+
 def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
            trace_prefix='BAREN-QUARK:', scope=None, zero_page_cases=(), require_reference_format=False,
-           latex_engine=None):
-    expected = json.loads((fixtures / 'expected.json').read_bytes())
+           latex_engine=None, expectations_file='expected.json', boundary_probe_cases=()):
+    expectations_path = fixtures / expectations_file
+    expected = json.loads(expectations_path.read_bytes())
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
             raise ValueError('Original source differs from frozen quark observations: ' + name)
@@ -85,6 +150,9 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
         raise ValueError('Fixture inputs and frozen observations differ')
     if not expected['cases'] or not set(boundary_reasons).issubset(expected['cases']):
         raise ValueError('Missing fixture observations or rejection cases')
+    boundary_probe_cases = set(boundary_probe_cases)
+    if not boundary_probe_cases.issubset(boundary_reasons):
+        raise ValueError('Dependency probes must select identified boundary cases')
     if not set(zero_page_cases).issubset(expected['cases']) or set(zero_page_cases) & set(boundary_reasons):
         raise ValueError('Invalid zero-page fixture selection')
     if any(expected['cases'][name]['exit'] != 0 for name in zero_page_cases):
@@ -117,15 +185,20 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
                            nativeMatchesExpected=native.returncode == 1 and boundary_reasons[name] in native.stderr,
                            compatibility='both-rejected' if frozen['exit'] else 'unsupported-original-valid-input')
                 if wasm:
-                    if seed is None:
-                        raise ValueError('A successful request is needed for boundary dependencies')
-                    request = json.loads(json.dumps(seed))
-                    old = request['entry']
-                    for key in ('files', 'byteFiles', 'origins'):
-                        request.get(key, {}).pop(old, None)
-                    request['entry'] = name
-                    request['files'][name] = source.read_text()
-                    request.setdefault('origins', {})[name] = name
+                    if name in boundary_probe_cases:
+                        request, probe = boundary_dependency_project(
+                            cli, dist, source, name, directory, engine_arguments)
+                        row['boundaryDependencyProbe'] = probe
+                    else:
+                        if seed is None:
+                            raise ValueError('A successful request is needed for boundary dependencies')
+                        request = json.loads(json.dumps(seed))
+                        old = request['entry']
+                        for key in ('files', 'byteFiles', 'origins'):
+                            request.get(key, {}).pop(old, None)
+                        request['entry'] = name
+                        request['files'][name] = source.read_text()
+                        request.setdefault('origins', {})[name] = name
                     path = directory / 'project.json'
                     path.write_text(json.dumps(request))
                     portable = subprocess.run(['node', str(ROOT / 'Tools/run_wasm.cjs'), '--full', str(path), str(wasm)],
@@ -185,7 +258,7 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
     unsupported = [row['case'] for row in boundaries if row['compatibility'] == 'unsupported-original-valid-input']
     rejected = [row['case'] for row in boundaries if row['compatibility'] == 'both-rejected']
     report = {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
-            'frozenExpectationsSHA256': sha(fixtures / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+            'frozenExpectationsSHA256': sha(expectations_path), 'cases': rows, 'boundaries': boundaries,
             'originalValidSupportedCases': len(rows), 'originalValidUnsupportedCases': unsupported,
             'originalRejectedCases': rejected,
             'allChecksPass': all(row['allChecksPass'] for row in rows + boundaries),
@@ -194,6 +267,8 @@ def verify(cli, dist, wasm=None, keep=None, *, fixtures=FIXTURES, boundary_reaso
         report['referenceFormat'] = reference_format
     if latex_engine is not None:
         report['latexEngine'] = latex_engine
+    if boundary_probe_cases:
+        report['boundaryDependencyProbeCases'] = sorted(boundary_probe_cases)
     return report
 
 

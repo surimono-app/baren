@@ -97,6 +97,23 @@ final class NativeColumnOutputTests: XCTestCase {
     func testOutputGroupLifetimeIncludesPhysicalWrites() throws { try compare("16-output-group-aftertokens.tex") }
     func testReturnedDepthMovesTheFolio() throws { try compare("17-frame-returned-depth.tex") }
 
+    func testOuterBoxesDoNotAcquireParagraphStretch() throws {
+        let source = try String(contentsOf: fixtures.deletingLastPathComponent()
+                                .appendingPathComponent("outer-box-paragraph-stretch/main.tex"),
+                                encoding: .utf8)
+        let document = try compile(source)
+        XCTAssertEqual(document.pages.count, 1)
+        let page = try XCTUnwrap(document.pages.first)
+        XCTAssertEqual(page.runs.map(\.text), ["A", "B", "C", "D", "E"])
+        XCTAssertEqual(page.runs.compactMap(\.texSlot), [65, 66, 67, 68, 69])
+        let first = try XCTUnwrap(page.runs.first)
+        // Observed in the pinned pdfTeX DVI, not calculated from this layout:
+        // B/C are outer hboxes; only D/E and the explicit vskip add stretch.
+        XCTAssertEqual(page.runs.map { $0.ySP - first.ySP },
+                       [0, 786_432, 1_572_864, 3_320_491, 4_587_520])
+        XCTAssertTrue(page.rules.isEmpty)
+    }
+
     func testLocalMaximumDepthIsVisibleToShipoutAndRestoredForFollowingColumns() throws {
         let document = try compare("19-local-maxdepth-restoration.tex")
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("COL:shipmaxdepth=") },

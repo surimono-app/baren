@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\begin{document}
+\begingroup
+\let\l@ngrel@x\global
+\expandafter\new@command\csname outside@\endcsname[1]{\typeout{COMMAND:global=#1}}
+\endgroup
+\outside@{G}
+\begingroup\let\l@ngrel@x\relax\new@command\localword{L}\typeout{COMMAND:local=\localword}\endgroup
+\ifdefined\localword\typeout{COMMAND:leaked}\else\typeout{COMMAND:local-gone}\fi
+\noindent X\par
+\end{document}

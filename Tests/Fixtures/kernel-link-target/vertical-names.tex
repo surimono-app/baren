@@ -1,0 +1,17 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\ExplSyntaxOn
+\typeout{TARGET:REGISTER=\meaning\g__kernel_target_int}
+\typeout{TARGET:INITIAL=\int_use:N\g__kernel_target_int}
+\ExplSyntaxOff
+\MakeLinkTarget*{fixed.name}
+\edef\TargetNode{\the\lastnodetype}
+\typeout{TARGET:STAR=\@currentHref/NODE=\TargetNode}
+\MakeLinkTarget[unused]{table}
+\edef\TargetNode{\the\lastnodetype}
+\typeout{TARGET:AUTO=\@currentHref/NODE=\TargetNode}
+\MakeLinkTarget{table}\typeout{TARGET:SECOND=\@currentHref}
+X
+\makeatother
+\end{document}

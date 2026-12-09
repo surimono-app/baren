@@ -750,6 +750,7 @@ final class EngineJob {
             }
             if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
             if try executeLiteralMacroAppend(token) { continue }
+            if try executeTokenRegisterAppend(token) { continue }
             if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
         }
@@ -1198,6 +1199,7 @@ final class EngineJob {
                 if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
                     if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
+                    if ordinaryExecution, try executeTokenRegisterAssignment(t, macro: m) { return true }
                     try macroCall(m)
                 } catch let error as InterruptedMacroArgument {
                     // TeX abandons the incomplete call and rereads its par.

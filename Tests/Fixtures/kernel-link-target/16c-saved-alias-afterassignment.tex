@@ -1,0 +1,13 @@
+\documentclass{article}
+\begin{document}
+\makeatletter
+\let\SavedMakeTarget\MakeLinkTarget
+\MakeLinkTarget*{before}
+\def\MakeLinkTarget{\typeout{TARGET:REPLACED}}
+\SavedMakeTarget*{saved.alias}\typeout{TARGET:ALIAS=\@currentHref}
+\def\TargetAssigned{\typeout{TARGET:AFTERASSIGN=\number\count133}}
+\afterassignment\TargetAssigned\count133=8
+\SavedMakeTarget{table}\typeout{TARGET:AFTER=\@currentHref}
+X
+\makeatother
+\end{document}
