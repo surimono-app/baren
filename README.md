@@ -145,6 +145,8 @@ A host application can continue to expose paper size, font scaling, and four ind
 
 Paper dimensions and margins use millimeters; fractional margins are retained. Text scale is a whole percentage from 80 through 200. The compiler recomposes lines and pages at the requested scale and available text area, then updates page references through its normal compilation passes. This is not just a zoom of already composed pages.
 
+For supported native custom output routines, the Reader's text frame also anchors direct `shipout` boxes. Horizontal and vertical offset changes made after the host frame was applied remain relative movements. The compiler preserves the manuscript's offset registers and the standard output frame. Without a Reader override, direct shipout retains the TeX backend origin. The separate explicit vertical-list and clearpage empty-box paths still reject Reader direct shipout.
+
 Omit the layout to retain the manuscript's own geometry and magnification. The host supplies one resolved logical page before booklet or N-up imposition. A fixed reader layout rejects manuscripts that change paper size during the document. Margins must leave a positive text area. The optional `compactHandout` setting shortens chapter spacing and reserves edge clearance and folio space for small handout pages.
 
 The [reader session example](Examples/reader-session-sdk/README.md) demonstrates immutable requests, document-scoped caching, cancellation, and rejecting obsolete preview results. It is an integration example, not an installed application plugin.

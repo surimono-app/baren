@@ -30,10 +30,15 @@ output is identified explicitly; it is not a reason to skip comparisons for
 ordinary inputs. Unsupported cases require explicit diagnostics, including
 Native/Wasm diagnostic parity.
 
-A primitive `\shipout` uses the backend's page origin. It does not implicitly
-add the standard document class's header or margin frame. Reader checks therefore
-compare both standard output and custom output against independently configured
-original documents, with the Reader's paper, scale and composition dimensions.
+A primitive `\shipout` without a Reader override uses the backend's page origin.
+It does not add the standard document class's header or margin frame. With a
+Reader override, a native custom output box starts at the host's resolved text
+frame, including compact edge clearance. Local offset changes after the host
+frame was applied remain relative movements; the original offset registers and
+standard output behavior are preserved. All four margins also determine the
+composition width and page goal. Reader checks compare both standard and custom
+output against independently configured original documents, including copied
+boxes with additional horizontal and vertical offsets.
 Successful Reader inputs restore the standard output routine before ending the
 document; keeping a custom routine for the separate clearpage empty-box or
 explicit vertical-list path still reaches its explicit Reader boundary.

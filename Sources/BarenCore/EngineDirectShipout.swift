@@ -1,5 +1,6 @@
-// A direct shipout places an already packed box at the backend origin. It
-// does not run @outputpage, add class heads, or advance LaTeX's page counter.
+// A direct shipout places an already packed box at the backend origin, or
+// at the host's text frame for a supported native Reader output handoff.
+// It does not run @outputpage, add class heads, or advance the page counter.
 public struct DirectShipoutBox: Sendable {
     let material: Int
     let width: Int64
@@ -66,13 +67,21 @@ extension EngineJob {
         if pageProbe?.shippedPages == 0 { try validateFirstPhysicalShipoutHook() }
         let replacements = try copyStoredOperations(box.writes, stored: false)
         if command == "box" { takeBox(register) }
-        let origin = PageCoordinateOrigin.physicalOneInchSP
+        let origin: (x: Int64, y: Int64)
+        if readerPageFrame != nil {
+            guard let requested = readerDirectShipoutOrigin else {
+                throw fail("A Reader direct shipout requires an applied host frame", at: source)
+            }
+            origin = requested
+        } else {
+            origin = (PageCoordinateOrigin.physicalOneInchSP, PageCoordinateOrigin.physicalOneInchSP)
+        }
         emit(.directShipout(DirectShipoutBox(material: box.material, width: box.width,
             height: box.height, depth: box.depth, packedHeight: box.packedHeight,
             writes: replacements, writeOrder: box.writes.map { replacements[$0]! },
             marks: activeOutputMarks ?? explicitOutput.marks,
-            x: origin + state.dimensions["hoffset", default: 0],
-            y: origin + state.dimensions["voffset", default: 0] + box.height, source: source)))
+            x: origin.x + state.dimensions["hoffset", default: 0],
+            y: origin.y + state.dimensions["voffset", default: 0] + box.height, source: source)))
         // Delayed operations and deadcycles change at physical shipout,
         // before the next token in this same output routine is expanded.
         try advanceLayoutProbe()

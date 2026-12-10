@@ -964,8 +964,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 39968,
-      "sha256": "c531618d1b4355663ab6b25e0d9cd1e842e93eeb67f64d88838a006ea1edcfc5",
+      "bytes": 40443,
+      "sha256": "d185e1b037b995c1f8232de05346dabbcc98712a078213d74b904f7c253f8650",
       "mode": "100644"
     },
     {
@@ -1138,8 +1138,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 84968,
-      "sha256": "bbc3458441f81f8ae85abad3c9d83897defc169c99fe6cb07fff05ed2039785a",
+      "bytes": 85025,
+      "sha256": "a4f163836f7d6966635af192738f2e952b1e5498279897583b4d192983343ed7",
       "mode": "100644"
     },
     {
@@ -1228,8 +1228,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDirectShipout.swift",
-      "bytes": 4567,
-      "sha256": "93e20f41dff8e8f56f30f0484df76a77376ae134d126b9b11c74bb844a7142e6",
+      "bytes": 4999,
+      "sha256": "a722a6d510beadd57887e1bf959257535c892f5d391bde118e5ab8f1f81c0fc5",
       "mode": "100644"
     },
     {
@@ -1768,8 +1768,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 27101,
-      "sha256": "0666454ea7d4290b42052c55b70ddc55aa37a9cf4ecf8f20fea82384e03aa777",
+      "bytes": 27528,
+      "sha256": "d9f51a8ee50bbf7145e35e3e77b86a4eb391ad9297b6c202488d24110e7177ad",
       "mode": "100644"
     },
     {
@@ -2440,8 +2440,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 12178,
-      "sha256": "0d9407a3043ed861b8c45bf9bc3da94307c8cca2ee112b004a851ff18f205a96",
+      "bytes": 12587,
+      "sha256": "12078e8e8b3da7335234ac1949a0a810911d6b4fcb46524916bdca05b47b3c3b",
       "mode": "100644"
     },
     {
@@ -4912,8 +4912,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeCustomOutputTests.swift",
-      "bytes": 8750,
-      "sha256": "026b9411083432094e4a87c55d277d8063f1c8889b14c5499f17491865bf1c87",
+      "bytes": 12599,
+      "sha256": "02a552efd778dce3589fad1abbc3e6c2eb586c62b11fc301fa88e08101e3c184",
       "mode": "100644"
     },
     {
@@ -18160,8 +18160,8 @@
     },
     {
       "path": "Tests/Fixtures/native-custom-output/README.md",
-      "bytes": 2896,
-      "sha256": "9df432ce9b5318addfb958ee8378dbb2b63eb4a0afebbd8d6f9f532ce72eaabb",
+      "bytes": 3258,
+      "sha256": "d4e609d6877001177991fa9f68f28edbebc4837f9c4ded5d36a8e1a70083ce02",
       "mode": "100644"
     },
     {

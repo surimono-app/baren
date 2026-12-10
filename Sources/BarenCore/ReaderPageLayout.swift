@@ -186,6 +186,11 @@ extension EngineJob {
         }
         let width = columnMeasure(textWidth: textWidth, two: inTwoColumns)
         guard width > 0 else { throw fail("Reader margins and column separation must leave room for both columns") }
+        // The host's physical margins also anchor a native custom output box.
+        // Keep the TeX registers unchanged: only offset changes after this
+        // override are additional movement relative to the requested frame.
+        readerDirectShipoutOrigin = (textLeft - state.dimensions["hoffset", default: 0],
+                                     textTop - state.dimensions["voffset", default: 0])
         for (key, value) in [("paperwidth", frame.logicalWidth), ("paperheight", frame.logicalHeight),
                              ("textwidth", textWidth), ("textheight", bodyHeight)] {
             state.dimensions[key] = value

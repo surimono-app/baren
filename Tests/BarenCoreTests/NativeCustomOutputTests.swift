@@ -113,7 +113,7 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
-    func testNativeDirectOutputPreservesReaderPaperAndPhysicalScale() throws {
+    func testNativeDirectOutputUsesReaderMarginsPaperAndPhysicalScale() throws {
         for scale in [80, 137, 200] {
             for paper in [(105.0, 148.0), (148.0, 210.0)] {
                 let reader = ReaderPageLayout(paperWidthMM: paper.0, paperHeightMM: paper.1,
@@ -124,11 +124,69 @@ final class NativeCustomOutputTests: XCTestCase {
                 XCTAssertEqual(doc.pages.count, 1)
                 XCTAssertEqual(page.widthSP, frame.width)
                 XCTAssertEqual(page.heightSP, frame.height)
-                // A primitive shipout has the backend origin, not article's
-                // margin frame. Reader scales that absolute point once.
-                XCTAssertEqual(page.runs.first?.xSP, frame.physical(PageCoordinateOrigin.physicalOneInchSP))
+                XCTAssertEqual(page.runs.first?.xSP, frame.physical(frame.left))
+                XCTAssertEqual(page.runs.first?.ySP, frame.physical(frame.top + 10 * 65_536))
                 XCTAssertEqual(page.runs.first?.sizeSP, frame.physical(10 * 65_536))
             }
+        }
+    }
+
+    func testReaderCustomCopiesPreserveAdditionalOffsetsAndRestoreStandardMargins() throws {
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        let frame = try ReaderPageFrame(reader)
+        let doc = try compile(#"\noindent\pdfsavepos\write16{NATIVE:pos=\the\pdflastxpos/\the\pdflastypos}A\newpage\noindent\pdfsavepos\write16{NATIVE:pos=\the\pdflastxpos/\the\pdflastypos}B"#,
+            routine: #"\shipout\copy255{\advance\hoffset by1.25pt\advance\voffset by2.5pt\shipout\box255}\global\output\SavedOutput"#,
+            setup: #"\hoffset=7pt\voffset=-3pt"#, reader: reader)
+        XCTAssertEqual(doc.pages.count, 3)
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.text }, ["A", "A", "B"])
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.xSP }, [frame.physical(frame.left),
+            frame.physical(frame.left + 81_920), frame.physical(frame.left)])
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.ySP }, [frame.physical(frame.top + 655_360),
+            frame.physical(frame.top + 819_200), frame.physical(frame.top + 655_360)])
+        let positions = try doc.pages.map { page -> String in
+            let glyph = try XCTUnwrap(page.runs.first)
+            return "NATIVE:pos=\(glyph.xSP)/\(page.heightSP - glyph.ySP)"
+        }
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:pos=") }, positions)
+    }
+
+    func testReaderCustomMarginsRemainIndependentWhenTheirSumsMatch() throws {
+        let first = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        let second = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 10.75, right: 4.125, bottom: 6.25, left: 8.5), textScalePercent: 137)
+        let before = try ReaderPageFrame(first), after = try ReaderPageFrame(second)
+        XCTAssertEqual(before.measure, after.measure)
+        XCTAssertEqual(before.bodyHeight, after.bodyHeight)
+        let documents = try [first, second].map {
+            try compile(#"\noindent Alpha beta gamma delta"#, routine: #"\shipout\box255"#, reader: $0)
+        }
+        XCTAssertEqual(documents[0].pages.flatMap(\.runs).map(\.text),
+            documents[1].pages.flatMap(\.runs).map(\.text))
+        XCTAssertEqual(documents.map { $0.pages.first?.runs.first?.xSP },
+            [before.physical(before.left), after.physical(after.left)])
+        XCTAssertEqual(documents.map { $0.pages.first?.runs.first?.ySP },
+            [before.physical(before.top + 655_360), after.physical(after.top + 655_360)])
+    }
+
+    func testReaderCustomOriginIncludesCompactEdgeClearance() throws {
+        var reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 0, right: 0, bottom: 0, left: 0), textScalePercent: 137)
+        reader.compactHandout = true
+        let frame = try ReaderPageFrame(reader)
+        let doc = try compile(#"\noindent A"#, routine: #"\shipout\box255"#, reader: reader)
+        XCTAssertEqual(doc.pages.first?.runs.first?.xSP, frame.physical(163_840))
+        XCTAssertEqual(doc.pages.first?.runs.first?.ySP, frame.physical(819_200))
+    }
+
+    func testReaderCustomGlobalMarginChangesRemainExplicit() throws {
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        XCTAssertThrowsError(try compile(#"\noindent A"#,
+            routine: #"\global\advance\hoffset by1pt\shipout\box255"#, reader: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("Changing the page margins inside a document with a fixed reader layout is unsupported"),
+                String(describing: $0))
         }
     }
 

@@ -59,6 +59,12 @@ extension EngineJob {
     // Raw LaTeX side/top registers are offsets from the DVI origin. Recompute
     // the physical text area after e.g. a newgeometry or restoregeometry page break.
     func emitColumnOrigin() {
+        // A custom routine packs its own boxes; the suspended class frame
+        // must not become an extra offset inside that detached material.
+        // TeX assignments and scope restoration still update state. Direct
+        // shipout reads the current offsets, and persistent changes retain
+        // the custom handoff's explicit unsupported-layout check.
+        guard !isRunningNativeCustomOutput else { return }
         // DVI positions the driver origin at one physical inch, rounded to the nearest sp.
         let inch = PageCoordinateOrigin.physicalOneInchSP
         let odd = inch + state.dimensions["oddsidemargin", default: 0] + state.dimensions["hoffset", default: 0]

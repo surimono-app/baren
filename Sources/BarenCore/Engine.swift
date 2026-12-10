@@ -273,6 +273,7 @@ final class EngineJob {
     var horizontalBoxGroups: [Int: Bool] = [:]
     var readerPageFrame: ReaderPageFrame?
     var appliedReaderPageFrame = false
+    var readerDirectShipoutOrigin: (x: Int64, y: Int64)?
     var manuscriptPaperBeforeReaderFrame: (width: Int64, height: Int64)?
     var usesColumnGeometry = false
     var tracksColumnShipouts = false
