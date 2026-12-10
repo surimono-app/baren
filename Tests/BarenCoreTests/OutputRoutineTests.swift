@@ -38,7 +38,7 @@ final class OutputRoutineTests: XCTestCase {
         XCTAssertEqual(doc.pages.count, 2)
         let custom = source.replacingOccurrences(of: #"\oldout=\saveout"#, with: "")
         XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": custom])) {
-            XCTAssertTrue(String(describing: $0).contains("Custom TeX output routine"))
+            XCTAssertTrue(String(describing: $0).contains("Unsupported material in a packed vbox: \\wrong"), String(describing: $0))
         }
     }
 }

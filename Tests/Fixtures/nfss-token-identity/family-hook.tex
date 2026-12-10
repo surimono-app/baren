@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\AddToHook{ttfamily}{\edef\expected{\ttdefault}\same{hook}\f@family\expected}
+\begin{document}
+\ttfamily\noindent A
+\end{document}

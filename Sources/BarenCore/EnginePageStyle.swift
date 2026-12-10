@@ -207,6 +207,10 @@ extension EngineJob {
     }
 
     func advanceLayoutProbe() throws {
+        if isRunningNativeCustomOutput {
+            try advanceNativeCustomOutputProbe()
+            return
+        }
         if isMeasuringNativeColumn {
             try advanceNativeColumnProbe()
             return
@@ -229,6 +233,10 @@ extension EngineJob {
             pageProbe?.needsNativeColumnOutput = { [weak self] in
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.needsLiveNativeColumnOutput()
+            }
+            pageProbe?.applyNativeCustomOutput = { [weak self] column in
+                guard let self else { throw BarenError("Page output outside its document") }
+                return try self.applyNativeCustomOutput(column)
             }
             pageProbe?.applyNativeColumnOutput = { [weak self] column, consume in
                 guard let self else { throw BarenError("Page output outside its document") }

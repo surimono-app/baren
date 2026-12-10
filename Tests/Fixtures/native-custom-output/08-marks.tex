@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\typeout{CUSTOM:marks=\topmark/\firstmark/\botmark}\shipout\box255}
+\begin{document}
+\mark{Start}\noindent A\mark{One}\newpage\noindent B\mark{Two}
+\newpage\output\SavedOutput
+\end{document}

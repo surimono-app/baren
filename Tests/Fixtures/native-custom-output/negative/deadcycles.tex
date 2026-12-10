@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\maxdeadcycles=2
+\output{\setbox0\box255}
+\begin{document}
+\noindent A\newpage\noindent B\newpage\noindent C
+\newpage\output\SavedOutput
+\end{document}

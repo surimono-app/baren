@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\noindent
+\def\expected{cmr}\fontfamily{cmr}\bfseries\same{bold-family}\f@family\expected
+\def\expected{bx}\same{bold-series}\f@series\expected A
+\normalfont\itshape\def\expected{it}\same{italic-shape}\f@shape\expected B
+\normalfont\slshape\def\expected{sl}\same{slanted-shape}\f@shape\expected C
+\normalfont\scshape\def\expected{sc}\same{smallcaps-shape}\f@shape\expected D
+\normalfont\upshape\def\expected{n}\same{upright-shape}\f@shape\expected E
+\end{document}

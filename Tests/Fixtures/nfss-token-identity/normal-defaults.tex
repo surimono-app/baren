@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\ttfamily\bfseries\itshape\normalfont
+\edef\expected{\familydefault}\same{family}\f@family\expected
+\edef\expected{\seriesdefault}\same{series}\f@series\expected
+\edef\expected{\shapedefault}\same{shape}\f@shape\expected
+\edef\expected{\encodingdefault}\same{encoding}\f@encoding\expected
+\noindent A
+\end{document}

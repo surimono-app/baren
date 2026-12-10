@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{outside}
+\output{\def\Scope{inside}\maxdepth=0pt\shipout\box255}
+\begin{document}
+\noindent A\write16{CUSTOM:write=\Scope/\number\maxdepth}\newpage\typeout{CUSTOM:body=\Scope/\number\maxdepth}
+\newpage\output\SavedOutput
+\end{document}

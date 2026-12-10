@@ -249,10 +249,9 @@ extension EngineJob {
         state.font.isNull = false
         guard state.font.face != face else { return }
         state.font.face = face
-        if face.hasDeclaredSize { emit(.fontFace(face)); return }
-        setTokenMacro("f@family", symbolList(face == .sans ? "cmss" : "cmr", point))
-        setTokenMacro("f@series", symbolList(face == .bold ? "bx" : "m", point))
-        setTokenMacro("f@shape", symbolList(face.shape, point))
+        // The selected physical face does not replace the NFSS request.
+        // In particular, reconstructing f@family as a string loses category
+        // codes that packages compare with ifx after a font selection.
         emit(.fontFace(face))
     }
 

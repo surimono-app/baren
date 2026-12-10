@@ -291,6 +291,7 @@ struct ParagraphLayout {
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: (() throws -> Bool)?
     var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
+    var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
@@ -460,7 +461,8 @@ struct ParagraphLayout {
     private var capturedNativeLineOrigin: Int64 = 0
     private var capturedNativeLineMigrations: [LayoutMark] = []
     private var recordsNativeColumnNodes: Bool {
-        (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil) && enclosingLayouts.isEmpty && measuredBoxDepth == 0
+        (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil)
+            && enclosingLayouts.isEmpty && measuredBoxDepth == 0
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private var leaderPacking = HorizontalLeaderPacking()
@@ -2291,7 +2293,8 @@ struct ParagraphLayout {
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
         let useLiveColumn = try needsNativeColumnOutput?() ?? false
-        if captureNativeColumnMaterial != nil || useLiveColumn {
+        let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
+        if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
             if point.bottomFill {
                 let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
@@ -2312,6 +2315,14 @@ struct ParagraphLayout {
                     hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
                 measurementLayout: try nativeColumnMeasurementLayout())
             try captureNativeColumnMaterial?(column)
+            if useCustomOutput, let applyNativeCustomOutput {
+                guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
+                    throw BarenError("A custom native output handoff requires a single unframed column")
+                }
+                let output = try applyNativeCustomOutput(column)
+                return try completeSelectedColumn(at: point, dimensions: dimensions,
+                    carriedNotes: carriedNotes, customOutput: output)
+            }
             if useLiveColumn, let applyNativeColumnOutput {
                 if let customOutputAt {
                     throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
@@ -2337,7 +2348,8 @@ struct ParagraphLayout {
     }
 
     private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
-        carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil)
+        carriedNotes: [ColumnFootnote], nativeOutput: NativeColumnOutput? = nil,
+        customOutput: NativeCustomOutput? = nil)
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         let cut = point.cut
         let index = pages.count - 1
@@ -2365,6 +2377,7 @@ struct ParagraphLayout {
         let savedVerticalFlex = pendingVerticalFlex
         let savedContributedShrink = contributedPendingShrink
         let savedPrevious = previousLine
+        let savedPreviousDepth = previousDepthOverride ?? previousLine?.depth ?? (-1000 * sp)
         let savedCursor = cursor
         let savedGlueBreak = glueBreakAllowed
         let previousLeft = left
@@ -2381,10 +2394,37 @@ struct ParagraphLayout {
             adoptNativeColumnMaterial(nativeOutput.material)
             try setDimension("maxdepth", nativeOutput.maximumDepth)
         }
-        try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
-            nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
+        if let customOutput {
+            guard index == shippedPages, pages.count == shippedPages + 1 else {
+                throw BarenError("A custom native output handoff has an unexpected pending physical page")
+            }
+            // The routine owns box255 and its writes. Never ship the painted
+            // source page as well, even when the routine deliberately ships none.
+            pages.removeLast()
+            pendingIO.removeValue(forKey: index)
+            runningMarks.removeValue(forKey: index)
+            guard pages.count + customOutput.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
+            pages.append(contentsOf: customOutput.pages)
+            shippedPages += customOutput.pages.count
+            adoptNativeColumnMaterial(customOutput.material)
+            assignPageNumber(customOutput.pageNumber, localDepth: nil)
+            try setDimension("maxdepth", customOutput.maximumDepth)
+            verticalPageSize = customOutput.verticalPageSize
+            customOutputAt = customOutput.customOutputAt
+            // fire_up changes the page list, not the surrounding vertical
+            // nest's prev_depth. The routine has its own internal sentinel.
+            previousDepthOverride = savedPreviousDepth
+        } else {
+            try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
+                nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
+        }
         clearPageHistory()
         needPage = true
+        let customPrefix = customOutput?.returnedPrefix ?? []
+        pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
+        if recordsNativeColumnNodes {
+            nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
+        }
         guard !remainingBoxes.isEmpty || !remainingWrites.isEmpty || !remainingMarks.isEmpty
                 || !remainingAnchors.isEmpty || !remainingRuns.isEmpty || !remainingRules.isEmpty
                 || !(remainingOrder?.isEmpty ?? true) || !carriedNotes.isEmpty else {
@@ -2423,8 +2463,8 @@ struct ParagraphLayout {
             let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
             prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
             prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
-            pendingMarks.insert(contentsOf: prefix, at: 0)
-            nativeColumnNodes = remainingNativeNodes.filter { !$0.discardableAtPageTop }
+            pendingMarks.insert(contentsOf: prefix, at: customPrefix.count)
+            nativeColumnNodes += remainingNativeNodes.filter { !$0.discardableAtPageTop }
             previousLine = nil
             return nil
         }
@@ -2440,7 +2480,7 @@ struct ParagraphLayout {
         let offset = cut.boxes == 0 ? top - previousTop
             : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
         nativeColumnLines = remainingNativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
-        var nativePrefixDelta = 0
+        var nativePrefixDelta = recordsNativeColumnNodes ? customPrefix.count : 0
         if recordsNativeColumnNodes {
             var beforeFirstBox = cut.boxes > 0
             for node in remainingNativeNodes {
@@ -4857,7 +4897,19 @@ extension ParagraphLayout {
         child.lineSkipLimit = lineSkipLimit
         child.paragraphIndent = paragraphIndent
         child.paragraphSkip = paragraphSkip
+        // Box measurement retains its own text width, but a direct shipout
+        // from a custom output routine needs the actual physical paper.
+        child.paperWidth = paperWidth
+        child.paperHeight = paperHeight
+        child.pdfMedia = pdfMedia
         return child
+    }
+
+    func nativeCustomOutputPages() throws -> [BarenPage] {
+        guard pages.count == shippedPages, canCaptureExplicitOutput else {
+            throw BarenError("Unprocessed physical material in a custom native output handoff")
+        }
+        return pages
     }
 
     private mutating func adoptNativeColumnMaterial(_ measured: ParagraphLayout) {

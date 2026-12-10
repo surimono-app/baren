@@ -96,7 +96,18 @@ extension EngineJob {
     }
 
     func setTextField(_ field: String, _ value: String) {
-        setTokenMacro("f@" + field, symbolList(value, point))
+        // These strings are literals in the format, whose letters were read
+        // with category 11. User-supplied requests use the token overload so
+        // their own categories survive the equivalent of an NFSS edef.
+        let tokens = value.unicodeScalars.map { scalar in
+            let letter = (65...90).contains(scalar.value) || (97...122).contains(scalar.value)
+            return TeXToken(symbol: .character(scalar, scalar == " " ? 10 : letter ? 11 : 12), point: point)
+        }
+        setTextField(field, tokens: tokens)
+    }
+
+    func setTextField(_ field: String, tokens: [TeXToken]) {
+        setTokenMacro("f@" + field, tokens)
         if field == "encoding" { updateEncodingRequest() }
         state.font.explicitFields = true
     }
@@ -156,7 +167,7 @@ extension EngineJob {
 
     func selectTextDeclaration(_ command: String) throws {
         func reset(_ field: String, to macro: String) throws {
-            setTextField(field, try textValue([controlToken(macro)]))
+            setTextField(field, tokens: try expandList([controlToken(macro)], use: .macroReplacement))
         }
         switch command {
         case "normalfont":

@@ -21,7 +21,7 @@ extension EngineJob {
               !isApplyingPageCounterActions, !inMathMode, !inTwoColumns else {
             throw fail("Direct shipout requires a single-column explicit output routine", at: source)
         }
-        guard readerPageFrame == nil else {
+        guard readerPageFrame == nil || isRunningNativeCustomOutput else {
             throw fail("Direct shipout with a Reader page override is unsupported", at: source)
         }
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {

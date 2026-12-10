@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\fontfamily{\noexpand\latefamily}
+\def\expected{\latefamily}\same{unexpanded}\f@family\expected
+\def\latefamily{cmtt}\selectfont
+\same{after-selection}\f@family\expected
+\typeout{BAREN-NFSS-TOKENS:PHYSICAL=\fontname\font}
+\noindent A
+\end{document}

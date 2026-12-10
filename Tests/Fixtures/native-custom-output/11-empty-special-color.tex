@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\copy255\shipout\box255}
+\begin{document}
+\special{}\special{color rgb .25 .5 .75}\noindent A\special{}\special{color rgb 0 0 0}B
+\newpage\output\SavedOutput
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\setbox0\box255}
+\begin{document}
+\noindent A\write16{CUSTOM:must-not-ship}\newpage\output\SavedOutput\noindent B
+\newpage\output\SavedOutput
+\end{document}

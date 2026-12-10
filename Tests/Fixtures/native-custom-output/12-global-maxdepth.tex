@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\global\maxdepth=0pt\shipout\box255}
+\begin{document}
+\noindent Ag\newpage\typeout{CUSTOM:maxdepth=\number\maxdepth}\noindent Bq
+\newpage\output\SavedOutput
+\end{document}

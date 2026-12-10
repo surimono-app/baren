@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{outside}
+\output{\def\Scope{inside}\shipout\box255\global\output\SavedOutput
+  \write16{CUSTOM:returned=\Scope/\number\count0}\mark{Returned}\special{}
+  \special{color rgb .25 .5 .75}}
+\begin{document}
+\noindent A\newpage\noindent B\special{color rgb 0 0 0}C
+\newpage\output\SavedOutput
+\end{document}

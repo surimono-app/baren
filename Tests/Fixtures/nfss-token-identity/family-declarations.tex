@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\edef\wanted{\ttdefault}\ttfamily\same{tt}\f@family\wanted
+{\edef\wanted{\rmdefault}\rmfamily\same{rm}\f@family\wanted}
+\same{restored-tt}\f@family\wanted
+{\edef\wanted{\sfdefault}\sffamily\same{sf}\f@family\wanted}
+\same{restored-after-sf}\f@family\wanted
+\normalfont\edef\wanted{\familydefault}\same{normal}\f@family\wanted
+\noindent A
+\end{document}

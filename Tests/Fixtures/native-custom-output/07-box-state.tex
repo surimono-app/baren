@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\typeout{CUSTOM:box=\number\wd255/\number\ht255/\number\dp255}\typeout{CUSTOM:page=\number\pagegoal/\number\pagetotal/\number\pageshrink/\number\outputpenalty}\shipout\box255}
+\begin{document}
+\noindent Ag\par\vskip2pt plus3pt minus1pt\noindent Bq
+\newpage\output\SavedOutput
+\end{document}

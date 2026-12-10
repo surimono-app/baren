@@ -1,0 +1,117 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class NativeCustomOutputTests: XCTestCase {
+    private let initial = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \onecolumn\raggedbottom\pagestyle{empty}
+    """#
+    private func compile(_ body: String, routine: String,
+                         setup: String = "", reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        let source = #"\documentclass{probe}\makeatletter\newtoks\SavedOutput\SavedOutput=\output"#
+            + setup + #"\output{"# + routine + #"}\begin{document}"# + body
+            + #"\newpage\output\SavedOutput\end{document}"#
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+            maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
+    }
+
+    func testNativeParagraphShipsTheActualOutputBox() throws {
+        let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
+            routine: #"\shipout\box255"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "AlphaBeta")
+        XCTAssertEqual(doc.pages[0].runs.first?.xSP, PageCoordinateOrigin.physicalOneInchSP)
+    }
+
+    func testDiscardedNativePageDoesNotShipItsDeferredWrite() throws {
+        let doc = try compile(#"\noindent A\write16{NATIVE:discarded}\newpage\output\SavedOutput\noindent B"#,
+            routine: #"\setbox0\box255"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "B")
+        XCTAssertFalse(doc.messages.contains("NATIVE:discarded"))
+    }
+
+    func testCopiedNativePageShipsTwiceWithIndependentWrites() throws {
+        let doc = try compile(#"\noindent A\write16{NATIVE:write=\number\count9/\number\deadcycles}"#,
+            routine: #"\count9=3\shipout\copy255\count9=7\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "A"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:") },
+            ["NATIVE:write=3/1", "NATIVE:write=7/0"])
+    }
+
+    func testLocalOutputDefinitionsAreVisibleToWritesAndThenRestored() throws {
+        let doc = try compile(#"\noindent A\write16{NATIVE:write=\Scope}\newpage\typeout{NATIVE:body=\Scope}"#,
+            routine: #"\def\Scope{inside}\shipout\box255"#, setup: #"\def\Scope{outside}"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:") },
+            ["NATIVE:write=inside", "NATIVE:body=outside"])
+    }
+
+    func testCustomOutputCanRestoreTheStandardRoutineGlobally() throws {
+        let doc = try compile(#"\noindent A\newpage\noindent B"#,
+            routine: #"\global\output\SavedOutput\shipout\box255"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        XCTAssertEqual(doc.pages[0].runs.first?.xSP, PageCoordinateOrigin.physicalOneInchSP)
+        XCTAssertEqual(doc.pages[1].runs.first?.xSP, PageCoordinateOrigin.physicalOneInchSP + 62 * 65_536)
+    }
+
+    func testReturnedWritesWaitForTheNextPageAndUseTheRestoredScope() throws {
+        let doc = try compile(#"\noindent A\newpage\noindent B"#,
+            routine: #"\def\Scope{inside}\shipout\box255\global\output\SavedOutput\write16{NATIVE:return=\Scope}\mark{Returned}\special{}"#,
+            setup: #"\def\Scope{outside}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:") }, ["NATIVE:return=outside"])
+        XCTAssertTrue(doc.pages[1].rules.contains { $0.dviEmptySpecial != nil })
+    }
+
+    func testCustomOutputPreservesTheOuterPreviousDepth() throws {
+        let doc = try compile(#"\noindent Ag\par\dimen8=\prevdepth\typeout{NATIVE:before=\number\dimen8}\newpage\dimen8=\prevdepth\typeout{NATIVE:after=\number\dimen8}"#,
+            routine: #"\dimen8=\prevdepth\typeout{NATIVE:inner=\number\dimen8}\shipout\box255"#)
+        let before = try XCTUnwrap(doc.messages.first { $0.hasPrefix("NATIVE:before=") })
+        let after = try XCTUnwrap(doc.messages.first { $0.hasPrefix("NATIVE:after=") })
+        XCTAssertEqual(before.replacingOccurrences(of: "before=", with: "after="), after)
+        XCTAssertTrue(doc.messages.contains("NATIVE:inner=-65536000"))
+    }
+
+    func testUnconsumedNativeOutputBoxIsDiagnosed() throws {
+        XCTAssertThrowsError(try compile(#"\noindent A"#, routine: #"\relax"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Output routine did not use all of box 255"), String(describing: $0))
+        }
+    }
+
+    func testReturnedNativeOutputMaterialHasAnExplicitBoundary() throws {
+        XCTAssertThrowsError(try compile(#"\noindent A"#, routine: #"\unvbox255"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Returned material from a custom native output routine is unsupported"), String(describing: $0))
+        }
+    }
+
+    func testRepeatedDiscardedNativePagesObeyTheExistingDeadCycleLimit() throws {
+        XCTAssertThrowsError(try compile(#"\noindent A\newpage\noindent B\newpage\noindent C"#,
+            routine: #"\setbox0\box255"#, setup: #"\maxdeadcycles=2"#)) {
+            XCTAssertTrue(String(describing: $0).contains("2 consecutive dead cycles"), String(describing: $0))
+        }
+    }
+
+    func testNativeDirectOutputPreservesReaderPaperAndPhysicalScale() throws {
+        for scale in [80, 137, 200] {
+            for paper in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: paper.0, paperHeightMM: paper.1,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: scale)
+                let frame = try ReaderPageFrame(reader)
+                let doc = try compile(#"\noindent A"#, routine: #"\shipout\box255"#, reader: reader)
+                let page = try XCTUnwrap(doc.pages.first)
+                XCTAssertEqual(doc.pages.count, 1)
+                XCTAssertEqual(page.widthSP, frame.width)
+                XCTAssertEqual(page.heightSP, frame.height)
+                // A primitive shipout has the backend origin, not article's
+                // margin frame. Reader scales that absolute point once.
+                XCTAssertEqual(page.runs.first?.xSP, frame.physical(PageCoordinateOrigin.physicalOneInchSP))
+                XCTAssertEqual(page.runs.first?.sizeSP, frame.physical(10 * 65_536))
+            }
+        }
+    }
+}

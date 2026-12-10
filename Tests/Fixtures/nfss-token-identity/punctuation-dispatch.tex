@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\def\punctuation#1#2{\ifx\f@family\ttdefault#1\relax\else#2\fi}
+\begin{document}
+\small\ttfamily\edef\ttdefault{\ttdefault}
+\same{typewriter}\f@family\ttdefault
+\noindent A\punctuation*\textasteriskcentered B\punctuation<\textless C\punctuation>\textgreater D\punctuation{\char92}\textbackslash E\punctuation{\char95}\textunderscore F\punctuation{\char123}\textbraceleft G\punctuation|\textbar H\punctuation{\char125}\textbraceright I\par
+\end{document}

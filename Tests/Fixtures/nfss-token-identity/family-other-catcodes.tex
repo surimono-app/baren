@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\edef\other{\detokenize{cmtt}}
+\fontfamily{\other}\selectfont\same{other-request}\f@family\other
+\def\letter{cmtt}\same{different-category}\f@family\letter
+\let\ttdefault\other\ttfamily\same{other-default}\f@family\other
+\noindent A
+\end{document}

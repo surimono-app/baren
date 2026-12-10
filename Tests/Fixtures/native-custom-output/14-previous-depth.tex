@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\dimen8=\prevdepth\typeout{CUSTOM:inner=\number\dimen8}\shipout\box255}
+\begin{document}
+\noindent Ag\par\dimen8=\prevdepth\typeout{CUSTOM:before=\number\dimen8}
+\newpage\dimen8=\prevdepth\typeout{CUSTOM:after=\number\dimen8}
+\noindent Bq\par\dimen8=\prevdepth\typeout{CUSTOM:second=\number\dimen8}
+\newpage\output\SavedOutput
+\end{document}

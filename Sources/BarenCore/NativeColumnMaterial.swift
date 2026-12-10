@@ -105,3 +105,15 @@ struct NativeColumnOutput {
     let material: ParagraphLayout
     let pageDimensions: StandardOutputDimensions
 }
+
+// Unlike @makecol, an output token list may ship zero or several pages. The
+// already-painted native page is only a provisional source of original nodes.
+struct NativeCustomOutput {
+    let pages: [BarenPage]
+    let returnedPrefix: [(LayoutMark, SourcePoint)]
+    let material: ParagraphLayout
+    let pageNumber: Int64
+    let maximumDepth: Int64
+    let verticalPageSize: Int64
+    let customOutputAt: SourcePoint?
+}

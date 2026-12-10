@@ -1,0 +1,159 @@
+// A selected native page becomes real TeX box255 before its custom output
+// token list runs. Physical pages are only those explicitly shipped by it.
+extension EngineJob {
+    func applyNativeCustomOutput(_ column: NativeColumnMaterial) throws -> NativeCustomOutput {
+        let source = state.customOutputAt ?? point
+        guard column.unsupportedReasons.isEmpty else {
+            throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
+        }
+        guard !isRunningNativeCustomOutput, !isMeasuringNativeColumn,
+              !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
+              explicitOutput.activeDimensions == nil, !explicitOutput.hasPending,
+              standardOutputDimensions == nil, !inMathMode,
+              pending.isEmpty, verticalBoxLevels.isEmpty, !inTwoColumns,
+              state.globalDefinitions == 0, saved.count < 512 else {
+            throw fail("Nested or pending material in a custom native output handoff is unsupported", at: source)
+        }
+        guard explicitOutput.deadCycles < state.maxDeadCycles else {
+            throw fail("Output loop: " + String(explicitOutput.deadCycles) + " consecutive dead cycles", at: source)
+        }
+        guard state.boxes[255] == nil else { throw fail("Output box 255 is not void before page output", at: source) }
+        guard let program = state.tokenLists[Self.outputRegister], program.first?.symbol.category == 1 else {
+            throw fail("A custom output routine must contain a balanced group", at: source)
+        }
+        for id in Set(column.deferredOperations) {
+            guard io.pending[id] != nil || io.storedWrites[id] != nil else {
+                throw fail("Missing native column stream operation", at: source)
+            }
+        }
+        let oldLayout = pageProbe
+        let oldIndex = pageProbeIndex
+        let firstEvent = events.count
+        let oldGeometry = explicitGeometry
+        let oldSpanningDirty = spanningSettingsDirty
+        let oldState = state
+        let oldHyphenCharacters = fontHyphenCharacters
+        let oldMarks = activeOutputMarks
+        let scopeDepth = saved.count
+        pageProbe = column.measurementLayout
+        pageProbeIndex = firstEvent
+        isRunningNativeCustomOutput = true
+        defer {
+            events.removeSubrange(firstEvent..<events.count)
+            pageProbe = oldLayout
+            pageProbeIndex = oldIndex
+            explicitGeometry = oldGeometry
+            spanningSettingsDirty = oldSpanningDirty
+            activeOutputMarks = oldMarks
+            explicitOutput.activeDimensions = nil
+            explicitOutput.tracksListTail = false
+            explicitOutput.lastExamined = ExplicitOutputListTail()
+            pageDiscardList.removeAll(keepingCapacity: true)
+            isRunningNativeCustomOutput = false
+        }
+        // Ownership moves once from the provisional native page to box255.
+        // Copying it creates fresh pending operations at each actual shipout.
+        for id in Set(column.deferredOperations) {
+            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+        }
+        var measurement = pageProbe!
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID) {
+            let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
+            return .deferredIO(id, savesPosition: false, source)
+        }
+        pageProbe = measurement
+        let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+        storeBox(original, in: 255, global: true)
+        explicitOutput.activeDimensions = column.entry.dimensions
+        explicitOutput.marks = column.entry.marks
+        activeOutputMarks = column.entry.marks
+        explicitOutput.deadCycles += 1
+        try writeIntegerParameter("outputpenalty", column.entry.penalty, global: true)
+        try push(program)
+        let returned = try packVerticalBox(.output)
+        try advanceNativeCustomOutputProbe()
+        guard state.boxes[255] == nil else {
+            throw fail("Output routine did not use all of box 255", at: source)
+        }
+        guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
+              afterAssignmentToken == nil else {
+            throw fail("Unbalanced groups or pending assignment in a custom native output routine", at: source)
+        }
+        // Nonpainting nodes return ahead of the unprocessed contribution
+        // suffix. They must neither create a page nor execute their writes
+        // until an actual subsequent physical page ships.
+        var prefix: [(LayoutMark, SourcePoint)] = []
+        for node in returned.verticalList ?? [] {
+            switch node {
+            case let .mark(mark, point): prefix.append((.pageMark(.tex(mark)), point))
+            case let .deferredIO(id, savesPosition, point):
+                let copies = try copyStoredOperations([id], stored: false)
+                guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
+                prefix.append((savesPosition ? .savePosition(copy) : .write(copy), point))
+            case let .color(color, point): prefix.append((.color(color), point))
+            case let .emptySpecial(point): prefix.append((.emptySpecial, point))
+            case .pgfDeclaration(let special): prefix.append((.pgf(special), special.source))
+            default:
+                // Returning a box, glue or penalty can reenter output before
+                // the suspended paragraph resumes. Do not silently flatten it.
+                throw fail("Returned material from a custom native output routine is unsupported", at: source)
+            }
+        }
+        let supportedDimensions: Set<String> = ["vsize", "maxdepth"]
+        let font = state.font
+        let originalFont = oldState.font
+        guard state.dimensions.filter({ !supportedDimensions.contains($0.key) })
+                == oldState.dimensions.filter({ !supportedDimensions.contains($0.key) }),
+              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              state.pagePenalties == oldState.pagePenalties,
+              state.explicitPDFMedia.width == oldState.explicitPDFMedia.width,
+              state.explicitPDFMedia.height == oldState.explicitPDFMedia.height,
+              state.raggedBottom == oldState.raggedBottom,
+              state.pageStyle == oldState.pageStyle, state.classHeadID == oldState.classHeadID,
+              state.plainFolio == oldState.plainFolio, state.pageFormat == oldState.pageFormat,
+              state.holdingInserts == oldState.holdingInserts,
+              font.isNull == originalFont.isNull, font.face == originalFont.face,
+              font.explicitFields == originalFont.explicitFields,
+              font.sizeSP == originalFont.sizeSP, font.baselineSP == originalFont.baselineSP,
+              font.spreadSP == originalFont.spreadSP, font.selectedRequestSP == originalFont.selectedRequestSP,
+              font.declaredSizeSP == originalFont.declaredSizeSP, font.pending == originalFont.pending,
+              font.selections == originalFont.selections,
+              state.spaceFactorCodes == oldState.spaceFactorCodes,
+              fontHyphenCharacters == oldHyphenCharacters else {
+            throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)
+        }
+        guard let material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
+        return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returnedPrefix: prefix, material: material,
+            pageNumber: material.pageNumber, maximumDepth: state.dimensions["maxdepth", default: 0],
+            verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt)
+    }
+
+    func advanceNativeCustomOutputProbe() throws {
+        flushText()
+        while pageProbeIndex < events.count {
+            let event = events[pageProbeIndex]
+            switch event {
+            case .textBoundary, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
+                 .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
+                 .fontHyphenation, .textFontParameter, .spaceFactorCodes, .outputParameter,
+                 .pageNumber, .restorePageCounter, .pdfMedia, .directShipout:
+                break
+            case .hyphenationExceptions, .languageHyphenationExceptions:
+                throw fail("Hyphenation table changes in a custom native output routine are unsupported")
+            default:
+                guard pageProbe?.isMeasuringNativeColumnBox == true else {
+                    throw fail("Outer layout material from a custom native output routine is unsupported")
+                }
+            }
+            guard var builder = pageProbe else { throw fail("Missing custom native output layout") }
+            pageProbe = nil
+            do { try builder.consume(event) }
+            catch { pageProbe = builder; throw error }
+            pageProbe = builder
+            pageProbeIndex += 1
+            // A write in the first copy must observe the output group's
+            // current state before a second shipout or subsequent assignment.
+            try applyStandardOutputTransitions(pageProbe!.takeStandardOutputTransitions())
+        }
+    }
+}

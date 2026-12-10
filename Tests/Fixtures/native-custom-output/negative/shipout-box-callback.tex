@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\everyhbox{\typeout{CUSTOM:box-hook}}\shipout\box255}
+\begin{document}
+\noindent A
+\newpage\output\SavedOutput
+\end{document}

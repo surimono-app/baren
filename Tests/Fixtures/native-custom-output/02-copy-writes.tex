@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\count9=3\shipout\copy255\count9=7\shipout\box255}
+\begin{document}
+\noindent A\write16{CUSTOM:write=\number\count9/\number\deadcycles}
+\newpage\output\SavedOutput
+\end{document}

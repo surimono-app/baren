@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\AddToHook{shipout/before}{\typeout{CUSTOM:hook}}
+\output{\shipout\box255}
+\begin{document}
+\noindent A
+\newpage\output\SavedOutput
+\end{document}

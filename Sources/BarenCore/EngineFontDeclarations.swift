@@ -112,15 +112,49 @@ extension EngineJob {
     }
 
     func requestFontField(_ field: String) throws {
-        let value = try textArg()
+        let tokens = try expandList(argument(), use: field == "family" ? .macroReplacement : .ordinary)
+        if field == "family" {
+            // fontfamily performs an edef, without loading a face yet. A
+            // noexpand/protected control can be defined before selectfont.
+            setTextField(field, tokens: tokens)
+            return
+        }
+        let value = try expandedFontFieldText(tokens)
         if field == "encoding", engineProfile.isJapanese, pageProfileActive, engineProfile.isKanjiEncoding(value) {
             requestKanjiField(field, value: value)
             return
         }
         if field == "encoding", availableForDefinition(.control("T@" + value)) { throw fail("Unknown font encoding: " + value) }
-        setTokenMacro("f@" + field, symbolList(field == "series" ? normalizedSeries(value) : value, point))
-        if field == "encoding" { updateEncodingRequest() }
-        state.font.explicitFields = true
+        var body = tokens
+        // LaTeX's redundant-medium matcher is token-delimited: only the
+        // format's letter-category series spellings match its lookup list.
+        if field == "series", tokens.allSatisfy({ $0.symbol.category == 11 }),
+           normalizedSeries(value) != value {
+            if value == "mm" { body = [] }
+            else if let index = body.firstIndex(where: { $0.symbol == .character("m", 11) }) {
+                body.remove(at: index)
+            }
+        }
+        setTextField(field, tokens: body)
+    }
+
+    private func expandedFontFieldText(_ tokens: [TeXToken]) throws -> String {
+        // The request has already been expanded once. Calling textValue here
+        // would expand a noexpand token a second time, changing the existing
+        // encoding/series/shape scanner's accepted boundary and side effects.
+        var value = ""
+        for token in tokens {
+            if let literal = token.symbol.literal, let category = token.symbol.category,
+               [10, 11, 12].contains(category) || category >= 16 {
+                value += literal
+            } else if case .control(let name) = token.symbol,
+                      ["%", "#", "$", "_", "&", "{", "}", " "].contains(name) {
+                value += name
+            } else if token.symbol.category != 1 && token.symbol.category != 2 {
+                throw fail("Expected text, found " + token.symbol.notation)
+            }
+        }
+        return value
     }
 
     func loadFontShape() throws {

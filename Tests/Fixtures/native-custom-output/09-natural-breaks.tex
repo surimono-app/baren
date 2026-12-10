@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\textheight=25pt
+\output{\shipout\box255\global\advance\count0 by1}
+\begin{document}
+\noindent A\par\noindent B\par\noindent C\par\noindent D\par\noindent E\par\noindent F
+\newpage\output\SavedOutput
+\end{document}

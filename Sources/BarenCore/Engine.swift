@@ -300,6 +300,8 @@ final class EngineJob {
     // The outer page is detached while a captured native column is packed
     // and its live helper executes in a separate measurement layout.
     var isMeasuringNativeColumn = false
+    // A custom routine executes against a detached physical-output layout.
+    var isRunningNativeCustomOutput = false
 
     static let layoutDefaults: [String: Int64] = [
         "paperwidth": 360, "paperheight": 220, "textwidth": 300, "textheight": 155,

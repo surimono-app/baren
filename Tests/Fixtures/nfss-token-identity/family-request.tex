@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\def\requested{cmtt}\fontfamily{\requested}\selectfont\same{request}\f@family\requested
+\def\nested{\requested}\fontfamily{\nested}\selectfont\same{nested}\f@family\requested
+{\fontfamily{cmr}\selectfont\def\expected{cmr}\same{local}\f@family\expected}
+\same{restored}\f@family\requested
+\noindent A
+\end{document}

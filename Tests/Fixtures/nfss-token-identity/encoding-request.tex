@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\def\same#1#2#3{\typeout{BAREN-NFSS-TOKENS:#1=\ifx#2#3 true\else false\fi}}
+\begin{document}
+\def\expected{OT1}\fontencoding{OT1}\selectfont
+\same{requested}\f@encoding\expected
+\same{current}\cf@encoding\expected
+\fontencoding{OT1}\same{unchanged-update}\enc@update\relax
+{\edef\other{\detokenize{OT1}}\fontencoding{\other}\enc@update
+\same{other-request}\f@encoding\other\same{other-current}\cf@encoding\other}
+\same{restored}\f@encoding\expected
+\noindent A
+\end{document}
