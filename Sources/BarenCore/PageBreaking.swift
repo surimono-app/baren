@@ -42,9 +42,14 @@ struct PageCut {
     var nativeLines = 0
     var nativeNodes = 0
 
-    func rebased(from cut: PageCut, adding headerRuns: Int, painted headerPaint: Int, nativePrefixDelta: Int = 0) -> PageCut {
-        PageCut(boxes: boxes - cut.boxes, runs: runs - cut.runs + headerRuns,
-                rules: rules - cut.rules, painted: painted - cut.painted + headerPaint, anchors: anchors - cut.anchors, writes: writes - cut.writes, marks: marks - cut.marks, footnotes: footnotes - cut.footnotes,
+    func rebased(from cut: PageCut, adding prefix: PageCut, nativePrefixDelta: Int = 0) -> PageCut {
+        // A resumed page can begin with nonpainting output material as well
+        // as header glyphs. Retained breakpoints must include those writes,
+        // rules and marks before counting the rebased body suffix.
+        PageCut(boxes: boxes - cut.boxes, runs: runs - cut.runs + prefix.runs,
+                rules: rules - cut.rules + prefix.rules, painted: painted - cut.painted + prefix.painted,
+                anchors: anchors - cut.anchors + prefix.anchors, writes: writes - cut.writes + prefix.writes,
+                marks: marks - cut.marks + prefix.marks, footnotes: footnotes - cut.footnotes,
                 nativeLines: nativeLines - cut.nativeLines, nativeNodes: nativeNodes - cut.nativeNodes + nativePrefixDelta)
     }
 }

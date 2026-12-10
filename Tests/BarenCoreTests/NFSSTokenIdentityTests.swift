@@ -89,4 +89,14 @@ final class NFSSTokenIdentityTests: XCTestCase {
             }
         }
     }
+
+    func testFamilyEdefRejectsInvalidParameterTokensBeforeSelection() throws {
+        for source in [#"\fontfamily{#}\fontfamily{cmr}"#,
+                       #"\fontfamily{#1}\fontfamily{cmr}"#,
+                       #"\def\familydefault{##}\normalfont"#] {
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("parameter"), "\(source): \($0)")
+            }
+        }
+    }
 }

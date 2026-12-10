@@ -1138,8 +1138,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 84684,
-      "sha256": "d7f52ddc8adbd328dec965e123379aea8159271c688895c14fc27c6ffbe0fc49",
+      "bytes": 84717,
+      "sha256": "f6e08c7d5a438a2ee0ec25988b3d13c3cb5488241a3b8f8d916ad966d732a012",
       "mode": "100644"
     },
     {
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 12312,
-      "sha256": "baa6b2ac2461047e7bd476cfce2be0863db00cc15452128bcb932a9db1bc4ba7",
+      "bytes": 12364,
+      "sha256": "2fe82bfd766cb69c16f8a62a411388dc88667651e0f221aca1e8c894f8b5b740",
       "mode": "100644"
     },
     {
@@ -1666,8 +1666,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 18990,
-      "sha256": "adb8cae2ef7f0092561ce0f2af47104c5485e0bf6ed4b05c75beb71503b5b142",
+      "bytes": 19394,
+      "sha256": "a30c3b15be8b3fb0e15f7fb9073f9d71e89b662bcb31fc637b081d5c888ba9bd",
       "mode": "100644"
     },
     {
@@ -1774,8 +1774,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineParagraphShape.swift",
-      "bytes": 5995,
-      "sha256": "fa8b0183256e1a757b5a8036b74e031c0c096a9236c27b78809fad2a6c94cf2a",
+      "bytes": 6346,
+      "sha256": "9379fd7b0db23098dbf25d4fd4b01573536923e01e41afdce88dd298b1c772f6",
       "mode": "100644"
     },
     {
@@ -2236,8 +2236,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 311467,
-      "sha256": "34b55dd69eca5057dd0aa2dbfa6ecb211afa4a4dc9f64299b4d342da6818a54e",
+      "bytes": 311462,
+      "sha256": "ca7cc49b9665442ab236b03b94ce4ee79203c0a8608ad7c41275d6b40f7af695",
       "mode": "100644"
     },
     {
@@ -2404,8 +2404,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 5228,
-      "sha256": "a50447da1c949d760ffb01c93fd8b329bbe2f6283622700a2f686cfaddb4deb4",
+      "bytes": 5523,
+      "sha256": "0eb2d978ff9a68800a43c34f19b1f70e0ad88a470098c29522a88922389bae91",
       "mode": "100644"
     },
     {
@@ -4888,8 +4888,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSTokenIdentityTests.swift",
-      "bytes": 4100,
-      "sha256": "966537005038e7670d6a84bbfe63b0abb8ecf0212a9f4ee134941a8c02ce1611",
+      "bytes": 4621,
+      "sha256": "3d2fb99a7edc9877884f158843eb3a936b4a9dff1fe34cbb6bac7a70e79e3f9d",
       "mode": "100644"
     },
     {
@@ -4912,8 +4912,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeCustomOutputTests.swift",
-      "bytes": 6744,
-      "sha256": "746595f1ec807eeca4a9fe728f94d2c307b2919fc7c1f3d6f0b93732c88834f1",
+      "bytes": 8750,
+      "sha256": "026b9411083432094e4a87c55d277d8063f1c8889b14c5499f17491865bf1c87",
       "mode": "100644"
     },
     {
@@ -18135,9 +18135,33 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/native-custom-output/15-page-counter-scope.tex",
+      "bytes": 587,
+      "sha256": "301d83981b2a9a7779280e2ab63f84634c4d81771dbaa5f61180049a9c0a8461",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/native-custom-output/16-returned-prefix-natural.tex",
+      "bytes": 481,
+      "sha256": "3de1cd69ef3b9a888c452bf77f017f0881fc2da7ecc81705ef15373dbf46a103",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/native-custom-output/17-global-vsize.tex",
+      "bytes": 549,
+      "sha256": "0771bffb02b62edf81768030768e3b8850ae4d8d2363e85c9d1369fa9babb942",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/native-custom-output/README.md",
+      "bytes": 2896,
+      "sha256": "9df432ce9b5318addfb958ee8378dbb2b63eb4a0afebbd8d6f9f532ce72eaabb",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/native-custom-output/expected.json",
-      "bytes": 28452,
-      "sha256": "f965683f8d39fab7bb8181ccc33d61f33427a91e29252bb2669d933d63391777",
+      "bytes": 39150,
+      "sha256": "e5dcca61ffa59d14fd56d31b0e974a5fa1ea874cfd9b496172e4d4df54d19950",
       "mode": "100644"
     },
     {
@@ -28348,8 +28372,8 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 2940,
-      "sha256": "f9dff4e03ae05abb49af24e4ee0811b6119524b23567e915eee6c70313217e83",
+      "bytes": 7109,
+      "sha256": "ceae069fa5f97e49420ec5adde436855aa7a5c4d68296433bff9c72598b80474",
       "mode": "100644"
     },
     {

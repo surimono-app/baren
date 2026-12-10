@@ -59,6 +59,11 @@ extension EngineJob {
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment at standard paragraph entry is unsupported")
         }
+        // A custom vertical list can hold a nonpainting prefix before the
+        // first paragraph. Return it while still in vertical mode; waiting
+        // for the first character would move its special/write to the line
+        // baseline after an explicit noindent or an everypar entry.
+        try prepareExplicitOutputText(at: token.point)
         if name == "indent" || name == "noindent" { emit(.indent(name == "indent", token.point)) }
         else if state.dimensions["parindent"] == 0 {
             // A zero-width indent box is still present when everypar starts.

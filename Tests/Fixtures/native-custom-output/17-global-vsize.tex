@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\textheight=25pt\parindent=0pt\clubpenalty=0\widowpenalty=0
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{CUSTOM:page=\number\pagegoal/\number\pagetotal/\number\outputpenalty}
+  \global\vsize=37pt\shipout\box255\global\advance\count0 by1}
+\begin{document}
+\noindent A\par\noindent B\par\noindent C\par\noindent D\par
+\noindent E\par\noindent F\par\noindent G\par\noindent H\par
+\noindent I\par\noindent J\par\noindent K\par\noindent L\par
+\newpage\output\SavedOutput
+\end{document}

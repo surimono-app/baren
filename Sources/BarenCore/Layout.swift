@@ -2407,7 +2407,8 @@ struct ParagraphLayout {
             pages.append(contentsOf: customOutput.pages)
             shippedPages += customOutput.pages.count
             adoptNativeColumnMaterial(customOutput.material)
-            assignPageNumber(customOutput.pageNumber, localDepth: nil)
+            pageNumber = customOutput.pageNumber
+            savedPageNumbers = customOutput.material.savedPageNumbers
             try setDimension("maxdepth", customOutput.maximumDepth)
             verticalPageSize = customOutput.verticalPageSize
             customOutputAt = customOutput.customOutputAt
@@ -2471,8 +2472,7 @@ struct ParagraphLayout {
         for note in carriedNotes { try admitFootnote(note) }
         try ensurePage()
         let next = pages.count - 1
-        let headerRuns = pages[next].runs.count
-        let headerPaint = pages[next].paintCount
+        let pagePrefix = currentCut()
         let first = remainingBoxes.first
         let horizontalOffset = left - previousLeft
         // A cut before topskip moves all the original vertical material,
@@ -2541,7 +2541,7 @@ struct ParagraphLayout {
         if let first {
             let firstFlex = try cut.boxes == 0 ? first.cumulativeFlex : topFlex()
             for var box in remainingBoxes {
-                box.start = box.start.rebased(from: cut, adding: headerRuns, painted: headerPaint, nativePrefixDelta: nativePrefixDelta)
+                box.start = box.start.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                 box.cumulativeFlex = box.cumulativeFlex - first.cumulativeFlex + firstFlex
                 box.baseline += offset
                 boxes.append(box)
@@ -2557,7 +2557,7 @@ struct ParagraphLayout {
             contributedPendingShrink = savedContributedShrink
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
             for var candidate in remainingPoints {
-                candidate.cut = candidate.cut.rebased(from: cut, adding: headerRuns, painted: headerPaint, nativePrefixDelta: nativePrefixDelta)
+                candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
                 let cost = remember(candidate)
                 // TeX contributes material after the chosen break back to
                 // the builder. A forced or overfull breakpoint can fire again
@@ -4902,6 +4902,7 @@ extension ParagraphLayout {
         child.paperWidth = paperWidth
         child.paperHeight = paperHeight
         child.pdfMedia = pdfMedia
+        child.savedPageNumbers = savedPageNumbers
         return child
     }
 

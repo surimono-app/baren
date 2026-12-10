@@ -28,6 +28,14 @@ final class NativeCustomOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages[0].runs.first?.xSP, PageCoordinateOrigin.physicalOneInchSP)
     }
 
+    func testVerticalSpecialStaysBeforeTopskipAtParagraphEntry() throws {
+        let doc = try compile(#"\special{}\noindent A\special{}B"#, routine: #"\shipout\box255"#)
+        let page = try XCTUnwrap(doc.pages.first)
+        let specials = page.rules.filter { $0.dviEmptySpecial != nil }
+        XCTAssertEqual(specials.map(\.ySP), [PageCoordinateOrigin.physicalOneInchSP,
+            PageCoordinateOrigin.physicalOneInchSP + 10 * 65_536])
+    }
+
     func testDiscardedNativePageDoesNotShipItsDeferredWrite() throws {
         let doc = try compile(#"\noindent A\write16{NATIVE:discarded}\newpage\output\SavedOutput\noindent B"#,
             routine: #"\setbox0\box255"#)
@@ -40,8 +48,10 @@ final class NativeCustomOutputTests: XCTestCase {
         let doc = try compile(#"\noindent A\write16{NATIVE:write=\number\count9/\number\deadcycles}"#,
             routine: #"\count9=3\shipout\copy255\count9=7\shipout\box255"#)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "A"])
+        // The class's initial onecolumn contributes an empty output cycle.
+        // Original pdfTeX observes 2 at the first physical shipout, then 0.
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:") },
-            ["NATIVE:write=3/1", "NATIVE:write=7/0"])
+            ["NATIVE:write=3/2", "NATIVE:write=7/0"])
     }
 
     func testLocalOutputDefinitionsAreVisibleToWritesAndThenRestored() throws {
@@ -75,6 +85,13 @@ final class NativeCustomOutputTests: XCTestCase {
         let after = try XCTUnwrap(doc.messages.first { $0.hasPrefix("NATIVE:after=") })
         XCTAssertEqual(before.replacingOccurrences(of: "before=", with: "after="), after)
         XCTAssertTrue(doc.messages.contains("NATIVE:inner=-65536000"))
+    }
+
+    func testOutputPageCounterPreservesLocalAndGlobalCallerScopes() throws {
+        let doc = try compile(#"{\count0=7\noindent A\newpage\typeout{NATIVE:local=\number\count0}}\typeout{NATIVE:outer=\number\count0}\def\CounterAction{\global\count0=9}{\count0=8\noindent B\newpage\typeout{NATIVE:global=\number\count0}}\typeout{NATIVE:outer-global=\number\count0}"#,
+            routine: #"\CounterAction\shipout\box255"#, setup: #"\def\CounterAction{\count0=3}"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NATIVE:") },
+            ["NATIVE:local=7", "NATIVE:outer=1", "NATIVE:global=9", "NATIVE:outer-global=9"])
     }
 
     func testUnconsumedNativeOutputBoxIsDiagnosed() throws {
@@ -112,6 +129,18 @@ final class NativeCustomOutputTests: XCTestCase {
                 XCTAssertEqual(page.runs.first?.xSP, frame.physical(PageCoordinateOrigin.physicalOneInchSP))
                 XCTAssertEqual(page.runs.first?.sizeSP, frame.physical(10 * 65_536))
             }
+        }
+    }
+
+    func testReaderCustomClearpageRetainsItsExplicitOutputBoundary() throws {
+        let reader = ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        let source = #"\documentclass{probe}\output{\shipout\box255}\begin{document}\noindent A\end{document}"#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": initial], maxPasses: 1,
+            fontProfile: .computerModern, readerLayout: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("Direct shipout with a Reader page override is unsupported"),
+                String(describing: $0))
         }
     }
 }

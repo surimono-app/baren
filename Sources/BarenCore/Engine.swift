@@ -715,7 +715,7 @@ final class EngineJob {
         try JobDeadline.check()
         try readFile(entry)
         while !done, let token = try raw() {
-            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false,
+            if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             // These three catcodes cannot expand or denote an assignment.
             // Frozen relax and prefixed tokens retain their normal semantics.

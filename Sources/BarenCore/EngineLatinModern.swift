@@ -96,6 +96,12 @@ extension EngineJob {
     }
 
     func setTextField(_ field: String, _ value: String) {
+        // Keep the existing string-based adapter for the Japanese
+        // romanencoding command; its token scanner is a separate contract.
+        setTextField(field, tokens: symbolList(value, point))
+    }
+
+    private func setFormatTextField(_ field: String, _ value: String) {
         // These strings are literals in the format, whose letters were read
         // with category 11. User-supplied requests use the token overload so
         // their own categories survive the equivalent of an NFSS edef.
@@ -167,7 +173,9 @@ extension EngineJob {
 
     func selectTextDeclaration(_ command: String) throws {
         func reset(_ field: String, to macro: String) throws {
-            setTextField(field, tokens: try expandList([controlToken(macro)], use: .macroReplacement))
+            let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
+            try validateBody(tokens, parameters: 0)
+            setTextField(field, tokens: tokens)
         }
         switch command {
         case "normalfont":
@@ -178,12 +186,12 @@ extension EngineJob {
         case "rmfamily": try reset("family", to: "rmdefault")
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
-        case "bfseries": setTextField("series", "bx")
-        case "mdseries": setTextField("series", "m")
-        case "itshape": setTextField("shape", "it")
-        case "slshape": setTextField("shape", "sl")
-        case "scshape": setTextField("shape", "sc")
-        case "upshape": setTextField("shape", "n")
+        case "bfseries": setFormatTextField("series", "bx")
+        case "mdseries": setFormatTextField("series", "m")
+        case "itshape": setFormatTextField("shape", "it")
+        case "slshape": setFormatTextField("shape", "sl")
+        case "scshape": setFormatTextField("shape", "sc")
+        case "upshape": setFormatTextField("shape", "n")
         default: throw fail("Unknown text font declaration: " + command)
         }
         // NFSS declarations invoke the current public selector. A package

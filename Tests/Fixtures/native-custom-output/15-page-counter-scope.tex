@@ -1,0 +1,15 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\CounterAction{\count0=3}
+\output{\typeout{CUSTOM:entry=\number\count0}\CounterAction\shipout\box255}
+\begin{document}
+{\count0=7\noindent A\write16{CUSTOM:write=\number\count0}\newpage
+\typeout{CUSTOM:local=\number\count0}}
+\typeout{CUSTOM:outer=\number\count0}
+\def\CounterAction{\global\count0=9}
+{\count0=8\noindent B\write16{CUSTOM:write=\number\count0}\newpage
+\typeout{CUSTOM:global=\number\count0}}
+\typeout{CUSTOM:outer-global=\number\count0}
+\output\SavedOutput
+\end{document}

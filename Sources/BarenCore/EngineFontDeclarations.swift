@@ -116,6 +116,7 @@ extension EngineJob {
         if field == "family" {
             // fontfamily performs an edef, without loading a face yet. A
             // noexpand/protected control can be defined before selectfont.
+            try validateBody(tokens, parameters: 0)
             setTextField(field, tokens: tokens)
             return
         }
