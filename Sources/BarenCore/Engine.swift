@@ -1116,16 +1116,21 @@ final class EngineJob {
     }
 
     func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
-        // A failed partial match keeps its tokens in the argument. A suffix of
-        // that partial match may already start the next delimiter (e.g. aabab).
-        try spend(delimiter.count)
-        var fallback = [Int](repeating: 0, count: delimiter.count)
+        // A single-token delimiter completes on its first match. No partial
+        // prefix survives to consult a fallback table in the shared reader.
+        var fallback: [Int] = []
         var matched = 0
-        for i in 1..<delimiter.count {
-            let symbol = delimiter[i].symbol
-            while matched > 0 && delimiter[matched].symbol != symbol { matched = fallback[matched - 1] }
-            if delimiter[matched].symbol == symbol { matched += 1 }
-            fallback[i] = matched
+        if delimiter.count > 1 {
+            // A suffix of a failed partial match may already start the next
+            // delimiter (e.g. aabab). Construct its prefix table only here.
+            try spend(delimiter.count)
+            fallback = [Int](repeating: 0, count: delimiter.count)
+            for i in 1..<delimiter.count {
+                let symbol = delimiter[i].symbol
+                while matched > 0 && delimiter[matched].symbol != symbol { matched = fallback[matched - 1] }
+                if delimiter[matched].symbol == symbol { matched += 1 }
+                fallback[i] = matched
+            }
         }
         matched = 0
         var found: [TeXToken] = []
