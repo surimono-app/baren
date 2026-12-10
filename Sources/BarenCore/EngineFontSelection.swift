@@ -97,6 +97,7 @@ struct FontRequest {
     var declaredSizeSP: Int64?
     var pending = false
     var selections = 0
+    var acquisitionAdjustmentPending = false
 }
 
 extension EngineJob {
@@ -322,6 +323,11 @@ extension EngineJob {
                       controlToken("baren@selectfontafterrequest")])
             return
         }
+        if try beginBodyFontAcquisition() { return }
+        try finishFontSelection()
+    }
+
+    func finishFontSelection(acquired: FontInstance? = nil) throws {
         state.font.isNull = false
         // NFSS clients such as amstext set f@size with let before selectfont;
         // they need not call fontsize. The next selection must honor the
@@ -332,9 +338,12 @@ extension EngineJob {
             state.font.sizeSP = requested
             state.font.pending = true
         }
-        try selectRequestedFace()
+        if let acquired { try applyAcquiredBodyFont(acquired) }
+        else { try selectRequestedFace() }
         if engineProfile.isJapanese, preamble || document { try selectJapaneseClassFonts() }
         guard state.font.pending else {
+            try rememberSelectedNFSSPhysicalFont()
+            try rememberBodyFontSelection()
             try push([controlToken("enc@update")])
             try push([controlToken("baren@updatesize")])
             try push(hookInvocation("selectfont"))
@@ -352,6 +361,8 @@ extension EngineJob {
         state.font.pending = false
         state.font.selections += 1
         if changed { emit(.fontSelection(sizeSP: size, baselineSP: state.dimensions["baselineskip", default: 0])) }
+        try rememberSelectedNFSSPhysicalFont()
+        try rememberBodyFontSelection()
         // latex.ltx selects the physical font before the hook, and updates
         // baseline/strut afterwards. Queue both public update controls even
         // if they are currently relax: the hook can replace their meanings.

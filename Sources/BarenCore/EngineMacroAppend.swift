@@ -131,7 +131,7 @@ extension EngineJob {
     // aliases/redefinitions, argument-taking macros and observable scanners
     // keep their ordinary path, with no speculative input consumption.
     func transferUnexpandedMacroBody(to result: inout [TeXToken]) throws -> Bool {
-        guard !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
+        guard nfssBodyAcquisition == nil, !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
               expansionDepth < 62, frames.count < 510,
               let frame = frames.last, frame.reader == nil,
               frame.cursor <= frame.tokenCount - 4 else { return false }

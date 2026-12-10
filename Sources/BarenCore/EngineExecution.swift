@@ -23,7 +23,7 @@ extension EngineJob {
         "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@readfound","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
-        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
+        "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
         "errmessage","escapechar","begingroup","endgroup","bgroup","egroup","catcode","makeatletter","makeatother",
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
@@ -51,8 +51,8 @@ extension EngineJob {
         TeXDimensionFormat.decimal(signed) + "pt"
     }
 
-    func nextExpanded(deferBranchAt depth: Int? = nil, singleToken: Bool = false) throws -> TeXToken? {
-        while let rawToken = try raw() {
+    func nextExpanded(deferBranchAt depth: Int? = nil, singleToken: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
+        while let rawToken = try raw(ordinaryExecution: ordinaryExecution) {
             let t = singleToken ? try singleInputToken(rawToken) : rawToken
             if try !expandOne(t, deferBranchAt: depth ?? dimensionBranchDepth) { return t }
         }
@@ -1198,6 +1198,8 @@ extension EngineJob {
         case "baren@selectfontafterrequest":
             try checkGlobalDefinitionsSupport(for: "selectfont")
             try selectFont(checkSpread: false)
+        case "baren@nfssbodyloaded": try completeBodyFontAcquisition()
+        case "baren@nfssbodyselected": try finishBodyFontAcquisition()
         case "normalsize": throw fail("The active class has not defined its normal font size")
         case "ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line":
             let origin: String

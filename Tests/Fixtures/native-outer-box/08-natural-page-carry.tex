@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+\textheight=30pt
+\output{\shipout\box255}
+\begin{document}\noindent Before\par\setbox0=\vbox{\hbox{One}\kern2pt\hbox{Two}}\copy0\copy0\noindent After\par
+\newpage\output\SavedOutput\end{document}

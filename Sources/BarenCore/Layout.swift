@@ -446,6 +446,15 @@ struct ParagraphLayout {
     private var packedParagraphLines: [Word]?
     private var packedParagraphSource: SourcePoint?
     private var packingLine: Word?
+    // The horizontal marker owns no paint or dimensions. Its penalties move
+    // once, after the actual containing line has entered the page builder.
+    private var outerParagraphAdjustments: [Int: [Int64]] = [:]
+    private enum OuterLineMigration {
+        case adjustment(Int, SourcePoint)
+        case mark(LayoutMark, SourcePoint)
+    }
+    private var extractsOuterLineMigrations = false
+    private var outerLineMigrations: [OuterLineMigration] = []
     // Retain the same resolved fragments that are painted, without running
     // mark/write migration a second time. This is distinct from the inner
     // paragraph path, which packs fragments instead of painting them.
@@ -456,6 +465,7 @@ struct ParagraphLayout {
     private var nativeColumnNodes: [NativeColumnNode] = []
     private var flushingOuterVerticalBox = false
     private var nativeOuterBoxRaw: Word?
+    private var nativeOuterStoredBox: NativeStoredBoxMaterial?
     private var nativeFramePrefix: PageCut?
     private var capturedNativeLine: Word?
     private var capturedNativeLineOrigin: Int64 = 0
@@ -768,7 +778,7 @@ struct ParagraphLayout {
                  .verticalGlue, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
@@ -1404,12 +1414,19 @@ struct ParagraphLayout {
             word.depth = max(previousDepth, depth)
             if !wasHorizontal {
                 horizontalMode = false
+                let oldStoredBox = nativeOuterStoredBox
+                if parts.count == 1, let part = parts.first, part.boxNode,
+                   part.lastboxShift == 0, let snapshot = part.snapshot {
+                    nativeOuterStoredBox = NativeStoredBoxMaterial(box: snapshot.box,
+                        pendingOperations: Array(part.writes.values), source: point)
+                }
+                defer { nativeOuterStoredBox = oldStoredBox }
                 try flushVerticalBox()
                 if parts.count == 1, let part = parts.first, part.boxNode {
                     observeVerticalNode(1, material: part.material)
                 } else { observeVerticalNode(nil) }
             }
-        case let .appendStoredBox(id, width, height, depth, writes, point):
+        case let .appendStoredBox(id, width, height, depth, writes, snapshot, point):
             appendPendingDisplacement(at: point)
             guard let content = storedBoxes[id] ?? (StoredHorizontalBox.isCompactStrutMaterial(id) ? Word() : nil) else {
                 throw EngineDiagnostic(point: point, reason: "Missing stored horizontal material")
@@ -1456,8 +1473,13 @@ struct ParagraphLayout {
             word.depth = max(word.depth, depth)
             if !wasHorizontal {
                 let oldRaw = nativeOuterBoxRaw
+                let oldStoredBox = nativeOuterStoredBox
                 nativeOuterBoxRaw = rawStoredBoxes[id]?.remappingWrites(writes)
-                defer { nativeOuterBoxRaw = oldRaw }
+                nativeOuterStoredBox = snapshot.map {
+                    NativeStoredBoxMaterial(box: $0.box, pendingOperations: Array(writes.values), source: point,
+                                            shift: displayAlignmentIndent ?? 0)
+                }
+                defer { nativeOuterBoxRaw = oldRaw; nativeOuterStoredBox = oldStoredBox }
                 try flushVerticalBox()
                 observeVerticalNode(1, material: id)
             }
@@ -1467,6 +1489,20 @@ struct ParagraphLayout {
             guard packedParagraphLines != nil, horizontalMode, horizontalBoxes.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Vertical adjustments outside a packed paragraph are unsupported")
             }
+            word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
+            lastHorizontalGlue = nil
+            nextTextStartsFragment = true
+        case let .outerParagraphAdjustment(id, penalties, point):
+            guard packedParagraphLines == nil, horizontalMode, horizontalBoxes.isEmpty,
+                  enclosingLayouts.isEmpty, measuredBoxDepth == 0, columnWidth == nil,
+                  columnHeading == nil, capturingColumnHeading == nil,
+                  !hasFloatingMaterial, columnFootnotes.isEmpty else {
+                throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions")
+            }
+            guard outerParagraphAdjustments[id] == nil else {
+                throw EngineDiagnostic(point: point, reason: "Duplicate outer paragraph vertical adjustment")
+            }
+            outerParagraphAdjustments[id] = penalties
             word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
             lastHorizontalGlue = nil
             nextTextStartsFragment = true
@@ -2302,7 +2338,10 @@ struct ParagraphLayout {
                 originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
             }
             let representedBoxes = originalNodes.reduce(0) { count, node in
-                if case .line = node { return count + 1 }; return count
+                switch node {
+                case .line, .box: return count + 1
+                default: return count
+                }
             }
             if representedBoxes != cut.boxes {
                 originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
@@ -2492,6 +2531,13 @@ struct ParagraphLayout {
                         beforeFirstBox = false
                     }
                     nativeColumnNodes.append(.line(line.offset(x: horizontalOffset, y: offset, page: next)))
+                } else if case .box(let material) = node {
+                    if beforeFirstBox {
+                        nativeColumnNodes.append(.glue(nativeTopSkip(height: material.box.height)))
+                        nativePrefixDelta += 1
+                        beforeFirstBox = false
+                    }
+                    nativeColumnNodes.append(node)
                 } else { nativeColumnNodes.append(node) }
             }
         }
@@ -3716,10 +3762,20 @@ struct ParagraphLayout {
 
     private mutating func drawFragment(_ fragment: Fragment, at x: Int64, role: String) throws {
         if let adjustment = fragment.verticalAdjustment {
-            guard packingLine != nil else {
-                throw EngineDiagnostic(point: fragment.source, reason: "Unextracted vertical adjustment in packed material")
+            if packingLine != nil {
+                packingLine!.verticalAdjustments.append(adjustment)
+            } else {
+                guard extractsOuterLineMigrations, outerParagraphAdjustments[adjustment] != nil else {
+                    throw EngineDiagnostic(point: fragment.source, reason: "Unextracted vertical adjustment in packed material")
+                }
+                outerLineMigrations.append(.adjustment(adjustment, fragment.source))
             }
-            packingLine!.verticalAdjustments.append(adjustment)
+            return
+        }
+        if extractsOuterLineMigrations, case .pageMark? = fragment.mark {
+            // Marks and adjustment lists share one migration order. A mark
+            // following a forced adjustment belongs to the next page.
+            outerLineMigrations.append(.mark(fragment.mark!, fragment.source))
             return
         }
         if packingLine != nil {
@@ -4527,6 +4583,24 @@ struct ParagraphLayout {
         let ends = try coalesceUnbrokenPieces(at: selected)
         previousParagraphLines += ends.count
         if words.contains(where: { $0.discretionary != nil }) { realizeDiscretionaries(at: ends) }
+        let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
+            word.fragments.contains { fragment in
+                fragment.verticalAdjustment.map { outerParagraphAdjustments[$0] != nil } ?? false
+            }
+        }
+        if hasOuterAdjustments {
+            guard !hasFloatingMaterial, columnFootnotes.isEmpty,
+                  !words.contains(where: { word in word.fragments.contains(where: { fragment in
+                      switch fragment.mark { case .footnote?, .float?: return true; default: return false }
+                  }) }) else {
+                throw BarenError("Outer paragraph vertical adjustments with floating material or insertions are unsupported")
+            }
+        }
+        extractsOuterLineMigrations = hasOuterAdjustments
+        defer {
+            extractsOuterLineMigrations = false
+            outerLineMigrations.removeAll(keepingCapacity: true)
+        }
         var start = 0
         var lastWidth: Int64 = 0
         for (number, end) in ends.enumerated() {
@@ -4551,8 +4625,12 @@ struct ParagraphLayout {
                 }
             }
             let line = words[start..<end]
-            let height = line.lazy.map(\.height).max() ?? 0
-            let depth = line.lazy.map(\.depth).max() ?? 0
+            // A contributed box has exact TeX dimensions, including negative
+            // register edits. Word extents describe painted fragments and
+            // clamp against zero; using them would invent baseline glue.
+            let outerBox = flushingOuterVerticalBox ? nativeOuterStoredBox?.box : nil
+            let height = outerBox?.height ?? (line.lazy.map(\.height).max() ?? 0)
+            let depth = outerBox?.depth ?? (line.lazy.map(\.depth).max() ?? 0)
             if let prev = previousLine, !needPage {
                 // TeX appends all lines using the baseline skip in force at
                 // paragraph end. In a tight line it inserts 1 pt of line glue.
@@ -4586,11 +4664,14 @@ struct ParagraphLayout {
             var adjustment = adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = Word() }
-            if captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil,
-               packedParagraphLines == nil, enclosingLayouts.isEmpty, !flushingOuterVerticalBox || nativeOuterBoxRaw != nil {
-                capturedNativeLine = Word()
-                capturedNativeLineOrigin = left + lineMeasure.indentSP
-                capturedNativeLineMigrations.removeAll(keepingCapacity: true)
+            if captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil,
+               packedParagraphLines == nil, enclosingLayouts.isEmpty,
+               !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
+                if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
+                    capturedNativeLine = Word()
+                    capturedNativeLineOrigin = left + lineMeasure.indentSP
+                    capturedNativeLineMigrations.removeAll(keepingCapacity: true)
+                }
                 if recordsNativeColumnNodes {
                     if boxes.isEmpty { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
                     else if (previousDepthOverride ?? previousLine?.depth ?? 0) > -1000 * sp {
@@ -4679,6 +4760,12 @@ struct ParagraphLayout {
                                       penalty: verticalPenalty, raw: nativeOuterBoxRaw,
                                       source: line.lazy.compactMap { $0.fragments.first?.source }.first)
             }
+            if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
+                guard ends.count == 1 else {
+                    throw BarenError("A stored outer box was split into multiple native lines")
+                }
+                nativeColumnNodes.append(.box(material))
+            }
             lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
             if excess > 0 && warnings.count < 100 {
@@ -4702,6 +4789,32 @@ struct ParagraphLayout {
             let inserts = lineFloats
             lineFloats.removeAll(keepingCapacity: true)
             for box in inserts { try admitFloat(box, verticalCall: false) }
+            // TeX migrates adjustment lists after the containing line, in
+            // their original order with marks. A forced penalty may ship the
+            // page here; later lines are still in `words` and remain intact.
+            let migrations = outerLineMigrations
+            outerLineMigrations.removeAll(keepingCapacity: true)
+            for migration in migrations {
+                switch migration {
+                case let .adjustment(id, point):
+                    guard let penalties = outerParagraphAdjustments.removeValue(forKey: id) else {
+                        throw EngineDiagnostic(point: point, reason: "Missing outer paragraph vertical adjustment")
+                    }
+                    for penalty in penalties {
+                        // LaTeX reserves values below -10000 for its special
+                        // output protocol (holdpg, clearpage and insertions).
+                        // A custom routine owns their meaning. An earlier
+                        // adjustment can globally restore the standard
+                        // routine, so check its current value here.
+                        if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
+                            throw EngineDiagnostic(point: point,
+                                reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
+                        }
+                        try insertVerticalPenalty(penalty)
+                    }
+                case let .mark(mark, point): addMark(mark, source: point)
+                }
+            }
             let breakWord = words[end - 1]
             if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
             if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
@@ -4924,7 +5037,7 @@ extension ParagraphLayout {
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
                                             source fallbackSource: SourcePoint? = nil) throws {
-        guard captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil else { return }
+        guard captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil else { return }
         // A mark-only paragraph still contributes an empty line box after
         // its marks migrate. Keep the source of that original horizontal
         // list instead of treating its empty painted contents as missing.

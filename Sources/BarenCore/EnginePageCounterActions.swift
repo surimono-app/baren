@@ -26,7 +26,7 @@ extension EngineJob {
         io.shippingPage = page
         defer { events.removeSubrange(eventStart..<events.count) }
         try scanArgument([controlToken("stepcounter")] + counterArgument("page")) {
-            while let token = try nextExpanded() {
+            while let token = try nextExpanded(ordinaryExecution: true) {
                 if token.symbol.category == 10 { continue }
                 try execute(token)
                 guard saved.count >= depth else { throw fail("Unbalanced page-counter output action group") }
@@ -108,7 +108,7 @@ extension EngineJob {
         if !withinOutputGroup { program.append(TeXToken(symbol: .character("}", 2), point: point)) }
         var checkedEvents = eventStart
         try scanArgument(program) {
-            while let token = try nextExpanded() {
+            while let token = try nextExpanded(ordinaryExecution: true) {
                 try execute(token)
                 // Page-counter hooks currently admit state changes and
                 // immediate messages, not additional page material, page

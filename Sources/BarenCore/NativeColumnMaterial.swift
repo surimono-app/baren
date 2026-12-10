@@ -3,6 +3,7 @@
 // so @makecol, lastbox and vsplit can inspect and repack the original list.
 enum NativeColumnNode {
     case line(NativeParagraphLineMaterial)
+    case box(NativeStoredBoxMaterial)
     case glue(TeXGlue)
     case kern(Int64)
     case penalty(Int64)
@@ -16,6 +17,16 @@ enum NativeColumnNode {
         default: return false
         }
     }
+}
+
+// The rendered occurrence owns pending copies, while the original box owns
+// its stored operations and its complete list. Only a real shipout executes
+// new copies of those stored operations; the provisional paint is discarded.
+struct NativeStoredBoxMaterial {
+    let box: StoredHorizontalBox
+    let pendingOperations: [Int]
+    let source: SourcePoint
+    var shift: Int64 = 0
 }
 
 struct NativeColumnMaterial {
@@ -34,6 +45,7 @@ struct NativeColumnMaterial {
         nodes.flatMap { node -> [Int] in
             switch node {
             case .line(let line): return line.deferredOperations
+            case .box(let material): return material.pendingOperations
             case .mark(let mark, _): return mark.deferredOperationID.map { [$0] } ?? []
             default: return []
             }
@@ -53,6 +65,7 @@ struct NativeColumnMaterial {
                 if case .object = special.body { return nil }
                 return "A non-declaration PGF special has no native column node handoff"
             case .line(let line) where line.shift != 0: return "A shifted native paragraph line has no vertical box shift node"
+            case .box(let material) where material.shift != 0: return "A shifted outer box has no native column shift node"
             default: return nil
             }
         }
@@ -69,6 +82,14 @@ struct NativeColumnMaterial {
         for node in nodes {
             switch node {
             case .line(let line): result.append(.box(try line.install(as: allocateID(), in: &layout)))
+            case .box(let material):
+                let box = material.box
+                if box.representedVerticalNodeType == 3 {
+                    result.append(.rule(width: box.width, height: box.height, depth: box.depth,
+                                        point: material.source))
+                } else {
+                    result.append(.box(box))
+                }
             case .glue(let glue): result.append(.glue(glue))
             case .kern(let amount): result.append(.kern(amount))
             case .penalty(let penalty): result.append(.penalty(penalty))

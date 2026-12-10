@@ -129,6 +129,10 @@ final class EngineJob {
     var latinFamilySetupTokens: [String: [TeXToken]] = [:]
     var latinFontAdjustments: Set<String> = []
     var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
+    var acquiredBodyFonts: [String: FontInstance] = [:]
+    var knownNFSSPhysicalFonts: Set<FontInstance> = []
+    var bodyAcquisitionHyphenPolicies: [String: Bool] = [:]
+    var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
     var latinFamilySetups: [String: NFSSFamilySetup] = [:]
@@ -402,6 +406,9 @@ final class EngineJob {
         state = parent.state
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters
+        acquiredBodyFonts = parent.acquiredBodyFonts
+        knownNFSSPhysicalFonts = parent.knownNFSSPhysicalFonts
+        bodyAcquisitionHyphenPolicies = parent.bodyAcquisitionHyphenPolicies
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
 
@@ -459,14 +466,14 @@ final class EngineJob {
         frames.append(frame)
     }
 
-    func raw(stopAtLoaderEnd: Bool = false) throws -> TeXToken? {
+    func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
         while let top = frames.last {
             try spend()
             if let reader = top.reader {
                 if var token = try reader.next(categories: state.categories, endLineCharacter: state.endLineCharacter) {
                     point = token.point
                     if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
-                    return try checkOuter(token)
+                    return try checkOuter(token, ordinaryExecution: ordinaryExecution)
                 }
                 if !reader.terminalLine && !top.emittedEOF && !reader.forceEOF {
                     top.emittedEOF = true
@@ -512,7 +519,7 @@ final class EngineJob {
                 var token = top.token(at: top.cursor); top.cursor += 1
                 point = token.point
                 if let entry = primitiveAlignmentEntry, try switchAlignmentTemplate(&token, entry: entry) { continue }
-                return try checkOuter(token)
+                return try checkOuter(token, ordinaryExecution: ordinaryExecution)
             }
             if top.endsOptionBody {
                 top.endsOptionBody = false
@@ -529,7 +536,24 @@ final class EngineJob {
         }
         return nil
     }
-    func checkOuter(_ token: TeXToken) throws -> TeXToken {
+    func checkOuter(_ token: TeXToken, ordinaryExecution: Bool = false) throws -> TeXToken {
+        // Native acquisition has no TeX-level extraction tail. A callback may
+        // execute up to this boundary, but observing its private token would
+        // expose different input from define@newfont. Reject before any
+        // scanner, peek, expansion operand, or macro argument can inspect it.
+        if nfssBodyAcquisition != nil,
+           token.symbol.name == "baren@nfssbodyloaded" || token.symbol.name == "baren@nfssbodyselected"
+            || primitiveName(token) == "baren@nfssbodyloaded" || primitiveName(token) == "baren@nfssbodyselected" {
+            guard ordinaryExecution, restrictedScanDepth == 0 else {
+                throw fail("Inspecting an NFSS body acquisition continuation is unsupported")
+            }
+            if let name = token.symbol.name,
+               name == "baren@nfssbodyloaded" || name == "baren@nfssbodyselected" {
+                guard !token.protected, primitiveName(token) == name else {
+                    throw fail("A redefined NFSS body acquisition continuation is unsupported")
+                }
+            }
+        }
         if token.alignmentEnd, restrictedScanDepth > 0 {
             throw fail("Forbidden alignment template end while scanning")
         }
@@ -538,8 +562,8 @@ final class EngineJob {
         }
         return token
     }
-    func take(_ what: String) throws -> TeXToken {
-        guard let token = try raw() else { throw fail("Unexpected end of input while reading " + what) }
+    func take(_ what: String, ordinaryExecution: Bool = false) throws -> TeXToken {
+        guard let token = try raw(ordinaryExecution: ordinaryExecution) else { throw fail("Unexpected end of input while reading " + what) }
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
         return token
     }
@@ -570,7 +594,7 @@ final class EngineJob {
             // stack and copying the current source point for every token.
             // Stop before all observable checks: the ordinary reader still
             // owns outer meanings, alignment, deadlines, limits and boundaries.
-            if !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+            if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
                 let start = frame.cursor
                 let count = min(frame.tokenCount - start, cancellationCheckAt - steps - 1,
@@ -715,7 +739,7 @@ final class EngineJob {
         try installKernelConditionals()
         try JobDeadline.check()
         try readFile(entry)
-        while !done, let token = try raw() {
+        while !done, let token = try raw(ordinaryExecution: true) {
             if afterAssignmentToken != nil || state.tokenLists[12]?.isEmpty == false || explicitOutput.tracksListTail,
                try startEveryPar(before: token, hook: state.tokenLists[12] ?? []) { continue }
             // These three catcodes cannot expand or denote an assignment.
@@ -758,6 +782,7 @@ final class EngineJob {
             try execute(token)
         }
         guard !explicitOutput.hasPending else { throw fail("Unprocessed custom output material at end of document") }
+        guard nfssBodyAcquisition == nil else { throw fail("Unfinished NFSS body acquisition") }
         guard saved.isEmpty else { throw fail("Unclosed group") }
         guard conditions.isEmpty else { throw fail("Unclosed conditional") }
         guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Incomplete assignment prefix") }

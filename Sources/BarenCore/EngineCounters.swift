@@ -48,7 +48,7 @@ extension EngineJob {
                        list, controlToken("@elt")] + counterArgument(child)
             + [closing, controlToken("endgroup")]
         try scanArgument(program) {
-            while let token = try nextExpanded() { try execute(token) }
+            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
         }
     }
 

@@ -189,7 +189,7 @@ extension EngineJob {
         child.activeOutputMarks = marks
         try child.push([token])
         var result = TeXGlue()
-        while let item = try child.nextExpanded() {
+        while let item = try child.nextExpanded(ordinaryExecution: true) {
             if item.symbol.category == 10 || child.primitiveName(item) == "relax" { continue }
             guard child.primitiveName(item) == "vskip" else {
                 throw child.fail("Unsupported material in @texttop: " + item.symbol.notation)

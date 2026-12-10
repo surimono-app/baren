@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\textheight=30pt
+\let\OriginalColumn\@makecol\def\@makecol{\OriginalColumn}
+\begin{document}
+\noindent Before\par
+\setbox0=\vbox{\hbox{One}\kern2pt\hbox{Two}\write16{OUTER:standard}}
+\copy0\copy0
+\noindent After\par
+\end{document}

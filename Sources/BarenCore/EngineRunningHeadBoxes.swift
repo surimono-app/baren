@@ -121,6 +121,7 @@ extension EngineJob {
         // failed probes and independent compilation jobs keep their state.
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
+        knownNFSSPhysicalFonts.formUnion(child.knownNFSSPhysicalFonts)
         let active = try selectedTextFont()
         let instance = FontInstance(name: active.name, size: active.size)
         let allowed = (0...255).contains(fontHyphenCharacters[instance, default: 45])

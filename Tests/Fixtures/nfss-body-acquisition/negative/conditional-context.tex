@@ -1,0 +1,22 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\def\LoaderMarker{outside}
+\let\SavedFontLoader\try@load@fontshape
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \def\LoaderMarker{inside}%
+  \immediate\write16{BAREN-NFSS-BODY:lookup=\f@encoding/\f@family/\f@series/\f@shape/\f@size;count=\the\LoaderCalls;marker=\LoaderMarker}%
+  \SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-NFSS-BODY:#1=\the\LoaderCalls;marker=\LoaderMarker}}
+\let\ObservedLevel\currentiflevel
+\let\ObservedType\currentiftype
+\let\ObservedBranch\currentifbranch
+\begin{document}\InstallLoader
+\let\ObservedLoader\try@load@fontshape
+\def\try@load@fontshape{\ObservedLoader
+  \immediate\write16{BAREN-NFSS-BODY:conditional=\number\ObservedLevel/\number\ObservedType/\number\ObservedBranch}}
+\fontfamily{cmtt}\fontsize{9}{11}\selectfont\noindent A
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage\observe{after-page}
+\end{document}

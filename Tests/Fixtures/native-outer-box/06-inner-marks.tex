@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\typeout{OUTER:page-mark=\firstmark}\setbox8=\vbox{\unvbox255\global\setbox7=\lastbox}\setbox6=\vsplit7 to10pt\typeout{OUTER:split-mark=\splitfirstmark}\shipout\box6\shipout\box7\global\output\SavedOutput}
+\begin{document}\noindent Before\par\setbox0=\vbox{\mark{INNER}\hbox{One}\penalty-10000\hbox{Two}}\copy0\penalty-10000
+\newpage\output\SavedOutput\end{document}

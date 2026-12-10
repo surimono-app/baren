@@ -7,7 +7,7 @@ extension EngineJob {
     // characters, token categories, protection and source points stay intact.
     // Live primitive/register meanings, rather than helper names, select it.
     func executeTokenRegisterAppend(_ token: TeXToken) throws -> Bool {
-        guard token.symbol == .control("expandafter"), isOriginalPrimitive(token),
+        guard nfssBodyAcquisition == nil, token.symbol == .control("expandafter"), isOriginalPrimitive(token),
               !token.protected, !token.frozenRelax, !token.alignmentEnd,
               !globalNext, !longNext, !protectedNext, !outerNext,
               state.globalDefinitions == 0, afterAssignmentToken == nil,

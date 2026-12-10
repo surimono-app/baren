@@ -14,8 +14,8 @@ extension EngineJob {
         return false
     }
 
-    func expandedOperand(_ description: String, deferBranchAt depth: Int? = nil) throws -> TeXToken {
-        while let t = try nextExpanded(deferBranchAt: depth) {
+    func expandedOperand(_ description: String, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> TeXToken {
+        while let t = try nextExpanded(deferBranchAt: depth, ordinaryExecution: ordinaryExecution) {
             if !isScannedSpace(t) { return t }
         }
         throw fail("Expected " + description)
@@ -98,6 +98,12 @@ extension EngineJob {
     }
 
     func internalInteger(_ token: TeXToken, deferBranchAt depth: Int?) throws -> Int? {
+        if nfssBodyAcquisition != nil, let name = primitiveName(token),
+           ["currentiflevel", "currentiftype", "currentifbranch"].contains(name) {
+            // pickup@font's internal conditional is not interpreted by this
+            // finite adapter. Do not expose a different stack to callbacks.
+            throw fail("Inspecting conditional state during NFSS body acquisition is unsupported")
+        }
         if case .mathCharacterConstant(let code)? = getMeaning(token) { return code }
         if case .characterConstant(let code)? = getMeaning(token) { return code }
         if case .japaneseCharacterConstant(let code)? = getMeaning(token) { return code }

@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{BAREN-OUTER-ADJ:output=\number\outputpenalty;first=\firstmark;bottom=\botmark}\shipout\box255}
+\begin{document}
+\noindent A\vadjust{\penalty-10005}\write16{BAREN-OUTER-ADJ:line-write}B\\C\write16{BAREN-OUTER-ADJ:following-write}\par
+\newpage\output\SavedOutput\end{document}

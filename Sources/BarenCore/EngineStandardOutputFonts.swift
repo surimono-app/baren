@@ -506,6 +506,18 @@ extension EngineJob {
         let descriptor = Self.standardOutputDefaultNames.map { snapshot.defaults[$0] ?? "" }.joined(separator: "/")
         let name = descriptor + "/" + sizeText
         let symbol = TeXSymbol.control(name)
+        if case .textFont(let font)? = getMeaning(controlToken(name)), acquiredBodyFonts[name] == font {
+            // A completed body acquisition has already run its family setup.
+            // Its font selector has no user code. The final normal-size font
+            // must still equal the physical face saved for this output page.
+            if texDimension(sizeText + "pt") == snapshot.requestSP {
+                let expected = try StockTextFace.select(snapshot.face, at: normalRunningSize)
+                guard font.name == expected.name, font.size == normalRunningSize else {
+                    throw fail("A changed acquired NFSS font during standard page output is unsupported: " + name)
+                }
+            }
+            return
+        }
         // Native NFSS keeps loaded instances outside the TeX definition table.
         // A bare csname lookup may therefore have created an inert relax here.
         // Explicit assignments are different: the original selector executes
@@ -548,7 +560,7 @@ extension EngineJob {
         }
         let japaneseLookup = size.japanese && getMeaning(controlToken("get@external@font")) != nil
         for name in ["pickup@font", "curr@fontshape", "@forced@seriesfalse", "extract@font",
-                     "define@newfont", "try@load@fontshape", "wrong@fontshape"] {
+                     "define@newfont", "try@load@fontshape", "baren@fontshapeloader", "wrong@fontshape"] {
             try requireUnchangedOmittedFontControl(name)
         }
         if !japaneseLookup { try requireUnchangedOmittedFontControl("get@external@font") }

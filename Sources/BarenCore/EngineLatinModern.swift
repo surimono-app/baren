@@ -113,6 +113,7 @@ extension EngineJob {
     }
 
     func setTextField(_ field: String, tokens: [TeXToken]) {
+        if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         setTokenMacro("f@" + field, tokens)
         if field == "encoding" { updateEncodingRequest() }
         state.font.explicitFields = true
@@ -183,6 +184,7 @@ extension EngineJob {
             try reset("family", to: "familydefault")
             try reset("series", to: "seriesdefault")
             try reset("shape", to: "shapedefault")
+            state.font.acquisitionAdjustmentPending = false
         case "rmfamily": try reset("family", to: "rmdefault")
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
@@ -213,7 +215,7 @@ extension EngineJob {
         nfssCatcodes()
         try scanArgument([]) {
             try readFile(file, makeAtLetter: true)
-            while let t = try nextExpanded() {
+            while let t = try nextExpanded(ordinaryExecution: true) {
                 if t.symbol.category != 10 { try execute(t) }
             }
         }
@@ -245,6 +247,8 @@ extension EngineJob {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
         if let cached = selectedLatinFonts[key] { return cached }
         let result = try resolveLatinFont(descriptor, at: size, seen: seen)
+        knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
+        try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
         // NFSS keeps an already loaded encoding/family/series/shape/size
         // instance even if a later declaration changes its shape. This cache
         // is observable TeX state, so eviction would change font selection.
@@ -261,6 +265,51 @@ extension EngineJob {
         if let value = setup.hyphen { fontHyphenCharacters[instance] = value }
         return NFSSPhysicalFont(name: name, sizeSP: size,
                                 hyphen: fontHyphenCharacters[instance, default: 45], skew: setup.skew)
+    }
+
+    // A new textual NFSS key must see the current shape declaration even if
+    // another spelling of the same numeric size was acquired earlier.
+    func hasFiniteBodyFontSetup() throws -> Bool {
+        let name = "OT1+cmtt"
+        let tokens = latinFamilySetupTokens[name] ?? []
+        let meaning = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil))
+        return sameMeaning(meaning, try Self.kernelControlMeaning(name),
+                leftSymbol: .control(name), rightSymbol: .control(name))
+    }
+
+    func directBodyPhysicalFont(_ request: NFSSBodyFontRequest) throws -> NFSSPhysicalFont {
+        let descriptor = request.fields.joined(separator: "/")
+        guard request.fields == ["OT1", "cmtt", "m", "n"],
+              !latinFontAdjustments.contains(descriptor),
+              let spec = textShapeSpecification(descriptor) else {
+            throw fail("This direct NFSS body font declaration is unsupported")
+        }
+        let (expression, size) = try nfssSizeRule(spec, at: request.sizeSP, descriptor: descriptor)
+        guard !expression.contains("*"), !expression.isEmpty, size == request.sizeSP else {
+            throw fail("NFSS substitution or size functions during body acquisition are unsupported")
+        }
+        // Direct control-sequence redefinitions must not be hidden by the
+        // declaration dictionaries. Both programs execute during extraction.
+        let familyKey = "OT1+cmtt"
+        let setupTokens = latinFamilySetupTokens[familyKey] ?? []
+        for (name, body) in [(familyKey, setupTokens),
+                              (descriptor, [controlToken(spec)]), (spec, [TeXToken]())] {
+            let token = controlToken(name)
+            let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
+            guard sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                throw fail("A redefined NFSS declaration program during body acquisition is unsupported: " + descriptor)
+            }
+        }
+        let name = String(expression)
+        _ = try physicalFont(name)
+        guard try hasFiniteBodyFontSetup() else {
+            // General family programs can inspect scratch assignments made by
+            // the original extractor. This finite adapter does not lower them.
+            throw fail("A nonstandard NFSS body family setup is unsupported")
+        }
+        let setup = try latinFamilySetup(setupTokens)
+        try checkBodyPhysicalFontPolicy(FontInstance(name: name, size: size), newHyphen: setup.hyphen)
+        return initializedNFSSFont(name, size: size, setup: setup)
     }
 
     private func resolveLatinFont(_ descriptor: String, at size: Int64, seen: Set<String>) throws -> NFSSPhysicalFont {

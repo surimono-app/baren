@@ -7,7 +7,7 @@ extension EngineJob {
     // Matching uses live primitive meanings and token identity, not a package
     // name. Expanded definitions and other scanners never call this method.
     func executeLiteralMacroAppend(_ token: TeXToken) throws -> Bool {
-        guard token.symbol == .control("expandafter"), isOriginalPrimitive(token),
+        guard nfssBodyAcquisition == nil, token.symbol == .control("expandafter"), isOriginalPrimitive(token),
               !token.protected, !token.frozenRelax,
               !globalNext, !longNext, !protectedNext, !outerNext,
               state.globalDefinitions == 0, afterAssignmentToken == nil,

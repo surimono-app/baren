@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\setbox8=\vbox{\unvbox255\global\setbox7=\lastbox}\ifvbox7\typeout{OUTER:empty-vbox}\else\typeout{OUTER:wrong-type}\fi\typeout{OUTER:dims=\number\wd7/\number\ht7/\number\dp7}\shipout\box8\global\output\SavedOutput}
+\begin{document}\noindent Before\par\setbox0=\vbox{}\ht0=3pt\copy0\copy99\penalty-10000
+\newpage\output\SavedOutput\end{document}

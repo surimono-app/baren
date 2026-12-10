@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\setbox8=\vbox{\unvbox255\typeout{OUTER:tail=\number\lastnodetype}\setbox7=\lastbox\ifvoid7\typeout{OUTER:rule-not-box}\else\typeout{OUTER:wrong-rule-box}\fi}\shipout\box8\global\output\SavedOutput}
+\begin{document}\noindent Before\par\hrule width20pt height2pt depth1pt\penalty-10000
+\newpage\output\SavedOutput\end{document}

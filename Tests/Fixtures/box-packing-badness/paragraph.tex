@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness}}
+\noindent A\par\Observe{ordinary-paragraph}
+\hsize=20pt\parfillskip=0pt\rightskip=0pt plus20pt\leftskip=0pt
+\noindent\hbox to10pt{\hss}\par\Observe{finite-last-line}
+\hsize=10pt\rightskip=0pt
+\noindent\hbox to20pt{}\par\Observe{overfull-last-line}
+\end{document}

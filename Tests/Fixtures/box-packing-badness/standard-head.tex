@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\def\@oddhead{\typeout{BAREN-PACK-BAD:head-entry=\the\badness}\setbox0=\hbox to20pt{\kern10pt\hskip0pt plus20pt}\typeout{BAREN-PACK-BAD:head-packed=\the\badness}\write16{BAREN-PACK-BAD:head-shipped=\the\badness}\hfil}
+\def\@oddfoot{\typeout{BAREN-PACK-BAD:foot-entry=\the\badness}\hfil}
+\begin{document}
+\noindent First page.\newpage
+\typeout{BAREN-PACK-BAD:between-pages=\the\badness}
+\noindent Second page.\par
+\end{document}

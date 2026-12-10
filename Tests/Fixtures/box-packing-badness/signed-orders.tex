@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness}}
+\setbox0=\vbox to20pt{\kern10pt\vskip0pt plus1fill\vskip0pt plus-1fill\vskip0pt plus20pt}\Observe{cancelled-infinite}
+\setbox0=\vbox to20pt{\kern10pt\vskip0pt plus-1fil}\Observe{negative-infinite}
+\setbox0=\vbox to20pt{\kern10pt\vskip0pt plus-20pt}\Observe{negative-finite-stretch}
+\setbox0=\vbox to5pt{\kern10pt\vskip0pt minus-10pt}\Observe{negative-finite-shrink}
+\setbox0=\hbox to20pt{\kern10pt\hskip0pt plus1fill\hskip0pt plus-1fill\hskip0pt plus20pt}\Observe{horizontal-cancelled-infinite}
+\noindent Signed glue orders.\par
+\end{document}

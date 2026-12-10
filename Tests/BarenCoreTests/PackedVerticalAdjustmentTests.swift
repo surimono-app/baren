@@ -95,11 +95,17 @@ final class PackedVerticalAdjustmentTests: XCTestCase {
     }
 
     func testOtherModesAndInvalidExtentRemainExplicitBoundaries() throws {
-        for name in ["outer-paragraph", "restricted-hbox", "vertical-mode", "extent-to"] {
+        for name in ["restricted-hbox", "vertical-mode", "extent-to"] {
             let diagnostic = try expected(name)["diagnostic"] as! String
             XCTAssertThrowsError(try compile(name), name) { error in
                 XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
             }
+        }
+    }
+
+    func testOuterParagraphKeepsNonPenaltyMaterialAsAnExplicitBoundary() throws {
+        XCTAssertThrowsError(try compile("outer-paragraph")) { error in
+            XCTAssertTrue(String(describing: error).contains("Non-penalty material in an outer paragraph vertical adjustment is unsupported"), String(describing: error))
         }
     }
 

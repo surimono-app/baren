@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness;rest=\number\ht0}}
+\splittopskip=0pt\splitmaxdepth=0pt
+\setbox0=\vbox{\hrule width1pt height10pt\vskip0pt plus20pt\penalty-10000\hrule width1pt height10pt}
+\setbox1=\vsplit0 to20pt\Observe{split-first}
+\setbox1=\vsplit0 to5pt\Observe{split-rest}
+\setbox1=\vsplit0 to5pt\Observe{split-void}
+\noindent Split packing order.\par
+\end{document}

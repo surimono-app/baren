@@ -75,7 +75,7 @@ extension EngineJob {
         // The original outer vbox suppresses packing warnings; its first
         // inner hbox restores the caller's values before evaluating the hook.
         try scanArgument(standardOutputLayerTokens("\\vfuzz1073741823sp\\vbadness2147483647 ")) {
-            while let token = try nextExpanded() { try execute(token) }
+            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
         }
         let prefix = try standardOutputLayerTokens("{\\color_group_begin: \\setbox\\baren@shipoutlayerbox=\\hbox{\\color_group_begin: " +
             "\\vfuzz\(fuzz)sp\\vbadness\(badness) " +
@@ -92,11 +92,11 @@ extension EngineJob {
             let box = try packVerticalBox(.vbox)
             // Ordinary aftergroup actions at the outer vbox finish before
             // restoring the output routine's packing-warning registers.
-            while let token = try nextExpanded() { try execute(token) }
+            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
             return box
         }
         try scanArgument(standardOutputLayerTokens("\\vfuzz\(fuzz)sp\\vbadness\(badness) ")) {
-            while let token = try nextExpanded() { try execute(token) }
+            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
         }
         try advanceStandardOutputLayerProbe()
         guard saved.count == oldGroupDepth, state.globalDefinitions == 0, afterAssignmentToken == nil else {

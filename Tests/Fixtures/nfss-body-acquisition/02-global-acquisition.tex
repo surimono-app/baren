@@ -1,0 +1,19 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\def\LoaderMarker{outside}
+\let\SavedFontLoader\try@load@fontshape
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \def\LoaderMarker{inside}%
+  \immediate\write16{BAREN-NFSS-BODY:lookup=\f@encoding/\f@family/\f@series/\f@shape/\f@size;count=\the\LoaderCalls;marker=\LoaderMarker}%
+  \SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-NFSS-BODY:#1=\the\LoaderCalls;marker=\LoaderMarker}}
+\begin{document}\InstallLoader
+{\fontfamily{cmtt}\fontsize{9}{11}\def\f@size{9.00}\selectfont
+ \noindent A\observe{inside-group}}
+\fontfamily{cmtt}\fontsize{9}{11}\def\f@size{9.00}\selectfont B\observe{outside-group}
+\typeout{BAREN-NFSS-BODY:cached-font=\expandafter\fontname\csname OT1/cmtt/m/n/9.00\endcsname}
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage\observe{after-page}
+\end{document}

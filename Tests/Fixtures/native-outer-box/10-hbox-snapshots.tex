@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\box255}
+\begin{document}\noindent Before\par\setbox0=\hbox to50pt{A\hfil B}\copy0\wd0=70pt\ht0=12pt\dp0=3pt\copy0\setbox0=\hbox{Replaced}\noindent After\par
+\newpage\output\SavedOutput\end{document}

@@ -2,7 +2,7 @@
 // those fragments. The width, height and depth of a register remain mutable.
 enum BoxDimension: String { case width = "wd", height = "ht", depth = "dp" }
 
-struct StoredHorizontalBox {
+struct StoredHorizontalBox: Sendable {
     // Separate from the strut material: a detached box must keep vbox type.
     static let emptyVerticalMaterial = -2
 
@@ -51,6 +51,12 @@ struct StoredHorizontalBox {
     }
 }
 
+// Events retain the box at its contribution point. Looking it up later by
+// material or register would incorrectly observe subsequent dimension edits.
+public struct StoredBoxSnapshot: Sendable {
+    let box: StoredHorizontalBox
+}
+
 extension EngineJob {
     func allocateBoxID() -> Int {
         defer { nextStoredBoxID += 1 }
@@ -68,9 +74,11 @@ extension EngineJob {
             var part = PositionedRegisterBox(material: box.material, width: box.width, height: box.height, depth: box.depth,
                                              shift: box.contentOffset, writes: copies)
             part.boxNode = true
+            part.snapshot = StoredBoxSnapshot(box: box)
             emit(.positionedRegisterBoxes([part], box.width, box.height, box.depth, source))
         } else {
-            emit(.appendStoredBox(id: box.material, width: box.width, height: box.height, depth: box.depth, writes: copies, source))
+            emit(.appendStoredBox(id: box.material, width: box.width, height: box.height, depth: box.depth,
+                                  writes: copies, snapshot: StoredBoxSnapshot(box: box), source))
         }
     }
 
@@ -115,7 +123,7 @@ extension EngineJob {
         let depth = saved.count
         try execute(token)
         while saved.count > depth {
-            let next = try take("material in a nested box assignment")
+            let next = try take("material in a nested box assignment", ordinaryExecution: true)
             if try !expandOne(next) { try execute(next) }
         }
     }
@@ -194,7 +202,7 @@ extension EngineJob {
         emit(.beginBoxMeasurement(source))
         try openHorizontalBox(kind: kind, at: source)
         while saved.count > group {
-            let next = try take("end of horizontal box")
+            let next = try take("end of horizontal box", ordinaryExecution: true)
             if try !expandOne(next) { try execute(next) }
         }
         let id = allocateBoxID()

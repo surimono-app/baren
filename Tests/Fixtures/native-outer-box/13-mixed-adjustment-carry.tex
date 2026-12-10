@@ -1,0 +1,18 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\textheight=30pt
+\newtoks\SavedOutput\SavedOutput=\output
+\newcount\OutputCycle
+\def\Scope{body}
+\output{%
+  \global\advance\OutputCycle by1
+  \typeout{OUTER:cycle=\number\OutputCycle;penalty=\number\outputpenalty;first=\firstmark;bottom=\botmark}%
+  \def\Scope{first}\shipout\copy255
+  \def\Scope{second}\shipout\box255}
+\begin{document}
+\setbox0=\vbox{\mark{INNER}\hbox{Boxg}\kern2pt\hbox{Tail}\write16{OUTER:box=\Scope}}
+\noindent Ag\vadjust{\penalty50}\mark{before}\write16{OUTER:line=\Scope}\\Bg\mark{middle}\par
+\copy0
+\noindent Cg\vadjust{\penalty50}\mark{after}\write16{OUTER:following=\Scope}\\Dg\par
+\copy0
+\noindent Endg\par
+\newpage\output\SavedOutput\end{document}

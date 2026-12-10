@@ -211,7 +211,7 @@ extension EngineJob {
             }
             try scanArgument(contribution.tokens) {
                 let conditionDepth = conditions.count
-                while let token = try nextExpanded() {
+                while let token = try nextExpanded(ordinaryExecution: true) {
                     if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
                     guard primitiveName(token) == "special" else {
                         throw fail("Unsupported shipout/firstpage hook at first physical shipout")
@@ -273,7 +273,7 @@ extension EngineJob {
             let program = [controlToken("let"), controlToken("par"), controlToken("@@par")]
             var checkedEvents = scope.eventStart
             try scanArgument(program) {
-                while let token = try nextExpanded() {
+                while let token = try nextExpanded(ordinaryExecution: true) {
                     // The output routine starts in internal vertical mode;
                     // ordinary spaces do not start a paragraph there.
                     if token.symbol.category == 10 { continue }

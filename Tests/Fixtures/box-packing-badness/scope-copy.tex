@@ -1,0 +1,14 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness}}
+\setbox0=\hbox to20pt{\kern10pt}\Observe{before-group}
+{\setbox1=\vbox to20pt{\kern10pt\vskip0pt plus20pt}\Observe{in-group}}
+\Observe{after-group}
+\setbox0=\hbox to20pt{\kern10pt}\Observe{before-copy}
+\setbox2=\copy0\Observe{after-copy}
+\setbox3=\box0\Observe{after-take}
+\setbox5=\vsplit4 to10pt\Observe{after-void-split}
+\let\SavedBadness\badness
+\count1=\SavedBadness\typeout{BAREN-PACK-BAD:alias=\number\count1}
+\noindent Global observation.\par
+\end{document}

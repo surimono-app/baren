@@ -1,0 +1,8 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{BAREN-PACK-BAD:entry=\the\badness;penalty=\number\outputpenalty}\setbox0=\vbox to20pt{\kern10pt\vskip0pt plus20pt}\typeout{BAREN-PACK-BAD:packed-in-output=\the\badness}\shipout\box255}
+\begin{document}
+\noindent A\vadjust{\penalty-10005}B\\C\par
+\typeout{BAREN-PACK-BAD:after-paragraph=\the\badness}
+\newpage\typeout{BAREN-PACK-BAD:after-newpage=\the\badness}
+\output\SavedOutput\end{document}

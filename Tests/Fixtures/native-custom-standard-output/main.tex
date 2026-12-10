@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\@outputpage}
+\begin{document}
+\noindent Before\write16{OUTER:standard-write=\thepage}\par
+\setbox0=\vbox{\hbox{Box}\kern3pt\hbox{gq}}\copy0
+\noindent After\par
+\newpage\output\SavedOutput\end{document}

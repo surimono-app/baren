@@ -3,7 +3,13 @@
 extension EngineJob {
     // The format enumerates encoding defaults in declaration order. Packages
     // can inspect or replace these macros before any physical font is loaded.
+    // Capture the native loader's meaning before exposing an ordinary macro.
+    // Expanding that macro once can then prepend/append package code without
+    // capturing a self-reference to the newly defined public name. Saved let
+    // aliases retain their meaning; implicit acquisition is a separate path.
     static let fontSubstitutionDefinitions = #"""
+    \let\baren@fontshapeloader\try@load@fontshape
+    \def\try@load@fontshape{\baren@fontshapeloader}
     \def\@fontenc@load@list{\@elt{T1,OT1}}
     \def\default@family{cmr}\def\default@series{m}\def\default@shape{n}
     \let\cdp@elt\relax

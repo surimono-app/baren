@@ -29,7 +29,10 @@ extension EngineJob {
             size = size * Int64(factor) / 1000
         }
         guard (1..<(1 << 27)).contains(size) else { throw fail("Invalid physical font size") }
-        assign(selector, .textFont(FontInstance(name: name, size: size)), global: global)
+        let font = FontInstance(name: name, size: size)
+        knownNFSSPhysicalFonts.insert(font)
+        try checkRetainedBodyFontPolicy(font)
+        assign(selector, .textFont(font), global: global)
         try finishAssignment()
     }
 
@@ -46,6 +49,8 @@ extension EngineJob {
             value.dimensions["fontsize"] = font.size
         }
         select(in: &state)
+        knownNFSSPhysicalFonts.insert(font)
+        try checkRetainedBodyFontPolicy(font)
         if global { for i in saved.indices { select(in: &saved[i]) } }
         emit(.fontFace(face))
         emit(.fontSelection(sizeSP: font.size, baselineSP: state.dimensions["baselineskip", default: 0]))

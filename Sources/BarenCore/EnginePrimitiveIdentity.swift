@@ -71,6 +71,6 @@ extension EngineJob {
             || state.dimensions[name] != nil || isIntegerParameter(name)
             || Self.glueParameterNames.contains(name)
             || ["fontencoding", "fontfamily", "fontseries", "fontshape", "fontsize", "selectfont",
-                "baren@selectfontafterrequest", "baren@capturefixedtextfont", "typeout"].contains(name)
+                "baren@selectfontafterrequest", "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "typeout"].contains(name)
     }
 }

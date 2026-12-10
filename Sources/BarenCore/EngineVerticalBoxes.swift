@@ -10,6 +10,7 @@ public struct PositionedRegisterBox: Sendable {
     let writes: [Int: Int]
     var boxNode = false
     var lastboxShift: Int64 = 0
+    var snapshot: StoredBoxSnapshot? = nil
 }
 
 // A vbox retains its original list, independently of later wd/ht/dp edits.
@@ -23,7 +24,7 @@ struct InternalVerticalMode {
     var nodes: [PackedVerticalNode] = []
 }
 
-enum PackedVerticalNode {
+enum PackedVerticalNode: Sendable {
     case box(StoredHorizontalBox)
     case rule(width: Int64?, height: Int64, depth: Int64, point: SourcePoint)
     case glue(TeXGlue)
@@ -109,7 +110,7 @@ extension EngineJob {
         emit(.beginPackedParagraph(first.point))
         try push([first])
         while true {
-            let token = try take("paragraph in a vertical box")
+            let token = try take("paragraph in a vertical box", ordinaryExecution: true)
             if try expandOne(token) { continue }
             let name = primitiveName(token)
             if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" {
@@ -283,7 +284,7 @@ extension EngineJob {
         while true {
             if case .glue(let last) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
             else { verticalBoxLevels[level].lastSkip = TeXGlue() }
-            let token = try expandedOperand("end of vbox")
+            let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
             let name = primitiveName(token) ?? ""
             if saved.count == boxDepth, token.symbol.category == 2 || name == "egroup" { break }
@@ -413,7 +414,7 @@ extension EngineJob {
                              "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",
                              "upshape", "itshape", "slshape", "scshape", "fontsize", "selectfont", "baren@fontrequest",
                              "fontencoding", "fontfamily", "fontseries", "fontshape",
-                             "baren@selectfontafterrequest", "baren@capturefixedtextfont", "baren@updatesize"].contains(name) {
+                             "baren@selectfontafterrequest", "baren@nfssbodyloaded", "baren@nfssbodyselected", "baren@capturefixedtextfont", "baren@updatesize"].contains(name) {
                             try execute(token)
                         } else {
                             throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: " + token.symbol.notation)

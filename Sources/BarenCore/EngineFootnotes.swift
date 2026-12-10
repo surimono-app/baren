@@ -61,7 +61,7 @@ extension EngineJob {
         if case let .characterConstant(index)? = child.getMeaning(child.controlToken("footins")) {
             result.skip = child.glue(.numbered(index))
         }
-        while let token = try child.nextExpanded() {
+        while let token = try child.nextExpanded(ordinaryExecution: true) {
             switch child.primitiveName(token) {
             case "kern": result.height += try child.readDimension()
             case "hrule":

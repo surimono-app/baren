@@ -1,0 +1,14 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness}}
+\setbox0=\vbox to20pt{\kern10pt}\Observe{rigid-stretch}
+\setbox0=\vbox to20pt{\kern10pt\vskip0pt plus20pt}\Observe{finite-stretch}
+\setbox0=\vbox to5pt{\kern10pt\vskip0pt minus10pt}\Observe{finite-shrink}
+\setbox0=\vbox to-1pt{\kern10pt\vskip0pt minus10pt}\Observe{overfull}
+\setbox0=\vbox to20pt{\kern10pt\vfil}\Observe{infinite-stretch}
+\setbox0=\vbox to1pt{\kern10pt\vss}\Observe{infinite-shrink}
+\setbox0=\vbox to20pt{}\Observe{empty}
+\setbox0=\vbox to20pt{\kern0pt}\Observe{nonempty-zero-kern}
+\setbox0=\vbox{\kern0pt}\Observe{natural}
+\noindent Vertical packing.\par
+\end{document}

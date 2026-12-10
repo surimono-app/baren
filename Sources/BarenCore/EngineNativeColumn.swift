@@ -114,7 +114,7 @@ extension EngineJob {
         // afterassignment can inspect it and then the real outputbox transfer.
         let program = [controlToken("let"), controlToken("par"), controlToken("@@par"), controlToken("@makecol")]
         try scanArgument(program) {
-            while let token = try nextExpanded() {
+            while let token = try nextExpanded(ordinaryExecution: true) {
                 if token.symbol.category == 10 { continue }
                 try execute(token)
                 try advanceNativeColumnProbe()
@@ -153,6 +153,7 @@ extension EngineJob {
               persistentFont.declaredSizeSP == originalFont.declaredSizeSP,
               persistentFont.pending == originalFont.pending,
               persistentFont.selections == originalFont.selections,
+              persistentFont.acquisitionAdjustmentPending == originalFont.acquisitionAdjustmentPending,
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a native column helper are unsupported", at: source)

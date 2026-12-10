@@ -1,0 +1,30 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\newcount\FileReads
+\def\LoaderMarker{outside}
+\def\LoadedFamily{none}
+\begin{filecontents*}{ubarenloader.fd}
+\ProvidesFile{ubarenloader.fd}[2026/12/10 NFSS loader contract fixture]
+\global\advance\FileReads\@ne
+\gdef\LoadedFamily{barenloader}
+\DeclareFontFamily{U}{barenloader}{}
+\DeclareFontShape{U}{barenloader}{m}{n}{<->cmr10}{}
+\endinput
+\end{filecontents*}
+\def\Observe#1{\typeout{BAREN-NFSS-LOADER:#1=\the\LoaderCalls/\the\FileReads/\LoaderMarker/\LoadedFamily}}
+\def\Prefix{\global\advance\LoaderCalls\@ne\def\LoaderMarker{inside}%
+  \Observe{prefix}}
+\def\Suffix{\Observe{suffix}}
+\def\Request{\fontencoding{U}\fontfamily{barenloader}}
+\begingroup
+\Request
+\expandafter\def\expandafter\try@load@fontshape\expandafter{%
+  \expandafter\Prefix\try@load@fontshape}
+\try@load@fontshape
+\Observe{after}
+\endgroup
+\Observe{restored}
+\begin{document}
+\noindent X
+\end{document}

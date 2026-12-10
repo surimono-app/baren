@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\def\Scope{first}\shipout\copy255\def\Scope{second}\shipout\box255}
+\begin{document}\noindent Before\par\setbox0=\vbox{\hbox{A\write16{OUTER:box=\Scope}}}\copy0\copy0\noindent After\par
+\newpage\output\SavedOutput\end{document}

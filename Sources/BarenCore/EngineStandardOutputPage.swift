@@ -247,7 +247,7 @@ extension EngineJob {
 
     func drainStandardOutputActions(allowParagraphReset: Bool = false) throws {
         var checkedEvents = events.count
-        while let token = try nextExpanded() {
+        while let token = try nextExpanded(ordinaryExecution: true) {
             if token.symbol.category == 10 { continue }
             try execute(token)
             if let context = standardOutputPageContext {

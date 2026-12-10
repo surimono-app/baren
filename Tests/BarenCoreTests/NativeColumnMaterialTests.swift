@@ -89,10 +89,37 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(column.nodes.compactMap { if case .line(let line) = $0 { return line }; return nil }.count, 2)
     }
 
-    func testUnrepresentedOuterVBoxAndStarredSpaceAreExplicitlyIncomplete() throws {
-        for source in [#"\vbox{\hbox{A}}\noindent B\par"#, #"\vspace*{2pt}\noindent A\par"#] {
-            let (columns, _) = try capture(source)
-            XCTAssertFalse(try XCTUnwrap(columns.first).unsupportedReasons.isEmpty)
+    func testOuterVBoxRetainsItsActualVerticalList() throws {
+        let (columns, _) = try capture(#"\vbox{\hbox{A}\kern3pt\hbox{B}}\noindent C\par"#)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty)
+        let box = try XCTUnwrap(column.nodes.compactMap { node -> StoredHorizontalBox? in
+            if case .box(let material) = node { return material.box }; return nil
+        }.first)
+        let list = try XCTUnwrap(box.verticalList)
+        XCTAssertEqual(list.filter { if case .box = $0 { return true }; return false }.count, 2)
+        XCTAssertTrue(list.contains { if case .kern(3 * 65_536) = $0 { return true }; return false })
+    }
+
+    func testCopiedBoxSnapshotsDoNotReadLaterRegisterDimensions() throws {
+        let (columns, _) = try capture(#"\noindent Before\par\setbox0=\vtop{\hbox{A}\kern3pt\hbox{gq}}\copy0\ht0=16pt\dp0=4pt\wd0=70pt\copy0\setbox0=\hbox{Replaced}\noindent After\par"#)
+        let material = columns.flatMap(\.nodes).compactMap { node -> StoredHorizontalBox? in
+            if case .box(let material) = node { return material.box }; return nil
         }
+        XCTAssertEqual(material.count, 2)
+        let first = try XCTUnwrap(material.first), second = try XCTUnwrap(material.last)
+        XCTAssertEqual(first.material, second.material)
+        XCTAssertNotNil(first.verticalList)
+        XCTAssertNotNil(second.verticalList)
+        XCTAssertNotEqual(first.height, second.height)
+        XCTAssertEqual(second.height, 16 * 65_536)
+        XCTAssertEqual(second.depth, 4 * 65_536)
+        XCTAssertEqual(second.width, 70 * 65_536)
+        XCTAssertEqual(first.packedHeight, second.packedHeight)
+    }
+
+    func testStarredSpaceRemainsExplicitlyIncomplete() throws {
+        let (columns, _) = try capture(#"\vspace*{2pt}\noindent A\par"#)
+        XCTAssertFalse(try XCTUnwrap(columns.first).unsupportedReasons.isEmpty)
     }
 }

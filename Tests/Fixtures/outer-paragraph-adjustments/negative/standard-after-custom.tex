@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{BAREN-OUTER-ADJ:output=\number\outputpenalty;first=\firstmark;bottom=\botmark}\shipout\box255\global\output\SavedOutput}
+\begin{document}
+\noindent A\vadjust{\penalty-10005}B\\C\vadjust{\penalty-10005}D\\E\par
+\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}\pagestyle{empty}\makeatletter\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\setbox9=\box255\global\output\SavedOutput}
+\begin{document}\noindent Before\par\setbox0=\vbox{\hbox{A\write16{OUTER:discarded}}}\copy0\newpage\noindent After\par
+\newpage\output\SavedOutput\end{document}

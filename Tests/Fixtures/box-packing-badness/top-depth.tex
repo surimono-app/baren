@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\def\Observe#1{\typeout{BAREN-PACK-BAD:#1=\the\badness;ht=\number\ht0;dp=\number\dp0}}
+\setbox0=\vbox to14pt{\hbox{\vrule width1pt height6pt depth4pt}\vskip0pt plus8pt}\Observe{vbox}
+\setbox0=\vtop to14pt{\hbox{\vrule width1pt height6pt depth4pt}\vskip0pt plus8pt}\Observe{vtop}
+\boxmaxdepth=2pt
+\setbox0=\vbox to12pt{\vskip0pt plus8pt\hbox{\vrule width1pt height6pt depth4pt}}\Observe{depth-limit}
+\setbox0=\vtop to12pt{\vskip0pt plus8pt\hbox{\vrule width1pt height6pt depth4pt}}\Observe{top-depth-limit}
+\noindent Box reference points.\par
+\end{document}

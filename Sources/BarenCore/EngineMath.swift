@@ -213,7 +213,7 @@ extension EngineJob {
         var alignedIndent: Int64 = 0
         var length = 0
 
-        while let token = try raw() {
+        while let token = try raw(ordinaryExecution: true) {
             if let depth = arrayGroups.last, saved.count == depth,
                let entry = primitiveAlignmentEntry, entry.replaysTerminator,
                !entry.active, !entry.arrayMathShiftFinished, mathSymbol(token).category == 3 {

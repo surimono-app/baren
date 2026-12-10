@@ -140,7 +140,7 @@ extension EngineJob {
         var selected: PDFMediaRegisters?
         try scanArgument(material) {
             let outerGroups = saved.count, outerConditions = conditions.count
-            while let token = try nextExpanded() {
+            while let token = try nextExpanded(ordinaryExecution: true) {
                 if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
                 // dvips.def selects stock or paper dimensions inside a group.
                 // Only balanced groups and the metadata special may execute here.
