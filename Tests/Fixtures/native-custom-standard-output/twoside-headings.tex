@@ -1,0 +1,8 @@
+\documentclass[twoside]{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\oddsidemargin=40pt\evensidemargin=70pt
+\pagestyle{headings}\output{\@makecol\@outputpage}
+\begin{document}
+\mark{{LeftA}{RightA}}\noindent Odd\write16{OUTER:odd=\thepage}\par\newpage
+\mark{{LeftB}{RightB}}\noindent Even\write16{OUTER:even=\thepage}\par
+\newpage\output\SavedOutput\end{document}

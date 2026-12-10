@@ -60,6 +60,7 @@ extension EngineJob {
         let oldSpanningDirty = spanningSettingsDirty
         let oldGroupDepth = saved.count
         pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: false)
+        attachBoxPackingObserver()
         pageProbeIndex = firstEvent
         isPackingStandardOutputLayer = true
         defer {
@@ -169,7 +170,7 @@ extension EngineJob {
                 guard case .setup = instruction.body else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
-            case .textBoundary, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
+            case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
                  .beginHorizontalBox, .endHorizontalBox, .positionedRegisterBoxes, .appendStoredBox,
                  .unpackHorizontalBox, .horizontalKern, .horizontalGlue, .horizontalGap,
                  .removeLastGlue, .removeLastPenalty, .paragraphParameters, .dimension, .verticalGlue,

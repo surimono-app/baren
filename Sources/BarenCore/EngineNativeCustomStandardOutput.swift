@@ -1,0 +1,123 @@
+// A custom output program has already expanded its @outputpage wrapper.
+// Compose the current output box in a detached standard frame, execute the
+// one native action, then resume that same program and assignment scope.
+final class NativeCustomStandardOutputContext {
+    var frame: ParagraphLayout
+    let entryState: TeXState
+    var used = false
+
+    init(frame: ParagraphLayout, state: TeXState) {
+        self.frame = frame
+        self.entryState = state
+    }
+}
+
+extension EngineJob {
+    func executeNativeCustomStandardOutput() throws {
+        guard let output = nativeCustomStandardOutput,
+              isRunningNativeCustomOutput, !isApplyingPageCounterActions,
+              !isPackingStandardOutputLayer, !isMeasuringNativeColumn,
+              standardOutputPageContext == nil, !inMathMode,
+              verticalBoxLevels.count == 1,
+              let level = verticalBoxLevels.last,
+              groups.indices.contains(level.group - 1),
+              groups[level.group - 1].kind == .output,
+              state.globalDefinitions == 0, afterAssignmentToken == nil,
+              !globalNext, !longNext, !protectedNext, !outerNext else {
+            throw fail("A standard physical page requires an ordinary custom output scope")
+        }
+        // Local changes that the detached frame cannot transport are rejected
+        // at the action, even if the output group would restore them later.
+        let frameNames = ["paperwidth", "paperheight", "textwidth", "textheight",
+                          "oddsidemargin", "evensidemargin", "topmargin",
+                          "headheight", "headsep", "footskip", "hoffset", "voffset"]
+        guard frameNames.allSatisfy({ state.dimensions[$0] == output.entryState.dimensions[$0] }),
+              state.pageStyle == output.entryState.pageStyle,
+              state.classHeadID == output.entryState.classHeadID,
+              state.plainFolio == output.entryState.plainFolio,
+              state.pageFormat == output.entryState.pageFormat,
+              state.explicitPDFMedia.width == output.entryState.explicitPDFMedia.width,
+              state.explicitPDFMedia.height == output.entryState.explicitPDFMedia.height else {
+            throw fail("Changed physical frame or page style inside custom standard output is unsupported")
+        }
+        let frameControls = frameNames + ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot",
+            "ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
+            "normalsfcodes", "normalcolor", "default@color", "hbox", "vbox", "box",
+            "moveright", "vskip", "hb@xt@", "color@hbox", "color@endbox", "@begindvi",
+            "@thehead", "@thefoot", "@themargin", "if@specialpage", "@specialstyle",
+            "dp", "ht", "@tempboxa", "@outputbox", "baselineskip", "lineskip", "lineskiplimit",
+            "encodingdefault", "familydefault", "seriesdefault", "shapedefault", "normalsize"]
+        for name in frameControls {
+            let symbol = TeXSymbol.control(name)
+            guard sameMeaning(state.definitions[symbol], output.entryState.definitions[symbol],
+                              leftSymbol: symbol, rightSymbol: symbol) else {
+                throw fail("Changed physical frame commands inside custom standard output are unsupported")
+            }
+        }
+        // An unchanged entry snapshot is not proof of the stock command:
+        // the document may already have replaced a primitive or register.
+        for name in frameNames + ["@colht"] {
+            let token = controlToken(name)
+            if let index = Self.formatDimensions.first(where: { $0.value == name })?.key {
+                guard case .dimensionRegister(let actual)? = getMeaning(token), actual == index else {
+                    throw fail("Nonstandard physical frame registers in custom standard output are unsupported")
+                }
+            } else if !isOriginalPrimitive(token) {
+                throw fail("Nonstandard physical frame registers in custom standard output are unsupported")
+            }
+        }
+        guard state.dimensions["z@"] == 0, glue(.numbered(11)) == .init(),
+              ["hbox", "vbox", "setbox", "box", "unvbox", "vskip", "dp", "ht", "hfil", "vfil"]
+                .allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+              ["moveright", "color@hbox", "color@endbox", "@begindvi", "@thehead", "@thefoot",
+               "@themargin", "if@specialpage", "@specialstyle"]
+                .allSatisfy({ getMeaning(controlToken($0)) == nil }),
+              sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+                || sameMeaning(controlToken("if@twoside"), controlToken("iffalse")) else {
+            throw fail("Nonstandard drawing commands in custom standard output are unsupported")
+        }
+        for name in ["hb@xt@", "@tempboxa", "@outputbox", "color@begingroup", "color@endgroup",
+                     "@typeset@protect", "z@skip", "z@", "normalcolor"] {
+            guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("Nonstandard drawing commands in custom standard output are unsupported")
+            }
+        }
+        try advanceNativeCustomOutputProbe()
+        guard var material = pageProbe, material.canCaptureExplicitOutput, material.physicalShipoutCount < 4096,
+              let dimensions = explicitOutput.activeDimensions else {
+            throw fail("Unprocessed material before a custom standard physical page")
+        }
+        let register = try scanArgument([controlToken("@outputbox")]) { try countIndex() }
+        let box = state.boxes[register]
+        guard box == nil || box!.depth > -65_536_000 else {
+            throw fail("Returned native column depth at or below -1000pt is unsupported")
+        }
+        let replacements = try copyStoredOperations(box?.writes ?? [], stored: false)
+        let number = material.pageNumber
+        let marks = activeOutputMarks ?? explicitOutput.marks
+        let eventStart = events.count
+        let oldIndex = pageProbeIndex
+        let oldDimensions = standardOutputDimensions
+        pageProbe = nil
+        isRunningNativeCustomOutput = false
+        standardOutputDimensions = dimensions
+        defer {
+            events.removeSubrange(eventStart..<events.count)
+            pageProbeIndex = oldIndex
+            pageProbe = material
+            standardOutputDimensions = oldDimensions
+            isRunningNativeCustomOutput = true
+        }
+        let (page, transition) = try output.frame.composeNativeCustomStandardPage(box,
+            material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
+            replacements: replacements, number: number, marks: marks,
+            dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+        // The original box is consumed before shipout hooks. A void box owns
+        // no body writes, although the standard page still has its frame.
+        takeBox(register)
+        try runStandardOutputPage(transition, expandedAction: true,
+                                  existingOutputGroupDepth: level.group)
+        try material.appendNativeCustomStandardPage(page, number: number + 1)
+        output.used = true
+    }
+}

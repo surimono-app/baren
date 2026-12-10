@@ -31,6 +31,7 @@ extension EngineJob {
                 try execute(token)
                 guard saved.count >= depth else { throw fail("Unbalanced page-counter output action group") }
                 for event in events[checkedEvents...] {
+                    if consumeNonpaintingBoxPack(event) { continue }
                     switch event {
                     case .textBoundary: continue
                     case .pageNumber(let value, let localDepth):
@@ -114,6 +115,7 @@ extension EngineJob {
                 // immediate messages, not additional page material, page
                 // assignments or delayed I/O. Reject those effects explicitly.
                 for event in events[checkedEvents...] {
+                    if consumeNonpaintingBoxPack(event) { continue }
                     if case .textBoundary = event { continue }
                     throw fail("Layout or delayed I/O in page-counter output actions is unsupported")
                 }

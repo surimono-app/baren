@@ -37,6 +37,9 @@ extension EngineJob {
         let scopeDepth = saved.count
         pageProbe = column.measurementLayout
         pageProbeIndex = firstEvent
+        nativeCustomStandardOutput = column.standardFrameLayout.map {
+            NativeCustomStandardOutputContext(frame: $0, state: oldState)
+        }
         isRunningNativeCustomOutput = true
         defer {
             events.removeSubrange(firstEvent..<events.count)
@@ -50,6 +53,7 @@ extension EngineJob {
             explicitOutput.lastExamined = ExplicitOutputListTail()
             pageDiscardList.removeAll(keepingCapacity: true)
             isRunningNativeCustomOutput = false
+            nativeCustomStandardOutput = nil
         }
         // Ownership moves once from the provisional native page to box255.
         // Copying it creates fresh pending operations at each actual shipout.
@@ -126,7 +130,8 @@ extension EngineJob {
         guard let material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
         return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returnedPrefix: prefix, material: material,
             pageNumber: material.pageNumber, maximumDepth: state.dimensions["maxdepth", default: 0],
-            verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt)
+            verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
+            standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil)
     }
 
     func advanceNativeCustomOutputProbe() throws {
@@ -134,13 +139,19 @@ extension EngineJob {
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
             switch event {
-            case .textBoundary, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
+            case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
                  .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
                  .fontHyphenation, .textFontParameter, .spaceFactorCodes, .outputParameter,
                  .pageNumber, .restorePageCounter, .pdfMedia, .directShipout:
                 break
             case .hyphenationExceptions, .languageHyphenationExceptions:
                 throw fail("Hyphenation table changes in a custom native output routine are unsupported")
+            case .thisPageStyle, .onceHeadError, .classRunningHead(_, once: true),
+                 .outerFolioPrefix(_, once: true), .plainFooterSize(_, once: true),
+                 .plainRunningFont(_, once: true), .plainFolioError(_, once: true):
+                // These are global one-shot layout changes even in a
+                // measured hbox. They cannot disappear into box capture.
+                throw fail("One-shot page style changes inside custom output are unsupported")
             default:
                 guard pageProbe?.isMeasuringNativeColumnBox == true else {
                     throw fail("Outer layout material from a custom native output routine is unsupported")

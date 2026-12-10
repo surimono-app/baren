@@ -40,6 +40,7 @@ struct NativeColumnMaterial {
     // This contains actual stored/raw material and font metrics, without the
     // suspended document page or its output callbacks.
     let measurementLayout: ParagraphLayout
+    var standardFrameLayout: ParagraphLayout? = nil
 
     var deferredOperations: [Int] {
         nodes.flatMap { node -> [Int] in
@@ -137,4 +138,5 @@ struct NativeCustomOutput {
     let maximumDepth: Int64
     let verticalPageSize: Int64
     let customOutputAt: SourcePoint?
+    var standardFrameLayout: ParagraphLayout? = nil
 }

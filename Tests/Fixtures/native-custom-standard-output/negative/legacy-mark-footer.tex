@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\ps@plain{\let\@oddhead\@empty\let\@evenhead\@empty\def\@oddfoot{\rightmark\hfil Page \thepage}\let\@evenfoot\@oddfoot}
+\pagestyle{plain}\output{\@makecol\@outputpage}
+\begin{document}\mark{{Left}{Right}}\noindent Boundary\newpage\output\SavedOutput\end{document}

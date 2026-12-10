@@ -172,6 +172,7 @@ private struct OpenHorizontalBox {
 }
 
 struct ParagraphLayout {
+    var observeBoxPacking: ((BoxPackingObservation) -> Void)?
     let metrics: TeXFontMetrics
     var fontProfile: BarenFontProfile = .bundled
     private var nextTextStartsFragment = false
@@ -574,6 +575,8 @@ struct ParagraphLayout {
     private(set) var pageNumber: Int64 = 1
     private var savedPageNumbers: [Int: Int64] = [:]
     private(set) var shippedPages = 0
+    private var nativeCustomPhysicalPageOffset = 0
+    var physicalShipoutCount: Int { nativeCustomPhysicalPageOffset + shippedPages }
     var firstShippedMedia: (width: Int64, height: Int64)? {
         guard shippedPages > 0, let first = pages.first else { return nil }
         return (first.widthSP, first.heightSP)
@@ -778,14 +781,22 @@ struct ParagraphLayout {
                  .verticalGlue, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
         }
 
         try JobDeadline.check()
+        defer {
+            switch event {
+            case .inlineMath, .endTabular, .endDisplayAlignment:
+                observeBoxPacking?(.unavailable("math or alignment packing"))
+            default: break
+            }
+        }
         switch event {
+        case .completedNaturalBoxPack: observeBoxPacking?(.known(0))
         case let .floatGlue(index, glue): floatGlues[index] = glue
         case let .spanningFloatLimits(limits):
             try updateSpanningLimits(limits)
@@ -985,13 +996,13 @@ struct ParagraphLayout {
             twoSided = duplex
         case let .primitiveMark(mark, point):
             addMark(.pageMark(.tex(mark)), source: point)
-            if let legacy = mark.legacyRunningMark { addMark(.pageMark(.running(legacy)), source: point) }
         case let .runningMark(left, right, point):
             let mark = RunningMark(left: left.map { RunningHeadText(text: $0) }, right: RunningHeadText(text: right))
             addMark(.pageMark(.running(mark)), source: point)
         case let .formattedRunningMark(left, right, point):
             addMark(.pageMark(.running(RunningMark(left: left, right: right))), source: point)
         case let .emptyBox(point):
+            observeBoxPacking?(.known(0))
             if horizontalMode { lastHorizontalGlue = nil; appendGap(0, at: point) }
             else {
                 try ensurePage()
@@ -1345,10 +1356,13 @@ struct ParagraphLayout {
             previousLine?.paragraphSkip = 0
         case let .configuredDisplayMath(sourceText, point, skips, parameters):
             try placeMath(sourceText, at: point, skips: skips, parameters: parameters)
+            observeBoxPacking?(.unavailable("display math packing"))
         case let .displayMath(sourceText, point):
             try placeMath(sourceText, at: point)
+            observeBoxPacking?(.unavailable("display math packing"))
         case let .spacedDisplayMath(sourceText, point, skips):
             try placeMath(sourceText, at: point, skips: skips)
+            observeBoxPacking?(.unavailable("display math packing"))
         case let .leaveVerticalMode(point):
             if !horizontalMode {
                 try startParagraph()
@@ -2352,7 +2366,8 @@ struct ParagraphLayout {
                 entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                     penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
                     hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
-                measurementLayout: try nativeColumnMeasurementLayout())
+                measurementLayout: try nativeColumnMeasurementLayout(),
+                standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil)
             try captureNativeColumnMaterial?(column)
             if useCustomOutput, let applyNativeCustomOutput {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
@@ -2446,6 +2461,7 @@ struct ParagraphLayout {
             pages.append(contentsOf: customOutput.pages)
             shippedPages += customOutput.pages.count
             adoptNativeColumnMaterial(customOutput.material)
+            if let frame = customOutput.standardFrameLayout { adoptNativeStandardOutputFrameState(frame) }
             pageNumber = customOutput.pageNumber
             savedPageNumbers = customOutput.material.savedPageNumbers
             try setDimension("maxdepth", customOutput.maximumDepth)
@@ -2720,11 +2736,17 @@ struct ParagraphLayout {
     private mutating func shipPage(at index: Int, breakPoint: PageBreakPoint? = nil,
                                   fullWidthFloatPage: Bool = false, dimensions: StandardOutputDimensions? = nil,
                                   outputStarted: Bool = false, floatOnly: Bool = false,
-                                  nativeColumnDimensions: (height: Int64, depth: Int64)? = nil) throws {
+                                  nativeColumnDimensions: (height: Int64, depth: Int64)? = nil,
+                                  resolvedMarks: TeXMarkSnapshot? = nil) throws {
+        // Native page/frame adapters do not yet expose all of their TeX
+        // packaging operations. An observer must not see the previous line
+        // or an unrelated explicit box as the result of standard output.
+        observeBoxPacking?(.unavailable("standard column packaging"))
         // The triggering contribution can lie past the chosen cut. Capture
         // its page_total before packing or rebasing the carried lines.
         let observed = dimensions ?? outputDimensions()
-        if breakPoint == nil { advanceTeXMarks(runningMarks[index] ?? []) }
+        if let resolvedMarks { texMarks = resolvedMarks }
+        else if breakPoint == nil { advanceTeXMarks(runningMarks[index] ?? []) }
         if let customOutputAt {
             throw EngineDiagnostic(point: customOutputAt, reason: "Custom TeX output routine is not supported at page output")
         }
@@ -2817,7 +2839,15 @@ struct ParagraphLayout {
                 pages[index] = first.page
             }
         }
-        let headings: [RunningMark] = marks.compactMap { if case .running(let value) = $0 { return value }; return nil }
+        // The legacy text view is derived at its consumer. Recording it as
+        // another mark would add a synthetic node to the native column and
+        // make a real paired TeX mark appear to lack its token material.
+        let headings: [RunningMark] = marks.compactMap {
+            switch $0 {
+            case .running(let value): return value
+            case .tex(let value): return value.legacyRunningMark
+            }
+        }
         let firstRight = headings.first?.right ?? lastRunningMark.right
         for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
         if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : onceClassHead {
@@ -2900,6 +2930,7 @@ struct ParagraphLayout {
             paragraphResetStyle = .plain
         } else { paragraphResetStyle = nil }
         let localFontHookStyle = pageStyleInk == nil ? paragraphResetStyle : nil
+        observeBoxPacking?(.unavailable("standard physical page packing"))
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
             writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
@@ -3672,6 +3703,11 @@ struct ParagraphLayout {
         var elasticity = LineElasticity()
         for fragment in word.fragments { fragment.addElasticity(to: &elasticity) }
         let boxAdjustment = open.alignmentAdjustment ?? LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
+        if open.alignmentAdjustment == nil {
+            observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: target - natural, hasNodes: !word.fragments.isEmpty)))
+        } else {
+            observeBoxPacking?(.unavailable("alignment row packing"))
+        }
         var adjustment = boxAdjustment
         var content = word
         let rawContent = content
@@ -4583,6 +4619,36 @@ struct ParagraphLayout {
         let ends = try coalesceUnbrokenPieces(at: selected)
         previousParagraphLines += ends.count
         if words.contains(where: { $0.discretionary != nil }) { realizeDiscretionaries(at: ends) }
+        // post_line_break packages every selected line before it contributes
+        // that vertical list to build_page. Later line drawing must not undo
+        // an observation made by a custom output routine between those lines.
+        if !flushingOuterVerticalBox, let finalEnd = ends.last {
+            let finalStart = ends.count > 1 ? ends[ends.count - 2] : 0
+            var first = finalStart
+            if finalStart > 0 {
+                while first < finalEnd && words[first].isDiscardableAtLineStart { first += 1 }
+            }
+            let settings = paragraphParameters.lineSettings
+            var elasticity = LineElasticity()
+            var natural = settings.left.widthSP + settings.right.widthSP + settings.lastLineFill.widthSP
+            elasticity.add(settings.left)
+            elasticity.add(settings.right)
+            elasticity.add(settings.lastLineFill)
+            for i in first..<finalEnd {
+                natural += words[i].width
+                if i > first {
+                    natural += words[i].gapBefore
+                    elasticity.add(words[i].leadingGlue)
+                    for glue in words[i].additionalLeading {
+                        natural += glue.widthSP
+                        elasticity.add(glue)
+                    }
+                }
+                for fragment in words[i].fragments { fragment.addElasticity(to: &elasticity) }
+            }
+            let width = adjusted?.lines.last?.measure.widthSP ?? measure
+            observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)))
+        }
         let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
             word.fragments.contains { fragment in
                 fragment.verticalAdjustment.map { outerParagraphAdjustments[$0] != nil } ?? false
@@ -5016,7 +5082,122 @@ extension ParagraphLayout {
         child.paperHeight = paperHeight
         child.pdfMedia = pdfMedia
         child.savedPageNumbers = savedPageNumbers
+        child.nativeCustomPhysicalPageOffset = physicalShipoutCount
         return child
+    }
+
+    // A fresh layout carries only the physical frame and running-material
+    // state. It never retains the suspended page, contribution list or output
+    // callbacks. Box material is adopted from the live executor at shipout.
+    private func nativeStandardOutputFrameLayout() throws -> ParagraphLayout {
+        var frame = try nativeColumnMeasurementLayout()
+        frame.textWidth = textWidth
+        frame.textHeight = textHeight
+        frame.columnMargins = columnMargins
+        frame.left = left
+        frame.top = top
+        frame.firstBaselineOffset = firstBaselineOffset
+        frame.footSkip = footSkip
+        frame.headSeparation = headSeparation
+        frame.twoSided = twoSided
+        frame.footerSize = footerSize
+        frame.header = header
+        frame.frenchRunningHeads = frenchRunningHeads
+        frame.classDocument = classDocument
+        frame.usesTopSkip = usesTopSkip
+        frame.classHead = classHead
+        frame.onceClassHead = onceClassHead
+        frame.pageStyle = pageStyle
+        frame.onceStyle = onceStyle
+        frame.unsupportedHead = unsupportedHead
+        frame.onceHeadError = onceHeadError
+        frame.normalRunningFont = normalRunningFont
+        frame.slantedRunningFont = slantedRunningFont
+        frame.outerFolioPrefix = outerFolioPrefix
+        frame.onceOuterFolioPrefix = onceOuterFolioPrefix
+        frame.plainRunningFont = plainRunningFont
+        frame.plainSize = plainSize
+        frame.plainFolioError = plainFolioError
+        frame.pageStyleInk = pageStyleInk
+        frame.oncePlainRunningFont = oncePlainRunningFont
+        frame.oncePlainSize = oncePlainSize
+        frame.oncePlainFolioError = oncePlainFolioError
+        frame.pageFormat = pageFormat
+        frame.lastRunningMark = lastRunningMark
+        frame.packClassHead = packClassHead
+        return frame
+    }
+
+    private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
+        lastRunningMark = frame.lastRunningMark
+        onceStyle = frame.onceStyle
+        onceClassHead = frame.onceClassHead
+        onceOuterFolioPrefix = frame.onceOuterFolioPrefix
+        oncePlainSize = frame.oncePlainSize
+        oncePlainRunningFont = frame.oncePlainRunningFont
+        oncePlainFolioError = frame.oncePlainFolioError
+    }
+
+    mutating func composeNativeCustomStandardPage(_ box: StoredHorizontalBox?,
+        material: ParagraphLayout, writes: [Int], replacements: [Int: Int],
+        number: Int64, marks: TeXMarkSnapshot, dimensions: StandardOutputDimensions,
+        physicalCount: Int) throws -> (BarenPage, StandardOutputTransition) {
+        guard pages.isEmpty, columnWidth == nil, enclosingLayouts.isEmpty else {
+            throw BarenError("Invalid detached standard physical frame")
+        }
+        // This connection transports TeX mark snapshots. Legacy preformatted
+        // running strings cannot be reconstructed from a discarded source
+        // page, nor replayed after @outputpage aliases firstmark to botmark.
+        let style = onceStyle ?? pageStyle
+        if style == .headings, (onceStyle == nil ? classHead : onceClassHead) == nil {
+            throw BarenError("Legacy running marks inside custom standard output are unsupported")
+        }
+        if style == .plain, (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) != nil {
+            throw BarenError("Legacy running marks inside custom standard output are unsupported")
+        }
+        adoptNativeColumnMaterial(material)
+        pageNumber = number
+        shippedPages = physicalCount
+        nativeCustomPhysicalPageOffset = 0
+        texMarks = marks
+        needPage = true
+        try ensurePage(preparingFloats: false)
+        if let box {
+            var body = try storedBoxPage(box, role: "body")
+            for index in body.rules.indices {
+                if let id = body.rules[index].deferredIO {
+                    guard let replacement = replacements[id] else {
+                        throw BarenError("A standard output box contains an unowned stream operation")
+                    }
+                    body.rules[index].deferredIO = replacement
+                }
+            }
+            pages[0].appendContents(of: body, x: left, y: top - firstBaselineOffset + box.height)
+        }
+        pendingIO[0] = writes
+        // The packed body already owns all marks and skips. No native page
+        // builder is started and no @makecol or wrapper is run a second time.
+        try shipPage(at: 0, dimensions: dimensions, outputStarted: true,
+                     nativeColumnDimensions: (box?.height ?? 0, box?.depth ?? 0),
+                     resolvedMarks: marks)
+        let transitions = takeStandardOutputTransitions()
+        guard let transition = transitions.first(where: \.ships),
+              transitions.filter(\.ships).count == 1 else {
+            throw BarenError("Detached standard frame did not produce exactly one physical page")
+        }
+        let page = pages.removeLast()
+        shippedPages = 0
+        needPage = true
+        return (page, transition)
+    }
+
+    mutating func appendNativeCustomStandardPage(_ page: BarenPage, number: Int64) throws {
+        guard pages.count == shippedPages, canCaptureExplicitOutput, pages.count < 4096 else {
+            throw BarenError("Unprocessed material before a custom standard physical page")
+        }
+        pages.append(page)
+        shippedPages += 1
+        assignPageNumber(number, localDepth: nil)
     }
 
     func nativeCustomOutputPages() throws -> [BarenPage] {
@@ -5150,6 +5331,7 @@ extension ParagraphLayout {
     private func internalVerticalBox(width: Int64) throws -> ParagraphLayout {
         var child = try Self.start(profile: fontProfile)
         child.enclosingLayouts = [self]
+        child.observeBoxPacking = observeBoxPacking
         child.classDocument = true
         child.textWidth = width
         child.paperWidth = width
@@ -5193,6 +5375,9 @@ extension ParagraphLayout {
         for anchor in pages[0].anchors {
             guard outer.anchorNames.insert(anchor.id).inserted else { throw BarenError("Duplicate anchor in full-width column heading: " + anchor.id) }
         }
+        // The full-width introduction ends a naturally packed vbox before
+        // any resulting outer-page output is allowed to run.
+        observeBoxPacking?(.known(0))
         if outer.bodyColumnHeight < outer.leading * 5 / 2 {
             if outer.warnings.count < 100 { outer.warnings.append("Full-width column heading too tall on page " + String(outer.pageNumber)) }
             try outer.completePendingSheet()
@@ -5228,6 +5413,9 @@ extension ParagraphLayout {
                                writes: pendingIO[0] ?? [], source: source)
         let waiting = enclosing.deferredFloats.count + enclosing.topFloats.count + enclosing.bottomFloats.count
         guard waiting < 1024 else { throw BarenError("Too many pending floats") }
+        // @endfloatbox closes an actual natural vbox. A following special
+        // output may change the observation again while admitting the float.
+        observeBoxPacking?(.known(0))
         let followsSpace = enclosing.horizontalMode && enclosing.lastHorizontalGlue != nil
         if enclosing.horizontalMode {
             enclosing.addMark(.float(box), source: source)

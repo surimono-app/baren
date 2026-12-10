@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\pagestyle{headings}
+\output{\typeout{OUTER:before=\topmark/\firstmark/\botmark;numbered=\topmarks7/\firstmarks7/\botmarks7}\@makecol\@outputpage\typeout{OUTER:after=\firstmark/\botmark;numbered=\firstmarks7/\botmarks7}}
+\begin{document}
+\mark{{LeftA}{RightA}}\marks7{Alpha}\noindent First\par
+\mark{{LeftB}{RightB}}\marks7{Beta}\noindent Second\write16{OUTER:write=\topmark/\firstmark/\botmark;numbered=\topmarks7/\firstmarks7/\botmarks7}\par
+\newpage\output\SavedOutput\end{document}

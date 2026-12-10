@@ -172,7 +172,7 @@ extension EngineJob {
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
             switch event {
-            case .textBoundary, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
+            case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
                  .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,
                  .fontHyphenation, .textFontParameter, .spaceFactorCodes:
                 break

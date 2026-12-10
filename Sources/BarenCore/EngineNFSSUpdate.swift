@@ -79,6 +79,9 @@ extension EngineJob {
         storeGlue(.parameter("baselineskip"), .init(widthSP: scaled), global: false)
         storeGlue(.numbered(12), .init(widthSP: scaled), global: false)
         updateStrut(baseline: scaled)
+        // size@update really packs a natural hbox. Preserve its order with
+        // pending real box endings without forcing a new layout traversal.
+        emit(.completedNaturalBoxPack)
         assign(.control("size@update"), .alias(.control("relax")), global: false)
         return true
     }

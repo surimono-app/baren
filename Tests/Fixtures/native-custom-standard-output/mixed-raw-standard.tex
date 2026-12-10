@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\copy255\@makecol\@outputpage\typeout{OUTER:after=\thepage}}
+\begin{document}
+\noindent Mixed\write16{OUTER:mixed=\thepage}\par
+\newpage\output\SavedOutput\end{document}

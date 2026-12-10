@@ -279,6 +279,7 @@ extension EngineJob {
                     if token.symbol.category == 10 { continue }
                     try execute(token)
                     for event in events[checkedEvents...] {
+                        if consumeNonpaintingBoxPack(event) { continue }
                         if case .textBoundary = event { continue }
                         throw fail("Layout or delayed I/O in standard-output entry actions is unsupported")
                     }

@@ -301,6 +301,8 @@ extension EngineJob {
                 try executeNestedBoxAssignment(token)
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
+            case "baren@standardoutputpage":
+                try executeStandardOutputPageBody()
             case "immediate":
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.
@@ -426,12 +428,13 @@ extension EngineJob {
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
         return try packVerticalNodes(verticalBoxLevels[level].nodes, to: requested, maxDepth: limit, at: first.point,
-                                     topAligned: kind == .vtop, closingGroup: true)
+                                     topAligned: kind == .vtop, closingGroup: true, observesPacking: kind != .output)
     }
 
     func packVerticalNodes(_ list: [PackedVerticalNode], to requested: HorizontalBoxWidth,
                            maxDepth: Int64, at source: SourcePoint,
-                           topAligned: Bool = false, closingGroup: Bool = false) throws -> StoredHorizontalBox {
+                           topAligned: Bool = false, closingGroup: Bool = false,
+                           observesPacking: Bool = true) throws -> StoredHorizontalBox {
         var total: Int64 = 0, width: Int64 = 0, depth: Int64 = 0
         var elasticity = LineElasticity()
         for node in list {
@@ -458,6 +461,11 @@ extension EngineJob {
         case .spread(let delta): packedHeight = natural + delta
         }
         guard (-1_073_741_823...1_073_741_823).contains(packedHeight) else { throw fail("Packed vertical box exceeds the TeX dimension range") }
+        let hasNodes = list.contains { node in
+            if case .previousDepth = node { return false }
+            return true
+        }
+        let observedBadness = try elasticity.packingBadness(shortfallSP: packedHeight - natural, hasNodes: hasNodes)
         let height: Int64
         if topAligned {
             // TeX's vtop reference point is the baseline of the first box
@@ -507,6 +515,7 @@ extension EngineJob {
             // with its own identity and dimensions but no painted material.
             // Share only the empty renderer list, never the TeX box itself.
             try advanceLayoutProbe()
+            if observesPacking { lastBoxPacking = .known(observedBadness) }
             return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
                                        material: StoredHorizontalBox.emptyVerticalMaterial, writes: [],
                                        verticalList: [], packedHeight: height,
@@ -516,6 +525,9 @@ extension EngineJob {
         emit(.positionedRegisterBoxes(parts, width, height, depth, source))
         emit(.storeMeasuredBox(id))
         try advanceLayoutProbe()
+        // Consume earlier real box endings before recording this vpack.
+        // The material measurement above only reuses already packed nodes.
+        if observesPacking { lastBoxPacking = .known(observedBadness) }
         return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: pageProbe?.measuredWrites ?? [], verticalList: list, packedHeight: height,
                                    width: width, height: height, depth: depth)
     }

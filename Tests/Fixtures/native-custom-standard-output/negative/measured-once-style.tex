@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\setbox1=\hbox{\thispagestyle{empty}}\@makecol\@outputpage}
+\begin{document}\noindent Boundary\newpage\output\SavedOutput\end{document}

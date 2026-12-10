@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\setbox0\copy\@outputbox\@outputpage\setbox\@outputbox\box0\@outputpage\typeout{OUTER:after=\thepage}}
+\begin{document}
+\noindent Copy\write16{OUTER:copy=\thepage}\par
+\newpage\output\SavedOutput\end{document}

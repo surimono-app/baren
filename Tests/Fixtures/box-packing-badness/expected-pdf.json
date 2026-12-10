@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "scope": "Independent PDF-driver trace observations for box packing badness. The unchanged expected.json remains the DVI trace and physical structure oracle. This file grants no direct-PDF physical acceptance.",
+  "reference": {
+    "engine": "pdfTeX 1.40.26 (TeX Live 2025/dev/Debian)",
+    "profileAssetRelativePath": "build-environment/reference-039/profile",
+    "fontProfile": "computer-modern",
+    "driver": "PDF / l3backend-pdftex.def",
+    "referencePasses": 2,
+    "bundledFontOverride": false,
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/l3backend/l3backend-pdftex.def": "4cf193b7fa14aec9b936abc740bc6a54066feedadc6fbd6adfaf43a3fd9b6d29"
+    },
+    "metricFiles": {
+      "fonts/tfm/baren-reference/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "adjustment-and-nesting.tex": {
+      "sha256": "7738e3567e40cbad05860c1a17bf68ef62518274fc62f9b6af4cd6b7ee39fd2f",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:inside-paragraph=0",
+        "BAREN-PACK-BAD:after-paragraph=0",
+        "BAREN-PACK-BAD:before-inner=10000",
+        "BAREN-PACK-BAD:after-inner=12",
+        "BAREN-PACK-BAD:after-outer=0"
+      ],
+      "errors": []
+    },
+    "custom-output.tex": {
+      "sha256": "b8a7593f186c357b87767dbec63a4e19ae52a386639881fef294cf272a76a984",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:entry=10000;penalty=-10005",
+        "BAREN-PACK-BAD:packed-in-output=12",
+        "BAREN-PACK-BAD:after-paragraph=12",
+        "BAREN-PACK-BAD:entry=0;penalty=-10000",
+        "BAREN-PACK-BAD:packed-in-output=12",
+        "BAREN-PACK-BAD:after-newpage=12"
+      ],
+      "errors": []
+    },
+    "horizontal.tex": {
+      "sha256": "010c65b80f6a2df5e13fccee17e858c169ac5b95cee2fca68038f92528f422a7",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:rigid-stretch=10000",
+        "BAREN-PACK-BAD:finite-stretch=12",
+        "BAREN-PACK-BAD:finite-shrink=12",
+        "BAREN-PACK-BAD:overfull=1000000",
+        "BAREN-PACK-BAD:infinite-stretch=0",
+        "BAREN-PACK-BAD:infinite-shrink=0",
+        "BAREN-PACK-BAD:empty=0",
+        "BAREN-PACK-BAD:nonempty-zero-kern=10000",
+        "BAREN-PACK-BAD:natural=0"
+      ],
+      "errors": []
+    },
+    "paragraph.tex": {
+      "sha256": "388136243f09ab613abec97392a59bcf3063d600397e8f44b572f918b2530d88",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:ordinary-paragraph=0",
+        "BAREN-PACK-BAD:finite-last-line=12",
+        "BAREN-PACK-BAD:overfull-last-line=1000000"
+      ],
+      "errors": []
+    },
+    "scope-copy.tex": {
+      "sha256": "d179f1ada178cec976b2b2e7298bc546b60cf4f871b3fb3b86ad23210f1b34e3",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:before-group=10000",
+        "BAREN-PACK-BAD:in-group=12",
+        "BAREN-PACK-BAD:after-group=12",
+        "BAREN-PACK-BAD:before-copy=10000",
+        "BAREN-PACK-BAD:after-copy=10000",
+        "BAREN-PACK-BAD:after-take=10000",
+        "BAREN-PACK-BAD:after-void-split=10000",
+        "BAREN-PACK-BAD:alias=10000"
+      ],
+      "errors": []
+    },
+    "signed-orders.tex": {
+      "sha256": "8f086efb72c018cbb2b4d82e61d682d5b3052ebbd4dfa0e22d360c7df31720b6",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:cancelled-infinite=12",
+        "BAREN-PACK-BAD:negative-infinite=0",
+        "BAREN-PACK-BAD:negative-finite-stretch=10000",
+        "BAREN-PACK-BAD:negative-finite-shrink=1000000",
+        "BAREN-PACK-BAD:horizontal-cancelled-infinite=12"
+      ],
+      "errors": []
+    },
+    "split-order.tex": {
+      "sha256": "116fff7705fe47bec99034c6b85621f1613b27d53d58b3aacae51bddea235c5e",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:split-first=12;rest=655360",
+        "BAREN-PACK-BAD:split-rest=1000000;rest=0",
+        "BAREN-PACK-BAD:split-void=1000000;rest=0"
+      ],
+      "errors": []
+    },
+    "standard-head.tex": {
+      "sha256": "226fbbefc629a7e11c2de6d0a56c3ad10f2f381ea248ff6dbee0ac5bed0f4e03",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:head-entry=0",
+        "BAREN-PACK-BAD:head-packed=12",
+        "BAREN-PACK-BAD:foot-entry=0",
+        "BAREN-PACK-BAD:head-shipped=0",
+        "BAREN-PACK-BAD:between-pages=0",
+        "BAREN-PACK-BAD:head-entry=0",
+        "BAREN-PACK-BAD:head-packed=12",
+        "BAREN-PACK-BAD:foot-entry=0",
+        "BAREN-PACK-BAD:head-shipped=0"
+      ],
+      "errors": []
+    },
+    "top-depth.tex": {
+      "sha256": "74e9a7b16e9142af708cc08114943c6a8848a53b1dcef287818a0ec49ab43580",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:vbox=12;ht=917504;dp=0",
+        "BAREN-PACK-BAD:vtop=12;ht=393216;dp=524288",
+        "BAREN-PACK-BAD:depth-limit=12;ht=786432;dp=131072",
+        "BAREN-PACK-BAD:top-depth-limit=12;ht=0;dp=917504"
+      ],
+      "errors": []
+    },
+    "vertical.tex": {
+      "sha256": "3cb60d3df161b78a0435ccf0d44760229c8f533ee12bb160b467bcf8832547a2",
+      "exit": 0,
+      "trace": [
+        "BAREN-PACK-BAD:rigid-stretch=10000",
+        "BAREN-PACK-BAD:finite-stretch=12",
+        "BAREN-PACK-BAD:finite-shrink=12",
+        "BAREN-PACK-BAD:overfull=1000000",
+        "BAREN-PACK-BAD:infinite-stretch=0",
+        "BAREN-PACK-BAD:infinite-shrink=0",
+        "BAREN-PACK-BAD:empty=0",
+        "BAREN-PACK-BAD:nonempty-zero-kern=10000",
+        "BAREN-PACK-BAD:natural=0"
+      ],
+      "errors": []
+    }
+  }
+}

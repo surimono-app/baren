@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\advance\hoffset1pt\@outputpage}
+\begin{document}\noindent Boundary\newpage\output\SavedOutput\end{document}

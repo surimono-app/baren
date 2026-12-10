@@ -14,9 +14,13 @@ extension EngineJob {
         let head = nodes[..<cut]
         splitMarks.advance(head.lazy.compactMap { if case let .mark(mark, _) = $0 { return mark }; return nil })
         let first = try packVerticalNodes(Array(head), to: .to(target), maxDepth: depth, at: point)
+        let headPacking = lastBoxPacking
         let remainder = prunedVerticalTop(nodes[cut...], skip: glue(.parameter("splittopskip")))
         let rest = try remainder.isEmpty ? nil
             : packVerticalNodes(remainder, to: .natural, maxDepth: 1_073_741_823, at: point)
+        // TeX packages the remainder before the returned head. Keep existing
+        // material identities while exposing the last actual pack, the head.
+        lastBoxPacking = headPacking
         // Splitting changes the contents of the register in place. Any
         // enclosing group that sees this same register also sees its remainder.
         state.boxes[index] = rest

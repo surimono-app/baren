@@ -140,6 +140,9 @@ public indirect enum EngineEvent: Sendable {
     case beginHorizontalBox(HorizontalBoxWidth, leader: Bool, SourcePoint)
     case alignmentGlueSetting(target: Int64, natural: Int64, skips: [TeXGlue])
     case endHorizontalBox(TeXGlue?)
+    /// A real natural box pack performed by a guarded native adapter.
+    /// This observes the operation without adding or measuring its material.
+    case completedNaturalBoxPack
     case beginBoxMeasurement(SourcePoint)
     case endBoxMeasurement
     case storeMeasuredBox(Int)

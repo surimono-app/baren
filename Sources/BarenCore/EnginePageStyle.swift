@@ -235,6 +235,7 @@ extension EngineJob {
         }
         if pageProbe == nil {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true)
+            attachBoxPackingObserver()
             var entryScope: StandardOutputEntryScope?
             pageProbe?.needsNativeColumnOutput = { [weak self] in
                 guard let self else { throw BarenError("Page output outside its document") }

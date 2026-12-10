@@ -44,6 +44,8 @@ extension EngineJob {
         emit(.endBoxMeasurement)
         try advanceLayoutProbe()
         guard let result = pageProbe?.measuredBox else { throw fail("Missing horizontal box measurement") }
+        // LaTeX measurement commands execute an actual natural hbox.
+        lastBoxPacking = .known(0)
         // All nodes allocated during a measurement belong to its discarded list.
         if measurement.firstWriteID < io.nextID {
             for id in measurement.firstWriteID..<io.nextID { io.pending.removeValue(forKey: id) }

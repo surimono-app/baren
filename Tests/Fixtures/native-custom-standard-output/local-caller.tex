@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\begingroup\def\Scope{output}\@makecol\@outputpage\typeout{OUTER:caller=\thepage/\Scope}\endgroup}
+\begin{document}
+\noindent Local\write16{OUTER:local=\thepage/\Scope}\par
+\newpage\output\SavedOutput\end{document}

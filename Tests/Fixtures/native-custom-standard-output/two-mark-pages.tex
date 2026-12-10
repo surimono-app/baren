@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\pagestyle{headings}
+\output{\@makecol\setbox0\copy\@outputbox\@outputpage\setbox\@outputbox\box0\@outputpage}
+\begin{document}
+\mark{{LeftA}{RightA}}\noindent First\par
+\mark{{LeftB}{RightB}}\noindent Second\write16{OUTER:write=\firstmark/\botmark}\par
+\newpage\output\SavedOutput\end{document}

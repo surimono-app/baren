@@ -119,6 +119,7 @@ extension EngineJob {
         // Loading a physical font changes its global parameters, including
         // when the load occurs in a header. Commit only a completed child;
         // failed probes and independent compilation jobs keep their state.
+        lastBoxPacking = child.lastBoxPacking
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
         knownNFSSPhysicalFonts.formUnion(child.knownNFSSPhysicalFonts)

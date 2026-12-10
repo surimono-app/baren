@@ -7,6 +7,18 @@ public struct LineElasticity: Sendable, Equatable {
 
     public init() {}
 
+    /// The observable result of an actual hpack or vpack. Empty lists and
+    /// infinite-order glue have zero badness. Insufficient normal shrink has
+    /// TeX's last_badness sentinel, not the line breaker's rejection value.
+    public func packingBadness(shortfallSP: Int64, hasNodes: Bool) throws -> Int64 {
+        guard valid, shortfallSP != Int64.min else { throw ParagraphBreakError.inputOutsideProfile }
+        guard hasNodes, shortfallSP != 0 else { return 0 }
+        let selected = dominant(stretching: shortfallSP > 0)
+        guard selected.order == 0 else { return 0 }
+        if shortfallSP < 0, -shortfallSP > selected.available { return 1_000_000 }
+        return TeXLineBreaker.badness(abs(shortfallSP), available: selected.available)
+    }
+
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.valid == rhs.valid && lhs.stretch == rhs.stretch && lhs.shrink == rhs.shrink
     }

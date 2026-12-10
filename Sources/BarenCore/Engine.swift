@@ -153,6 +153,7 @@ final class EngineJob {
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
+    var lastBoxPacking = BoxPackingObservation.known(0)
     var emittedJapaneseParameters: JapaneseSpacingParameters?
     var localJapaneseCodes: [Int: Set<JapaneseCodeIndex>] = [:]
     var saved: [TeXState] = []
@@ -306,6 +307,7 @@ final class EngineJob {
     // and its live helper executes in a separate measurement layout.
     var isMeasuringNativeColumn = false
     // A custom routine executes against a detached physical-output layout.
+    var nativeCustomStandardOutput: NativeCustomStandardOutputContext?
     var isRunningNativeCustomOutput = false
 
     static let layoutDefaults: [String: Int64] = [
@@ -404,6 +406,7 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
+        lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters
         acquiredBodyFonts = parent.acquiredBodyFonts

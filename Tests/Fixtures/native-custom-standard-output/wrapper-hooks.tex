@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{outside}\let\SavedPage\@outputpage\def\@outputpage{\typeout{OUTER:before=\thepage/\Scope}\SavedPage\typeout{OUTER:after=\thepage/\Scope}}\AddToHook{shipout/before}{\def\Scope{inside}\typeout{OUTER:hook-before=\thepage/\Scope}}\AddToHook{shipout/after}{\typeout{OUTER:hook-after=\thepage/\Scope}}\output{\@makecol\@outputpage}
+\begin{document}
+\noindent Scope\write16{OUTER:write=\thepage/\Scope}\par
+\newpage\output\SavedOutput\end{document}

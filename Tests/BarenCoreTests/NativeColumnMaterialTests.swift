@@ -72,6 +72,21 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(glue.shrink.order, 0)
     }
 
+    func testPairedMarksKeepTheirRealNodesAndParagraphMigrationOrder() throws {
+        let (columns, document) = try capture(#"\mark{{LEFT}{FIRST}}\noindent A\mark{{LEFT}{SECOND}}\write16{PAIRED:\firstmark/\botmark} B\par"#)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty)
+        let lineIndex = try XCTUnwrap(column.nodes.firstIndex { if case .line = $0 { return true }; return false })
+        let markIndices = column.nodes.indices.filter {
+            if case .mark(.pageMark(.tex), _) = column.nodes[$0] { return true }; return false
+        }
+        XCTAssertEqual(markIndices.count, 2)
+        XCTAssertLessThan(try XCTUnwrap(markIndices.first), lineIndex)
+        XCTAssertEqual(markIndices.last, lineIndex + 1)
+        XCTAssertFalse(column.nodes.contains { if case .mark(.pageMark(.running), _) = $0 { return true }; return false })
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("PAIRED:") }, ["PAIRED:{LEFT}{FIRST}/{LEFT}{SECOND}"])
+    }
+
     func testClearpageRetainsItsEmptyWriteBeforeTheFollowingTopskip() throws {
         let (columns, _) = try capture(#"\noindent A\par\clearpage\noindent B\par"#)
         XCTAssertEqual(columns.count, 2)

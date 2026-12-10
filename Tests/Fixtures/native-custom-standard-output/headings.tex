@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\pagestyle{headings}\output{\@makecol\@outputpage}
+\begin{document}
+\mark{{Left}{Right}}\noindent Heading\write16{OUTER:mark=\firstmark}\par
+\newpage\output\SavedOutput\end{document}

@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newdimen\DifferentHead\DifferentHead=70pt\let\headheight\DifferentHead
+\output{\@makecol\@outputpage}
+\begin{document}\noindent Boundary\newpage\output\SavedOutput\end{document}

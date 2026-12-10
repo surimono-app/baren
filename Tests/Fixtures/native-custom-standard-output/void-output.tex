@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\setbox0\box\@outputbox\@outputpage\typeout{OUTER:after=\thepage}}
+\begin{document}
+\noindent Discarded\write16{OUTER:discarded}\par
+\newpage\output\SavedOutput\end{document}

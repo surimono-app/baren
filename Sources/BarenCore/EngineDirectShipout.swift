@@ -64,7 +64,22 @@ extension EngineJob {
         }
         // The default first-page backend declaration has its existing exact
         // interpreter. Any other first-page hook remains an explicit boundary.
-        if pageProbe?.shippedPages == 0 { try validateFirstPhysicalShipoutHook() }
+        let firstPage = pageProbe?.physicalShipoutCount == 0 && !firstPhysicalShipoutHookChecked
+        if pageProbe?.physicalShipoutCount == 0 { try validateFirstPhysicalShipoutHook() }
+        if firstPage {
+            if !dviHeaderFiles.isEmpty || !firstPageDVIMaterial.isEmpty {
+                try observeFirstPageBoxRepacking(box)
+            } else if !usesBuiltinDocumentClass {
+                let backend = controlToken("c_sys_backend_str")
+                if !isDefined(backend.symbol) || primitiveName(backend) == "relax" {
+                    // The compact format's default loader does not initialize
+                    // an external class's backend unless package code asks for
+                    // it. Its absent first-page wrapper cannot be mistaken for
+                    // a shipout that preserves the preceding explicit pack.
+                    lastBoxPacking = .unavailable("uninitialized backend first-page packing")
+                }
+            }
+        }
         let replacements = try copyStoredOperations(box.writes, stored: false)
         if command == "box" { takeBox(register) }
         let origin: (x: Int64, y: Int64)

@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\@outputpage}
+\begin{document}\thispagestyle{empty}
+\noindent First\write16{OUTER:first=\thepage}\par\newpage
+\noindent Second\write16{OUTER:second=\thepage}\par
+\newpage\output\SavedOutput\end{document}

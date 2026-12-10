@@ -7,11 +7,11 @@ A custom TeX output routine can repack box 255 with `@makecol` and then call
 running material, footer, standard shipout hooks, delayed writes and page
 counter. Its caller can continue executing after the physical page ships.
 
-Baren currently stops when the standard output action appears in the packed
-vertical list used to execute the custom output program. The original-only
-input in `Tests/Fixtures/native-custom-standard-output` isolates this boundary
-after ordinary paragraphs and a typed outer vbox have entered box 255.
-No support or acceptance is granted by this document.
+The custom output executor uses a packed vertical list to execute the output
+program. The native standard-output action now connects that executor to a
+separate physical frame. The fixture family isolates the connection after
+ordinary paragraphs and typed outer boxes have entered box 255. Its finite
+acceptance remains separate from general returned-material reentry.
 
 ## Existing responsibilities
 
@@ -35,28 +35,32 @@ Adding the primitive to the packed-vbox dispatch list alone therefore cannot
 provide the missing behavior. Substituting raw direct shipout would omit the
 standard frame and its observable state transitions.
 
-## Proposed connection
+## Detached frame and live output box
 
-The implementation should transfer a value describing the current standard
-physical frame into the custom output context. This value must retain the
+The native-column handoff transfers a value describing the current standard
+physical frame into the custom output context. This value retains the
 document's paper, text origin, two-sided margins, Reader frame, selected page
 style and running-material settings without retaining the suspended page's
 painted contents, contribution list or output callbacks.
-Supported output-local changes must be resolved when the action executes;
-changes that cannot be transported must produce an explicit diagnostic rather
-than silently reusing an earlier snapshot.
+Output-local frame changes that cannot be transported produce an explicit
+diagnostic at the action, even if a surrounding group would later restore
+them. Register bindings and omitted drawing commands are checked as well as
+numeric dimensions.
+The action also validates the stock drawing primitives and format register
+bindings themselves. Comparing only with the entry snapshot would overlook a
+command or register that the document replaced before entering output.
 
-When the custom program reaches the standard output action, it should consume
+When the custom program reaches the standard output action, it consumes
 the actual current `@outputbox`, preserving its packed height, depth and stored
-operations. The normal frame composition should be factored into a shared
+operations. The normal frame composition uses the shared `shipPage`
 operation that can place either a native standard column or this packed box.
 Header and footer placement must use the actual packed box dimensions wherever
 the existing standard path does so.
 
-The new entry should run only the standard action that the custom program has
+The new entry runs only the standard action that the custom program has
 already expanded. Calling `@outputpage` again would repeat any package wrapper
 or appended code. Its temporary standard context must remain nested within the
-existing custom output group. It should restore the custom executor's current
+existing custom output group. It restores the custom executor's current
 event position, layout and flags after the physical output action completes.
 
 Each physical page owns fresh copies of the packed box's stored operations.
@@ -68,6 +72,14 @@ physical page, and subsequent code in the custom routine observes that new
 number. The actual document-wide physical page count determines first-page
 hooks, including when a prior custom cycle already shipped a raw page.
 
+The selected TeX mark snapshot enters the physical frame unchanged. Composing
+that frame must not advance it with an empty mark list. Class-zero top, first
+and bottom marks and numbered mark classes keep their page-entry meanings;
+the native action's final `firstmark` alias remains visible to the caller and
+to a second standard page in the same output group. Document-side one-shot
+page styles are consumed by the first standard page and stay consumed when
+the native builder resumes.
+
 Successful output is appended to the custom result, while the suspended
 native page remains provisional. A failure must not also ship that provisional
 page. Existing validation of fonts, paragraph resets, shipout hooks and
@@ -75,13 +87,22 @@ unsupported persistent layout changes must remain effective.
 
 ## First implementation boundary
 
-Begin with one unframed column, an ordinary assignment scope, no float or
+The finite scope uses one unframed column, an ordinary assignment scope, no float or
 footnote ownership, and the existing supported standard page styles and hooks.
 Keep explicit diagnostics for unsupported recursive standard output, invalid
 box depth, output-box mutation by callbacks, and layout changes outside that
 finite contract. Do not broaden these conditions merely to pass the example.
 Hooks that explicitly discard physical output remain outside the first scope;
 their page-counter behavior requires its own original-engine observations.
+
+Legacy preformatted running-mark strings are not transported by this first
+connection. A legacy heading or outer-folio footer is rejected explicitly;
+class running-head programs use the live TeX mark snapshot instead. The
+connection also requires the stock drawing controls, including the kernel
+`normalcolor`, and the original physical-frame register bindings. Redefining
+these controls before output cannot make an altered wrapper pass unnoticed.
+Output-local one-shot styles, including changes made inside a measured box,
+are rejected until their global layout effects have an explicit handoff.
 
 Returned boxes, glue and penalties from a custom output routine require a
 separate contribution-list reentry implementation. A longtable continuation
@@ -96,7 +117,7 @@ page-one footer and the write's evaluation page. Compare the complete trace,
 paper size, glyph and rule coordinates, paint order, native page data and
 actual exported DVI at zero sp difference.
 
-Before widening support, add focused cases for a replaced or void output box,
+Focused cases cover a replaced or void output box,
 two standard physical outputs in one custom cycle, output-page code before
 and after the native action, ordinary hook scopes, and mixed raw/standard
 physical pages. Check delayed writes, marks, page counters, dead cycles and

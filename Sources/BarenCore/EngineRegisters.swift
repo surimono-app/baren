@@ -111,6 +111,7 @@ extension EngineJob {
         case "pdflastxpos", "pdflastypos":
             try synchronizeFileIO()
             return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)
+        case "badness": return try observedBoxPackingBadness()
         case "interactionmode": return state.interactionMode
         case "lastnodetype": return try lastNodeType()
         case "lastpenalty":

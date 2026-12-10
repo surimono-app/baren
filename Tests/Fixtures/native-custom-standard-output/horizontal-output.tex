@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\setbox\@outputbox\hbox{Short\write16{OUTER:horizontal=\thepage}}\@outputpage}
+\begin{document}\noindent Discarded\write16{OUTER:discarded}\newpage\output\SavedOutput\end{document}

@@ -60,6 +60,15 @@ final class RunningMarkMaterialTests: XCTestCase {
         XCTAssertEqual(primitive.pages[0].runs.map(\.xSP), formatted.pages[0].runs.map(\.xSP))
     }
 
+    func testPrimitivePairedMarksStillSupplyOrdinaryLegacyFooters() throws {
+        let document = try compile(#"\mark{{LEFT}{FIRST}}\noindent A.\newpage\noindent B\mark{{LEFT}{SECOND}}.\par"#,
+            preamble: #"\makeatletter\def\ps@plain{\let\@oddhead\@empty\let\@evenhead\@empty\def\@oddfoot{\rightmark\hfil Page \thepage}\let\@evenfoot\@oddfoot}\makeatother\pagestyle{plain}"#)
+        XCTAssertEqual(document.pages.count, 2)
+        for (page, mark) in zip(document.pages, ["FIRST", "SECOND"]) {
+            XCTAssertTrue(page.runs.filter { $0.role == "footer" }.map(\.text).joined().contains(mark))
+        }
+    }
+
     func testTwoColumnHeaderKeepsFirstColumnMark() throws {
         let document = try compile(#"\markright{FIRST}\noindent A.\newpage\markright{SECOND}\noindent B.\newpage C.\newpage D."#,
                                    preamble: #"\paperwidth=8.5in\paperheight=11in\twocolumn"#)

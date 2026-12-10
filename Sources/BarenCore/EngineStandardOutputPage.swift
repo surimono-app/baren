@@ -51,7 +51,8 @@ extension EngineJob {
       \let\\\@normalcr}
     """#
 
-    func runStandardOutputPage(_ transition: StandardOutputTransition) throws {
+    func runStandardOutputPage(_ transition: StandardOutputTransition, expandedAction: Bool = false,
+                               existingOutputGroupDepth: Int? = nil) throws {
         guard let step = transition.pageCounterStep else { throw fail("Missing standard output page number") }
         guard standardOutputPageContext == nil, !isApplyingPageCounterActions, saved.count < 510 else {
             throw fail("Recursive or over-nested standard output page is unsupported")
@@ -63,7 +64,7 @@ extension EngineJob {
         let eventStart = events.count
         let oldPage = io.shippingPage
         let oldMarks = activeOutputMarks
-        let ownsOutputGroup = groups.last?.kind != .output
+        let ownsOutputGroup = existingOutputGroupDepth == nil && groups.last?.kind != .output
         // An exact kernel wrapper has no code after the native action. If
         // this adapter also owns its output group, the last local mark alias
         // would be immediately restored without any observer. Avoid copying
@@ -71,7 +72,7 @@ extension EngineJob {
         let needsFirstMarkAlias: Bool
         if ownsOutputGroup { needsFirstMarkAlias = !(try hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage")) }
         else { needsFirstMarkAlias = true }
-        let context = StandardOutputPageContext(transition, outputGroupDepth: depth + (ownsOutputGroup ? 1 : 0),
+        let context = StandardOutputPageContext(transition, outputGroupDepth: existingOutputGroupDepth ?? depth + (ownsOutputGroup ? 1 : 0),
                                                 needsFirstMarkAlias: needsFirstMarkAlias)
         standardOutputPageContext = context
         io.shippingPage = step.number
@@ -92,7 +93,8 @@ extension EngineJob {
             activeOutputMarks = oldMarks
             isApplyingPageCounterActions = false
         }
-        try executeStandardOutputActions([controlToken("@outputpage")])
+        if expandedAction { try executeStandardOutputPageBody() }
+        else { try executeStandardOutputActions([controlToken("@outputpage")]) }
         guard context.phase == .finished else {
             throw fail("A standard output page must ship its packed page exactly once")
         }
@@ -105,6 +107,10 @@ extension EngineJob {
     }
 
     func executeStandardOutputPageBody() throws {
+        if standardOutputPageContext == nil, isRunningNativeCustomOutput {
+            try executeNativeCustomStandardOutput()
+            return
+        }
         guard let context = standardOutputPageContext else {
             throw fail("The standard output page action requires a packed physical page")
         }
@@ -141,6 +147,10 @@ extension EngineJob {
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
         try executeStandardOutputParagraphReset()
+        // The real page-frame packs follow its paragraph/font reset. The
+        // native frame does not expose their glue lists yet, so a strut pack
+        // performed during reset cannot stand in for the physical vpack.
+        lastBoxPacking = .unavailable("standard physical page packing")
         try checkStandardShipoutContinuation()
         try resetStandardTypesetProtection()
         try executeStandardOutputHook("shipout/before")
@@ -154,6 +164,10 @@ extension EngineJob {
         // Hooks execute foreground first, but the physical list prepends the
         // background and appends the foreground around the shipped body.
         dviPGFPrologs += backgroundDeclarations + foregroundDeclarations
+        // First-page and layer wrappers can repack the physical page after
+        // shipout/before. Do not let their inner natural packs impersonate the
+        // final wrapper when a delayed write reads the global observation.
+        lastBoxPacking = .unavailable("standard physical page packing")
         try checkUnsupportedStandardLastpageHook()
         try executeStandardOutputHook("shipout")
         try checkStandardShipoutContinuation()
@@ -258,6 +272,7 @@ extension EngineJob {
                 }
             }
             for event in events[checkedEvents...] {
+                if consumeNonpaintingBoxPack(event) { continue }
                 if case .textBoundary = event { continue }
                 if allowParagraphReset {
                     switch event {
