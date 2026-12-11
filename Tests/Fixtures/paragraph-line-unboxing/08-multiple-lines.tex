@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=60pt\pretolerance=10000\noindent Alpha beta gamma delta echo\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty}
+\noindent\box0\box2\par
+\end{document}

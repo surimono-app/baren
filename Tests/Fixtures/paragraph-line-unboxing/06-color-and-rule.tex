@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A\special{color push rgb 1 0 0}B\vrule width2pt height8pt depth2pt\special{color pop}C\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty}
+\noindent\box2\par
+\end{document}

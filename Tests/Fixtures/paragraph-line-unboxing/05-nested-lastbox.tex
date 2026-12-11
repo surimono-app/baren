@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A\hbox to30pt{B\hfil C}\kern2pt\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty\unkern\global\setbox3=\lastbox}
+\typeout{UNBOX:nested=\number\wd3}
+\noindent\box2\box3\par
+\end{document}

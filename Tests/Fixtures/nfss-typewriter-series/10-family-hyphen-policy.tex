@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\let\SavedFontLoader\try@load@fontshape
+\def\AfterLoader{\immediate\write16{BAREN-CMTT:after=\f@family/\f@series/\f@shape/\f@size;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}}
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \immediate\write16{BAREN-CMTT:load=\f@family/\f@series/\f@shape/\f@size;calls=\the\LoaderCalls;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}%
+  \aftergroup\AfterLoader\SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-CMTT:#1=\f@family/\f@series/\f@shape/\f@size;calls=\the\LoaderCalls;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}}
+
+\begin{document}
+\ttfamily\InstallLoader
+{\fontsize{7}{9}\bfseries\observe{inside}\typeout{BAREN-CMTT:hyphen-inside=\the\hyphenchar\font}\noindent A}
+\expandafter\let\expandafter\SelectedTarget\csname OT1/cmtt/m/n/7\endcsname
+\typeout{BAREN-CMTT:hyphen-global=\the\hyphenchar\SelectedTarget}
+\fontsize{8}{10}\bfseries\typeout{BAREN-CMTT:hyphen-second-size=\the\hyphenchar\font}B
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage
+\end{document}

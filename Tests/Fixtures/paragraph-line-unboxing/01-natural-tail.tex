@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A B\kern-2pt\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1
+  \skip0=\lastskip\typeout{UNBOX:right=\the\skip0}\unskip
+  \skip0=\lastskip\typeout{UNBOX:fill=\the\skip0}\unskip
+  \count255=\lastpenalty\typeout{UNBOX:penalty=\the\count255}\unpenalty
+  \dimen0=\lastkern\typeout{UNBOX:kern=\number\dimen0}\unkern}
+\typeout{UNBOX:width=\number\wd2}
+\noindent\box2\par
+\end{document}

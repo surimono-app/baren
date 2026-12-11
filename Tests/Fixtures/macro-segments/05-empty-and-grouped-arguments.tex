@@ -1,0 +1,6 @@
+\documentclass{article}
+\def\Store#1#2#3{\def\Stored{#1#2{#3}#2#1}\typeout{SEGMENT:\meaning\Stored}}
+\Store{}{ABCDEFGHIJKLM{NOPQRSTUVWXYZ}}{}
+\Store{Empty}{}{abcdefghijklmnopqrstuvwxyz}
+\begin{document}
+\end{document}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\parindent=0pt A B\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty}
+\typeout{UNBOX:width=\number\wd2}
+\noindent\box2\par
+\end{document}

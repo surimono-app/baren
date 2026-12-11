@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\hyphenation{abc-def}
+\setbox0=\vbox{\hsize=150pt\pretolerance=-1\noindent A abcdef\par\global\setbox1=\lastbox}
+\noindent\unhcopy1\par
+\end{document}

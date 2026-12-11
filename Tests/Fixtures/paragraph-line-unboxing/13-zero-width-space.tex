@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\fontdimen2\font=0pt\fontdimen3\font=0pt\fontdimen4\font=0pt\noindent\hbox{A} \penalty0\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty\unpenalty\global\setbox3=\lastbox\ifvoid3\typeout{UNBOX:glue-blocks-box}\else\typeout{UNBOX:wrong-box}\fi\unskip\global\setbox4=\lastbox}
+\typeout{UNBOX:nested=\number\wd4}
+\noindent\box4\par
+\end{document}

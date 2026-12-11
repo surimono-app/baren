@@ -1,0 +1,20 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\let\SavedFontLoader\try@load@fontshape
+\def\LoaderMarker{outside}
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \def\LoaderMarker{inside}%
+  \immediate\write16{BAREN-NFSS-DEFAULT:load=\f@family/\f@series/\f@shape/\f@size;count=\the\LoaderCalls}%
+  \SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-NFSS-DEFAULT:#1=\f@series;calls=\the\LoaderCalls;font=\fontname\font;marker=\LoaderMarker}}
+\def\defaults#1{\typeout{BAREN-NFSS-DEFAULT:#1:bf=\meaning\bfdefault;previous=\meaning\bfdefault@previous;rm=\meaning\bfseries@rm}}
+
+\begin{document}
+\InstallLoader
+{\gdef\bfdefault{m}\bfseries\observe{local-update}\noindent A}
+\bfseries\defaults{global-update}\observe{outside-update}B
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage
+\end{document}

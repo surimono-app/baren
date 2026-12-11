@@ -52,6 +52,7 @@ public indirect enum EngineEvent: Sendable {
     case takeLastHorizontalBox(Int, SourcePoint)
     case removeLastGlue(SourcePoint)
     case removeLastPenalty(SourcePoint)
+    case removeLastKern(SourcePoint)
     case normalFontSize(Int64)
     case textFontParameter(String, Int64, Int, Int64)
     case fontHyphenation(BarenFontFace, allowed: Bool)
@@ -727,6 +728,48 @@ struct TeXTokenSplice {
     }
 }
 
+// A bounded table of immutable array views. Sequential reads usually stay in
+// the same slice or enter its neighbor; arbitrary lookahead and cursor rewinds
+// resolve the same logical token through the ordered offsets.
+final class TeXTokenSegments {
+    let slices: [ArraySlice<TeXToken>]
+    let starts: [Int]
+    let count: Int
+    private var currentSlice = 0
+
+    init(_ slices: [ArraySlice<TeXToken>]) {
+        precondition(!slices.isEmpty && slices.allSatisfy { !$0.isEmpty })
+        self.slices = slices
+        var starts: [Int] = [], count = 0
+        starts.reserveCapacity(slices.count)
+        for slice in slices { starts.append(count); count += slice.count }
+        self.starts = starts
+        self.count = count
+    }
+
+    @inline(__always) subscript(index: Int) -> TeXToken {
+        precondition(index >= 0 && index < count)
+        var selected = currentSlice
+        if index < starts[selected] || index >= starts[selected] + slices[selected].count {
+            if selected + 1 < slices.count, index >= starts[selected + 1],
+               index < starts[selected + 1] + slices[selected + 1].count {
+                selected += 1
+            } else {
+                var lower = 0, upper = starts.count
+                while lower + 1 < upper {
+                    let middle = lower + (upper - lower) / 2
+                    if starts[middle] <= index { lower = middle }
+                    else { upper = middle }
+                }
+                selected = lower
+            }
+            currentSlice = selected
+        }
+        let slice = slices[selected]
+        return slice[slice.startIndex + index - starts[selected]]
+    }
+}
+
 // This proof belongs to an already completed argument read, not to a macro
 // name. Keep the exact value so later definition changes cannot alter it.
 struct BalancedMacroArgument {
@@ -737,9 +780,10 @@ struct BalancedMacroArgument {
 final class TeXFrame {
     var reader: TeXReader?
     var tokens: [TeXToken] {
-        didSet { borrowedTokens = nil; balancedArguments = [:]; tokenCount = tokens.count }
+        didSet { borrowedTokens = nil; segmentedTokens = nil; balancedArguments = [:]; tokenCount = tokens.count }
     }
     private(set) var borrowedTokens: TeXTokenSplice?
+    private(set) var segmentedTokens: TeXTokenSegments?
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet { balancedArgumentStarts = balancedArguments.keys.sorted() }
     }
@@ -768,7 +812,7 @@ final class TeXFrame {
     var cursor = 0
 
     private(set) var tokenCount: Int
-    @inline(__always) func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? tokens[index] }
+    @inline(__always) func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? segmentedTokens?[index] ?? tokens[index] }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
                           limit: Int) -> (count: Int, last: SourcePoint)? {
@@ -809,6 +853,7 @@ final class TeXFrame {
     var restoreAt: Int?
     init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
     init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
+    init(_ segments: TeXTokenSegments) { tokens = []; segmentedTokens = segments; tokenCount = segments.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
         self.reader = reader; self.restoreAt = restoreAt; self.tokens = []; tokenCount = 0
     }

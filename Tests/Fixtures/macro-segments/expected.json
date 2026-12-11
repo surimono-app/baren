@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    },
+    "metricFiles": {
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    }
+  },
+  "cases": {
+    "01-repeated-and-multiple.tex": {
+      "sha256": "19b05864717117acda68aec1f4c653339c77a6db050115de293d3815247ff74c",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:-><ABCDEFGHIJKLMNOPQRSTUVWXYZ>:{0123456789}:<ABCDEFGHIJKLMNOPQRSTUVWXYZ>"
+      ],
+      "errors": []
+    },
+    "02-escaped-parameter.tex": {
+      "sha256": "5f26e0aea999b56d10e4eae68b7d2376940dc6ab60a7f5698d2be667a2108dbc",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:#1->ABCDEFGHIJKLMNOPQRSTUVWXYZ|0123456789|ABCDEFGHIJKLMNOPQRSTUVWXYZ|#1",
+        "SEGMENT:macro:->ABCDEFGHIJKLMNOPQRSTUVWXYZ|0123456789|ABCDEFGHIJKLMNOPQRSTUVWXYZ|Tail"
+      ],
+      "errors": []
+    },
+    "03-delimiter-across-segments.tex": {
+      "sha256": "2c6250f1060ee960e253b038f0f409a09f9ba459ad8fca0def3abc9492d5fb40",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:first=macro:->ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "SEGMENT:second=macro:->abcdefghijklmnopqrstuvwxyz"
+      ],
+      "errors": []
+    },
+    "04-nine-arguments-and-reordering.tex": {
+      "sha256": "90398fd3d4a64933e65fa7612293fb800c1111493660790bb3178cd712c5c1c5",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:->IIIIIIIIAAAAAAAAHHHHHHHHBBBBBBBBGGGGGGGGCCCCCCCCFFFFFFFFDDDDDDDDEEEEEEEEIIIIIIIIAAAAAAAA"
+      ],
+      "errors": []
+    },
+    "05-empty-and-grouped-arguments.tex": {
+      "sha256": "a3bd76038652e9e42e5b21619503d0e2097cbbd98b62aa50453930e1e0ec8a28",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:->ABCDEFGHIJKLM{NOPQRSTUVWXYZ}{}ABCDEFGHIJKLM{NOPQRSTUVWXYZ}",
+        "SEGMENT:macro:->Empty{abcdefghijklmnopqrstuvwxyz}Empty"
+      ],
+      "errors": []
+    },
+    "06-active-and-current-meaning.tex": {
+      "sha256": "b970764c267c08bc596e9f85c899a3ea3c4bc6e1fcbce784b91ba4e3e5df2fc6",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:->ABCDEFGHIJKLMNewNOPQRSTUVWXYZ/0123456789New/ABCDEFGHIJKLMNewNOPQRSTUVWXYZ"
+      ],
+      "errors": []
+    },
+    "07-redefinition-and-saved-meaning.tex": {
+      "sha256": "a831c8e91ce24a8f88a3b67f7d1f07c7ec9504be88e2173dcb5f861d28cf69d9",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:->ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "SEGMENT:outer=macro:->Outer",
+        "SEGMENT:macro:->abcdefghijklmnopqrstuvwxyz:9876543210:abcdefghijklmnopqrstuvwxyz",
+        "SEGMENT:current=macro:->Changed"
+      ],
+      "errors": []
+    },
+    "08-repeated-side-effects.tex": {
+      "sha256": "99b4fbd6363270998a24f6ccf404777aa9191fede865ad75f890d8ebbbf3d17a",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:abcdefghijklmnopqrstuvwxyz",
+        "SEGMENT:counter=7",
+        "SEGMENT:abcdefghijklmnopqrstuvwxyz",
+        "SEGMENT:group-ended",
+        "SEGMENT:outer=0"
+      ],
+      "errors": []
+    },
+    "09-long-and-delimited-arguments.tex": {
+      "sha256": "a4ebe8beca8e1bdf1b04d7fbb726e25412124259c4078995cc879a3d4d572415",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:\\long macro:->ABCDEFGHIJKLM{N!O}PQRSTUVWXYZ/abcd\\par efghijklmnop/ABCDEFGHIJKLM{N!O}PQRSTUVWXYZ"
+      ],
+      "errors": []
+    },
+    "10-protected-expanded-values.tex": {
+      "sha256": "a5dcbd6a0abc2c03130e6356833006d3c0f2c23071eaea0340911a8d6b52f86e",
+      "exit": 0,
+      "trace": [
+        "SEGMENT:macro:->ABCDEFGHIJKLM\\Later NOPQRSTUVWXYZ:0123456789\\Later :ABCDEFGHIJKLM\\Later NOPQRSTUVWXYZ"
+      ],
+      "errors": []
+    },
+    "11-physical-boxes.tex": {
+      "sha256": "d67e13b5733707525f3d1dd7919e051ab1fa334b0f440ab86acbcef1f65b4188",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "12-physical-alignment.tex": {
+      "sha256": "db390353de165d17471aa49a2ae619e78ee22f530ec2ef0e95c23044cb4cafd5",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative/later-outer.tex": {
+      "sha256": "0450149685cd279912945bbf0917ecd8dd78ec09a8de124c28d7b00253ac1e36",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning definition of \\Stored."
+      ]
+    },
+    "negative/nonlong-paragraph.tex": {
+      "sha256": "932a10f84cb78ac32f6ca228d5f3ffefbe9be1012450c3938702da837a5eb0aa",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\Store was complete."
+      ]
+    },
+    "negative/unused-outer.tex": {
+      "sha256": "5616f3529c78394a2db3767af5faa39c9d57e6db72eb98744fd8268623d1ab9b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\Store."
+      ]
+    }
+  },
+  "zeroPageCases": [
+    "01-repeated-and-multiple.tex",
+    "02-escaped-parameter.tex",
+    "03-delimiter-across-segments.tex",
+    "04-nine-arguments-and-reordering.tex",
+    "05-empty-and-grouped-arguments.tex",
+    "06-active-and-current-meaning.tex",
+    "07-redefinition-and-saved-meaning.tex",
+    "08-repeated-side-effects.tex",
+    "09-long-and-delimited-arguments.tex",
+    "10-protected-expanded-values.tex"
+  ]
+}

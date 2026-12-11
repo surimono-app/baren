@@ -1,0 +1,6 @@
+\documentclass{article}
+\protected\def\Later{LATER}
+\def\Store#1#2{\edef\Stored{#1:#2:#1}\typeout{SEGMENT:\meaning\Stored}}
+\Store{ABCDEFGHIJKLM\Later NOPQRSTUVWXYZ}{0123456789\Later}
+\begin{document}
+\end{document}

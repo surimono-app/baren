@@ -299,7 +299,8 @@ extension EngineJob {
             EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions,
             EngineJob.referenceRecordKernel, EngineJob.standardOutputStateDefinitions,
             EngineJob.packageCommandDefinitions,
-            EngineJob.kernelLinkTargetDefinitions].joined(separator: "\n")
+            EngineJob.kernelLinkTargetDefinitions,
+            EngineJob.bodySeriesDefaultDefinitions, EngineJob.bodyFontExtractionDefinitions].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {

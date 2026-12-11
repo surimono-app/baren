@@ -174,6 +174,10 @@ extension EngineJob {
     }
 
     func selectTextDeclaration(_ command: String) throws {
+        if ["bfseries", "mdseries"].contains(command) {
+            if try beginBodySeriesDeclaration(command) { return }
+            try checkUnsupportedSeriesDeclarationEffects(command)
+        }
         func reset(_ field: String, to macro: String) throws {
             let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
             try validateBody(tokens, parameters: 0)

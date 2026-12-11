@@ -8,13 +8,14 @@ struct NFSSBodyFontRequest {
 }
 
 struct NFSSBodyAcquisition {
-    enum Stage { case acquisition, seriesMerge, seriesAdjustment }
+    enum Stage { case acquisition, seriesMerge, seriesAdjustment, typewriterSubstitution }
     var request: NFSSBodyFontRequest
     let outerDepth: Int
     let fontNameMeaning: TeXMeaning
     let conditionState: [EngineJob.ConditionalFrame]
     var stage = Stage.acquisition
     var font: FontInstance?
+    var newSubstitutionFont: FontInstance?
 }
 
 struct NFSSDeferredBodySeries {
@@ -24,7 +25,7 @@ struct NFSSDeferredBodySeries {
 }
 
 extension EngineJob {
-    private func checkBodyAcquisitionPrimitives() throws {
+    func checkBodyAcquisitionPrimitives() throws {
         for name in ["begingroup", "endgroup", "let", "def", "edef", "xdef", "font", "hyphenchar", "skewchar",
                      "global", "expandafter", "ifx", "csname", "endcsname", "relax", "string",
                      "if", "ifdim", "else", "fi", "the", "escapechar"] {
@@ -47,7 +48,7 @@ extension EngineJob {
         }
     }
 
-    private func checkBodyFontExtractionHelpers() throws {
+    func checkBodyFontExtractionHelpers() throws {
         try checkOmittedBodyFontHelpers([
             "extract@font", "get@external@font", "curr@fontshape", "wrong@fontshape",
             "try@size@range", "extract@rangefontinfo", "is@range", "check@single", "check@range",
@@ -76,8 +77,7 @@ extension EngineJob {
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
-        guard fields == ["OT1", "cmtt", "m", "n"] ||
-                (fields[0] == "OT1" && fields[1] == "cmr" &&
+        guard (fields[0] == "OT1" && ["cmr", "cmtt"].contains(fields[1]) &&
                  ["m", "bx"].contains(fields[2]) && fields[3] == "n") else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
@@ -107,9 +107,47 @@ extension EngineJob {
         }
     }
 
+    // Keep default expansion, meaning-based update and declaration hooks on
+    // the ordinary token stack. In particular, fontseries retains the named
+    // family default until the declaration hook has run; it must not turn
+    // bfseries into an early literal bx request.
+    func beginBodySeriesDeclaration(_ command: String) throws -> Bool {
+        guard !inMathMode, try canDeferBodySeries(),
+              try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
+              try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else { return false }
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment during NFSS series declaration is unsupported")
+        }
+        try checkBodySeriesPrimitives()
+        let adapter = "baren@body@" + command
+        try checkOmittedBodyFontHelpers([adapter])
+        try push([controlToken(adapter)])
+        return true
+    }
+
+    // The older callback-free adapters still handle other families, profiles,
+    // preamble selection and running material. Exposing the default controls
+    // must not make those adapters silently ignore a newly observable hook,
+    // changed default or changed helper. Empty declared hooks are harmless.
+    func checkUnsupportedSeriesDeclarationEffects(_ command: String) throws {
+        let relevantHooks = ["expand@font@defaults", command, command + "/defaults"]
+        for name in relevantHooks {
+            if let hook = namedHooks[name], hook.hasContributions || !hook.nextContributions.isEmpty {
+                throw fail("Series declaration hooks outside bounded roman body acquisition are unsupported")
+            }
+        }
+        try checkOmittedBodyFontHelpers([
+            "bfdefault", "mddefault", "bfdefault@previous", "mddefault@previous",
+            "bfseries@rm", "bfseries@sf", "bfseries@tt", "mdseries@rm", "mdseries@sf", "mdseries@tt",
+            "expand@font@defaults", "maybe@update@bfseries@defaults", "maybe@update@mdseries@defaults",
+            "not@math@alphabet", "@empty", "series@maybe@drop@one@m", "series@maybe@drop@one@m@x",
+            "series@check@toks", "series@drop@one@m", "UseHook", "fontseries"
+        ])
+    }
+
     func deferBodySeriesRequest(_ raw: [TeXToken]) throws -> Bool {
         guard try canDeferBodySeries() else { return false }
-        guard try textField("encoding") == "OT1", try textField("family") == "cmr",
+        guard try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
               try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else { return false }
         try checkBodySeriesPrimitives()
         guard afterAssignmentToken == nil else {
@@ -125,11 +163,19 @@ extension EngineJob {
             guard case .character(let scalar, let category) = token.symbol else { return false }
             return [11, 12].contains(category) && ["m", "b", "x"].contains(scalar)
         }
-        guard literal else {
+        let familyDefault = raw.count == 1 && !raw[0].protected && !raw[0].frozenRelax &&
+            ["bfseries@rm", "mdseries@rm", "bfseries@sf", "mdseries@sf", "bfseries@tt", "mdseries@tt",
+             "bfdefault", "mddefault"].contains(raw[0].symbol.name ?? "")
+        guard literal || familyDefault else {
             throw fail("A nonliteral deferred series request during NFSS body acquisition is unsupported")
         }
-        guard ["m", "bx"].contains(try textValue(raw)) else {
-            throw fail("This deferred series merge during NFSS body acquisition is unsupported")
+        // A default control is intentionally expanded by the retained merge
+        // program, after the declaration hook. The completed request is still
+        // checked against the finite OT1/cmr/m,n and bx,n acquisition scope.
+        if !familyDefault {
+            guard ["m", "bx"].contains(try textValue(raw)) else {
+                throw fail("This deferred series merge during NFSS body acquisition is unsupported")
+            }
         }
         let current = getMeaning(controlToken("delayed@f@adjustment"))
         let expected = try state.font.deferredBodySeries?.expectedMeaning ?? Self.kernelControlMeaning("delayed@f@adjustment")
@@ -175,6 +221,23 @@ extension EngineJob {
             if case .alias(.control("relax"))? = getMeaning(controlToken(name)) { continue }
             throw fail("A changed deferred series rule during NFSS body acquisition is unsupported")
         }
+        for request in pending.requests where request.count == 1 && request[0].symbol.name != nil {
+            // The finite named-default path permits a literal macro, with
+            // the original empty suffix used by default updates. Reject
+            // arbitrary expansion programs before they could be evaluated
+            // more than once by the staged request validation.
+            guard case .macro(let value)? = getMeaning(request[0]),
+                  value.prefix.isEmpty, value.delimiters.isEmpty, value.optionalFirst == nil,
+                  !value.isProtected, !value.isOuter,
+                  value.body.allSatisfy({ token in
+                      guard !token.protected, !token.frozenRelax else { return false }
+                      if token.symbol == .control("@empty") { return true }
+                      guard case .character(let scalar, let category) = token.symbol else { return false }
+                      return [11, 12].contains(category) && ["m", "b", "x"].contains(scalar)
+                  }) else {
+                throw fail("A nonliteral NFSS series default during body acquisition is unsupported")
+            }
+        }
     }
 
     private func beginBodySeriesAdjustment() throws {
@@ -182,7 +245,7 @@ extension EngineJob {
         guard let pending = state.font.deferredBodySeries, !pending.shapeChanged,
               fontProfile == .computerModern, !engineProfile.isJapanese,
               document, !beginningDocument, !isPackingRunningHead, !isPackingRunningPageMaterial, io.shippingPage == nil,
-              try textField("encoding") == "OT1", try textField("family") == "cmr",
+              try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
               try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else {
             throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")
         }
@@ -316,6 +379,14 @@ extension EngineJob {
             return true
         }
         // Existing callback-free declarations retain their established resolver.
+        // Newly exposed extraction helpers must not be silently skipped by
+        // that resolver when this finite font key still needs acquisition.
+        // The cache-hit branch above executes no extractor in the original.
+        if unchanged {
+            try checkBodyFontExtractionHelpers()
+            try checkOmittedBodyFontHelpers(["split@name", "sub@sfcnt", "s@fct@ssub", "s@fct@sub",
+                "do@subst@correction", "tryif@simple", "@font@info", "@font@warning"])
+        }
         guard body, !unchanged else { return false }
         try checkOmittedBodyFontHelpers(["define@newfont", "split@name"])
         let meaning = getMeaning(key)
@@ -360,6 +431,10 @@ extension EngineJob {
     }
 
     func completeBodyFontAcquisition() throws {
+        if nfssBodyAcquisition?.stage == .typewriterSubstitution {
+            try completeTypewriterBodySubstitution()
+            return
+        }
         if nfssBodyAcquisition?.stage == .seriesMerge {
             try completeBodySeriesMerge()
             return
@@ -385,11 +460,15 @@ extension EngineJob {
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("Changing the request inside an NFSS body loader is unsupported")
         }
+        if request.fields == ["OT1", "cmtt", "bx", "n"] {
+            try beginTypewriterBodySubstitution(acquisition)
+            return
+        }
         let physical = try directBodyPhysicalFont(request)
         let font = FontInstance(name: physical.name, size: physical.sizeSP)
         knownNFSSPhysicalFonts.insert(font)
         bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
-        rememberNativeBodyFontCache(request.key, font: font)
+        try rememberNativeBodyFontCache(request.key, font: font)
         acquisition.font = font
         nfssBodyAcquisition = acquisition
         // endGroup restores locals and inserts aftergroup tokens ahead of the
@@ -419,11 +498,18 @@ extension EngineJob {
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("Changing the font key after an NFSS body loader is unsupported")
         }
+        if acquisition.stage == .typewriterSubstitution {
+            let target = typewriterSubstitutionTarget(acquisition.request)
+            guard case .textFont(let corrected)? = getMeaning(controlToken(target.key)), corrected == font else {
+                throw fail("An altered NFSS substitution cache correction is unsupported")
+            }
+            try rememberNativeBodyFontCache(target.key, font: font)
+        }
         nfssBodyAcquisition = nil
         try finishFontSelection(acquired: font)
     }
 
-    private func checkBodyAcquisitionConditions(_ acquisition: NFSSBodyAcquisition) throws {
+    func checkBodyAcquisitionConditions(_ acquisition: NFSSBodyAcquisition) throws {
         guard conditions.count == acquisition.conditionState.count,
               zip(conditions, acquisition.conditionState).allSatisfy({
                   $0.type == $1.type && $0.branch == $1.branch
@@ -438,6 +524,9 @@ extension EngineJob {
         guard !isPackingRunningHead, io.shippingPage == nil,
               let request = try directBodyFontRequest(), try hasUnchangedBodyFontLoader() else { return }
         let key = controlToken(request.key)
+        // The public selector updates this global key on every selection,
+        // including a callback-free selection before a later loader wrapper.
+        setTokenMacro("font@name", [key], global: true)
         if acquiredBodyFonts[request.key] != nil { return }
         guard getMeaning(key) == nil || sameMeaning(getMeaning(key), nil,
                   leftSymbol: key.symbol, rightSymbol: .control("relax")) else { return }
@@ -450,11 +539,25 @@ extension EngineJob {
             guard let physical = try? directBodyPhysicalFont(request),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
         }
+        if request.fields == ["OT1", "cmtt", "bx", "n"] {
+            // The original silent substitution also defines the target key
+            // after the acquisition group. Retain that provenance when an
+            // earlier callback-free selection used the same finite program.
+            let target = typewriterSubstitutionTarget(request)
+            try checkOmittedBodyFontHelpers(["sub@sfcnt", "do@subst@correction", "extract@font"])
+            guard textShapeSpecification("OT1/cmtt/bx/n") == "<->ssub*cmtt/m/n",
+                  let physical = try? directBodyPhysicalFont(target),
+                  physical.name == font.name, physical.sizeSP == font.size else { return }
+            try rememberNativeBodyFontCache(target.key, font: font)
+        }
         guard acquiredBodyFonts.count < 4096 else { throw fail("NFSS body font instance limit exceeded") }
-        rememberNativeBodyFontCache(request.key, font: font)
+        try rememberNativeBodyFontCache(request.key, font: font)
     }
 
-    private func rememberNativeBodyFontCache(_ name: String, font: FontInstance) {
+    func rememberNativeBodyFontCache(_ name: String, font: FontInstance) throws {
+        guard acquiredBodyFonts[name] != nil || acquiredBodyFonts.count < 4096 else {
+            throw fail("NFSS body font instance limit exceeded")
+        }
         let symbol = TeXSymbol.control(name)
         assign(symbol, .textFont(font), global: true)
         // Font acquisition defines its cache globally. Its provenance must
@@ -505,7 +608,7 @@ extension EngineJob {
         }
     }
 
-    func checkBodyPhysicalFontPolicy(_ font: FontInstance, newHyphen: Int?) throws {
+    func checkBodyPhysicalFontPolicy(_ font: FontInstance, newHyphen: Int?, initiallyAbsent: Bool = false) throws {
         // Layout records hyphenation by face. This finite path must not make
         // instances sharing that face disagree, or change a shared roman
         // face's policy. The stock roman family merely retains hyphenchar=45.
@@ -517,12 +620,13 @@ extension EngineJob {
             throw fail("Changing a shared physical font during NFSS body acquisition is unsupported")
         }
         let target = newHyphen ?? old
-        if knownNFSSPhysicalFonts.contains(font), newHyphen != nil, old != target {
+        if !initiallyAbsent, knownNFSSPhysicalFonts.contains(font), newHyphen != nil, old != target {
             throw fail("Changing an existing physical font's hyphen character during body acquisition is unsupported")
         }
         let allowed = (0...255).contains(target)
         guard knownNFSSPhysicalFonts.allSatisfy({
-            $0.name != font.name || (0...255).contains(fontHyphenCharacters[$0, default: 45]) == allowed
+            (initiallyAbsent && $0 == font) || $0.name != font.name ||
+                (0...255).contains(fontHyphenCharacters[$0, default: 45]) == allowed
         }) else {
             throw fail("Mixed physical-font hyphen policies during NFSS body acquisition are unsupported")
         }

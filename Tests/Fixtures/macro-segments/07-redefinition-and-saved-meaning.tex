@@ -1,0 +1,10 @@
+\documentclass{article}
+\def\Stored{Outer}
+\def\Store#1#2{\def\Store{Changed}\def\Stored{#1:#2:#1}\typeout{SEGMENT:\meaning\Stored}}
+\let\Saved\Store
+{\Saved{ABCDEFGHIJKLMNOPQRSTUVWXYZ}{0123456789}}
+\typeout{SEGMENT:outer=\meaning\Stored}
+\Saved{abcdefghijklmnopqrstuvwxyz}{9876543210}
+\typeout{SEGMENT:current=\meaning\Store}
+\begin{document}
+\end{document}

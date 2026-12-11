@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\Create#1#2{\def\Created##1{#1|#2|#1|##1}}
+\Create{ABCDEFGHIJKLMNOPQRSTUVWXYZ}{0123456789}
+\typeout{SEGMENT:\meaning\Created}
+\edef\Stored{\Created{Tail}}
+\typeout{SEGMENT:\meaning\Stored}
+\begin{document}
+\end{document}

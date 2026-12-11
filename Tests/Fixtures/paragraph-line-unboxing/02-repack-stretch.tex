@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=60pt\pretolerance=10000\noindent Alpha beta gamma\par\global\setbox1=\lastbox}
+\setbox2=\hbox to70pt{\unhcopy1\unskip\unskip\unpenalty}
+\typeout{UNBOX:width=\number\wd2}
+\noindent\box2\par
+\end{document}

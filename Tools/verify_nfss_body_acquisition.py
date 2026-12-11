@@ -30,8 +30,6 @@ def main():
                     fixtures=fixtures, boundary_reasons={
                         'negative/changed-page-loader.tex':
                             'A redefined try@load@fontshape during standard page output is unsupported',
-                        'negative/series-adjustment.tex':
-                            'Series or shape adjustment with a changed NFSS loader is unsupported',
                         'negative/substitution.tex':
                             'NFSS substitution or size functions during body acquisition are unsupported',
                         'negative/changed-request.tex':

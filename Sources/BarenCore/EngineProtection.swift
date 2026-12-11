@@ -5,7 +5,7 @@ extension EngineJob {
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
         "wd", "ht", "dp", "pagegoal", "pageshrink",
         "everyeof","everyhbox","everyvbox","everycr","output",
-        "nullfont","fontdimen","font","jfont","tfont","prebreakpenalty","postbreakpenalty","jcharwidowpenalty","kanjiskip","xkanjiskip","xspcode","inhibitxspcode","autoxspacing","noautoxspacing","autospacing","noautospacing","parshape","kcatcode","kansujichar",
+        "nullfont","fontdimen","hyphenchar","font","jfont","tfont","prebreakpenalty","postbreakpenalty","jcharwidowpenalty","kanjiskip","xkanjiskip","xspcode","inhibitxspcode","autoxspacing","noautoxspacing","autospacing","noautospacing","parshape","kcatcode","kansujichar",
         "mag","read","readline","endlinechar","newlinechar","def","edef","gdef","xdef","let","futurelet","catcode","sfcode","spacefactor","escapechar","advance","multiply","divide",
         "fam","jfam","muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","uccode","lccode","mathcode","delcode","mathchardef","chardef","dimen","dimendef","count","countdef","toks","toksdef","skip","skipdef","abovedisplayskip","belowdisplayskip",
         "abovedisplayshortskip","belowdisplayshortskip","setlength","addtolength"

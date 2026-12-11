@@ -48,7 +48,8 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
                      "12-deferred-series.tex", "13-multiple-series-requests.tex",
                      "14-series-cache-and-scope.tex", "15-series-program-observation.tex",
                      "16-series-register-identity.tex", "17-series-aftergroup.tex",
-                     "18-normalfont-cancels-series.tex"] {
+                     "18-normalfont-cancels-series.tex", "negative/series-adjustment.tex",
+                     "negative/series-default-after-pending.tex"] {
             _ = try compare(name)
         }
     }
@@ -62,7 +63,6 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
 
     func testUnimplementedRomanAcquisitionStagesRemainExplicitBoundaries() throws {
         let cases = [
-            ("series-adjustment", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("changed-family-program", "A redefined NFSS declaration program during body acquisition is unsupported"),
             ("changed-shape-program", "A redefined NFSS declaration program during body acquisition is unsupported"),
             ("nonstandard-family-setup", "A nonstandard NFSS body family setup is unsupported"),
@@ -78,7 +78,6 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
             ("series-loader-globaldefs", "Nonzero globaldefs is unsupported for the modeled format command"),
             ("series-loader-afterassignment", "An altered deferred series acquisition continuation is unsupported"),
             ("series-continuation", "A redefined NFSS body acquisition continuation is unsupported"),
-            ("series-default-after-pending", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("series-request-afterassignment", "Pending afterassignment during deferred NFSS series request is unsupported")
         ]
         for (name, diagnostic) in cases {

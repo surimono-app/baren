@@ -1,0 +1,6 @@
+\documentclass{article}
+\let\Later\relax
+\def\Store#1#2{\outer\def\Later{Forbidden}\def\Stored{#1#2#1}}
+\begin{document}
+\Store{ABCDEFGHIJKLMNOPQRSTUVWXYZ\Later}{0123456789}
+\end{document}

@@ -1,0 +1,18 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\let\SavedFontLoader\try@load@fontshape
+\def\AfterLoader{\immediate\write16{BAREN-CMTT:after=\f@family/\f@series/\f@shape/\f@size;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}}
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \immediate\write16{BAREN-CMTT:load=\f@family/\f@series/\f@shape/\f@size;calls=\the\LoaderCalls;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}%
+  \aftergroup\AfterLoader\SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-CMTT:#1=\f@family/\f@series/\f@shape/\f@size;calls=\the\LoaderCalls;group=\the\currentgrouplevel;font=\fontname\font;key=\meaning\font@name}}
+
+\begin{document}
+\ttfamily\fontsize{8}{10}\selectfont\InstallLoader
+\fontseries{bx}\selectfont\observe{bold}\noindent A
+\fontseries{m}\fontseries{bx}\selectfont\observe{pending}B
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage
+\end{document}

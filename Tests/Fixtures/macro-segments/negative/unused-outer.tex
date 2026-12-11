@@ -1,0 +1,6 @@
+\documentclass{article}
+\outer\def\Forbidden{Never}
+\def\Store#1#2{\def\Stored{ABCDEFGHIJKLMNOPQRSTUVWXYZ#2#2}}
+\begin{document}
+\Store{\Forbidden}{0123456789}
+\end{document}

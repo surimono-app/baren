@@ -67,6 +67,71 @@ extension EngineJob {
       \edef\f@shape{\shapedefault}}
     """# + preloadedTypewriterDefinitions + preloadedRomanAcquisitionDefinitions
 
+    // ltfssini.dtx / ltfntcmd.dtx and fonttext.ltx, as generated in the
+    // pinned latex.ltx. The ordinary helpers preserve local definitions,
+    // ifx meaning comparisons and observable hook order. The private entry
+    // programs are used by the finite non-Japanese roman and typewriter
+    // body adapters. Other declaration scopes keep explicit effect guards.
+    static let bodySeriesDefaultDefinitions = #"""
+    \long\def\bfdefault{b\@empty}\long\def\mddefault{m\@empty}
+    \let\bfdefault@previous\bfdefault\let\mddefault@previous\mddefault
+    \def\bfseries@rm{bx}\def\bfseries@sf{bx}\def\bfseries@tt{bx}
+    \let\bfseries@rm@kernel\bfseries@rm
+    \let\bfseries@sf@kernel\bfseries@sf
+    \let\bfseries@tt@kernel\bfseries@tt
+    \def\mdseries@rm{m}\def\mdseries@sf{m}\def\mdseries@tt{m}
+    \def\not@math@alphabet#1#2{%
+      \relax\ifmmode
+        \@latex@error{Command \noexpand#1invalid in math mode}%
+          {Please \ifx#2\relax define a new math alphabet^^J%
+           if you want to use a special font in math mode%
+           \else use the math alphabet \noexpand#2instead of the #1command\fi.}%
+      \fi}
+    \def\expand@font@defaults{%
+      \edef\rmdef@ult{\rmdefault}%
+      \edef\sfdef@ult{\sfdefault}%
+      \edef\ttdef@ult{\ttdefault}%
+      \series@maybe@drop@one@m\bfdefault\bfdef@ult
+      \series@maybe@drop@one@m\mddefault\mddef@ult
+      \UseHook{expand@font@defaults}}
+    \def\maybe@update@bfseries@defaults{%
+      \ifx\bfdefault\bfdefault@previous\else
+        \expandafter\def\expandafter\bfdefault\expandafter{\bfdefault\@empty}%
+        \let\bfdefault@previous\bfdefault
+        \let\bfseries@rm\bfdef@ult
+        \let\bfseries@sf\bfdef@ult
+        \let\bfseries@tt\bfdef@ult
+        \UseHook{bfseries/defaults}%
+      \fi}
+    \def\maybe@update@mdseries@defaults{%
+      \ifx\mddefault\mddefault@previous\else
+        \expandafter\def\expandafter\mddefault\expandafter{\mddefault\@empty}%
+        \let\mddefault@previous\mddefault
+        \let\mdseries@rm\mddef@ult
+        \let\mdseries@sf\mddef@ult
+        \let\mdseries@tt\mddef@ult
+        \UseHook{mdseries/defaults}%
+      \fi}
+    \def\baren@body@bfseries{%
+      \not@math@alphabet\bfseries\mathbf
+      \expand@font@defaults
+      \maybe@update@bfseries@defaults
+      \ifx\f@family\rmdef@ult\fontseries\bfseries@rm
+      \else\ifx\f@family\sfdef@ult\fontseries\bfseries@sf
+      \else\ifx\f@family\ttdef@ult\fontseries\bfseries@tt
+      \else\fontseries\bfdefault\fi\fi\fi
+      \UseHook{bfseries}\selectfont}
+    \def\baren@body@mdseries{%
+      \not@math@alphabet\mdseries\relax
+      \expand@font@defaults
+      \maybe@update@mdseries@defaults
+      \ifx\f@family\rmdef@ult\fontseries\mdseries@rm
+      \else\ifx\f@family\sfdef@ult\fontseries\mdseries@sf
+      \else\ifx\f@family\ttdef@ult\fontseries\mdseries@tt
+      \else\fontseries\mddefault\fi\fi\fi
+      \UseHook{mdseries}\selectfont}
+    """#
+
     // The original format exposes these roman shape programs before a class
     // is read. Keep their observable control meanings without replacing the
     // established callback-free stock-face resolver with a declared face.

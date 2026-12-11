@@ -1,0 +1,10 @@
+\documentclass{article}
+\newcount\Counter
+\def\Repeat#1#2{#1#2#1}
+\def\Notify{\typeout{SEGMENT:counter=\the\Counter}}
+\def\Done{\typeout{SEGMENT:group-ended}}
+\begin{document}
+{\aftergroup\Done
+\Repeat{\advance\Counter by 1 \typeout{SEGMENT:abcdefghijklmnopqrstuvwxyz}}{\afterassignment\Notify\Counter=7\relax}}
+\typeout{SEGMENT:outer=\the\Counter}
+\end{document}

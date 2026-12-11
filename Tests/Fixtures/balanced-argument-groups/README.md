@@ -3,9 +3,11 @@
 An ordinary macro call has already scanned its arguments for balanced braces.
 When the replacement inserts those exact tokens into another group, the group
 reader can retain that proof instead of dispatching on every brace again.
-Literal replacement tokens still use the ordinary scanner. Repeated parameters
-and escaped parameter characters still allocate the full replacement and keep
-their original cumulative token charge.
+Literal replacement tokens still use the ordinary scanner. Small or highly
+fragmented replacements still allocate the full result and retain its token
+charge. Larger bounded replacements can retain existing array slices; see the
+separate [segmented replacement fixtures](../macro-segments/README.md). Both
+representations carry the same balanced-argument proof and read actions.
 
 The proof retains token categories, protection flags and source points. It is
 discarded when the frame's token array changes. Live outer definitions,
