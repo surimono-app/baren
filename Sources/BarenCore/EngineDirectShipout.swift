@@ -1,4 +1,4 @@
-// A direct shipout places an already packed box at the backend origin, or
+// A direct shipout packs its operand and places that box at the backend origin, or
 // at the host's text frame for a supported native Reader output handoff.
 // It does not run @outputpage, add class heads, or advance the page counter.
 public struct DirectShipoutBox: Sendable {
@@ -16,7 +16,10 @@ public struct DirectShipoutBox: Sendable {
 }
 
 extension EngineJob {
-    func shipExplicitStoredBox(at source: SourcePoint) throws {
+    private func checkDirectShipoutContext(at source: SourcePoint) throws {
+        guard !explicitOutput.packingDirectShipoutBox else {
+            throw fail("Nested direct shipout while constructing its operand is unsupported", at: source)
+        }
         guard explicitOutput.activeDimensions != nil,
               !isMeasuringNativeColumn, !isPackingStandardOutputLayer,
               !isApplyingPageCounterActions, !inMathMode, !inTwoColumns else {
@@ -52,12 +55,40 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin during direct shipout is unsupported", at: source)
         }
-        let operand = try expandedOperand("stored box after shipout")
-        guard let command = primitiveName(operand), command == "box" || command == "copy" else {
-            throw fail("Direct shipout supports an already packed box or copy", at: operand.point)
+    }
+
+    private func constructDirectShipoutBox(_ operand: TeXToken) throws -> StoredHorizontalBox {
+        explicitOutput.packingDirectShipoutBox = true
+        defer { explicitOutput.packingDirectShipoutBox = false }
+        guard let box = try boxOperand(operand) else {
+            throw fail("Missing constructed direct shipout box", at: operand.point)
         }
-        let register = try countIndex()
-        guard let box = state.boxes[register] else { return }
+        return box
+    }
+
+    func shipExplicitStoredBox(at source: SourcePoint) throws {
+        try checkDirectShipoutContext(at: source)
+        let operand = try expandedOperand("box after shipout")
+        let box: StoredHorizontalBox
+        let consumedRegister: Int?
+        switch primitiveName(operand) {
+        case "box", "copy":
+            let register = try countIndex()
+            guard let stored = state.boxes[register] else { return }
+            box = stored
+            consumedRegister = primitiveName(operand) == "box" ? register : nil
+        case "hbox", "vbox":
+            // Use the ordinary box readers, including real groups, extents,
+            // local assignments and deferred operations. No temporary TeX
+            // register is exposed and aftergroup tokens run after shipout.
+            box = try constructDirectShipoutBox(operand)
+            consumedRegister = nil
+            // A constructor can make global changes. The backend wrappers
+            // must still observe their current callbacks and page contract.
+            try checkDirectShipoutContext(at: source)
+        default:
+            throw fail("Direct shipout supports a stored box, copy, hbox, or vbox", at: operand.point)
+        }
         try advanceLayoutProbe()
         guard pageProbe?.canCaptureExplicitOutput == true else {
             throw fail("Direct shipout requires an empty outer native page", at: source)
@@ -81,7 +112,7 @@ extension EngineJob {
             }
         }
         let replacements = try copyStoredOperations(box.writes, stored: false)
-        if command == "box" { takeBox(register) }
+        if let register = consumedRegister { takeBox(register) }
         let origin: (x: Int64, y: Int64)
         if readerPageFrame != nil {
             guard let requested = readerDirectShipoutOrigin else {

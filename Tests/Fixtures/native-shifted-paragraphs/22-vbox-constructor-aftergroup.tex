@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{before}
+\def\AfterConstructor{\typeout{SHIFT:aftergroup}\gdef\Scope{aftergroup}}
+\output{\typeout{SHIFT:before-constructor}\shipout\vbox{\aftergroup\AfterConstructor\hbox{Header}\write16{SHIFT:vbox-write=\Scope}\unvbox255}\typeout{SHIFT:after-shipout=\Scope}}
+\begin{document}
+\parshape=2 4.125pt 70pt -2.75pt 60pt
+\noindent Alpha\break Beta\par
+\newpage\output\SavedOutput
+\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\Copy#1#2{\def\Stored{#1#2#1}\Stored}
+\begin{document}
+\setbox0\vbox{\halign{#\hfil\quad&#\hfil\cr
+\Copy{AB}{CD}&\Copy{EF}{GH}\cr
+\Copy{IJ}{KL}&\Copy{MN}{OP}\cr}}
+\noindent\box0\par
+\end{document}

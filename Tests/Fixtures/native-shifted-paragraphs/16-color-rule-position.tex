@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{SHIFT:box=\number\wd255/\number\ht255/\number\dp255}\shipout\box255}
+\begin{document}
+\mark{First}\parshape=2 -2.75pt 75pt 5.125pt 65pt
+\noindent\special{color push rgb 0.2 0.3 0.4}Alpha\vrule width1.25pt height4pt depth1pt\pdfsavepos\write16{SHIFT:first=\the\pdflastxpos/\the\pdflastypos}\break Beta\pdfsavepos\write16{SHIFT:second=\the\pdflastxpos/\the\pdflastypos}\special{color pop}\par\mark{Last}
+\newpage\output\SavedOutput
+\end{document}

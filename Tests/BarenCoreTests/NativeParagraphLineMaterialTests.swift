@@ -27,6 +27,7 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         XCTAssertEqual(box.width, line.width)
         XCTAssertEqual(box.height, line.height)
         XCTAssertEqual(box.depth, line.depth)
+        XCTAssertEqual(box.horizontalShift, line.shift)
         XCTAssertEqual(box.writes, line.deferredOperations)
         return try layout.storedBoxPage(box, role: "body")
     }
@@ -67,6 +68,27 @@ final class NativeParagraphLineMaterialTests: XCTestCase {
         XCTAssertEqual(lines[0].width, 60 * 65536)
         XCTAssertEqual(lines[1].shift, 20 * 65536)
         XCTAssertEqual(lines[1].width, 50 * 65536)
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        let first = try lines[0].install(as: 1000, in: &layout)
+        let second = try lines[1].install(as: 1001, in: &layout)
+        XCTAssertEqual(first.horizontalShift, 10 * 65536)
+        XCTAssertEqual(second.horizontalShift, 20 * 65536)
+        XCTAssertEqual(first.width, 60 * 65536)
+        XCTAssertEqual(second.width, 50 * 65536)
+    }
+
+    func testSignedFractionalIndentIsAPlacementAndDoesNotShiftTheStoredGlyphs() throws {
+        let (document, lines, _) = try replay(Array(repeating: "Alpha beta gamma delta.", count: 6).joined(separator: " "),
+            preamble: #"\parshape=2 -7.125pt 60pt 9.375pt 50pt"#)
+        XCTAssertGreaterThan(lines.count, 2)
+        XCTAssertEqual(lines[0].shift, -466944)
+        XCTAssertEqual(lines[1].shift, 614400)
+        for line in lines {
+            let content = try page(line)
+            let original = document.pages[line.pageIndex].runs.filter { $0.ySP == line.baseline && $0.role == "body" }
+            XCTAssertEqual(content.runs.map(\.texSlot), original.map(\.texSlot))
+            XCTAssertEqual(content.runs.map(\.xSP), original.map { $0.xSP - line.originX })
+        }
     }
 
     func testInlineMathRulesAndRaisedBoxesRetainTheirLocalCoordinates() throws {

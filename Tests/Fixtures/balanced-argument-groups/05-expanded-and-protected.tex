@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\protected\def\Later{Deferred}
+\def\Capture#1#2{\edef\Stored{\unexpanded{#1}|#2|\unexpanded{#1}}\typeout{R44GROUP:stored=\meaning\Stored}}
+\Capture{A{B}\Later}{C\Later}
+\begin{document}
+\end{document}

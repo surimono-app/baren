@@ -112,7 +112,9 @@ extension EngineJob {
     }
 
     func requestFontField(_ field: String) throws {
-        let tokens = try expandList(argument(), use: field == "family" ? .macroReplacement : .ordinary)
+        let raw = try argument()
+        if field == "series", try deferBodySeriesRequest(raw) { return }
+        let tokens = try expandList(raw, use: field == "family" ? .macroReplacement : .ordinary)
         if field == "family" {
             // fontfamily performs an edef, without loading a face yet. A
             // noexpand/protected control can be defined before selectfont.

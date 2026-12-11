@@ -72,6 +72,7 @@ struct ExplicitOutputListTail {
 }
 
 struct ExplicitOutputState {
+    var packingDirectShipoutBox = false
     var contributions: [PackedVerticalNode] = []
     var page: [PackedVerticalNode] = []
     var hasBox = false

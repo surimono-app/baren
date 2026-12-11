@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newbox\TailLine
+\output{\setbox255=\vbox{\unvbox255\global\setbox\TailLine=\lastbox}\typeout{SHIFT:last=\ifvoid\TailLine void\else box\fi/\number\wd\TailLine/\number\ht\TailLine/\number\dp\TailLine}\shipout\vbox{\unvbox255\box\TailLine}}
+\begin{document}
+\parshape=2 4.25pt 65pt 9.125pt 60pt
+\noindent Alpha beta\break Gamma delta\par\penalty-10000
+\output\SavedOutput
+\end{document}

@@ -33,7 +33,13 @@ struct NativeParagraphLineMaterial {
     // A resolved line has no raw horizontal-list representation: operations
     // requiring one must keep the existing explicit unboxing boundary.
     func install(as id: Int, in layout: inout ParagraphLayout) throws -> StoredHorizontalBox {
-        try installMaterial(id, &layout)
+        var box = try installMaterial(id, &layout)
+        // The line material is relative to its own left edge. TeX keeps the
+        // paragraph indentation in shift_amount on that line's box node, not
+        // in its width or child glyphs. Preserve it when an output routine
+        // receives box255 or returns already composed lines to the page.
+        box.horizontalShift = shift
+        return box
     }
 
     func offset(x: Int64, y: Int64, page: Int) -> NativeParagraphLineMaterial {

@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newcount\Cycles
+\output{\global\advance\Cycles by1\typeout{SHIFT:cycle=\the\Cycles/\the\outputpenalty}\shipout\box255\ifnum\Cycles<3\hbox{Header}\else\global\output\SavedOutput\fi}
+\begin{document}
+\vsize=18pt\parshape=3 3.25pt 65pt -2.5pt 70pt 5.125pt 55pt
+\noindent Alpha\break Beta\break Gamma\break Delta\break Epsilon\par
+\newpage\output\SavedOutput
+\end{document}

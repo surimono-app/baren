@@ -10,6 +10,31 @@ extension EngineJob {
     static let fontSubstitutionDefinitions = #"""
     \let\baren@fontshapeloader\try@load@fontshape
     \def\try@load@fontshape{\baren@fontshapeloader}
+    \let\delayed@f@adjustment\@empty
+    \def\maybe@load@fontshape{\begingroup\let\typeout\@font@info\try@load@fontshape\endgroup}
+    \newif\if@forced@series
+    \expandafter\def\csname series@m@bx\endcsname{{bx}{b}}
+    \def\merge@font@series@without@substitution#1{%
+      \expandafter\expandafter\expandafter\merge@font@series@without@substitution@
+        \csname series@\f@series @#1\endcsname{#1}\@nil}
+    \def\merge@font@series@without@substitution@#1#2#3\@nil{%
+      \def\reserved@a{#3}%
+      \ifx\reserved@a\@empty\set@target@series{#2}%
+      \else\set@target@series{#1}\fi}
+    \let\delayed@merge@font@series\merge@font@series@without@substitution
+    \def\set@target@series#1{\edef\f@series{#1}%
+      \series@maybe@drop@one@m\f@series\f@series}
+    \def\series@maybe@drop@one@m#1{%
+      \expandafter\series@maybe@drop@one@m@x\expandafter{#1}}
+    \def\series@maybe@drop@one@m@x#1#2{%
+      \def\in@@##1,#1,{}%
+      \series@check@toks\expandafter{\in@@
+        ,ulm,elm,lm,slm,mm,sbm,bm,ebm,ubm,muc,mec,mc,msc,msx,mx,mex,mux,{}{},#1,}%
+      \edef\in@@{\the\series@check@toks}%
+      \ifx\in@@\@empty\edef#2{#1}%
+      \else\edef#2{\expandafter\series@drop@one@m #1m\series@drop@one@m}\fi}
+    \toksdef\series@check@toks=15
+    \def\series@drop@one@m#1m#2m#3\series@drop@one@m{#1#2}
     \def\@fontenc@load@list{\@elt{T1,OT1}}
     \def\default@family{cmr}\def\default@series{m}\def\default@shape{n}
     \let\cdp@elt\relax
@@ -40,7 +65,23 @@ extension EngineJob {
       \edef\f@family{\familydefault}%
       \edef\f@series{\seriesdefault}%
       \edef\f@shape{\shapedefault}}
-    """# + preloadedTypewriterDefinitions
+    """# + preloadedTypewriterDefinitions + preloadedRomanAcquisitionDefinitions
+
+    // The original format exposes these roman shape programs before a class
+    // is read. Keep their observable control meanings without replacing the
+    // established callback-free stock-face resolver with a declared face.
+    // Values are adapted from ot1cmr.fd under LPPL-1.3c-or-later.
+    static let preloadedRomanAcquisitionShapes = [
+        "OT1/cmr/m/n": "<5><6><7><8><9><10><12>gen*cmr<10.95>cmr10<14.4>cmr12<17.28><20.74><24.88>cmr17",
+        "OT1/cmr/bx/n": "<5><6><7><8><9>gen*cmbx<10><10.95>cmbx10<12><14.4><17.28><20.74><24.88>cmbx12"
+    ]
+
+    private static let preloadedRomanAcquisitionDefinitions =
+        preloadedRomanAcquisitionShapes.sorted { $0.key < $1.key }.map { descriptor, specification in
+            "\\expandafter\\edef\\csname " + descriptor + "\\endcsname{"
+                + "\\expandafter\\noexpand\\csname " + specification + "\\endcsname}"
+                + "\\expandafter\\def\\csname " + specification + "\\endcsname{}"
+        }.joined(separator: "\n")
 
     // fonttext.ltx loads ot1cmtt.fd into the LaTeX format before a class or
     // package is read. Keep those declarations observable to packages such as

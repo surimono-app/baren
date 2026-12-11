@@ -45,9 +45,6 @@ extension EngineJob {
             try JobDeadline.check()
             switch node {
             case .line(let line):
-                guard line.shift == 0 else {
-                    throw fail("A shifted paragraph line in a returned native contribution suffix is unsupported", at: line.source)
-                }
                 let box = try line.install(as: allocateBoxID(), in: &layout)
                 var writes: [Int: Int] = [:]
                 for id in box.writes {

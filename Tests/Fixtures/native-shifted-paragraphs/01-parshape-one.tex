@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{SHIFT:box=\number\wd255/\number\ht255/\number\dp255}\shipout\box255}
+\begin{document}
+\parshape=1 3.25pt 80pt
+\noindent Alpha beta\par
+\newpage\output\SavedOutput
+\end{document}

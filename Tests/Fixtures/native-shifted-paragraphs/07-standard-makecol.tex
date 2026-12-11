@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\let\KernelMakeColumn\@makecol
+\def\@makecol{\typeout{SHIFT:column=\number\wd255/\number\ht255/\number\dp255}\KernelMakeColumn\typeout{SHIFT:output=\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox}}
+\begin{document}
+\parshape=2 8.25pt 70pt -3.75pt 75pt
+\noindent Alpha beta\break Gamma delta\break Epsilon zeta\break Eta theta\par
+\newpage\output\SavedOutput
+\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\long\def\First#1{\Second{#1#1}}
+\def\Second#1{}
+\begin{document}
+\First{A\par B}
+\end{document}

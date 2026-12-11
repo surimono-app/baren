@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{before}
+\output{\def\Scope{output}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}
+\vsize=18pt\parshape=2 4.25pt 65pt -3.5pt 70pt
+\noindent Alpha\break Beta\write16{SHIFT:second=\Scope}\break Gamma\write16{SHIFT:third=\Scope}\break Delta\par
+\def\Scope{after}
+\newpage\output\SavedOutput
+\end{document}

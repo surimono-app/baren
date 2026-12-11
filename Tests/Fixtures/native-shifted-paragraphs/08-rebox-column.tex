@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\setbox255=\vbox{\unvbox255}\typeout{SHIFT:rebox=\number\wd255/\number\ht255/\number\dp255}\shipout\box255}
+\begin{document}
+\parshape=2 5.25pt 65pt -2.25pt 70pt
+\noindent Alpha beta\break Gamma delta\break Epsilon zeta\break Eta theta\par
+\newpage\output\SavedOutput
+\end{document}

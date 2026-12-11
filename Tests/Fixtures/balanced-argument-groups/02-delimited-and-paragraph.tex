@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\long\def\Capture#1!#2?{\long\def\Stored{#1/#2/#1}\typeout{R44GROUP:stored=\meaning\Stored}}
+\Capture A{B!C}!D{E?F}?
+\Capture A\par B!C?
+\begin{document}
+\end{document}

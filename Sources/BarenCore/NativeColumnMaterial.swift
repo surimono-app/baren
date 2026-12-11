@@ -71,7 +71,6 @@ struct NativeColumnMaterial {
             case .mark(.pgf(let special), _):
                 if case .object = special.body { return nil }
                 return "A non-declaration PGF special has no native column node handoff"
-            case .line(let line) where line.shift != 0: return "A shifted native paragraph line has no vertical box shift node"
             case .box(let material) where material.shift != 0: return "A shifted outer box has no native column shift node"
             default: return nil
             }

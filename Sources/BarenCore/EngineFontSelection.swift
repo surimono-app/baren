@@ -98,6 +98,7 @@ struct FontRequest {
     var pending = false
     var selections = 0
     var acquisitionAdjustmentPending = false
+    var deferredBodySeries: NFSSDeferredBodySeries?
 }
 
 extension EngineJob {

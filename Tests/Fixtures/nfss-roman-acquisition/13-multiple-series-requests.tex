@@ -1,0 +1,19 @@
+\documentclass{article}
+\makeatletter
+\newcount\LoaderCalls
+\def\LoaderMarker{outside}
+\let\SavedFontLoader\try@load@fontshape
+\def\InstallLoader{\def\try@load@fontshape{%
+  \global\advance\LoaderCalls\@ne
+  \def\LoaderMarker{inside}%
+  \immediate\write16{BAREN-NFSS-ROMAN:lookup=\f@encoding/\f@family/\f@series/\f@shape/\f@size;count=\the\LoaderCalls;marker=\LoaderMarker}%
+  \SavedFontLoader}}
+\def\observe#1{\typeout{BAREN-NFSS-ROMAN:#1=\the\LoaderCalls;marker=\LoaderMarker;font=\fontname\font;hyphen=\the\hyphenchar\font}}
+\begin{document}\InstallLoader
+\fontsize{9}{11}\fontseries{bx}\fontseries{m}\fontseries{bx}
+\typeout{BAREN-NFSS-ROMAN:pending-series=\f@series}
+\selectfont\noindent A\observe{last-bold}
+\fontseries{m}\fontseries{bx}\fontseries{m}\selectfont B\observe{last-medium}
+\let\try@load@fontshape\SavedFontLoader
+\par\clearpage\observe{after-page}
+\end{document}

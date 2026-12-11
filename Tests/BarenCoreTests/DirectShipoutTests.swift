@@ -27,6 +27,46 @@ final class DirectShipoutTests: XCTestCase {
         XCTAssertEqual(Array(document.pages.prefix(2)).map { $0.runs.map(\.text).joined() }, ["A", "A"])
     }
 
+    func testDirectConstructorsPackTheirMaterialBeforeShipping() throws {
+        for operand in [#"\hbox to80.125pt{A\hfil B}"#,
+                        #"\vbox{\hbox{A}\kern3.25pt\hbox{B}}"#] {
+            let document = try compile(#"\output{\setbox0=\box255\shipout"# + operand
+                + #"}\hbox{Discarded}\penalty-10000"#)
+            let page = try XCTUnwrap(document.pages.first)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "AB")
+        }
+    }
+
+    func testConstructorAftergroupRunsAfterThePhysicalWrite() throws {
+        let document = try compile(#"""
+        \def\After{\immediate\write16{AFTERGROUP}}
+        \output{\setbox0=\box255
+          \shipout\hbox{A\write16{SHIPPED}\aftergroup\After}
+          \immediate\write16{AFTER-OUTPUT}}
+        \hbox{Discarded}\penalty-10000
+        """#)
+        XCTAssertEqual(Array(document.messages.prefix(3)), ["SHIPPED", "AFTERGROUP", "AFTER-OUTPUT"])
+    }
+
+    func testConstructorCannotHideANewGlobalBoxCallback() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \output{\setbox0=\box255
+          \shipout\hbox{\global\everyhbox{\typeout{MUST-RUN}}A}}
+        \hbox{Discarded}\penalty-10000
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("Direct shipout with nonempty box callbacks is unsupported"))
+        }
+    }
+
+    func testNestedShipoutDuringConstructorHasAnExplicitBoundary() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \output{\shipout\hbox{A\shipout\box255}}
+        \hbox{Discarded}\penalty-10000
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("Nested direct shipout while constructing its operand is unsupported"))
+        }
+    }
+
     func testNonemptyShipoutHookCannotBeSilentlyOmitted() throws {
         XCTAssertThrowsError(try compile(#"""
         \AddToHook{shipout/before}{\typeout{MUST-RUN}}

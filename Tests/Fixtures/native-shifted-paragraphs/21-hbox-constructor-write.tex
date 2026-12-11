@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{SHIFT:before-constructor}\shipout\hbox{Header\write16{SHIFT:hbox-write}}\typeout{SHIFT:between-shipouts}\shipout\box255\typeout{SHIFT:after-shipouts}}
+\begin{document}
+\parshape=1 3.125pt 70pt
+\noindent Alpha\write16{SHIFT:body-write}\par
+\newpage\output\SavedOutput
+\end{document}

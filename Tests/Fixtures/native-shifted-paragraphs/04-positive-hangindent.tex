@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\typeout{SHIFT:box=\number\wd255/\number\ht255/\number\dp255}\shipout\box255}
+\begin{document}
+\hsize=80pt\hangindent=7.25pt\hangafter=1
+\noindent Alpha beta\break Gamma delta\break Epsilon zeta\break Eta theta\par
+\newpage\output\SavedOutput
+\end{document}

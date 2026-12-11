@@ -596,6 +596,29 @@ final class EngineJob {
         defer { restrictedScanDepth = oldDepth }
         var depth = 1, list = prefix
         while true {
+            // A prior argument reader established the balance of this exact
+            // array. Copy it without repeating per-token brace dispatch. Live
+            // meaning checks, input actions and boundary diagnostics continue
+            // through the ordinary scanner whenever they can be observable.
+            if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+               let segment = frame.balancedArguments[frame.cursor],
+               allowParagraph || segment.paragraphFree,
+               list.count + segment.tokens.count < 250_000 {
+                var copied = 0
+                while copied < segment.tokens.count {
+                    try JobDeadline.check()
+                    // One bulk copy is actual interpreter work. Token budget
+                    // accounting still belongs to replacement construction.
+                    try spend()
+                    let end = min(copied + 1024, segment.tokens.count)
+                    list.append(contentsOf: segment.tokens[copied..<end])
+                    frame.cursor += end - copied
+                    point = segment.tokens[end - 1].point
+                    copied = end
+                }
+                continue
+            }
             // A plain token frame has no read actions before its end. Keep the
             // frame while scanning its next run instead of resolving the input
             // stack and copying the current source point for every token.
@@ -604,7 +627,8 @@ final class EngineJob {
             if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
                let frame = frames.last, frame.reader == nil, frame.optionExecution == nil {
                 let start = frame.cursor
-                let count = min(frame.tokenCount - start, cancellationCheckAt - steps - 1,
+                let count = min(frame.nextBalancedArgumentStart(after: start) - start,
+                                cancellationCheckAt - steps - 1,
                                 stepLimit - steps - 1, 249_999 - list.count)
                 var cursor = start
                 while cursor < start + count {
@@ -1099,6 +1123,7 @@ final class EngineJob {
             if input.symbol.category == 1 { undoAlignmentBraceRead(input) }
         }
         var args: [[TeXToken]] = []
+        var balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0
         for (i, delim) in m.delimiters.enumerated() {
             if i == 0, let fallback = m.optionalFirst {
                 let value = try option() ?? fallback
@@ -1111,11 +1136,25 @@ final class EngineJob {
             } else {
                 args.append(try delimitedArgument(delim, allowParagraph: m.isLong))
             }
+            // Both readers establish balanced contents. A brace delimiter
+            // can itself consume a grouping token, and optional fallbacks
+            // may come from an internal caller rather than either reader.
+            if i < 16, !(i == 0 && m.optionalFirst != nil),
+               !delim.contains(where: { $0.symbol.category == 1 || $0.symbol.category == 2 }) {
+                balancedArguments |= UInt16(1) << i
+                // A partially matched paragraph delimiter can be retained
+                // even by a non-long reader. Do not certify that case.
+                if !m.isLong, !delim.contains(where: { $0.symbol == .control("par") }) {
+                    paragraphFreeArguments |= UInt16(1) << i
+                }
+            }
         }
-        try installMacroReplacement(m.body, arguments: args)
+        try installMacroReplacement(m.body, arguments: args,
+            balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
     }
 
-    func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]]) throws {
+    func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
+                                 balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0) throws {
         try JobDeadline.check()
         // Argument scanning has already retained token categories, source
         // points and protection flags. A body consisting only of #n returns
@@ -1126,7 +1165,10 @@ final class EngineJob {
            index > 0, index <= arguments.count {
             let argument = arguments[index - 1]
             guard argument.count <= 250_000 else { throw fail("Macro invocation is too large") }
-            try installTokenFrame(argument, newlyAllocated: 0)
+            let frame = TeXFrame(argument)
+            frame.retainBalancedArgument(argument, index: index, offset: 0,
+                balanced: balancedArguments, paragraphFree: paragraphFreeArguments)
+            try installTokenFrame(frame, newlyAllocated: 0)
             return
         }
         // Constant bodies may consume arguments without using them. Scanning
@@ -1146,13 +1188,23 @@ final class EngineJob {
             guard marker + argument.count <= 250_000 else { throw fail("Macro invocation is too large") }
             let splice = TeXTokenSplice(prefix: body[..<marker], argument: argument[...],
                                        suffix: body[(marker + 2)...])
-            try installTokenFrame(TeXFrame(splice), newlyAllocated: 0)
+            let frame = TeXFrame(splice)
+            frame.retainBalancedArgument(argument, index: index, offset: marker,
+                balanced: balancedArguments, paragraphFree: paragraphFreeArguments)
+            try installTokenFrame(frame, newlyAllocated: 0)
             return
         }
-        // Repeated parameters and literal parameter decoding create a new
-        // array and retain their cumulative token charge. The shared cases
-        // still use the same execution, frame, argument and deadline limits.
-        try pushExpansion(replacingParameters(in: body, arguments: arguments))
+        // Repeated parameters and literal parameter decoding still allocate
+        // the complete replacement and retain its cumulative token charge.
+        // The ranges only certify arguments that a reader already scanned;
+        // they do not certify literal body tokens or internal caller values.
+        var segments: [Int: BalancedMacroArgument] = [:]
+        let replacement = try replacingParameters(in: body, arguments: arguments,
+            balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
+            segments: &segments)
+        let frame = TeXFrame(replacement)
+        frame.balancedArguments = segments
+        try installTokenFrame(frame, newlyAllocated: replacement.count)
     }
 
     func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
@@ -1210,6 +1262,14 @@ final class EngineJob {
     }
 
     func replacingParameters(in body: [TeXToken], arguments args: [[TeXToken]]) throws -> [TeXToken] {
+        var segments: [Int: BalancedMacroArgument] = [:]
+        return try replacingParameters(in: body, arguments: args, balancedArguments: 0,
+            paragraphFreeArguments: 0, segments: &segments)
+    }
+
+    private func replacingParameters(in body: [TeXToken], arguments args: [[TeXToken]],
+                                     balancedArguments: UInt16, paragraphFreeArguments: UInt16,
+                                     segments: inout [Int: BalancedMacroArgument]) throws -> [TeXToken] {
         var result: [TeXToken] = [], i = 0
         while i < body.count {
             let t = body[i]; i += 1
@@ -1221,6 +1281,10 @@ final class EngineJob {
                     throw fail("Invalid parameter in macro body")
                 }
                 guard result.count + args[n-1].count <= 250_000 else { throw fail("Macro invocation is too large") }
+                if n <= 16, balancedArguments & (UInt16(1) << (n - 1)) != 0, args[n - 1].count > 1 {
+                    segments[result.count] = BalancedMacroArgument(tokens: args[n - 1],
+                        paragraphFree: paragraphFreeArguments & (UInt16(1) << (n - 1)) != 0)
+                }
                 result.append(contentsOf: args[n-1])
             } else { result.append(t) }
         }

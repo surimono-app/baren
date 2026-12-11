@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\Later{}
+\def\Capture#1{\outer\def\Later{}\def\Stored{#1#1}}
+\begin{document}
+\Capture{A\Later B}
+\end{document}

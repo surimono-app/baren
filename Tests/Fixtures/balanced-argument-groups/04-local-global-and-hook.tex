@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\def\Stored{Base}
+\def\Capture#1#2{\def\Stored{#1/#2/#1}}
+\begingroup
+\afterassignment\ShowStored
+\def\ShowStored{\typeout{R44GROUP:hook-definition=ready}}
+\Capture{Local}{Value}
+\typeout{R44GROUP:local=\meaning\Stored}
+\endgroup
+\typeout{R44GROUP:restored=\meaning\Stored}
+\begingroup\globaldefs=1\Capture{Global}{Value}\endgroup
+\typeout{R44GROUP:global=\meaning\Stored}
+\begin{document}
+\end{document}

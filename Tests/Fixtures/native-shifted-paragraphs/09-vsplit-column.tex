@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newbox\FirstPart
+\output{\splittopskip=4pt\setbox\FirstPart=\vsplit255 to18pt\typeout{SHIFT:first=\number\wd\FirstPart/\number\ht\FirstPart/\number\dp\FirstPart}\typeout{SHIFT:rest=\number\wd255/\number\ht255/\number\dp255}\shipout\vbox{\box\FirstPart\box255}}
+\begin{document}
+\parshape=3 4.25pt 65pt -2.75pt 70pt 6.125pt 60pt
+\noindent Alpha beta\break Gamma delta\break Epsilon zeta\break Eta theta\par
+\newpage\output\SavedOutput
+\end{document}

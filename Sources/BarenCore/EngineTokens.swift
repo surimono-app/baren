@@ -727,10 +727,44 @@ struct TeXTokenSplice {
     }
 }
 
+// This proof belongs to an already completed argument read, not to a macro
+// name. Keep the exact value so later definition changes cannot alter it.
+struct BalancedMacroArgument {
+    let tokens: [TeXToken]
+    let paragraphFree: Bool
+}
+
 final class TeXFrame {
     var reader: TeXReader?
-    var tokens: [TeXToken] { didSet { borrowedTokens = nil; tokenCount = tokens.count } }
+    var tokens: [TeXToken] {
+        didSet { borrowedTokens = nil; balancedArguments = [:]; tokenCount = tokens.count }
+    }
     private(set) var borrowedTokens: TeXTokenSplice?
+    var balancedArguments: [Int: BalancedMacroArgument] = [:] {
+        didSet { balancedArgumentStarts = balancedArguments.keys.sorted() }
+    }
+    private var balancedArgumentStarts: [Int] = []
+
+    func nextBalancedArgumentStart(after cursor: Int) -> Int {
+        // Literal separators between many argument occurrences must not
+        // rescan the complete range table. Cursor rewinds still use the same
+        // ordered starts rather than a mutable one-way iterator.
+        var lower = 0, upper = balancedArgumentStarts.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if balancedArgumentStarts[middle] <= cursor { lower = middle + 1 }
+            else { upper = middle }
+        }
+        return lower < balancedArgumentStarts.count ? balancedArgumentStarts[lower] : tokenCount
+    }
+
+    func retainBalancedArgument(_ tokens: [TeXToken], index: Int, offset: Int,
+                                balanced: UInt16, paragraphFree: UInt16) {
+        guard index > 0, index <= 16, tokens.count > 1,
+              balanced & (UInt16(1) << (index - 1)) != 0 else { return }
+        balancedArguments[offset] = BalancedMacroArgument(tokens: tokens,
+            paragraphFree: paragraphFree & (UInt16(1) << (index - 1)) != 0)
+    }
     var cursor = 0
 
     private(set) var tokenCount: Int

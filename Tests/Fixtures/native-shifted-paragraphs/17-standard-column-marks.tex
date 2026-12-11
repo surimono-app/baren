@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\let\KernelMakeColumn\@makecol
+\def\@makecol{\typeout{SHIFT:marks=\topmark/\firstmark/\botmark}\KernelMakeColumn}
+\begin{document}
+\mark{First}\parshape=2 -2.75pt 75pt 5.125pt 65pt
+\noindent Alpha\break Beta\par\mark{Last}
+\newpage\output\SavedOutput
+\end{document}

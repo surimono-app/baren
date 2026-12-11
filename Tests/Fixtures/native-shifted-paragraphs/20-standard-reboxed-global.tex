@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newcount\Columns
+\let\KernelMakeColumn\@makecol
+\def\@makecol{\global\advance\Columns1\KernelMakeColumn\setbox\@outputbox=\vbox{\unvbox\@outputbox}\typeout{SHIFT:column=\the\Columns/\number\wd\@outputbox}}
+\begin{document}
+\parshape=2 4.25pt 65pt -3.75pt 70pt
+\noindent Alpha beta\break Gamma delta\break Epsilon zeta\break Eta theta\par
+\newpage
+\typeout{SHIFT:outside=\the\Columns}
+\end{document}

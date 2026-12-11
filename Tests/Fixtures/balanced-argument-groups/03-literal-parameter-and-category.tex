@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\Capture#1#2{\def\Stored##1{#1|#2|#1|##1}\typeout{R44GROUP:stored=\meaning\Stored}}
+\Capture{ABC}{DEF}
+\begingroup\catcode`\!=11
+\Capture{A!B}{X!Y}
+\endgroup
+\begin{document}
+\end{document}

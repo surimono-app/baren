@@ -114,6 +114,7 @@ extension EngineJob {
 
     func setTextField(_ field: String, tokens: [TeXToken]) {
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
+        if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
         setTokenMacro("f@" + field, tokens)
         if field == "encoding" { updateEncodingRequest() }
         state.font.explicitFields = true
@@ -185,11 +186,13 @@ extension EngineJob {
             try reset("series", to: "seriesdefault")
             try reset("shape", to: "shapedefault")
             state.font.acquisitionAdjustmentPending = false
+            state.font.deferredBodySeries = nil
+            assign(.control("delayed@f@adjustment"), getMeaning(controlToken("@empty")) ?? .undefined, global: false)
         case "rmfamily": try reset("family", to: "rmdefault")
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
-        case "bfseries": setFormatTextField("series", "bx")
-        case "mdseries": setFormatTextField("series", "m")
+        case "bfseries", "mdseries":
+            setFormatTextField("series", command == "bfseries" ? "bx" : "m")
         case "itshape": setFormatTextField("shape", "it")
         case "slshape": setFormatTextField("shape", "sl")
         case "scshape": setFormatTextField("shape", "sc")
@@ -269,9 +272,17 @@ extension EngineJob {
 
     // A new textual NFSS key must see the current shape declaration even if
     // another spelling of the same numeric size was acquired earlier.
-    func hasFiniteBodyFontSetup() throws -> Bool {
-        let name = "OT1+cmtt"
-        let tokens = latinFamilySetupTokens[name] ?? []
+    private func finiteBodyFamilySetupTokens(_ name: String) throws -> [TeXToken] {
+        if let tokens = latinFamilySetupTokens[name] { return tokens }
+        if name == "OT1+cmr", case .macro(let macro)? = try Self.kernelControlMeaning(name) {
+            return macro.body
+        }
+        return []
+    }
+
+    func hasFiniteBodyFontSetup(family: String = "cmtt") throws -> Bool {
+        let name = "OT1+" + family
+        let tokens = try finiteBodyFamilySetupTokens(name)
         let meaning = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil))
         return sameMeaning(meaning, try Self.kernelControlMeaning(name),
                 leftSymbol: .control(name), rightSymbol: .control(name))
@@ -279,19 +290,33 @@ extension EngineJob {
 
     func directBodyPhysicalFont(_ request: NFSSBodyFontRequest) throws -> NFSSPhysicalFont {
         let descriptor = request.fields.joined(separator: "/")
-        guard request.fields == ["OT1", "cmtt", "m", "n"],
+        let roman = request.fields[0] == "OT1" && request.fields[1] == "cmr" &&
+            ["m", "bx"].contains(request.fields[2]) && request.fields[3] == "n"
+        guard (request.fields == ["OT1", "cmtt", "m", "n"] || roman),
               !latinFontAdjustments.contains(descriptor),
-              let spec = textShapeSpecification(descriptor) else {
+              let spec = textShapeSpecification(descriptor) ?? Self.preloadedRomanAcquisitionShapes[descriptor] else {
             throw fail("This direct NFSS body font declaration is unsupported")
         }
         let (expression, size) = try nfssSizeRule(spec, at: request.sizeSP, descriptor: descriptor)
-        guard !expression.contains("*"), !expression.isEmpty, size == request.sizeSP else {
+        let name: String
+        if roman, expression.hasPrefix("gen*"), expression.dropFirst(4).allSatisfy({ $0.isASCII && $0.isLetter }),
+           !expression.dropFirst(4).isEmpty {
+            // gen appends the live textual f@size. TeX then takes the file's
+            // name component and supplies the .tfm extension itself, so the
+            // decimal suffix in cmr9.00 does not change the physical name.
+            // Nearest-size substitution first installs the selected size.
+            let generated = String(expression.dropFirst(4)) +
+                (size == request.sizeSP ? request.sizeText : nfssSizeString(size))
+            name = String(generated.prefix { $0 != "." })
+        } else if !expression.contains("*"), !expression.isEmpty, roman || size == request.sizeSP {
+            name = String(expression)
+        } else {
             throw fail("NFSS substitution or size functions during body acquisition are unsupported")
         }
         // Direct control-sequence redefinitions must not be hidden by the
         // declaration dictionaries. Both programs execute during extraction.
-        let familyKey = "OT1+cmtt"
-        let setupTokens = latinFamilySetupTokens[familyKey] ?? []
+        let familyKey = "OT1+" + request.fields[1]
+        let setupTokens = try finiteBodyFamilySetupTokens(familyKey)
         for (name, body) in [(familyKey, setupTokens),
                               (descriptor, [controlToken(spec)]), (spec, [TeXToken]())] {
             let token = controlToken(name)
@@ -300,9 +325,8 @@ extension EngineJob {
                 throw fail("A redefined NFSS declaration program during body acquisition is unsupported: " + descriptor)
             }
         }
-        let name = String(expression)
         _ = try physicalFont(name)
-        guard try hasFiniteBodyFontSetup() else {
+        guard try hasFiniteBodyFontSetup(family: request.fields[1]) else {
             // General family programs can inspect scratch assignments made by
             // the original extractor. This finite adapter does not lower them.
             throw fail("A nonstandard NFSS body family setup is unsupported")

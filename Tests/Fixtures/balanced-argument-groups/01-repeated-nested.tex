@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\Capture#1#2{\def\Stored{#1;{#2};#1}\typeout{R44GROUP:stored=\meaning\Stored}}
+\Capture{A{B}C}{X{Y}}
+\Capture{}{Empty}
+\begin{document}
+\end{document}
