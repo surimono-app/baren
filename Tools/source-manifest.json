@@ -30808,8 +30808,8 @@
     },
     {
       "path": "Tools/verify_macro_segments.py",
-      "bytes": 3565,
-      "sha256": "c1d49ccab464cbc19a5a5371d04352cdd758e21da3e8e0b342c18f3496ed9d44",
+      "bytes": 5093,
+      "sha256": "8cba2f8d69a74d1a155ccfeb06fced37f3f278e6dfdf0b2b8f440d99061c999f",
       "mode": "100644"
     },
     {

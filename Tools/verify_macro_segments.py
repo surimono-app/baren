@@ -18,6 +18,29 @@ BOUNDARIES = {
 }
 
 
+def reexport_expectations(expected, report, work):
+    zero_pages = set(expected['zeroPageCases'])
+    rejected = {name for name, row in expected['cases'].items() if row['exit'] != 0}
+    physical = set(expected['cases']) - zero_pages - rejected
+    observed = [row['case'] for row in report['cases'] if row['case'] not in zero_pages]
+    if len(physical) != 2 or len(observed) != 2 or set(observed) != physical:
+        raise ValueError('The two physical macro fixtures differ from their frozen classification')
+    cases = {name: dict(row) for name, row in expected['cases'].items()}
+    for name in sorted(physical):
+        # check() writes this document from original TeX DVI and original
+        # paper-size probes before invoking Baren. Never use physical/out or
+        # any Native document as the reference for the exported DVI.
+        path = work / Path(name).stem / 'physical/reference-pages.json'
+        reference = json.loads(path.read_bytes())
+        if (not isinstance(reference, dict) or not isinstance(reference.get('pages'), list)
+                or not reference['pages']):
+            raise ValueError('Missing nonempty original DVI document for ' + name)
+        if 'referenceDocument' in cases[name] and cases[name]['referenceDocument'] != reference:
+            raise ValueError('Original DVI differs from the frozen document for ' + name)
+        cases[name]['referenceDocument'] = reference
+    return {**expected, 'cases': cases}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', required=True, type=Path)
@@ -49,7 +72,8 @@ def main():
                           'outer/paragraph diagnostics remain required. This does not certify '
                           'PGFPlots completion, eight-million-step success, or runtime speed.')
         if args.latex_engine == 'latex':
-            verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)
+            verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work,
+                            reexport_expectations(expected, report, work))
         else:
             report['nativeDVIReexport'] = {'status': 'not-applicable',
                 'reason': 'Classic DVI export is available only for the latex profile'}
