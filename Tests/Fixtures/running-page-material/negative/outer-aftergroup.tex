@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\def\FieldAfter{\typeout{FIELD:aftergroup}}
+\def\ps@fields{\def\@oddhead{Head\aftergroup\FieldAfter\hfil}
+\let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+\pagestyle{fields}\makeatother\begin{document}A\end{document}

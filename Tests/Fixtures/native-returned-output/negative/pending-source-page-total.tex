@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255\global\output\SavedOutput}
+\begin{document}\noindent First\par\vskip5pt
+\dimen8=\pagetotal\typeout{RETURN:before=\the\dimen8}
+\penalty10000\dimen8=\pagetotal\typeout{RETURN:after=\the\dimen8}
+\hbox{Second}\newpage\output\SavedOutput\end{document}

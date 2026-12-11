@@ -102,6 +102,12 @@ final class NativeCustomStandardOutputTests: XCTestCase {
         }
     }
 
+    func testStandardOutputReturnsItsFollowingBoxToTheNativePageBuilder() throws {
+        let document = try compile("negative/returned-material")
+        XCTAssertEqual(document.pages.count, 2)
+        XCTAssertTrue(document.pages[1].runs.map(\.text).joined().contains("Returned"))
+    }
+
     func testUnsupportedMaterialAndFrameMutationsRemainExplicit() throws {
         let cases = [
             ("recursive-output", "A standard output page must ship its packed page exactly once"),
@@ -114,8 +120,7 @@ final class NativeCustomStandardOutputTests: XCTestCase {
             ("legacy-mark-footer", "Legacy running marks inside custom standard output"),
             ("preexisting-drawing-command", "Nonstandard drawing commands in custom standard output"),
             ("preexisting-frame-register", "Nonstandard physical frame registers in custom standard output"),
-            ("preexisting-zero-skip", "Nonstandard drawing commands in custom standard output"),
-            ("returned-material", "Returned material from a custom native output routine")
+            ("preexisting-zero-skip", "Nonstandard drawing commands in custom standard output")
         ]
         for (name, diagnostic) in cases {
             XCTAssertThrowsError(try compile("negative/" + name), name) {

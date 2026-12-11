@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\vsize=18pt
+\output{\shipout\box255\hbox{Returned}\global\output\SavedOutput}
+\begin{document}\noindent First\par\noindent Second\par\noindent Third\par\noindent Fourth\par\noindent Fifth\par
+\newpage\output\SavedOutput\end{document}

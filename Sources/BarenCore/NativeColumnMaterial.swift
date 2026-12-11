@@ -27,6 +27,9 @@ struct NativeStoredBoxMaterial {
     let pendingOperations: [Int]
     let source: SourcePoint
     var shift: Int64 = 0
+    // Keep the occurrence's mapping as well as the register snapshot. A
+    // carried box must retain its pending copies, not allocate them again.
+    var writeMapping: [Int: Int] = [:]
 }
 
 struct NativeColumnMaterial {
@@ -41,6 +44,9 @@ struct NativeColumnMaterial {
     // suspended document page or its output callbacks.
     let measurementLayout: ParagraphLayout
     var standardFrameLayout: ParagraphLayout? = nil
+    var contributionSuffix: [NativeColumnNode] = []
+    var suffixBoxCount: Int = 0
+    var suffixDeferredOperations: [Int] = []
 
     var deferredOperations: [Int] {
         nodes.flatMap { node -> [Int] in
@@ -139,4 +145,17 @@ struct NativeCustomOutput {
     let verticalPageSize: Int64
     let customOutputAt: SourcePoint?
     var standardFrameLayout: ParagraphLayout? = nil
+    var returnedMaterial: [NativeOutputContribution] = []
+    var contributionSuffix: [NativeOutputContribution]? = nil
+}
+
+// Output-group material rejoins the outer contribution list after the group
+// closes. The list already contains its interline glue; replay must not add a
+// second baselineskip or run stored writes before an actual physical shipout.
+enum NativeOutputContribution {
+    case box(StoredHorizontalBox, writes: [Int: Int], SourcePoint)
+    case glue(TeXGlue)
+    case kern(Int64)
+    case penalty(Int64)
+    case mark(LayoutMark, SourcePoint)
 }

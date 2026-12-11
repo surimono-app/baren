@@ -1,0 +1,271 @@
+// LaTeX-derived reset and packaging portions retain LPPL-1.3c-or-later.
+// See Notices/LaTeX-command-format.md for original sources and adaptations.
+// Keep the two fields separate: the physical body and its deferred operations
+// belong between them, even though both fields are packed before shipout.
+struct RunningPageMaterial: Sendable {
+    let header: BarenPage
+    var footer: BarenPage? = nil
+    var footerHeight: Int64 = 0
+    var headerWrites: [Int] = []
+    var footerWrites: [Int] = []
+}
+
+extension EngineJob {
+    // These resets occur once around the original physical frame, whereas
+    // the finite renderer initializes the two isolated field lists. A local
+    // definition is restored by its box; a global one cannot be replayed by
+    // initializing the second list again, including an equal-value assignment.
+    static let runningPageResetControls: Set<String> = [
+        "protect", "@typeset@protect", "set@typeset@protect", "label", "index", "glossary", "@gobble",
+        "normalfont", "normalfont ", "reset@font", "normalsize", "normalsize ", "normalsfcodes",
+        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax",
+        "lineskip", "lineskiplimit", "baselineskip", "hbox", "vbox", "vfil", "box", "dp",
+        "hb@xt@", "headheight", "textwidth", "footskip",
+        // The adapted @parboxrestore in EngineFloats initializes these
+        // controls. Track both sides of its lets: a changed @@par would
+        // otherwise replace the first field's saved par meaning at reset.
+        "if@nobreak", "if@noskipsec", "par", "iffalse", "@@par",
+        "parindent", "parskip", "everypar", "linewidth", "hsize", "@totalleftmargin",
+        "leftskip", "rightskip", "parfillskip", "z@",
+        "normallineskip", "normallineskiplimit", "normalbaselineskip",
+        "tolerance", "emergencystretch", "hfuzz", "vfuzz",
+        // normalfont/normalsize also overwrite observable NFSS metadata.
+        // Comparing physical font state alone cannot detect a global macro
+        // assignment which a repeated reset would erase before the footer.
+        "f@encoding", "f@family", "f@series", "f@shape", "f@size", "f@baselineskip", "f@linespread",
+        "cf@encoding", "enc@update", "size@update",
+        "@currsize", "@listi", "@listI", "baselinestretch", "encodingdefault", "familydefault",
+        "seriesdefault", "shapedefault", "rmdefault", "selectfont", "fontsize", "fontencoding",
+        "set@fontsize", "@setfontsize", "@nomath", "@@enc@update", "@defaultfamilyhook", "@empty",
+        "strutbox", "@height", "@depth", "@width", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
+        "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
+    ]
+
+    // Use storage identities as well as control meanings. A global write of
+    // the original outer value still replaces the temporary frame value and
+    // must survive the field group in TeX; comparing final values misses it.
+    static let runningPageResetValueControls: Set<String> = [
+        "parindent", "hsize", "linewidth", "@totalleftmargin", "lineskiplimit",
+        "emergencystretch", "hfuzz", "vfuzz", "tolerance", "everypar",
+        "parskip", "leftskip", "rightskip", "parfillskip", "baselineskip", "lineskip",
+        "normalbaselineskip", "abovedisplayskip", "abovedisplayshortskip",
+        "belowdisplayskip", "belowdisplayshortskip"
+    ]
+
+    func recordRunningPageResetValue(_ name: String, global: Bool) {
+        if isPackingRunningPageMaterial, global, runningPageResetAssignment == nil,
+           Self.runningPageResetValueControls.contains(name) {
+            runningPageResetAssignment = name
+        }
+    }
+
+    func recordRunningPageResetSpaceFactor(_ code: UInt32, global: Bool) {
+        if isPackingRunningPageMaterial, global, runningPageResetAssignment == nil,
+           [46, 63, 33, 58, 59, 44].contains(code) {
+            runningPageResetAssignment = "sfcode " + String(code)
+        }
+    }
+
+    // A custom style supplies actual TeX programs. Resolve the selected field
+    // control again at every physical output, including its outermost macro.
+    func selectLiveRunningPage(once: Bool) -> Bool {
+        guard !once, !usesBuiltinDocumentClass, !inTwoColumns else { return false }
+        func field(_ name: String) -> Bool {
+            guard case .macro(let macro)? = getMeaning(controlToken(name)),
+                  macro.prefix.isEmpty, macro.delimiters.isEmpty,
+                  macro.optionalFirst == nil, macro.documentArguments == nil else { return false }
+            return true
+        }
+        let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        guard field("@oddhead"), field("@oddfoot"),
+              !duplex || field("@evenhead") && field("@evenfoot"),
+              liveRunningPageStyleCount < 256 else { return false }
+        liveRunningPageStyleCount += 1
+        let id = -liveRunningPageStyleCount
+        state.pageStyle = .headings
+        state.classHeadID = id
+        state.unsupportedHead = nil
+        emit(.runningHeadError(nil))
+        emit(.classRunningHead(id, once: false))
+        return true
+    }
+
+    func packRunningPage(id: Int, even: Bool, page: Int64, width: Int64,
+                         marks: TeXMarkSnapshot, measurement: ParagraphLayout?) throws -> RunningPageMaterial {
+        if id >= 0 {
+            return RunningPageMaterial(header: try packClassRunningHead(id: id, even: even,
+                page: page, width: width, marks: marks))
+        }
+        guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
+              groups.last?.kind == .output, !inTwoColumns, !usesBuiltinDocumentClass,
+              fontProfile == .computerModern, !engineProfile.isJapanese,
+              !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
+              !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
+              !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
+              state.globalDefinitions == 0, afterAssignmentToken == nil else {
+            throw fail("Live running material requires an ordinary single-column output scope")
+        }
+        try validateStandardOutputFonts()
+        guard standardOutputRelax("@typeset@protect") else {
+            throw fail("Suppressed font resets in live running material are unsupported")
+        }
+        for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
+            guard try hasKernelMeaning(controlToken(name), named: name) else {
+                throw fail("A changed paragraph or color helper in live running material is unsupported")
+            }
+        }
+        guard getMeaning(controlToken("@thehead")) == nil, getMeaning(controlToken("@thefoot")) == nil else {
+            throw fail("A changed physical running-field wrapper is unsupported")
+        }
+        let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
+        let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
+        let resetNames = Self.runningPageResetControls.sorted()
+        let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
+        func requireUnchangedFields() throws {
+            for (name, meaning) in zip(fieldNames, fieldMeanings) {
+                let token = controlToken(name)
+                guard sameMeaning(meaning, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                    throw fail("A running-field definition changed during physical page packaging")
+                }
+            }
+            guard runningPageResetAssignment == nil else {
+                throw fail("A running-page reset helper changed during physical page packaging")
+            }
+            for (name, meaning) in zip(resetNames, resetMeanings) {
+                let token = controlToken(name)
+                guard sameMeaning(meaning, getMeaning(token), leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                    throw fail("A running-page reset helper changed during physical page packaging")
+                }
+            }
+            try validateStandardOutputFonts()
+        }
+        let scopeDepth = saved.count
+        let persistent = saved[scopeDepth - 1]
+        let oldLayout = pageProbe
+        let oldIndex = pageProbeIndex
+        let eventStart = events.count
+        let oldPage = io.shippingPage
+        let oldMarks = activeOutputMarks
+        let oldGeometry = explicitGeometry
+        let oldSpanningDirty = spanningSettingsDirty
+        let oldCustom = isRunningNativeCustomOutput
+        let oldFontParameters = fontParameters
+        let oldHyphenCharacters = fontHyphenCharacters
+        let oldEmittedHyphenation = emittedFontHyphenation
+        pageProbe = measurement
+        pageProbeIndex = eventStart
+        io.shippingPage = page
+        activeOutputMarks = marks
+        isPackingRunningPageMaterial = true
+        runningPageResetAssignment = nil
+        isMeasuringNativeColumn = true
+        isRunningNativeCustomOutput = false
+        defer {
+            events.removeSubrange(eventStart..<events.count)
+            pageProbe = oldLayout
+            pageProbeIndex = oldIndex
+            io.shippingPage = oldPage
+            activeOutputMarks = oldMarks
+            explicitGeometry = oldGeometry
+            spanningSettingsDirty = oldSpanningDirty
+            isPackingRunningPageMaterial = false
+            runningPageFieldDepth = nil
+            runningPageResetAssignment = nil
+            isMeasuringNativeColumn = false
+            isRunningNativeCustomOutput = oldCustom
+            emittedFontHyphenation = oldEmittedHyphenation
+        }
+
+        func capture(_ tokens: [TeXToken], footer: Bool = false) throws -> StoredHorizontalBox {
+            guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
+                  (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true),
+                  state.globalDefinitions == 0, afterAssignmentToken == nil else {
+                throw fail("Box callbacks or pending assignments in live running material are unsupported")
+            }
+            let source = tokens.first?.point ?? point
+            let open = TeXToken(symbol: .character("{", 1), point: source)
+            let close = TeXToken(symbol: .character("}", 2), point: source)
+            func controls(_ names: [String]) -> [TeXToken] {
+                names.map { TeXToken(symbol: .control($0), point: source) }
+            }
+            // symbolList creates character tokens for dimension literals; it
+            // is not a TeX lexer and must never receive control-sequence text.
+            var reset = controls(["let", "protect", "relax", "let", "label", "@gobble",
+                "let", "index", "@gobble", "let", "glossary", "@gobble",
+                "normalfont", "normalsize", "normalsfcodes", "@parboxrestore", "normalcolor", "lineskip"])
+            reset += symbolList("0pt", source) + controls(["lineskiplimit"])
+            reset += symbolList("0pt", source) + controls(["baselineskip"])
+            reset += footer ? controls(["footskip"]) : symbolList("0pt", source)
+            reset += controls(["relax"])
+            runningPageFieldDepth = saved.count + 1
+            defer { runningPageFieldDepth = nil }
+            try push(symbolList("to \(width)sp", source) + [open] + reset + tokens + [close])
+            let box = try captureHorizontalBox(kind: .adjustedHBox, at: source)
+            guard saved.count == scopeDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+                throw fail("Unbalanced groups or pending assignments in live running material")
+            }
+            return box
+        }
+
+        let head = try capture([controlToken(even ? "@evenhead" : "@oddhead")])
+        try requireUnchangedFields()
+        // The standard header's real vfil/vbox-to-height pack determines its
+        // baseline even when its contents exceed headheight. Clearing depth
+        // afterward does not move its already packed ink.
+        var header = try packVerticalNodes([
+            .glue(TeXGlue(stretch: .init(amountSP: 65_536, order: 1))), .box(head)
+        ], to: .to(state.dimensions["headheight", default: 0]),
+            maxDepth: 1_073_741_823, at: point)
+        header.depth = 0
+        let footer = try capture([controlToken(even ? "@evenfoot" : "@oddfoot")], footer: true)
+        try requireUnchangedFields()
+        guard let layout = pageProbe, saved.count == scopeDepth else {
+            throw fail("Missing live running-page material")
+        }
+        func layoutDimensions(_ value: TeXState) -> [String: Int64] {
+            value.dimensions.filter { Self.layoutDefaults[$0.key] != nil || ["z@", "p@"].contains($0.key) }
+        }
+        func layoutGlues(_ value: TeXState) -> [GlueRegister: TeXGlue] {
+            value.glues.filter { register, _ in
+                if case .parameter = register { return true }
+                return register == .numbered(11)
+            }
+        }
+        let restored = saved[scopeDepth - 1]
+        guard fontParameters == oldFontParameters, fontHyphenCharacters == oldHyphenCharacters else {
+            throw fail("Persistent font changes in live running material are unsupported")
+        }
+        guard layoutDimensions(restored) == layoutDimensions(persistent),
+              layoutGlues(restored) == layoutGlues(persistent),
+              restored.paragraph == persistent.paragraph, restored.pagePenalties == persistent.pagePenalties,
+              restored.pageStyle == persistent.pageStyle, restored.classHeadID == persistent.classHeadID,
+              restored.font.face == persistent.font.face, restored.font.sizeSP == persistent.font.sizeSP,
+              restored.font.baselineSP == persistent.font.baselineSP, restored.font.selections == persistent.font.selections,
+              restored.spaceFactorCodes == persistent.spaceFactorCodes,
+              restored.counts[0] == persistent.counts[0],
+              restored.tokenLists[Self.outputRegister]?.map(\.symbol)
+                == persistent.tokenLists[Self.outputRegister]?.map(\.symbol) else {
+            throw fail("Persistent layout changes in live running material are unsupported")
+        }
+        func render(_ box: StoredHorizontalBox, role: String) throws -> (BarenPage, [Int]) {
+            let replacements = try copyStoredOperations(box.writes, stored: false)
+            var page = try layout.storedBoxPage(box, role: role)
+            for index in page.rules.indices {
+                if let id = page.rules[index].deferredIO {
+                    guard let replacement = replacements[id] else {
+                        throw fail("A running field contains an unowned stream operation")
+                    }
+                    page.rules[index].deferredIO = replacement
+                }
+            }
+            return (page, try box.writes.map { id in
+                guard let replacement = replacements[id] else { throw fail("Missing running-field operation") }
+                return replacement
+            })
+        }
+        let (headerPage, headerWrites) = try render(header, role: "header")
+        let (footerPage, footerWrites) = try render(footer, role: "footer")
+        return RunningPageMaterial(header: headerPage, footer: footerPage, footerHeight: footer.height,
+            headerWrites: headerWrites, footerWrites: footerWrites)
+    }
+}

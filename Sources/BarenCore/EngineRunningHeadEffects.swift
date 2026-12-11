@@ -9,6 +9,19 @@ extension EngineJob {
     }
 
     func checkRunningHeadCommand(_ name: String, global: Bool, at source: SourcePoint) throws {
+        if isPackingRunningPageMaterial {
+            if ["fontdimen", "hyphenchar", "skewchar", "font", "jfont", "tfont"].contains(name)
+                || global && name == "nullfont" {
+                throw fail("A persistent font assignment in live running material is unsupported", at: source)
+            }
+            if global && name == "setbox" {
+                throw fail("A global box assignment in live running material is unsupported", at: source)
+            }
+            if ["shipout", "baren@standardoutputpage", "output", "newpage", "baren@clearpage", "clearpage", "enddocument"].contains(name) {
+                throw fail("Output reentry inside live running material is unsupported", at: source)
+            }
+            return
+        }
         guard isPackingRunningHead else { return }
         // Inspect the resolved, executed command, not a public macro's name or
         // stored tokens. Skipped branches and stored definitions stay harmless.
@@ -32,7 +45,8 @@ extension EngineJob {
     // Box operands and internal vertical lists can dispatch without execute.
     // They use the same policy after ordinary expansion and alias resolution.
     func checkRunningHeadToken(_ token: TeXToken) throws {
-        guard isPackingRunningHead, !token.frozenRelax, !actsAsRelaxAfterNoexpand(token),
+        guard isPackingRunningHead || isPackingRunningPageMaterial,
+              !token.frozenRelax, !actsAsRelaxAfterNoexpand(token),
               let name = primitiveName(token) else { return }
         let global = assignmentIsGlobal(globalNext || name == "gdef" || name == "xdef")
         try checkRunningHeadCommand(name, global: global, at: token.point)

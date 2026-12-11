@@ -38,7 +38,7 @@ extension EngineJob {
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
-    ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
+    ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
@@ -71,6 +71,7 @@ extension EngineJob {
         if name == "vsize", document { try synchronizeOutputParameters() }
         guard state.dimensions[name] != nil else { throw fail("Undefined length register " + name) }
         guard (-1_073_741_823...1_073_741_823).contains(d) else { throw fail("Dimension overflow") }
+        recordRunningPageResetValue(name, global: global)
         if appliedReaderPageFrame, let frame = readerPageFrame {
             if name == "paperwidth" && d != frame.logicalWidth || name == "paperheight" && d != frame.logicalHeight {
                 throw fail("Changing the paper size inside a document with a fixed reader layout is unsupported")
@@ -313,6 +314,10 @@ extension EngineJob {
         textGroupBoundary()
         if isPackingRunningHead, saved.count == 1, !(afterGroupTokens[1] ?? []).isEmpty {
             throw fail("Aftergroup at the outer running-head box boundary is unsupported")
+        }
+        if isPackingRunningPageMaterial, runningPageFieldDepth == saved.count,
+           !(afterGroupTokens[saved.count] ?? []).isEmpty {
+            throw fail("Aftergroup at a live running-field boundary is unsupported")
         }
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
         let group = groups.popLast()
@@ -661,6 +666,8 @@ extension EngineJob {
             }
         case "lastbox":
             if let box = try takeLastBox(at: t.point) { try appendStoredBox(box, at: t.point) }
+        case "moveright", "moveleft":
+            throw fail("Horizontal box movement outside a packed vertical list is unsupported", at: t.point)
         case "wd", "ht", "dp":
             let register = try countIndex()
             try setDimension(.box(register, BoxDimension(rawValue: name)!), scanDimension(), global: global)
@@ -869,6 +876,7 @@ extension EngineJob {
             try scanOptionalEquals()
             let value = try integer()
             guard (0...32_767).contains(value) else { throw fail("Space-factor code out of range") }
+            recordRunningPageResetSpaceFactor(code, global: global)
             state.spaceFactorCodes[code] = value
             if global { for i in saved.indices { saved[i].spaceFactorCodes[code] = value } }
             emit(.spaceFactorCodes(state.spaceFactorCodes))

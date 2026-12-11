@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output\def\Scope{before}
+\output{\typeout{RETURN:output=\Scope/\the\outputpenalty}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\noindent First\par\penalty0\hbox{Second}
+\vskip3pt plus1pt
+\edef\TailA{\the\lastskip/\the\lastnodetype/\the\lastkern/\the\lastpenalty}\typeout{RETURN:tail-a=\TailA}
+\unskip\edef\TailB{\the\lastskip/\the\lastnodetype}\typeout{RETURN:tail-b=\TailB}
+\vskip0pt\mark{Queued}\special{}\pdfsavepos
+\write16{RETURN:queued=\Scope/\botmark/\the\pdflastxpos/\the\pdflastypos}
+\edef\TailC{\the\lastskip/\the\lastnodetype/\the\lastkern/\the\lastpenalty}\typeout{RETURN:tail-c=\TailC}
+\kern1pt\edef\TailD{\the\lastskip/\the\lastnodetype/\the\lastkern/\the\lastpenalty}\typeout{RETURN:tail-d=\TailD}
+\vskip0pt\def\Scope{after}\hbox{Third}\newpage\output\SavedOutput\end{document}

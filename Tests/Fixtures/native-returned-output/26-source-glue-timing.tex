@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{before}
+\setbox7=\hbox{\special{color push rgb 0.8 0.1 0.2}Second\pdfsavepos\write16{RETURN:box=\Scope/\the\pdflastxpos/\the\pdflastypos}\special{color pop}}
+\output{\typeout{RETURN:output=\Scope/\the\outputpenalty}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\noindent First\par\penalty0
+\copy7\mark{Second}
+\special{}\pdfsavepos\write16{RETURN:suffix=\Scope/\botmark/\the\pdflastxpos/\the\pdflastypos}\typeout{RETURN:point=before-skip}\vskip0pt
+\typeout{RETURN:point=after-skip}\def\Scope{after}\typeout{RETURN:point=after-definition}\hbox{Third}\typeout{RETURN:point=after-third}\newpage\output\SavedOutput\end{document}

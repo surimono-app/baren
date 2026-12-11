@@ -11,6 +11,7 @@ public struct PositionedRegisterBox: Sendable {
     var boxNode = false
     var lastboxShift: Int64 = 0
     var snapshot: StoredBoxSnapshot? = nil
+    var horizontalShift: Int64 = 0
 }
 
 // A vbox retains its original list, independently of later wd/ht/dp edits.
@@ -66,8 +67,10 @@ extension EngineJob {
 
     private func positioned(_ box: StoredHorizontalBox, shift: Int64, stored: Bool) throws -> PositionedRegisterBox {
         let writes = try copyStoredOperations(box.writes, stored: stored)
-        return PositionedRegisterBox(material: box.material, width: box.width, height: box.height,
-                                     depth: box.depth, shift: shift + box.contentOffset, writes: writes)
+        var part = PositionedRegisterBox(material: box.material, width: box.width, height: box.height,
+                                         depth: box.depth, shift: shift + box.contentOffset, writes: writes)
+        part.horizontalShift = box.horizontalShift
+        return part
     }
 
     func boxOperand(_ token: TeXToken, hboxGroup: GroupKind = .hbox) throws -> StoredHorizontalBox? {
@@ -177,6 +180,10 @@ extension EngineJob {
         guard !inRestrictedHorizontalBox else {
             throw EngineDiagnostic(point: point, reason: "A horizontal rule is not allowed in restricted horizontal mode")
         }
+        try advanceLayoutProbe()
+        guard pageProbe?.hasPendingNativeSourceContributions != true else {
+            throw EngineDiagnostic(point: point, reason: "An outer rule with pending native source contributions is unsupported")
+        }
         // An outer \hrule ends a paragraph before scanning its dimensions.
         // It suppresses interline glue on both sides, including a zero-height
         // rule such as caption's vertical-list separator.
@@ -218,6 +225,10 @@ extension EngineJob {
 
     func expandVerticalBox(remove: Bool, at point: SourcePoint) throws {
         guard !inRestrictedHorizontalBox else { throw fail("Cannot unbox a vertical box in restricted horizontal mode") }
+        try advanceLayoutProbe()
+        guard pageProbe?.hasPendingNativeSourceContributions != true else {
+            throw EngineDiagnostic(point: point, reason: "Outer vertical unboxing with pending native source contributions is unsupported")
+        }
         let contents = try verticalContents(remove: remove)
         emit(.paragraph)
         try advanceLayoutProbe()
@@ -231,6 +242,9 @@ extension EngineJob {
         for node in contents {
             switch node {
             case .box(let box):
+                guard box.horizontalShift == 0 else {
+                    throw EngineDiagnostic(point: point, reason: "A horizontally shifted box on the outer vertical list is unsupported")
+                }
                 // TeX splices the nodes, without synthesizing another baselineskip.
                 emit(.setPreviousDepth(-1000 * 65536, point))
                 try appendStoredBox(box, at: point)
@@ -297,6 +311,13 @@ extension EngineJob {
                 try push([controlToken("hbox")] + braceKeyArgument([]))
             case "box", "copy", "hbox", "vbox", "vtop", "vsplit", "lastbox":
                 if let child = try boxOperand(token, hboxGroup: .adjustedHBox) { appendBox(child) }
+            case "moveright", "moveleft":
+                let amount = try readDimension()
+                let operand = try expandedOperand("horizontally shifted box")
+                if var child = try boxOperand(operand, hboxGroup: .adjustedHBox) {
+                    child.horizontalShift = name == "moveright" ? amount : -amount
+                    appendBox(child)
+                }
             case "setbox":
                 try executeNestedBoxAssignment(token)
             case "shipout":
@@ -441,7 +462,7 @@ extension EngineJob {
             switch node {
             case .box(let box):
                 total += box.height + box.depth
-                width = max(width, box.width)
+                width = max(width, box.width + box.horizontalShift)
                 depth = box.depth
             case let .rule(ruleWidth, height, ruleDepth, _):
                 total += height + ruleDepth

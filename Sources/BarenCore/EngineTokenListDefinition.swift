@@ -68,7 +68,7 @@ extension EngineJob {
         try spend(2)
         try JobDeadline.check()
         textGroupBoundary()
-        state.tokenLists[register] = value
+        storeTokenList(register, value, global: false)
         textGroupBoundary()
         assign(target.symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: encoded,
                                             optionalFirst: nil)), global: false)

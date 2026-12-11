@@ -57,7 +57,9 @@ Supported shipout hooks are registered before the custom routine runs.
 Hook registration commands inside its packed output program remain outside
 the existing command contract.
 
-Returned boxes, glue and penalties require contribution-list reentry and
-remain unsupported. Float and footnote ownership are unchanged. Passing this
+Returned boxes, glue and penalties use the contribution-list reentry covered
+by `native-returned-output`; the original returned-material input here retains
+its original trace and receives a complete DVI comparison. Float and footnote
+ownership are unchanged. Passing this
 finite family does not complete `longtable`, `multicol`, a full manuscript or
 Phase A. See `DESIGN.md` for the material ownership and caller continuation.

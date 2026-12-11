@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\def\ps@fields{\def\@oddhead{\typeout{FIELD:head-skips=\the\baselineskip/\the\lineskip/\the\lineskiplimit}%
+\vbox{\hbox{One}\hbox{Two}}\hfil}
+\let\@evenhead\@oddhead
+\def\@oddfoot{\typeout{FIELD:foot-skips=\the\baselineskip/\the\lineskip/\the\lineskiplimit}%
+\hfil\vbox{\hbox{Three}\hbox{Four}}\hfil}\let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother\begin{document}\noindent Body.\end{document}

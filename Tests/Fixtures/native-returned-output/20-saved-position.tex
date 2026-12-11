@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255\special{}\pdfsavepos\write16{RETURN:before=\the\pdflastxpos/\the\pdflastypos}\hbox{Header}\kern2pt\special{}\pdfsavepos\write16{RETURN:after=\the\pdflastxpos/\the\pdflastypos}\global\output\SavedOutput}
+\begin{document}\noindent A\newpage\noindent Tail\newpage\output\SavedOutput\end{document}

@@ -78,6 +78,12 @@ extension EngineJob {
         return nil
     }
 
+    func storeTokenList(_ index: Int, _ tokens: [TeXToken], global: Bool) {
+        if index == 12 { recordRunningPageResetValue("everypar", global: global) }
+        state.tokenLists[index] = tokens
+        if global { for i in saved.indices { saved[i].tokenLists[index] = tokens } }
+    }
+
     func assignTokenList(_ index: Int, global: Bool) throws {
         try scanOptionalEquals()
         var token = try expandedOperand("token list or token register")
@@ -110,8 +116,7 @@ extension EngineJob {
             }
             emit(.outputParameter(.customRoutine(customAt), global: global))
         }
-        state.tokenLists[index] = tokens
-        if global { for i in saved.indices { saved[i].tokenLists[index] = tokens } }
+        storeTokenList(index, tokens, global: global)
     }
 
     // scan_toks appends the result of an immediately encountered \the directly

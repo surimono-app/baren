@@ -11,6 +11,9 @@ extension EngineJob {
                 total: explicitOutput.total, shrink: explicitOutput.flex.shrink)
         } else {
             try advanceLayoutProbe()
+            if name == "pagetotal", let boundary = pageProbe?.nativeSourcePageTotalBoundary {
+                throw fail(boundary)
+            }
             guard let current = pageProbe?.currentPageDimensions else {
                 throw fail("Missing outer page builder")
             }

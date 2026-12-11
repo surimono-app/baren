@@ -88,6 +88,10 @@ extension EngineJob {
             return false
         }
         let unchanged = try hasUnchangedBodyFontLoader()
+        if isPackingRunningPageMaterial {
+            guard unchanged else { throw fail("A changed NFSS loader in live running material is unsupported") }
+            try checkOmittedBodyFontHelpers(["pickup@font", "curr@fontshape", "@forced@seriesfalse", "define@newfont", "split@name"])
+        }
         let body = document && !beginningDocument && !isPackingRunningHead && io.shippingPage == nil
         if body && !unchanged && state.font.acquisitionAdjustmentPending {
             throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")

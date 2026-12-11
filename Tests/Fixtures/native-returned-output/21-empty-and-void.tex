@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255\box7\hbox{}\global\output\SavedOutput}
+\begin{document}\noindent A\newpage\count8=\lastnodetype\typeout{RETURN:tail=\the\count8}\newpage\output\SavedOutput\end{document}

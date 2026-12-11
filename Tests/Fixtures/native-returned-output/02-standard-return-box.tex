@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\@outputpage\hbox{Returned}}
+\begin{document}\noindent Boundary\newpage\output\SavedOutput\end{document}

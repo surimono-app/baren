@@ -1,0 +1,12 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\let\rightshift\moveright\let\leftshift\moveleft
+\ifpdfprimitive\moveright\typeout{MOVE:primitive-right}\fi
+\ifpdfprimitive\moveleft\typeout{MOVE:primitive-left}\fi
+\def\AFTER{\typeout{MOVE:aftergroup}}
+\setbox0=\vbox{\offinterlineskip\rightshift\dimexpr2pt+1pt\relax\hbox{A\aftergroup\AFTER}
+\leftshift\dimexpr1pt+1pt\relax\vbox{\hbox{B}\kern1pt\hbox{C}}}
+\typeout{MOVE:dims=\number\wd0/\number\ht0/\number\dp0}\box0
+\newpage\output\SavedOutput\end{document}

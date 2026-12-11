@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\noindent A\newpage\noindent B
+\newpage\output\SavedOutput\end{document}

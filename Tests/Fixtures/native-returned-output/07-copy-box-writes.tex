@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{outside}\setbox7\vbox{\hbox{Box}\write16{RETURN:copy=\Scope}}
+\output{\shipout\box255\copy7\box7\global\output\SavedOutput}
+\begin{document}\noindent A\newpage\def\Scope{body}
+\newpage\output\SavedOutput\end{document}

@@ -12,7 +12,6 @@ from verify_expl_quarks import enforce_boundary_diagnostic_parity, verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/native-custom-output'
 BOUNDARIES = {
-    'negative/returned-material.tex': 'Returned material from a custom native output routine is unsupported',
     'negative/unconsumed-box.tex': 'Output routine did not use all of box 255',
     'negative/deadcycles.tex': '2 consecutive dead cycles',
     'negative/footnote.tex': 'Floating material requires a separate ownership handoff',
@@ -103,7 +102,7 @@ if __name__ == '__main__':
                         scope='Native single-column paragraphs enter the live custom output token list. '
                               'The routine owns real box255 and may discard it or ship one or several copies. '
                               'Nonpainting marks and deferred operations return before pending body material. '
-                              'Returned boxes/glue/penalties, floating ownership, persistent layout mutations and nonempty '
+                              'Returned box material rejoins the contribution list; floating ownership, persistent layout mutations and nonempty '
                               'shipout hooks remain explicit boundaries.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)

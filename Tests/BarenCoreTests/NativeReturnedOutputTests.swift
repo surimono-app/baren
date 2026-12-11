@@ -1,0 +1,223 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class NativeReturnedOutputTests: XCTestCase {
+    private struct Reference: Decodable {
+        struct Run: Decodable, Equatable {
+            let texFont: String?
+            let texSlot: Int?
+            let sizeSP, xSP, ySP, advanceSP: Int64
+        }
+        struct Rule: Decodable, Equatable {
+            let xSP, ySP, widthSP, heightSP: Int64
+        }
+        struct Page: Decodable {
+            let widthSP, heightSP: Int64
+            let runs: [Run]
+            let rules: [Rule]
+            let paintOrder: [PaintStep]
+        }
+        struct Document: Decodable { let pages: [Page] }
+        struct Case: Decodable {
+            let trace: [String]
+            let referenceDocument: Document?
+        }
+        let cases: [String: Case]
+    }
+    private let initial = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \onecolumn\raggedbottom\pagestyle{plain}
+    """#
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/native-returned-output")
+    }
+    private func compile(_ name: String, reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+            .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+            maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
+    }
+
+    func testReturnedSourceBoxIsShippedOnceAfterTheRoutineIsRestored() throws {
+        let document = try compile("01-return-source.tex")
+        XCTAssertEqual(document.pages.count, 1)
+        XCTAssertEqual(document.pages[0].runs.map(\.text).joined(), "A")
+    }
+
+    func testReturnedBoxPrecedesTheFollowingParagraph() throws {
+        let document = try compile("03-prefix-before-paragraph.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "HeaderB"])
+    }
+
+    func testForcedReturnedPenaltyRunsOutputBeforeTheNextInputToken() throws {
+        let document = try compile("05-forced-reentry.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "Returned", "C"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:cycle=1/penalty=-10000", "RETURN:cycle=2/penalty=-10000", "RETURN:after=2"])
+    }
+
+    func testReturnedWritesUseTheRestoredScopeAtThePhysicalShipout() throws {
+        let document = try compile("06-returned-writes.tex")
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:after", "RETURN:body=outside", "RETURN:outer=outside"])
+    }
+
+    func testEveryReturnedCopyOwnsItsWriteOnce() throws {
+        let document = try compile("07-copy-box-writes.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "BoxBox"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:copy=body", "RETURN:copy=body"])
+    }
+
+    func testReturnedPrefixDoesNotConsumeTheSuspendedParagraph() throws {
+        let document = try compile("12-suspended-paragraph.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["Before", "HeaderAfter"])
+    }
+
+    func testNestedOutputReturnPrecedesTheUnprocessedEarlierReturn() throws {
+        let document = try compile("13-reentry-prefix-order.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "First", "MiddleLast"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:cycle=1", "RETURN:cycle=2", "RETURN:after=2"])
+    }
+
+    func testReturnedPrefixPrecedesAlreadyComposedParagraphLines() throws {
+        let document = try compile("15-composed-lines.tex")
+        XCTAssertTrue(document.pages.count > 1)
+        XCTAssertEqual(document.pages.first?.runs.map(\.text).joined(), "First")
+        XCTAssertTrue(document.pages.dropFirst().flatMap(\.runs).map(\.text).joined().hasPrefix("ReturnedSecond"))
+    }
+
+    func testComposedSuffixKeepsItsExistingPendingOperations() throws {
+        let boxes = try compile("22-composed-nonpainting.tex")
+        XCTAssertEqual(boxes.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:box=after/10802011/45729504", "RETURN:suffix=after/Second/8799518/45729504"])
+        let lines = try compile("17-composed-line-writes.tex")
+        XCTAssertEqual(lines.messages.filter { $0.hasPrefix("RETURN:") }, ["RETURN:line=after"])
+    }
+
+    func testSourceGlueWaitsForARealPageBuilderTrigger() throws {
+        let document = try compile("26-source-glue-timing.tex")
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") }, [
+            "RETURN:point=before-skip", "RETURN:point=after-skip", "RETURN:point=after-definition",
+            "RETURN:output=after/0", "RETURN:box=after/10802011/45729504",
+            "RETURN:suffix=after/Second/8799518/45729504", "RETURN:point=after-third"
+        ])
+    }
+
+    func testSourceCoalescingPreservesTheActualGluePredecessors() throws {
+        let lookahead = try compile("30-source-coalescing-lookahead.tex")
+        XCTAssertEqual(lookahead.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:before=5.0pt/11", "RETURN:after=3.0pt/11"])
+        let delimited = try compile("31-source-coalescing-tail.tex")
+        XCTAssertEqual(delimited.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:before=5.0pt/11", "RETURN:after=-3.0pt/11"])
+    }
+
+    func testAnEarlierSelectedPenaltyDoesNotBreakTheReturnedPrefixAgain() throws {
+        let document = try compile("24-earlier-penalty.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["First", "HeaderSecond", "Third"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:cycle=1/-100", "RETURN:cycle=2/10000"])
+    }
+
+    func testTheCurrentForcedPenaltyIsReexaminedAfterAnEarlierBreak() throws {
+        let document = try compile("25-current-forced-penalty.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["First", "HeaderSecond", "Third"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:cycle=1/-100", "RETURN:cycle=2/-10000", "RETURN:after=2"])
+    }
+
+    func testRepeatedOutputReturnsPrecedeTheSameComposedSuffix() throws {
+        let document = try compile("23-returned-header-suffix-reentry.tex")
+        XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() },
+            ["First", "Header", "Header", "Second", "ThirdFourth"])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") },
+            ["RETURN:cycle=1/10000", "RETURN:cycle=2/10000", "RETURN:cycle=3/10000"])
+    }
+
+    func testUnrepresentedMaterialAndUnboundedLoopsRemainExplicit() throws {
+        for (name, diagnostic) in [
+            ("explicit-standard-continuation", "Unsupported material in a packed vbox: \\@opcol"),
+            ("outer-lastpenalty", "Last penalty in the outer vertical page builder is unsupported"),
+            ("running-width-rule", "A running-width rule returned by a custom native output routine"),
+            ("nonpositive-goal", "Returned native output material requires a positive page goal"),
+            ("returned-deadcycles", "2 consecutive dead cycles"),
+            ("pending-source-shipout", "Direct shipout requires a single-column explicit output routine"),
+            ("pending-source-center", "This vertical operation with pending native source contributions is unsupported"),
+            ("pending-source-unvbox", "Outer vertical unboxing with pending native source contributions is unsupported"),
+            ("pending-source-rule", "An outer rule with pending native source contributions is unsupported"),
+            ("pending-source-page-total", "Page-total observation after deferred native source spacing is unsupported")
+        ] {
+            XCTAssertThrowsError(try compile("negative/" + name + ".tex"), name) {
+                XCTAssertTrue(String(describing: $0).contains(diagnostic), String(describing: $0))
+            }
+        }
+    }
+
+    func testAnUnrepresentedVerticalDestinationCannotDisappearWithTheOldPaint() throws {
+        let source = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\shipout\box255\hbox{Header}\global\output\SavedOutput}
+        \begin{document}\vsize=18pt\noindent First\par
+        \vskip0pt plus8pt\penalty-100\hypertarget{suffix}{}\hbox{Second}\vskip0pt
+        \hbox{Third}\newpage\output\SavedOutput\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": initial], maxPasses: 1, fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("An unrepresented special or insertion in a returned native contribution suffix is unsupported"),
+                String(describing: $0))
+        }
+    }
+
+    func testCompleteTracesAndDVIPositionsMatchTheIndependentOriginal() throws {
+        let expected = try JSONDecoder().decode(Reference.self,
+            from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
+        for name in expected.cases.keys.sorted() where !name.hasPrefix("negative/") {
+            let reference = try XCTUnwrap(expected.cases[name])
+            let original = try XCTUnwrap(reference.referenceDocument, name)
+            let document: PageDocument
+            do { document = try compile(name) }
+            catch { XCTFail(name + ": " + String(describing: error)); continue }
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("RETURN:") }, reference.trace, name)
+            XCTAssertEqual(document.pages.count, original.pages.count, name)
+            for (page, expectedPage) in zip(document.pages, original.pages) {
+                XCTAssertEqual(page.widthSP, expectedPage.widthSP, name)
+                XCTAssertEqual(page.heightSP, expectedPage.heightSP, name)
+                XCTAssertEqual(page.runs.map {
+                    Reference.Run(texFont: $0.texFont, texSlot: $0.texSlot.map(Int.init), sizeSP: $0.sizeSP,
+                        xSP: $0.xSP, ySP: $0.ySP, advanceSP: $0.advanceSP)
+                }, expectedPage.runs, name)
+                XCTAssertEqual(page.rules.map {
+                    Reference.Rule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP)
+                }, expectedPage.rules, name)
+                XCTAssertEqual(page.paintOrder ?? page.runs.indices.map { PaintStep(kind: "run", index: $0) },
+                    expectedPage.paintOrder, name)
+                XCTAssertTrue(page.anchors.isEmpty, name)
+            }
+        }
+    }
+
+    func testReturnedBoxUsesTheReaderFrameAtAllSupportedScales() throws {
+        for scale in [80, 137, 200] {
+            for paper in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: paper.0, paperHeightMM: paper.1,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: scale)
+                let frame = try ReaderPageFrame(reader)
+                let document = try compile("05-forced-reentry.tex", reader: reader)
+                XCTAssertEqual(document.pages.count, 3)
+                XCTAssertEqual(document.pages[1].widthSP, frame.width)
+                XCTAssertEqual(document.pages[1].heightSP, frame.height)
+                XCTAssertEqual(document.pages[1].runs.first?.xSP, frame.physical(frame.left))
+                XCTAssertEqual(document.pages[1].runs.first?.ySP, frame.physical(frame.top + 655_360))
+            }
+        }
+    }
+}

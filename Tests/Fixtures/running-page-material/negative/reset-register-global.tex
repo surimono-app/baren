@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\parindent=15pt
+\def\ps@fields{\def\@oddhead{\global\parindent=15pt Head\hfil}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\typeout{FIELD:indent=\the\parindent}\hfil Foot\hfil}%
+  \let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent Body.\end{document}

@@ -61,6 +61,11 @@ extension EngineJob {
     }
 
     func storeGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
+        if case .parameter(let name) = register {
+            recordRunningPageResetValue(name, global: global)
+        } else if register == .numbered(12) {
+            recordRunningPageResetValue("normalbaselineskip", global: global)
+        }
         if document, case .numbered(let index) = register, (38...48).contains(index) {
             if !global && !saved.isEmpty { localFloatGlue[saved.count, default: []].insert(index) }
             emit(.floatGlue(index, value))

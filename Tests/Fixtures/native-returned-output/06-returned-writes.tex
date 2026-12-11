@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{outside}
+\output{\global\output\SavedOutput\def\Scope{inside}\unvbox255\write16{RETURN:outer=\Scope}}
+\begin{document}\noindent A\write16{RETURN:body=\Scope}\newpage\typeout{RETURN:after}
+\newpage\output\SavedOutput\end{document}

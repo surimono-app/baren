@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox0=\vbox{\moveright10pt\hbox{Z}\global\setbox1=\lastbox}
+\typeout{MOVE:empty=\number\wd0/\number\ht0/\number\dp0}
+\typeout{MOVE:detached=\number\wd1/\number\ht1/\number\dp1}
+\setbox2=\vbox{\offinterlineskip\copy1\moveleft2pt\box1}
+\typeout{MOVE:repacked=\number\wd2/\number\ht2/\number\dp2}\box2
+\newpage\output\SavedOutput\end{document}

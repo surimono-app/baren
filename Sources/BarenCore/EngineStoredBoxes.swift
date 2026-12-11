@@ -29,6 +29,10 @@ struct StoredHorizontalBox: Sendable {
     var representedVerticalNodeType: Int? = nil
     var packedHeight: Int64? = nil
     var contentOffset: Int64 { packedHeight.map { $0 - height } ?? 0 }
+    // TeX's shift_amount on a box node in a vertical list. It changes the
+    // horizontal origin, not the box's own dimensions or child material.
+    // Removing the node with lastbox clears this placement information.
+    var horizontalShift: Int64 = 0
     var width: Int64
     var height: Int64
     var depth: Int64
@@ -170,8 +174,9 @@ extension EngineJob {
                   !groups.dropFirst(verticalBoxLevels[level].group).contains(where: { $0.kind == .noAlign || $0.kind == .alignment }) else {
                 throw EngineDiagnostic(point: source, reason: "Removing the last box in a pending alignment is unsupported")
             }
-            guard case .box(let box)? = verticalBoxLevels[level].nodes.last else { return nil }
+            guard case .box(var box)? = verticalBoxLevels[level].nodes.last else { return nil }
             verticalBoxLevels[level].nodes.removeLast()
+            box.horizontalShift = 0
             return box
         }
         let id = allocateBoxID()

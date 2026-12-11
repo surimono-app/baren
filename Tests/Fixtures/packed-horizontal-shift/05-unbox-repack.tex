@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox0=\vbox{\offinterlineskip\moveright4pt\hbox{AB}\moveleft3pt\hbox{CD}}
+\setbox1=\vbox{\offinterlineskip\unvcopy0\kern2pt\unvbox0\hrule height1pt}
+\ifvoid0\typeout{MOVE:unboxed}\else\typeout{MOVE:wrong-live}\fi
+\typeout{MOVE:dims=\number\wd1/\number\ht1/\number\dp1}\box1
+\newpage\output\SavedOutput\end{document}

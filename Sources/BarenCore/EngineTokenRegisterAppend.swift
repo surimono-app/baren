@@ -46,7 +46,7 @@ extension EngineJob {
         textGroupBoundary()
         frame.cursor += 5
         let tokens = try groupBody(startingWith: prefix)
-        state.tokenLists[register] = tokens
+        storeTokenList(register, tokens, global: false)
         try finishAssignment()
         return true
     }

@@ -1,0 +1,14 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\splittopskip=0pt\splitmaxdepth=0pt
+\setbox0=\vbox{\offinterlineskip
+\moveright4pt\hbox{\vrule width8pt height5pt depth1pt A}\mark{HEAD}\penalty-10000
+\moveleft3pt\hbox{B\write16{MOVE:rest}}\mark{REST}}
+\setbox1=\vsplit0 to6pt
+\typeout{MOVE:head=\number\wd1/\number\ht1/\number\dp1}
+\typeout{MOVE:rest=\number\wd0/\number\ht0/\number\dp0}
+\typeout{MOVE:mark=\splitfirstmark/\splitbotmark}
+\copy1\newpage\box0
+\newpage\output\SavedOutput\end{document}

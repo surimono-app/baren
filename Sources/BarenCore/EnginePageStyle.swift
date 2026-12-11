@@ -285,9 +285,10 @@ extension EngineJob {
                 guard let self, self.tracksColumnTopGlue else { return TeXGlue() }
                 return try self.columnTopGlue(page: number, marks: marks)
             }
-            pageProbe?.packClassHead = { [weak self] id, even, number, width, marks in
+            pageProbe?.packClassHead = { [weak self] id, even, number, width, marks, measurement in
                 guard let self else { throw BarenError("Running head outside its document") }
-                return try self.packClassRunningHead(id: id, even: even, page: number, width: width, marks: marks)
+                return try self.packRunningPage(id: id, even: even, page: number, width: width,
+                                                marks: marks, measurement: measurement)
             }
         }
         // The first character of an implicit paragraph inserts paragraph
@@ -460,6 +461,7 @@ extension EngineJob {
     func selectEmptyPageStyle(once: Bool) throws {
         if !emptyRunningMaterial {
             if selectClassRunningHead(once: once) { return }
+            if selectLiveRunningPage(once: once) { return }
             let reason = String(describing: fail("Unsupported page style head or footer template"))
             if once {
                 emit(.thisPageStyle(.headings))

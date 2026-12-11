@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{before}
+\setbox7=\hbox{Second\write16{RETURN:box=\Scope}}
+\output{\def\Scope{output}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\hbox{First}\penalty0\copy7\vskip0pt
+\def\Scope{after}\hbox{Third}\newpage\output\SavedOutput\end{document}

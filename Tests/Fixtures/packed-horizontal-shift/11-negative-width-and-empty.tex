@@ -1,0 +1,9 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox1=\hbox{X}\wd1=-4pt
+\setbox0=\vbox{\offinterlineskip\moveright2pt\copy1\moveleft3pt\copy1
+\moveright5pt\hbox{}\moveleft4pt\hbox{}\hrule height1pt}
+\typeout{MOVE:dims=\number\wd0/\number\ht0/\number\dp0}\copy0
+\newpage\output\SavedOutput\end{document}

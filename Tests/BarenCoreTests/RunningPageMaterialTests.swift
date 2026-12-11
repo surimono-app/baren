@@ -1,0 +1,187 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class RunningPageMaterialTests: XCTestCase {
+    private let initial = #"""
+    \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+    \paperwidth=8.5in\paperheight=11in
+    \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+    \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+    \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+    \onecolumn\raggedbottom\pagestyle{plain}
+    """#
+
+    private var fixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/running-page-material")
+    }
+
+    private func compile(_ source: String, reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
+            "probe.cls": initial
+        ], maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
+    }
+
+    func testGenericFieldsAndLiveEffectsMatchTheOriginalTraceAndDVI() throws {
+        let frozen = try XCTUnwrap(JSONSerialization.jsonObject(with:
+            Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as? [String: Any])
+        let cases = try XCTUnwrap(frozen["cases"] as? [String: [String: Any]])
+        for name in ["01-generic-fields.tex", "02-live-page-counter.tex", "05-live-effects-and-writes.tex", "06-redefined-field.tex", "07-field-line-settings.tex"] {
+            let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+            let document = try compile(source)
+            let expected = try XCTUnwrap(cases[name])
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("FIELD:") }, expected["trace"] as? [String], name)
+            let original = try XCTUnwrap(expected["referenceDocument"] as? [String: Any])
+            let pages = try XCTUnwrap(original["pages"] as? [[String: Any]])
+            XCTAssertEqual(document.pages.count, pages.count, name)
+            for (page, reference) in zip(document.pages, pages) {
+                XCTAssertEqual(page.widthSP, (reference["widthSP"] as? NSNumber)?.int64Value, name)
+                XCTAssertEqual(page.heightSP, (reference["heightSP"] as? NSNumber)?.int64Value, name)
+                let runs = try XCTUnwrap(reference["runs"] as? [[String: Any]])
+                XCTAssertEqual(page.runs.count, runs.count, name)
+                for (run, originalRun) in zip(page.runs, runs) {
+                    XCTAssertEqual(run.texFont, originalRun["texFont"] as? String, name)
+                    XCTAssertEqual(run.texSlot.map(Int.init), originalRun["texSlot"] as? Int, name)
+                    XCTAssertEqual(run.xSP, (originalRun["xSP"] as? NSNumber)?.int64Value, name)
+                    XCTAssertEqual(run.ySP, (originalRun["ySP"] as? NSNumber)?.int64Value, name)
+                    XCTAssertEqual(run.advanceSP, (originalRun["advanceSP"] as? NSNumber)?.int64Value, name)
+                    XCTAssertEqual(run.sizeSP, (originalRun["sizeSP"] as? NSNumber)?.int64Value, name)
+                }
+            }
+        }
+    }
+
+    func testEmptyPageOverrideExpiresBeforeTheFollowingCustomFields() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("01-generic-fields.tex"), encoding: .utf8)
+            .replacingOccurrences(of: #"\noindent Body."#, with: #"\thispagestyle{empty}\noindent First.\newpage\noindent Second."#)
+        let document = try compile(source)
+        XCTAssertEqual(document.pages.count, 2)
+        XCTAssertTrue(document.pages[0].runs.allSatisfy { $0.role == "body" })
+        XCTAssertEqual(document.pages[1].runs.filter { $0.role == "header" }.map(\.text).joined(), "LeftRight")
+        XCTAssertEqual(document.pages[1].runs.filter { $0.role == "footer" }.map(\.text).joined(), "Center")
+    }
+
+    func testTwoSidedSelectionReadsTheLivePhysicalPageCounter() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@fields{\def\@oddhead{Odd\hfil}\def\@evenhead{\hfil Even}%
+          \def\@oddfoot{\hfil\thepage\hfil}\let\@evenfoot\@oddfoot}
+        \pagestyle{fields}\makeatother
+        \begin{document}A\newpage B\newpage C\end{document}
+        """#
+        let document = try compile(source)
+        XCTAssertEqual(document.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() }, ["Odd", "Even", "Odd"])
+        XCTAssertEqual(document.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() }, ["1", "2", "3"])
+    }
+
+    func testUnsupportedPhysicalGroupObservationIsExplicit() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@fields{\def\@oddhead{\typeout{FIELD:group=\the\currentgrouplevel}\hfil}%
+          \let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+        \pagestyle{fields}\makeatother\begin{document}A\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Physical frame group observation"), String(describing: $0))
+        }
+    }
+
+    func testLocalFieldResetDefinitionsRestoreAndGlobalAssignmentsAreExplicit() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("negative/reset-helper-global.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"), String(describing: $0))
+        }
+        let local = try compile(source.replacingOccurrences(of: #"\global\let\label"#, with: #"\let\label"#))
+        XCTAssertFalse(local.messages.contains { $0.hasPrefix("FIELD:changed-label=") })
+        XCTAssertEqual(local.pages.count, 1)
+        XCTAssertEqual(local.pages[0].runs.filter { $0.role == "header" }.map(\.text).joined(), "Head")
+        XCTAssertEqual(local.pages[0].runs.filter { $0.role == "footer" }.map(\.text).joined(), "Foot")
+        // Restoring the exact pre-output meaning is also a global effect: the
+        // original physical frame had already assigned label to @gobble.
+        let equalOuterMeaning = source
+            .replacingOccurrences(of: #"\def\ps@fields"#, with: #"\let\SavedLabel\label\def\ps@fields"#)
+            .replacingOccurrences(of: #"\global\let\label\ChangedLabel"#,
+                                  with: #"\global\let\label\SavedLabel"#)
+        XCTAssertThrowsError(try compile(equalOuterMeaning)) {
+            XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"), String(describing: $0))
+        }
+    }
+
+    func testIndirectParagraphAndNFSSResetEffectsRemainExplicit() throws {
+        let paragraph = try String(contentsOf:
+            fixtures.appendingPathComponent("negative/reset-parbox-global.tex"), encoding: .utf8)
+        let nfss = try String(contentsOf:
+            fixtures.appendingPathComponent("negative/reset-nfss-global.tex"), encoding: .utf8)
+        for source in [paragraph, nfss] {
+            XCTAssertThrowsError(try compile(source)) {
+                XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"), String(describing: $0))
+            }
+        }
+        let localParagraph = try compile(paragraph.replacingOccurrences(of:
+            #"\global\let\if@nobreak"#, with: #"\let\if@nobreak"#))
+        XCTAssertEqual(localParagraph.messages.filter { $0.hasPrefix("FIELD:") }, ["FIELD:wrong-nobreak"])
+        let localNFSS = try compile(nfss.replacingOccurrences(of: #"\gdef\f@series"#, with: #"\def\f@series"#))
+        XCTAssertEqual(localNFSS.messages.filter { $0.hasPrefix("FIELD:") }, ["FIELD:series=m"])
+        // Even an equal global definition crosses the field's local group;
+        // it must be diagnosed by assignment provenance, not value inequality.
+        let equalNFSS = nfss.replacingOccurrences(of: #"\gdef\f@series{bx}"#, with: #"\gdef\f@series{m}"#)
+        XCTAssertThrowsError(try compile(equalNFSS)) {
+            XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"), String(describing: $0))
+        }
+        // The right-hand side of the paragraph reset is also observable.
+        // The footer may not acquire a new meaning merely because it resets.
+        let paragraphDependency = paragraph.replacingOccurrences(of:
+            #"\global\let\if@nobreak\iftrue"#, with: #"\global\let\@@par\relax"#)
+        XCTAssertThrowsError(try compile(paragraphDependency)) {
+            XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"), String(describing: $0))
+        }
+    }
+
+    func testGlobalResetRegisterWritesUseStorageIdentityAndLocalWritesRestore() throws {
+        let source = try String(contentsOf:
+            fixtures.appendingPathComponent("negative/reset-register-global.tex"), encoding: .utf8)
+        let assignments = [
+            #"\global\parindent=15pt"#,
+            #"\let\ResetLength\parindent\global\advance\ResetLength15pt"#,
+            #"\let\ResetLength\parindent\global\multiply\ResetLength1"#,
+            #"\let\ResetLength\parindent\global\divide\ResetLength1"#,
+            #"\let\ResetSkip\parskip\global\ResetSkip=0pt plus1pt"#,
+            #"\skipdef\ResetSkip=12\global\ResetSkip=12pt"#,
+            #"\let\ResetTolerance\tolerance\global\ResetTolerance=200"#,
+            #"\toksdef\ResetTokens=12\global\ResetTokens{}"#,
+            #"\global\sfcode46=3000"#,
+            #"\def\Store####1{\everypar{####1}\relax}\global\Store{}"#,
+            #"\def\Store####1####2####3{\everypar{####1}\edef####3{\the\everypar}}\global\Store{}X\Stored"#,
+            #"\global\expandafter\everypar\expandafter{\the\everypar\relax}"#
+        ]
+        for assignment in assignments {
+            let input = source.replacingOccurrences(of: #"\global\parindent=15pt"#, with: assignment)
+            XCTAssertThrowsError(try compile(input), assignment) {
+                XCTAssertTrue(String(describing: $0).contains("A running-page reset helper changed"),
+                              assignment + ": " + String(describing: $0))
+            }
+            let local = try compile(input.replacingOccurrences(of: #"\global"#, with: ""))
+            XCTAssertEqual(local.messages.filter { $0.hasPrefix("FIELD:") }, ["FIELD:indent=0.0pt"], assignment)
+            XCTAssertEqual(local.pages.count, 1, assignment)
+        }
+        let unrelated = source
+            .replacingOccurrences(of: #"\global\parindent=15pt"#,
+                with: #"\global\def\Retained{kept}\global\count230=7\global\dimen230=2pt"#)
+            .replacingOccurrences(of: #"FIELD:indent=\the\parindent"#,
+                with: #"FIELD:retained=\Retained/\the\count230/\the\dimen230"#)
+        XCTAssertEqual(try compile(unrelated).messages.filter { $0.hasPrefix("FIELD:") },
+                       ["FIELD:retained=kept/7/2.0pt"])
+        let nullFont = try String(contentsOf:
+            fixtures.appendingPathComponent("negative/global-nullfont.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(nullFont)) {
+            XCTAssertTrue(String(describing: $0).contains("A persistent font assignment in live running material"),
+                          String(describing: $0))
+        }
+        let localFont = try compile(nullFont.replacingOccurrences(of: #"\global\nullfont"#, with: #"\nullfont"#))
+        XCTAssertEqual(localFont.pages.count, 1)
+        XCTAssertTrue(localFont.pages[0].runs.filter { $0.role == "header" }.isEmpty)
+        XCTAssertEqual(localFont.pages[0].runs.filter { $0.role == "footer" }.map(\.text).joined(), "Foot")
+    }
+}

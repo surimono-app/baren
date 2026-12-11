@@ -5,6 +5,7 @@ extension EngineJob {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.
         if inTwoColumns || usesBuiltinDocumentClass { return false }
+        if let id = state.classHeadID, id < 0 { return true }
         if afterAssignmentToken != nil { return true }
         return try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol")
             || !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats")
@@ -171,6 +172,15 @@ extension EngineJob {
         flushText()
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
+            if isPackingRunningPageMaterial {
+                switch event {
+                case .thisPageStyle, .onceHeadError, .classRunningHead(_, once: true),
+                     .outerFolioPrefix(_, once: true), .plainFooterSize(_, once: true),
+                     .plainRunningFont(_, once: true), .plainFolioError(_, once: true):
+                    throw fail("One-shot page style changes inside live running material are unsupported")
+                default: break
+                }
+            }
             switch event {
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .beginPackedParagraph, .beginDiscretionaryList,
                  .dimension, .verticalGlue, .paragraphParameters, .pagePenalties, .fontFace, .fontSelection,

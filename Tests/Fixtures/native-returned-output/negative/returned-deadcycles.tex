@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\maxdeadcycles=2
+\output{\unvbox255\penalty-10000}
+\begin{document}\noindent A\newpage
+\newpage\output\SavedOutput\end{document}

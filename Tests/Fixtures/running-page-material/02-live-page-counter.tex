@@ -1,0 +1,6 @@
+\documentclass{article}\makeatletter
+\def\ps@fields{\let\@mkboth\@gobbletwo
+\def\@oddhead{Page \thepage\hfil Head}\let\@evenhead\@oddhead
+\def\@oddfoot{\hfil\thepage\hfil}\let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent First.\newpage\noindent Second.\end{document}

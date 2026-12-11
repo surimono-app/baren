@@ -86,8 +86,17 @@ extension EngineJob {
         // Nonpainting nodes return ahead of the unprocessed contribution
         // suffix. They must neither create a page nor execute their writes
         // until an actual subsequent physical page ships.
+        let returnedList = returned.verticalList ?? []
+        let hasReturnedMaterial = returnedList.contains { node in
+            switch node {
+            case .box, .rule, .glue, .kern, .penalty, .previousDepth: return true
+            default: return false
+            }
+        }
+        let returnedMaterial = try hasReturnedMaterial
+            ? prepareReturnedOutputMaterial(returnedList, at: source) : []
         var prefix: [(LayoutMark, SourcePoint)] = []
-        for node in returned.verticalList ?? [] {
+        for node in hasReturnedMaterial ? [] : returnedList {
             switch node {
             case let .mark(mark, point): prefix.append((.pageMark(.tex(mark)), point))
             case let .deferredIO(id, savesPosition, point):
@@ -127,11 +136,14 @@ extension EngineJob {
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)
         }
-        guard let material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
+        guard var material = pageProbe else { throw fail("Missing custom native output layout", at: source) }
+        let contributionSuffix = try hasReturnedMaterial
+            ? prepareNativeContributionSuffix(column, in: &material, at: source) : nil
         return NativeCustomOutput(pages: try material.nativeCustomOutputPages(), returnedPrefix: prefix, material: material,
             pageNumber: material.pageNumber, maximumDepth: state.dimensions["maxdepth", default: 0],
             verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
-            standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil)
+            standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil,
+            returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
     }
 
     func advanceNativeCustomOutputProbe() throws {

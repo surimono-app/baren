@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output\def\Scope{before}
+\output{\typeout{RETURN:output=\Scope/\the\outputpenalty}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\noindent First\par\penalty0\hbox{Second}
+\vskip0pt\typeout{RETURN:point=after-skip}\def\Scope{after}
+\penalty-10000\typeout{RETURN:point=after-penalty}\hbox{Third}\newpage\output\SavedOutput\end{document}

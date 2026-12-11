@@ -18,7 +18,6 @@ BOUNDARIES = {
     'negative/nested-box.tex': 'A standard physical page requires an ordinary custom output scope',
     'negative/invalid-depth.tex': 'Returned native column depth at or below -1000pt is unsupported',
     'negative/box-callback.tex': 'Box callbacks or nonstandard font protection during standard page output are unsupported',
-    'negative/returned-material.tex': 'Returned material from a custom native output routine is unsupported',
     'negative/measured-once-style.tex': 'One-shot page style changes inside custom output are unsupported',
     'negative/legacy-mark-footer.tex': 'Legacy running marks inside custom standard output are unsupported',
     'negative/preexisting-drawing-command.tex': 'Nonstandard drawing commands in custom standard output are unsupported',
@@ -53,7 +52,7 @@ if __name__ == '__main__':
                               'using the detached document frame, existing supported running material and '
                               'standard hooks. Each native action executes once and returns to its caller; '
                               'copies own independent writes and actual page counters. Local physical-frame '
-                              'changes, nested output, invalid depth, callbacks and returned painting material '
+                              'changes, nested output, invalid depth and callbacks '
                               'remain explicit boundaries. General longtable reentry is not certified.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)

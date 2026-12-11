@@ -100,10 +100,10 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
-    func testReturnedNativeOutputMaterialHasAnExplicitBoundary() throws {
-        XCTAssertThrowsError(try compile(#"\noindent A"#, routine: #"\unvbox255"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Returned material from a custom native output routine is unsupported"), String(describing: $0))
-        }
+    func testReturnedNativeOutputBoxWaitsForTheRestoredStandardRoutine() throws {
+        let document = try compile(#"\noindent A"#, routine: #"\unvbox255"#)
+        XCTAssertEqual(document.pages.count, 1)
+        XCTAssertEqual(document.pages[0].runs.map(\.text).joined(), "A")
     }
 
     func testRepeatedDiscardedNativePagesObeyTheExistingDeadCycleLimit() throws {

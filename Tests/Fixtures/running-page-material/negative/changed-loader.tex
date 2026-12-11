@@ -1,0 +1,5 @@
+\documentclass{article}\makeatletter
+\def\ChangedLoader{\typeout{FIELD:loader}}
+\def\ps@fields{\def\@oddhead{\let\try@load@fontshape\ChangedLoader\ttfamily Head\hfil}
+\let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+\pagestyle{fields}\makeatother\begin{document}A\end{document}

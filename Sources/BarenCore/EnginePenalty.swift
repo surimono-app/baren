@@ -29,6 +29,7 @@ extension EngineJob {
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
+        recordRunningPageResetValue(name, global: global)
         if name == "pdfoutput" {
             guard value == 0 else { throw fail("Only DVI-mode TeX macro execution is supported") }
             return

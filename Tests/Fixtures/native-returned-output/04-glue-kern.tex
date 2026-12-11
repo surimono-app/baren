@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\box255\hbox{First}\vskip3pt plus2pt minus1pt\kern2pt\hbox{Second}\penalty10000\global\output\SavedOutput}
+\begin{document}\noindent A\newpage\typeout{RETURN:total=\number\pagetotal}\noindent Tail
+\newpage\output\SavedOutput\end{document}

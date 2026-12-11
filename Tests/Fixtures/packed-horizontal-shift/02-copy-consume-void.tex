@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox1=\hbox{Q\write16{MOVE:write}}
+\setbox0=\vbox{\offinterlineskip\moveright3pt\copy1\moveleft2pt\copy1
+\moveright1pt\box1\moveright10pt\box1}
+\ifvoid1\typeout{MOVE:consumed}\else\typeout{MOVE:wrong-live}\fi
+\typeout{MOVE:dims=\number\wd0/\number\ht0/\number\dp0}
+\copy0\newpage\box0
+\newpage\output\SavedOutput\end{document}

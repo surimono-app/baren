@@ -45,8 +45,10 @@ explicit vertical-list path still reaches its explicit Reader boundary.
 
 ## Remaining boundaries
 
-Returned boxes, glue or penalties can trigger output again while a paragraph is
-suspended. That reentry is not implemented by this finite scope and is rejected.
+Returned boxes, glue and penalties can trigger output again while a paragraph
+is suspended. The separate `native-returned-output` family covers that reentry
+and the ordering of returned and already composed contribution material. The
+original returned-material input here now receives a complete DVI comparison.
 Float and footnote ownership, nonempty shipout hooks or box callbacks, nested
 output handoffs, and unsupported persistent layout changes are also diagnosed.
 The existing dead-cycle and resource limits remain in force.

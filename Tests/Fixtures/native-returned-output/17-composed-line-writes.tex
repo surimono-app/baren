@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\Scope{before}
+\output{\def\Scope{output}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\noindent First\par\noindent Second\write16{RETURN:line=\Scope}\par
+\noindent Third\par\def\Scope{after}\newpage\output\SavedOutput\end{document}

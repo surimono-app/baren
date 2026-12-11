@@ -1,0 +1,14 @@
+\documentclass{article}\makeatletter
+\newcount\FieldCount\def\FieldLocal{outer}\def\FieldGlobal{outer}
+\def\ps@fields{\let\@mkboth\@gobbletwo
+\def\@oddhead{\global\advance\FieldCount1\gdef\FieldGlobal{head}\def\FieldLocal{head}%
+\typeout{FIELD:head=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}%
+Head\write16{FIELD:header-write=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}\hfil}
+\let\@evenhead\@oddhead
+\def\@oddfoot{\gdef\FieldGlobal{foot}\typeout{FIELD:foot=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}%
+\hfil Foot\write16{FIELD:footer-write=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}\hfil}
+\let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent First\write16{FIELD:body-write=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}.\newpage
+\typeout{FIELD:after-first=\the\FieldCount/\FieldGlobal/\FieldLocal/\thepage}
+\noindent Second.\end{document}

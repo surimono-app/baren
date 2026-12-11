@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\def\phase{first}
+\setbox0=\vbox{\moveright2pt\hbox{A\write16{MOVE:write=\phase}}}
+\setbox1=\vbox{\moveleft2pt\hbox{B\write16{MOVE:discarded}}}
+\setbox1=\hbox{}
+\copy0\newpage\def\phase{second}\box0
+\newpage\output\SavedOutput\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\def\ChangedLabel#1{\typeout{FIELD:changed-label=#1}}
+\def\ps@fields{\def\@oddhead{\global\let\label\ChangedLabel Head\hfil}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\label{footer}\hfil Foot\hfil}\let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent Body.\end{document}

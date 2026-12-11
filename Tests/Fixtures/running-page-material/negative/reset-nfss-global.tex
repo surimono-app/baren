@@ -1,0 +1,7 @@
+\documentclass{article}\makeatletter
+\def\ps@fields{\def\@oddhead{\gdef\f@series{bx}Head\hfil}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\typeout{FIELD:series=\f@series}\hfil Foot\hfil}%
+  \let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent Body.\end{document}

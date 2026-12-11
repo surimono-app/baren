@@ -150,6 +150,7 @@ final class EngineJob {
     var alphabetFamilies: [String: Int] = [:]
     var alphabetCommands: Set<String> = []
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
+    var liveRunningPageStyleCount = 0
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
@@ -212,6 +213,9 @@ final class EngineJob {
     // A packed running head shares the current meanings, but has no parent
     // output-routine save stack to which persistent effects can be committed.
     var isPackingRunningHead = false
+    var isPackingRunningPageMaterial = false
+    var runningPageFieldDepth: Int?
+    var runningPageResetAssignment: String?
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
@@ -904,6 +908,13 @@ final class EngineJob {
     func assign(_ target: TeXSymbol, _ value: TeXMeaning, global requestedGlobal: Bool,
                 applyingGlobalDefinitions: Bool = true) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
+        if isPackingRunningPageMaterial, global, let name = target.name,
+           Self.runningPageResetControls.contains(name), runningPageResetAssignment == nil {
+            // A global assignment of an equal outer meaning still changes the
+            // physical frame's reset meaning. Do not infer absence of effects
+            // from comparing only the state before and after the field box.
+            runningPageResetAssignment = name
+        }
         if tracksColumnShipouts, target == .control("dbltopfraction") || target == .control("dblfloatpagefraction") {
             markSpanningSettingsChanged(global: global)
         }

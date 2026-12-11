@@ -74,6 +74,9 @@ struct PageBreakPoint {
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var contributedDepth: Int64 = 0
+    // Only a real penalty node is rewritten when fire_up selects it.
+    // Synthetic layout opportunities can have the same numeric penalty.
+    var hasNativePenaltyNode = false
 }
 
 enum PageBreakCost {

@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newcount\Cycles
+\output{\global\advance\Cycles by1\typeout{RETURN:cycle=\the\Cycles/penalty=\the\outputpenalty}\shipout\box255\ifnum\Cycles=1\hbox{Returned}\penalty-10000\fi}
+\begin{document}\noindent A\newpage\typeout{RETURN:after=\the\Cycles}\output\SavedOutput\noindent C
+\newpage\output\SavedOutput\end{document}

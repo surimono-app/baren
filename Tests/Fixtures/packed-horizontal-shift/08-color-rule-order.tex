@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox0=\vbox{\offinterlineskip
+\moveright3pt\hbox{\special{color push rgb 1 0 0}A\vrule width2pt height4pt depth1pt\special{color pop}}
+\moveleft2pt\hbox{\special{color push rgb 0 0 1}B\vrule width3pt height2pt\special{color pop}}
+\hbox{C}}
+\copy0
+\newpage\output\SavedOutput\end{document}

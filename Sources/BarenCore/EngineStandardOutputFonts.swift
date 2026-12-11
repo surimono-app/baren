@@ -411,7 +411,7 @@ extension EngineJob {
         }
     }
 
-    private func standardOutputRelax(_ name: String) -> Bool {
+    func standardOutputRelax(_ name: String) -> Bool {
         let token = controlToken(name)
         return sameMeaning(getMeaning(token), nil, leftSymbol: token.symbol, rightSymbol: .control("relax"))
     }

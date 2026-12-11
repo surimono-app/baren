@@ -81,7 +81,7 @@ extension EngineJob {
         try spend()
         try JobDeadline.check()
         textGroupBoundary()
-        state.tokenLists[register] = value
+        storeTokenList(register, value, global: false)
         point = body[4].point
         try finishAssignment()
         return true

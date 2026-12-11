@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\def\ps@fields{\def\@oddhead{\typeout{FIELD:group=\the\currentgrouplevel}\hfil}
+\let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+\pagestyle{fields}\makeatother\begin{document}A\end{document}

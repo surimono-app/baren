@@ -1,0 +1,11 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\baselineskip=13pt\lineskip=2pt\lineskiplimit=1pt
+\setbox0=\vbox{\moveright3pt\hbox{g}\dimen0=\prevdepth
+\moveleft2pt\hbox{Q}\dimen1=\prevdepth
+\typeout{MOVE:depths=\number\dimen0/\number\dimen1}
+\hbox{\vrule width2pt height20pt depth3pt}\moveright1pt\hbox{Z}}
+\typeout{MOVE:dims=\number\wd0/\number\ht0/\number\dp0}\box0
+\newpage\output\SavedOutput\end{document}

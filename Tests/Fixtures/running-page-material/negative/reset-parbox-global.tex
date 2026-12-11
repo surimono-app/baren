@@ -1,0 +1,8 @@
+\documentclass{article}\makeatletter
+\def\ChangedCR{CHANGED}
+\def\ps@fields{\def\@oddhead{\global\let\if@nobreak\iftrue Head\hfil}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\if@nobreak\typeout{FIELD:changed-nobreak}\else\typeout{FIELD:wrong-nobreak}\fi\hfil Foot\hfil}%
+  \let\@evenfoot\@oddfoot}
+\pagestyle{fields}\makeatother
+\begin{document}\noindent Body.\end{document}

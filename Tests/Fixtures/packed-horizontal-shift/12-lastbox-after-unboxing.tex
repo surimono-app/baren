@@ -1,0 +1,10 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\setbox0=\vbox{\offinterlineskip\moveright6pt\vbox{\hbox{One}\penalty-10000\hbox{Two}}}
+\setbox1=\vbox{\unvbox0\global\setbox2=\lastbox}
+\ifvbox2\typeout{MOVE:detached-vbox}\else\typeout{MOVE:wrong-type}\fi
+\typeout{MOVE:dims=\number\wd2/\number\ht2/\number\dp2}
+\splittopskip=0pt\setbox3=\vsplit2 to10pt\copy3\newpage\box2
+\newpage\output\SavedOutput\end{document}

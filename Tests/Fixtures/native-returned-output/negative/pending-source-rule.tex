@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output\def\Scope{before}
+\setbox8=\vbox{\hbox{Spliced}}
+\output{\typeout{RETURN:output=\Scope/\the\outputpenalty}\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}\vsize=18pt\noindent First\par\penalty0\hbox{Second}
+\vskip0pt\hrule width12pt height1pt\def\Scope{after}\hbox{Third}\newpage\output\SavedOutput\end{document}

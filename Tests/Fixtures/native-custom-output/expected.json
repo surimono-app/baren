@@ -1456,7 +1456,33 @@
       "sha256": "04f7efc322983b39c421b8e90beee64963c1bf876f25019cd8698a64d8a574f2",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 8799519,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          }
+        ]
+      }
     },
     "negative/shipout-box-callback.tex": {
       "sha256": "da85681d55c6493d39cf33281647819db4dc478bc014e21d415ae80ce699826e",
@@ -1491,5 +1517,12 @@
     "negative/deadcycles.tex",
     "negative/float.tex",
     "negative/unconsumed-box.tex"
-  ]
+  ],
+  "promotedOriginalCases": {
+    "negative/returned-material.tex": {
+      "evidence": "../native-returned-output/expected.json",
+      "case": "01-return-source.tex",
+      "existingInputAndTraceUnchanged": true
+    }
+  }
 }

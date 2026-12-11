@@ -1,0 +1,4 @@
+\documentclass{article}\makeatletter
+\def\ps@fields{\def\@oddhead{\global\setbox7=\hbox{Saved}Head\hfil}
+\let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+\pagestyle{fields}\makeatother\begin{document}A\newpage\noindent\box7\end{document}

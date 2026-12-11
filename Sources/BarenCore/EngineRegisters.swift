@@ -144,8 +144,12 @@ extension EngineJob {
             case .elseBranch: return -1
             case .scanning, nil: return 0
             }
-        case "currentgrouplevel": return groups.count
-        case "currentgrouptype": return groups.last?.kind.rawValue ?? 0
+        case "currentgrouplevel":
+            guard !isPackingRunningPageMaterial else { throw fail("Physical frame group observation in live running material is unsupported") }
+            return groups.count
+        case "currentgrouptype":
+            guard !isPackingRunningPageMaterial else { throw fail("Physical frame group observation in live running material is unsupported") }
+            return groups.last?.kind.rawValue ?? 0
         case "parshape": return state.paragraph.lineSettings.shape.count
         case "gluestretchorder", "glueshrinkorder":
             return try inspectedGluePart(stretch: primitiveName(token) == "gluestretchorder", deferBranchAt: depth).order

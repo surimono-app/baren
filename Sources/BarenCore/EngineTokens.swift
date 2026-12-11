@@ -184,7 +184,7 @@ public struct EngineResult: Sendable {
     /// Final raw pdfgentounicode value. The format default (1) is omitted.
     public var pdfGenerateUnicode: Int64? = nil
     // The public event replay uses the expansions captured at each original shipout.
-    var packedRunningHeads: [Int: BarenPage] = [:]
+    var packedRunningHeads: [Int: RunningPageMaterial] = [:]
     var packedColumnTopGlues: [TeXGlue] = []
     var packedFootnoteSeparators: [FootnoteSeparator] = []
     var dviHeaderFiles: [String] = []
