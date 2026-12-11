@@ -465,7 +465,10 @@ extension EngineJob {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
             }
         }
-        guard case .undefined? = getMeaning(controlToken("jsc@get@external@font")),
+        // jsclasses saves the getter installed by the format before wrapping
+        // it. Its meaning is no longer undefined once NFSS extraction is
+        // available; the saved alias must still be that exact kernel getter.
+        guard try hasKernelMeaning(controlToken("jsc@get@external@font"), named: "get@external@font"),
               standardOutputBoolean("ifjsc@mag@xreal") == true,
               case .mathCharacterConstant(259)? = getMeaning(controlToken("jsc@csta")),
               case .dimensionRegister(let unitIndex)? = getMeaning(controlToken("jsc@mpt")),
@@ -559,7 +562,11 @@ extension EngineJob {
                      "@current@cmd", "@changed@cmd", "@height", "@depth", "@width"] {
             try requireStandardOutputFontControl(name)
         }
-        let japaneseLookup = size.japanese && getMeaning(controlToken("get@external@font")) != nil
+        // Only nomag* replaces the getter with the Japanese scaling wrapper.
+        // A normal Japanese class keeps the kernel getter even when the
+        // format supplies a concrete NFSS extraction implementation.
+        let japaneseLookup = try size.japanese
+            && !hasKernelMeaning(controlToken("get@external@font"), named: "get@external@font")
         for name in ["pickup@font", "curr@fontshape", "@forced@seriesfalse", "extract@font",
                      "define@newfont", "try@load@fontshape", "baren@fontshapeloader", "wrong@fontshape"] {
             try requireUnchangedOmittedFontControl(name)
