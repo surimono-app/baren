@@ -11301,7 +11301,7 @@
       "mode": "100644"
     },
     {
-      "path": "Tests/Fixtures/expl-files/unicode-and-quotes/caf\u00e9 file.tex",
+      "path": "Tests/Fixtures/expl-files/unicode-and-quotes/café file.tex",
       "bytes": 40,
       "sha256": "3e34203a78eb764b856d4a87fece2ebd1f066422be92bcfda8812863f094e176",
       "mode": "100644"
@@ -30262,8 +30262,8 @@
     },
     {
       "path": "Tools/verify_nfss_roman_acquisition.py",
-      "bytes": 6390,
-      "sha256": "03a4178f4134ce3248eb0ed167d62c69ed30dc403b0d652d0b2d1be88e16b280",
+      "bytes": 7312,
+      "sha256": "99b7c52d70e377c5e997ddceec5b34ac4428a44e62e871eff846092832a0efa8",
       "mode": "100644"
     },
     {
