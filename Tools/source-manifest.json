@@ -1726,8 +1726,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 36144,
-      "sha256": "bfc62606b28919d2a443583e7e8862ef342d1fea902cb77984cc7123724bef32",
+      "bytes": 37335,
+      "sha256": "a788f2be16ba40020dad7f02a3b020c8162b46456af8f113f8df80e7338d505e",
       "mode": "100644"
     },
     {
@@ -1738,8 +1738,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSTypewriterSubstitution.swift",
-      "bytes": 16098,
-      "sha256": "e6e57fd8e4343e20fef084556b4276af9fd32518cd99e996d9134491ad165113",
+      "bytes": 16100,
+      "sha256": "2d61c62d320f97b2014e160bad33a9edb676c810d310787fb1ee294830ffd31e",
       "mode": "100644"
     },
     {
@@ -4978,8 +4978,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSTypewriterSeriesTests.swift",
-      "bytes": 4118,
-      "sha256": "600b0e20156d7c0fc83d122a1ed928b944432a8382a8e0eebe9e1715bc9137e9",
+      "bytes": 9852,
+      "sha256": "eacd5c567df25b205162bbc765ebfdf46433b9b30712bbb9d5d72be6b0d68180",
       "mode": "100644"
     },
     {
@@ -20272,8 +20272,8 @@
     },
     {
       "path": "Tests/Fixtures/nfss-typewriter-series/expected.json",
-      "bytes": 32282,
-      "sha256": "f985755b09818e43c326d491f74af6c708a662d6cf50305021212cbd217d242b",
+      "bytes": 32893,
+      "sha256": "32b0f0b9f795b45ddac3508d5547d08e9ffe6faaf687cfc487e7e2d0314fa7cf",
       "mode": "100644"
     },
     {
@@ -20286,6 +20286,18 @@
       "path": "Tests/Fixtures/nfss-typewriter-series/negative/changed-font-info.tex",
       "bytes": 923,
       "sha256": "01d2d8b169c9de897c207ab73a7ccb3d1be24ca85c25372e21284c4eaac78389",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-series/negative/masked-source-global.tex",
+      "bytes": 1151,
+      "sha256": "ac2f849ef6c5ce9d69ec80730133e9f2044710728a8527906c329d2c1ca7aac9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-series/negative/masked-target-global.tex",
+      "bytes": 1160,
+      "sha256": "489e5b3feba3e0c710f84fd25082817b50c646abb95741f94ccc4b8feab69b6b",
       "mode": "100644"
     },
     {
@@ -30898,8 +30910,8 @@
     },
     {
       "path": "Tools/verify_nfss_typewriter_series.py",
-      "bytes": 5297,
-      "sha256": "b625ed8ae4924d883fbf25aa153aaa81345ca87335a901cf44d163c19db0761b",
+      "bytes": 5657,
+      "sha256": "02386842a898fd22948168cd7f4a20b72c65a90f70dcc86fc3cdd2f6512ba61a",
       "mode": "100644"
     },
     {

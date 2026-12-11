@@ -503,7 +503,7 @@ extension EngineJob {
             guard case .textFont(let corrected)? = getMeaning(controlToken(target.key)), corrected == font else {
                 throw fail("An altered NFSS substitution cache correction is unsupported")
             }
-            try rememberNativeBodyFontCache(target.key, font: font)
+            try rememberExecutedBodyFontCache(target.key, font: font)
         }
         nfssBodyAcquisition = nil
         try finishFontSelection(acquired: font)
@@ -563,6 +563,27 @@ extension EngineJob {
         // Font acquisition defines its cache globally. Its provenance must
         // follow the same save-stack updates, then ordinary assignments clear
         // it even when they restore an equal saved font selector.
+        state.nativeNFSSFontCaches.insert(symbol)
+        for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
+        acquiredBodyFonts[name] = font
+    }
+
+    // The retained extraction program has already defined these selectors
+    // globally. Record that result without assigning again: a later callback
+    // can hide a changed global definition behind an equal local selector.
+    // Repeating a global assignment would silently destroy that saved value.
+    func rememberExecutedBodyFontCache(_ name: String, font: FontInstance) throws {
+        let symbol = TeXSymbol.control(name)
+        guard case .textFont(let current)? = state.definitions[symbol], current == font,
+              saved.allSatisfy({ snapshot in
+                  guard case .textFont(let previous)? = snapshot.definitions[symbol] else { return false }
+                  return previous == font
+              }) else {
+            throw fail("An altered globally defined NFSS body font cache is unsupported: " + name)
+        }
+        guard acquiredBodyFonts[name] != nil || acquiredBodyFonts.count < 4096 else {
+            throw fail("NFSS body font instance limit exceeded")
+        }
         state.nativeNFSSFontCaches.insert(symbol)
         for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
         acquiredBodyFonts[name] = font

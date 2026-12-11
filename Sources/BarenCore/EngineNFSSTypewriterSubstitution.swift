@@ -82,7 +82,7 @@ extension EngineJob {
         }
         knownNFSSPhysicalFonts.insert(font)
         bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
-        try rememberNativeBodyFontCache(acquisition.request.key, font: font)
+        try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
         acquisition.font = font
         nfssBodyAcquisition = acquisition
         try push([controlToken("baren@nfssbodyselected")])

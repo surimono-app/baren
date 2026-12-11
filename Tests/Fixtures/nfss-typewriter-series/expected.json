@@ -848,6 +848,25 @@
           }
         ]
       }
+    },
+    "negative/masked-target-global.tex": {
+      "sha256": "489e5b3feba3e0c710f84fd25082817b50c646abb95741f94ccc4b8feab69b6b",
+      "exit": 0,
+      "trace": [
+        "BAREN-CMTT:ownership:late=cmtt9",
+        "BAREN-CMTT:ownership:inside=cmtt9",
+        "BAREN-CMTT:ownership:after=cmr10"
+      ],
+      "errors": []
+    },
+    "negative/masked-source-global.tex": {
+      "sha256": "ac2f849ef6c5ce9d69ec80730133e9f2044710728a8527906c329d2c1ca7aac9",
+      "exit": 0,
+      "trace": [
+        "BAREN-CMTT:ownership:inside=cmr10",
+        "BAREN-CMTT:ownership:after=cmr10"
+      ],
+      "errors": []
     }
   }
 }

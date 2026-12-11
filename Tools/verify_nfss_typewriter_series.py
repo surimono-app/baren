@@ -61,6 +61,8 @@ def main():
                             'negative/typewriter-shape.tex': 'Series or shape adjustment with a changed NFSS loader is unsupported',
                             'negative/changed-font-info.tex': 'A redefined helper during NFSS body acquisition is unsupported',
                             'negative/size-substitution.tex': 'A nested or size-changing typewriter body substitution is unsupported',
+                            'negative/masked-target-global.tex': 'An altered globally defined NFSS body font cache is unsupported',
+                            'negative/masked-source-global.tex': 'An altered globally defined NFSS body font cache is unsupported',
                         },
                         trace_prefix='BAREN-CMTT:', require_reference_format=True,
                         latex_engine=args.latex_engine,
@@ -69,7 +71,8 @@ def main():
                               'silent bx/n to m/n substitution program, nested loader groups, physical '
                               'font assignment and aftergroup correction of both font cache keys. '
                               'General substitution targets, size substitution and changed extraction '
-                              'helpers remain explicit boundaries.')
+                              'helpers, and callback changes to saved source or target cache meanings '
+                              'remain explicit boundaries.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work,
                             exported_expected)

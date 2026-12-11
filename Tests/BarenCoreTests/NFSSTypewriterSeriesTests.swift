@@ -50,7 +50,9 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
             ("nested-target-substitution", "Missing declared font shape: OT1/cmr/m/n"),
             ("typewriter-shape", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("changed-font-info", "A redefined helper during NFSS body acquisition is unsupported"),
-            ("size-substitution", "A nested or size-changing typewriter body substitution is unsupported")
+            ("size-substitution", "A nested or size-changing typewriter body substitution is unsupported"),
+            ("masked-target-global", "An altered globally defined NFSS body font cache is unsupported"),
+            ("masked-source-global", "An altered globally defined NFSS body font cache is unsupported")
         ] {
             XCTAssertThrowsError(try compile("negative/" + name + ".tex"), name) {
                 XCTAssertTrue(String(describing: $0).contains(reason), "\(name): \($0)")
@@ -70,6 +72,102 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
         XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
         XCTAssertNil(engine.getMeaning(engine.controlToken("OT1/cmtt/m/n/9")))
         try engine.rememberNativeBodyFontCache("OT1/cmtt/bx/n/9", font: font)
+        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+    }
+
+    func testExecutedCacheRegistrationPreservesScopedInvalidation() throws {
+        let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+        let name = "OT1/cmtt/m/n/9", symbol = TeXSymbol.control(name)
+        let font = FontInstance(name: "cmtt9", size: 9 * 65536)
+        let other = FontInstance(name: "cmr9", size: 9 * 65536)
+        engine.beginGroup(.simple, semi: false)
+        engine.beginGroup(.simple, semi: false)
+        engine.assign(symbol, .textFont(font), global: true)
+        try engine.rememberExecutedBodyFontCache(name, font: font)
+        XCTAssertEqual(engine.acquiredBodyFonts[name], font)
+        XCTAssertTrue(engine.state.nativeNFSSFontCaches.contains(symbol))
+        XCTAssertTrue(engine.saved.allSatisfy { $0.nativeNFSSFontCaches.contains(symbol) })
+
+        // An equal local assignment still invalidates current provenance;
+        // closing that group restores the proven global definition.
+        engine.assign(symbol, .textFont(font), global: false)
+        XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
+        try engine.endGroup(semi: false)
+        XCTAssertTrue(engine.state.nativeNFSSFontCaches.contains(symbol))
+        guard case .textFont(let restored)? = engine.getMeaning(engine.controlToken(name)) else {
+            return XCTFail("The global font selector was not restored")
+        }
+        XCTAssertEqual(restored, font)
+
+        engine.assign(symbol, .textFont(other), global: true)
+        XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
+        XCTAssertTrue(engine.saved.allSatisfy { !$0.nativeNFSSFontCaches.contains(symbol) })
+        try engine.endGroup(semi: false)
+        guard case .textFont(let changed)? = engine.getMeaning(engine.controlToken(name)) else {
+            return XCTFail("The later global font selector was lost")
+        }
+        XCTAssertEqual(changed, other)
+    }
+
+    func testExecutedCacheRejectsMaskedGlobalChangesWithoutRepairingThem() throws {
+        for name in ["OT1/cmtt/bx/n/9", "OT1/cmtt/m/n/9"] {
+            let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+            let symbol = TeXSymbol.control(name)
+            let font = FontInstance(name: "cmtt9", size: 9 * 65536)
+            let other = FontInstance(name: "cmr9", size: 9 * 65536)
+            try engine.rememberNativeBodyFontCache(name, font: font)
+            engine.beginGroup(.simple, semi: false)
+            engine.assign(symbol, .textFont(other), global: true)
+            engine.assign(symbol, .textFont(font), global: false)
+            XCTAssertThrowsError(try engine.rememberExecutedBodyFontCache(name, font: font)) {
+                XCTAssertTrue(String(describing: $0).contains("An altered globally defined NFSS body font cache is unsupported"))
+            }
+            XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
+            XCTAssertTrue(engine.saved.allSatisfy { !$0.nativeNFSSFontCaches.contains(symbol) })
+            XCTAssertEqual(engine.acquiredBodyFonts.count, 1)
+            try engine.endGroup(semi: false)
+            guard case .textFont(let restored)? = engine.getMeaning(engine.controlToken(name)) else {
+                return XCTFail("The callback's global definition was lost")
+            }
+            XCTAssertEqual(restored, other, name)
+        }
+    }
+
+    func testExecutedCacheChecksEverySavedScope() throws {
+        let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+        let name = "OT1/cmtt/m/n/9", symbol = TeXSymbol.control(name)
+        let font = FontInstance(name: "cmtt9", size: 9 * 65536)
+        let other = FontInstance(name: "cmr9", size: 9 * 65536)
+        engine.assign(symbol, .textFont(other), global: true)
+        engine.beginGroup(.simple, semi: false)
+        engine.assign(symbol, .textFont(font), global: false)
+        engine.beginGroup(.simple, semi: false)
+        // The current and nearest saved selectors agree; the outer one must
+        // still survive when both caller groups eventually close.
+        XCTAssertThrowsError(try engine.rememberExecutedBodyFontCache(name, font: font))
+        XCTAssertTrue(engine.acquiredBodyFonts.isEmpty)
+        try engine.endGroup(semi: false)
+        try engine.endGroup(semi: false)
+        guard case .textFont(let restored)? = engine.getMeaning(engine.controlToken(name)) else {
+            return XCTFail("The outer font definition was lost")
+        }
+        XCTAssertEqual(restored, other)
+    }
+
+    func testExecutedCacheRegistrationRetainsTheInstanceLimit() throws {
+        let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+        let name = "OT1/cmtt/m/n/9", symbol = TeXSymbol.control(name)
+        let font = FontInstance(name: "cmtt9", size: 9 * 65536)
+        for index in 0..<4096 { engine.acquiredBodyFonts["prior/\(index)"] = font }
+        engine.assign(symbol, .textFont(font), global: true)
+        XCTAssertThrowsError(try engine.rememberExecutedBodyFontCache(name, font: font)) {
+            XCTAssertTrue(String(describing: $0).contains("NFSS body font instance limit exceeded"))
+        }
+        XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
+        XCTAssertFalse(engine.state.nativeNFSSFontCaches.contains(symbol))
+        engine.acquiredBodyFonts.removeValue(forKey: "prior/0")
+        try engine.rememberExecutedBodyFontCache(name, font: font)
+        try engine.rememberExecutedBodyFontCache(name, font: font)
         XCTAssertEqual(engine.acquiredBodyFonts.count, 4096)
     }
 }
