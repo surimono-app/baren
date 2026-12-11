@@ -102,4 +102,22 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
             }
         }
     }
+
+    func testExplicitlyRestoredBodyCacheDoesNotRecoverNativeAcquisitionOwnership() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter\begin{document}
+        \let\SavedLoader\try@load@fontshape
+        \def\try@load@fontshape{\relax\SavedLoader}
+        \fontsize{9}{11}\selectfont
+        \expandafter\let\expandafter\SavedCache\csname OT1/cmr/m/n/9\endcsname
+        \expandafter\let\csname OT1/cmr/m/n/9\endcsname\relax
+        \expandafter\let\csname OT1/cmr/m/n/9\endcsname\SavedCache
+        \selectfont X\end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                              fontProfile: .computerModern)) { error in
+            XCTAssertTrue(String(describing: error).contains(
+                "A redefined NFSS body font cache is unsupported: OT1/cmr/m/n/9"), String(describing: error))
+        }
+    }
 }

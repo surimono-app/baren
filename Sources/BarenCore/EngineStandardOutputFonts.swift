@@ -506,7 +506,8 @@ extension EngineJob {
         let descriptor = Self.standardOutputDefaultNames.map { snapshot.defaults[$0] ?? "" }.joined(separator: "/")
         let name = descriptor + "/" + sizeText
         let symbol = TeXSymbol.control(name)
-        if case .textFont(let font)? = getMeaning(controlToken(name)), acquiredBodyFonts[name] == font {
+        if state.nativeNFSSFontCaches.contains(symbol),
+           case .textFont(let font)? = getMeaning(controlToken(name)), acquiredBodyFonts[name] == font {
             // A completed body acquisition has already run its family setup.
             // Its font selector has no user code. The final normal-size font
             // must still equal the physical face saved for this output page.

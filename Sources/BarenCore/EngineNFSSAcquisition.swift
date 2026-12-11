@@ -303,7 +303,8 @@ extension EngineJob {
             try checkOmittedBodyFontHelpers(["pickup@font", "curr@fontshape", "@forced@seriesfalse"])
         }
         let key = controlToken(request.key)
-        if case .textFont(let font)? = getMeaning(key), acquiredBodyFonts[request.key] == font {
+        if state.nativeNFSSFontCaches.contains(key.symbol),
+           case .textFont(let font)? = getMeaning(key), acquiredBodyFonts[request.key] == font {
             if unchanged, request.fields[1] == "cmr", bodyAcquisitionHyphenPolicies[font.name] == nil {
                 return false
             }
@@ -388,8 +389,7 @@ extension EngineJob {
         let font = FontInstance(name: physical.name, size: physical.sizeSP)
         knownNFSSPhysicalFonts.insert(font)
         bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
-        assign(.control(request.key), .textFont(font), global: true)
-        acquiredBodyFonts[request.key] = font
+        rememberNativeBodyFontCache(request.key, font: font)
         acquisition.font = font
         nfssBodyAcquisition = acquisition
         // endGroup restores locals and inserts aftergroup tokens ahead of the
@@ -451,8 +451,18 @@ extension EngineJob {
                   physical.name == font.name, physical.sizeSP == font.size else { return }
         }
         guard acquiredBodyFonts.count < 4096 else { throw fail("NFSS body font instance limit exceeded") }
-        assign(key.symbol, .textFont(font), global: true)
-        acquiredBodyFonts[request.key] = font
+        rememberNativeBodyFontCache(request.key, font: font)
+    }
+
+    private func rememberNativeBodyFontCache(_ name: String, font: FontInstance) {
+        let symbol = TeXSymbol.control(name)
+        assign(symbol, .textFont(font), global: true)
+        // Font acquisition defines its cache globally. Its provenance must
+        // follow the same save-stack updates, then ordinary assignments clear
+        // it even when they restore an equal saved font selector.
+        state.nativeNFSSFontCaches.insert(symbol)
+        for i in saved.indices { saved[i].nativeNFSSFontCaches.insert(symbol) }
+        acquiredBodyFonts[name] = font
     }
 
     func applyAcquiredBodyFont(_ font: FontInstance) throws {

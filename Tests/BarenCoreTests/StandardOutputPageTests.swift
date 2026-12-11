@@ -6,9 +6,10 @@ final class StandardOutputPageTests: XCTestCase {
     private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Fixtures/standard-output-page")
 
-    private func compile(_ name: String, readerLayout: ReaderPageLayout? = nil) throws -> PageDocument {
+    private func compile(_ name: String, readerLayout: ReaderPageLayout? = nil,
+                         transformSource: (String) -> String = { $0 }) throws -> PageDocument {
         let original = try String(contentsOf: fixtures.appendingPathComponent(name + ".tex"), encoding: .utf8)
-        let source = original.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+        let source = transformSource(original).replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
@@ -188,6 +189,21 @@ final class StandardOutputPageTests: XCTestCase {
             let suppressed = try compile("font-cache-suppressed-resets", readerLayout: layout)
             XCTAssertEqual(try scoped.classicDVI(), try unused.classicDVI())
             XCTAssertEqual(try suppressed.classicDVI(), try unused.classicDVI())
+        }
+    }
+
+    func testGlobalFontCacheRestorationCannotHideAnExplicitOverride() throws {
+        let name = "font-cache-saved-restore"
+        let diagnostic = try expected(name)["diagnostic"] as! String
+        XCTAssertThrowsError(try compile(name, transformSource: { source in
+            source.replacingOccurrences(of:
+                #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#,
+                with: #"\begingroup\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#)
+                .replacingOccurrences(of:
+                    #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\savedcache"#,
+                    with: #"\global\expandafter\let\csname OT1/cmr/m/n/10\endcsname\savedcache\endgroup"#)
+        })) { error in
+            XCTAssertTrue(String(describing: error).contains(diagnostic), String(describing: error))
         }
     }
 

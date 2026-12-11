@@ -66,6 +66,9 @@ struct TeXState {
     // A lookup of an absent csname creates relax without an explicit TeX
     // assignment. Keep that origin scoped with the corresponding definition.
     var implicitlyCreatedControls: Set<TeXSymbol> = []
+    // Only completed native font acquisition may authorize an omitted cache
+    // selector during output. Equal user assignments do not retain that origin.
+    var nativeNFSSFontCaches: Set<TeXSymbol> = []
     var explSyntax: ([Int], Int)?
     var classOnlyKeys: Set<String> = []
     var keysPassedToPackages: Set<String> = []
@@ -946,10 +949,12 @@ final class EngineJob {
         if case .macro(let macro) = value, macro.isOuter { hasDefinedOuterMacro = true }
         state.definitions[target] = value
         if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
+        if state.nativeNFSSFontCaches.contains(target) { state.nativeNFSSFontCaches.remove(target) }
         if global {
             for i in saved.indices {
                 saved[i].definitions[target] = value
                 if saved[i].implicitlyCreatedControls.contains(target) { saved[i].implicitlyCreatedControls.remove(target) }
+                if saved[i].nativeNFSSFontCaches.contains(target) { saved[i].nativeNFSSFontCaches.remove(target) }
             }
         }
         if pageProfileActive && (target == .control("thepage") || target == .control("c@page") || target == .control("the")) {
