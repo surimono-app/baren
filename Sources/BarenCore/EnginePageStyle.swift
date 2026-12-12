@@ -98,8 +98,18 @@ extension EngineJob {
             }
         }
         // Some classes set the TeX page registers directly during initialization.
-        if loader.loaded["baren.cls"] == nil, explicitGeometry.isSuperset(of: ["oddsidemargin","evensidemargin","textwidth","textheight"]) {
+        let textBlock = explicitGeometry.isSuperset(of: ["textwidth", "textheight"])
+        let sideMargins = explicitGeometry.isSuperset(of: ["oddsidemargin", "evensidemargin"])
+        let sheet = explicitGeometry.isSuperset(of: ["paperwidth", "paperheight"])
+        // Demo classes specify a direct left edge, without raw side margins.
+        let physicalBlock = sheet && !explicitGeometry.contains("leftmargin")
+        if !usesColumnGeometry, loader.loaded["baren.cls"] == nil, textBlock, sideMargins || physicalBlock {
             usesColumnGeometry = true
+            // In LaTeX this is a physical offset from the inch origin. The
+            // demo layout uses a baseline position in its own coordinate space.
+            if !explicitGeometry.contains("topmargin") {
+                state.dimensions["topmargin"] = 0
+            }
         }
         if usesColumnGeometry {
             // At begin-document LaTeX derives the column width again from
