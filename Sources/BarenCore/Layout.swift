@@ -2694,7 +2694,7 @@ struct ParagraphLayout {
         }
         let representedBoxes = originalNodes.reduce(0) { count, node in
             switch node {
-            case .line, .box, .inTextFloat: return count + 1
+            case .line, .box, .inTextFloat, .emptyVBox: return count + 1
             default: return count
             }
         }
@@ -6368,6 +6368,10 @@ extension ParagraphLayout {
             try considerBreak(0)
             try prepareFloatColumn()
         }
+        // With a held page the first special penalty set vsize to
+        // maxdimen. With no boxes that penalty was discarded.
+        let specialGoal: Int64 = !boxes.isEmpty || !columnFootnotes.isEmpty
+            ? 1_073_741_823 : verticalPageSize ?? (bodyColumnHeight - topReserve - bottomReserve)
         advanceFloatMarks(laterMarks: laterMarks)
         let p = box.placement
         if p.spanning {
@@ -6388,17 +6392,17 @@ extension ParagraphLayout {
         if blocked || (!flexible && count >= limits.totalCount) {
             if let register = p.register { try deferStockFloatRegister?(register, box.source) }
             deferredFloats.append(box)
+            try finishCrowdedFloatOutput(goal: specialGoal)
             return
         }
         guard p.options.contains("h"), !atBottom,
               used + p.inTextSep.widthSP + box.height < available else {
             let afterHereTest = p.options.contains("h") && !atBottom ? used + p.inTextSep.widthSP : used
-            if reserveAtMargin(box, used: afterHereTest, mayMoveHereToTop: false) {
-                try ejectCrowdedFloatColumn()
-            } else {
+            if !reserveAtMargin(box, used: afterHereTest, mayMoveHereToTop: false) {
                 if let register = p.register { try deferStockFloatRegister?(register, box.source) }
                 deferredFloats.append(box)
             }
+            try finishCrowdedFloatOutput(goal: specialGoal)
             return
         }
 
@@ -6481,6 +6485,7 @@ extension ParagraphLayout {
         // introduces a second break that retains the in-text gap on page one.
         glueBreakAllowed = false
         cursor = bottom + p.inTextSep.widthSP
+        try finishCrowdedFloatOutput(goal: specialGoal)
     }
 
     private mutating func reserveAtMargin(_ box: TypesetFloat, used: Int64, mayMoveHereToTop: Bool) -> Bool {
@@ -6650,22 +6655,46 @@ extension ParagraphLayout {
                 if box.placement.spanning || deferredFloats.contains(where: { $0.placement.type == box.placement.type })
                     || !reserveAtMargin(box, used: used, mayMoveHereToTop: true) { deferredFloats.append(box) }
             }
-            try ejectCrowdedFloatColumn()
+            // A room assignment in the source *after* the prior output
+            // must not create a column before the next float is admitted.
+            if !waiting.isEmpty || !spanningTop.isEmpty || columnHeading != nil {
+                try ejectCrowdedFloatColumn()
+            }
         }
     }
 
-    // The kernel's @emptycol ships top and bottom lists on a text page when
-    // their reservation leaves less than one and a half baselines for text.
-    private mutating func ejectCrowdedFloatColumn() throws {
+    private mutating func finishCrowdedFloatOutput(goal: Int64) throws {
+        if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
+    }
+
+    // @emptycol contributes an actual empty vbox followed by a forced
+    // penalty. This can also happen when the last float was deferred.
+    @discardableResult
+    private mutating func ejectCrowdedFloatColumn(goal: Int64? = nil) throws -> Bool {
         let room = currentColumnRoom
-        guard needPage, room < textHeight, room < leading * 3 / 2 else { return }
+        guard (needPage || goal != nil), room < textHeight, room < leading * 3 / 2 else { return false }
         try ensurePage(preparingFloats: false)
+        if let goal { pageGoal = goal - footnoteReserve }
         let cut = currentCut()
-        let baseline = firstBaseline(height: 0)
-        boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: try topFlex()))
+        let baseline: Int64
+        let flex: PageFlex
+        if let last = boxes.last {
+            baseline = last.baseline + last.depth + pendingVerticalWidth
+            flex = last.cumulativeFlex + pendingVerticalFlex
+        } else {
+            baseline = firstBaseline(height: 0)
+            flex = try topFlex()
+            if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: 0))) }
+        }
+        if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyVBox) }
+        boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex))
+        pendingVerticalWidth = 0
+        pendingVerticalFlex = PageFlex()
+        pendingOutputDepth = 0
         hasBody = true
         if warnings.count < 100 { warnings.append("Text page " + String(pageNumber) + " contains only floats") }
         try ship(at: PageBreakPoint(cut: currentCut(), penalty: -10_000))
+        return true
     }
 
     private mutating func flushFloatPages(inClearOutput: Bool = false) throws {

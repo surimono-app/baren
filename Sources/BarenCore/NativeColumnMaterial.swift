@@ -10,6 +10,7 @@ enum NativeColumnNode {
     case penalty(Int64)
     case mark(LayoutMark, SourcePoint)
     case emptyWrite
+    case emptyVBox
     case unsupported(String)
 
     var discardableAtPageTop: Bool {
@@ -197,6 +198,7 @@ struct NativeColumnMaterial {
             case .kern(let amount): result.append(.kern(amount))
             case .penalty(let penalty): result.append(.penalty(penalty))
             case .emptyWrite: result.append(try emptyWrite())
+            case .emptyVBox: result.append(.box(.emptyVerticalBox(id: allocateID())))
             case .mark(let mark, let source):
                 switch mark {
                 case .pageMark(.tex(let value)): result.append(.mark(value, source))

@@ -994,6 +994,65 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testCrowdedColumnTransfersAnActualEmptyBoxBeforeTheNextFloat() throws {
+        let doc = try inTextColumn(#"""
+        \global\advance\@colroom-538pt
+        \begin{figure}[h]\noindent F\write16{FL=F/\thepage}\end{figure}
+        \typeout{PH=F/\number\count\bx@A/\number\@colroom}\noindent B
+        """#, action: #"""
+        \typeout{PH=col/\thepage/\number\pagegoal/\number\pagetotal/\number\wd255}%
+        \ifnum\c@page=1
+          \setbox\held\vbox{\unvcopy255\setbox0\lastbox
+            \edef\heldnode{PH=held/\ifvbox0 V\else H\fi/\number\ht0/\number\lastskip}%
+            \typeout{\heldnode}\typeout{PH=write/\number\lastskip}}%
+        \fi
+        """#, before: #"\pagestyle{plain}"#)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PH=") }, [
+            "PH=col/1/36044800/655360/0", "PH=held/V/0/655360", "PH=write/0", "PH=F/51/34286252",
+            "PH=col/2/34286252/655360/22609920"
+        ])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") }, ["FL=F/2"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["1", "FB2"])
+    }
+
+    func testCrowdedColumnAfterTextRetainsDepthAndPendingGlue() throws {
+        for (prefix, total) in [(#"\noindent Ag\par"#, 782791),
+                                (#"\noindent Ag\par\vskip4pt\relax"#, 1044935)] {
+            let doc = try inTextColumn(#"""
+            \global\@colroom=12pt\relax\#(prefix)
+            \begin{figure}[h]\noindent F\write16{FL=F/\thepage}\end{figure}
+            \noindent B
+            """#, action: #"\typeout{PH=\number\pagegoal/\number\pagetotal}"#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Ag", "FB"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PH=") },
+                           ["PH=1073741823/\(total)", "PH=34286252/655360"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") }, ["FL=F/2"])
+        }
+    }
+
+    func testOneAndAHalfBaselinesIsAStrictFloatEjectionThreshold() throws {
+        for (room, pages) in [("18pt", ["B", "F"]), ("1179647sp", ["", "FB"])] {
+            let doc = try inTextColumn(#"""
+            \global\@colroom=\#(room)\relax
+            \begin{figure}[h]\noindent F\end{figure}
+            \noindent B
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, pages, room)
+        }
+    }
+
+    func testCrowdedColumnKeepsAdmittedTopBoxAndDoesNotPaintTwice() throws {
+        let doc = try inTextColumn(#"""
+        \global\@colroom=38pt\relax
+        \begin{figure}[!t]\noindent F\write16{FL=F/\thepage}\end{figure}
+        \typeout{PH=\thepage/\number\@colroom}\noindent B
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F", "B"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") || $0.hasPrefix("PH=") },
+                       ["FL=F/1", "PH=2/36044800"])
+    }
+
     func testVerticalHerePlacementUsesAdvancedRoomBeforeTheNextWrite() throws {
         let doc = try inTextColumn(#"""
         \global\advance\@colroom-504pt

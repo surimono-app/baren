@@ -74,6 +74,9 @@ extension EngineJob {
             case .glue(let value): result.append(.glue(value))
             case .kern(let value): result.append(.kern(value))
             case .penalty(let value): result.append(.penalty(value))
+            case .emptyVBox:
+                result.append(.box(.emptyVerticalBox(id: allocateBoxID()), writes: [:], source))
+                boxes += 1
             case .emptyWrite:
                 let id = try queueOperation(.init(operation: .write(-1, []), point: source), stored: false)
                 result.append(.mark(.write(id), source))
