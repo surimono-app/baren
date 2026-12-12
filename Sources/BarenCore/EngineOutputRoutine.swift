@@ -3,6 +3,8 @@
 public enum OutputParameterAssignment: Sendable {
     case customRoutine(SourcePoint?)
     case verticalPageSize(Int64)
+    case columnHeight(Int64)
+    case columnRoom(Int64)
     case currentPageGoal(Int64)
     case currentPageShrink(Int64, includingContributions: Bool)
     case holdingInserts(Int64)

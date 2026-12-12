@@ -771,4 +771,60 @@ final class NativeColumnOutputTests: XCTestCase {
                             waits ? "CUT:2/-10000/36044800/655360" : "CUT:2/-10000/36044800/2676052"], option)
         }
     }
+
+    func testDeferredHereFlagsRemainPromotedInAndOutOfTheOutputGroup() throws {
+        for (room, option, expected) in [
+            (#"\global\@colroom=46pt"#, "h", 51),
+            (#"\global\dimen135=46pt"#, "!h", 35),
+            (#"\let\Room\@colroom\global\Room=46pt{\Room=100pt}"#, "h", 51),
+            (#"\global\vsize=46pt"#, "h", 49)
+        ] {
+            let body = #"""
+            \#(room)
+            \noindent A\par\noindent B\par\noindent C\par
+            \noindent D\begin{figure}[\#(option)]\noindent F\write16{F=\thepage}\end{figure}
+            \par\typeout{COUNT=\number\count\bx@A}\clearpage\typeout{COUNT=\number\count\bx@A}
+            """#
+            let doc = try inTextColumn(body, action: #"\typeout{COUNT=\number\count\bx@A}"#)
+            let here = expected == 49
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, here ? ["ABCDF"] : ["ABCD", "F"], room)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COUNT=") },
+                           Array(repeating: "COUNT=\(expected)", count: 3), room)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F=") }, [here ? "F=1" : "F=2"], room)
+        }
+    }
+
+    func testWaitingRegisterCopyCannotDuplicateADestination() throws {
+        let body = #"\noindent A\par\begin{figure}[p]\noindent F\label{dest}\end{figure}\noindent B"#
+        XCTAssertThrowsError(try inTextColumn(body, action: #"\setbox255\vbox{\copy\bx@A\unvbox255}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination"), String(describing: $0))
+        }
+    }
+
+    func testExplicitColumnHeightPacksTheStockBoxAndMovesItsFolioExactlyOnce() throws {
+        for live in [false, true] {
+            let action = live ? #"\let\saved\@makecol\def\@makecol{\saved}"# : ""
+            let doc = try compile(#"""
+            \documentclass{article}
+            \makeatletter\flushbottom\#(action)
+            \begin{document}
+            \global\@colht=70pt\noindent Ag\par\vskip 0pt plus 1fil\noindent B\par\penalty-10000 C
+            \end{document}
+            """#)
+            XCTAssertEqual(doc.pages.count, 2)
+            XCTAssertEqual(doc.pages.first?.runs.first { $0.text == "B" }?.ySP, 12_797_215)
+            XCTAssertEqual(doc.pages.map { $0.runs.last?.ySP }, [14_763_295, 46_220_575])
+        }
+    }
+
+    func testVerticalHerePlacementUsesAdvancedRoomBeforeTheNextWrite() throws {
+        let doc = try inTextColumn(#"""
+        \global\advance\@colroom-504pt
+        \begin{figure}[h]\noindent F\write16{FL=F/\thepage}\end{figure}
+        \typeout{PH=F/\number\count\bx@A/\number\@colroom}\noindent B
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PH=") || $0.hasPrefix("FL=") },
+                       ["PH=F/51/3014656", "FL=F/2"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["B", "F"])
+    }
 }

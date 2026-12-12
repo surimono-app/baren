@@ -1,4 +1,15 @@
 extension EngineJob {
+    func deferNativeFloatRegister(_ register: NativeFloatRegister, at source: SourcePoint) throws {
+        guard register.placement != register.deferredPlacement else { return }
+        guard state.counts[register.number] == register.placement,
+              case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else {
+            throw fail("A waiting float register has changed", at: source)
+        }
+        try writeCount(register.number, value: register.deferredPlacement, global: true)
+        let prefix = register.placement & 16 == 0 ? "!" : ""
+        messages.append("LaTeX Warning: `" + prefix + "h' float specifier changed to `" + prefix + "ht'")
+    }
+
     // These are copies for the output program, not a second schedule for
     // the page builder. A \copy can ship separately. The original ID must
     // remain pending until the placer actually selects the float.
@@ -35,13 +46,9 @@ extension EngineJob {
         for (item, box) in zip(items, boxes) {
             let register = item.register
             let number = register.number
-            guard state.boxes[number] == nil, state.counts[number] == register.placement,
+            guard state.boxes[number] == nil, state.counts[number] == register.deferredPlacement,
                   case .characterConstant(number)? = getMeaning(register.tokens[1]) else {
                 throw fail("A waiting float register has changed", at: item.source)
-            }
-            // @resethfps promotes an unsuccessful h-only placement to ht.
-            if register.placement & 15 == 1 {
-                try writeCount(number, value: register.placement + 2, global: false)
             }
             storeBox(box, in: number, global: false)
         }
@@ -62,12 +69,11 @@ extension EngineJob {
         for (item, box) in zip(column.waitingFloats, boxes) {
             let register = item.register
             let number = register.number
-            let placement = register.placement
-            let flag = placement & 15 == 1 ? placement + 2 : placement
+            let flag = register.deferredPlacement
             guard let current = state.boxes[number], current.id == box.id,
                   current.width == box.width, current.height == box.height, current.depth == box.depth,
                   saved[depth].boxes[number] == nil,
-                  state.counts[number] == flag, saved[depth].counts[number] == placement else {
+                  state.counts[number] == flag, saved[depth].counts[number] == flag else {
                 throw fail("Changing a waiting float register during column output is unsupported", at: item.source)
             }
             for snapshot in [state, saved[depth]] {

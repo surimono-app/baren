@@ -24,6 +24,8 @@ struct NativeFloatRegister: Sendable {
     let number: Int
     let placement: Int64
     let tokens: [TeXToken]
+    // @resethfps promotes an unsuccessful h-only placement to ht.
+    var deferredPlacement: Int64 { placement & 15 == 1 ? placement + 2 : placement }
 }
 
 struct NativeFloatBox {
