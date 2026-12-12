@@ -6,6 +6,7 @@ final class PGFTextBoxTests: XCTestCase {
     private let suspend = #"\special{ps:: pgfs}\special{ps::[end]}"#
     private let resume = #"\special{ps::[begin]}\special{ps:: pgfr}"#
     private let end = #"\special{ps:: pgfc}\special{ps::[end]}"#
+    private let reset = #"\special{ps: /pgfsc{}def/pgffc{}def }"#
     private let black = #"\special{ps: 0 setgray}"#
     private func draw(_ body: String) -> String { #"\special{ps:: "# + body + "}" }
     private func sp(_ bp: Double) -> Int64 { Int64((bp * (72.27 / 72 * 65536)).rounded()) }
@@ -53,6 +54,75 @@ final class PGFTextBoxTests: XCTestCase {
         let standard = try compile(body, profile: .standard).pages[0]
         XCTAssertEqual(standard.runs.map(\.fillRGB), [0x0000ff, 0xff0000, 0xff0000, 0x0000ff])
         XCTAssertEqual(standard.rules.map(\.fillRGB), [0xff0000])
+    }
+
+    private var definitions: String {
+        draw("1 0 0 setrgbcolor /pgfsc{0 0 1 setrgbcolor}def /pgffc{0 1 0 setrgbcolor}def")
+    }
+    private var paint: String {
+        draw("pgfsc 0 0 moveto 8 0 lineto pgfstr pgffc 2 4 0 3 pgfe pgffill")
+    }
+
+    func testBoxColorResetClearsBothProceduresForNestedPicturesUntilRestore() throws {
+        let nested = start + paint + end
+        let label = "B" + nested + reset + "C" + nested + "D"
+        let body = #"\special{color rgb 1 0 1}A"# + start + definitions + suspend
+            + label + resume + paint + end + "E"
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let page = try compile(body, profile: profile).pages[0]
+            XCTAssertEqual(page.runs.map(\.text), ["A", "B", "C", "D", "E"])
+            XCTAssertEqual(page.runs.map(\.fillRGB), [0xff00ff, 0xff0000, 0xff0000, 0xff0000, 0xff00ff])
+            XCTAssertEqual(page.paths?.map(\.rgb), [0x0000ff, 0x00ff00, 0, 0, 0x0000ff, 0x00ff00])
+        }
+    }
+
+    func testBoxColorResetFollowsTheShippedBoxAndDoesNotSelectBlack() throws {
+        let boxes = #"\setbox0=\hbox{"# + reset + "B}" + #"\setbox1=\hbox{"# + reset + "}"
+        let outer = #"\special{color rgb 1 0 1}A"# + start + definitions + suspend
+        let label = #"\copy0\box0"# + black + "C"
+        let page = try compile(boxes + outer + label + resume + paint + end + "E").pages[0]
+        XCTAssertEqual(page.runs.map(\.text), ["A", "B", "B", "C", "E"])
+        XCTAssertEqual(page.runs.map(\.fillRGB), [0xff00ff, 0xff0000, 0xff0000, 0, 0xff00ff])
+        XCTAssertEqual(page.paths?.map(\.rgb), [0x0000ff, 0x00ff00])
+    }
+
+    func testBoxColorResetRecognizesOnlyTheEmittedWhitespace() throws {
+        let source = SourcePoint(file: "box.tex", line: 1, column: 1)
+        let payload = "ps: /pgfsc{}def/pgffc{}def"
+        for suffix in ["", " ", "  "] {
+            XCTAssertEqual(try PGFSpecial.parse(payload + suffix, at: source)?.body, .resetTextColorProcedures)
+        }
+        for suffix in ["\t", "\n", " %"] {
+            XCTAssertNil(try PGFSpecial.parse(payload + suffix, at: source))
+        }
+        XCTAssertThrowsError(try PGFSpecial.parse(payload + " \u{00a0}", at: source)) {
+            XCTAssertTrue(String(describing: $0).contains("Non-ASCII"))
+        }
+    }
+
+    func testBoxColorResetRequiresTheSuspendedTextPhase() throws {
+        for body in [
+            "A" + reset, start + reset + end,
+            start + draw("pgfs") + reset + #"\special{ps::[end]}"# + resume + end,
+            start + suspend + #"\special{ps::[begin]}"# + reset + draw("pgfr") + end,
+            start + suspend + resume + reset + end,
+            #"\setbox0=\hbox{"# + reset + "}" + picture(#"\copy0"#) + #"\box0"#
+        ] {
+            XCTAssertThrowsError(try compile(body)) {
+                XCTAssertTrue(String(describing: $0).contains("requires a suspended text box"), "\($0)")
+            }
+        }
+    }
+
+    func testBoxColorResetDoesNotAcceptPartialDefinitionsOrExtraPrograms() throws {
+        for payload in ["ps: /pgfsc{}def", "ps: /pgffc{}def/pgfsc{}def",
+                        "ps: /pgfsc{}def/pgffc{0 setgray}def", "ps: /pgfsc{}def/pgffc{}def pgfstr",
+                        "ps: /pgfsc{}def/pgffc{}defX"] {
+            let input = picture("\\special{" + payload + "}A")
+            XCTAssertThrowsError(try compile(input)) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported DVI special"), "\($0)")
+            }
+        }
     }
 
     func testLogicalColorChangesInsideTextSurviveThePostScriptRestoreAtPageSetup() throws {

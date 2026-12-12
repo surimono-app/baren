@@ -4,6 +4,7 @@ public struct PGFSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
         case setup(Int)
         case origin
+        case resetTextColorProcedures
         case begin, end
         case object(Int, [PGFCommand])
         case draw([PGFCommand])
@@ -36,6 +37,13 @@ public struct PGFSpecial: Sendable, Equatable {
         if isStandalone, trimmed == "ps:" { return node(.origin) }
         if isStandalone, trimmed == "ps::[begin]" { return node(.begin) }
         if isStandalone, trimmed == "ps::[end]" { return node(.end) }
+        // In box mode pgfsys-dvips.def's \pgfsys@invoke uses one colon.
+        // Accept only the paired empty definitions emitted by
+        // \pgfsysps@color@resetnow, with optional trailing ASCII spaces.
+        let reset = "ps: /pgfsc{}def/pgffc{}def"
+        if text.hasPrefix(reset), text.dropFirst(reset.count).allSatisfy({ $0 == " " }) {
+            return node(.resetTextColorProcedures)
+        }
         guard text.hasPrefix("ps::") else { return nil }
         let tokens = try parser.tokens(text.dropFirst(4))
         guard !tokens.isEmpty else { throw parser.error("Empty PGF instruction") }

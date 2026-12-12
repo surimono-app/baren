@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 44349,
-      "sha256": "b2d9354568f4cec4d477d82bc887188f8624eb1e0a08f61a617e805b2a5f1898",
+      "bytes": 44894,
+      "sha256": "ed91bc19a011c24db83aeedd6a03cf802bfff598e2d62d1df33b898a9f943ca7",
       "mode": "100644"
     },
     {
@@ -2398,14 +2398,14 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 20790,
-      "sha256": "cdd4d42282eb2169de9303f0f6a0415267922e2a14e67cc21b5c29d263a104f8",
+      "bytes": 21314,
+      "sha256": "a7fc397a371cfed24a7d0cc7d29aefb491cae229733d9e3e3c814f043e7150c4",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PGFSpecial.swift",
-      "bytes": 11400,
-      "sha256": "244660984689d18ef677450625aab11e7849ead103bebf520280659cdb9f8aa9",
+      "bytes": 11848,
+      "sha256": "92572c472ce4d522f1982a575698527d05e92a83c61515ff68832386bfe78766",
       "mode": "100644"
     },
     {
@@ -5182,8 +5182,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFTextBoxTests.swift",
-      "bytes": 9683,
-      "sha256": "861b6734ea713adaaa816e15db0315b242106134a8aa4b5f0baf35571d740bda",
+      "bytes": 13250,
+      "sha256": "66bf9eb314b69012c2de8aa996133a19fdcf7d2e0ba2d3f6d56b6c1c1135f977",
       "mode": "100644"
     },
     {
