@@ -827,4 +827,35 @@ final class NativeColumnOutputTests: XCTestCase {
                        ["PH=F/51/3014656", "FL=F/2"])
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["B", "F"])
     }
+
+    func testAddPenaltyKeepsCancellationNodesBeforeTheSelectedBreak() throws {
+        let inspect = #"""
+        \typeout{CUT:\thepage/\number\pagetotal/\number\dp255}%
+        \setbox\held\vbox{\unvcopy255\relax
+          \edef\probe{\the\lastskip/\number\lastpenalty/\number\lastnodetype}%
+          \typeout{TAIL:\probe}}
+        """#
+        for (word, space, setup, tail, total) in [
+            ("Ag", "6pt plus 2pt", "", "-7.94444pt plus -2.0pt", 655360),
+            ("Ag", "-3pt minus 1pt", "", "1.05556pt minus -1.0pt", 655360),
+            ("A", "6pt plus 2pt", "", "-6.0pt plus -2.0pt", 655360),
+            ("Ag", "0pt plus 2pt", "", "0.0pt plus 2.0pt", 782791),
+            ("Ag", "9pt", #"\maxdepth=1pt"#, "-10.0pt", 717255)
+        ] {
+            let doc = try inTextColumn(#"\noindent \#(word)\par\vskip \#(space)\relax\addpenalty{-10000}\noindent B"#,
+                                       action: inspect, before: setup)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, [word, "B"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("CUT:") }, ["CUT:1/\(total)/0", "CUT:2/655360/0"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TAIL:") },
+                           ["TAIL:\(tail)/0/11", "TAIL:0.0pt plus 1.0fil/0/11"])
+        }
+    }
+
+    func testAddPenaltyRestoresGlueAndCanSelectAnEarlierCut() throws {
+        let action = #"\typeout{CUT:\thepage/\number\outputpenalty/\number\pagetotal/\number\dp255}"#
+        let body = #"\global\vsize=29pt\noindent g\par\vskip8pt\relax\addpenalty{-101}\noindent C\par\noindent D\par\noindent E\par\noindent B"#
+        let doc = try inTextColumn(body, action: action)
+        XCTAssertEqual(doc.messages.first { $0.hasPrefix("CUT:") }, "CUT:1/-101/1966080/0")
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["g", "CDEB"])
+    }
 }

@@ -1743,7 +1743,7 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             try drainPendingNativeSourceContributions()
-            if !holdHeadingBreak { try considerBreak(value, beforeLastGlue: true); glueBreakAllowed = false }
+            if !holdHeadingBreak { try insertParagraphPenalty(value) }
         case let .horizontalGap(amount, point):
             lastHorizontalGlue = nil
             appendGap(amount, at: point)
@@ -2369,10 +2369,30 @@ struct ParagraphLayout {
         try insertVerticalGlue(replacement)
     }
 
-    mutating func insertVerticalPenalty(_ penalty: Int64) throws {
+    // \addpenalty preserves the last skip and cancels both it and the
+    // outstanding depth before the penalty. A cut keeps the cancellation,
+    // while the replacement glues disappear at the next page top.
+    private mutating func insertParagraphPenalty(_ penalty: Int64) throws {
+        guard let skip = lastVerticalGlue, skip.widthSP != 0 else {
+            try insertVerticalPenalty(penalty)
+            return
+        }
+        let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+        let depth = previous == -1000 * sp ? 0 : min(previous, maxDepth)
+        guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
+            throw BarenError("Vertical glue arithmetic overflow")
+        }
+        try insertVerticalGlue(negatedVerticalGlue(cancel))
+        try insertVerticalPenalty(penalty, afterDepthCancellation: true)
+        if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
+        try insertVerticalGlue(skip)
+    }
+
+    mutating func insertVerticalPenalty(_ penalty: Int64, afterDepthCancellation: Bool = false) throws {
         try drainPendingNativeSourceContributions()
         contributedPendingShrink = pendingVerticalFlex.shrink
-        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true)
+        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true,
+                                             afterDepthCancellation: afterDepthCancellation)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
@@ -2442,7 +2462,7 @@ struct ParagraphLayout {
                                        flex: flex, penalty: point.penalty)
         }
         let box = boxes[point.cut.boxes - 1]
-        return PageBreakCost.score(total: total(at: box) + point.trailingWidth, goal: goal,
+        return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: goal,
                                    flex: box.cumulativeFlex + flex, penalty: point.penalty)
     }
 
@@ -2454,20 +2474,14 @@ struct ParagraphLayout {
     }
 
     @discardableResult
-    private mutating func considerBreak(_ penalty: Int64, beforeLastGlue: Bool = false, atGlue: Bool = false,
-        hasNativePenaltyNode: Bool = false) throws -> Bool {
+    private mutating func considerBreak(_ penalty: Int64, atGlue: Bool = false,
+        hasNativePenaltyNode: Bool = false, afterDepthCancellation: Bool = false) throws -> Bool {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
             let generation = nativeOutputReturnGeneration
             var width = pendingVerticalWidth
-            var flex = pendingVerticalFlex
-            if beforeLastGlue, let glue = lastVerticalGlue, glue.widthSP != 0 {
-                width -= glue.widthSP + min(previousLine?.depth ?? 0, activeMaxDepth)
-                var excluded = PageFlex()
-                try excluded.add(glue)
-                flex = flex - excluded
-            }
+            let flex = pendingVerticalFlex
             var cut = currentCut()
             var depth = pendingOutputDepth
             if atGlue, let kern = pendingBreakBeforeKern {
@@ -2475,11 +2489,9 @@ struct ParagraphLayout {
                 depth = kern.outputDepth
                 if recordsNativeColumnNodes, case .kern? = nativeColumnNodes.last { cut.nativeNodes -= 1 }
             }
-            if beforeLastGlue, lastVerticalGlue?.widthSP != 0, recordsNativeColumnNodes {
-                if case .glue? = nativeColumnNodes.last { cut.nativeNodes -= 1 }
-            }
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: width,
                                       trailingFlex: flex, atGlue: atGlue, contributedDepth: depth,
+                                      afterDepthCancellation: afterDepthCancellation,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
             let cost = remember(point)
             guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,
@@ -2578,7 +2590,7 @@ struct ParagraphLayout {
         // LaTeX packs the chosen body to colht even when a manual vsize
         // assignment made TeX choose an earlier breakpoint.
         let packingGoal = assignedColumnHeight ?? (columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0))
-        var delta = packingGoal - (last.map(total(at:)) ?? 0) - point.trailingWidth - columnTopGlue.widthSP
+        var delta = packingGoal - (last.map(total(at:)) ?? 0) - point.widthFromBaseline - columnTopGlue.widthSP
         if placesFootnotes || !topFloats.isEmpty || !bottomFloats.isEmpty {
             let above = try FloatListMetrics(topFloats, active: floatGlues)
             let below = try FloatListMetrics(bottomFloats, active: floatGlues)
@@ -6250,7 +6262,7 @@ extension ParagraphLayout {
         self = enclosing
     }
 
-    private func negativeFloatSkip(_ glue: TeXGlue) -> TeXGlue {
+    private func negatedVerticalGlue(_ glue: TeXGlue) -> TeXGlue {
         TeXGlue(widthSP: -glue.widthSP,
             stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
             shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
@@ -6330,7 +6342,7 @@ extension ParagraphLayout {
                 // addpenalty cancels a nonzero last skip, then restores it
                 // after the penalty. Preserve both nodes for unvbox/vsplit.
                 if !holdHeadingBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
-                    nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+                    nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
                     nativeColumnNodes.append(.penalty(penalties.interline))
                     nativeColumnNodes.append(.glue(skip))
                 } else {
@@ -6382,7 +6394,7 @@ extension ParagraphLayout {
             nativeColumnNodes.append(.glue(p.inTextSep))
             if verticalCall {
                 let skip = pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)
-                nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+                nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
             }
         }
         pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
