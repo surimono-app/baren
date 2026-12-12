@@ -481,7 +481,19 @@ extension EngineJob {
         if unchanged {
             try checkBodyFontExtractionHelpers()
             try checkOmittedBodyFontHelpers(["split@name", "sub@sfcnt", "s@fct@ssub", "s@fct@sub",
-                "do@subst@correction", "tryif@simple", "@font@info", "@font@warning"])
+                "do@subst@correction", "tryif@simple", "@font@info"])
+            // The stock OT1 roman declarations use unscaled direct names
+            // or gen*. Neither calls the warning callback on an exact size.
+            // A substitution, scaling program or altered declaration may.
+            if try !hasKernelMeaning(controlToken("@font@warning"), named: "@font@warning") {
+                let descriptor = request.fields.joined(separator: "/")
+                guard let stock = Self.preloadedRomanAcquisitionShapes[descriptor],
+                      textShapeSpecification(descriptor) ?? stock == stock,
+                      !latinFontAdjustments.contains(descriptor),
+                      try nfssSizeRule(stock, at: request.sizeSP, descriptor: descriptor).1 == request.sizeSP else {
+                    throw fail("A redefined helper during NFSS body acquisition is unsupported: @font@warning")
+                }
+            }
         }
         guard body, !unchanged else { return false }
         try checkOmittedBodyFontHelpers(["define@newfont", "split@name"])
