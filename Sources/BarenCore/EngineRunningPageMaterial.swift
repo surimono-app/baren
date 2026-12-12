@@ -1,8 +1,16 @@
 // LaTeX-derived reset and packaging portions retain LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources and adaptations.
+// Preserve which local reset the already-packed header actually observed.
+struct IndexedRunningReset: Sendable {
+    let styleID: Int
+    let localEquations: Bool
+    let directSloppy: Bool
+}
+
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
+    var indexedReset: IndexedRunningReset? = nil
     let header: BarenPage
     var footer: BarenPage? = nil
     var footerHeight: Int64 = 0
@@ -41,6 +49,20 @@ extension EngineJob {
         "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
     ]
 
+    // The indexed path executes the original array reset and the class's
+    // normal-size selector. Neither an equal-value assignment nor an alias
+    // must replace one of the temporary frame meanings between the fields.
+    static let indexedRunningResetControls: Set<String> = [
+        "language", "document@default@language", "@normalcr", "\\", "sloppy", "sloppy ",
+        "@newlistfalse", "if@newlist", "@@if@newlist",
+        "@rightskip", "@flushglue", "z@skip",
+        "@dischyph", "@acci", "@accii", "@acciii", "-", "'", "`", "=", "@resetactivechars",
+        "ingather@false", "ifingather@", "inalign@false", "ifinalign@", "default@tag", "tag",
+        "dft@tag", "spread@equation", "@spread@equation", "reset@equation", "print@eqnum", "incr@eqnum",
+        "@xsetfontsize", "@typesizes", "@currsizeindex", "@adjustvertspacing", "@xp", "@nx",
+        "bigskipamount", "medskipamount", "smallskipamount", "jot", "@tempa", "def", "noexpand"
+    ]
+
     // Use storage identities as well as control meanings. A global write of
     // the original outer value still replaces the temporary frame value and
     // must survive the field group in TeX; comparing final values misses it.
@@ -52,9 +74,15 @@ extension EngineJob {
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 
+    // Include values read by the second field's reset as well as its
+    // assignment targets. A numbered write can bypass the original name.
+    static let indexedResetSkips = [11: "z@skip", 23: "@flushglue", 24: "smallskipamount",
+                                    25: "medskipamount", 26: "bigskipamount", 29: "@rightskip"]
+
     func recordRunningPageResetValue(_ name: String, global: Bool) {
-        if isPackingRunningPageMaterial, global, runningPageResetAssignment == nil,
-           Self.runningPageResetValueControls.contains(name) {
+        guard isPackingRunningPageMaterial, global, runningPageResetAssignment == nil else { return }
+        if Self.runningPageResetValueControls.contains(name)
+            || (Self.indexedRunningResetControls.contains(name) && runningPageResetTargets.contains(name)) {
             runningPageResetAssignment = name
         }
     }
@@ -109,7 +137,34 @@ extension EngineJob {
         guard standardOutputRelax("@typeset@protect") else {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
+        let indexed = try hasIndexedRunningHeads()
+        let equations = try indexed && hasLocalEquationReset()
+        let indexedReset: IndexedRunningReset?
+        if indexed {
+            for helper in ["@resetactivechars", "@newlistfalse", "@normalcr"] {
+                guard try hasKernelMeaning(controlToken(helper), named: helper) else {
+                    throw fail("Changed running-field reset helper in indexed page output: " + helper)
+                }
+            }
+            for (index, name) in Self.indexedResetSkips.sorted(by: { $0.key < $1.key }) {
+                guard case .skipRegister(index)? = getMeaning(controlToken(name)) else {
+                    throw fail("Changed running-field skip in indexed page output: " + name)
+                }
+            }
+            // At begin-document the initial sentinel is replaced by a
+            // character constant holding the selected language.
+            guard try hasStandardOutputResetMeaning("sloppy"),
+                  case .characterConstant? = getMeaning(controlToken("document@default@language")),
+                  case .dimensionRegister(53)? = getMeaning(controlToken("jot")),
+                  isOriginalPrimitive(controlToken("language")), isOriginalPrimitive(controlToken("iffalse")),
+                  isOriginalPrimitive(controlToken("noexpand")), isOriginalPrimitive(controlToken("let")) else {
+                throw fail("Changed running-field reset in indexed page output")
+            }
+            indexedReset = try IndexedRunningReset(styleID: id, localEquations: equations,
+                directSloppy: !hasKernelMeaning(controlToken("sloppy"), named: "sloppy"))
+        } else { indexedReset = nil }
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
+            if equations && name == "@arrayparboxrestore" { continue }
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed paragraph or color helper in live running material is unsupported")
             }
@@ -119,7 +174,9 @@ extension EngineJob {
         }
         let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
-        let resetNames = Self.runningPageResetControls.sorted()
+        let resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
+                                    : Self.runningPageResetControls
+        let resetNames = resetControls.sorted()
         let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
         func requireUnchangedFields() throws {
             for (name, meaning) in zip(fieldNames, fieldMeanings) {
@@ -156,6 +213,7 @@ extension EngineJob {
         pageProbeIndex = eventStart
         io.shippingPage = page
         activeOutputMarks = marks
+        runningPageResetTargets = resetControls
         isPackingRunningPageMaterial = true
         runningPageResetAssignment = nil
         isMeasuringNativeColumn = true
@@ -169,6 +227,7 @@ extension EngineJob {
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
             isPackingRunningPageMaterial = false
+            runningPageResetTargets = []
             runningPageFieldDepth = nil
             runningPageResetAssignment = nil
             isMeasuringNativeColumn = false
@@ -190,9 +249,22 @@ extension EngineJob {
             }
             // symbolList creates character tokens for dimension literals; it
             // is not a TeX lexer and must never receive control-sequence text.
-            var reset = controls(["let", "protect", "relax", "let", "label", "@gobble",
+            // The array reset precedes the typesetting reset. In particular
+            // \protect suppresses robust \sloppy there, but must be restored
+            // before \scriptsize and the actual marks are typeset.
+            var reset: [TeXToken] = []
+            if indexed {
+                // Model the list flag locally in each field. The physical
+                // reset still owns its sole global save and restoration.
+                reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
+                    "@resetactivechars", "let", "@@if@newlist", "if@newlist", "@newlistfalse",
+                    "@arrayparboxrestore", "let", "\\", "@normalcr"])
+            }
+            reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                 "let", "index", "@gobble", "let", "glossary", "@gobble",
-                "normalfont", "normalsize", "normalsfcodes", "@parboxrestore", "normalcolor", "lineskip"])
+                "normalfont", "normalsize", "normalsfcodes"])
+            if !indexed { reset += controls(["@parboxrestore"]) }
+            reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
             reset += symbolList("0pt", source) + controls(["baselineskip"])
             reset += footer ? controls(["footskip"]) : symbolList("0pt", source)
@@ -265,7 +337,7 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
-        return RunningPageMaterial(header: headerPage, footer: footerPage, footerHeight: footer.height,
+        return RunningPageMaterial(indexedReset: indexedReset, header: headerPage, footer: footerPage, footerHeight: footer.height,
             headerWrites: headerWrites, footerWrites: footerWrites)
     }
 }

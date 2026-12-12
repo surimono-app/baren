@@ -140,6 +140,19 @@ public struct LineMeasure: Sendable, Equatable {
 
 public struct LineBreakSettings: Sendable, Equatable {
     public var shape: [LineMeasure] = []
+    // TeX continues numbering paragraph lines after a display. Only
+    // layout within this package supplies an offset to the breaker.
+    package var precedingLines = 0
+
+    package func lineMeasure(at line: Int, width: Int64) -> LineMeasure {
+        if !shape.isEmpty { return shape[min(line, shape.count - 1)] }
+        let useHang = hangAfter >= 0 ? line >= hangAfter : line < -hangAfter
+        if useHang && hangingIndentSP != 0 {
+            return LineMeasure(indentSP: max(0, hangingIndentSP), widthSP: width - abs(hangingIndentSP))
+        }
+        return LineMeasure(indentSP: 0, widthSP: width)
+    }
+
     public var hangingIndentSP: Int64 = 0
     public var hangAfter: Int64 = 1
     public var left = TeXGlue()
@@ -332,19 +345,15 @@ public enum TeXLineBreaker {
         // The final explicit shape repeats. For a hanging paragraph the two
         // regimes meet after abs(hangafter) lines. Once the remaining widths
         // are identical, only fitness needs to distinguish competing paths.
-        let unequalLines = settings.shape.isEmpty
+        let shapedLines = settings.shape.isEmpty
             ? (settings.hangingIndentSP == 0 ? 0 : Int(abs(settings.hangAfter)))
             : settings.shape.count-1
+        let unequalLines = max(0, shapedLines - settings.precedingLines)
         // In TeX §835 the best candidates from easy_line itself survive the
         // transition to subsequent lines. lineCount is zero-based here.
         let finalDemeritGroup = max(0, unequalLines - 1)
         func lineMeasure(_ line: Int) -> LineMeasure {
-            if !settings.shape.isEmpty { return settings.shape[min(line, settings.shape.count-1)] }
-            let useHang = settings.hangAfter >= 0 ? line >= settings.hangAfter : line < -settings.hangAfter
-            if useHang && settings.hangingIndentSP != 0 {
-                return LineMeasure(indentSP: max(0, settings.hangingIndentSP), widthSP: measureSP - abs(settings.hangingIndentSP))
-            }
-            return LineMeasure(indentSP: 0, widthSP: measureSP)
+            settings.lineMeasure(at: line + settings.precedingLines, width: measureSP)
         }
         func geometry(_ start: Int, _ end: Int, _ line: Int) -> (shortfall: Int64, flex: LineElasticity) {
             let post = start > 0 ? items[start - 1].postBreakWidthSP : nil

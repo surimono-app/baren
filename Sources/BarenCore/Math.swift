@@ -126,6 +126,8 @@ public struct MathParameters: Equatable, Sendable {
     var requestedFontSizeSP: Int64?
     var declaredSizes: NFSSMathSizes?
     var verticalBracketWidthSP: Int64?
+    var displayWidthOverrideSP: Int64?
+    var displayIndentOverrideSP: Int64?
     var declaredSkewSlots: [String: UInt8] = [:]
     var declaredFonts: [String: NFSSMathFonts] = [:]
     public var familyFaces: [Int: String]

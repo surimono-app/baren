@@ -594,4 +594,123 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("Hyphenation table changes in a native column helper"), String(describing: $0))
         }
     }
+
+    // Same skips as the reference article class, but retain the small
+    // self-contained test class for the live output routine.
+    private let displaySetup = #"""
+    \newbox\displayrow
+    \abovedisplayskip=10pt plus 2pt minus 5pt
+    \abovedisplayshortskip=0pt plus 3pt
+    \belowdisplayshortskip=6pt plus 3pt minus 3pt
+    \belowdisplayskip=\abovedisplayskip
+    """#
+
+    func testLastboxExposesTheNaturalDisplayAndTheShiftedNumberedRow() throws {
+        let inspect = #"""
+        \setbox\held\vbox{\unvcopy255\unskip\unskip\setbox\displayrow\lastbox
+          \unskip\unskip\unpenalty\setbox\displayrow\lastbox
+          \typeout{ROW=\number\wd\displayrow/\number\ht\displayrow/\number\dp\displayrow}}
+        """#
+        let fraction = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+                                        action: inspect, before: displaySetup)
+        XCTAssertTrue(fraction.messages.contains("ROW=1733329/865699/449545"))
+        let rule = try XCTUnwrap(fraction.pages.first?.rules.first)
+        XCTAssertEqual(rule.xSP, 20_564_820)
+        XCTAssertEqual(rule.ySP, 9_619_343)
+
+        let numbered = try inTextColumn(#"\noindent A\par\begin{equation}x=Y\end{equation}Z."#,
+                                        action: inspect, before: displaySetup)
+        XCTAssertTrue(numbered.messages.contains("ROW=12192195/491520/163840"))
+        let x = try XCTUnwrap(numbered.pages.first?.runs.first { $0.text == "x" })
+        XCTAssertEqual(x.xSP, 19_217_244)
+        XCTAssertEqual(x.ySP, 10_437_919)
+    }
+
+    func testSplitDisplayKeepsItsRuleAndOriginalInterlineGlue() throws {
+        let doc = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+            action: #"\setbox\held=\vsplit255 to16pt\setbox255=\vbox{\box\held\kern2pt\unvbox255}"#,
+            before: displaySetup)
+        let row = try XCTUnwrap(doc.pages.first?.runs.first { $0.text == "x" })
+        XCTAssertEqual(row.ySP, 10_975_938)
+        let rule = try XCTUnwrap(doc.pages.first?.rules.first)
+        XCTAssertEqual(rule.xSP, 20_564_820)
+        XCTAssertEqual(rule.ySP, 10_798_991)
+    }
+
+    func testDisplayPenaltiesCutBeforeAndAfterTheActualRow() throws {
+        let doc = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+            action: #"\typeout{COL=\number\wd255/\number\ht255/\number\dp255}"#,
+            before: displaySetup + #"\predisplaypenalty=-10000 \postdisplaypenalty=-10000"#)
+        XCTAssertEqual(doc.pages.map { $0.rules.count }, [0, 1, 0])
+        XCTAssertEqual(doc.pages.flatMap(\.rules).first?.ySP, 8_898_447)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COL=") },
+            ["COL=22609920/36044800/0", "COL=12171625/36044800/327680", "COL=22609920/36044800/0"])
+    }
+
+    func testCopiedAndDiscardedDisplaysOwnTheirDeferredWrites() throws {
+        let body = #"\noindent A\[x\hbox{y\write16{ROW=F/\thepage}}\]Z."#
+        let copy = try inTextColumn(body, action: #"\setbox255=\vbox{\unvcopy255\unvbox255}"#, before: displaySetup)
+        XCTAssertEqual(copy.messages.filter { $0.hasPrefix("ROW=") }, ["ROW=F/1", "ROW=F/1"])
+        let drop = try inTextColumn(body, action: #"\setbox\held=\box255\setbox255=\vbox{\hbox{B}}"#,
+                                    before: displaySetup)
+        XCTAssertFalse(drop.messages.contains { $0.hasPrefix("ROW=") })
+        XCTAssertEqual(drop.pages.flatMap(\.runs).map(\.text).joined(), "B")
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\begin{equation}\label{e:x}x=Y\end{equation}B"#,
+            action: #"\setbox255=\vbox{\unvcopy255\unvbox255}"#, before: displaySetup)) { error in
+            XCTAssertTrue(String(describing: error).contains("duplicate destination"), String(describing: error))
+        }
+    }
+
+    private let shapedDisplay = #"""
+    \parshape=6 2pt 240pt 4pt 228pt 8pt 210pt 10pt 200pt 12pt 190pt 14pt 170pt
+    \everydisplay{\typeout{DIMS=\number\displaywidth/\number\displayindent}}
+    """#
+
+    func testDisplayAndResumedLinesUseTheirOwnShapeEntries() throws {
+        let body = #"\noindent Ag\[x=y\]Z.\[x=2\]B."#
+        let doc = try inTextColumn(body, action: #"\setbox255=\vbox{\unvbox255}"#,
+                                   before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("DIMS=") },
+                       ["DIMS=13762560/524288", "DIMS=11141120/917504"])
+        let tracked = doc.pages.flatMap(\.runs).filter { ["x", "Z", "B"].contains($0.text) }
+        XCTAssertEqual(tracked.map(\.xSP), [15_408_494, 9_585_951, 14_499_562, 9_717_023])
+        XCTAssertEqual(tracked.map(\.ySP), [9_651_487, 10_831_135, 11_617_567, 12_797_215])
+    }
+
+    func testHangAfterAndEveryDisplayUseTheActualMeasure() throws {
+        for (settings, x, z) in [
+            (#"\hangindent=22pt \hangafter=2 "#, Int64(20_028_782), Int64(10_241_311)),
+            (#"\hangindent=-22pt \hangafter=-3 "#, 18_586_990, 8_799_519),
+            (#"\everydisplay{\displaywidth=115pt \displayindent=21pt}"#, 13_147_502, 8_799_519)
+        ] {
+            let doc = try inTextColumn(#"\noindent Ag\[x=y\]Z."#, before: displaySetup + settings)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.first { $0.text == "x" }?.xSP, x, settings)
+            XCTAssertEqual(runs.first { $0.text == "Z" }?.xSP, z, settings)
+        }
+    }
+
+    func testShapedAlignmentPreservesTheShiftAcrossAForcedPageBreak() throws {
+        let doc = try inTextColumn(#"\noindent Ag$$\halign to\displaywidth{#\hfil\cr x\cr\noalign{\penalty-10000}y\cr}$$Z."#,
+            action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Agx", "yZ."])
+        let tracked = doc.pages.flatMap(\.runs).filter { ["x", "y", "Z"].contains($0.text) }
+        XCTAssertEqual(tracked.map(\.xSP), [9_323_807, 9_323_807, 9_585_951])
+        XCTAssertEqual(tracked.map(\.ySP), [10_306_847, 8_865_055, 10_306_847])
+    }
+
+    func testMarkOnlyLineAndVerticalDisplaySurviveUnboxing() throws {
+        let doc = try inTextColumn(#"\noindent\mark{{a}{b}}\[\frac{1}{2}\]Z."#,
+            action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.pages.first?.rules.first?.xSP, 16_041_247)
+        XCTAssertEqual(doc.pages.first?.rules.first?.ySP, 9_619_343)
+        for (body, expected) in [(#"\noindent Ag\par\[x\]Z."#, Int64(10_434_278)),
+                                  (#"\noindent Ag\par$$x$$Z."#, Int64(10_437_919))] {
+            let copy = try inTextColumn(body, action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup)
+            XCTAssertEqual(copy.pages.first?.runs.first { $0.text == "x" }?.ySP, expected, body)
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\[x\]Z."#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unspaced display"), String(describing: error))
+        }
+    }
 }

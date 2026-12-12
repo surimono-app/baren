@@ -511,6 +511,22 @@ extension EngineJob {
         }
     }
 
+    // Field patterns adapted from amsclass.dtx, LPPL-1.3c-or-later.
+    // See Notices/LaTeX-command-format.md. Pack the live macros, including
+    // their mark selection and folios, after the style has been selected.
+    func hasIndexedRunningHeads() throws -> Bool {
+        let even = try Self.standardOutputFontSymbols(
+            #"\setTrue{runhead}\normalfont\scriptsize\rlap{\thepage}\hfil"#
+            + #"\def\thanks{\protect\thanks@warning}\leftmark{}{}\hfil"#)
+        let odd = try Self.standardOutputFontSymbols(
+            #"\setTrue{runhead}\normalfont\scriptsize\hfil"#
+            + #"\def\thanks{\protect\thanks@warning}\rightmark{}{}\hfil\llap{\thepage}"#)
+        return standardOutputMacroSymbols(getMeaning(controlToken("@oddhead"))) == odd
+            && standardOutputMacroSymbols(getMeaning(controlToken("@evenhead"))) == even
+            && standardOutputMacroSymbols(getMeaning(controlToken("@oddfoot"))) == []
+            && standardOutputMacroSymbols(getMeaning(controlToken("@evenfoot"))) == []
+    }
+
     func checkRunningHeads() throws {
         if emptyRunningMaterial {
             try selectEmptyPageStyle(once: false)
@@ -518,6 +534,7 @@ extension EngineJob {
         }
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
         if try selectClassRunningHead(once: false) { return }
+        if try hasIndexedRunningHeads(), selectLiveRunningPage(once: false) { return }
         var heads = [("@oddhead", ["slshape","rightmark","hfil","thepage"])]
         if duplex { heads.append(("@evenhead", ["thepage","hfil","slshape","leftmark"])) }
         state.unsupportedHead = nil
