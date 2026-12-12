@@ -93,8 +93,9 @@ extension EngineJob {
             throw fail("Missing one-page top skip register")
         }
         // The exact first-page footer repeats the same global assignment.
-        // Its validated decimal folio has no intervening assignment to the
-        // skip. The empty header and the footer cannot observe a difference.
+        // validateStandardOutputFonts checks normalfont and its hooks,
+        // indexedFolioSize checks the live size selector and table, and the
+        // decimal folio cannot change the skip before that second store.
         // Delayed writes see the current value, including a change made after
         // \thispagestyle. Persist the assignment through every TeX save level.
         let value = glue(.numbered(index))

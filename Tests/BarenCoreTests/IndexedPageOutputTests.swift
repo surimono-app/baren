@@ -182,6 +182,12 @@ final class IndexedPageOutputTests: XCTestCase {
         \let\ps@titleleaf\ps@opening
         \thispagestyle{titleleaf}
         """#
+        XCTAssertThrowsError(try onePageStyle {
+            $0.replacingOccurrences(of: #"\thispagestyle{plain}"#,
+                with: select.replacingOccurrences(of: #"\let\@serieslogo\@empty"#, with: #"\def\@serieslogo{Journal}"#))
+        }) { error in
+            XCTAssertTrue(String(describing: error).contains("first-page series heading"), String(describing: error))
+        }
         let doc = try onePageStyle { $0.replacingOccurrences(of: #"\thispagestyle{plain}"#, with: select) }
         let plain = try onePageStyle()
         XCTAssertEqual(doc.messages, plain.messages)
@@ -190,7 +196,7 @@ final class IndexedPageOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.xSP), plain.pages.flatMap(\.runs).map(\.xSP))
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), plain.pages.flatMap(\.runs).map(\.ySP))
         for change in [
-            #"\def\@serieslogo{Journal}"#, #"\def\ps@plain{\typeout{LATE}}"#,
+            #"\def\@serieslogo{Journal}"#, #"\let\hss\relax"#, #"\def\ps@plain{\typeout{LATE}}"#,
             #"\def\ps@empty{\typeout{LATE}}"#, #"\def\ps@titleleaf{\typeout{LATE}}"#
         ] {
             XCTAssertThrowsError(try onePageStyle {
