@@ -81,6 +81,9 @@ struct NativeColumnMaterial {
     // Detached from the placement queue, not children of box 255. The
     // clear-page output routine sees them only through the register list.
     var floatQueues: NativeFloatQueues?
+    // footins is separate from box 255. Its writes are still pending copies
+    // until the original insertion lists have been packed and checked.
+    var footnotes: [ColumnFootnote] = []
 
     var deferredOperations: [Int] {
         let ordinary = Self.operations(in: nodes)

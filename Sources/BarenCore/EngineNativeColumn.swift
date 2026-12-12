@@ -126,6 +126,48 @@ extension EngineJob {
         return box
     }
 
+    private func exposeNativeFootnotes(_ notes: [ColumnFootnote], at source: SourcePoint) throws -> Int? {
+        guard !notes.isEmpty else { return nil }
+        guard case .characterConstant(let index)? = getMeaning(controlToken("footins")),
+              index != 255, state.boxes[index] == nil, state.counts[index] == 1000 else {
+            throw fail("A live column needs an empty unscaled footnote register", at: source)
+        }
+        var list: [PackedVerticalNode] = []
+        var writes: [Int] = []
+        for note in notes {
+            guard let material = note.material, material.register == index,
+                  let nodes = material.box.verticalList, material.box.writes.count == note.writes.count else {
+                throw fail("Missing or changed original footnote insertion", at: note.source)
+            }
+            list.append(contentsOf: nodes)
+            for (pending, stored) in zip(note.writes, material.box.writes) {
+                guard let operation = io.pending[pending], operation === io.storedWrites[stored] else {
+                    throw fail("A provisional footnote operation has a different owner", at: note.source)
+                }
+            }
+            writes.append(contentsOf: material.box.writes)
+        }
+        // TeX concatenates insertion lists. Packing the children and later
+        // unboxing this register creates fresh IDs for the same operations.
+        let packed = try packVerticalNodes(list, to: .natural, maxDepth: 1_073_741_823, at: source)
+        guard packed.writes.count == writes.count,
+              zip(packed.writes, writes).allSatisfy({ io.storedWrites[$0] === io.storedWrites[$1] }) else {
+            throw fail("The footnote register's operations do not match its raw nodes", at: source)
+        }
+        // Remove only the provisional copies for this column. Carried notes
+        // remain pending. Consuming, discarding or copying the real register
+        // below is ordinary TeX box ownership from this point on.
+        for note in notes {
+            for id in Set(note.writes) {
+                guard io.pending.removeValue(forKey: id) != nil else {
+                    throw fail("Missing provisional footnote operation", at: note.source)
+                }
+            }
+        }
+        storeBox(packed, in: index, global: true)
+        return index
+    }
+
     func needsLiveNativeColumnOutput() throws -> Bool {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.
@@ -264,6 +306,7 @@ extension EngineJob {
             return .deferredIO(id, savesPosition: false, source)
         }
         pageProbe = measurement
+        let footnoteRegister = try exposeNativeFootnotes(column.footnotes, at: source)
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
         // Verify the transfer before TeX can intentionally discard, split
         // or copy this box. A missing node must not look like a real discard.
@@ -305,6 +348,9 @@ extension EngineJob {
             throw fail("Unbalanced groups or pending assignment in a native column helper", at: source)
         }
         guard state.boxes[255] == nil else { throw fail("Output routine did not use all of box 255", at: source) }
+        if let index = footnoteRegister, state.boxes[index] != nil || saved[scope.depth].boxes[index] != nil {
+            throw fail("A native column helper retained the footnote insertion", at: source)
+        }
         let outputRegister = try scanArgument([controlToken("@outputbox")]) { try countIndex() }
         guard let result = state.boxes[outputRegister], let layout = pageProbe else {
             throw fail("A void native column output box has no page handoff", at: source)

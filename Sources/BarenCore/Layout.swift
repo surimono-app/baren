@@ -2600,6 +2600,23 @@ struct ParagraphLayout {
         let cut = point.cut
         let index = pages.count - 1
         var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
+        let transfersNotes = !useCustomOutput && placesFootnotes
+        if transfersNotes {
+            // Each insertion migrated from a line must belong to the selected
+            // prefix. Direct vertical insertions have no line mark. Neither is
+            // part of box 255 after TeX has extracted the insertion list.
+            var selected = Set(columnFootnotes.compactMap { $0.material?.box.id })
+            guard selected.count == cut.footnotes, cut.footnotes == columnFootnotes.count else {
+                throw BarenError("The selected footnotes require distinct original insertion boxes")
+            }
+            try originalNodes.removeAll { node in
+                guard case .mark(.footnote(let note), _) = node else { return false }
+                guard let original = note.material, selected.remove(original.box.id) != nil else {
+                    throw EngineDiagnostic(point: note.source, reason: "A migrated footnote has no selected insertion")
+                }
+                return true
+            }
+        }
         if point.bottomFill {
             let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
             if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
@@ -2634,14 +2651,16 @@ struct ParagraphLayout {
         }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
-            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty,
+            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
+                || (!columnFootnotes.isEmpty && !transfersNotes),
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                 penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
-            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [])
+            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
+            footnotes: transfersNotes ? columnFootnotes : [])
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
@@ -2771,6 +2790,10 @@ struct ParagraphLayout {
             pages[index].appendContents(of: nativeOutput.page, x: left,
                 y: top - firstBaselineOffset + nativeOutput.height)
             pendingIO[index] = nativeOutput.writes
+            // The returned output box now owns the only physical occurrences.
+            // Stock shipout must not append the provisional notes a second time.
+            columnFootnotes.removeAll(keepingCapacity: true)
+            footnoteReserve = 0
             adoptNativeColumnMaterial(nativeOutput.material)
             try setDimension("maxdepth", nativeOutput.maximumDepth)
         }

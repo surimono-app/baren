@@ -21,9 +21,16 @@ final class TeXFileState {
         case contents(ContentsRecord)
         case savePosition
     }
-    struct Deferred {
+    // Each occurrence has its own numeric ID. Repacking a stored list can
+    // change every ID without changing the operation, its source or order.
+    final class Deferred {
         let operation: Operation
         let point: SourcePoint
+
+        init(operation: Operation, point: SourcePoint) {
+            self.operation = operation
+            self.point = point
+        }
     }
     var entry = ""
     var captureInputs = false

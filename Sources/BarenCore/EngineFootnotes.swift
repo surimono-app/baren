@@ -11,6 +11,19 @@ public struct ColumnFootnote: Sendable {
     var singleBox = true
     let writes: [Int]
     let source: SourcePoint
+    var material: NativeFootnoteInsertion?
+}
+
+// Keep raw vertical nodes out of the by-value layout mark. The provisional
+// page is sufficient for stock placement, but never for a live unvbox.
+final class NativeFootnoteInsertion: Sendable {
+    let register: Int
+    let box: StoredHorizontalBox
+
+    init(register: Int, box: StoredHorizontalBox) {
+        self.register = register
+        self.box = box
+    }
 }
 
 struct FootnoteSeparator: Sendable {
@@ -44,8 +57,10 @@ extension EngineJob {
         for index in page.rules.indices {
             if let id = page.rules[index].deferredIO { page.rules[index].deferredIO = replacements[id] }
         }
+        let original = state.boxes[index] == nil ? NativeFootnoteInsertion(register: index, box: note) : nil
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
-                                            skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0, singleBox: bodyBoxes <= 1, writes: writes, source: point)))
+            skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0,
+            singleBox: bodyBoxes <= 1, writes: writes, source: point, material: original)))
     }
 
     // LaTeX evaluates the rule only when assembling a column. A later
