@@ -12,6 +12,7 @@ public struct ColumnFootnote: Sendable {
     let writes: [Int]
     let source: SourcePoint
     var material: NativeFootnoteInsertion?
+    var migratedFromLine = false
 }
 
 // Keep raw vertical nodes out of the by-value layout mark. The provisional

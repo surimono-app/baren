@@ -142,7 +142,7 @@ extension EngineJob {
             list.append(contentsOf: nodes)
             for (pending, stored) in zip(note.writes, material.box.writes) {
                 guard let operation = io.pending[pending], operation === io.storedWrites[stored] else {
-                    throw fail("A provisional footnote operation has a different owner", at: note.source)
+                    throw fail("A provisional footnote operation differs from the stored operation", at: note.source)
                 }
             }
             writes.append(contentsOf: material.box.writes)

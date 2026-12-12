@@ -34,7 +34,7 @@ if __name__ == '__main__':
                     args.keep.resolve() if args.keep else None,
                     fixtures=FIXTURES, boundary_reasons=BOUNDARIES, trace_prefix='COL:',
                     require_reference_format=True,
-                    scope='Seventeen finite native-column inputs: actual box255 ownership, live '
+                    scope='Eighteen finite native-column inputs: actual box255 ownership, live '
                           'helper execution, copied/discarded writes, natural glue, page carry, '
                           'returned height/depth, local/global maximum-depth restoration, physical folio and output-group lifetime. '
                           'Case 12 hands off an actual footnote insertion. The [t] float in case 11 and the depth at or below '
