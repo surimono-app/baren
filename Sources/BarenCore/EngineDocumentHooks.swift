@@ -107,6 +107,55 @@ extension EngineJob {
         }
     }
 
+    private var requestsDVIStockDriver: Bool {
+        let options: Set<String> = ["dvips", "xdvi", "oztex"]
+        return !(loader.loaded["graphics.sty"] ?? []).isDisjoint(with: options) ||
+            loader.globalOptions.contains { options.contains($0.key) }
+    }
+
+    // The standard profile internally selects DVI-mode graphics. Capture
+    // the two primitive tokens separately at package load: the same driver
+    // also defines a raw PostScript hook which must not enable rotations.
+    private var usesImplicitDVIPSTransforms: Bool {
+        let name = "dvips.def"
+        guard engineProfile == .standard, !requestsDVIStockDriver,
+              case .macro(let driver)? = getMeaning(controlToken("Gin@driver")),
+              driver.prefix.isEmpty, driver.delimiters.isEmpty, driver.optionalFirst == nil,
+              driver.documentArguments == nil, !driver.isLong, !driver.isOuter, !driver.isProtected,
+              driver.body.count == name.utf8.count else { return false }
+        return zip(driver.body, name.unicodeScalars).allSatisfy { token, scalar in
+            !token.protected && !token.frozenRelax &&
+            token.symbol == .character(scalar, scalar == "." ? 12 : 11)
+        }
+    }
+
+    func captureGraphicsRotation() {
+        loader.graphicsRotation = nil
+        guard usesImplicitDVIPSTransforms else { return }
+        func origin(_ name: String) -> SourcePoint? {
+            guard case .macro(let macro)? = getMeaning(controlToken(name)),
+                  macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+                  macro.documentArguments == nil, !macro.isOuter, !macro.isProtected,
+                  let first = macro.body.first, first.symbol == .control("special"),
+                  !first.protected, !first.frozenRelax,
+                  first.point.file == "dvips.def" else { return nil }
+            return first.point
+        }
+        if let start = origin("Grot@start"), let end = origin("Grot@end"), start != end {
+            loader.graphicsRotation = (start, end)
+        }
+    }
+
+    func allowsGraphicsRotation(_ rotation: RotationSpecial) -> Bool {
+        if engineProfile == .dvi { return true }
+        guard let pair = loader.graphicsRotation, usesImplicitDVIPSTransforms else { return false }
+        switch rotation.body {
+        case .begin: return rotation.source == pair.start
+        case .end: return rotation.source == pair.end
+        case .pdfSave, .matrix: return false
+        }
+    }
+
     // The graphics driver also computes stock in a begin-document callback.
     // Our DVI-format macros select dvips.def by default. Its conditional stock
     // calculation corresponds to the one in pdftex.def at normal magnification.
@@ -119,8 +168,7 @@ extension EngineJob {
             guard engineProfile != .pdfTeX else { return false }
             // An author who explicitly selected dvips asked for DVI specials;
             // pdfTeX ignores that stock declaration when writing a physical PDF.
-            let requested = (loader.loaded["graphics.sty"] ?? []).union(loader.globalOptions.map(\.key))
-            if !requested.isDisjoint(with: ["dvips", "xdvi", "oztex"]) { return true }
+            if requestsDVIStockDriver { return true }
         }
         if driver == "dvips.def", let width = paper?.width, let height = paper?.height {
             try setDimension("pdfpagewidth", width, global: false)

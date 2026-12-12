@@ -49,7 +49,10 @@ split-box and float-page cases. The class's initial column selection performs it
 before later preamble wrappers take effect. The float-page case transfers the original
 deferred vbox and executes the final void call after the float page ships.
 
-The default Baren `pdflatex` profile still selects DVI-mode macros. Select
+The default Baren `pdflatex` profile selects DVI-mode macros and accepts
+the typed rotations from their implicitly selected graphics driver. Its
+page geometry and callback trace are checked against the DVI original.
+Classic DVI export still requires the explicit `latex` profile. Select
 `--latex-engine pdflatex --engine-profile pdftex` to exercise the direct
 driver. The pinned format starts with `pdfoutput=1`. The original observation
 above forces `-output-format=pdf`, for which pdfTeX reports `pdfoutput=2`.

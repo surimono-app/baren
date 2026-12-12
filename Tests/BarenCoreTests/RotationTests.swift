@@ -355,6 +355,62 @@ final class RotationTests: XCTestCase {
         }
     }
 
+    private func compatibilityDriver(_ body: String, options: String = "", global: String = "",
+                                     selector: String = #"\def\Gin@driver{dvips.def}"#,
+                                     profile: BarenEngineProfile = .standard) throws -> PageDocument {
+        let preamble = #"\documentclass"# + global + #"{baren}\usepackage"# + options + #"{graphics}\pagestyle{empty}"#
+        let source = preamble + #"\begin{document}\noindent "# + body + #"\end{document}"#
+        let graphics = #"\DeclareOption*{}\ProcessOptions\relax "# + selector + #"\input{dvips.def}"#
+            + #"\let\turnStart\Grot@start\let\turnEnd\Grot@end"#
+        let driver = #"\def\Grot@start{"# + start() + #"}\def\Grot@end{"# + end + "}"
+            + #"\def\Gin@PS@raw#1{\special{ps: #1}}"#
+        return try Baren.compile(entry: "main.tex",
+            files: ["main.tex": source, "graphics.sty": graphics, "dvips.def": driver],
+            fontProfile: .computerModern, engineProfile: profile)
+    }
+
+    func testStandardProfileAcceptsDriverRotationThroughSavedBoxesAndAliases() throws {
+        let doc = try compatibilityDriver(
+            #"\let\save\turnStart\setbox0=\hbox{\save AB\turnEnd}\copy0 X\box0"#)
+        XCTAssertEqual(doc.inputs, ["main.tex", "graphics.sty", "dvips.def"])
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.text).joined(), "ABXAB")
+        XCTAssertEqual(runs.map(\.quarterTurns), [.left, .left, nil, .left, .left])
+    }
+
+    func testStandardProfileRequiresTheLiveDriverAndRejectsRawSpecials() throws {
+        let pair = #"\turnStart AB\turnEnd"#
+        for option in ["[dvips]", "[xdvi]", "[oztex]"] {
+            XCTAssertThrowsError(try compatibilityDriver(pair, options: option)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try compatibilityDriver(pair, global: "[dvips]")) {
+            XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+        }
+        for selector in [#"\def\Gin@driver{other.def}"#, #"\def\Gin@driver#1{dvips.def}"#,
+                         #"\def\Gin@driver{\errmessage{Do not expand}}"#, ""] {
+            XCTAssertThrowsError(try compatibilityDriver(pair, selector: selector)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+            }
+        }
+        for raw in [start() + "AB" + end, start() + #"\turnEnd"#, #"\turnStart X"# + end] {
+            XCTAssertThrowsError(try compatibilityDriver(raw)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+            }
+        }
+        let viaRawHook = #"\makeatletter\Gin@PS@raw{gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate}AB\Gin@PS@raw{currentpoint grestore moveto}"#
+        XCTAssertThrowsError(try compatibilityDriver(viaRawHook)) {
+            XCTAssertTrue(String(describing: $0).contains("requires the latex DVI profile"), String(describing: $0))
+        }
+        XCTAssertEqual(try compatibilityDriver(viaRawHook, profile: .dvi).pages[0].runs.map(\.quarterTurns),
+                       [.left, .left])
+        XCTAssertThrowsError(try compatibilityDriver(pair, profile: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("DVI specials are unsupported"))
+        }
+    }
+
+    // Raw directives in the document never select a graphics driver.
     func testRotationRequiresTheExplicitDVIProfile() throws {
         let source = #"\documentclass{baren}\begin{document}\noindent "# + start() + "AB" + end + #"\end{document}"#
         for profile in [BarenEngineProfile.standard, .pTeX, .upTeX] {

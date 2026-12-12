@@ -1202,7 +1202,7 @@ extension EngineJob {
             } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
-                guard !instruction.isRotation || engineProfile == .dvi else {
+                if case .rotation(let rotation) = instruction.body, !allowsGraphicsRotation(rotation) {
                     throw fail("Graphics rotation special requires the latex DVI profile", at: t.point)
                 }
                 emit(.pgfSpecial(instruction, t.point))

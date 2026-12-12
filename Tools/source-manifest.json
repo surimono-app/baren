@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 48378,
-      "sha256": "d1c535e673f5e3ddad784d72a4854ee6e0d89a8ec0d6b2385fbb08049f26b86b",
+      "bytes": 48520,
+      "sha256": "d039ad8f8a8f3e9f32957d4aee87f8d2b4b591482dcd1febb6bd4718488f4d71",
       "mode": "100644"
     },
     {
@@ -1204,8 +1204,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineClassLoader.swift",
-      "bytes": 41649,
-      "sha256": "7eb01be571b11b7eff0ebc965abc24a522246cbfc1289bd12cf837adf4f7b979",
+      "bytes": 41788,
+      "sha256": "9a210fa7fd3bc4a45627257c483272818227d57edebd0520537ced4c3feedddf",
       "mode": "100644"
     },
     {
@@ -1264,8 +1264,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentHooks.swift",
-      "bytes": 24249,
-      "sha256": "e12671b04fa66077e078e3566cad873050b3bb502057a57376d29341f19dcf4b",
+      "bytes": 26608,
+      "sha256": "73b9c5c090eb39bd0b05ea4fc1150b51b94f177e58fb1585e7a8c9c7312c86c5",
       "mode": "100644"
     },
     {
@@ -1294,8 +1294,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 104747,
-      "sha256": "27d5f670839dd9adfcf013191d59561a059099811074116dc8be82bb584d9957",
+      "bytes": 104773,
+      "sha256": "04ba121f96b058dfe8a679111d28ef91e3e73764e282254a8a094ba981a487ce",
       "mode": "100644"
     },
     {
@@ -5404,8 +5404,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 21996,
-      "sha256": "80c67169d28fdfbdbd4bc3214be17f8fdcdee5f3187ecc2ac6e7224562ad8c83",
+      "bytes": 25617,
+      "sha256": "d7c7d8f55f849b715f9b136c0b060420a455b1e09f1aa6054ca006d355bc5b64",
       "mode": "100644"
     },
     {
@@ -15886,8 +15886,8 @@
     },
     {
       "path": "Tests/Fixtures/graphics-rotation/README.md",
-      "bytes": 3329,
-      "sha256": "8244d8000b9ae39d7f97c756acceb6937c0d0375751376082c01cb693c8ec9d6",
+      "bytes": 3641,
+      "sha256": "c5b7e88a7c502f298aad611c1d8f5cc70efdf1b153353dfeb71dd6390dec9970",
       "mode": "100644"
     },
     {
@@ -17068,8 +17068,8 @@
     },
     {
       "path": "Tests/Fixtures/landscape-output/README.md",
-      "bytes": 3994,
-      "sha256": "123cea30d6db9e87071018444fc2a5b1204349e9789f6a9a4eab1f57182c1a51",
+      "bytes": 4206,
+      "sha256": "f80db9b53dea5b1ad4a54e891ae5cae8a4f2b2ed039e58d2a1585533621f8209",
       "mode": "100644"
     },
     {
@@ -31252,8 +31252,8 @@
     },
     {
       "path": "Tools/verify_graphics_drivers.py",
-      "bytes": 10806,
-      "sha256": "9adfaf2533b07cec5fa48ddc700fbfd0da4d59cab5468bd8b48cc3db060e5478",
+      "bytes": 11411,
+      "sha256": "82636dab2a1178d51bde5e10e3042964d841720e8d65d28d7d62f36ddc73e4ce",
       "mode": "100644"
     },
     {
