@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/tools/longtable.sty": "2edba19b65e00fff3698477080eb1582379f6561fd4760d8864278ffb003cac7"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "at-page-edge.tex": {
+      "sha256": "303aecd88da98a9b9815ad5670beb833102265983f0b283be57ce8e2ef9ef352",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "depth-and-kern.tex": {
+      "sha256": "01234a372a2190f4a9041f535e129eea1fdf2118d702361665df4b5c51c1fcda",
+      "exit": 0,
+      "trace": [
+        "STATUS=line:655360/0",
+        "STATUS=before:655360/0",
+        "STATUS=held:655360/0",
+        "STATUS=pair:1114112/0",
+        "STATUS=after:1245184/0",
+        "STATUS=mixed:1441792/65536",
+        "STATUS=forced:1376256/65536"
+      ],
+      "errors": []
+    },
+    "inside-paragraph.tex": {
+      "sha256": "05a7bc70d5274fa12277e806b93b5748602ad1ef33bd51158a67ab508d295627",
+      "exit": 0,
+      "trace": [
+        "STATUS=before:655360/0",
+        "STATUS=start:1310720/327680",
+        "STATUS=empty:1310720/327680",
+        "STATUS=after:1310720/327680",
+        "STATUS=during:1507328/393216",
+        "STATUS=complete:2162688/393216"
+      ],
+      "errors": []
+    },
+    "repeated-head.tex": {
+      "sha256": "285117e7abc3d0b942fc36f9c9b5f5848bea0b0b94274a18a3841f9a11e8db78",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "section-and-group.tex": {
+      "sha256": "92f9d5b20b565b5e198168125b98fbf573aa5e8a56cd4f382902d8a45b615d52",
+      "exit": 0,
+      "trace": [
+        "STATUS=heading:1487847/0",
+        "STATUS=pending:1487847/0",
+        "STATUS=contributed:2274279/262144",
+        "STATUS=inside:2274279/0",
+        "STATUS=back:2274279/0",
+        "STATUS=line:2877211/0"
+      ],
+      "errors": []
+    },
+    "skip-and-par.tex": {
+      "sha256": "2d0d967dfadd88ddd71213b29efe7d61ce270abaf0aa348be7c5505e207ee8c3",
+      "exit": 0,
+      "trace": [
+        "STATUS=line:655360/0",
+        "STATUS=pending:655360/0",
+        "STATUS=first:1245184/393216",
+        "STATUS=next:1245184/393216",
+        "STATUS=assign:1245184/0",
+        "STATUS=after:1376256/196608",
+        "STATUS=repeat:1376256/196608",
+        "STATUS=box:2162688/196608"
+      ],
+      "errors": []
+    }
+  }
+}

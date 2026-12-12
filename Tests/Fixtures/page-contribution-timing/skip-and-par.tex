@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\observe#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\begin{document}
+\noindent Start\par
+\penalty0\observe{line}
+\vskip9pt plus4pt minus6pt\observe{pending}
+\par\observe{first}
+\vskip2pt minus3pt\observe{next}
+\begingroup\pageshrink=0pt\endgroup\observe{assign}
+\endgraf\observe{after}
+\par\observe{repeat}
+\hbox{Later}\observe{box}
+\end{document}

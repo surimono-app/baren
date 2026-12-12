@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\observe#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\begin{document}
+\section*{Morning}
+\par\penalty0\observe{heading}
+\vskip12pt plus4pt minus4pt\observe{pending}
+\par\observe{contributed}
+\ifdim\pageshrink>0pt\pageshrink=0pt\fi
+\setbox0=\vbox{\vskip8pt minus2pt\par\observe{inside}Z}
+\observe{back}
+\hbox{Outside}\observe{line}
+\end{document}
