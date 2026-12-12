@@ -154,9 +154,9 @@ extension EngineJob {
         }
     }
 
-    func updateOutputColumnDimensions(_ captured: (height: Int64, room: Int64)? = nil) {
+    func updateOutputColumnDimensions(_ captured: (height: Int64, room: Int64)? = nil, verticalSize: Int64? = nil) {
         guard let dimensions = captured ?? pageProbe?.outputColumnDimensions else { return }
-        for (name, value) in [("@colht", dimensions.height), ("@colroom", dimensions.room), ("vsize", dimensions.room)] {
+        for (name, value) in [("@colht", dimensions.height), ("@colroom", dimensions.room), ("vsize", verticalSize ?? dimensions.room)] {
             state.dimensions[name] = value
             for index in saved.indices { saved[index].dimensions[name] = value }
         }

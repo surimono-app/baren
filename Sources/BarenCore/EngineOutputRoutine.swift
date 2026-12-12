@@ -140,6 +140,7 @@ struct StandardOutputTransition {
     var ships: Bool
     var writes: [ShippedTeXOperation]
     var columnDimensions: (height: Int64, room: Int64)? = nil
+    var verticalSizeOverride: Int64? = nil
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
     var isFirstPhysicalPage = false
@@ -194,7 +195,7 @@ extension EngineJob {
             // writes, and also after a float-only output cycle. Keep the
             // column values at that point instead of reading a later page.
             if let dimensions = transition.columnDimensions {
-                updateOutputColumnDimensions(dimensions)
+                updateOutputColumnDimensions(dimensions, verticalSize: transition.verticalSizeOverride)
             }
             if transition.penalty != nil || (transition.ships && !transition.directShipout) {
                 // Standard output closes an output group too. Discards from

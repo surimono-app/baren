@@ -1049,6 +1049,43 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["1", "FB2"])
     }
 
+    func testCrowdedDeferredFloatContributesItsPenaltyBeforeTheEmptyBox() throws {
+        let observe = #"""
+        \typeout{SIZE=\number\vsize/\number\@colroom}%
+        \setbox\held\vbox{\unvcopy255\setbox0\lastbox
+          \edef\saved{PEN=\number\lastnodetype/\number\lastpenalty/\number\lastskip}\typeout{\saved}%
+          \unskip\edef\saved{PEN=\number\lastnodetype/\number\lastpenalty/\number\lastskip}\typeout{\saved}%
+          \unpenalty\edef\saved{PEN=\number\lastnodetype/\number\lastpenalty/\number\lastskip}\typeout{\saved}}
+        """#
+        for (suffix, tail) in [
+            ("", ["PEN=13/0/0", "PEN=13/0/0", "PEN=1/0/0"]),
+            (#"\vskip4pt\relax"#, ["PEN=11/0/262144", "PEN=13/0/0", "PEN=11/0/-262144"]),
+            (#"\@nobreaktrue"#, ["PEN=13/10000/0", "PEN=13/10000/0", "PEN=1/0/0"])
+        ] {
+            let doc = try inTextColumn(#"""
+            \global\@colroom=12pt\relax\noindent Ag\par\#(suffix)
+            \begin{figure}[h]\noindent F\end{figure}
+            \typeout{ROOM=\number\@colroom}\noindent B
+            """#, action: observe)
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("SIZE=") }, "SIZE=1073741823/786432", suffix)
+            XCTAssertEqual(Array(doc.messages.filter { $0.hasPrefix("PEN=") }.prefix(3)), tail, suffix)
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("ROOM=") }, "ROOM=34286252", suffix)
+        }
+    }
+
+    func testEmptyColumnAfterHereFloatInsertsTheBaselineGlueOnce() throws {
+        let doc = try inTextColumn(#"""
+        \global\@colroom=14pt\relax\intextsep=0pt\relax
+        \begin{figure}[!h]\noindent F\end{figure}
+        \noindent B
+        """#, action: #"""
+        \setbox\held\vbox{\unvcopy255\setbox0\lastbox
+          \edef\saved{TAIL=\number\pagetotal/\number\lastskip}\typeout{\saved}}
+        """#)
+        XCTAssertEqual(doc.messages.first { $0.hasPrefix("TAIL=") }, "TAIL=1441792/786432")
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F", "B"])
+    }
+
     func testCrowdedColumnAfterTextRetainsDepthAndPendingGlue() throws {
         for (prefix, total) in [(#"\noindent Ag\par"#, 782791),
                                 (#"\noindent Ag\par\vskip4pt\relax"#, 1044935)] {
@@ -1080,7 +1117,8 @@ final class NativeColumnOutputTests: XCTestCase {
         \global\@colroom=38pt\relax
         \begin{figure}[!t]\noindent F\write16{FL=F/\thepage}\end{figure}
         \typeout{PH=\thepage/\number\@colroom}\noindent B
-        """#)
+        """#, action: #"\typeout{SIZE=\number\vsize/\number\@colroom}"#)
+        XCTAssertEqual(doc.messages.first { $0.hasPrefix("SIZE=") }, "SIZE=36044800/731820")
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F", "B"])
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") || $0.hasPrefix("PH=") },
                        ["FL=F/1", "PH=2/36044800"])

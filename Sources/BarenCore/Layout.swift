@@ -6357,12 +6357,6 @@ extension ParagraphLayout {
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool, laterMarks: Int = 0) throws {
         observeVerticalNode(nil)
-        var restoredGoal = false
-        defer {
-            if !restoredGoal { restoreFloatColumnGoal() }
-            standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-                columnDimensions: outputColumnDimensions))
-        }
         // A migrated float contributes its special penalty after the line.
         // As for a vertical call, an overfull page may have to break before
         // deciding which column owns this box and its pending operations.
@@ -6378,6 +6372,7 @@ extension ParagraphLayout {
         let p = box.placement
         if p.spanning {
             deferredFloats.append(box)
+            try recordFloatPlacement()
             return
         }
         let flexible = p.options.contains("!")
@@ -6394,7 +6389,7 @@ extension ParagraphLayout {
         if blocked || (!flexible && count >= limits.totalCount) {
             if let register = p.register { try deferStockFloatRegister?(register, box.source) }
             deferredFloats.append(box)
-            try finishCrowdedFloatOutput(goal: specialGoal)
+            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || p.noBreak)
             return
         }
         guard p.options.contains("h"), !atBottom,
@@ -6404,7 +6399,7 @@ extension ParagraphLayout {
                 if let register = p.register { try deferStockFloatRegister?(register, box.source) }
                 deferredFloats.append(box)
             }
-            try finishCrowdedFloatOutput(goal: specialGoal)
+            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || p.noBreak)
             return
         }
 
@@ -6415,15 +6410,7 @@ extension ParagraphLayout {
         let cut = currentCut()
         if recordsNativeColumnNodes {
             if hasBody {
-                // addpenalty cancels a nonzero last skip, then restores it
-                // after the penalty. Preserve both nodes for unvbox/vsplit.
-                if !holdHeadingBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
-                    nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
-                    nativeColumnNodes.append(.penalty(penalties.interline))
-                    nativeColumnNodes.append(.glue(skip))
-                } else {
-                    nativeColumnNodes.append(.penalty(holdHeadingBreak ? PageBreakCost.forbidden : penalties.interline))
-                }
+                appendFloatPenalty(noBreak: holdHeadingBreak || p.noBreak)
                 nativeColumnNodes.append(.glue(p.inTextSep))
             } else {
                 nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
@@ -6459,8 +6446,7 @@ extension ParagraphLayout {
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
         contributedPendingShrink = 0
-        restoreFloatColumnGoal()
-        restoredGoal = true
+        try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? specialGoal : nil)
         let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
@@ -6487,7 +6473,19 @@ extension ParagraphLayout {
         // introduces a second break that retains the in-text gap on page one.
         glueBreakAllowed = false
         cursor = bottom + p.inTextSep.widthSP
-        try finishCrowdedFloatOutput(goal: specialGoal)
+        if try ejectCrowdedFloatColumn(goal: specialGoal, afterHere: true) { try prepareFloatColumn() }
+    }
+
+    // The held list was unboxed in a fresh output group. Its prevdepth
+    // is ignored, so addpenalty cancels just the last nonzero skip.
+    private mutating func appendFloatPenalty(noBreak: Bool) {
+        if !noBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
+            nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
+            nativeColumnNodes.append(.penalty(penalties.interline))
+            nativeColumnNodes.append(.glue(skip))
+        } else {
+            nativeColumnNodes.append(.penalty(noBreak ? PageBreakCost.forbidden : penalties.interline))
+        }
     }
 
     private mutating func reserveAtMargin(_ box: TypesetFloat, used: Int64, mayMoveHereToTop: Bool) -> Bool {
@@ -6659,28 +6657,60 @@ extension ParagraphLayout {
             }
             // A room assignment in the source *after* the prior output
             // must not create a column before the next float is admitted.
-            if !waiting.isEmpty || !spanningTop.isEmpty || columnHeading != nil {
+            let placed = !topFloats.isEmpty || !bottomFloats.isEmpty
+            if placed || !spanningTop.isEmpty || columnHeading != nil {
+                if placed { try recordFloatPlacement() }
                 try ejectCrowdedFloatColumn()
             }
         }
     }
 
-    private mutating func finishCrowdedFloatOutput(goal: Int64) throws {
-        if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
+    private var needsEmptyColumn: Bool {
+        let room = currentColumnRoom
+        return room < textHeight && room < leading * 3 / 2
+    }
+
+    // Publish reservations before a nested physical output can observe
+    // them. A forced empty column leaves vsize at the special output goal.
+    private mutating func recordFloatPlacement(crowdedGoal: Int64? = nil) throws {
+        if let crowdedGoal { pageGoal = crowdedGoal - footnoteReserve }
+        else { restoreFloatColumnGoal() }
+        standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
+            columnDimensions: outputColumnDimensions, verticalSizeOverride: crowdedGoal))
+        try finishStandardOutput(closeEntry: false)
+    }
+
+    private mutating func finishMarginPlacement(goal: Int64, noBreak: Bool) throws {
+        try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? goal : nil)
+        if needsEmptyColumn {
+            if recordsNativeColumnNodes, !boxes.isEmpty { appendFloatPenalty(noBreak: noBreak) }
+            if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
+        } else if !boxes.isEmpty, noBreak || (lastVerticalGlue?.widthSP ?? 0) == 0 {
+            try insertVerticalPenalty(noBreak ? PageBreakCost.forbidden : penalties.interline)
+        }
     }
 
     // @emptycol contributes an actual empty vbox followed by a forced
     // penalty. This can also happen when the last float was deferred.
     @discardableResult
-    private mutating func ejectCrowdedFloatColumn(goal: Int64? = nil) throws -> Bool {
-        let room = currentColumnRoom
-        guard (needPage || goal != nil), room < textHeight, room < leading * 3 / 2 else { return false }
+    private mutating func ejectCrowdedFloatColumn(goal: Int64? = nil, afterHere: Bool = false) throws -> Bool {
+        guard (needPage || goal != nil), needsEmptyColumn else { return false }
         try ensurePage(preparingFloats: false)
         if let goal { pageGoal = goal - footnoteReserve }
         let cut = currentCut()
         let baseline: Int64
         let flex: PageFlex
         if let last = boxes.last {
+            // An actual here-box, unlike an unboxed held list, sets
+            // prevdepth to zero before the kernel appends its empty vbox.
+            if afterHere {
+                let gap = leading < lineSkipLimit
+                    ? pageGlues["lineskip"] ?? TeXGlue(widthSP: lineSkip)
+                    : pageGlues["baselineskip"] ?? TeXGlue(widthSP: leading)
+                if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(gap)) }
+                pendingVerticalWidth += gap.widthSP
+                try pendingVerticalFlex.add(gap)
+            }
             baseline = last.baseline + last.depth + pendingVerticalWidth
             flex = last.cumulativeFlex + pendingVerticalFlex
         } else {
