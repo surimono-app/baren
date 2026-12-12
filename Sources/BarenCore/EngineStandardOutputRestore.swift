@@ -16,7 +16,8 @@ private struct StandardOutputPersistentLayout: Equatable {
 }
 
 extension EngineJob {
-    func executeStandardOutputParagraphReset() throws {
+    func executeStandardOutputParagraphReset(selector: String?) throws -> String? {
+        var finalSelector = selector
         let changed = try !hasKernelMeaning(controlToken("@arrayparboxrestore"), named: "@arrayparboxrestore")
         let style = standardOutputPageContext?.transition.standardParagraphResetStyle
         if changed {
@@ -88,7 +89,7 @@ extension EngineJob {
                   (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
                 throw fail("Box callbacks in the standard output paragraph reset are unsupported")
             }
-            if pageProfileActive, !usesBuiltinDocumentClass { try validateStandardOutputFonts() }
+            if pageProfileActive, !usesBuiltinDocumentClass { finalSelector = try validateStandardOutputFonts() }
             for name in ["reset@font", "sloppy"] {
                 guard try hasKernelMeaning(controlToken(name), named: name) else {
                     throw fail("A redefined " + name + " during standard page output is unsupported")
@@ -96,5 +97,6 @@ extension EngineJob {
             }
         }
         events.removeSubrange(eventStart..<events.count)
+        return finalSelector
     }
 }

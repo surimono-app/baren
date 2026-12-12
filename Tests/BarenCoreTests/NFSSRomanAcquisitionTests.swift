@@ -49,7 +49,7 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
                      "14-series-cache-and-scope.tex", "15-series-program-observation.tex",
                      "16-series-register-identity.tex", "17-series-aftergroup.tex",
                      "18-normalfont-cancels-series.tex", "negative/series-adjustment.tex",
-                     "negative/series-default-after-pending.tex"] {
+                     "negative/series-default-after-pending.tex", "negative/changed-page-loader.tex"] {
             _ = try compare(name)
         }
     }
@@ -69,7 +69,6 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
             ("substitution", "NFSS substitution or size functions during body acquisition are unsupported"),
             ("modified-gen-helper", "A redefined helper during NFSS body acquisition is unsupported: gen@sfcnt"),
             ("changed-request", "Changing the request inside an NFSS body loader is unsupported"),
-            ("changed-page-loader", "A redefined try@load@fontshape during standard page output is unsupported"),
             ("changed-series-program", "A changed deferred series program during NFSS body acquisition is unsupported"),
             ("changed-series-rule", "A redefined helper during NFSS body acquisition is unsupported: series@m@bx"),
             ("series-and-shape", "Series or shape adjustment with a changed NFSS loader is unsupported"),
