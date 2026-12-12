@@ -2,14 +2,15 @@
 // See Notices/LaTeX-command-format.md for source and maintenance details.
 extension EngineJob {
     func typewriterSubstitutionTarget(_ request: NFSSBodyFontRequest) -> NFSSBodyFontRequest {
-        let fields = ["OT1", "cmtt", "m", "n"]
+        let fields = ["OT1", "cmtt", "m", request.fields[3]]
         return NFSSBodyFontRequest(key: fields.joined(separator: "/") + "/" + request.sizeText,
             fields: fields, sizeText: request.sizeText, sizeSP: request.sizeSP)
     }
 
     private func checkTypewriterSubstitutionProgram(_ request: NFSSBodyFontRequest) throws {
-        let descriptor = "OT1/cmtt/bx/n", specification = "<->ssub*cmtt/m/n"
-        guard request.fields == ["OT1", "cmtt", "bx", "n"],
+        let descriptor = request.fields.joined(separator: "/"), specification = "<->ssub*cmtt/m/" + request.fields[3]
+        guard request.fields[0] == "OT1", request.fields[1] == "cmtt", request.fields[2] == "bx",
+              ["n", "it"].contains(request.fields[3]),
               textShapeSpecification(descriptor) == specification,
               !latinFontAdjustments.contains(descriptor) else {
             throw fail("This typewriter body substitution is unsupported")

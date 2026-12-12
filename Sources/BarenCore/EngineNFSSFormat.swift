@@ -132,6 +132,28 @@ extension EngineJob {
       \UseHook{mdseries}\selectfont}
     """#
 
+    // Appended after all older format chunks so their source locations stay
+    // stable. These ltfssini/ltfntcmd definitions preserve ordered shape
+    // merging for the finite non-Japanese OT1/cmtt n/it body path.
+    static let bodyTypewriterShapeDefinitions = #"""
+    \expandafter\def\csname shape@n@it\endcsname{{it}{sl}}
+    \expandafter\def\csname shape@n@up\endcsname{{n}{}}
+    \expandafter\def\csname shape@it@up\endcsname{{n}{}}
+    \def\merge@font@shape@without@substitution#1{%
+      \expandafter\expandafter\expandafter\merge@font@shape@without@substitution@
+        \csname shape@\f@shape @#1\endcsname{#1}\@nil}
+    \def\merge@font@shape@without@substitution@#1#2#3\@nil{%
+      \def\reserved@a{#3}%
+      \ifx\reserved@a\@empty\edef\f@shape{#2}%
+      \else\edef\f@shape{#1}\fi}
+    \let\delayed@merge@font@shape\merge@font@shape@without@substitution
+    \long\def\itdefault{it}\long\def\updefault{up}
+    \def\baren@body@itshape{\not@math@alphabet\itshape\mathit
+      \fontshape\itdefault\selectfont}
+    \def\baren@body@upshape{\not@math@alphabet\upshape\relax
+      \fontshape\updefault\selectfont}
+    """#
+
     // The original format exposes these roman shape programs before a class
     // is read. Keep their observable control meanings without replacing the
     // established callback-free stock-face resolver with a declared face.

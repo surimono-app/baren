@@ -19,7 +19,11 @@ struct NFSSBodyAcquisition {
 }
 
 struct NFSSDeferredBodySeries {
-    var requests: [[TeXToken]]
+    struct Request {
+        let field: String
+        let tokens: [TeXToken]
+    }
+    var requests: [Request]
     var expectedMeaning: TeXMeaning
     var shapeChanged = false
 }
@@ -77,8 +81,7 @@ extension EngineJob {
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
-        guard (fields[0] == "OT1" && ["cmr", "cmtt"].contains(fields[1]) &&
-                 ["m", "bx"].contains(fields[2]) && fields[3] == "n") else { return nil }
+        guard isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -98,6 +101,16 @@ extension EngineJob {
         return !(try hasUnchangedBodyFontLoader())
     }
 
+    private func isFiniteBodyFontFields(_ fields: [String]) -> Bool {
+        fields.count == 4 && fields[0] == "OT1" && ["m", "bx"].contains(fields[2]) &&
+            ((fields[1] == "cmr" && fields[3] == "n") ||
+             (fields[1] == "cmtt" && ["n", "it"].contains(fields[3])))
+    }
+
+    private func hasFiniteBodyFontFields() throws -> Bool {
+        isFiniteBodyFontFields(try ["encoding", "family", "series", "shape"].map { try textField($0) })
+    }
+
     private func checkBodySeriesPrimitives() throws {
         try checkBodyAcquisitionPrimitives()
         for name in ["ifcsname", "iffalse"] {
@@ -112,9 +125,7 @@ extension EngineJob {
     // family default until the declaration hook has run; it must not turn
     // bfseries into an early literal bx request.
     func beginBodySeriesDeclaration(_ command: String) throws -> Bool {
-        guard !inMathMode, try canDeferBodySeries(),
-              try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
-              try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else { return false }
+        guard !inMathMode, try canDeferBodySeries(), try hasFiniteBodyFontFields() else { return false }
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment during NFSS series declaration is unsupported")
         }
@@ -123,6 +134,38 @@ extension EngineJob {
         try checkOmittedBodyFontHelpers([adapter])
         try push([controlToken(adapter)])
         return true
+    }
+
+    func beginBodyShapeDeclaration(_ command: String) throws -> Bool {
+        guard ["itshape", "upshape"].contains(command), !inMathMode,
+              try canDeferBodySeries(), try hasFiniteBodyFontFields(),
+              try textField("family") == "cmtt" else { return false }
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment during NFSS shape declaration is unsupported")
+        }
+        try checkBodySeriesPrimitives()
+        let adapter = "baren@body@" + command
+        try checkOmittedBodyFontHelpers([adapter])
+        try push([controlToken(adapter)])
+        return true
+    }
+
+    func checkUnsupportedShapeDeclarationEffects(_ command: String) throws {
+        guard ["itshape", "upshape"].contains(command) else { return }
+        try checkOmittedBodyFontHelpers([command == "itshape" ? "itdefault" : "updefault"])
+        try checkBodyShapeMergeHelpers()
+    }
+
+    // The callback-free selector still resolves its established shape set.
+    // Newly observable merge controls must not be silently discarded there.
+    func checkBodyShapeMergeHelpers() throws {
+        try checkOmittedBodyFontHelpers(["delayed@merge@font@shape", "merge@font@shape@without@substitution",
+            "merge@font@shape@without@substitution@", "shape@n@it", "shape@n@up", "shape@it@up"])
+        for name in ["shape@n@n", "shape@it@n", "shape@it@it"] {
+            if getMeaning(controlToken(name)) == nil { continue }
+            if case .alias(.control("relax"))? = getMeaning(controlToken(name)) { continue }
+            throw fail("A changed deferred shape rule during NFSS body acquisition is unsupported")
+        }
     }
 
     // The older callback-free adapters still handle other families, profiles,
@@ -147,8 +190,7 @@ extension EngineJob {
 
     func deferBodySeriesRequest(_ raw: [TeXToken]) throws -> Bool {
         guard try canDeferBodySeries() else { return false }
-        guard try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
-              try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else { return false }
+        guard try hasFiniteBodyFontFields() else { return false }
         try checkBodySeriesPrimitives()
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment during deferred NFSS series request is unsupported")
@@ -184,11 +226,51 @@ extension EngineJob {
             throw fail("A changed deferred series program during NFSS body acquisition is unsupported")
         }
         var requests = state.font.deferredBodySeries?.requests ?? []
-        requests.append(raw)
+        requests.append(.init(field: "series", tokens: raw))
+        try installDeferredBodyRequests(requests)
+        assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
+        return true
+    }
+
+    func deferBodyShapeRequest(_ raw: [TeXToken]) throws -> Bool {
+        guard try canDeferBodySeries(), try hasFiniteBodyFontFields(),
+              try textField("family") == "cmtt" else { return false }
+        try checkBodySeriesPrimitives()
+        guard afterAssignmentToken == nil else {
+            throw fail("Pending afterassignment during deferred NFSS shape request is unsupported")
+        }
+        if state.font.deferredBodySeries == nil && state.font.acquisitionAdjustmentPending {
+            throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")
+        }
+        let literal = raw.allSatisfy { token in
+            guard !token.protected, !token.frozenRelax,
+                  case .character(_, let category) = token.symbol else { return false }
+            return [11, 12].contains(category)
+        }
+        let namedDefault = raw.count == 1 && !raw[0].protected && !raw[0].frozenRelax &&
+            ["itdefault", "updefault"].contains(raw[0].symbol.name ?? "")
+        guard literal || namedDefault else {
+            throw fail("A nonliteral deferred shape request during NFSS body acquisition is unsupported")
+        }
+        if !namedDefault, !["n", "it", "up"].contains(try textValue(raw)) {
+            throw fail("This deferred shape merge during NFSS body acquisition is unsupported")
+        }
+        let expected = try state.font.deferredBodySeries?.expectedMeaning ?? Self.kernelControlMeaning("delayed@f@adjustment")
+        guard sameMeaning(getMeaning(controlToken("delayed@f@adjustment")), expected,
+                          leftSymbol: .control("delayed@f@adjustment"), rightSymbol: .control("delayed@f@adjustment")) else {
+            throw fail("A changed deferred series program during NFSS body acquisition is unsupported")
+        }
+        var requests = state.font.deferredBodySeries?.requests ?? []
+        requests.append(.init(field: "shape", tokens: raw))
+        try installDeferredBodyRequests(requests)
+        return true
+    }
+
+    private func installDeferredBodyRequests(_ requests: [NFSSDeferredBodySeries.Request]) throws {
         var body: [TeXToken] = []
         for request in requests {
-            body += [controlToken("delayed@merge@font@series"), TeXToken(symbol: .character("{", 1), point: point)]
-                + request + [TeXToken(symbol: .character("}", 2), point: point)]
+            body += [controlToken("delayed@merge@font@" + request.field), TeXToken(symbol: .character("{", 1), point: point)]
+                + request.tokens + [TeXToken(symbol: .character("}", 2), point: point)]
         }
         // The retained program is copied, not shared. Charge that allocation
         // just as other native macro constructors charge their new body.
@@ -199,10 +281,8 @@ extension EngineJob {
         state.font.deferredBodySeries = NFSSDeferredBodySeries(requests: requests,
             expectedMeaning: getMeaning(controlToken("delayed@f@adjustment"))!,
             shapeChanged: state.font.deferredBodySeries?.shapeChanged ?? false)
-        assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
         state.font.acquisitionAdjustmentPending = true
         state.font.explicitFields = true
-        return true
     }
 
     private func checkBodySeriesProgram(_ pending: NFSSDeferredBodySeries) throws {
@@ -221,21 +301,31 @@ extension EngineJob {
             if case .alias(.control("relax"))? = getMeaning(controlToken(name)) { continue }
             throw fail("A changed deferred series rule during NFSS body acquisition is unsupported")
         }
-        for request in pending.requests where request.count == 1 && request[0].symbol.name != nil {
+        if pending.requests.contains(where: { $0.field == "shape" }) {
+            guard try textField("family") == "cmtt" else {
+                throw fail("Changing the family after a deferred NFSS shape request is unsupported")
+            }
+            try checkBodyShapeMergeHelpers()
+        }
+        for request in pending.requests where request.tokens.count == 1 && request.tokens[0].symbol.name != nil {
             // The finite named-default path permits a literal macro, with
             // the original empty suffix used by default updates. Reject
             // arbitrary expansion programs before they could be evaluated
             // more than once by the staged request validation.
-            guard case .macro(let value)? = getMeaning(request[0]),
+            guard case .macro(let value)? = getMeaning(request.tokens[0]),
                   value.prefix.isEmpty, value.delimiters.isEmpty, value.optionalFirst == nil,
                   !value.isProtected, !value.isOuter,
                   value.body.allSatisfy({ token in
                       guard !token.protected, !token.frozenRelax else { return false }
-                      if token.symbol == .control("@empty") { return true }
+                      if request.field == "series", token.symbol == .control("@empty") { return true }
                       guard case .character(let scalar, let category) = token.symbol else { return false }
-                      return [11, 12].contains(category) && ["m", "b", "x"].contains(scalar)
+                      let alphabet: Set<Unicode.Scalar> = request.field == "series" ? ["m", "b", "x"] : ["n", "i", "t", "u", "p"]
+                      return [11, 12].contains(category) && alphabet.contains(scalar)
                   }) else {
-                throw fail("A nonliteral NFSS series default during body acquisition is unsupported")
+                throw fail("A nonliteral NFSS " + request.field + " default during body acquisition is unsupported")
+            }
+            if request.field == "shape", !["n", "it", "up"].contains(try textValue(request.tokens)) {
+                throw fail("This deferred shape default during NFSS body acquisition is unsupported")
             }
         }
     }
@@ -245,8 +335,7 @@ extension EngineJob {
         guard let pending = state.font.deferredBodySeries, !pending.shapeChanged,
               fontProfile == .computerModern, !engineProfile.isJapanese,
               document, !beginningDocument, !isPackingRunningHead, !isPackingRunningPageMaterial, io.shippingPage == nil,
-              try textField("encoding") == "OT1", ["cmr", "cmtt"].contains(try textField("family")),
-              try textField("shape") == "n", ["m", "bx"].contains(try textField("series")) else {
+              try hasFiniteBodyFontFields() else {
             throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")
         }
         try checkBodySeriesProgram(pending)
@@ -276,14 +365,21 @@ extension EngineJob {
               let request = try directBodyFontRequest(), afterAssignmentToken == nil,
               request.fields[0] == acquisition.request.fields[0],
               request.fields[1] == acquisition.request.fields[1],
-              request.fields[3] == acquisition.request.fields[3],
               request.sizeText == acquisition.request.sizeText,
-              request.fields[2] == (try textValue(pending.requests.last ?? [])),
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("An altered deferred series merge continuation is unsupported")
         }
         try checkBodySeriesProgram(pending)
+        var expectedFields = acquisition.request.fields
+        for adjustment in pending.requests {
+            let value = try textValue(adjustment.tokens)
+            if adjustment.field == "series" { expectedFields[2] = value }
+            else { expectedFields[3] = value == "up" ? "n" : value }
+        }
+        guard request.fields == expectedFields else {
+            throw fail("An altered deferred series merge continuation is unsupported")
+        }
         try checkBodyAcquisitionConditions(acquisition)
         acquisition.request = request
         acquisition.stage = .seriesAdjustment
@@ -460,7 +556,7 @@ extension EngineJob {
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("Changing the request inside an NFSS body loader is unsupported")
         }
-        if request.fields == ["OT1", "cmtt", "bx", "n"] {
+        if request.fields[1] == "cmtt", request.fields[2] == "bx" {
             try beginTypewriterBodySubstitution(acquisition)
             return
         }
@@ -539,13 +635,13 @@ extension EngineJob {
             guard let physical = try? directBodyPhysicalFont(request),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
         }
-        if request.fields == ["OT1", "cmtt", "bx", "n"] {
+        if request.fields[1] == "cmtt", request.fields[2] == "bx" {
             // The original silent substitution also defines the target key
             // after the acquisition group. Retain that provenance when an
             // earlier callback-free selection used the same finite program.
             let target = typewriterSubstitutionTarget(request)
             try checkOmittedBodyFontHelpers(["sub@sfcnt", "do@subst@correction", "extract@font"])
-            guard textShapeSpecification("OT1/cmtt/bx/n") == "<->ssub*cmtt/m/n",
+            guard textShapeSpecification(request.fields.joined(separator: "/")) == "<->ssub*cmtt/m/" + request.fields[3],
                   let physical = try? directBodyPhysicalFont(target),
                   physical.name == font.name, physical.sizeSP == font.size else { return }
             try rememberNativeBodyFontCache(target.key, font: font)

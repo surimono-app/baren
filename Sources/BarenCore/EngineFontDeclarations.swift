@@ -114,6 +114,8 @@ extension EngineJob {
     func requestFontField(_ field: String) throws {
         let raw = try argument()
         if field == "series", try deferBodySeriesRequest(raw) { return }
+        if field == "shape", try deferBodyShapeRequest(raw) { return }
+        if field == "shape" { try checkBodyShapeMergeHelpers() }
         let tokens = try expandList(raw, use: field == "family" ? .macroReplacement : .ordinary)
         if field == "family" {
             // fontfamily performs an edef, without loading a face yet. A

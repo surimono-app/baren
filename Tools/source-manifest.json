@@ -610,8 +610,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 40348,
-      "sha256": "ca649837d72a389dcfbecb82d351b49d5c05b6c68660941832861a4d553fd071",
+      "bytes": 41014,
+      "sha256": "813701e78edd5b06bb66bfb6b1fe5a1dd025154a07f5e8073466e30b32eefa0c",
       "mode": "100644"
     },
     {
@@ -1204,8 +1204,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 25828,
-      "sha256": "7cf76f3df117f13820fe0e239f332fe766f4c8339b1e160a5b432b184c24e4ca",
+      "bytes": 26408,
+      "sha256": "5904e082eb98f1cba59cd8aa55e4d2fbe5fe0316821bfba1392abad1e9b0f721",
       "mode": "100644"
     },
     {
@@ -1546,8 +1546,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 12463,
-      "sha256": "ff97cba446753949a36cc5df729ae3ab5732255fa1e2fb9e3879e8853427589a",
+      "bytes": 12599,
+      "sha256": "4a2196355847649b1b570deada45b54619634fe154d690082814d32db2496fac",
       "mode": "100644"
     },
     {
@@ -1672,8 +1672,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 24262,
-      "sha256": "6c47dd8638ee222bc70f8cfc1fbde88e7eff0240a2a73fc073c0d817d6c19f63",
+      "bytes": 24589,
+      "sha256": "f67b66435dd9df7bb83b8cc7dbb7621ccf699b256c6c5ae7c1339367bfbf0ccf",
       "mode": "100644"
     },
     {
@@ -1726,20 +1726,20 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 37335,
-      "sha256": "a788f2be16ba40020dad7f02a3b020c8162b46456af8f113f8df80e7338d505e",
+      "bytes": 42302,
+      "sha256": "e884cf37393f3ae4de2fbb9a8fa4fb12409fc19138032933a99eb54216f7d378",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNFSSFormat.swift",
-      "bytes": 11793,
-      "sha256": "a684ee43addc1f59294a330ec5b2b97cbe23b76c4ac062368899b9cb40c5ee49",
+      "bytes": 12927,
+      "sha256": "bfd108447a49780ec8e2c95478b15b2a40b3d42551873cbdb5aeaa02da4a89aa",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNFSSTypewriterSubstitution.swift",
-      "bytes": 16100,
-      "sha256": "2d61c62d320f97b2014e160bad33a9edb676c810d310787fb1ee294830ffd31e",
+      "bytes": 16248,
+      "sha256": "94f465fc09557fa38407e7dd5f766bea43d80414925f84195af27ea8cd1eb62b",
       "mode": "100644"
     },
     {
@@ -4978,8 +4978,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSTypewriterSeriesTests.swift",
-      "bytes": 9852,
-      "sha256": "eacd5c567df25b205162bbc765ebfdf46433b9b30712bbb9d5d72be6b0d68180",
+      "bytes": 9789,
+      "sha256": "bb7bf592e6d35b7188299bdda101e40a736ab2ab0c825aabba178258c92d82ef",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NFSSTypewriterShapesTests.swift",
+      "bytes": 4612,
+      "sha256": "b711715cf087c7db5aec20006532dc41501949c6299a8353146dae4875bf34e7",
       "mode": "100644"
     },
     {
@@ -20349,6 +20355,198 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/01-first-and-cached.tex",
+      "bytes": 976,
+      "sha256": "eac50eb1a2fdf1c75786173a63c7c8705104c092761949b645322752f45eae7b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/02-delayed-requests.tex",
+      "bytes": 1010,
+      "sha256": "75fa9fd3061968f4078b7f0680f08779db6b93993bc221afefd1a1eeed7c2efe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/03-interleaved-series.tex",
+      "bytes": 1025,
+      "sha256": "56f2e238c34214fb3e7804fd270dd82798b2ad4ba7bd2f5b5577b2ca4ffb3ef9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/04-live-shape-default.tex",
+      "bytes": 1024,
+      "sha256": "072a15cb3303dd47ad4501a43cc76ce88c899c471612d0d06d98c68be175df94",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/05-scoped-cache.tex",
+      "bytes": 1017,
+      "sha256": "f0295034cad1601b4d7a3fa966e1af17c35949d40a764cd7982b06c7e70ccf6a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/06-size-spelling.tex",
+      "bytes": 1008,
+      "sha256": "f4a4805a51818408829d738f6b27c35a4ee8d4002d49737a61dcfa6eb8976b57",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/07-redeclared-italic.tex",
+      "bytes": 977,
+      "sha256": "f569337c72c69363a79cb7192e0800985b0b081e80552bb7b23e339cc646002a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/08-bold-italic-first.tex",
+      "bytes": 998,
+      "sha256": "cfb2b74c540b8d69204971298d0be74451ea7d204abefee7582c9f3df6e61cb8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/09-saved-aliases.tex",
+      "bytes": 1056,
+      "sha256": "335c949978edfaee236ff9e1616c8393d74ab40bc4ca76ceef8e6132be71cad6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/10-repeated-shape.tex",
+      "bytes": 986,
+      "sha256": "fd74426cc3dc271f27e7e9a213fb81ced54817440ca6e90a6bb1432576ebfcab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/11-size-after-pending.tex",
+      "bytes": 968,
+      "sha256": "d0f9bbbe399e55628ad4675887ea77dda7a25cd8e1bd33ed383cf272bfb0028e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/12-pending-scope.tex",
+      "bytes": 989,
+      "sha256": "c82d749820e3c9db72bd0ef009fb7456535df1617ba1789e2f69ef79d1a1ea8c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/13-normalfont-clears-pending.tex",
+      "bytes": 943,
+      "sha256": "1d6db7e1d1fc521054c005afeffcf055d2db5493cc28712cd033b178fd4ae5eb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/README.md",
+      "bytes": 1918,
+      "sha256": "d3691e95cafc2cca2ec9bc684634e6742b25fb4707f1212963b03c76464729e4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/expected.json",
+      "bytes": 24642,
+      "sha256": "3aff3935b52b9e3e43ef07123c0e562739cba0d6ce3a723ee4c07b610ca80091",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/afterassignment.tex",
+      "bytes": 929,
+      "sha256": "3ff9b0bcb7aa5de9865310132fb67d22fba44574e548faf2150c650313c4858a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/changed-deferred-program.tex",
+      "bytes": 955,
+      "sha256": "f3cab514de77fa084fb9e59ba76c83f40dbf31f52a974c9116d5903377b736d3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/changed-merge-helper.tex",
+      "bytes": 942,
+      "sha256": "faa81a7e8e7a868bce65a04a33cd05222aa684f7c44cb5c9f7c6c946cf4900ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/changed-shape-rule.tex",
+      "bytes": 960,
+      "sha256": "2c79d09ec94403e424fb2199f9582e0e916cee69a316b6158c2aa1a5d5ff1998",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/family-after-multiple-pending.tex",
+      "bytes": 954,
+      "sha256": "4abca8b4e0d81c894586f7a78520daa7031bc9d9e01bfd0652d9d18db13cda91",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/family-after-pending.tex",
+      "bytes": 940,
+      "sha256": "ee8bf3cfb51f0317a32b8ac4589e6dd4f5586c8818bf09cd258af3ee3f4a6575",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/italic-target-substitution.tex",
+      "bytes": 963,
+      "sha256": "9631860e9ed86cc422eecf58afd9c4a642b3ba60301f7f256544ef95f001d7e5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/masked-source-global.tex",
+      "bytes": 1184,
+      "sha256": "6527b13b52e658651da7068260f275fa08a8ed3e622c5476f94b652e9c49674d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/masked-target-global.tex",
+      "bytes": 1193,
+      "sha256": "19af1903d39fe8d9c21ab3ba37e2d0abfb117bfa70327bacc9fa66a453062f48",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/nonliteral-default.tex",
+      "bytes": 945,
+      "sha256": "db9b1538448d225444211c172bd4b2688b50748e50648be577d4e44948f98eb5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/nonliteral-request.tex",
+      "bytes": 942,
+      "sha256": "9d6638929e87f884f13ebb07cba3c61944653d082c33e47d807189e71865007b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/nonzero-globaldefs.tex",
+      "bytes": 920,
+      "sha256": "9392f8fb1d9feb1aecf2e1818d005f127dab33b34aa2964b5a12a82936ca25a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/outside-changed-default.tex",
+      "bytes": 964,
+      "sha256": "d8856db76818e3e572d7a6a3a9d1b2369c15aee48659bdc3f712826a67209382",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/outside-changed-shape-helper.tex",
+      "bytes": 997,
+      "sha256": "96e54d4301642a3ae4f22f936b2f2de1b47fac807979ed2d8f1b357383e01247",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/outside-changed-shape-rule.tex",
+      "bytes": 998,
+      "sha256": "feb541f0c70da4cdb3d9007b2efd02f428fa49758fe66dbb0508320bb736a4fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/slanted-shape.tex",
+      "bytes": 907,
+      "sha256": "9e2fde2752ce1ba152d61183d0e1081e49b09caa285240dba814a4eb7bf5f1c2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-typewriter-shapes/negative/unsupported-default.tex",
+      "bytes": 925,
+      "sha256": "509009eaac82ecebb6979a4086b3f0b0b04a77739abb1522afdfc9724ba49295",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/noalign-callbacks/afterassignment.tex",
       "bytes": 355,
       "sha256": "b3dd4d2104992bf1b42ed2071e066c3d92d3138ab5092ea75dce94aac0c15e2e",
@@ -30910,8 +31108,14 @@
     },
     {
       "path": "Tools/verify_nfss_typewriter_series.py",
-      "bytes": 5657,
-      "sha256": "02386842a898fd22948168cd7f4a20b72c65a90f70dcc86fc3cdd2f6512ba61a",
+      "bytes": 5736,
+      "sha256": "285490520006c74961569005d3d544e3db6db87d8411bdaff576ccf9e792a9cc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_nfss_typewriter_shapes.py",
+      "bytes": 6542,
+      "sha256": "01c3bd40e5058f357684bb555f566147f8535fc022c892a9bbf83b2fa3ef1a3e",
       "mode": "100644"
     },
     {

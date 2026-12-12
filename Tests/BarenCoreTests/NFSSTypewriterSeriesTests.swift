@@ -33,7 +33,7 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
     func testTypewriterSeriesAndSubstitutionMatchOriginalTraces() throws {
         let expected = try JSONDecoder().decode(Observations.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
-        for name in expected.cases.keys.sorted() where !name.hasPrefix("negative/") {
+        for name in expected.cases.keys.sorted() where !name.hasPrefix("negative/") || name == "negative/typewriter-shape.tex" {
             let document = try compile(name)
             XCTAssertEqual(document.messages.filter { $0.hasPrefix("BAREN-CMTT:") }, expected.cases[name]?.trace, name)
             XCTAssertEqual(document.pages.count, 1, name)
@@ -48,7 +48,6 @@ final class NFSSTypewriterSeriesTests: XCTestCase {
             ("altered-sub-helper", "A redefined helper during NFSS body acquisition is unsupported"),
             ("nonstandard-substitution", "This typewriter body substitution is unsupported"),
             ("nested-target-substitution", "Missing declared font shape: OT1/cmr/m/n"),
-            ("typewriter-shape", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("changed-font-info", "A redefined helper during NFSS body acquisition is unsupported"),
             ("size-substitution", "A nested or size-changing typewriter body substitution is unsupported"),
             ("masked-target-global", "An altered globally defined NFSS body font cache is unsupported"),

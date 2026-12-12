@@ -178,6 +178,10 @@ extension EngineJob {
             if try beginBodySeriesDeclaration(command) { return }
             try checkUnsupportedSeriesDeclarationEffects(command)
         }
+        if ["itshape", "upshape"].contains(command) {
+            if try beginBodyShapeDeclaration(command) { return }
+            try checkUnsupportedShapeDeclarationEffects(command)
+        }
         func reset(_ field: String, to macro: String) throws {
             let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
             try validateBody(tokens, parameters: 0)
@@ -296,7 +300,9 @@ extension EngineJob {
         let descriptor = request.fields.joined(separator: "/")
         let roman = request.fields[0] == "OT1" && request.fields[1] == "cmr" &&
             ["m", "bx"].contains(request.fields[2]) && request.fields[3] == "n"
-        guard (request.fields == ["OT1", "cmtt", "m", "n"] || roman),
+        let typewriter = request.fields[0] == "OT1" && request.fields[1] == "cmtt" &&
+            request.fields[2] == "m" && ["n", "it"].contains(request.fields[3])
+        guard (typewriter || roman),
               !latinFontAdjustments.contains(descriptor),
               let spec = textShapeSpecification(descriptor) ?? Self.preloadedRomanAcquisitionShapes[descriptor] else {
             throw fail("This direct NFSS body font declaration is unsupported")

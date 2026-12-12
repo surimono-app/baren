@@ -15,6 +15,8 @@ from verify_native_custom_output import verify_reexport
 # Pin its original TFM explicitly without rewriting those frozen documents or
 # allowing the reexport importer to resolve an unverified host metric.
 ADDITIONAL_METRIC_FILES = {
+    'fonts/tfm/public/cm/cmitt10.tfm':
+        'bef521b29b7f2cd162767471db15078e30fd2df5a4bb1e1293a1a4c081ed3f6a',
     'fonts/tfm/public/cm/cmbx10.tfm':
         'ae296e8e41b2b0f73e9a17fdc42c743b9ddcc58d23c30acaa3411206f7824780',
 }
@@ -58,7 +60,6 @@ def main():
                             'negative/altered-sub-helper.tex': 'A redefined helper during NFSS body acquisition is unsupported',
                             'negative/nonstandard-substitution.tex': 'This typewriter body substitution is unsupported',
                             'negative/nested-target-substitution.tex': 'Missing declared font shape: OT1/cmr/m/n',
-                            'negative/typewriter-shape.tex': 'Series or shape adjustment with a changed NFSS loader is unsupported',
                             'negative/changed-font-info.tex': 'A redefined helper during NFSS body acquisition is unsupported',
                             'negative/size-substitution.tex': 'A nested or size-changing typewriter body substitution is unsupported',
                             'negative/masked-target-global.tex': 'An altered globally defined NFSS body font cache is unsupported',
@@ -70,7 +71,7 @@ def main():
                               'ordinary default helpers and hooks, staged series requests, the original '
                               'silent bx/n to m/n substitution program, nested loader groups, physical '
                               'font assignment and aftergroup correction of both font cache keys. '
-                              'General substitution targets, size substitution and changed extraction '
+                              'The retained original typewriter-shape boundary is supported by the separate n/it shape adapter. General substitution targets, size substitution and changed extraction '
                               'helpers, and callback changes to saved source or target cache meanings '
                               'remain explicit boundaries.')
         if args.latex_engine == 'latex':
