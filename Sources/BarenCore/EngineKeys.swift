@@ -563,13 +563,13 @@ extension EngineJob {
         let direct: Bool
         switch action {
         case .code(let code):
-            body = code.body
+            body = try code.body.tokens(in: self)
             direct = false
         case .indexedChoice(let choice, let index, let code):
             body = [controlToken("tl_set:Nn"), controlToken("l_keys_choice_tl")] + braceKeyArgument(choice)
                 + [controlToken("int_set:Nn"), controlToken("l_keys_choice_int")]
                 + braceKeyArgument(symbolList(String(index), point))
-                + (try replacingParameters(in: code.body, arguments: [choice]))
+                + (try replacingParameters(in: code.body.tokens(in: self), arguments: [choice]))
             direct = false
         case .invalidBoolean:
             body = [controlToken("msg_error:nne")]
@@ -763,7 +763,7 @@ extension EngineJob {
         case .indexedChoice(let choice, let index, let code):
             let setup = [controlToken("tl_set:Nn"), controlToken("l_keys_choice_tl")] + braceKeyArgument(choice)
                 + [controlToken("int_set:Nn"), controlToken("l_keys_choice_int")] + braceKeyArgument(symbolList(String(index), point))
-            try push(setup + replacingParameters(in: code.body, arguments: [choice]))
+            try push(setup + replacingParameters(in: code.body.tokens(in: self), arguments: [choice]))
         case .controlSequence(let name):
             let codePath = keyPath(module: "", name: String(name.dropFirst("key code > ".count)))
             let guarded = state.formatKeys[codePath.storageModule]?[codePath.key]?.checksSetterHook == true

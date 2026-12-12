@@ -31,7 +31,7 @@ extension EngineJob {
             // entries. Local let/xdef cannot have expansion side effects, so
             // avoid rescanning every old entry as TeX input on each newcount.
             textGroupBoundary()
-            setTokenMacro(name, macro.body + item, global: true)
+            setTokenMacro(name, try macro.body.tokens(in: self) + item, global: true)
             return
         }
         // The outer \csname creates an absent list before \@cons opens its
@@ -52,7 +52,7 @@ extension EngineJob {
         }
     }
 
-    private func isLiteralResetList(_ tokens: [TeXToken]) -> Bool {
+    private func isLiteralResetList(_ tokens: TeXMacroBody) -> Bool {
         var index = 0
         while index < tokens.count {
             let element = tokens[index]

@@ -1,0 +1,17 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{abcdefghijklmnopqrstuvwxyz0123456789}
+\Add\result{A}\Add\result{B}\let\saved\result
+\begingroup
+  \Add\result{C}\global\let\innercopy\result
+  \Add\result{D}\typeout{SHARE:inner=\meaning\result}
+\endgroup
+\Add\result{E}\Add\saved{F}
+\def\literal{abcdefghijklmnopqrstuvwxyz0123456789ABE}
+\ifx\result\literal\typeout{SHARE:equal}\else\typeout{SHARE:wrong}\fi
+\typeout{SHARE:outer=\meaning\result}
+\typeout{SHARE:saved=\meaning\saved}
+\typeout{SHARE:global=\meaning\innercopy}
+\begin{document}
+\noindent\result\par\noindent\saved\par\noindent\innercopy
+\end{document}

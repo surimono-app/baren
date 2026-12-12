@@ -1,0 +1,9 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\grow{\Add\result{Z}}
+\def\result{abcdefghijklmnopqrstuvwxyz0123456789\grow}
+\Add\result{A}\Add\result{B}
+\begin{document}
+\noindent\result\par\noindent\result\par
+\typeout{SHARE:next=\meaning\result}
+\end{document}

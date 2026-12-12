@@ -1,0 +1,10 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{abcdefghijklmnopqrstuvwxyz0123456789}
+\Add\result{A}\Add\result{B}\let\saved\result
+\Add\result{}\Add\result{}
+\ifx\saved\result\typeout{SHARE:same}\else\typeout{SHARE:changed}\fi
+\def\old{old}
+\Add\result{\old}\def\old{new}
+\typeout{SHARE:current=\result}
+\begin{document}\noindent\result\end{document}

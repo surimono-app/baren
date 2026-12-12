@@ -283,7 +283,7 @@ extension EngineJob {
     private func finiteBodyFamilySetupTokens(_ name: String) throws -> [TeXToken] {
         if let tokens = latinFamilySetupTokens[name] { return tokens }
         if name == "OT1+cmr", case .macro(let macro)? = try Self.kernelControlMeaning(name) {
-            return macro.body
+            return try macro.body.tokens(in: self)
         }
         return []
     }

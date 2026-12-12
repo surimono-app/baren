@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7"
+    }
+  },
+  "cases": {
+    "01-long-chain.tex": {
+      "sha256": "edb8c5511ecc25edf091ff9f3f09680cd9edb99ebf885ba915ce860890b26025",
+      "exit": 0,
+      "trace": [
+        "SHARE:count=2500"
+      ],
+      "errors": []
+    },
+    "02-snapshots.tex": {
+      "sha256": "a53ef41dd3eb89ccb4349dddd8c42a585c5065b978e4d1a683e801a140a7ea56",
+      "exit": 0,
+      "trace": [
+        "SHARE:inner=macro:->abcdefghijklmnopqrstuvwxyz0123456789ABCD",
+        "SHARE:equal",
+        "SHARE:outer=macro:->abcdefghijklmnopqrstuvwxyz0123456789ABE",
+        "SHARE:saved=macro:->abcdefghijklmnopqrstuvwxyz0123456789ABF",
+        "SHARE:global=macro:->abcdefghijklmnopqrstuvwxyz0123456789ABC"
+      ],
+      "errors": []
+    },
+    "03-active-frame.tex": {
+      "sha256": "93c49aaf8fcec8cbd8e08f2b4917c4ab40fd985ee672245558939b035cb1cb03",
+      "exit": 0,
+      "trace": [
+        "SHARE:next=macro:->abcdefghijklmnopqrstuvwxyz0123456789\\grow ABZZ"
+      ],
+      "errors": []
+    },
+    "04-marker-spellings.tex": {
+      "sha256": "e2752bb1f914c41e25f75fe2d9d316e7e77fe059b50c07470900cfd2b97b1740",
+      "exit": 0,
+      "trace": [
+        "SHARE:equal",
+        "SHARE:markers=macro:->abcdefghijklmnopqrstuvwxyz0123456789!!A!!1",
+        "SHARE:copy=macro:->abcdefghijklmnopqrstuvwxyz0123456789!!A!!1"
+      ],
+      "errors": []
+    },
+    "05-empty-tail.tex": {
+      "sha256": "9bbff6a4d9b12a4e83f4d9be7acc29632accb303697cb390b0c179f98771fa83",
+      "exit": 0,
+      "trace": [
+        "SHARE:same",
+        "SHARE:current=abcdefghijklmnopqrstuvwxyz0123456789ABnew"
+      ],
+      "errors": []
+    },
+    "06-redefined.tex": {
+      "sha256": "0ee50e5144069e45d14463737ba76435bcdb94093cb283501190f11b9933c76a",
+      "exit": 0,
+      "trace": [
+        "SHARE:parameter=macro:->[C]",
+        "SHARE:literal=macro:->abcdefghijklmnopqrstuvwxyz0123456789ABW"
+      ],
+      "errors": []
+    }
+  }
+}

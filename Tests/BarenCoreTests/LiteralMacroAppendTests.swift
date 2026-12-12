@@ -105,7 +105,7 @@ final class LiteralMacroAppendTests: XCTestCase {
         XCTAssertTrue(try engine.executeLiteralMacroAppend(engine.controlToken("expandafter")))
         guard case .macro(var macro)? = engine.state.definitions[.control("Target")] else { return XCTFail("Missing definition") }
         XCTAssertTrue(macro.literalAppendBodyIsSafe)
-        macro.body.append(TeXToken(symbol: .character("#", 6), point: engine.point))
+        try macro.editBody(in: engine) { $0.append(TeXToken(symbol: .character("#", 6), point: engine.point)) }
         XCTAssertFalse(macro.literalAppendBodyIsSafe)
         engine.state.definitions[.control("Target")] = .macro(macro)
         engine.frames = [pattern(engine, tail: [])]

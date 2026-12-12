@@ -162,11 +162,11 @@ extension EngineJob {
     // Legacy packages such as geometry process the ordered, expanded list
     // themselves. The membership set used for clash detection discards both
     // order and duplicate keys, which must remain visible through \@ptionlist.
-    private func exposeOptions(_ options: [LaTeXOption], as name: String, appending: Bool = false) {
+    private func exposeOptions(_ options: [LaTeXOption], as name: String, appending: Bool = false) throws {
         let comma = TeXToken(symbol: .character(",", 12), point: point)
         var tokens: [TeXToken] = []
         if appending, case let .macro(previous)? = getMeaning(controlToken(name)) {
-            tokens = previous.body
+            tokens = try previous.body.tokens(in: self)
             // @pass@ptions inserts this comma even when the new list is empty.
             // It remains observable through @ptionlist, though dispatch skips it.
             tokens.append(comma)
@@ -224,7 +224,7 @@ extension EngineJob {
             // For a comma list this record is not the key of any member.
             let key = input + "." + ext
             let copied = outer?.options ?? []
-            exposeOptions(copied, as: "opt@" + key)
+            try exposeOptions(copied, as: "opt@" + key)
             if key == LaTeXFileOptions.identity(name: input, ext: ext) {
                 if loader.loaded[key] != nil { loader.loaded[key] = Set(copied.map(\.key)) }
                 else {
@@ -238,7 +238,7 @@ extension EngineJob {
         let rawRequested = rawOptionList(rawOptions)
         if command == "documentclass" {
             loader.globalOptions = requested
-            exposeOptions(requested, as: "@classoptionslist")
+            try exposeOptions(requested, as: "@classoptionslist")
             // The kernel's gdef retains the original optional argument, before
             // space removal and expansion used for option dispatch. Packages
             // such as Babel inspect its braces and live macro tokens directly.
@@ -259,7 +259,7 @@ extension EngineJob {
             if let module = loader.optionModules[key] {
                 let file = LaTeXFileOptions(name: names[0], ext: ext, options: requested, minimum: minimum)
                 file.rawOptions = rawRequested
-                exposeOptions(requested, as: "opt@" + key)
+                try exposeOptions(requested, as: "opt@" + key)
                 loader.loaded[key] = Set(requested.map(\.key))
                 try enterFileContext(file, reload: true)
                 try enqueueKeyOptions(file, module: module, reload: true)
@@ -287,7 +287,7 @@ extension EngineJob {
         // Earlier PassOptions/WithOptions calls already populated the public
         // option record. Append only this call's explicit list, as the format
         // does, preserving empty fields and full-path aliases captured earlier.
-        exposeOptions(requested, as: "opt@" + key, appending: true)
+        try exposeOptions(requested, as: "opt@" + key, appending: true)
         loader.loaded[key] = Set(options.map(\.key))
         if command == "documentclass" {
             usesBuiltinDocumentClass = key == "baren.cls"
@@ -339,7 +339,7 @@ extension EngineJob {
         }
         let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
         let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawOptionList(rawOptions)
-        exposeOptions(requested, as: "opt@" + key, appending: true)
+        try exposeOptions(requested, as: "opt@" + key, appending: true)
         loader.loaded[key] = Set(options.map(\.key))
         setTokenMacro("ver@" + key, [], global: true)
         let file = LaTeXFileOptions(name: name, ext: ext, options: options, minimum: date)
@@ -420,7 +420,7 @@ extension EngineJob {
         let ext = command == "PassOptionsToClass" ? "cls" : "sty"
         let requestedKey = name + "." + ext
         let key = LaTeXFileOptions.identity(name: name, ext: ext)
-        exposeOptions(options, as: "opt@" + key, appending: true)
+        try exposeOptions(options, as: "opt@" + key, appending: true)
         if requestedKey != key {
             // The kernel lets the requested path to the current basename
             // record. Later additions to the basename do not update this copy.

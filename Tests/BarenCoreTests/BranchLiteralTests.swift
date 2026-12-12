@@ -146,7 +146,7 @@ final class BranchLiteralTests: XCTestCase {
         var macro = TeXMacro(prefix: [], delimiters: [], body: letters(9) + [end], optionalFirst: nil)
         try macro.validateDefinition(in: job())
         let copy = macro
-        macro.body[0] = end
+        try macro.editBody(in: job()) { $0[0] = end }
         XCTAssertNil(macro.branchLiterals)
         XCTAssertNotNil(copy.branchLiterals)
         let engine = job()

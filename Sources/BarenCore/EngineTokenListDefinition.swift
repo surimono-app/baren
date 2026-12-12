@@ -15,7 +15,7 @@ extension EngineJob {
               macro.optionalFirst == nil, macro.documentArguments == nil,
               !macro.isOuter, !macro.isProtected, macro.body.count == 12 else { return false }
 
-        let body = macro.body
+        let body = try macro.body.tokens(in: self)
         let symbols: [TeXSymbol] = [body[0].symbol, .character("{", 1),
             .character("#", 6), .character("1", 12), .character("}", 2),
             .control("edef"), .character("#", 6), .character("3", 12),

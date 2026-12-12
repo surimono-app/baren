@@ -2,16 +2,16 @@
 // Keep its tokens until shipout: both the mark macros and page count can change
 // between selecting a style and shipping it.
 extension EngineJob {
-    func selectClassRunningHead(once: Bool) -> Bool {
+    func selectClassRunningHead(once: Bool) throws -> Bool {
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
-        func body(_ name: String) -> [TeXToken]? {
+        func body(_ name: String) throws -> [TeXToken]? {
             guard case let .macro(macro)? = getMeaning(controlToken(name)), macro.prefix.isEmpty,
                   macro.delimiters.isEmpty else { return nil }
-            return macro.body
+            return try macro.body.tokens(in: self)
         }
-        guard body("@oddfoot")?.isEmpty == true, !duplex || body("@evenfoot")?.isEmpty == true,
-              let odd = body("@oddhead"), validRunningHead(odd, even: false) else { return false }
-        let even = duplex ? body("@evenhead") : nil
+        guard try body("@oddfoot")?.isEmpty == true, try !duplex || body("@evenfoot")?.isEmpty == true,
+              let odd = try body("@oddhead"), validRunningHead(odd, even: false) else { return false }
+        let even = duplex ? try body("@evenhead") : nil
         guard !duplex || even.map({ validRunningHead($0, even: true) }) == true else { return false }
         let reverse = even ?? []
         let id: Int

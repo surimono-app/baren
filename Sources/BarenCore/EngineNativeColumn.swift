@@ -62,7 +62,7 @@ extension EngineJob {
                 throw fail("A pending float register is occupied or already free")
             }
         }
-        setTokenMacro("@freelist", free.body + registers.flatMap(\.tokens), global: true)
+        setTokenMacro("@freelist", try free.body.tokens(in: self) + registers.flatMap(\.tokens), global: true)
     }
 
     func exposeDeferredFloats(_ queues: NativeFloatQueues, boxes: [StoredHorizontalBox]) throws -> [Int] {
