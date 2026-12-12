@@ -53,11 +53,10 @@ final class FontLayoutTests: XCTestCase {
     }
 
     private func pdfTeXReference(_ arguments: [String] = []) throws -> Data {
-        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/pdftex") else {
-            throw XCTSkip("pdfTeX unavailable")
-        }
+        _ = try ReferenceTeX.current.pdfTeX()
         let oracle = Process()
         oracle.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        oracle.environment = ReferenceTeX.current.environment
         oracle.arguments = ["python3", root.appendingPathComponent("Tools/font_layout_reference.py").path] + arguments
         let output = Pipe()
         oracle.standardOutput = output

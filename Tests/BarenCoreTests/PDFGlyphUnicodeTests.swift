@@ -163,14 +163,14 @@ final class PDFGlyphUnicodeTests: XCTestCase {
     }
 
     func testPinnedStockFileRetainsEveryExplicitRegistrationWhenAvailable() throws {
-        let root = ProcessInfo.processInfo.environment["BAREN_REFERENCE_TEXMF_DIST"] ?? "/usr/share/texlive/texmf-dist"
-        let path = URL(fileURLWithPath: root).appendingPathComponent("tex/generic/pdftex/glyphtounicode.tex")
+        let path = try ReferenceTeX.current.distribution()
+            .appendingPathComponent("tex/generic/pdftex/glyphtounicode.tex")
         guard FileManager.default.isReadableFile(atPath: path.path) else {
-            throw XCTSkip("Set BAREN_REFERENCE_TEXMF_DIST to a TeX tree containing the pinned glyph mapping file")
+            throw XCTSkip("Missing \(path.path). Set BAREN_REFERENCE_TEXMF_DIST to a tree with the pinned file.")
         }
         let data = try Data(contentsOf: path)
         guard try sourceSHA256(data) == "395e568c1f4db5e89013e6aa4aac22a668b543256a20b4349436070356870851" else {
-            throw XCTSkip("Installed glyph mapping file differs from the frozen original source")
+            throw XCTSkip("Glyph mapping at \(path.path) differs from the frozen original source")
         }
         let result = try TeXEngine.evaluate(entry: "main.tex", files: [
             "main.tex": #"\input{glyphtounicode.tex}"#,

@@ -71,8 +71,7 @@ final class RegisterTests: XCTestCase {
     }
 
     func testRegisterProgramAgainstPdfTeX() throws {
-        let executable = URL(fileURLWithPath:"/usr/bin/pdftex")
-        guard FileManager.default.isExecutableFile(atPath:executable.path) else { throw XCTSkip("pdfTeX unavailable") }
+        let executable = try ReferenceTeX.current.pdfTeX()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:root) }
@@ -80,6 +79,7 @@ final class RegisterTests: XCTestCase {
         try Data(input.utf8).write(to:root.appendingPathComponent("main.tex"))
         let process = Process(), pipe = Pipe()
         process.executableURL = executable
+        process.environment = ReferenceTeX.current.environment
         process.arguments = ["-ini","-etex","-no-shell-escape","-interaction=nonstopmode","-halt-on-error","main.tex"]
         process.currentDirectoryURL = root
         process.standardOutput = pipe
