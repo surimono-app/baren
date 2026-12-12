@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 388448,
-      "sha256": "03acb92f3ef022fc757cb05c78eaa09d2097af9064ce78c747307fd357c9c59e",
+      "bytes": 388628,
+      "sha256": "27fd5f3b0b3e144ca3e30d6e44e6183b2391820c36a97172d085d65d35695580",
       "mode": "100644"
     },
     {
@@ -5626,8 +5626,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TrailingPenaltyHyphenationTests.swift",
-      "bytes": 8353,
-      "sha256": "a4609264bb2f4b30a8a443425a74c6f07b01b00c94275425aed88c1a51da2394",
+      "bytes": 9956,
+      "sha256": "a7c2e07c4bdbf2adc8e9349df7c0c35222c31c37cecfbc5352105ac61e0b1e7a",
       "mode": "100644"
     },
     {
@@ -16200,6 +16200,36 @@
       "path": "Tests/Fixtures/hyphenation-exceptions/main.tex",
       "bytes": 444,
       "sha256": "496d959785da03001cafa86261e773cbdc0780ec4fb43ae6747938689db7c783",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyphenation-font-boundary/README.md",
+      "bytes": 859,
+      "sha256": "d0ef394cfbc09597a3d0e62121525aa33a9d2dff93898d32a3a34d26ead04f88",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyphenation-font-boundary/controls.tex",
+      "bytes": 359,
+      "sha256": "3f5d138149640403397533c3afbc934debd3704b3d97851c4badbc208856f6a1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyphenation-font-boundary/expected.json",
+      "bytes": 1148,
+      "sha256": "75ce2154bdd2e19abd260a3a0c01d295867eb93b9a11c42c80f261285f6b59b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyphenation-font-boundary/suffix.tex",
+      "bytes": 538,
+      "sha256": "5977bbf73e162b5e778bbd8bcc24e11f14cc1c87e112f97900a157640dcaacb3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/hyphenation-font-boundary/switches.tex",
+      "bytes": 575,
+      "sha256": "69280f00b0f3b773892efcf8d1538d6d4faf15ced3d81aabad8d2c0a47d08ecf",
       "mode": "100644"
     },
     {
@@ -31836,6 +31866,12 @@
       "path": "Tools/verify_graphics_scale.py",
       "bytes": 10618,
       "sha256": "313c1867614c7398ade440e04b95ed101064bbafdfb04969924451af9ce90164",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_hyphenation_font_boundary.py",
+      "bytes": 1561,
+      "sha256": "b5adb821667d1d75a04ce28d756162641c666759e90e6a9169825641a36ab0c4",
       "mode": "100644"
     },
     {

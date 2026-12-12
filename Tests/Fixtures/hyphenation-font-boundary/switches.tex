@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+\textwidth=37pt
+\pretolerance=-1\rightskip=0pt plus 1fil
+\hyphenation{abc-def-ghi-jkl abc-def af-feaf-ffe-ff}
+\begin{document}
+\noindent X {\itshape abcdefghijkl},\par
+\noindent X abcdefghijkl{\itshape Y}\par
+\noindent X abcdef{\itshape ghijkl}\par
+\noindent X abcdefghijkl{\small Y}\par
+\noindent X {\small abcdefghijkl}{\large Y}\par
+\noindent X {\itshape abcdefghijkl},\kern2pt{\bfseries Y}\par
+\noindent X {\itshape abcdefghijkl.},\par
+\noindent X \emph{abcdefghijkl},\par
+\noindent X {\itshape Abcdefghijkl},\par
+\end{document}

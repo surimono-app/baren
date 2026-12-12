@@ -143,4 +143,29 @@ final class TrailingPenaltyHyphenationTests: XCTestCase {
         XCTAssertEqual(runs.last?.texFont, "cmr8")
         XCTAssertEqual(runs.last?.xSP, 13_634_313)
     }
+
+    func testHyphenationCollectsLettersOnlyInTheInitialFontInstance() throws {
+        for (word, expected, tailFont, tailX) in [
+            (#"{\itshape abcdefghijkl},"#, ["X", "abcdef-", "ghijkl,"], "cmr10", 10_306_837),
+            (#"abcdefghijkl{\itshape Y}"#, ["X", "abcdef-", "ghijklY"], "cmti10", 10_401_516),
+            (#"abcdefghijkl{\fontsize{9}{10}\selectfont Y}"#, ["X", "abcdef-", "ghijklY"], "cmr9", 10_401_516),
+            (#"abcd{\itshape efghijkl}"#, ["X", "abcdefghijkl"], "cmti10", 12_007_133),
+            (#"abcdef{\itshape ghijkl}"#, ["Xabc-", "defghijkl"], "cmti10", 10_994_968),
+            (#"{\itshape abcdefghijkl},\kern2pt{\bfseries Y}"#, ["X", "abcdef-", "ghijkl,Y"], "cmbx10", 10_619_954),
+            (#"{\itshape abcdefghijkl}ff,"#, ["X", "abcdef-", "ghijklff,"], "cmr10", 10_689_132),
+            (#"abcdefghijkl\hbox{,}"#, ["X", "abcdefghijkl,"], "cmr10", 12_258_374)
+        ] {
+            let source = #"""
+            \documentclass{probe}\textwidth=37pt
+            \pretolerance=-1\rightskip=0pt plus 1fil\hyphenation{abc-def-ghi-jkl abc-def}
+            \begin{document}\noindent X \#(word)\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern)
+            XCTAssertEqual(lines(doc), expected, word)
+            let tail = try XCTUnwrap(doc.pages.first?.runs.last)
+            XCTAssertEqual(tail.texFont, tailFont, word)
+            XCTAssertEqual(tail.xSP, Int64(tailX), word)
+        }
+    }
 }

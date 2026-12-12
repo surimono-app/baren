@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "controls.tex": {
+      "sha256": "3f5d138149640403397533c3afbc934debd3704b3d97851c4badbc208856f6a1",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "suffix.tex": {
+      "sha256": "5977bbf73e162b5e778bbd8bcc24e11f14cc1c87e112f97900a157640dcaacb3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "switches.tex": {
+      "sha256": "69280f00b0f3b773892efcf8d1538d6d4faf15ced3d81aabad8d2c0a47d08ecf",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

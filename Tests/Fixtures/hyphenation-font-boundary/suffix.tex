@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\textwidth=37pt
+\pretolerance=-1\rightskip=0pt plus 1fil
+\hyphenation{abc-def-ghi-jkl abc-def af-feaf-ffe-ff}
+\begin{document}
+\noindent X {\itshape abcdefghijkl\kern3pt},\par
+\noindent X {\itshape abcdefghijkl\/},\par
+\noindent X {\itshape abcdefghijkl}Y\penalty10000\ Z\par
+\noindent X abcdefghijkl{\bfseries xyz}{\itshape abcdefghijkl}\par
+\noindent X affeafffeff{\itshape Y}\par
+\noindent X {\itshape abcdefghijkl}ff,\par
+\noindent X {\itshape abcdefghijkl}y abcdefghijkl,\par
+\end{document}

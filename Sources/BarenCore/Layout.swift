@@ -3656,17 +3656,20 @@ struct ParagraphLayout {
                     original.fragments.removeAll { $0.verticalAdjustment != nil }
                 }
             }
-            // A non-font kern ends TeX's lookahead for letters. The stock
-            // shaper may hyphenate the run before it, but must not feed the
-            // kern or following text (possibly in another font) to the TFM.
-            var afterKern = ArraySlice<Fragment>()
+            // TeX stops collecting letters at an explicit kern or a change
+            // of font instance. Later character nodes can still follow a
+            // hyphenatable prefix. Keep them in their own fonts.
+            var suffixAfterLetters = ArraySlice<Fragment>()
             if fontProfile == .computerModern, original.fragments.count > 1, trailingAdjustments.isEmpty,
-               let boundary = original.fragments.firstIndex(where: { $0.explicitKern }), boundary > 0,
+               let head = original.fragments.first,
+               let boundary = original.fragments.firstIndex(where: {
+                   $0.explicitKern || $0.font != head.font || $0.size != head.size
+               }), boundary > 0,
                original.fragments[boundary...].allSatisfy({ fragment in
                    fragment.explicitKern || (!fragment.text.isEmpty && fragment.encodedGlyph == nil
                        && fragment.text.utf8.allSatisfy { $0 < 128 })
                }) {
-                afterKern = original.fragments[boundary...]
+                suffixAfterLetters = original.fragments[boundary...]
                 original.fragments.removeSubrange(boundary...)
             }
             guard (original.gapBefore > 0 || !original.additionalLeading.isEmpty), original.hyphenAtBreak == nil, original.discretionary == nil,
@@ -3710,15 +3713,15 @@ struct ParagraphLayout {
                 var pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
                 if !pieces.isEmpty {
                     pieces[pieces.count - 1].fragments += trailingAdjustments
-                    if !afterKern.isEmpty {
-                        try appendKernSuffix(afterKern, to: &pieces[pieces.count - 1])
+                    if !suffixAfterLetters.isEmpty {
+                        try appendHyphenationSuffix(suffixAfterLetters, to: &pieces[pieces.count - 1])
                     }
                 }
                 guard resulting.count + pieces.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
                 resulting.append(contentsOf: pieces)
                 continue
             }
-            guard afterKern.isEmpty else { resulting.append(unsplit); continue }
+            guard suffixAfterLetters.isEmpty else { resulting.append(unsplit); continue }
             if let stock, !cuts.isEmpty {
                 let text = String(decoding: bytes, as: UTF8.self)
                 let full = try stock.shape(text, at: first.size).glyphs
@@ -3780,7 +3783,7 @@ struct ParagraphLayout {
 
     // This suffix is present in both the broken and unbroken alternatives,
     // always on the last piece. Its width cancels in the suffix correction.
-    private func appendKernSuffix(_ suffix: ArraySlice<Fragment>, to piece: inout Word) throws {
+    private func appendHyphenationSuffix(_ suffix: ArraySlice<Fragment>, to piece: inout Word) throws {
         for fragment in suffix {
             piece.fragments.append(fragment)
             piece.width += fragment.width
