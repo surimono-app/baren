@@ -251,6 +251,7 @@ final class EngineJob {
     var isPackingRunningPageMaterial = false
     var runningPageFieldDepth: Int?
     var runningPageResetAssignment: String?
+    var runningPageResetTargets: Set<String> = []
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
@@ -993,7 +994,7 @@ final class EngineJob {
                 applyingGlobalDefinitions: Bool = true) {
         let global = applyingGlobalDefinitions ? assignmentIsGlobal(requestedGlobal) : requestedGlobal
         if isPackingRunningPageMaterial, global, let name = target.name,
-           Self.runningPageResetControls.contains(name), runningPageResetAssignment == nil {
+           runningPageResetTargets.contains(name), runningPageResetAssignment == nil {
             // A global assignment of an equal outer meaning still changes the
             // physical frame's reset meaning. Do not infer absence of effects
             // from comparing only the state before and after the field box.

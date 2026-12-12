@@ -1,8 +1,16 @@
 // LaTeX-derived reset and packaging portions retain LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources and adaptations.
+// Preserve which local reset the already-packed header actually observed.
+struct IndexedRunningReset: Sendable {
+    let styleID: Int
+    let localEquations: Bool
+    let directSloppy: Bool
+}
+
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
+    var indexedReset: IndexedRunningReset? = nil
     let header: BarenPage
     var footer: BarenPage? = nil
     var footerHeight: Int64 = 0
@@ -39,6 +47,19 @@ extension EngineJob {
         "set@fontsize", "@setfontsize", "@nomath", "@@enc@update", "@defaultfamilyhook", "@empty",
         "strutbox", "@height", "@depth", "@width", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
         "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
+    ]
+
+    // The indexed path executes the original array reset and the class's
+    // normal-size selector. Neither an equal-value assignment nor an alias
+    // must replace one of the temporary frame meanings between the fields.
+    static let indexedRunningResetControls: Set<String> = [
+        "language", "document@default@language", "@normalcr", "\\", "sloppy", "sloppy ",
+        "@rightskip", "@flushglue", "z@skip",
+        "@dischyph", "@acci", "@accii", "@acciii", "-", "'", "`", "=", "@resetactivechars",
+        "ingather@false", "ifingather@", "inalign@false", "ifinalign@", "default@tag", "tag",
+        "dft@tag", "spread@equation", "@spread@equation", "reset@equation", "print@eqnum", "incr@eqnum",
+        "@xsetfontsize", "@typesizes", "@currsizeindex", "@adjustvertspacing", "@xp", "@nx",
+        "bigskipamount", "medskipamount", "smallskipamount", "jot", "@tempa", "def", "noexpand"
     ]
 
     // Use storage identities as well as control meanings. A global write of
@@ -109,7 +130,20 @@ extension EngineJob {
         guard standardOutputRelax("@typeset@protect") else {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
+        let indexed = try hasIndexedRunningHeads()
+        let equations = try indexed && hasLocalEquationReset()
+        let indexedReset: IndexedRunningReset?
+        if indexed {
+            guard try hasStandardOutputResetMeaning("sloppy"),
+                  try hasKernelMeaning(controlToken("@resetactivechars"), named: "@resetactivechars"),
+                  isOriginalPrimitive(controlToken("noexpand")), isOriginalPrimitive(controlToken("let")) else {
+                throw fail("Changed running-field reset in indexed page output")
+            }
+            indexedReset = try IndexedRunningReset(styleID: id, localEquations: equations,
+                directSloppy: !hasKernelMeaning(controlToken("sloppy"), named: "sloppy"))
+        } else { indexedReset = nil }
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
+            if equations && name == "@arrayparboxrestore" { continue }
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed paragraph or color helper in live running material is unsupported")
             }
@@ -119,7 +153,9 @@ extension EngineJob {
         }
         let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
-        let resetNames = Self.runningPageResetControls.sorted()
+        let resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
+                                    : Self.runningPageResetControls
+        let resetNames = resetControls.sorted()
         let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
         func requireUnchangedFields() throws {
             for (name, meaning) in zip(fieldNames, fieldMeanings) {
@@ -156,6 +192,7 @@ extension EngineJob {
         pageProbeIndex = eventStart
         io.shippingPage = page
         activeOutputMarks = marks
+        runningPageResetTargets = resetControls
         isPackingRunningPageMaterial = true
         runningPageResetAssignment = nil
         isMeasuringNativeColumn = true
@@ -169,6 +206,7 @@ extension EngineJob {
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
             isPackingRunningPageMaterial = false
+            runningPageResetTargets = []
             runningPageFieldDepth = nil
             runningPageResetAssignment = nil
             isMeasuringNativeColumn = false
@@ -190,9 +228,19 @@ extension EngineJob {
             }
             // symbolList creates character tokens for dimension literals; it
             // is not a TeX lexer and must never receive control-sequence text.
-            var reset = controls(["let", "protect", "relax", "let", "label", "@gobble",
+            // The array reset precedes the typesetting reset. In particular
+            // \protect suppresses robust \sloppy there, but must be restored
+            // before \scriptsize and the actual marks are typeset.
+            var reset: [TeXToken] = []
+            if indexed {
+                reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
+                    "@resetactivechars", "@arrayparboxrestore", "let", "\\", "@normalcr"])
+            }
+            reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                 "let", "index", "@gobble", "let", "glossary", "@gobble",
-                "normalfont", "normalsize", "normalsfcodes", "@parboxrestore", "normalcolor", "lineskip"])
+                "normalfont", "normalsize", "normalsfcodes"])
+            if !indexed { reset += controls(["@parboxrestore"]) }
+            reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
             reset += symbolList("0pt", source) + controls(["baselineskip"])
             reset += footer ? controls(["footskip"]) : symbolList("0pt", source)
@@ -265,7 +313,7 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
-        return RunningPageMaterial(header: headerPage, footer: footerPage, footerHeight: footer.height,
+        return RunningPageMaterial(indexedReset: indexedReset, header: headerPage, footer: footerPage, footerHeight: footer.height,
             headerWrites: headerWrites, footerWrites: footerWrites)
     }
 }

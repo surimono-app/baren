@@ -232,4 +232,85 @@ final class IndexedPageOutputTests: XCTestCase {
         XCTAssertEqual(direct.first(where: { $0.text == "A" })?.xSP, 10_230_812)
         XCTAssertEqual(direct.first(where: { $0.text == "A" })?.ySP, 9_651_487)
     }
+
+    // Adapted from amsclass.dtx, LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
+    private func runningDocument(_ edit: (String) -> String = { $0 }) throws -> PageDocument {
+        try resetDocument { source in
+            let fields = #"""
+            \@twosidetrue
+            \DeclareRobustCommand{\SMALL}{\@xsetfontsize\SMALL 3}
+            \def\scriptsize{\SMALL}
+            \def\setTrue#1{\typeout{FIELD=\thepage/#1/\showreset}}
+            \def\ps@headings{\ps@empty
+              \def\@evenhead{\setTrue{runhead}\normalfont\scriptsize
+                \rlap{\thepage}\hfil\def\thanks{\protect\thanks@warning}\leftmark{}{}\hfil}%
+              \def\@oddhead{\setTrue{runhead}\normalfont\scriptsize\hfil
+                \def\thanks{\protect\thanks@warning}\rightmark{}{}\hfil\llap{\thepage}}%
+              \let\@mkboth\markboth}
+            \def\leftmark{\expandafter\@firstoftwo\topmark{}{}}
+            \def\rightmark{\expandafter\@secondoftwo\botmark{}{}}
+            \pagestyle{headings}
+            \begin{document}
+            \tolerance=700
+            \noindent A\mark{{Lo}{Ro}}\write16{RESET=\showreset}\newpage
+            \typeout{BACK=\showreset}
+            \noindent B\mark{{Le}{Re}}\write16{RESET=\showreset}\newpage
+            \noindent C\mark{{Lt}{Rt}}%
+            \end{document}
+            """#
+            let prefix = source.components(separatedBy: #"\begin{document}"#).first ?? ""
+            return edit(prefix + fields)
+        }
+    }
+
+    func testRunningFieldsUseTheLocalResetAndThePhysicalPageMarks() throws {
+        let doc = try runningDocument()
+        let headers = doc.pages.map { $0.runs.filter { $0.role == "header" } }
+        XCTAssertEqual(headers.map { $0.map(\.text).joined() }, ["Ro1", "2Lo", "Rt3"])
+        XCTAssertTrue(headers.joined().allSatisfy { $0.sizeSP == 458_752 && $0.ySP == 6_571_295 })
+        XCTAssertEqual(headers.map { $0.first?.xSP }, [19_783_625, 8_799_519, 19_818_896])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD=") || $0.hasPrefix("RESET=") || $0.hasPrefix("BACK=") },
+            ["FIELD=1/runhead/ga/Inside/9999", "RESET=ga/Inside/9999", "BACK=GA/Outside/700",
+             "FIELD=2/runhead/ga/Inside/9999", "RESET=ga/Inside/9999", "FIELD=3/runhead/ga/Inside/9999"])
+    }
+
+    func testOnePageOverrideSuppressesTheRunningFieldOnlyOnThatPage() throws {
+        for style in ["empty", "plain"] {
+            let doc = try runningDocument {
+                $0.replacingOccurrences(of: #"\noindent A"#, with: "\\thispagestyle{" + style + "}" + #"\noindent A"#)
+            }
+            XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                           ["", "2Lo", "Rt3"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "footer" }.map(\.text),
+                           style == "plain" ? ["1"] : [])
+        }
+    }
+
+    func testHeaderResetRunsBeforeTypesettingAndRemainsLocal() throws {
+        let doc = try runningDocument {
+            $0.replacingOccurrences(of: #"\def\sloppy{\tolerance9999 \emergencystretch 3em\relax}"#, with: "")
+        }
+        XCTAssertTrue(doc.messages.contains("FIELD=1/runhead/ga/Inside/700"))
+        XCTAssertTrue(doc.messages.contains("RESET=ga/Inside/700"))
+        XCTAssertTrue(doc.messages.contains("BACK=GA/Outside/700"))
+        let local = try runningDocument {
+            $0.replacingOccurrences(of: #"\def\setTrue#1{"#, with: #"\def\setTrue#1{\def\tag{Temp}"#)
+        }
+        XCTAssertTrue(local.messages.contains("FIELD=1/runhead/ga/Temp/9999"))
+        XCTAssertTrue(local.messages.contains("RESET=ga/Inside/9999"))
+        XCTAssertTrue(local.messages.contains("BACK=GA/Outside/700"))
+    }
+
+    func testRunningFieldCannotReplaceAResetHelperGlobally() throws {
+        for assignment in [
+            #"\gdef\tag{Outside}"#, #"\global\let\@normalcr\@normalcr"#, #"\global\let\@typesizes\@typesizes"#,
+            #"\global\let\@xsetfontsize\@xsetfontsize"#, #"\global\let\print@eqnum\relax"#
+        ] {
+            XCTAssertThrowsError(try runningDocument {
+                $0.replacingOccurrences(of: #"\def\setTrue#1{"#, with: #"\def\setTrue#1{"# + assignment)
+            }) { error in
+                XCTAssertTrue(String(describing: error).contains("reset helper changed"), "\(assignment) \(error)")
+            }
+        }
+    }
 }

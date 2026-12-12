@@ -64,8 +64,18 @@ extension EngineJob {
             throw fail("Missing physical page during paragraph reset")
         }
         let directSloppy = try !hasKernelMeaning(controlToken("sloppy"), named: "sloppy")
-        guard changed || directSloppy || context.usesIndexedSize else { return }
         let transition = context.transition
+        // Only the matching live fields ran this reset while being packed.
+        // A late change to the style name alone cannot supply that evidence.
+        if let packed = transition.indexedRunningReset {
+            guard transition.styleOverride == nil, try hasIndexedRunningHeads(),
+                  state.classHeadID == packed.styleID, packed.localEquations == changed,
+                  packed.localEquations == localEquations, packed.directSloppy == directSloppy else {
+                throw fail("Indexed running material changed after page packaging")
+            }
+            return
+        }
+        guard changed || directSloppy || context.usesIndexedSize else { return }
         if let request = transition.styleOverride {
             guard !changed || localEquations else {
                 throw fail("A live array paragraph reset with nonstandard running material is unsupported")

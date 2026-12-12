@@ -3371,7 +3371,9 @@ struct ParagraphLayout {
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
             standardFontLocalHookStyle: localFontHookStyle,
-            standardParagraphResetStyle: paragraphResetStyle, styleOverride: onceStyleCommand,
+            standardParagraphResetStyle: paragraphResetStyle,
+            indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
+            styleOverride: onceStyleCommand,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
