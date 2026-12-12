@@ -12,8 +12,26 @@
     "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
   },
   "cases": {
+    "bottom-new.tex": {
+      "sha256": "fb4d0e33c7c25783e63e69a346e99c3c3e984da1a23a9b810bbefada684370d3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "bottom.tex": {
+      "sha256": "2854f79982b3a03ae4293b5bc2691206a92f9a454c8071ac9eed610fb56a02e3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
     "clamp-glue.tex": {
       "sha256": "633a91fd730e965805bc87491eac7a58febe82e4e2eacae7d09b0e2044de3a4a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "clamp.tex": {
+      "sha256": "fa9f96e7089a7d89f9f3cc3e5c4633174ac27a01bec72ea47ee3515780c4cd0e",
       "exit": 0,
       "trace": [],
       "errors": []
@@ -66,8 +84,32 @@
       "trace": [],
       "errors": []
     },
+    "mixed.tex": {
+      "sha256": "dc0c0db611891b24bf4c7423626ecf553131523341058c3ea4f91cd256589b08",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
     "negative.tex": {
       "sha256": "54abf5b415dd5383831fda295beab2cb5ea4e8af4bfda7ff069f18ed79f5a8ae",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "no-depth.tex": {
+      "sha256": "24060d5af4852fc43d277e2b9ce2f6aaae69e11b3049db42feb3878c61fdfee2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "note-top-tail.tex": {
+      "sha256": "afac50f23b1799ab6820f3b86e79bea21ffc734e4be819d5eef5d621f00d0db2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "note-top.tex": {
+      "sha256": "a8259404519b104a08cb274b6ec62e2faaf0f6a5ebaa5f3804ca4dc284c7bed7",
       "exit": 0,
       "trace": [],
       "errors": []
@@ -80,6 +122,42 @@
     },
     "skip.tex": {
       "sha256": "694a52d97b2df7fe82d2098740750148904b27d3307e61c6d20f99b9aac6bd67",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-clamp-new.tex": {
+      "sha256": "c76e8551274221aa629b6cd85c476fc9de682ec0cd2d8c48ebd7ec1993eb2fa3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-new.tex": {
+      "sha256": "b94f3021c2270e5ad617d15155e47c605108b929965209acd212f1fa9e652649",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-skip.tex": {
+      "sha256": "19f66b5a167ced179b0c9d9aa7f4875c7d046420ad685e984195fe2613785b2f",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-zero-kern.tex": {
+      "sha256": "2529b073d66c7087d5c4086faa7e717760a04493a71b062545d69958ce0da4e3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top.tex": {
+      "sha256": "15e30980d58e50ac8f3ec8a4c3cdfd3bef9aa41c7d85b85074d73e54b440e21b",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "two-top.tex": {
+      "sha256": "6b4583ad7fd6c9ee7fb783dee38ecd4a74f1f585c2e83d046d85e4f7896b9929",
       "exit": 0,
       "trace": [],
       "errors": []

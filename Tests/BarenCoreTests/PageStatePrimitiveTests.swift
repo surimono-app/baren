@@ -191,6 +191,8 @@ final class PageStatePrimitiveTests: XCTestCase {
         let directory = fixtures.deletingLastPathComponent().appendingPathComponent("column-trailing-depth")
         let tests: [(String, [[Int64]])] = [
             ("held", [[8_865_055, 14_763_295], [8_865_055]]),
+            ("end-column", [[8_865_055, 12_207_391], [8_865_055]]),
+            ("parpen", [[8_865_055, 14_308_184], [8_865_055]]),
             ("zero", [[8_865_055, 14_635_864], [8_865_055]]),
             ("zero-kern", [[8_865_055, 14_635_864], [8_865_055]]),
             ("kern", [[8_865_055, 14_570_328], [8_865_055]]),

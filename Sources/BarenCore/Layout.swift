@@ -2573,6 +2573,20 @@ struct ParagraphLayout {
         glueBreakAllowed = false
     }
 
+    // A top float precedes the text. With no material below the text,
+    // makecol still subtracts the held depth of its final box. Footnotes
+    // or a bottom float instead consume that depth before their own glue.
+    // Use the same body height to adjust the lines and place the floats.
+    private func packedBodyHeight(_ last: PageBox?, at point: PageBreakPoint?, ifEmpty: Int64) -> Int64 {
+        if let last, !placesFootnotes && bottomFloats.isEmpty {
+            return total(at: last) + (point?.widthFromBaseline ?? 0)
+        }
+        let body = last.map { $0.baseline + $0.depth - (top - firstBaselineOffset) } ?? ifEmpty
+        let cancelledDepth = point?.bottomFill == true && placesFootnotes
+            ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
+        return body + (point?.trailingWidth ?? 0) - cancelledDepth
+    }
+
     private mutating func packPage(at point: PageBreakPoint, withBottomFill: Bool) throws {
         let cut = point.cut
         if let makeColumnTopGlue {
@@ -2618,9 +2632,7 @@ struct ParagraphLayout {
             let origin = top - firstBaselineOffset
             // LaTeX's clearpage wraps an otherwise empty body to the frozen
             // page goal before ejecting a column containing only insertions.
-            let cancelledDepth = withBottomFill && placesFootnotes
-                ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
-            let body = (last.map { $0.baseline + $0.depth - origin } ?? pageGoal) + point.trailingWidth - cancelledDepth
+            let body = packedBodyHeight(last, at: point, ifEmpty: pageGoal)
             delta = packedColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
             all = all + above.flex + below.flex
             beforeBody = topFlex + above.flex
@@ -6563,10 +6575,7 @@ extension ParagraphLayout {
         let below = try FloatListMetrics(bottomBoxes, active: floatGlues)
         let last = breakPoint.flatMap { $0.cut.boxes > 0 ? boxes[$0.cut.boxes - 1] : nil }
         let pageTop = top - firstBaselineOffset
-        let cancelledDepth = breakPoint?.bottomFill == true && placesFootnotes
-            ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
-        let bodyHeight = (last.map { $0.baseline + $0.depth } ?? pageTop) - pageTop - cancelledDepth
-            + (breakPoint?.trailingWidth ?? 0) + outputFootnoteHeight
+        let bodyHeight = packedBodyHeight(last, at: breakPoint, ifEmpty: 0) + outputFootnoteHeight
         var bodyFlex = (last?.cumulativeFlex ?? PageFlex()) + (breakPoint?.trailingFlex ?? PageFlex())
         if breakPoint?.bottomFill == true { bodyFlex.fil += sp }
         if let skip = outputFootnoteSkip { try bodyFlex.add(skip) }
