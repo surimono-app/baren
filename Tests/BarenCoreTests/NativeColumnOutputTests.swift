@@ -46,11 +46,17 @@ final class NativeColumnOutputTests: XCTestCase {
     \onecolumn\raggedbottom\pagestyle{plain}
     """#
     private func compile(_ source: String) throws -> PageDocument {
-        try Baren.compile(entry: "main.tex", files: [
+        try compileProbe(source).document
+    }
+    private func compileProbe(_ source: String) throws -> CompilationOutput {
+        try Baren.compileProject(entry: "main.tex", files: [
             "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
             "probe.cls": initial], fontProfile: .computerModern)
     }
     private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
+        try inTextProject(body, action: action, before: before).document
+    }
+    private func inTextProject(_ body: String, action: String = "", before: String = "") throws -> CompilationOutput {
         let source = #"""
         \documentclass{article}\makeatletter
         \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
@@ -68,7 +74,202 @@ final class NativeColumnOutputTests: XCTestCase {
         \par\clearpage
         \end{document}
         """#
-        return try compile(source)
+        return try compileProbe(source)
+    }
+
+    func testDestinationsKeepTheirHorizontalAndVerticalOriginsWhenRepacked() throws {
+        let body = #"\noindent Ag\par\label{top}\noindent Bg\label{inline} \par\label{bottom}\noindent End"#
+        for (action, shift) in [("", Int64(0)), (#"\setbox255\vbox{\kern3pt\unvbox255}\wd255=300pt"#, 196_608)] {
+            let doc = try inTextColumn(body, action: action)
+            let page = try XCTUnwrap(doc.pages.first)
+            let first = try XCTUnwrap(page.runs.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["top", "inline", "bottom"])
+            XCTAssertEqual(page.anchors.map { $0.xSP - first.xSP }, [0, 791_896, 0])
+            XCTAssertEqual(page.anchors.map { $0.ySP - first.ySP }, [127_431, 786_432, 913_863])
+            XCTAssertEqual(first.ySP, 8_865_055 + shift)
+        }
+    }
+
+    func testFloatDestinationsMoveWithTheRealBoxAndItsWrite() throws {
+        let body = #"""
+        \noindent Ag\par
+        \begin{figure}[h]\noindent Float\par\label{inside}\write16{FLOAT:one}\end{figure}
+        \noindent Text
+        """#
+        let moved = try inTextColumn(body, action: #"\setbox255\vbox{\kern3pt\unvbox255}"#)
+        let page = try XCTUnwrap(moved.pages.first)
+        let first = try XCTUnwrap(page.runs.first { $0.text == "F" })
+        XCTAssertEqual(page.anchors.map(\.id), ["inside"])
+        XCTAssertEqual(page.anchors.map(\.xSP), [first.xSP])
+        XCTAssertEqual(page.anchors.map(\.ySP), [first.ySP])
+        XCTAssertTrue(moved.messages.contains("FLOAT:one"))
+        let dropped = try inTextColumn(body, action: #"\setbox\held\box255\setbox255\vbox{\hbox{Only}}"#)
+        XCTAssertTrue(dropped.pages.flatMap(\.anchors).isEmpty)
+        XCTAssertFalse(dropped.messages.contains("FLOAT:one"))
+    }
+
+    func testPhysicalDestinationOnFollowingPageOwnsLinkAndLabel() throws {
+        let output = try inTextProject(#"\noindent\hyperlink{dest}{See} X\clearpage\noindent Ag\par\label{dest}\noindent Bg"#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        let first = try XCTUnwrap(pages.first)
+        XCTAssertEqual(first.runs.filter { $0.link == "#dest" }.map(\.text).joined(), "See")
+        XCTAssertTrue(first.runs.contains { $0.text == "X" && $0.link == nil })
+        XCTAssertTrue(output.auxiliary.files["main.aux"]?.contains(#"\newlabel{dest}{{}{2}"#) == true)
+    }
+
+    func testOnlyTheReturnedColumnIsEncodedInDVINavigation() throws {
+        let body = #"\noindent\hyperlink{dest}{See} X\clearpage\noindent Ag\par\label{dest}\noindent Bg"#
+        let document = try inTextColumn(body, action: #"\setbox255\vbox{\kern3pt\unvbox255}\wd255=300pt"#)
+        let encoded = String(decoding: try document.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(encoded.components(separatedBy: "/DEST pdfmark").count - 1, 1)
+        XCTAssertEqual(encoded.components(separatedBy: "/ANN pdfmark").count - 1, 1)
+        XCTAssertEqual(encoded.components(separatedBy: "/Dest <64657374>").count - 1, 2)
+        // DVI uses the physical A4 media here. PDF coordinates are
+        // measured from the lower left, including the 3pt repacking kern.
+        let last = try XCTUnwrap(document.pages.last)
+        XCTAssertEqual(last.heightSP, 52_099_153)
+        XCTAssertEqual(last.mediaHeightSP, 55_380_990)
+        XCTAssertEqual(last.anchors.map(\.ySP), [9_189_094])
+        XCTAssertTrue(encoded.contains("/View [/XYZ 133.76837 702.19915 null]"))
+    }
+
+    func testDiscardDoesNotReserveAnInvisibleDestinationOrWriteItsLabel() throws {
+        let body = #"\noindent Ag\par\label{dest}\noindent Bg"#
+        let replace = #"\setbox\held\box255\setbox255\vbox{\hbox{Only}}"#
+        let output = try inTextProject(body, action: replace)
+        XCTAssertTrue(output.document.pages.flatMap(\.anchors).isEmpty)
+        XCTAssertNil(output.auxiliary.files["main.aux"])
+        let linked = #"\noindent\hyperlink{dest}{See}\clearpage"# + body
+        XCTAssertThrowsError(try inTextColumn(linked, action: #"\ifnum\c@page=2 "# + replace + #"\fi"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #dest"), String(describing: $0))
+        }
+    }
+
+    func testAnUnshippedLabelCanBeDefinedLaterButAReusedOneIsAlreadyDefined() throws {
+        let first = #"\noindent Ag\par\label{dest}\clearpage\noindent Bg"#
+        let save = #"\global\setbox\held\box255\setbox255\vbox{\hbox{Only}}"#
+        let replacement = try inTextColumn(first + #"\par\label{dest}\noindent\hyperlink{dest}{See}"#,
+            action: #"\ifnum\c@page=1 "# + save + #"\fi"#)
+        XCTAssertEqual(replacement.pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        XCTAssertFalse(replacement.messages.contains { $0.contains("multiply defined") })
+        let restored = try inTextColumn(first + #"\clearpage\label{dest}\noindent Cg"#,
+            action: #"\ifnum\c@page=1 "# + save + #"\else\ifnum\c@page=2 \setbox255\vbox{\box\held\box255}\fi\fi"#)
+        XCTAssertEqual(restored.pages.map { $0.anchors.map(\.id) }, [[], ["dest"], []])
+        XCTAssertTrue(restored.messages.contains { $0.contains("multiply defined") })
+    }
+
+    func testReadAheadDuplicateUsesItsWriteWhenTheFirstColumnWasDiscarded() throws {
+        let body = #"\vsize=24pt\noindent Ag\par\label{dest}\noindent Bg\par\noindent Cg\label{dest} Dg"#
+        let action = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        let output = try inTextProject(body, action: action)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        let last = try XCTUnwrap(pages.last)
+        let before = try XCTUnwrap(last.runs.first { $0.text == "g" })
+        XCTAssertEqual(last.anchors.first?.xSP, before.xSP + before.advanceSP)
+        XCTAssertEqual(last.anchors.first?.ySP, before.ySP)
+        XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{dest}{{}{2}{}{}{}}\n")
+        let kept = try inTextColumn(body)
+        XCTAssertEqual(kept.pages.map { $0.anchors.map(\.id) }, [["dest"], []])
+        XCTAssertEqual(kept.messages.filter { $0.contains("multiply defined") }.count, 1)
+        XCTAssertThrowsError(try inTextColumn(body, action: action, before: #"\nofiles"#)) {
+            XCTAssertTrue(String(describing: $0).contains("without an auxiliary write"), String(describing: $0))
+        }
+    }
+
+    func testFirstSurvivingWriteOwnsTheDestinationAfterReadAhead() throws {
+        let body = #"\vsize=24pt\noindent Ag\par\label{dest}\noindent Bg\par\noindent Cg\label{dest} Dg\par\noindent Eg\label{dest} Fg"#
+        let replace = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}"#
+        for tail in ["", #"\label{dest}"#] {
+            for action in [replace + #"\fi"#, replace + #"\else\setbox255\vbox{\kern3pt\unvbox255}\fi"#] {
+                let output = try inTextProject(body + tail, action: action)
+                let page = try XCTUnwrap(output.document.pages.last)
+                XCTAssertEqual(page.anchors.map(\.id), ["dest"])
+                let before = try XCTUnwrap(page.runs.first { $0.text == "g" })
+                XCTAssertEqual(page.anchors.first?.xSP, before.xSP + before.advanceSP)
+                XCTAssertEqual(page.anchors.first?.ySP, before.ySP)
+                let count = tail.isEmpty ? 2 : 3
+                XCTAssertEqual(output.document.messages.filter { $0.contains("multiply defined") }.count, count - 1)
+                XCTAssertEqual(output.auxiliary.files["main.aux"], String(repeating: "\\newlabel{dest}{{}{2}{}{}{}}\n", count: count))
+            }
+        }
+    }
+
+    func testRepeatedVerticalLabelFollowsTheBottomOfItsSurvivingLine() throws {
+        let body = #"\vsize=24pt\noindent Ag\par\label{dest}\noindent Bg\par\noindent Cg\par\label{dest}\noindent Dg"#
+        let replace = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        let output = try inTextProject(body, action: replace)
+        let last = try XCTUnwrap(output.document.pages.last)
+        let first = try XCTUnwrap(last.runs.first)
+        XCTAssertEqual(last.anchors.map(\.id), ["dest"])
+        XCTAssertEqual(last.anchors.first?.xSP, first.xSP)
+        XCTAssertEqual(last.anchors.first?.ySP, first.ySP + 127_431)
+        XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+    }
+
+    func testARepeatedLabelCannotStealALaterSavedDestination() throws {
+        let body = #"\noindent Ag\par\label{dest}\clearpage\noindent Bg\par\label{dest}"#
+        let save = #"\ifnum\c@page=1 \global\setbox\held\box255\setbox255\vbox{\hbox{Only}}\else"#
+        let inOrder = try inTextColumn(body, action: save + #"\setbox255\vbox{\box\held\box255}\fi"#)
+        XCTAssertEqual(inOrder.pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        XCTAssertEqual(inOrder.messages.filter { $0.contains("multiply defined") }.count, 1)
+        XCTAssertThrowsError(try inTextColumn(body, action: save + #"\setbox255\vbox{\box255\box\held}\fi"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Reordering a repeated label"), String(describing: $0))
+        }
+    }
+
+    func testSavedDestinationCannotBeSplicedOntoAnUnrepresentedOuterList() throws {
+        let body = #"\noindent Ag\par\label{dest}\clearpage\unvbox\held\noindent Bg"#
+        let action = #"\ifnum\c@page=1 \global\setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        XCTAssertThrowsError(try inTextColumn(body, action: action)) {
+            XCTAssertTrue(String(describing: $0).contains("Unboxing a packed destination"), String(describing: $0))
+        }
+    }
+
+    func testRepeatedAndCustomOutputDestinationsFailExplicitly() throws {
+        for body in [#"\noindent Ag\par\label{dest}\noindent Bg"#, #"\noindent Ag\label{dest} Bg"#] {
+            XCTAssertThrowsError(try inTextColumn(body, action: #"\setbox\held\copy255\setbox255\vbox{\box\held\box255}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate destination"), String(describing: $0))
+            }
+            XCTAssertThrowsError(try inTextColumn(body, before: #"\output{\shipout\box255}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("destination in a custom native output"), String(describing: $0))
+            }
+        }
+    }
+
+    func testSplitDropsOnlyTheDestinationsAndWritesInTheRemovedPart() throws {
+        let body = #"\noindent Ag\par\label{dest}\noindent Bg\par\label{tail}\noindent Cg"#
+        let output = try inTextProject(body, action: #"\setbox\held\vsplit255 to12pt"#)
+        let page = try XCTUnwrap(output.document.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "BgCg")
+        XCTAssertEqual(page.anchors.map(\.id), ["tail"])
+        let aux = try XCTUnwrap(output.auxiliary.files["main.aux"])
+        XCTAssertFalse(aux.contains(#"\newlabel{dest}"#))
+        XCTAssertTrue(aux.contains(#"\newlabel{tail}"#))
+    }
+
+    func testDestinationInASavedColumnAndItsLabelShipOnlyOnReuse() throws {
+        let body = #"\noindent Ag\par\label{dest}\noindent Bg\clearpage\noindent Final"#
+        let action = #"""
+        \ifnum\c@page=1 \global\setbox\held\box255\setbox255\vbox{\hbox{Only}}%
+        \else\setbox255\vbox{\box\held\box255}\fi
+        """#
+        let output = try inTextProject(body, action: action)
+        XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, ["Only", "AgBgFinal"])
+        let aux = try XCTUnwrap(output.auxiliary.files["main.aux"])
+        XCTAssertTrue(aux.contains(#"\newlabel{dest}{{}{2}"#))
+        XCTAssertFalse(aux.contains(#"\newlabel{dest}{{}{1}"#))
+    }
+
+    func testNaturalCutAndLeadingDestinationDoNotDuplicateReservations() throws {
+        let following = try inTextColumn(#"\vsize=24pt\noindent Ag\par\label{a}\noindent Bg\par\label{b}\noindent Cg\par\label{c}\noindent Dg"#)
+        XCTAssertEqual(following.pages.map { $0.anchors.map(\.id) }, [["a", "b"], ["c"]])
+        let leading = try inTextColumn(#"\vsize=5pt\label{only}\noindent A"#)
+        XCTAssertEqual(leading.pages.map { $0.anchors.map(\.id) }, [["only"], []])
+        XCTAssertEqual(leading.pages.map { $0.runs.map(\.text).joined() }, ["", "A"])
     }
 
     private let here = #"""

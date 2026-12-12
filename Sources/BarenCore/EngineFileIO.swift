@@ -235,6 +235,13 @@ extension EngineJob {
             else { try recordTranscript(value, logOnly: number < 0) }
         case let .contents(record): try writeContents(record)
         case let .label(stream, key, record):
+            let firstWrite = refs.writtenLabels.insert(key).inserted
+            if record.pendingDuplicate {
+                guard !refs.withheld.contains(key) else {
+                    throw fail("A repeated label lost its destination before physical shipout")
+                }
+                if !firstWrite { messages.append("Label '" + key + "' multiply defined") }
+            }
             let protect = TeXSymbol.control("protect")
             let oldProtect = state.definitions[protect]
             defer { state.definitions[protect] = oldProtect }

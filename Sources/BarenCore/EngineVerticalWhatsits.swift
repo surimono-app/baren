@@ -1,4 +1,15 @@
 extension EngineJob {
+    // Measure a zero-width carrier without reserving the name on the
+    // physical page. Only the occurrence that actually ships owns it.
+    func verticalDestinationMaterial(_ name: String, at source: SourcePoint) -> StoredHorizontalBox {
+        let id = allocateBoxID()
+        emit(.beginBoxMeasurement(source))
+        emit(.inlineAnchor(name, source))
+        emit(.storeMeasuredBox(id))
+        return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
+                                   material: id, writes: [], width: 0, height: 0, depth: 0)
+    }
+
     func verticalEmptySpecialMaterial(at source: SourcePoint) -> StoredHorizontalBox {
         let id = allocateBoxID()
         emit(.beginBoxMeasurement(source))

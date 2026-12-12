@@ -4,6 +4,7 @@
 struct ReferenceState {
     struct PendingLabel {
         let value, title, target, extra: [TeXToken]
+        let pendingDuplicate: Bool
     }
     struct Fields {
         let value: [TeXToken]
@@ -11,6 +12,11 @@ struct ReferenceState {
     }
     var loaded: [String: Fields] = [:]
     var emitted: Set<String> = []
+    // An occurrence withheld from physical output may still live in a
+    // saved box. Reusing it restores the ordinary duplicate-label rule.
+    var withheld: Set<String> = []
+    var writtenLabels: Set<String> = []
+    var repeatedWithoutWrite: Set<String> = []
     var unresolved: Set<String> = []
     var initialLists: [String: String] = [:]
     var replayingAuxiliary = false
@@ -66,8 +72,20 @@ extension EngineJob {
         let key = try referenceKey()
         // The raw TeX profile exposes only the earlier named destination.
         guard document else { emit(.anchor(key, source)); return }
-        if refs.emitted.insert(key).inserted { emit(.inlineAnchor(key, source)) }
-        else { messages.append("Label '" + key + "' multiply defined") }
+        var pendingDuplicate = false
+        if refs.emitted.insert(key).inserted {
+            emit(.inlineAnchor(key, source))
+        } else if refs.writeEnabled, try needsLiveNativeColumnOutput() {
+            // A natural cut can read several definitions ahead. Keep all
+            // later occurrences pending, even after a discard, so the first
+            // actual write in the returned column owns the destination.
+            pendingDuplicate = true
+        } else if refs.withheld.remove(key) != nil {
+            emit(.inlineAnchor(key, source))
+        } else {
+            if !refs.writeEnabled { refs.repeatedWithoutWrite.insert(key) }
+            messages.append("Label '" + key + "' multiply defined")
+        }
         // A vertical label inserts a write/anchor after the heading. The
         // kernel's closing space hook restores the no-break penalty even with
         // auxiliary-file writes disabled. Horizontal labels keep their glue.
@@ -83,7 +101,8 @@ extension EngineJob {
         state.definitions[protect] = state.definitions[.control("@unexpandable@protect")]
         defer { state.definitions[protect] = oldProtect }
         let record = try ReferenceState.PendingLabel(value: capture("@currentlabel"), title: capture("@currentlabelname"),
-                                                     target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"))
+                                                     target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"),
+                                                     pendingDuplicate: pendingDuplicate)
         try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source)
     }
 

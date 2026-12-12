@@ -6,7 +6,7 @@ extension PackedVerticalNode {
         case .box(let box): return box.verticalList == nil ? 1 : 2
         case .rule: return 3
         case .mark: return 5
-        case .deferredIO, .color, .emptySpecial, .pgfDeclaration: return 9
+        case .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: return 9
         case .glue: return 11
         case .kern: return 12
         case .penalty: return 13

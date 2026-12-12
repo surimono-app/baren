@@ -36,6 +36,7 @@ enum PackedVerticalNode: Sendable {
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
     case color(DVIColorSpecial, SourcePoint)
     case emptySpecial(SourcePoint)
+    case destination(String, SourcePoint)
     case pgfDeclaration(PGFSpecial)
 }
 
@@ -260,6 +261,7 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, source):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
+            case .destination(_, let source): throw fail("Unboxing a packed destination onto the outer vertical list is unsupported", at: source)
             case .emptySpecial(let source): emit(.emptySpecial(source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
@@ -470,7 +472,7 @@ extension EngineJob {
                 depth = ruleDepth
             case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .pgfDeclaration: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -519,6 +521,9 @@ extension EngineJob {
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case let .color(instruction, point):
                 let carrier = verticalColorMaterial(instruction, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case let .destination(name, point):
+                let carrier = verticalDestinationMaterial(name, at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .emptySpecial(let point):
                 let carrier = verticalEmptySpecialMaterial(at: point)

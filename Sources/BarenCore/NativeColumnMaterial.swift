@@ -52,6 +52,7 @@ final class ColumnSnapshot<Value> {
 
 struct NativeColumnMaterial {
     let nodes: [NativeColumnNode]
+    let destinations: [String]
     let goal: Int64
     let maximumDepth: Int64
     let outputPenalty: Int64
@@ -100,7 +101,7 @@ struct NativeColumnMaterial {
             case .mark(.footnote, _): return "A footnote insertion has no native column node handoff"
             case .mark(.float, _): return "A float has no native column node handoff"
             case .mark(.pageMark(.running), _): return "A legacy running mark has no TeX mark node"
-            case .mark(.anchor, _), .mark(.dviPaper, _), .mark(.documentView, _):
+            case .mark(.dviPaper, _), .mark(.documentView, _):
                 return "This vertical special has no packed native column node"
             case .mark(.pgf(let special), _):
                 if case .object = special.body { return nil }
@@ -148,6 +149,7 @@ struct NativeColumnMaterial {
                 case .pageMark(.tex(let value)): result.append(.mark(value, source))
                 case .write(let id): result.append(.deferredIO(id, savesPosition: false, source))
                 case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
+                case .anchor(let name): result.append(.destination(name, source))
                 case .emptySpecial: result.append(.emptySpecial(source))
                 case .color(let value): result.append(.color(value, source))
                 case .pgf(let special):

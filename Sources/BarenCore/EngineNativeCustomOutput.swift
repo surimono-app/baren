@@ -7,6 +7,9 @@ extension EngineJob {
         if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
             throw fail("In-text floats with a custom output routine are unsupported")
         }
+        if !column.destinations.isEmpty || column.nodes.contains(where: { if case .mark(.anchor, _) = $0 { return true }; return false }) {
+            throw fail("A destination in a custom native output routine is unsupported")
+        }
         let source = state.customOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
@@ -109,6 +112,7 @@ extension EngineJob {
                 guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
                 prefix.append((savesPosition ? .savePosition(copy) : .write(copy), point))
             case let .color(color, point): prefix.append((.color(color), point))
+            case .destination: throw fail("Returning a destination from a custom output routine is unsupported")
             case let .emptySpecial(point): prefix.append((.emptySpecial, point))
             case .pgfDeclaration(let special): prefix.append((.pgf(special), special.source))
             default:
