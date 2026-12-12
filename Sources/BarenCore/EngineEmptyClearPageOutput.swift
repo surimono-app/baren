@@ -278,10 +278,24 @@ extension EngineJob {
             // A changed selector must never be bypassed by that fallback.
             transferFloats = liveFloatHelper && !hasVBoxHook && !usesBuiltinDocumentClass
                 && pageProbe?.canTransferDeferredFloats == true
-            if transferFloats, let problem = pageProbe?.deferredFloatTransferProblem {
-                if customSelection { throw problem }
-                emit(.flushFloats)
-                return
+            if transferFloats, let layout = pageProbe {
+                if let problem = layout.deferredFloatTransferProblem {
+                    if customSelection { throw problem }
+                    emit(.flushFloats)
+                    return
+                }
+                // The source definition waited in a float while another
+                // definition shipped on an earlier body page. Repacking
+                // only the queue can no longer repair that page's target.
+                let names = layout.deferredFloatDestinations
+                if !refs.writtenLabels.isDisjoint(with: names)
+                    || !refs.repeatedWithoutWrite.isDisjoint(with: names) {
+                    if customSelection {
+                        throw fail("A repeated label preceding its deferred float destination is unsupported", at: source)
+                    }
+                    emit(.flushFloats)
+                    return
+                }
             }
             guard transferFloats || pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
                 if hasVBoxHook {

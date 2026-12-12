@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{lscape}
+\begin{document}
+\makeatletter
+\let\OldMake\@makefcolumn
+\def\@makefcolumn#1{\OldMake{#1}\if@fcolmade
+  \typeout{DEST:float-page=\thepage}%
+\fi}
+\makeatother
+\begin{figure}[p]\noindent Fig\par\label{port}\write16{DEST:late=\thepage}\end{figure}\clearpage \noindent B\label{port}
+\end{document}

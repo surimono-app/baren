@@ -125,15 +125,15 @@ extension EngineJob {
     // Natural page selection can read a second definition before the
     // helper drops the first one. Recover its physical location from the
     // matching label write, without running the write or the helper twice.
-    private func replacementDestinations(_ column: NativeColumnMaterial, box: StoredHorizontalBox,
-                                         layout: ParagraphLayout) throws -> [Int: String] {
-        guard !box.writes.isEmpty, !refs.withheld.isEmpty || !column.destinations.isEmpty else { return [:] }
-        var candidates = refs.withheld.union(column.destinations)
+    func replacementDestinations(_ names: [String], box: StoredHorizontalBox,
+                                 layout: ParagraphLayout) throws -> [Int: String] {
+        guard !box.writes.isEmpty, !refs.withheld.isEmpty || !names.isEmpty else { return [:] }
+        var candidates = refs.withheld.union(names)
         let existing = Set(try layout.nativeColumnDestinations(in: box))
         var replacements: [Int: String] = [:]
         for id in box.writes {
             guard case let .label(_, key, record)? = io.storedWrites[id]?.operation,
-                  candidates.remove(key) != nil, record.pendingDuplicate else { continue }
+                  candidates.remove(key) != nil, record.occurrence == .pendingDuplicate else { continue }
             // A helper may put a later label before a saved, already
             // anchored definition. Never silently attach it to the latter.
             guard !existing.contains(key) else {
@@ -142,6 +142,20 @@ extension EngineJob {
             replacements[id] = key
         }
         return replacements
+    }
+
+    func withholdColumnDestinations(_ names: [String]) {
+        for name in names where refs.emitted.contains(name) { refs.withheld.insert(name) }
+    }
+
+    func releaseColumnDestinations(on page: BarenPage) {
+        for anchor in page.anchors { refs.withheld.remove(anchor.id) }
+    }
+
+    func validateWithheldColumnDestinations() throws {
+        guard refs.withheld.isDisjoint(with: refs.repeatedWithoutWrite) else {
+            throw fail("A discarded repeated label without an auxiliary write is unsupported")
+        }
     }
 
     func applyNativeColumnOutput(_ column: NativeColumnMaterial,
@@ -160,7 +174,7 @@ extension EngineJob {
                 throw self.fail("Missing native column output-group restoration state")
             }
             let replacements = try self.copyStoredOperations(box.writes, stored: false)
-            let recovered = try self.replacementDestinations(column, box: box, layout: material)
+            let recovered = try self.replacementDestinations(column.destinations, box: box, layout: material)
             var page = try material.storedBoxPage(box, role: "body", allowNavigation: true,
                                                   destinationsAtWrites: recovered)
             for index in page.rules.indices {
@@ -173,13 +187,9 @@ extension EngineJob {
             }
             // A label in a discarded box never wrote its definition. A
             // later occurrence can supply the first physical destination.
-            for name in column.destinations where self.refs.emitted.contains(name) {
-                self.refs.withheld.insert(name)
-            }
-            for anchor in page.anchors { self.refs.withheld.remove(anchor.id) }
-            guard self.refs.withheld.isDisjoint(with: self.refs.repeatedWithoutWrite) else {
-                throw self.fail("A discarded repeated label without an auxiliary write is unsupported")
-            }
+            self.withholdColumnDestinations(column.destinations)
+            self.releaseColumnDestinations(on: page)
+            try self.validateWithheldColumnDestinations()
             try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
                 writes: box.writes.map { replacements[$0]! },
                 maximumDepth: restoredMaximumDepth, material: material,

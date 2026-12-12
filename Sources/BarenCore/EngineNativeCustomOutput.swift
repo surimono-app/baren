@@ -7,7 +7,8 @@ extension EngineJob {
         if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
             throw fail("In-text floats with a custom output routine are unsupported")
         }
-        if !column.destinations.isEmpty || column.nodes.contains(where: { if case .mark(.anchor, _) = $0 { return true }; return false }) {
+        if (column.floatQueues == nil && !column.destinations.isEmpty)
+            || column.nodes.contains(where: { if case .mark(.anchor, _) = $0 { return true }; return false }) {
             throw fail("A destination in a custom native output routine is unsupported")
         }
         let source = state.customOutputAt ?? point
@@ -80,6 +81,13 @@ extension EngineJob {
             nativeCustomStandardOutput?.acceptsFloatPages = true
             let boxes = try column.installDeferredFloats(in: &measurement, allocateID: allocateBoxID,
                                                          packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+            let packed = try boxes.flatMap { try measurement.nativeColumnDestinations(in: $0) }
+            guard packed == column.destinations else {
+                throw fail("The deferred float destinations do not match the packed boxes", at: source)
+            }
+            // Withhold each source definition once, not again on every
+            // physical page when the selection loop splits a queue.
+            withholdColumnDestinations(column.destinations)
             floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
         }
         pageProbe = measurement
@@ -102,6 +110,7 @@ extension EngineJob {
                   nativeCustomStandardOutput?.used == true else {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
+            try validateWithheldColumnDestinations()
         }
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
