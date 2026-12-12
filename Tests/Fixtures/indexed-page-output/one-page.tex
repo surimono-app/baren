@@ -1,0 +1,31 @@
+% One-page style recipes adapted from amsclass.dtx for Baren's class probe.
+% LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
+\documentclass{indexed}
+\makeatletter
+\newskip\normaltopskip \normaltopskip=10pt
+\def\ps@empty{\let\@mkboth\@gobbletwo
+  \let\@oddhead\@empty \let\@evenhead\@empty
+  \let\@oddfoot\@empty \let\@evenfoot\@empty
+  \global\topskip\normaltopskip}
+\DeclareRobustCommand{\SMALL}{\@xsetfontsize\SMALL 3}
+\def\scriptsize{\SMALL}
+\def\ps@plain{\ps@empty
+  \def\@oddfoot{\normalfont\scriptsize \hfil\thepage\hfil}%
+  \let\@evenfoot\@oddfoot}
+\let\ps@blank\ps@empty
+\begin{document}
+\begingroup
+\topskip=0pt
+\thispagestyle{blank}
+\normaltopskip=13pt
+\typeout{SELECT=\the\topskip}
+\noindent A\write16{SHIP=\the\topskip}\newpage
+\typeout{NEXT=\the\topskip}
+\thispagestyle{plain}
+\normaltopskip=15pt
+\typeout{SELECT=\the\topskip}
+\noindent B\write16{SHIP=\the\topskip}\newpage
+\endgroup
+\typeout{AFTER=\the\topskip}
+\noindent C%
+\end{document}

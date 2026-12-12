@@ -320,7 +320,7 @@ struct ParagraphLayout {
     private var standardOutputTransitions: [StandardOutputTransition] = []
     // The engine consumes complete physical-page effects before layout can
     // build a later page from the same paragraph or float flush.
-    var applyPhysicalOutput: (([StandardOutputTransition]) throws -> Void)?
+    var applyPhysicalOutput: (([StandardOutputTransition]) throws -> TeXGlue?)?
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
     var endStandardOutput: (() throws -> Void)?
     var abortStandardOutput: (() -> Void)?
@@ -657,7 +657,7 @@ struct ParagraphLayout {
     private var onceClassHead: Int?
     private var pageStyle: PageStyle = .empty
     private var onceStyle: PageStyle?
-    private var onceStyleCommand: String?
+    private var onceStyleCommand: (style: PageStyle, command: String, resetsTopSkip: Bool)?
     private var unsupportedHead: String?
     private var customOutputAt: SourcePoint?
     private var holdingInserts: Int64 = 0
@@ -1402,8 +1402,9 @@ struct ParagraphLayout {
         case let .pageStyle(style): pageStyle = style; classHead = nil
         case let .thisPageStyle(style):
             onceStyle = style; onceStyleCommand = nil; onceClassHead = nil; onceHeadError = nil
-        case let .namedPageStyleOverride(style, command):
-            onceStyle = style; onceStyleCommand = command; onceClassHead = nil; onceHeadError = nil
+        case let .namedPageStyleOverride(style, command, reset):
+            onceStyle = style; onceStyleCommand = (style, command, reset)
+            onceClassHead = nil; onceHeadError = nil
         case let .onceHeadError(reason): onceHeadError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
@@ -3077,7 +3078,14 @@ struct ParagraphLayout {
     }
 
     private mutating func finishStandardOutput(closeEntry: Bool = true) throws {
-        if let applyPhysicalOutput { try applyPhysicalOutput(takeStandardOutputTransitions()) }
+        if let applyPhysicalOutput {
+            if let skip = try applyPhysicalOutput(takeStandardOutputTransitions()) {
+                pageGlues["topskip"] = skip
+                try setDimension("topskip", skip.widthSP)
+            }
+        } else if standardOutputTransitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) {
+            throw BarenError("A one-page top skip reset requires the live physical output builder")
+        }
         if closeEntry { try endStandardOutput?() }
     }
 
@@ -3309,7 +3317,8 @@ struct ParagraphLayout {
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
             standardFontLocalHookStyle: localFontHookStyle,
-            standardParagraphResetStyle: paragraphResetStyle, overrideCommand: onceStyleCommand))
+            standardParagraphResetStyle: paragraphResetStyle, styleOverride: onceStyleCommand,
+            overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
         onceStyle = nil

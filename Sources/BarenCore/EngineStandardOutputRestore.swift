@@ -66,11 +66,25 @@ extension EngineJob {
         let directSloppy = try !hasKernelMeaning(controlToken("sloppy"), named: "sloppy")
         guard changed || directSloppy || context.usesIndexedSize else { return }
         let transition = context.transition
-        if (!changed || localEquations), let name = transition.overrideCommand {
-            if transition.standardParagraphResetStyle == .empty,
-               try hasKernelMeaning(controlToken(name), named: "ps@empty"),
-               standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [] {
+        if let request = transition.styleOverride {
+            guard !changed || localEquations else {
+                throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+            }
+            if request.resetsTopSkip {
+                try checkClassStyleOverride(transition)
                 return
+            }
+            if transition.standardParagraphResetStyle == request.style,
+               standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
+               isOriginalPrimitive(controlToken("let")) {
+                if request.style == .empty, try hasKernelMeaning(controlToken(request.command), named: "ps@empty") {
+                    return
+                }
+                if request.style == .plain, try hasKernelMeaning(controlToken(request.command), named: "ps@plain"),
+                   isOriginalPrimitive(controlToken("def")), isOriginalPrimitive(controlToken("hfil")),
+                   hasStandardOutputDecimalFolio() {
+                    return
+                }
             }
         } else if let style = transition.standardParagraphResetStyle, hasStandardOutputStockRunningMaterial(style) {
             return

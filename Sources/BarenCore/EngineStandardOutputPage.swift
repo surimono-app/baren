@@ -152,6 +152,7 @@ extension EngineJob {
             // font@name before shipout hooks and delayed writes can read it.
             setTokenMacro("font@name", [controlToken(name)], global: true)
         }
+        try applyClassStyleTopSkip(context.transition)
         // The real page-frame packs follow its paragraph/font reset. The
         // native frame does not expose their glue lists yet, so a strut pack
         // performed during reset cannot stand in for the physical vpack.

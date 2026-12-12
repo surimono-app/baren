@@ -49,6 +49,7 @@ final class IndexedPageOutputTests: XCTestCase {
             }
         }
     }
+
     private func resetDocument(edit: (String) -> String = { $0 }) throws -> PageDocument {
         let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
         let tex = try String(contentsOf: fixtures.appendingPathComponent("paragraph-reset.tex"), encoding: .utf8)
@@ -77,6 +78,20 @@ final class IndexedPageOutputTests: XCTestCase {
             }
         }
     }
+
+    func testPlainOverrideUsesTheKernelFolioWithAnEquationReset() throws {
+        let doc = try resetDocument {
+            $0.replacingOccurrences(of: #"\thispagestyle{empty}"#, with: #"\thispagestyle{plain}"#)
+        }
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "footer" }.map(\.text), ["1", "2"])
+        XCTAssertThrowsError(try resetDocument {
+            $0.replacingOccurrences(of: #"\thispagestyle{empty}"#,
+                with: #"\thispagestyle{plain}\def\ps@plain{\def\@oddfoot{\tag}}"#)
+        }) { error in
+            XCTAssertTrue(String(describing: error).contains("nonstandard running material"), String(describing: error))
+        }
+    }
+
     func testRunningFieldsCannotObserveAResetBeforeItRuns() throws {
         for foot in [#"\tag"#, #"\ifinalign@ A\else a\fi"#, #"\the\tolerance"#, #"\indirect"#] {
             XCTAssertThrowsError(try resetDocument {
@@ -88,6 +103,7 @@ final class IndexedPageOutputTests: XCTestCase {
         }
         XCTAssertThrowsError(try compile(append: #"\def\@setfontsize#1#2#3{\typeout{X}}"#))
     }
+
     func testPlacementCountsReachCaptionsAndExpireWithTheFloat() throws {
         let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
         let tex = try String(contentsOf: fixtures.appendingPathComponent("placement.tex"), encoding: .utf8)
@@ -110,6 +126,48 @@ final class IndexedPageOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: error).contains("placement count assignment"), String(describing: error))
         }
     }
+
+    private func onePageStyle(edit: (String) -> String = { $0 }) throws -> PageDocument {
+        let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
+        let tex = try String(contentsOf: fixtures.appendingPathComponent("one-page.tex"), encoding: .utf8)
+        return try Baren.compile(entry: "main.tex", files: ["indexed.cls": cls, "main.tex": edit(tex)],
+                                 fontProfile: .computerModern)
+    }
+
+    func testOnePageStyleUpdatesTheSkipAtPhysicalOutput() throws {
+        let doc = try onePageStyle()
+        XCTAssertEqual(doc.messages.filter {
+            $0.hasPrefix("SELECT=") || $0.hasPrefix("SHIP=") || $0.hasPrefix("NEXT=") || $0.hasPrefix("AFTER=")
+        }, ["SELECT=0.0pt", "SHIP=13.0pt", "NEXT=13.0pt", "SELECT=13.0pt", "SHIP=15.0pt", "AFTER=15.0pt"])
+        XCTAssertEqual(doc.pages.count, 3)
+        let body = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+        let folios = doc.pages.flatMap(\.runs).filter { $0.role == "footer" }
+        XCTAssertEqual(body.map(\.text), ["A", "B", "C"])
+        XCTAssertEqual(body.map(\.ySP), [8_657_523, 9_061_663, 9_192_735])
+        XCTAssertEqual(folios.map(\.text), ["2", "3"])
+        XCTAssertEqual(folios.map(\.sizeSP), [458_752, 655_360])
+        XCTAssertEqual(folios.map(\.xSP), [19_973_862, 19_940_639])
+        XCTAssertEqual(folios.map(\.ySP), [46_220_575, 46_220_575])
+    }
+
+    func testLiveOnePageStyleChangesDoNotGetLostInMeasurement() throws {
+        for (anchor, change) in [
+            (#"\thispagestyle{blank}"#, #"\def\ps@blank{\typeout{LATE}}"#),
+            (#"\thispagestyle{blank}"#, #"\let\normaltopskip\relax"#),
+            (#"\thispagestyle{plain}"#, #"\def\ps@empty{\typeout{LATE}}"#),
+            (#"\thispagestyle{plain}"#, #"\def\scriptsize{\tag}"#),
+            (#"\thispagestyle{plain}"#, #"\def\thepage{LATE}"#)
+        ] {
+            XCTAssertThrowsError(try onePageStyle {
+                $0.replacingOccurrences(of: anchor, with: anchor + change)
+            }, change) { error in
+                let message = String(describing: error).lowercased()
+                XCTAssertTrue(message.contains("one-page") || message.contains("custom page-number"),
+                              "\(change): \(error)")
+            }
+        }
+    }
+
     func testDirectPageRegistersEnableTheSameParagraphBreakerAsOneColumn() throws {
         let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
         let tex = #"""

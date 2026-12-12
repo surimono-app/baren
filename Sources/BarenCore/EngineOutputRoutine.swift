@@ -146,7 +146,8 @@ struct StandardOutputTransition {
     // Paragraph-state callbacks preserve an already selected page color;
     // omitting font hooks still needs the stricter color-free condition above.
     var standardParagraphResetStyle: PageStyle? = nil
-    var overrideCommand: String? = nil
+    var styleOverride: (style: PageStyle, command: String, resetsTopSkip: Bool)? = nil
+    var overrideFolioSize: Int64? = nil
     var directShipout = false
 }
 

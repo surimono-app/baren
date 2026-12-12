@@ -35,33 +35,39 @@ extension EngineJob {
     // A live paragraph reset cannot affect the already-packed running text
     // when it leaves these stock, callback-free heads and folios unchanged.
     func hasStandardOutputStockRunningMaterial(_ style: PageStyle) -> Bool {
-        func exact(_ name: String, _ symbols: [TeXSymbol]) -> Bool {
-            guard case .macro(let macro)? = getMeaning(controlToken(name)),
-                  macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
-                  macro.documentArguments == nil, !macro.isLong, !macro.isOuter, !macro.isProtected,
-                  macro.body.count == symbols.count else { return false }
-            return zip(macro.body, symbols).allSatisfy {
-                $0.symbol == $1 && !$0.protected && !$0.frozenRelax
-            }
-        }
-        guard exact("@oddhead", []), exact("@evenhead", []) else { return false }
+        guard matchesOutputField("@oddhead", []), matchesOutputField("@evenhead", []) else { return false }
         if style == .empty {
-            guard exact("@oddfoot", []), exact("@evenfoot", []) else { return false }
+            guard matchesOutputField("@oddfoot", []), matchesOutputField("@evenfoot", []) else { return false }
         } else {
             let foot: [TeXSymbol] = [.control("reset@font"), .control("hfil"), .control("thepage"), .control("hfil")]
-            let decimal: [TeXSymbol] = [.control("arabic"), .character("{", 1)]
-                + "page".unicodeScalars.map { .character($0, 11) } + [.character("}", 2)]
-            let nativeDecimal: [TeXSymbol] = [.control("arabic"), .character("{", 1)]
-                + "page".unicodeScalars.map { .character($0, 12) } + [.character("}", 2)]
-            guard exact("@oddfoot", foot), exact("@evenfoot", foot),
-                  exact("thepage", decimal) || exact("thepage", nativeDecimal)
-                    || exact("thepage", [.control("the"), .control("c@page")]),
-                  isDefined(.control("arabic")),
-                  sameMeaning(getMeaning(controlToken("arabic")), nil,
-                              leftSymbol: .control("arabic"), rightSymbol: .control("arabic")),
-                  case .countRegister(0)? = getMeaning(controlToken("c@page")) else { return false }
+            guard matchesOutputField("@oddfoot", foot), matchesOutputField("@evenfoot", foot),
+                  hasStandardOutputDecimalFolio() else { return false }
         }
         return true
+    }
+
+    func hasStandardOutputDecimalFolio() -> Bool {
+        let decimal: [TeXSymbol] = [.control("arabic"), .character("{", 1)]
+            + "page".unicodeScalars.map { .character($0, 11) } + [.character("}", 2)]
+        let nativeDecimal: [TeXSymbol] = [.control("arabic"), .character("{", 1)]
+            + "page".unicodeScalars.map { .character($0, 12) } + [.character("}", 2)]
+        guard matchesOutputField("thepage", decimal) || matchesOutputField("thepage", nativeDecimal)
+                || matchesOutputField("thepage", [.control("the"), .control("c@page")]),
+              isDefined(.control("arabic")),
+              sameMeaning(getMeaning(controlToken("arabic")), nil,
+                          leftSymbol: .control("arabic"), rightSymbol: .control("arabic")),
+              case .countRegister(0)? = getMeaning(controlToken("c@page")) else { return false }
+        return true
+    }
+
+    private func matchesOutputField(_ name: String, _ symbols: [TeXSymbol]) -> Bool {
+        guard case .macro(let macro)? = getMeaning(controlToken(name)),
+              macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+              macro.documentArguments == nil, !macro.isLong, !macro.isOuter, !macro.isProtected,
+              macro.body.count == symbols.count else { return false }
+        return zip(macro.body, symbols).allSatisfy {
+            $0.symbol == $1 && !$0.protected && !$0.frozenRelax
+        }
     }
 
     // The original output vbox discards these local counter changes before

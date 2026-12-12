@@ -337,7 +337,7 @@ extension EngineJob {
         return parser.state.definitions
     }
 
-    private func indexedOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
+    private func indexedOutputSize(_ symbols: [TeXSymbol], slot selected: Int = 6) throws -> StandardOutputSize? {
         let patterns = try Self.indexedOutputPatterns.get()
         guard symbols == standardOutputMacroSymbols(patterns[.control("normalsize")]),
               state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
@@ -373,9 +373,18 @@ extension EngineJob {
                   let size = try standardOutputSizeArgument(sizeTokens),
                   let baseline = try standardOutputSizeArgument(baselineTokens),
                   (1...(32 * 65536)).contains(size), (1...(40 * 65536)).contains(baseline) else { return nil }
-            if slot == 6 { result = StandardOutputSize(requestSP: size, baselineSP: baseline, stock: false) }
+            if slot == selected { result = StandardOutputSize(requestSP: size, baselineSP: baseline, stock: false) }
         }
         return tokens.finished() ? result : nil
+    }
+
+    func indexedFolioSize() throws -> Int64? {
+        guard standardOutputMacroSymbols(getMeaning(controlToken("scriptsize"))) == [.control("SMALL")],
+              standardOutputMacroSymbols(getMeaning(controlToken("SMALL"))) == [.control("protect"), .control("SMALL ")],
+              standardOutputMacroSymbols(getMeaning(controlToken("SMALL "))) ==
+                [.control("@xsetfontsize"), .control("SMALL"), .character("3", 12)],
+              let normal = standardOutputMacroSymbols(getMeaning(controlToken("normalsize"))) else { return nil }
+        return try indexedOutputSize(normal, slot: 3)?.requestSP
     }
 
     private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
