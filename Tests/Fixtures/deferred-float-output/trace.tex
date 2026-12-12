@@ -1,0 +1,11 @@
+\makeatletter
+\let\SavedColumnBuilder\@makefcolumn
+\def\PrintFloat#1{%
+  \typeout{FLOAT:box=\number#1/count=\the\count#1/w=\number\wd#1/h=\number\ht#1/d=\number\dp#1}}
+\def\InspectQueue#1{{\let\@elt\PrintFloat#1}}
+\def\@makefcolumn#1{%
+  \InspectQueue{#1}%
+  \SavedColumnBuilder{#1}%
+  \typeout{FLOAT:page=\thepage/\if@fcolmade yes\else no\fi/\ifvoid\@outputbox void\else\ifvbox\@outputbox vbox\else hbox\fi\fi/w=\number\wd\@outputbox/h=\number\ht\@outputbox/d=\number\dp\@outputbox}%
+}
+\makeatother

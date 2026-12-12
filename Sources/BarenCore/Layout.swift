@@ -415,10 +415,32 @@ struct ParagraphLayout {
             && canCaptureEmptyCustomClearPage
     }
 
-    var emptyCustomClearPageBlocker: String? {
+    var emptyCustomClearPageBlocker: String? { clearPageBlocker(allowDeferred: false) }
+
+    var canTransferDeferredFloats: Bool {
+        needPage && columnWidth == nil && enclosingLayouts.isEmpty
+            && !(topFloats.isEmpty && bottomFloats.isEmpty && deferredFloats.isEmpty)
+            && (topFloats + bottomFloats + deferredFloats).allSatisfy { !$0.placement.spanning && $0.nativeBox != nil }
+            && lineFloats.isEmpty && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
+    }
+
+    var deferredFloatTransferProblem: EngineDiagnostic? {
+        for item in topFloats + bottomFloats + deferredFloats {
+            if !item.material.anchors.isEmpty {
+                return EngineDiagnostic(point: item.source, reason: "Destinations in deferred float output are unsupported")
+            }
+            if let native = item.nativeBox,
+               let reason = NativeColumnMaterial.unsupportedNodes([.inTextFloat(native)]).first {
+                return EngineDiagnostic(point: item.source, reason: "Incomplete native column material: " + reason)
+            }
+        }
+        return nil
+    }
+
+    private func clearPageBlocker(allowDeferred: Bool) -> String? {
         if pendingNativeSourceTail != nil { return "pending native source contributions" }
         if horizontalMode || !boxes.isEmpty || (!needPage && hasBody) { return "paragraph or page boxes" }
-        if !topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty || !spanningTop.isEmpty
+        if (!allowDeferred && (!topFloats.isEmpty || !bottomFloats.isEmpty || !deferredFloats.isEmpty)) || !spanningTop.isEmpty
             || !columnFootnotes.isEmpty || openFloat != nil { return "floating material or insertions" }
         if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
         for mark in pendingMarks {
@@ -672,6 +694,8 @@ struct ParagraphLayout {
     private var capturingColumnHeading: SourcePoint?
     private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
+    var releaseStockFloatRegisters: (([NativeFloatRegister]) throws -> Void)?
+    private var inTextRegisters: [NativeFloatRegister] = []
     private var spanningTop: [TypesetFloat] = []
     var floatQueueOccupancy: FloatQueueOccupancy {
         enclosingLayouts.last?.floatQueueOccupancy ?? FloatQueueOccupancy(
@@ -3174,6 +3198,9 @@ struct ParagraphLayout {
                 y += note.depth
             }
         }
+        if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
+            try releaseStockFloatRegisters(inTextRegisters + (topFloats + bottomFloats).compactMap(\.placement.register))
+        }
         if hasBody { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
@@ -3304,6 +3331,7 @@ struct ParagraphLayout {
         topFloats.removeAll(keepingCapacity: true)
         bottomFloats.removeAll(keepingCapacity: true)
         inTextKinds.removeAll(keepingCapacity: true)
+        inTextRegisters.removeAll(keepingCapacity: true)
         inTextFloatHeight = 0
         topReserve = 0
         bottomReserve = 0
@@ -5776,6 +5804,54 @@ extension ParagraphLayout {
         fontParameters = measured.fontParameters
     }
 
+    // The final clearpage penalty fires with a real empty vbox in box 255.
+    // The float vboxes belong to the defer list, never to that empty box.
+    // Transfer both lists before entering the live helper. No provisional
+    // paint or delayed operation from the native placer may ship as well.
+    mutating func transferDeferredFloatOutput(write: Int, box: StoredHorizontalBox, at source: SourcePoint) throws {
+        guard canTransferDeferredFloats, let applyNativeCustomOutput else {
+            throw EngineDiagnostic(point: source, reason: "Cannot transfer the pending float column")
+        }
+        if let problem = deferredFloatTransferProblem { throw problem }
+        let queues = NativeFloatQueues(top: topFloats.compactMap(\.nativeBox),
+                                      bottom: bottomFloats.compactMap(\.nativeBox),
+                                      deferred: deferredFloats.compactMap(\.nativeBox))
+        let skip = nativeTopSkip(height: box.height)
+        let goal = verticalPageSize ?? bodyColumnHeight
+        let dimensions = try StandardOutputDimensions(goal: goal, total: skip.widthSP + box.height,
+                                                      shrink: topFlex().shrink)
+        texMarks.advance(pendingMarks.compactMap { if case .pageMark(.tex(let m)) = $0 { return m }; return nil })
+        var nodes = pendingMarks.map { NativeColumnNode.mark($0, source) }
+        nodes += [.mark(.write(write), source), .glue(skip),
+                  .box(NativeStoredBoxMaterial(box: box, pendingOperations: [], source: source))]
+        let column = NativeColumnMaterial(nodes: nodes, destinations: [], goal: goal,
+            maximumDepth: activeMaxDepth, outputPenalty: -10_001, selectedBoxCount: 1, hasFloatingMaterial: true,
+            entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,
+                penalty: -10_001, dimensions: dimensions, hasFloatingMaterial: true),
+            measurementLayout: try nativeColumnMeasurementLayout(),
+            standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
+        pendingMarks.removeAll(keepingCapacity: true)
+        resetColumnFloats()
+        deferredFloats.removeAll(keepingCapacity: true)
+        let output = try applyNativeCustomOutput(column)
+        guard output.returnedMaterial.isEmpty, output.customOutputAt == nil,
+              let frame = output.standardFrameLayout, !output.pages.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
+        }
+        guard pages.count + output.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
+        pages += output.pages
+        shippedPages += output.pages.count
+        adoptNativeColumnMaterial(output.material)
+        adoptNativeStandardOutputFrameState(frame)
+        pageNumber = output.pageNumber
+        savedPageNumbers = output.material.savedPageNumbers
+        try setDimension("maxdepth", output.maximumDepth)
+        verticalPageSize = output.verticalPageSize
+        clearPageHistory()
+        previousDepthOverride = 0
+        for (mark, point) in output.returnedPrefix { addMark(mark, source: point) }
+    }
+
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
                                             source fallbackSource: SourcePoint? = nil) throws {
@@ -5896,7 +5972,11 @@ extension ParagraphLayout {
         try prepareFloatColumn()
         if !placement.spanning { nextLimits = placement.nextColumn }
         let retain = recordsNativeColumnNodes && !placement.spanning
-        self = try internalVerticalBox(width: placement.spanning ? textWidth : measure)
+        // A package may change columnwidth without changing the physical
+        // frame. Use the same live width as the float's hsize assignment.
+        let width = placement.boxWidth ?? (placement.spanning ? textWidth : measure)
+        guard width > 0 else { throw EngineDiagnostic(point: source, reason: "Invalid float box width") }
+        self = try internalVerticalBox(width: width)
         retainsFloatNodes = retain
         openFloat = (placement, source)
     }
@@ -5986,7 +6066,7 @@ extension ParagraphLayout {
         enclosing.warnings += warnings
         var box = TypesetFloat(material: pages[0], height: height, placement: placement,
                                writes: pendingIO[0] ?? [], source: source)
-        if retainsFloatNodes {
+        if retainsFloatNodes, let register = placement.register {
             let count = nativeColumnNodes.reduce(0) { n, node in
                 switch node {
                 case .line, .box: return n + 1
@@ -5999,12 +6079,8 @@ extension ParagraphLayout {
             // The kernel's endfloatbox terminates the paragraph with a
             // zero skip. Its depth belongs to the natural vbox height.
             nativeColumnNodes.append(.glue(TeXGlue()))
-            var flags: Int64 = placement.options.contains("!") ? 0 : 16
-            for (i, option) in "htbp".enumerated() where placement.options.contains(option) {
-                flags |= 1 << i
-            }
-            box.nativeBox = NativeInTextFloat(children: nativeColumnNodes, height: height,
-                source: source, operations: box.writes, registerCount: placement.type * 32 + flags)
+            box.nativeBox = NativeFloatBox(children: nativeColumnNodes, height: height,
+                source: source, operations: box.writes, register: register)
         }
         let waiting = enclosing.deferredFloats.count + enclosing.topFloats.count + enclosing.bottomFloats.count
         guard waiting < 1024 else { throw BarenError("Too many pending floats") }
@@ -6115,6 +6191,7 @@ extension ParagraphLayout {
         // kernel's addtocurcol does before appending the float box.
         cancelHeadingIndentSuppression()
         inTextKinds.append(p.type)
+        if let register = p.register { inTextRegisters.append(register) }
         // The kernel adds the box and both intextsep skips to
         // @textfloatsheight before admitting the next float in this column.
         inTextFloatHeight += box.height + 2 * p.inTextSep.widthSP
@@ -6485,6 +6562,7 @@ extension ParagraphLayout {
             y += box.height + (spanning ? 1 : 0)
             pendingIO[page, default: []].append(contentsOf: box.writes)
         }
+        try releaseStockFloatRegisters?(group.compactMap(\.placement.register))
         let taken = Set(selected)
         deferredFloats = deferredFloats.enumerated().compactMap { taken.contains($0.offset) ? nil : $0.element }
         try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true)

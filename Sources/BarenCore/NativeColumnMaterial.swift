@@ -4,7 +4,7 @@
 enum NativeColumnNode {
     case line(NativeParagraphLineMaterial)
     case box(NativeStoredBoxMaterial)
-    case inTextFloat(NativeInTextFloat)
+    case inTextFloat(NativeFloatBox)
     case glue(TeXGlue)
     case kern(Int64)
     case penalty(Int64)
@@ -20,12 +20,24 @@ enum NativeColumnNode {
     }
 }
 
-struct NativeInTextFloat {
+struct NativeFloatRegister: Sendable {
+    let number: Int
+    let tokens: [TeXToken]
+}
+
+struct NativeFloatBox {
     let children: [NativeColumnNode]
     let height: Int64
     let source: SourcePoint
     let operations: [Int]
-    let registerCount: Int64
+    let register: NativeFloatRegister
+}
+
+struct NativeFloatQueues {
+    let top, bottom, deferred: [NativeFloatBox]
+    var inPlacementOrder: [NativeFloatBox] {
+        top + bottom + deferred
+    }
 }
 
 // The rendered occurrence owns pending copies, while the original box owns
@@ -66,9 +78,14 @@ struct NativeColumnMaterial {
     var contributionSuffix: [NativeColumnNode] = []
     var suffixBoxCount: Int = 0
     var suffixDeferredOperations: [Int] = []
+    // Detached from the placement queue, not children of box 255. The
+    // clear-page output routine sees them only through the register list.
+    var floatQueues: NativeFloatQueues?
 
     var deferredOperations: [Int] {
-        Self.operations(in: nodes)
+        let ordinary = Self.operations(in: nodes)
+        guard let floatQueues else { return ordinary }
+        return ordinary + floatQueues.inPlacementOrder.flatMap(\.operations)
     }
 
     static func operations(in nodes: [NativeColumnNode]) -> [Int] {
@@ -85,7 +102,11 @@ struct NativeColumnMaterial {
 
     var unsupportedReasons: [String] {
         var reasons = Self.unsupportedNodes(nodes)
-        if hasFloatingMaterial { reasons.append("Floating material requires a separate ownership handoff") }
+        if let floatQueues {
+            reasons += Self.unsupportedNodes(floatQueues.inPlacementOrder.map(NativeColumnNode.inTextFloat))
+        } else if hasFloatingMaterial {
+            reasons.append("Floating material requires a separate ownership handoff")
+        }
         return reasons
     }
 
@@ -94,7 +115,7 @@ struct NativeColumnMaterial {
             switch node {
             case .inTextFloat(let box):
                 guard operations(in: box.children) == box.operations else {
-                    return "In-text float stream operations do not match its original nodes"
+                    return "Float stream operations do not match the original nodes"
                 }
                 return unsupportedNodes(box.children).first
             case .unsupported(let reason): return reason
@@ -113,7 +134,7 @@ struct NativeColumnMaterial {
     }
 
     func install(in layout: inout ParagraphLayout, allocateID: () -> Int,
-                 packFloat: (NativeInTextFloat, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
+                 packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                  emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
         guard unsupportedReasons.isEmpty else {
             throw BarenError("Incomplete native column material: " + unsupportedReasons.joined(separator: "; "))
@@ -121,8 +142,20 @@ struct NativeColumnMaterial {
         return try installNodes(nodes, in: &layout, allocateID: allocateID, packFloat: packFloat, emptyWrite: emptyWrite)
     }
 
+    func installDeferredFloats(in layout: inout ParagraphLayout, allocateID: () -> Int,
+                               packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
+                               emptyWrite: () throws -> PackedVerticalNode) throws -> [StoredHorizontalBox] {
+        var result: [StoredHorizontalBox] = []
+        for box in floatQueues?.inPlacementOrder ?? [] {
+            let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
+                                           packFloat: packFloat, emptyWrite: emptyWrite)
+            result.append(try packFloat(box, children, &layout))
+        }
+        return result
+    }
+
     private func installNodes(_ nodes: [NativeColumnNode], in layout: inout ParagraphLayout, allocateID: () -> Int,
-                              packFloat: (NativeInTextFloat, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
+                              packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                               emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
         var result: [PackedVerticalNode] = []
         for node in nodes {

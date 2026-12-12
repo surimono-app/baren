@@ -60,6 +60,7 @@ extension EngineJob {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
+        let wrappedColumn = try !expandedAction && !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
         let depth = saved.count
         let eventStart = events.count
         let oldPage = io.shippingPage
@@ -70,7 +71,7 @@ extension EngineJob {
         // would be immediately restored without any observer. Avoid copying
         // the entire definitions table for that common case only.
         let needsFirstMarkAlias: Bool
-        if ownsOutputGroup { needsFirstMarkAlias = !(try hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage")) }
+        if ownsOutputGroup { needsFirstMarkAlias = try wrappedColumn || !hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage") }
         else { needsFirstMarkAlias = true }
         let context = StandardOutputPageContext(transition, outputGroupDepth: existingOutputGroupDepth ?? depth + (ownsOutputGroup ? 1 : 0),
                                                 needsFirstMarkAlias: needsFirstMarkAlias)
@@ -94,7 +95,7 @@ extension EngineJob {
             isApplyingPageCounterActions = false
         }
         if expandedAction { try executeStandardOutputPageBody() }
-        else { try executeStandardOutputActions([controlToken("@outputpage")]) }
+        else { try executeStandardOutputActions([controlToken(wrappedColumn ? "@opcol" : "@outputpage")]) }
         guard context.phase == .finished else {
             throw fail("A standard output page must ship its packed page exactly once")
         }

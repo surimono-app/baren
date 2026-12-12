@@ -14,7 +14,7 @@ extension EngineJob {
         "baren@executepresentkey", "baren@executelegacyunknown",
         "baren@requirekeyvalue",
         "baren@finalizekeydefault",
-        "baren@standardoutputpage", "baren@clearpage", "vadjust",
+        "baren@standardoutputpage", "baren@floatpageentry", "baren@clearpage", "vadjust",
         "(",")","mathchoice","over","atop","above","overwithdelims","atopwithdelims","abovewithdelims","overline","underline",
         "displaystyle","textstyle","scriptstyle","scriptscriptstyle",
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
@@ -970,6 +970,10 @@ extension EngineJob {
             try finishAssignment()
         case "baren@finalisesystem": try finaliseExplSystem()
         case "baren@standardoutputpage": try executeStandardOutputPageBody()
+        case "baren@floatpageentry":
+            guard standardOutputPageContext != nil, !inTwoColumns else {
+                throw fail("An ordinary single-column page is required for this output action")
+            }
         case "vadjust": try appendPackedVerticalAdjustment(at: t.point)
         case "baren@loadbackend": try loadExplBackend()
         case "baren@onefile": try loadConfigurationFile()

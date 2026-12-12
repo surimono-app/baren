@@ -44,10 +44,10 @@ the original observations still match their fixed inputs and dependencies;
 it does not claim Baren landscape support or Native/Wasm agreement.
 
 The native column adapter passes the packed body to the live output helper.
-It supports the body, empty, page-switch, multiple-page, saved-box and
-split-box cases. The class's initial column selection performs its clear
-before later preamble wrappers take effect. Unsupported pending float
-material remains a diagnostic in the float-page case.
+It supports the body, empty, page-switch, multiple-page, saved-box,
+split-box and float-page cases. The class's initial column selection performs its clear
+before later preamble wrappers take effect. The float-page case transfers the original
+deferred vbox and executes the final void call after the float page ships.
 
 The default Baren `pdflatex` profile still selects DVI-mode macros. Select
 `--latex-engine pdflatex --engine-profile pdftex` to exercise the direct

@@ -75,7 +75,7 @@ extension EngineJob {
         // Japanese LaTeX allocates the float counters four slots earlier
         // than LaTeX. The PDF format's slots 186–188 hold table state here.
         for (name, index, value) in [("col@number",174,1),("@topnum",175,0),("@dbltopnum",176,0),
-                ("@botnum",177,0),("@colnum",178,0),("c@topnumber",181,2),("c@bottomnumber",182,1),
+                ("@botnum",177,0),("@colnum",178,0),("@currtype",179,0),("c@topnumber",181,2),("c@bottomnumber",182,1),
                 ("c@totalnumber",183,3),("c@dbltopnumber",184,2)] {
             assign(.control(name), .countRegister(index), global: true)
             state.counts[index] = Int64(value)

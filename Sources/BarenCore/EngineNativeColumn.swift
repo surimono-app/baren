@@ -5,42 +5,99 @@ extension EngineJob {
     // The stock make-column program returns the *empty* register to the
     // free list. Keep that program observable, including the count flags.
     private func exposeInTextFloatRegisters(_ column: NativeColumnMaterial) throws {
-        let boxes = column.nodes.compactMap { node -> NativeInTextFloat? in
+        let boxes = column.nodes.compactMap { node -> NativeFloatBox? in
             if case .inTextFloat(let box) = node { return box }
             return nil
         }
         guard !boxes.isEmpty else { return }
-        guard sameMeaning(controlToken("@midlist"), controlToken("@empty")),
-              case .macro(let free)? = getMeaning(controlToken("@freelist")),
-              free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
-              free.documentArguments == nil, !free.isOuter,
-              free.body.count >= 2 * boxes.count else {
+        guard sameMeaning(controlToken("@midlist"), controlToken("@empty")) else {
             throw fail("Unavailable in-text float registers during native column handoff")
         }
-        var registers: [Int] = []
-        for (index, box) in boxes.enumerated() {
-            let marker = free.body[2 * index]
-            let register = free.body[2 * index + 1]
-            guard marker.symbol == .control("@elt"), !marker.protected, !marker.frozenRelax,
-                  case .control(let name) = register.symbol, name.hasPrefix("bx@"),
-                  !register.protected, !register.frozenRelax,
-                  case .characterConstant(let number)? = getMeaning(register),
-                  try hasKernelMeaning(register, named: name),
-                  !registers.contains(number), state.boxes[number] == nil else {
-                throw fail("Unsupported in-text float register during native column handoff", at: box.source)
+        setTokenMacro("@midlist", boxes.flatMap(\.register.tokens), global: true)
+    }
+
+    // Allocate before a float's body is read. A later clearpage may encounter
+    // these registers in a different order (top, bottom, deferred).
+    func reserveNativeFloatRegister(type: Int64, options: String, at source: SourcePoint) throws -> NativeFloatRegister {
+        guard case .macro(let free)? = getMeaning(controlToken("@freelist")),
+              free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
+              free.documentArguments == nil, !free.isOuter else {
+            throw fail("Unsupported float register list", at: source)
+        }
+        guard free.body.count >= 2 else {
+            throw fail("Too many unprocessed floats", at: source)
+        }
+        let marker = free.body[0], register = free.body[1]
+        guard marker.symbol == .control("@elt"), !marker.protected, !marker.frozenRelax,
+              case .control(let name) = register.symbol, name.hasPrefix("bx@"),
+              !register.protected, !register.frozenRelax,
+              case .characterConstant(let number)? = getMeaning(register),
+              try hasKernelMeaning(register, named: name), state.boxes[number] == nil,
+              !free.body.dropFirst(2).contains(where: { $0.symbol == register.symbol }) else {
+            throw fail("Unsupported float register during native column handoff", at: source)
+        }
+        var flags: Int64 = options.contains("!") ? 0 : 16
+        for (i, option) in "htbp".enumerated() where options.contains(option) {
+            flags |= 1 << i
+        }
+        try writeCount(number, value: type * 32 + flags, global: true)
+        setTokenMacro("@freelist", Array(free.body.dropFirst(2)), global: true)
+        setTokenMacro("@currbox", [register])
+        return NativeFloatRegister(number: number, tokens: [marker, register])
+    }
+
+    // Stock output owns the paint directly. Live @makecol and @makefcolumn
+    // instead return their registers through the actual macro program.
+    func releaseNativeFloatRegisters(_ registers: [NativeFloatRegister]) throws {
+        guard !registers.isEmpty else { return }
+        guard case .macro(let free)? = getMeaning(controlToken("@freelist")),
+              free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
+              free.documentArguments == nil, !free.isOuter,
+              Set(registers.map(\.number)).count == registers.count else {
+            throw fail("Invalid float register list during page output")
+        }
+        for register in registers {
+            guard state.boxes[register.number] == nil,
+                  !free.body.contains(where: { $0.symbol == register.tokens[1].symbol }) else {
+                throw fail("A pending float register is occupied or already free")
             }
-            registers.append(number)
         }
-        for (number, box) in zip(registers, boxes) {
-            try writeCount(number, value: box.registerCount, global: true)
+        setTokenMacro("@freelist", free.body + registers.flatMap(\.tokens), global: true)
+    }
+
+    func exposeDeferredFloats(_ queues: NativeFloatQueues, boxes: [StoredHorizontalBox]) throws -> [Int] {
+        let originals = queues.inPlacementOrder
+        guard !boxes.isEmpty, originals.count == boxes.count,
+              Set(originals.map(\.register.number)).count == boxes.count,
+              sameMeaning(controlToken("@deferlist"), controlToken("@empty")) else {
+            throw fail("Invalid native deferred float list")
         }
-        setTokenMacro("@midlist", Array(free.body.prefix(2 * boxes.count)), global: true)
-        setTokenMacro("@freelist", Array(free.body.dropFirst(2 * boxes.count)), global: true)
+        for (name, list) in [("@toplist", queues.top), ("@botlist", queues.bottom)] {
+            let expected = list.isEmpty ? [] : unexposedFloatList(name)
+            guard case .macro(let macro)? = getMeaning(controlToken(name)),
+                  macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+                  macro.documentArguments == nil, !macro.isOuter,
+                  macro.body.map(\.symbol) == expected.map(\.symbol) else {
+                throw fail("A changed " + name + " cannot receive the native float queue")
+            }
+        }
+        for (item, box) in zip(originals, boxes) {
+            let register = item.register
+            guard state.boxes[register.number] == nil,
+                  case .characterConstant(let number)? = getMeaning(register.tokens[1]), number == register.number else {
+                throw fail("Unsupported float register during native column handoff", at: item.source)
+            }
+            storeBox(box, in: number, global: true)
+        }
+        for (name, list) in [("@toplist", queues.top), ("@botlist", queues.bottom), ("@deferlist", queues.deferred)] {
+            setTokenMacro(name, list.flatMap(\.register.tokens), global: true)
+        }
+        return originals.map(\.register.number)
     }
 
     // Pack from the original children in the isolated column layout. Packing
     // gives each stored write a new ID. The provisional page never ships it.
-    func packNativeInTextFloat(_ original: NativeInTextFloat, children: [PackedVerticalNode],
+    func packNativeFloatBox(_ original: NativeFloatBox, children: [PackedVerticalNode],
                                in layout: inout ParagraphLayout) throws -> StoredHorizontalBox {
         let previous = pageProbe
         defer { pageProbe = previous }
@@ -49,7 +106,7 @@ extension EngineJob {
                                         observesPacking: false)
         guard box.height == original.height, box.depth == 0,
               box.writes.count == original.operations.count, let packed = pageProbe else {
-            throw fail("In-text float dimensions or writes changed during native column handoff", at: original.source)
+            throw fail("Float dimensions or writes changed during native column handoff", at: original.source)
         }
         layout = packed
         return box
@@ -178,7 +235,7 @@ extension EngineJob {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
-        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeInTextFloat) {
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeFloatBox) {
             let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
             return .deferredIO(id, savesPosition: false, source)
         }

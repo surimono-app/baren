@@ -4,8 +4,8 @@ extension EngineJob {
     // A wrapper such as lineno delegates an empty clear-page output to the
     // saved kernel token list. Execute the original empty-queue branches as
     // ordinary macros so their current helpers, assignments and groups remain
-    // observable. Nonempty float and insertion paths still reach unsupported
-    // operations; this is not an adapter for arbitrary output material.
+    // observable. Single-column deferred vboxes enter through a separate
+    // register handoff. Unrepresented insertions remain unsupported.
     static let emptyCustomClearPageDefinitions = #"""
     \def\@currlist{}
     \def\@deferlist{}
@@ -119,6 +119,111 @@ extension EngineJob {
     }
     """#
 
+    // The live deferred queue uses the kernel's selection and packing loops.
+    // The detached single-column frame owns the mark snapshot and page action.
+    static let deferredFloatPageDefinitions = #"""
+    \countdef\@currtype=183 \@currtype=0
+    \def\@next#1#2#3#4{\ifx#2\@empty #4\else
+       \expandafter\@xnext #2\@@#1#2#3\fi}
+    \def\@xnext \@elt #1#2\@@#3#4{\def#3{#1}\gdef#4{#2}}
+    \def\@testfalse{\global\let\if@test\iffalse}
+    \def\@testtrue {\global\let\if@test\iftrue}
+    \@testfalse
+    \def\@bitor#1#2{\@testfalse {\let\@elt\@xbitor
+       \@tempcnta #1\relax #2}}
+    \def\@xbitor #1{\@tempcntb \count#1
+       \ifnum \@tempcnta =\z@
+       \else
+         \divide\@tempcntb\@tempcnta
+         \ifodd\@tempcntb \@testtrue\fi
+       \fi}
+    \def\@testwrongwidth #1{%
+      \ifdim\dp#1=\f@depth
+      \else
+        \global\@testtrue
+      \fi}%
+    \let\f@depth\z@
+    \def\@vtryfc #1{%
+      \global\setbox\@outputbox\vbox{}%
+      \let\@elt\@wtryfc
+      \@flsucceed
+      \global\setbox\@outputbox \vbox to\@colht{%
+        \vskip \@fptop
+        \vskip -\@fpsep
+        \unvbox \@outputbox
+        \vskip \@fpbot}%
+      \let\@elt\relax
+      \xdef #1{\@failedlist\@flfail}%
+      \xdef\@freelist{\@freelist\@flsucceed}}
+    \def\@wtryfc #1{%
+      \global\setbox\@outputbox\vbox{%
+        \unvbox\@outputbox
+        \vskip\@fpsep
+        \box #1}}
+    \def\@xtryfc #1{%
+      \@next\reserved@a\@trylist{}{}%
+      \@currtype \count #1%
+      \divide\@currtype\@xxxii
+      \multiply\@currtype\@xxxii
+      \@bitor \@currtype \@failedlist
+      \@testfp #1%
+      \@testwrongwidth #1%
+      \ifdim \ht #1>\@colht
+         \@testtrue
+      \fi
+      \if@test
+        \@cons\@failedlist #1%
+      \else
+        \@ytryfc #1%
+      \fi}%
+    \def\@ytryfc #1{%
+      \begingroup
+        \gdef\@flsucceed{\@elt #1}%
+        \global\let\@flfail\@empty
+        \@tempdima\ht #1%
+        \let\@elt\@ztryfc
+        \@trylist
+        \ifdim \@tempdima >\@fpmin
+          \global\@fcolmadetrue
+        \else
+          \@cons\@failedlist #1%
+        \fi
+      \endgroup
+      \if@fcolmade
+        \let\@elt\@gobble
+      \fi}
+    \def\@ztryfc #1{%
+      \@tempcnta\count #1%
+      \divide\@tempcnta\@xxxii
+      \multiply\@tempcnta\@xxxii
+      \@bitor \@tempcnta {\@failedlist \@flfail}%
+      \@testfp #1%
+      \@testwrongwidth #1%
+      \@tempdimb\@tempdima
+      \advance\@tempdimb\ht #1%
+      \advance\@tempdimb\@fpsep
+      \ifdim \@tempdimb >\@colht
+        \@testtrue
+      \fi
+      \if@test
+        \@cons\@flfail #1%
+      \else
+        \@cons\@flsucceed #1%
+        \@tempdima\@tempdimb
+      \fi}%
+    \def\@opcol{%
+      \baren@floatpageentry
+      \@outputpage
+      \global\@mparbottom\z@
+      \global\@textfloatsheight\z@
+      \@floatplacement}
+    """#
+
+    private static let floatColumnHelpers = [
+        "@makefcolumn", "@tryfcolumn", "@vtryfc", "@wtryfc", "@xtryfc", "@ytryfc", "@ztryfc",
+        "@testwrongwidth", "@bitor", "@xbitor"
+    ]
+
     func validateNativeClearPageHelpers() throws {
         for name in ["@specialoutput", "@doclearpage", "@makefcolumn", "@tryfcolumn"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
@@ -128,19 +233,19 @@ extension EngineJob {
     }
 
     func flushCurrentOutput(at source: SourcePoint) throws {
+        var transferFloats = false
         guard !explicitOutput.clearingEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
         }
         if state.customOutputAt == nil {
-            // Only the empty native tail is interchangeable with the real
-            // vertical-list builder. Finish earlier paragraph output first,
-            // then ask the layout whether any floats, insertions, columns or
-            // unsupported prefix nodes are still pending. Never synthesize
-            // empty float lists for a page that owns actual material.
-            let liveFloatHelper = try !hasKernelMeaning(controlToken("@makefcolumn"), named: "@makefcolumn")
-                || !hasKernelMeaning(controlToken("@tryfcolumn"), named: "@tryfcolumn")
+            // Finish earlier paragraph output before choosing the empty
+            // tail or transferring all pending single-column float boxes.
+            let customSelection = try Self.floatColumnHelpers.contains {
+                try !hasKernelMeaning(controlToken($0), named: $0)
+            }
+            let liveFloatHelper = try customSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
             // The initial empty vbox runs before output. Its hook can install
-            // the first live helper, even when both helpers still have their
+            // the first live helper, even when the helpers still have their
             // kernel meanings at selection time.
             let hasVBoxHook = state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false
             if document, usesBuiltinDocumentClass, hasVBoxHook {
@@ -167,12 +272,23 @@ extension EngineJob {
                 return
             }
             try advanceLayoutProbe()
-            guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
+            // The native placer still runs a wrapped @opcol at the physical
+            // page action. Keep its original material if only this wrapper
+            // changed and a lossless transfer to live boxes is unavailable.
+            // A changed selector must never be bypassed by that fallback.
+            transferFloats = liveFloatHelper && !hasVBoxHook && !usesBuiltinDocumentClass
+                && pageProbe?.canTransferDeferredFloats == true
+            if transferFloats, let problem = pageProbe?.deferredFloatTransferProblem {
+                if customSelection { throw problem }
+                emit(.flushFloats)
+                return
+            }
+            guard transferFloats || pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
                 if hasVBoxHook {
                     throw fail("Box callbacks in a nonempty or two-column native clearpage are unsupported")
                 }
-                // The existing native path diagnoses a changed helper when
-                // nonempty output cannot be handed to this finite adapter.
+                // Let the native path diagnose changed helpers when a
+                // column or insertion has no complete box handoff.
                 emit(.flushFloats)
                 return
             }
@@ -207,7 +323,7 @@ extension EngineJob {
             throw fail("A pending double-column heading in custom clearpage is unsupported")
         }
         try advanceLayoutProbe()
-        guard pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
+        guard transferFloats || pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
             let detail = pageProbe?.emptyCustomClearPageBlocker ?? "a pending custom contribution list"
             throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported: " + detail)
         }
@@ -224,6 +340,14 @@ extension EngineJob {
         }
         emit(.setPreviousDepth(0, source))
         try advanceLayoutProbe()
+        if transferFloats {
+            guard var layout = pageProbe else { throw fail("Missing deferred float output layout") }
+            pageProbe = nil
+            defer { pageProbe = layout }
+            try layout.transferDeferredFloatOutput(write: write, box: box, at: source)
+            lastFloatQueues = layout.floatQueueOccupancy
+            return
+        }
         let prefix = try pageProbe?.takeEmptyCustomOutputPrefix(at: source) ?? []
         if !prefix.isEmpty {
             // These operations previously belonged to the outer contribution

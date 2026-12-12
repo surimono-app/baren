@@ -176,10 +176,185 @@ final class NativeEmptyClearPageTests: XCTestCase {
         \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
         \clearpage\end{document}
         """#
+        let doc = try compile(source)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F1"])
+    }
+
+    func testFloatSelectionAndPageActionSeeRealRegisters() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\OldSelect\@xtryfc
+        \def\@xtryfc#1{\typeout{BOX:\number#1/\the\count#1/\ifvbox#1V\else N\fi}\OldSelect#1}
+        \let\OldPage\@opcol
+        \def\@opcol{\typeout{BOX:page=\thepage}\OldPage}
+        \begin{figure}[p]\hbox{F\write16{BOX:write=\thepage}}\end{figure}
+        \clearpage
+        \let\@opcol\OldPage \let\@xtryfc\OldSelect
+        X\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F1", "X2"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX:") }, ["BOX:252/56/V", "BOX:page=1", "BOX:write=1"])
+    }
+
+    func testAHelperCannotSilentlyDropThePendingRegisterList() {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \begin{figure}[p]\hbox{F}\end{figure}
+        \def\@makefcolumn#1{\global\let#1\@empty}
+        \clearpage\end{document}
+        """#
         XCTAssertThrowsError(try compile(source)) {
-            XCTAssertTrue(String(describing: $0).contains("A redefined @makefcolumn in native clearpage output is unsupported"), String(describing: $0))
+            XCTAssertTrue(String(describing: $0).contains("Deferred floats were not consumed"), String(describing: $0))
         }
     }
+
+    func testLiveColumnWrapperRunsAroundEachOrdinaryOutputPage() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \let\OriginalPage\@opcol
+        \def\@opcol{\typeout{WRAP:before=\thepage}\OriginalPage\typeout{WRAP:after=\thepage}}
+        \makeatother
+        \begin{document}X\newpage Y\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WRAP:") },
+            ["WRAP:before=1", "WRAP:after=2", "WRAP:before=2", "WRAP:after=3"])
+    }
+
+    func testStockFloatReleasesItsRegisterBeforeLaterLiveQueues() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}
+        \begin{figure}[p]\hbox{A}\end{figure}\clearpage
+        \makeatletter\let\OldSelect\@xtryfc
+        \def\@xtryfc#1{\typeout{SLOT:\number#1}\OldSelect#1}\makeatother
+        \begin{figure}[t]\hbox{B}\end{figure}\clearpage
+        \begin{figure}[t]\hbox{C}\end{figure}\clearpage
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A1", "B2", "C3"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SLOT:") }, ["SLOT:251", "SLOT:250"])
+    }
+
+    func testOnlyPageWrapperKeepsStockFloatDestinationAndRunsOncePerPage() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\O\@opcol\def\@opcol{\typeout{WRAP:\thepage}\O}
+        \begin{figure}[p]\hypertarget{x}{F}\end{figure}\clearpage X\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F1", "X2"])
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["x"], []])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WRAP:") }, ["WRAP:1", "WRAP:2"])
+    }
+
+    func testStockAndLivePagesCanRecycleMoreThanOneFullRegisterList() throws {
+        let body = Array(repeating: ["h", "t", "b", "p"], count: 15).flatMap { $0 }.map {
+            #"X\par\begin{figure}["# + $0 + #"]\hbox{A}\end{figure}\clearpage "#
+        }.joined()
+        for wrapper in ["", #"\let\Old\@makefcolumn\def\@makefcolumn#1{\Old#1}"#] {
+            let doc = try compile(#"\documentclass{article}\begin{document}\makeatletter"# + wrapper + " "
+                + body + #"""
+                \count255=0 \def\@elt#1{\advance\count255 by 1 }\@freelist
+                \typeout{FREE:\the\count255}\let\@elt\relax Y\end{document}
+                """#)
+            XCTAssertEqual(doc.pages.count, 76)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.text == "A" }.count, 60)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FREE:") }, ["FREE:52"])
+        }
+    }
+
+    func testMixedQueueDoesNotReduceTheFollowingColumnsAllowance() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\Old\@makefcolumn\def\@makefcolumn#1{\Old#1}
+        \begin{figure}[t]\hbox{A}\end{figure}
+        \begin{figure}[b]\hbox{B}\end{figure}
+        \begin{figure}[p]\hbox{C}\end{figure}\clearpage
+        \begin{figure}[t]\hbox{T}\end{figure}
+        \begin{figure}[t]\hbox{U}\end{figure}
+        \begin{figure}[b]\hbox{V}\end{figure}X\clearpage Y\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABC1", "TUXV2", "Y3"])
+    }
+
+    func testDestinationInADeferredBoxCannotBeFlattenedAway() {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
+        \begin{figure}[p]\hypertarget{x}{F}\end{figure}
+        \clearpage X\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Destinations in deferred float output"), String(describing: $0))
+        }
+    }
+
+    func testFloatBoxUsesTheCurrentColumnMeasure() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
+        \columnwidth=410pt
+        \begin{figure}[p]\hbox to\columnwidth{A\hfil B}\end{figure}
+        \clearpage\end{document}
+        """#)
+        XCTAssertFalse(doc.messages.contains { $0.contains("Overfull line") })
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB1"])
+    }
+
+    func testOccupiedFloatRegisterIsNotOverwritten() {
+        let source = #"""
+        \documentclass{article}\begin{document}\makeatletter
+        \setbox\bx@A\hbox{user}
+        \begin{figure}[p]\hbox{F}\end{figure}
+        \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
+        \clearpage\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported float register"), String(describing: $0))
+        }
+    }
+
+    func testMakeColumnWrapperOnOrdinaryBodyDoesNotRequireAFloatQueue() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \let\Old\@makecol\def\@makecol{\typeout{MAKE:\thepage}\Old}\makeatother
+        \begin{document}X\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["X1"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MAKE:") }, ["MAKE:1"])
+    }
+
+    func testChangedFloatFractionLeavesLocalPageMinimumScoped() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}\makeatletter
+        \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
+        \renewcommand\floatpagefraction{.35}\@fpmin=17pt
+        \begin{figure}[p]\hbox{F}\end{figure}\clearpage
+        \typeout{MIN:\number\@fpmin}X\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["F1", "X2"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MIN:") }, ["MIN:1114112"])
+    }
+
+    func testTwoColumnPageCannotBypassAChangedColumnWrapper() {
+        let source = #"""
+        \documentclass{article}\begin{document}\twocolumn\makeatletter
+        \let\OriginalPage\@opcol\def\@opcol{\typeout{WRAP:page}\OriginalPage}
+        X\clearpage\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("An ordinary single-column page is required"), String(describing: $0))
+        }
+    }
+
+    func testExhaustedFloatRegistersDoNotReuseAPendingBox() {
+        let source = #"\documentclass{article}\begin{document}"#
+            + String(repeating: #"\begin{figure}[p]\hbox{A}\end{figure}"#, count: 53)
+            + #"\end{document}"#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Too many unprocessed floats"), String(describing: $0))
+        }
+    }
+
     func testTwoColumnOutputKeepsItsExplicitBoundary() throws {
         let source = #"""
         \documentclass{article}\begin{document}\twocolumn\makeatletter

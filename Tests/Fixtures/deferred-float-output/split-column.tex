@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\begin{document}
+\begin{figure}[p]\vbox to321pt{\hbox{A\write16{FLOAT:A=\thepage}}\vfil}\end{figure}
+\begin{figure}[p]\vbox to310pt{\hbox{B\write16{FLOAT:B=\thepage}}\vfil}\end{figure}
+\clearpage\typeout{FLOAT:next=\thepage} X
+\end{document}

@@ -326,6 +326,10 @@ extension EngineJob {
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":
                 try executeStandardOutputPageBody()
+            case "baren@floatpageentry":
+                guard nativeCustomStandardOutput?.acceptsFloatPages == true, !inTwoColumns else {
+                    throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: \\@opcol")
+                }
             case "immediate":
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.

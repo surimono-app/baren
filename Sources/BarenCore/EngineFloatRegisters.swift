@@ -9,14 +9,17 @@ struct FloatQueueOccupancy: Equatable {
 // The e-TeX branch of LaTeX's register allocation macros (ltalloc.dtx),
 // adapted for Baren. See Notices/LaTeX-command-format.md and Notices/LPPL-1.3c.tex.
 extension EngineJob {
+    func unexposedFloatList(_ name: String) -> [TeXToken] {
+        [controlToken("baren@unexposedfloatlist")] + braceKeyArgument(symbolList(name, point))
+    }
+
     // The stock placer owns the material directly. An empty list has its exact
     // LaTeX meaning. Expanding a nonempty one requires box-register identities.
     func updateFloatQueueMacros(_ current: FloatQueueOccupancy) {
         guard current != lastFloatQueues else { return }
         func changed(_ name: String, _ old: Bool, _ new: Bool) {
             guard old != new else { return }
-            let pending = [controlToken("baren@unexposedfloatlist")] + braceKeyArgument(symbolList(name, point))
-            setTokenMacro(name, new ? pending : [], global: true)
+            setTokenMacro(name, new ? unexposedFloatList(name) : [], global: true)
         }
         changed("@toplist", lastFloatQueues.top, current.top)
         changed("@botlist", lastFloatQueues.bottom, current.bottom)

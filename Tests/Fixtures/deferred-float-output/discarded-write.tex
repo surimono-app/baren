@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\begin{document}
+\makeatletter
+\let\SavedMake\@makefcolumn
+\def\@makefcolumn#1{\SavedMake{#1}\if@fcolmade\setbox\@outputbox\vbox{\hbox{Z}}\fi}
+\makeatother
+\begin{figure}[p]\hbox{F\write16{FLOAT:discarded}}\end{figure}
+\clearpage X
+\end{document}

@@ -7,8 +7,8 @@ struct TypesetFloat {
     let writes: [Int]
     let source: SourcePoint
     // Keep the original vbox alongside the page used by the stock placer.
-    // Only an admitted in-text float can enter a live output column.
-    var nativeBox: NativeInTextFloat? = nil
+    // A live output helper must consume the original nodes, not painted fragments.
+    var nativeBox: NativeFloatBox? = nil
 }
 
 extension BarenPage {

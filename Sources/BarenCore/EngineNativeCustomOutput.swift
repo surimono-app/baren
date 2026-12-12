@@ -63,15 +63,24 @@ extension EngineJob {
             isRunningNativeCustomOutput = false
             nativeCustomStandardOutput = nil
         }
-        // Ownership moves once from the provisional native page to box255.
+        // Ownership moves once to box255 and the queued float registers.
         // Copying it creates fresh pending operations at each actual shipout.
         for id in Set(column.deferredOperations) {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
-        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeInTextFloat) {
+        func emptyWrite() throws -> PackedVerticalNode {
             let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
             return .deferredIO(id, savesPosition: false, source)
+        }
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID,
+                                       packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        var floatRegisters: [Int] = []
+        if let queues = column.floatQueues {
+            nativeCustomStandardOutput?.acceptsFloatPages = true
+            let boxes = try column.installDeferredFloats(in: &measurement, allocateID: allocateBoxID,
+                                                         packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+            floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
@@ -86,6 +95,13 @@ extension EngineJob {
         try advanceNativeCustomOutputProbe()
         guard state.boxes[255] == nil else {
             throw fail("Output routine did not use all of box 255", at: source)
+        }
+        if !floatRegisters.isEmpty {
+            guard ["@deferlist", "@toplist", "@botlist"].allSatisfy({ sameMeaning(controlToken($0), controlToken("@empty")) }),
+                  floatRegisters.allSatisfy({ state.boxes[$0] == nil }),
+                  nativeCustomStandardOutput?.used == true else {
+                throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
+            }
         }
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
@@ -121,7 +137,15 @@ extension EngineJob {
                 throw fail("Returned material from a custom native output routine is unsupported", at: source)
             }
         }
-        let supportedDimensions: Set<String> = ["vsize", "maxdepth"]
+        var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
+        if column.floatQueues != nil {
+            guard state.dimensions["@colroom"] == state.dimensions["@colht"] else {
+                throw fail("A deferred float page did not restore the column room", at: source)
+            }
+            // The single-column @opcol program resets these allocation
+            // registers globally. They remain live for the next placement.
+            supportedDimensions.formUnion(["@colroom", "@toproom", "@botroom", "@mparbottom", "@textfloatsheight"])
+        }
         let font = state.font
         let originalFont = oldState.font
         guard state.dimensions.filter({ !supportedDimensions.contains($0.key) })

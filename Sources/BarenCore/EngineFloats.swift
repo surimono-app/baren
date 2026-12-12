@@ -20,6 +20,8 @@ public struct FloatPlacement: Sendable {
     let type: Int64
     let spanning: Bool
     let options: String
+    let boxWidth: Int64?
+    let register: NativeFloatRegister?
     let topGlue, separationGlue, bottomGlue: TeXGlue
     let floatSep, textSep, inTextSep: TeXGlue
     let nextColumn: FloatColumnLimits
@@ -113,12 +115,16 @@ extension EngineJob {
         guard type > 0, type.nonzeroBitCount == 1, type <= 1 << 25 else {
             throw fail("Float type must be a single positive bit in a TeX count")
         }
+        if observesFloatQueues { try advanceLayoutProbe() }
         observesFloatQueues = true
         let normalLimits = try floatColumnLimits()
         let limits = try spanning ? spanningFloatLimits() : normalLimits
         if spanning { emit(.spanningFloatLimits(limits)) }
         let topRegister = spanning ? 46 : 43
         let placement = try FloatPlacement(type: Int64(type), spanning: spanning, options: options,
+            boxWidth: state.dimensions[spanning ? "textwidth" : "columnwidth"],
+            register: spanning || inTwoColumns || usesBuiltinDocumentClass ? nil
+                : reserveNativeFloatRegister(type: Int64(type), options: options, at: point),
             topGlue: glue(topRegister), separationGlue: glue(topRegister + 1), bottomGlue: glue(topRegister + 2),
             floatSep: glue(spanning ? 41 : 38), textSep: glue(spanning ? 42 : 39),
             inTextSep: glue(40), nextColumn: limits, minimumText: floatFraction("textfraction"),

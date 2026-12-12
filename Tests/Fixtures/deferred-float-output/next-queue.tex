@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\begin{document}
+\begin{figure}[p]\hbox{F}\end{figure}
+\clearpage\typeout{FLOAT:next=\thepage}
+\begin{figure}[t]\vbox to31pt{\hbox{T}\vfil}\end{figure}
+\clearpage X
+\end{document}
