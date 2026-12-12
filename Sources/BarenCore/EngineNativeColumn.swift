@@ -40,7 +40,21 @@ extension EngineJob {
         for (i, option) in "htbp".enumerated() where options.contains(option) {
             flags |= 1 << i
         }
-        try writeCount(number, value: type * 32 + flags, global: true)
+        // The class's caption still runs inside the float environment.
+        // It can distinguish figure/table via the same temporary counts
+        // used by @xfloat, before the environment restores the outer pair.
+        guard state.globalDefinitions == 0, afterAssignmentToken == nil,
+              case .countRegister(let combined)? = getMeaning(controlToken("@tempcnta")),
+              case .countRegister(let category)? = getMeaning(controlToken("@tempcntb")),
+              try hasKernelMeaning(controlToken("@tempcnta"), named: "@tempcnta"),
+              try hasKernelMeaning(controlToken("@tempcntb"), named: "@tempcntb") else {
+            throw fail("Unsupported placement count assignment in a native float", at: source)
+        }
+        let placementType = type * 32
+        let placement = placementType + flags
+        try writeCount(category, value: placementType, global: false)
+        try writeCount(combined, value: placement, global: false)
+        try writeCount(number, value: placement, global: true)
         setTokenMacro("@freelist", Array(free.body.dropFirst(2)), global: true)
         setTokenMacro("@currbox", [register])
         return NativeFloatRegister(number: number, tokens: [marker, register])

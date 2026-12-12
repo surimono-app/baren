@@ -1762,8 +1762,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 21013,
-      "sha256": "5384ff5580593030611c01eec029e4dc60eb4ffa5c4c97c53d1a2e56029b67e3",
+      "bytes": 21976,
+      "sha256": "72fe284550e719b5ab9c00eecc45928862c64c2e58ef8d16c7a8b7bb112c2d5f",
       "mode": "100644"
     },
     {
@@ -4738,8 +4738,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/IndexedPageOutputTests.swift",
-      "bytes": 4979,
-      "sha256": "2adf0ccf59bf9909fd168881ee086c3a088b794da6beee2910bf44ea154248e2",
+      "bytes": 6353,
+      "sha256": "79e168994c1aae6c1d66305ca9f66de31922475f15d36baad4b3246cdc151bbc",
       "mode": "100644"
     },
     {
@@ -16326,6 +16326,12 @@
       "path": "Tests/Fixtures/indexed-page-output/paragraph-reset.tex",
       "bytes": 953,
       "sha256": "b9961d0b9e81f7685c742a788056a7042492a3a02575cd9c5d92f4da58dd28d7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/indexed-page-output/placement.tex",
+      "bytes": 859,
+      "sha256": "9b78865fb620b98272a13e4092c2a2d8560c7e60fd4726396d76a58efb185022",
       "mode": "100644"
     },
     {

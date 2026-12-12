@@ -88,4 +88,26 @@ final class IndexedPageOutputTests: XCTestCase {
         }
         XCTAssertThrowsError(try compile(append: #"\def\@setfontsize#1#2#3{\typeout{X}}"#))
     }
+    func testPlacementCountsReachCaptionsAndExpireWithTheFloat() throws {
+        let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
+        let tex = try String(contentsOf: fixtures.appendingPathComponent("placement.tex"), encoding: .utf8)
+        func compile(_ input: String) throws -> PageDocument {
+            try Baren.compile(entry: "main.tex", files: ["indexed.cls": cls, "main.tex": input],
+                              fontProfile: .computerModern)
+        }
+        let doc = try compile(tex)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SLOT=") || $0.hasPrefix("AFTER=") },
+                       ["SLOT=51/32/51", "AFTER=91/92", "SLOT=79/64/79", "AFTER=91/92"])
+        let runs = doc.pages.flatMap(\.runs)
+        func baseline(_ text: String) throws -> Int64 {
+            try XCTUnwrap(runs.first(where: { $0.text == text })).ySP
+        }
+        XCTAssertEqual(try baseline("F") - baseline("B"), 24 * 65536)
+        XCTAssertEqual(try baseline("T") - baseline("C"), 12 * 65536)
+
+        let alias = tex.replacingOccurrences(of: #"\begin{figure}"#, with: #"\let\@tempcnta\@tempcntb\begin{figure}"#)
+        XCTAssertThrowsError(try compile(alias)) { error in
+            XCTAssertTrue(String(describing: error).contains("placement count assignment"), String(describing: error))
+        }
+    }
 }
