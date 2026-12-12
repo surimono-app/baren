@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 41460,
-      "sha256": "6cacd2711276a88bec1370062257bf00fcdee756048c08653d8f50debeaa15db",
+      "bytes": 42160,
+      "sha256": "693d5c508a29ee0ef500c0583042810c76fef9dc49707891cd60c1a209424391",
       "mode": "100644"
     },
     {
@@ -1924,8 +1924,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 40457,
-      "sha256": "c77eb9ed03260f4a064e0fedfe9230ae07d8578b3b82cebec13ca255c24ef2a8",
+      "bytes": 45222,
+      "sha256": "30e8fc0bc62912485506dd9676b3633bc1ee59e5f3d05b3159eb9988ef135d11",
       "mode": "100644"
     },
     {
@@ -4734,6 +4734,12 @@
       "path": "Tests/BarenCoreTests/IndexStyleTests.swift",
       "bytes": 4675,
       "sha256": "f221088aae5dba74155917ae28a2babec9e78120b5f1b8a5726f006a9b1fa181",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/IndexedPageOutputTests.swift",
+      "bytes": 2625,
+      "sha256": "94de6c41889ca8820bc2fd8991eb8e25bb13ebc70bb20bbc7ff07f6129262950",
       "mode": "100644"
     },
     {
@@ -16302,6 +16308,18 @@
       "path": "Tests/Fixtures/index-styles/syntax.ist",
       "bytes": 261,
       "sha256": "4651ac8b38d67c18655b216b1b38f2568b62e65fa038dead18502a0f4a7c9e62",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/indexed-page-output/indexed.cls",
+      "bytes": 1433,
+      "sha256": "8a32192b74f940ace0afea93b2e7298e8d2b0f011a1f18fbe5d2a7c8d3b0ea28",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/indexed-page-output/main.tex",
+      "bytes": 149,
+      "sha256": "e7d1873cb71a65b750c303345f4a503d5cd1ee2fedd6b302fb41b49b8d40f1f7",
       "mode": "100644"
     },
     {
