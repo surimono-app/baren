@@ -151,6 +151,7 @@ struct TeXState {
     var interactionMode = 3
     var numberedDimensions: [Int: Int64] = [:]
     var dimensions: [String: Int64] = [:]
+    var geometryAssignments: Set<String> = []
     var tokenLists: [Int: [TeXToken]] = [:]
     var glues: [GlueRegister: TeXGlue] = [:]
 }
@@ -330,7 +331,25 @@ final class EngineJob {
     var spanningSettingsDirty = false
     var localSpanningSettings: Set<Int> = []
     var lastColumnShipout = 0
-    var explicitGeometry: Set<String> = []
+    // Only live assignments at begin-document select the page frame. A
+    // dimension measured inside a closed group cannot change that decision.
+    var explicitGeometry: Set<String> {
+        get { state.geometryAssignments }
+        set { state.geometryAssignments = newValue }
+    }
+
+    func recordGeometryAssignment(_ name: String, global: Bool) {
+        guard !document else { return }
+        switch name {
+        case "paperwidth", "paperheight", "textwidth", "textheight", "oddsidemargin",
+             "evensidemargin", "leftmargin", "topmargin", "parskip":
+            state.geometryAssignments.insert(name)
+            if global {
+                for i in saved.indices { saved[i].geometryAssignments.insert(name) }
+            }
+        default: break
+        }
+    }
     var tracksFootnoteShipouts = false
     var observesFloatQueues = false
     var lastFloatQueues = FloatQueueOccupancy()

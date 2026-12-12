@@ -145,6 +145,55 @@ final class PageStyleTests: XCTestCase {
         XCTAssertEqual(explicit.runs.first?.xSP,25 * 65536)
     }
 
+    func testFullExternalPageFrameUsesTheTeXOriginWithoutSideAssignments() throws {
+        let cls = #"""
+        \NeedsTeXFormat{LaTeX2e}
+        \ProvidesClass{fieldproof}
+        \renewcommand\normalsize{\fontsize{10pt}{12pt}\selectfont}
+        \setlength{\paperwidth}{8.5in}\setlength{\paperheight}{11in}
+        \setlength{\textwidth}{6.5in}\setlength{\textheight}{8in}
+        \pagenumbering{arabic}
+        """#
+        func document(_ setup: String) throws -> PageDocument {
+            let source = #"\documentclass{fieldproof}\begin{document}\noindent A\newpage\noindent B\end{document}"#
+            return try Baren.compile(entry: "main.tex",
+                files: ["main.tex": source, "fieldproof.cls": cls + "\n" + setup],
+                fontProfile: .computerModern)
+        }
+        let inherited = try document("")
+        XCTAssertEqual(footers(inherited), [nil, nil])
+        let plain = try document(#"\pagestyle{plain}"#)
+        XCTAssertEqual(footers(plain), ["1", "2"])
+        for page in inherited.pages + plain.pages {
+            let body = try XCTUnwrap(page.runs.first)
+            XCTAssertEqual(body.xSP, 4_736_287)
+            XCTAssertEqual(body.ySP, 5_391_647)
+        }
+        for page in plain.pages {
+            let number = try XCTUnwrap(page.runs.last)
+            XCTAssertEqual(number.xSP, 19_965_378)
+            XCTAssertEqual(number.ySP, 43_048_923)
+        }
+        let offset = try document(#"\oddsidemargin=2pt\hoffset=-1pt\voffset=3pt\headheight=4pt\headsep=5pt"#)
+        let first = try XCTUnwrap(offset.pages.first?.runs.first)
+        XCTAssertEqual(first.xSP, 4_736_287 + 65_536)
+        XCTAssertEqual(first.ySP, 5_391_647 + 12 * 65_536)
+        let vertical = try document(#"\topmargin=-3pt"#)
+        XCTAssertEqual(vertical.pages.first?.runs.first?.ySP, 5_391_647 - 3 * 65_536)
+        let raw = try document(#"\oddsidemargin=-2pt\evensidemargin=4pt"#)
+        XCTAssertEqual(raw.pages.first?.runs.first?.ySP, 5_391_647)
+        XCTAssertEqual(raw.pages.first?.runs.first?.xSP, 4_736_287 - 2 * 65_536)
+        let scoped = try document(#"{\leftmargin=1pt\topmargin=2pt}"#)
+        XCTAssertEqual(scoped.pages.first?.runs.first?.xSP, 4_736_287)
+        XCTAssertEqual(scoped.pages.first?.runs.first?.ySP, 5_391_647)
+        let global = try document(#"{\global\topmargin=4pt\topmargin=1pt}"#)
+        XCTAssertEqual(global.pages.first?.runs.first?.ySP, 5_391_647 + 4 * 65_536)
+        let direct = try document(#"\leftmargin=25pt\topmargin=45pt"#)
+        let demo = try XCTUnwrap(direct.pages.first?.runs.first)
+        XCTAssertEqual(demo.xSP, 25 * 65_536)
+        XCTAssertEqual(demo.ySP, 45 * 65_536)
+    }
+
     func testRawColumnGeometryReceivesExternalClassMediaBeforeMeasurement() throws {
         let cls = #"""
         \oddsidemargin=-20pt \evensidemargin=-10pt

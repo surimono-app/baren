@@ -111,7 +111,7 @@ extension EngineJob {
             if global { for i in saved.indices { saved[i].explicitPDFMedia[keyPath: key] = d } }
             emit(.pdfMedia(axis: name == "pdfpagewidth" ? .width : .height, value: d, global: global))
         }
-        explicitGeometry.insert(name)
+        recordGeometryAssignment(name, global: global)
         state.dimensions[name] = d
         if global { for i in saved.indices { saved[i].dimensions[name] = d } }
         if name == "vsize", document {

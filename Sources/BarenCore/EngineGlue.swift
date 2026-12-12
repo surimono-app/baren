@@ -73,7 +73,7 @@ extension EngineJob {
         if case .parameter(let name) = register, Self.layoutDefaults[name] != nil {
             state.dimensions[name] = value.widthSP
             if global { for i in saved.indices { saved[i].dimensions[name] = value.widthSP } }
-            explicitGeometry.insert(name)
+            recordGeometryAssignment(name, global: global)
             emit(.verticalGlue(name,value))
         }
         if case .parameter(let name) = register {
