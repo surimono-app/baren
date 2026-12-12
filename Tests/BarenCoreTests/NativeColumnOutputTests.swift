@@ -399,8 +399,46 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testWaitingPageFloatAndItsRegisterSurviveTwoBodyColumns() throws {
+        let body = #"""
+        \noindent Ag\par
+        \begin{figure}[p]\noindent Float\label{later}\write16{PAGE:\thepage}\end{figure}
+        \noindent Bg\newpage\noindent Cg
+        """#
+        let action = #"""
+        \def\@elt##1{\typeout{WAIT:\number\c@page/\the\count##1/\ifvbox##1V\else X\fi}}%
+        \@deferlist
+        """#
+        let result = try inTextProject(body, action: action)
+        let doc = result.document
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AgBg", "Cg", "Float"])
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], [], ["later"]])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WAIT:") }, ["WAIT:1/56/V", "WAIT:2/56/V"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PAGE:") }, ["PAGE:3"])
+        XCTAssertTrue(try XCTUnwrap(result.auxiliary.files["main.aux"]).contains(#"\newlabel{later}{{}{3}"#))
+    }
+
+    func testCopyOfWaitingRegisterGetsItsOwnPhysicalWrite() throws {
+        let body = #"\noindent A\par\begin{figure}[p]\noindent F\write16{PAGE:\thepage}\end{figure}\noindent B"#
+        let doc = try inTextColumn(body, action: #"\setbox255\vbox{\copy\bx@A\unvbox255}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["FAB", "F"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PAGE:") }, ["PAGE:1", "PAGE:2"])
+    }
+
+    func testChangingAWaitingListOrRegisterCannotLoseAFloat() throws {
+        for action in [#"\let\@deferlist\@empty"#, #"\global\let\@deferlist\@empty"#,
+                       #"\setbox\held\box\bx@A"#, #"\wd\bx@A=12pt"#,
+                       #"\global\setbox\bx@A=\copy\bx@A"#, #"\global\count\bx@A=1"#,
+                       #"\global\let\bx@A\bx@B"#, #"\@cons\@freelist\bx@A"#] {
+            let body = here.replacingOccurrences(of: "[h]", with: "[p]")
+            XCTAssertThrowsError(try inTextColumn(body, action: action), action) { error in
+                XCTAssertTrue(String(describing: error).contains("waiting float"), "\(action): \(error)")
+            }
+        }
+    }
+
     func testInTextTransferDoesNotHideOtherQueuesOrReplacementOutput() throws {
-        for option in ["t", "b", "p"] {
+        for option in ["t", "b"] {
             XCTAssertThrowsError(try inTextColumn(here.replacingOccurrences(of: "[h]", with: "[" + option + "]"))) {
                 XCTAssertTrue(String(describing: $0).contains("Floating material requires a separate ownership handoff"), "\($0)")
             }

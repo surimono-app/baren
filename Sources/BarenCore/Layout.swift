@@ -2694,6 +2694,21 @@ struct ParagraphLayout {
             // with inf_penalty, just like a currently selected penalty.
             contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
         }
+        // A deferred register is visible to the live output group, but its
+        // physical placement and original operations still belong to a future
+        // column. Do not detach this list as for the final clearpage.
+        var waiting: [NativeFloatBox] = []
+        if useLiveColumn, !useCustomOutput, !deferredFloats.isEmpty,
+           openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty,
+           firstColumn == nil, topFloats.isEmpty, bottomFloats.isEmpty,
+           columnFootnotes.isEmpty || transfersNotes {
+            for item in deferredFloats {
+                guard !item.placement.spanning, let box = item.nativeBox else {
+                    throw EngineDiagnostic(point: item.source, reason: "A deferred float has no single-column register")
+                }
+                waiting.append(box)
+            }
+        }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
             selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
@@ -2705,7 +2720,8 @@ struct ParagraphLayout {
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
-            footnotes: transfersNotes ? columnFootnotes : [])
+            footnotes: transfersNotes ? columnFootnotes : [], waitingFloats: waiting,
+            waitingDestinations: waiting.isEmpty ? [] : deferredFloatDestinations)
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
