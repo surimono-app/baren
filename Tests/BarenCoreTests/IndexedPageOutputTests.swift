@@ -330,6 +330,15 @@ final class IndexedPageOutputTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NEW=") }, Array(repeating: "NEW=no", count: 3))
     }
 
+    func testIndexedRunningFieldsCheckTheSkipReadDuringTheReset() throws {
+        XCTAssertThrowsError(try runningDocument {
+            $0.replacingOccurrences(of: #"\pagestyle{headings}"#,
+                with: #"\pagestyle{headings}\let\@flushglue\smallskipamount"#)
+        }) { error in
+            XCTAssertTrue(String(describing: error).contains("Changed running-field skip"), String(describing: error))
+        }
+    }
+
     func testRunningFieldCannotReplaceAResetHelperGlobally() throws {
         for assignment in [
             #"\gdef\tag{Outside}"#, #"\global\let\@normalcr\@normalcr"#, #"\global\let\@typesizes\@typesizes"#,
@@ -337,7 +346,9 @@ final class IndexedPageOutputTests: XCTestCase {
             #"\global\jot\jot"#, #"\global\dimen53=5pt "#, #"\global\bigskipamount\bigskipamount"#,
             #"\global\medskipamount\medskipamount"#, #"\global\skip24=\smallskipamount "#,
             #"\global\skip29=36pt "#, #"\global\language=0 "#,
-            #"\let\savedright\@rightskip\global\savedright=2pt "#
+            #"\let\savedright\@rightskip\global\savedright=2pt "#, #"\global\@newlisttrue "#,
+            #"\global\advance\skip29 by 0pt "#, #"\global\multiply\skip24 1 "#,
+            #"\skipdef\other=23 \global\other=0pt "#, #"\global\skip11=0pt "#
         ] {
             XCTAssertThrowsError(try runningDocument {
                 $0.replacingOccurrences(of: #"\def\setTrue#1{"#, with: #"\def\setTrue#1{"# + assignment)

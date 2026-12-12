@@ -74,10 +74,10 @@ extension EngineJob {
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 
-    // The indexed class additionally stores these values. Check the
-    // underlying registers even for a numeric assignment or a saved alias.
-    static let indexedResetSkips = [24: "smallskipamount", 25: "medskipamount",
-                                    26: "bigskipamount", 29: "@rightskip"]
+    // Include values read by the second field's reset as well as its
+    // assignment targets. A numbered write can bypass the original name.
+    static let indexedResetSkips = [11: "z@skip", 23: "@flushglue", 24: "smallskipamount",
+                                    25: "medskipamount", 26: "bigskipamount", 29: "@rightskip"]
 
     func recordRunningPageResetValue(_ name: String, global: Bool) {
         guard isPackingRunningPageMaterial, global, runningPageResetAssignment == nil else { return }
@@ -146,11 +146,16 @@ extension EngineJob {
                     throw fail("Changed running-field reset helper in indexed page output: " + helper)
                 }
             }
+            for (index, name) in Self.indexedResetSkips.sorted(by: { $0.key < $1.key }) {
+                guard case .skipRegister(index)? = getMeaning(controlToken(name)) else {
+                    throw fail("Changed running-field skip in indexed page output: " + name)
+                }
+            }
             // At begin-document the initial sentinel is replaced by a
             // character constant holding the selected language.
             guard try hasStandardOutputResetMeaning("sloppy"),
                   case .characterConstant? = getMeaning(controlToken("document@default@language")),
-                  case .skipRegister(29)? = getMeaning(controlToken("@rightskip")),
+                  case .dimensionRegister(53)? = getMeaning(controlToken("jot")),
                   isOriginalPrimitive(controlToken("language")), isOriginalPrimitive(controlToken("iffalse")),
                   isOriginalPrimitive(controlToken("noexpand")), isOriginalPrimitive(controlToken("let")) else {
                 throw fail("Changed running-field reset in indexed page output")
