@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\scalebox{.8}{A\rotatebox{90}{B\rule{4pt}{3pt}}\scalebox{1.375}{C}}}
+\typeout{SCALE-BOX: \number\wd0,\number\ht0,\number\dp0}
+\noindent\box0\kern10pt\rotatebox{-90}{D\scalebox{1.12}{E\rule{3pt}{9pt}F}G} H
+\end{document}

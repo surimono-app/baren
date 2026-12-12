@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "sourceHashes": {
+    "tex/latex/graphics/graphics.sty": "36f90e32faa7c4971823c90c1c8a522c7b6cacb54c9fbd5d3449b74bc4f6f076",
+    "tex/latex/graphics/graphicx.sty": "054ee1ff8f09c98c43d4d7198ef167b0d42331e10e9d3f9668bec99280fd99c8",
+    "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab"
+  },
+  "cases": {
+    "boxes.tex": {
+      "sha256": "461d7c00f2991a6c021181c21f6c47222a7243d3df4c82812203fef1bf66c549",
+      "trace": [
+        "SCALE-BOX: 2355204,516096,73728",
+        "SCALE-BOX: stored"
+      ],
+      "geometrySHA256": "74bc45664473c76c7eb5b4d29eeecef6d94d6638c9712e91f74ef52531bb8af9",
+      "pages": 1,
+      "glyphs": 23,
+      "rules": 3,
+      "scopes": [
+        [
+          1,
+          [
+            8799519,
+            8865055
+          ],
+          "9/8"
+        ],
+        [
+          1,
+          [
+            11941155,
+            8865055
+          ],
+          "9/8"
+        ],
+        [
+          1,
+          [
+            8799519,
+            9651487
+          ],
+          "31/50"
+        ],
+        [
+          1,
+          [
+            8799519,
+            9651487
+          ],
+          "9/8"
+        ]
+      ]
+    },
+    "column-span.tex": {
+      "sha256": "025b09f202d6159c0117d199dfe3b0f8f35aad566b0ce167072af881a5b63ae6",
+      "trace": [
+        "SCALE-BOX: 17183353,4464296,3621976"
+      ],
+      "geometrySHA256": "a5c7dc80d72fff503a2b7c75d6bfe96763f4d879c2550a2b0ff6b2da69759ad0",
+      "pages": 1,
+      "glyphs": 39,
+      "rules": 4,
+      "scopes": [
+        [
+          1,
+          [
+            8799519,
+            12673991
+          ],
+          "8033/3125"
+        ]
+      ]
+    },
+    "composed.tex": {
+      "sha256": "6c91e0c954c9ce21101e57b38628068a24ecd37e1fb7dab394b61d54de11b935",
+      "trace": [
+        "SCALE-BOX: 1272131,581089,0"
+      ],
+      "geometrySHA256": "933635adf53b13143eb62d674466c0f1ece4a6301ea0d6adcd4e7a0294702f6a",
+      "pages": 1,
+      "glyphs": 8,
+      "rules": 2,
+      "scopes": [
+        [
+          1,
+          [
+            8799519,
+            8865055
+          ],
+          "4/5"
+        ],
+        [
+          1,
+          [
+            9738868,
+            8865055
+          ],
+          "11/8"
+        ],
+        [
+          1,
+          [
+            11227633,
+            8865055
+          ],
+          "28/25"
+        ]
+      ]
+    },
+    "different-axes.tex": {
+      "sha256": "5a8c93c77f2141365542ec601524ff95a7fbc347aa42d6143585295620960abd",
+      "trace": [],
+      "diagnostic": "Graphics scale requires equal positive decimal factors"
+    },
+    "font-size-limit.tex": {
+      "sha256": "a29c4672ce421a2581dfac363b71e69619cbc9990165537e1e34af9a81786bb7",
+      "trace": [],
+      "diagnostic": "Physical font size outside the TFM scaling range"
+    },
+    "math-height.tex": {
+      "sha256": "08f5a444ea91776c673369d6e5886ef882ff9d9d6aa4517b21664b8eb3689807",
+      "trace": [
+        "SCALE-BOX: 9076739,1442089,589674"
+      ],
+      "geometrySHA256": "aa1fdf1964c6a37f6a610e600330a92ee43c43351abafd24accbc06cb0de91a7",
+      "pages": 1,
+      "glyphs": 23,
+      "rules": 2,
+      "scopes": [
+        [
+          1,
+          [
+            8799519,
+            9651784
+          ],
+          "3/4"
+        ],
+        [
+          1,
+          [
+            8799519,
+            9651784
+          ],
+          "65231/25000"
+        ],
+        [
+          1,
+          [
+            15869217,
+            9651784
+          ],
+          "65231/25000"
+        ]
+      ]
+    },
+    "mirror.tex": {
+      "sha256": "962f3f21a308133b66346d3a5a06fb0a1b7b9ee4a3340977608613d0b24205b4",
+      "trace": [],
+      "diagnostic": "Graphics scale requires equal positive decimal factors"
+    },
+    "turned-pages.tex": {
+      "sha256": "2b809a4f5d87296d9e850884f5df86f684052a14a33bc540537c3783f345bea4",
+      "trace": [
+        "SCALE-BOX: 2119000,884736,0"
+      ],
+      "geometrySHA256": "11a49d01dfb26a004308e114931579e5baa4c1eeb9107def60ada8c06c1c96df",
+      "pages": 2,
+      "glyphs": 10,
+      "rules": 2,
+      "scopes": [
+        [
+          1,
+          [
+            8799519,
+            9094431
+          ],
+          "3/2"
+        ],
+        [
+          1,
+          [
+            13561807,
+            9094431
+          ],
+          "3/2"
+        ]
+      ]
+    }
+  }
+}

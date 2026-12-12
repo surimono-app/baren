@@ -106,7 +106,7 @@ struct PGFDriver {
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf == nil || rule.pgf?.isRotation == true { rules.append(rule) }
+            if rule.pgf == nil || rule.pgf?.isPageTransform == true { rules.append(rule) }
         }
         for step in order {
             if !picture, !suspendedPictures.isEmpty, step.kind != "rule" {
@@ -147,10 +147,11 @@ struct PGFDriver {
             }
             guard step.kind == "rule" else { painted.append(step); continue }
             let marker = page.rules[step.index]
-            if let special = marker.pgf, special.isRotation, section || picture {
-                throw EngineDiagnostic(point: special.source, reason: "Graphics rotation inside an active PGF section is unsupported")
+            if let special = marker.pgf, case .pageTransform(let node) = special.body, section || picture {
+                let kind = node.body.isScale ? "scale" : "rotation"
+                throw EngineDiagnostic(point: special.source, reason: "Graphics \(kind) inside an active PGF section is unsupported")
             }
-            guard let special = marker.pgf, !special.isRotation else {
+            guard let special = marker.pgf, !special.isPageTransform else {
                 guard picture || suspendedPictures.isEmpty else {
                     throw error("DVI metadata during an incomplete nested PGF picture")
                 }
@@ -169,7 +170,7 @@ struct PGFDriver {
             source = special.source
             try charge(1)
             switch special.body {
-            case .rotation: break // Resolved after vector paths have been painted.
+            case .pageTransform: break // Resolved after vector paths have been painted.
             case .setup: break
             case .object: break
             case .resetTextColorProcedures:

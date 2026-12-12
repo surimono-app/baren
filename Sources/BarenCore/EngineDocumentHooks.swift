@@ -114,8 +114,8 @@ extension EngineJob {
     }
 
     // The standard profile internally selects DVI-mode graphics. Capture
-    // the two primitive tokens separately at package load: the same driver
-    // also defines a raw PostScript hook which must not enable rotations.
+    // the primitive tokens for each paired operation separately at load.
+    // The driver's raw PostScript hook must not enable transformations.
     private var usesImplicitDVIPSTransforms: Bool {
         let name = "dvips.def"
         guard engineProfile == .standard, !requestsDVIStockDriver,
@@ -129,8 +129,9 @@ extension EngineJob {
         }
     }
 
-    func captureGraphicsRotation() {
+    func captureGraphicsTransforms() {
         loader.graphicsRotation = nil
+        loader.graphicsScale = nil
         guard usesImplicitDVIPSTransforms else { return }
         func origin(_ name: String) -> SourcePoint? {
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
@@ -144,14 +145,19 @@ extension EngineJob {
         if let start = origin("Grot@start"), let end = origin("Grot@end"), start != end {
             loader.graphicsRotation = (start, end)
         }
+        if let start = origin("Gscale@start"), let end = origin("Gscale@end"), start != end {
+            loader.graphicsScale = (start, end)
+        }
     }
 
-    func allowsGraphicsRotation(_ rotation: RotationSpecial) -> Bool {
+    func allowsGraphicsTransform(_ operation: GraphicsTransformSpecial) -> Bool {
         if engineProfile == .dvi { return true }
-        guard let pair = loader.graphicsRotation, usesImplicitDVIPSTransforms else { return false }
-        switch rotation.body {
-        case .begin: return rotation.source == pair.start
-        case .end: return rotation.source == pair.end
+        guard usesImplicitDVIPSTransforms else { return false }
+        switch operation.body {
+        case .begin: return operation.source == loader.graphicsRotation?.start
+        case .end: return operation.source == loader.graphicsRotation?.end
+        case .beginScale: return operation.source == loader.graphicsScale?.start
+        case .endScale: return operation.source == loader.graphicsScale?.end
         case .pdfSave, .matrix: return false
         }
     }

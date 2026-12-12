@@ -117,9 +117,11 @@ struct DVIColorStack {
             return
         }
         let hasPGF = page.rules.contains { $0.pgf != nil }
-        guard !order.contains(where: { $0.kind == "postScriptBlack" || $0.kind == "postScriptRGB" })
-            || !page.rules.contains(where: { $0.pgf?.isRotation == true }) else {
-            throw BarenError("Raw PostScript color combined with graphics rotation is unsupported")
+        if order.contains(where: { $0.kind == "postScriptBlack" || $0.kind == "postScriptRGB" }),
+           let special = page.rules.first(where: { $0.pgf?.isPageTransform == true })?.pgf,
+           case .pageTransform(let node) = special.body {
+            let kind = node.body.isScale ? "scale" : "rotation"
+            throw BarenError("Raw PostScript color combined with graphics \(kind) is unsupported")
         }
         // Each dvips page starts with the logical color preserved by its
         // prescan. A raw PostScript change does not survive that page setup.

@@ -116,17 +116,18 @@ struct ReaderPageFrame {
         // output in its Page IR integer units, including selectable glyph positions.
         let pages = try original.pages.map { page in
             try JobDeadline.check()
-            let runs = page.runs.map { run in
+            let runs = try page.runs.map { run in
                 let origin = physical(run.xSP)
                 // The stored offsets are relative. Round each absolute glyph
                 // origin once so grouping several glyphs cannot move one by 1 sp.
                 func offset(_ value: Int64) -> Int64 { physical(run.xSP + value) - origin }
-                return GlyphRun(text: run.text, xSP: origin, ySP: physical(run.ySP),
-                         sizeSP: physical(run.sizeSP), advanceSP: physical(run.advanceSP),
+                func size(_ value: Int64) throws -> Int64 { try GlyphRun.checkedFontSize(physical(value)) }
+                return try GlyphRun(text: run.text, xSP: origin, ySP: physical(run.ySP),
+                         sizeSP: size(run.sizeSP), advanceSP: physical(run.advanceSP),
                          role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
                          glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
                          japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
-                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(physical), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns)
+                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns)
             }
             let rules = page.rules.map {
                 PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
