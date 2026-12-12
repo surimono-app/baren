@@ -3,6 +3,15 @@ import XCTest
 @testable import BarenCore
 
 final class NativeColumnHandoffTests: XCTestCase {
+    func testColumnHandoffsDoNotEmbedWholeLayoutSnapshots() {
+        // Every pending output alternative contributes to a worker's stack
+        // frame, even for an ordinary document with no custom output routine.
+        let layout = MemoryLayout<ParagraphLayout>.size
+        XCTAssertLessThan(MemoryLayout<NativeColumnMaterial>.size, layout)
+        XCTAssertLessThan(MemoryLayout<NativeColumnOutput>.size, layout)
+        XCTAssertLessThan(MemoryLayout<NativeCustomOutput>.size, layout)
+    }
+
     private struct StoppedAfterColumn: Error {}
     private struct Reference: Decodable {
         struct Case: Decodable { let firstColumnTrace: [String] }
