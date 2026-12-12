@@ -497,6 +497,21 @@ final class NativeEmptyClearPageTests: XCTestCase {
                        ["FL=op/1", "FL=op/2", "FL=F/2", "FL=done/3"])
     }
 
+    func testLiveHeadDoesNotBypassTheRepeatedDestinationGuard() {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter
+        \def\ps@fields{\def\@oddhead{\thepage\hfil}\let\@oddfoot\@empty}
+        \pagestyle{fields}
+        \begin{document}
+        \begin{figure}[p]\noindent F\label{x}\end{figure}
+        \noindent A\label{x}\clearpage B
+        \end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("preceding its deferred float destination"),
+                          String(describing: error))
+        }
+    }
+
     func testFloatOnlyLiveHeadRetainsThePhysicalFieldGuards() throws {
         XCTAssertThrowsError(try compile(#"""
         \documentclass{article}\makeatletter

@@ -122,11 +122,15 @@ extension EngineJob {
             // resume the scanner before running the physical page actions.
             if liveFields { verticalBoxLevels.removeLast() }
             defer { if liveFields { verticalBoxLevels.append(level) } }
-            return try output.frame.composeNativeCustomStandardPage(box,
+            let result = try output.frame.composeNativeCustomStandardPage(box,
                 material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
                 replacements: replacements, allowNavigation: output.acceptsFloatPages,
                 destinationsAtWrites: recovered, number: number, marks: marks,
                 dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+            guard !liveFields || verticalBoxLevels.isEmpty else {
+                throw fail("Unbalanced box while packing a live float page")
+            }
+            return result
         }()
         if output.acceptsFloatPages { releaseColumnDestinations(on: page) }
         // The original box is consumed before shipout hooks. A void box owns
