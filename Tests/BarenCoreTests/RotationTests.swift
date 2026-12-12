@@ -13,6 +13,103 @@ final class RotationTests: XCTestCase {
             fontProfile: .computerModern, engineProfile: .dvi, readerLayout: reader)
     }
 
+    private func direct(_ body: String, reader: ReaderPageLayout? = nil) throws -> PageDocument {
+        try Baren.compile(entry: "main.tex", files: ["main.tex":
+            #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent "# + body + #"\end{document}"#],
+            fontProfile: .computerModern, engineProfile: .pdfTeX, readerLayout: reader)
+    }
+
+    func testDirectGraphicsUseThePhysicalSaveOriginOfEachCopy() throws {
+        let box = #"\setbox0=\hbox{A\vrule width2pt height8pt depth2pt B}\wd0=0pt"#
+        let operation = #"\pdfsave\pdfsetmatrix{0 1 -1 0}\copy0\pdfrestore"#
+        let reference = start() + #"\copy0"# + end
+        let repeatBox = #"}\copy1\kern20pt\copy1 Z"#
+        let preamble = box + #"\setbox1=\hbox{"#
+        let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        for frame in [nil, reader] {
+            let actual = try direct(preamble + operation + repeatBox, reader: frame).pages[0]
+            let expected = try compile(preamble + reference + repeatBox, reader: frame).pages[0]
+            XCTAssertEqual(actual.runs.map(\.quarterTurns), [.left, .left, .left, .left, nil])
+            XCTAssertEqual(actual.runs.map(\.xSP), expected.runs.map(\.xSP))
+            XCTAssertEqual(actual.runs.map(\.ySP), expected.runs.map(\.ySP))
+            XCTAssertEqual(actual.rules.map(\.widthSP), expected.rules.map(\.widthSP))
+            XCTAssertEqual(actual.rules.map(\.heightSP), expected.rules.map(\.heightSP))
+            XCTAssertEqual(actual.rules.map(\.xSP), expected.rules.map(\.xSP))
+            XCTAssertEqual(actual.rules.map(\.ySP), expected.rules.map(\.ySP))
+        }
+    }
+
+    func testDirectMatrixCompositionAndDiscardedState() throws {
+        let page = try direct(#"""
+        \setbox0=\hbox{AB}\wd0=0pt\setbox1=\hbox{\pdfsave X}
+        \def\leftturn{-.0 +01.0 -1. 00}\pdfsave\pdfsetmatrix{\leftturn}\copy0%
+        \pdfsave\pdfsetmatrix{0 -1 1 0}\copy0\pdfrestore%
+        \pdfsetmatrix{0 1 -1 0}\copy0\pdfrestore Z
+        """#).pages[0]
+        XCTAssertEqual(page.runs.map(\.text).joined(), "ABABABZ")
+        XCTAssertEqual(page.runs.map(\.quarterTurns), [.left, .left, nil, nil, .half, .half, nil])
+        XCTAssertTrue(page.rules.isEmpty)
+    }
+
+    func testDirectGraphicsTravelWithAnExplicitlyShippedBox() throws {
+        let setup = #"""
+        \documentclass{baren}\begin{document}
+        \setbox2\hbox{A}\wd2=0pt
+        \def\turn{\pdfsave\pdfsetmatrix{0 1 -1 0}\copy2\pdfrestore}
+        """#
+        for (action, input) in [
+            (#"\setbox0=\box255\shipout\vbox{\hbox{\turn}}\shipout\hbox{B}"#, "X"),
+            (#"\shipout\copy255\shipout\hbox{B}\setbox0=\box255"#, #"\turn"#)
+        ] {
+            let source = setup + #"{\output{"# + action + #"}\hbox{"# + input + #"}\penalty-10000}\end{document}"#
+            let pages = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                fontProfile: .computerModern, engineProfile: .pdfTeX).pages
+            XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["A", "B"])
+            XCTAssertEqual(pages.flatMap(\.runs).map(\.quarterTurns), [.left, nil])
+        }
+    }
+
+    func testDirectGraphicsCannotEscapeVerticalLists() {
+        for (body, reason) in [
+            (#"\setbox0\vbox{\pdfsave\pdfsetmatrix{0 1 -1 0}\hbox{A}\pdfrestore}\copy0"#, "packed vbox"),
+            (#"\pdfsave\hbox{A}\pdfrestore"#, "requires a horizontal list"),
+            (#"\output{\shipout\box255}\hbox{Z}\pdfsave\hbox{A}\pdfrestore\penalty-10000"#, "requires a horizontal list"),
+            (#"\output{\setbox0=\box255\shipout\hbox{\pdfsave X}}\hbox{A}\penalty-10000"#, "Unclosed graphics rotation")
+        ] {
+            let source = #"\documentclass{baren}\begin{document}"# + body + #"\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                fontProfile: .computerModern, engineProfile: .pdfTeX)) {
+                XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+            }
+        }
+    }
+
+    func testDirectGraphicsRejectOtherTransformsAndInvalidScopes() {
+        for (body, reason) in [
+            (#"\pdfrestore"#, "without a saved rotation"),
+            (#"\pdfsave X"#, "Unclosed graphics rotation"),
+            (#"\pdfsave X\pdfrestore"#, "different position"),
+            (#"\pdfsetmatrix{1 0 0 1}"#, "requires a saved graphics state"),
+            (#"\pdfsetmatrix 1"#, "braced PDF matrix"),
+            (#"\pdfsetmatrix{1 0 0 0.999999999999999999999999}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{1 0 1 1}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{1 0 0 -1}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{0 -1 1 0 0 0}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{1 0 0 .}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{1 0 0 1e0}"#, "quarter-turn"),
+            (#"\pdfsetmatrix{1 0 0 1."# + String(repeating: "0", count: 1025) + "}", "quarter-turn"),
+            (String(repeating: #"\pdfsave "#, count: 65), "rotation stack limit"),
+            (start() + "X" + end, "DVI specials"),
+            (#"\setbox0=\vbox{\special{color push rgb 1 0 0}}X"#, "DVI specials"),
+            (#"\pdfoutput=0 X"#, "Changing the pdftex profile")
+        ] {
+            XCTAssertThrowsError(try direct("Z" + body + " Y")) {
+                XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+            }
+        }
+    }
+
     func testQuarterTurnsRotateGlyphAxesAndRuleCorners() throws {
         let body = #"A\vrule width2pt height8pt depth2pt B"#
         let plain = try compile(body).pages[0]

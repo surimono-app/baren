@@ -13,12 +13,42 @@ public enum QuarterTurn: Int, Codable, Sendable {
     }
 }
 
-/// Only the complete graphics/dvips rotation protocol is accepted. Its input
-/// program is discarded after parsing; no manuscript PostScript is executed.
+/// A dvips turn combines save and rotation. The pdfTeX driver generates
+/// separate save and matrix operations. Both retain the physical box origin.
 struct RotationSpecial: Sendable, Equatable {
-    enum Body: Sendable, Equatable { case begin(QuarterTurn), end }
+    enum Body: Sendable, Equatable { case begin(QuarterTurn), pdfSave, matrix(QuarterTurn), end }
     let body: Body
     let source: SourcePoint
+
+    static func pdfMatrix(_ value: String, at source: SourcePoint) throws -> QuarterTurn {
+        // Never round a tiny scale or shear to a quarter turn. Recognize the
+        // four exact rotation matrices using decimal syntax only.
+        func invalid() -> EngineDiagnostic {
+            EngineDiagnostic(point: source, reason: "PDF matrix requires an exact quarter-turn rotation")
+        }
+        guard value.utf8.count <= 1024 else { throw invalid() }
+        let words = value.utf8.split { [9, 10, 12, 13, 32].contains($0) }
+        guard words.count == 4 else { throw invalid() }
+        let numbers: [Int] = try words.map { word in
+            var digits = word
+            let negative = digits.first == 45
+            if negative || digits.first == 43 { digits = digits.dropFirst() }
+            let parts = digits.split(separator: 46, omittingEmptySubsequences: false)
+            guard (1...2).contains(parts.count), digits.contains(where: { (48...57).contains($0) }),
+                  parts.count == 1 || parts[1].allSatisfy({ $0 == 48 }) else { throw invalid() }
+            let significant = parts[0].drop(while: { $0 == 48 })
+            if significant.isEmpty { return 0 }
+            guard significant.count == 1, significant.first == 49 else { throw invalid() }
+            return negative ? -1 : 1
+        }
+        switch numbers {
+        case [1, 0, 0, 1]: return .zero
+        case [0, 1, -1, 0]: return .left
+        case [-1, 0, 0, -1]: return .half
+        case [0, -1, 1, 0]: return .right
+        default: throw invalid()
+        }
+    }
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> Self? {
         func space(_ byte: UInt8) -> Bool { [9, 10, 12, 13, 32].contains(byte) }
@@ -94,7 +124,8 @@ enum PageRotation {
             page.anchorOnlyPaintOrder = false
             return
         }
-        var transform = Transform(), saved: [(Transform, SourcePoint)] = []
+        var transform = Transform()
+        var saved: [(transform: Transform, source: SourcePoint, pdfOrigin: (x: Int64, y: Int64)?)] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
         var ruleIndices: [Int] = []
         for rule in page.rules {
@@ -135,11 +166,22 @@ enum PageRotation {
                     switch rotation.body {
                     case .begin(let turn):
                         guard saved.count < 64 else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation stack limit exceeded") }
-                        saved.append((transform, rotation.source))
+                        saved.append((transform, rotation.source, nil))
+                        transform = transform.followed(by: turn, about: rule.xSP, rule.ySP)
+                    case .pdfSave:
+                        guard saved.count < 64 else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation stack limit exceeded") }
+                        saved.append((transform, rotation.source, (rule.xSP, rule.ySP)))
+                    case .matrix(let turn):
+                        guard saved.last?.pdfOrigin != nil else {
+                            throw EngineDiagnostic(point: rotation.source, reason: "PDF rotation requires a saved graphics state")
+                        }
                         transform = transform.followed(by: turn, about: rule.xSP, rule.ySP)
                     case .end:
                         guard let prior = saved.popLast() else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation restore without a saved rotation") }
-                        transform = prior.0
+                        if let origin = prior.pdfOrigin, origin.x != rule.xSP || origin.y != rule.ySP {
+                            throw EngineDiagnostic(point: rotation.source, reason: "PDF graphics restore at a different position is unsupported")
+                        }
+                        transform = prior.transform
                     }
                 } else if let id = rule.rotationAnchorID {
                     if let index = anchorIndices[id] {
@@ -165,7 +207,7 @@ enum PageRotation {
             }
         }
         guard saved.isEmpty else {
-            throw EngineDiagnostic(point: saved.last!.1, reason: "Unclosed graphics rotation at page boundary")
+            throw EngineDiagnostic(point: saved.last!.source, reason: "Unclosed graphics rotation at page boundary")
         }
         page.rules = rules
         page.paintOrder = page.anchorOnlyPaintOrder ? nil : painted

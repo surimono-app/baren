@@ -31,7 +31,11 @@ extension EngineJob {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
         recordRunningPageResetValue(name, global: global)
         if name == "pdfoutput" {
-            guard value == 0 else { throw fail("Only DVI-mode TeX macro execution is supported") }
+            if engineProfile == .pdfTeX {
+                guard value == 1 else { throw fail("Changing the pdftex profile output mode is unsupported") }
+            } else {
+                guard value == 0 else { throw fail("Only DVI-mode TeX macro execution is supported") }
+            }
             return
         }
         if let key = PDFTeXIntegerParameters.parameters[name] {

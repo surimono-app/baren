@@ -43,17 +43,25 @@ reference output in a fresh directory. A successful report establishes that
 the original observations still match their fixed inputs and dependencies;
 it does not claim Baren landscape support or Native/Wasm agreement.
 
-Baren currently diagnoses a changed `@makecol` at native column output. This
-also covers ordinary page breaks and output-entry callbacks that change the
-helper. Previously, a document could restore the helper before its final
-`clearpage` and obtain apparently successful pages while its custom column
-transformation had never executed. Restoring the original meaning before any
-column is produced remains valid.
+The native column adapter passes the packed body to the live output helper.
+It supports the body, empty, page-switch, multiple-page, saved-box and
+split-box cases. The class's initial column selection performs its clear
+before later preamble wrappers take effect. Unsupported pending float
+material remains a diagnostic in the float-page case.
 
-Completing landscape support requires passing the packed body to the live
-output helper as real box material, preserving deferred writes, color and
-drawing order, anchors and links. Running heads and the folio must be composed
-after the transformed body. Baren's standard profile currently executes
-`pdfoutput=0`; accepting a raw dvips rotation there would not establish the
-direct-PDF driver semantics of the fixed landscape manuscript. Both remaining
-conditions stay explicit rather than being counted as an accepted manuscript.
+The default Baren `pdflatex` profile still selects DVI-mode macros. Select
+`--latex-engine pdflatex --engine-profile pdftex` to exercise the direct
+driver. The pinned format starts with `pdfoutput=1`. The original observation
+above forces `-output-format=pdf`, for which pdfTeX reports `pdfoutput=2`.
+Keep the two engine invocations and their complete traces distinct.
+
+For a compiler comparison, run the following command. It checks the live
+driver and trace against the corresponding unmodified TeX input, verifies
+the integer page geometry against the DVI observations, and replays the
+document or diagnostic with Wasm. The empty case has no DVI to re-export.
+Expected stops are reported separately from completed documents.
+
+```sh
+python3 Tools/verify_graphics_drivers.py --cli /path/to/baren \
+  --texmf-dist /path/to/reference/profile --wasm /path/to/baren.wasm
+```

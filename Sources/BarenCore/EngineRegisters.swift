@@ -57,7 +57,7 @@ extension EngineJob {
         switch register {
         case .magnification: return state.magnification
         case .parameter(let name):
-            if name == "pdfoutput" { return 0 }
+            if name == "pdfoutput" { return engineProfile == .pdfTeX ? 1 : 0 }
             if let key = PDFTeXIntegerParameters.parameters[name] { return state.pdfIntegerParameters[keyPath: key] }
             if name == "globaldefs" { return state.globalDefinitions }
             if let key = EngineClock.keys[name] {
