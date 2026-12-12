@@ -48,7 +48,8 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
                      "12-deferred-series.tex", "13-multiple-series-requests.tex",
                      "14-series-cache-and-scope.tex", "15-series-program-observation.tex",
                      "16-series-register-identity.tex", "17-series-aftergroup.tex",
-                     "18-normalfont-cancels-series.tex"] {
+                     "18-normalfont-cancels-series.tex", "negative/series-adjustment.tex",
+                     "negative/series-default-after-pending.tex"] {
             _ = try compare(name)
         }
     }
@@ -62,7 +63,6 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
 
     func testUnimplementedRomanAcquisitionStagesRemainExplicitBoundaries() throws {
         let cases = [
-            ("series-adjustment", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("changed-family-program", "A redefined NFSS declaration program during body acquisition is unsupported"),
             ("changed-shape-program", "A redefined NFSS declaration program during body acquisition is unsupported"),
             ("nonstandard-family-setup", "A nonstandard NFSS body family setup is unsupported"),
@@ -78,13 +78,27 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
             ("series-loader-globaldefs", "Nonzero globaldefs is unsupported for the modeled format command"),
             ("series-loader-afterassignment", "An altered deferred series acquisition continuation is unsupported"),
             ("series-continuation", "A redefined NFSS body acquisition continuation is unsupported"),
-            ("series-default-after-pending", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("series-request-afterassignment", "Pending afterassignment during deferred NFSS series request is unsupported")
         ]
         for (name, diagnostic) in cases {
             XCTAssertThrowsError(try compile("negative/" + name + ".tex"), name) {
                 XCTAssertTrue(String(describing: $0).contains(diagnostic), "\(name): \($0)")
             }
+        }
+    }
+
+    func testExactRomanSizesNeedNoWarningCallback() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \let\@font@warning\@font@info
+        \begin{document}\fontsize{12}{14}\selectfont X\end{document}
+        """#
+        let result = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(result.pages.first?.runs.first(where: { $0.text == "X" })?.sizeSP, 12 * 65536)
+        let substitute = source.replacingOccurrences(of: "{12}", with: "{13}")
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": substitute],
+                                               fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("@font@warning"), String(describing: $0))
         }
     }
 

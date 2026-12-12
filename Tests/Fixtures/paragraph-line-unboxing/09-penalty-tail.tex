@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A\penalty23\penalty47\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty\count255=\lastpenalty\typeout{UNBOX:penalty=\the\count255}\unpenalty\count255=\lastpenalty\typeout{UNBOX:prior=\the\count255}\unpenalty}
+\noindent\box2\par
+\end{document}

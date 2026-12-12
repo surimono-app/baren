@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\ec=ecrm1000 at10pt
+\setbox0=\vbox{\hsize=150pt\ec\noindent ''\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhcopy1\unskip\unskip\unpenalty\unkern}
+\noindent\box2\par
+\end{document}

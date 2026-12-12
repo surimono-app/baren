@@ -145,18 +145,23 @@ final class TokenRegisterAssignmentTests: XCTestCase {
         XCTAssertEqual(job.messages, ["Stored"])
     }
 
-    func testLongArgumentAvoidsReplacementAllocationAndReplay() throws {
+    func testLongArgumentAvoidsReplayWhileBothPathsShareReplacementStorage() throws {
         let call = String(repeating: "x", count: 8_000) + #"\Stop{tail}"#
         let fused = try prepared(call), original = try prepared(call)
         let fusedSteps = fused.steps, originalSteps = original.steps
         let fusedAllocated = fused.allocated, originalAllocated = original.allocated
         XCTAssertTrue(try fused.executeTokenRegisterAssignment(fused.controlToken("store"), macro: macro(fused)))
         try original.macroCall(macro(original))
+        // The ordinary replacement now retains slices as well. The fused
+        // assignment still removes the replay; only its actual continuation
+        // body copy is charged at installation. Later assignment scanners
+        // can still allocate a backed-up token while reading an optional =.
+        XCTAssertEqual(original.allocated, originalAllocated)
+        XCTAssertEqual(fused.allocated - fusedAllocated, try macro(fused).body.count - 5)
         try drainOrdinary(fused); try drainOrdinary(original)
         XCTAssertEqual(identity(fused.state.tokenLists[232] ?? []), identity(original.state.tokenLists[232] ?? []))
         XCTAssertEqual(fused.messages, original.messages)
         XCTAssertGreaterThan((original.steps - originalSteps) - (fused.steps - fusedSteps), 8_000)
-        XCTAssertGreaterThan((original.allocated - originalAllocated) - (fused.allocated - fusedAllocated), 8_000)
     }
 
     func testContinuationCopyStillUsesTheCumulativeAllocationBudget() throws {

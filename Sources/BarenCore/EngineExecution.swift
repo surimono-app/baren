@@ -532,7 +532,7 @@ extension EngineJob {
         let explicitGlobal = globalNext; globalNext = false
         let global = assignmentIsGlobal(explicitGlobal || symbol.name == "gdef" || symbol.name == "xdef")
         if explicitGlobal {
-            let assignments: Set<String> = ["pagegoal","pageshrink","nullfont","fontdimen","everyeof","everyhbox","everyvbox","everycr","output","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
+            let assignments: Set<String> = ["pagegoal","pageshrink","nullfont","fontdimen","hyphenchar","everyeof","everyhbox","everyvbox","everycr","output","setbox","wd","ht","dp","fam","uccode","lccode","mathcode","delcode","parshape","mag","mathchardef","read","readline","endlinechar","newlinechar","global","long","outer","protected","chardef","dimen","dimendef","count","countdef","advance","multiply","divide","def","edef","gdef","xdef","let","futurelet","escapechar","catcode","makeatletter","makeatother","sfcode","spacefactor","newdimen","newlength","setlength","addtolength","newcommand","providecommand","renewcommand"]
             guard let name = symbol.name, name == "font" || (engineProfile == .pTeX && name == "kchardef") || assignments.contains(name) || Self.interactionModePrimitives.contains(name) || (engineProfile.isJapanese && ["jfam", "kcatcode", "kansujichar", "jfont", "tfont", "font", "kanjiskip", "xkanjiskip", "autoxspacing", "noautoxspacing", "xspcode", "inhibitxspcode", "autospacing", "noautospacing", "prebreakpenalty", "postbreakpenalty", "jcharwidowpenalty"].contains(name)) || ["muskip","muskipdef","thinmuskip","medmuskip","thickmuskip","skip","skipdef","newskip","toks","toksdef","newtoks"].contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil else { throw fail("Invalid assignment after global prefix") }
         }
         if symbol == .loaderBoundary { return }
@@ -717,6 +717,9 @@ extension EngineJob {
         case "unpenalty":
             try rejectPendingOutputMutation(at: t.point)
             emit(.removeLastPenalty(t.point))
+        case "unkern":
+            try rejectPendingOutputMutation(at: t.point)
+            emit(.removeLastKern(t.point))
         case "leavevmode": emit(.leaveVerticalMode(t.point))
         case "baren@coalescevspace": emit(.coalescingVerticalGlue(try scanArgument(argument()) { try readGlue() }))
         case "addpenalty": emit(.addParagraphPenalty(try scanArgument(argument()) { Int64(try integer()) }))
@@ -885,6 +888,7 @@ extension EngineJob {
             let value = try integer()
             guard (1...32_767).contains(value) else { throw fail("Space factor must be in 1...32767") }
             emit(.setSpaceFactor(value, t.point))
+        case "hyphenchar": try assignBodyFontHyphenCharacter()
         case "fontdimen":
             let (number, font) = try textFontParameter(deferBranchAt: nil)
             guard [2, 3, 4, 7].contains(number) else { throw fail("Only interword space font parameters can be assigned") }

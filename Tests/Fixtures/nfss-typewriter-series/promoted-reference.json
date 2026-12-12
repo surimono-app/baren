@@ -1,0 +1,96 @@
+{
+  "negative/outside-typewriter-hook.tex": {
+    "sha256": "6f058c3811f6977d985c8fbac6cba33dfdd755e728b94df0df9d1efd2277224d",
+    "referenceDocument": {
+      "pages": [
+        {
+          "widthSP": 40258437,
+          "heightSP": 52099153,
+          "runs": [
+            {
+              "texFont": "cmtt10",
+              "texSlot": 72,
+              "sizeSP": 655360,
+              "xSP": 9782559,
+              "ySP": 8865055,
+              "advanceSP": 344061
+            },
+            {
+              "texFont": "cmtt10",
+              "texSlot": 65,
+              "sizeSP": 655360,
+              "xSP": 10126620,
+              "ySP": 8865055,
+              "advanceSP": 344061
+            },
+            {
+              "texFont": "cmr10",
+              "texSlot": 49,
+              "sizeSP": 655360,
+              "xSP": 19940639,
+              "ySP": 46220575,
+              "advanceSP": 327681
+            }
+          ],
+          "rules": [],
+          "anchors": [],
+          "paintOrder": [
+            {
+              "kind": "run",
+              "index": 0
+            },
+            {
+              "kind": "run",
+              "index": 1
+            },
+            {
+              "kind": "run",
+              "index": 2
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "negative/helper-request-change.tex": {
+    "sha256": "4ee4a1fc0cc2b9e641e8393c88874cb8dd82d653ff6c637325c1e8aca8860caa",
+    "referenceDocument": {
+      "pages": [
+        {
+          "widthSP": 40258437,
+          "heightSP": 52099153,
+          "runs": [
+            {
+              "texFont": "cmtt10",
+              "texSlot": 65,
+              "sizeSP": 655360,
+              "xSP": 8799519,
+              "ySP": 8865055,
+              "advanceSP": 344061
+            },
+            {
+              "texFont": "cmr10",
+              "texSlot": 49,
+              "sizeSP": 655360,
+              "xSP": 19940639,
+              "ySP": 46220575,
+              "advanceSP": 327681
+            }
+          ],
+          "rules": [],
+          "anchors": [],
+          "paintOrder": [
+            {
+              "kind": "run",
+              "index": 0
+            },
+            {
+              "kind": "run",
+              "index": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\Grab#1END#2STOP{\def\First{#1}\def\Second{#2}}
+\def\Call#1#2{\Grab#1EN#2STOP}
+\Call{ABCDEFGHIJKLMNOPQRSTUVWXYZ}{Dabcdefghijklmnopqrstuvwxyz}
+\typeout{SEGMENT:first=\meaning\First}
+\typeout{SEGMENT:second=\meaning\Second}
+\begin{document}
+\end{document}

@@ -299,7 +299,8 @@ extension EngineJob {
             EngineJob.utf8InputDefinitions, EngineJob.languageAllocationDefinitions,
             EngineJob.referenceRecordKernel, EngineJob.standardOutputStateDefinitions,
             EngineJob.packageCommandDefinitions,
-            EngineJob.kernelLinkTargetDefinitions].joined(separator: "\n")
+            EngineJob.kernelLinkTargetDefinitions,
+            EngineJob.bodySeriesDefaultDefinitions, EngineJob.bodyFontExtractionDefinitions].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {
@@ -326,6 +327,15 @@ extension EngineJob {
         let cork = TeXReader(file: "<Baren T1 format>", text: CorkText.definitions + "\n" +
             #"\let\@acci\'\let\@accii\`\let\@acciii\="#)
         kernel.frames.append(TeXFrame(cork, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        // Keep the old format reader and its generated postlude tokens at
+        // their existing source points. This bounded extension has its own
+        // source identity and is installed after those definitions exist.
+        let bodyShapes = TeXReader(file: "<Baren body typewriter shapes>",
+                                   text: EngineJob.bodyTypewriterShapeDefinitions)
+        kernel.frames.append(TeXFrame(bodyShapes, restoreAt: nil))
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }

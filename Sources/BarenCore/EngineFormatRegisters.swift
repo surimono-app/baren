@@ -11,7 +11,7 @@ extension EngineJob {
         93: "@ovxx", 94: "@ovyy", 95: "@ovdx", 96: "@ovdy", 97: "@ovro", 98: "@ovri",
         101: "@linelen", 104: "@dashdim",
         11: "p@", 12: "z@", 47: "@tempdima", 48: "@tempdimb",
-        49: "@tempdimc", 113: "headheight", 114: "headsep", 115: "footskip",
+        49: "@tempdimc", 51: "lower@bound", 52: "upper@bound", 113: "headheight", 114: "headsep", 115: "footskip",
         122: "marginparsep", 123: "marginparpush", 111: "oddsidemargin", 112: "evensidemargin",
         121: "marginparwidth", 110: "topmargin", 126: "paperwidth", 125: "paperheight",
         117: "textwidth", 116: "textheight", 54: "leftmargin", 62: "leftmargini",

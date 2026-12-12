@@ -1,0 +1,5 @@
+\documentclass{article}
+\long\def\Store#1!#2?{\long\def\Stored{#1/#2/#1}\typeout{SEGMENT:\meaning\Stored}}
+\Store ABCDEFGHIJKLM{N!O}PQRSTUVWXYZ!abcd\par efghijklmnop?
+\begin{document}
+\end{document}

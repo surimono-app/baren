@@ -55,8 +55,6 @@ def main():
                         fixtures=fixtures, boundary_reasons={
                             'negative/series-request-afterassignment.tex':
                                 'Pending afterassignment during deferred NFSS series request is unsupported',
-                            'negative/series-default-after-pending.tex':
-                                'Series or shape adjustment with a changed NFSS loader is unsupported',
                             'negative/series-loader-globaldefs.tex':
                                 'Nonzero globaldefs is unsupported for the modeled format command',
                             'negative/series-loader-afterassignment.tex':
@@ -73,8 +71,6 @@ def main():
                                 'A nonliteral deferred series request during NFSS body acquisition is unsupported',
                             'negative/changed-maybe-loader.tex':
                                 'A redefined helper during NFSS body acquisition is unsupported: maybe@load@fontshape',
-                            'negative/series-adjustment.tex':
-                                'Series or shape adjustment with a changed NFSS loader is unsupported',
                             'negative/changed-family-program.tex':
                                 'A redefined NFSS declaration program during body acquisition is unsupported',
                             'negative/changed-shape-program.tex':
@@ -96,7 +92,9 @@ def main():
                               'textual size keys, generated physical names, nearest declared sizes, '
                               'global font cache meanings, local loader scope, aftergroup order, '
                               'pre-existing selections, shape redefinitions, and literal m/bx deferred series requests. '
-                              'Series-default declarations, shape adjustment, '
+                              'The two original-valid direct series-declaration boundaries now run '
+                              'as supported cases against the unchanged frozen observations. '
+                              'General series defaults, shape adjustment, '
                               'substitution, changed family/extractor programs and page-output loaders '
                               'remain explicit unsupported boundaries.')
         if args.latex_engine == 'latex':

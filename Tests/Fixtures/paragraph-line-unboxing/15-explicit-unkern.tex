@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{A\kern2pt\unkern\kern0pt\unkern\penalty17\unkern\count255=\lastpenalty\typeout{UNBOX:penalty=\the\count255}\unpenalty\hskip3pt\unkern\skip0=\lastskip\typeout{UNBOX:glue=\the\skip0}\unskip\hbox{B\kern5pt}\unkern\global\setbox1=\lastbox}
+\typeout{UNBOX:nested=\number\wd1}
+\noindent\box0\box1\par
+\end{document}

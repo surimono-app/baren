@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A\vrule width2pt B\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\vrule width1pt height20pt depth3pt\unhcopy1\unskip\unskip\unpenalty}
+\noindent\box2\par
+\end{document}

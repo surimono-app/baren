@@ -1,0 +1,31 @@
+\documentclass{article}
+\makeatletter
+\font\OtherFont=cmr10
+\let\SavedFontLoader\try@load@fontshape
+\edef\Medium{\detokenize{m}}
+\def\LateCacheAssignment{%
+  \global\expandafter\let\csname OT1/cmtt/m/n/9\endcsname\OtherFont
+  \expandafter\let\csname OT1/cmtt/m/n/9\endcsname\SavedTarget
+  \typeout{BAREN-CMTT:ownership:late=\expandafter\fontname\csname OT1/cmtt/m/n/9\endcsname}}
+\def\TrackRequestedFont{%
+  \expandafter\ifx\csname OT1/cmtt/bx/n/9\endcsname\SavedTarget
+    \aftergroup\LateCacheAssignment
+  \else
+    \afterassignment\TrackRequestedFont
+  \fi}
+\def\ArmTracker{\afterassignment\TrackRequestedFont}
+\def\InstallLoader{%
+  \def\try@load@fontshape{%
+    \SavedFontLoader
+    \ifx\f@series\Medium\aftergroup\ArmTracker\fi}}
+\begin{document}
+\ttfamily\fontsize{9}{11}\selectfont
+\expandafter\let\expandafter\SavedTarget\csname OT1/cmtt/m/n/9\endcsname
+\InstallLoader
+{\bfseries
+  \typeout{BAREN-CMTT:ownership:inside=\expandafter\fontname\csname OT1/cmtt/m/n/9\endcsname}%
+  \noindent A\par}
+\typeout{BAREN-CMTT:ownership:after=\expandafter\fontname\csname OT1/cmtt/m/n/9\endcsname}
+\let\try@load@fontshape\SavedFontLoader
+\clearpage
+\end{document}

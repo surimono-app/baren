@@ -1,0 +1,6 @@
+\documentclass{article}
+\catcode`\!=13 \def!{Old}
+\def\Store#1#2{\def!{New}\edef\Stored{#1/#2/#1}\typeout{SEGMENT:\meaning\Stored}}
+\Store{ABCDEFGHIJKLM!NOPQRSTUVWXYZ}{0123456789!}
+\begin{document}
+\end{document}

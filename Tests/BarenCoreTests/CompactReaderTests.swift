@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import BarenCore
+@testable import BarenCore
 
 final class CompactReaderTests: XCTestCase {
     private let layout = ReaderPageLayout(paperWidthMM: 114.88, paperHeightMM: 83,
@@ -117,6 +117,69 @@ final class CompactReaderTests: XCTestCase {
         compact.compactHandout = true
         XCTAssertThrowsError(try Baren.compile(entry: "t.tex", files: files, readerLayout: compact)) {
             XCTAssertTrue(String(describing: $0).contains("no body height"))
+        }
+    }
+
+    private func japaneseOutputFontProbe(setup: String = "",
+                                        profile: BarenEngineProfile = .pTeX) throws -> PageDocument {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/japanese-chapters")
+        var files = try Dictionary(uniqueKeysWithValues: ["jsreport.cls", "jslogo.sty"].map {
+            ($0, try String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8))
+        })
+        let profileOption = profile == .pTeX ? "platex" : "uplatex"
+        files["probe.tex"] = "\\documentclass[" + profileOption + ",10pt,oneside]{jsreport}\n"
+            + "\\begin{document}\\makeatletter\n" + setup
+            + "\n\\noindent 日本語 A\\newpage\\noindent 日本語 B\\end{document}"
+        return try Baren.compile(entry: "probe.tex", files: files,
+                                 fontProfile: .computerModern, engineProfile: profile, readerLayout: layout)
+    }
+
+    func testJapaneseOutputKeepsTheKernelGetterAfterLocalRestoration() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let ordinary = try japaneseOutputFontProbe(profile: profile)
+            XCTAssertEqual(ordinary.pages.count, 2)
+            let restored = try japaneseOutputFontProbe(setup:
+                #"{\def\get@external@font{\typeout{UNUSED}}\let\jsc@get@external@font\undefined}"#,
+                profile: profile)
+            XCTAssertEqual(try Baren.json(ordinary), try Baren.json(restored))
+        }
+    }
+
+    func testJapaneseOutputRejectsChangedKernelGetters() throws {
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            for setup in [#"\def\get@external@font{\typeout{CALLBACK}}"#,
+                          #"\let\get@external@font\undefined"#, #"\let\get@external@font\relax"#] {
+                XCTAssertThrowsError(try japaneseOutputFontProbe(setup: setup, profile: profile), setup) { error in
+                    XCTAssertTrue(String(describing: error).contains("A redefined get@external@font"), String(describing: error))
+                }
+            }
+        }
+    }
+
+    func testJapaneseScalingAliasRetainsOnlyTheUnchangedKernelGetter() throws {
+        // jsclasses saves the installed getter before replacing the public
+        // command. Check this meaning contract without loading type1cm or
+        // broadening the existing nomag* acquisition/cache boundary.
+        for (setup, unchanged) in [
+            ("", true), (#"{\let\jsc@get@external@font\undefined}"#, true),
+            (#"\def\jsc@get@external@font{\typeout{CALLBACK}}"#, false),
+            (#"\let\jsc@get@external@font\undefined"#, false),
+            (#"\let\jsc@get@external@font\relax"#, false)
+        ] {
+            let source = #"""
+            \makeatletter
+            \let\jsc@get@external@font\get@external@font
+            \def\get@external@font{%
+              \jsc@preadjust@extract@font
+              \jsc@get@external@font}
+            """# + "\n" + setup + "\n\\bye"
+            let job = EngineJob(project: try ProjectInputs(files: ["probe.tex": source]))
+            _ = try job.run("probe.tex")
+            XCTAssertEqual(try job.hasKernelMeaning(job.controlToken("jsc@get@external@font"),
+                                                   named: "get@external@font"), unchanged)
+            XCTAssertFalse(try job.hasKernelMeaning(job.controlToken("get@external@font"),
+                                                   named: "get@external@font"))
         }
     }
 }

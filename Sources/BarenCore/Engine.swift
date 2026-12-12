@@ -225,6 +225,11 @@ final class EngineJob {
     var hookOrderingCache: [String: CachedHookOrder] = [:]
     var namedHooks = ["label": DocumentHook(reversed: false, argumentCount: 1),
                       "selectfont": DocumentHook(reversed: false, argumentCount: 0),
+                      "expand@font@defaults": DocumentHook(reversed: false, argumentCount: 0),
+                      "bfseries": DocumentHook(reversed: false, argumentCount: 0),
+                      "bfseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
+                      "mdseries": DocumentHook(reversed: false, argumentCount: 0),
+                      "mdseries/defaults": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout/before": DocumentHook(reversed: false, argumentCount: 0),
                       "shipout/foreground": DocumentHook(reversed: false, argumentCount: 0),
@@ -1199,8 +1204,13 @@ final class EngineJob {
             try installTokenFrame(frame, newlyAllocated: 0)
             return
         }
-        // Repeated parameters and literal parameter decoding still allocate
-        // the complete replacement and retain its cumulative token charge.
+        if let frame = try segmentedMacroReplacement(body, arguments: arguments,
+            balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments) {
+            try installTokenFrame(frame, newlyAllocated: 0)
+            return
+        }
+        // Small or highly fragmented replacements still allocate the entire
+        // result and retain the corresponding cumulative token charge.
         // The ranges only certify arguments that a reader already scanned;
         // they do not certify literal body tokens or internal caller values.
         var segments: [Int: BalancedMacroArgument] = [:]

@@ -216,16 +216,19 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertEqual(shared.frames.last?.cursor, flat.frames.last?.cursor)
     }
 
-    func testRepeatedParameterConstructionKeepsTheFiveMillionTokenCharge() throws {
+    func testFragmentedParameterConstructionKeepsTheFiveMillionTokenCharge() throws {
         let engine = job()
         let contents = Array(repeating: character("A"), count: 100)
         engine.frames = [TeXFrame(braces(contents))]
         engine.allocated = 4_999_999
+        // More than 64 slices retain a real materialized replacement. Its
+        // charge is still enforced; bounded shared slices have separate tests.
+        let body = (0..<65).flatMap { _ in parameter(1) }
         XCTAssertThrowsError(try engine.macroCall(TeXMacro(prefix: [], delimiters: [[]],
-            body: braces(parameter(1) + parameter(1)), optionalFirst: nil))) {
+            body: braces(body), optionalFirst: nil))) {
             XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
         }
-        XCTAssertEqual(engine.allocated, 5_000_201)
+        XCTAssertEqual(engine.allocated, 5_006_501)
     }
 
     func testCopyWorkStillHonorsTheExecutionLimit() throws {

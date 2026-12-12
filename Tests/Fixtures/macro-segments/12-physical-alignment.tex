@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\Copy#1#2{#1#2#1}
+\begin{document}
+\setbox0\vbox{\halign{#\hfil\quad&#\hfil\cr
+\Copy{\kern0pt\kern0pt\kern0pt AB}{CD}&\Copy{\kern0pt\kern0pt\kern0pt EF}{GH}\cr
+\Copy{\kern0pt\kern0pt\kern0pt IJ}{KL}&\Copy{\kern0pt\kern0pt\kern0pt MN}{OP}\cr}}
+\noindent\box0\par
+\end{document}

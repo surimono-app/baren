@@ -77,10 +77,13 @@ final class NFSSBodyAcquisitionTests: XCTestCase {
         _ = try compare("08-boxed-body-acquisition.tex")
     }
 
+    func testDeferredTypewriterSeriesMatchesTheUnchangedOriginal() throws {
+        _ = try compare("negative/series-adjustment.tex")
+    }
+
     func testUnimplementedAcquisitionStagesRemainExplicitBoundaries() throws {
         let cases = [
             ("changed-page-loader", "A redefined try@load@fontshape during standard page output is unsupported"),
-            ("series-adjustment", "Series or shape adjustment with a changed NFSS loader is unsupported"),
             ("substitution", "NFSS substitution or size functions during body acquisition are unsupported"),
             ("changed-request", "Changing the request inside an NFSS body loader is unsupported"),
             ("pending-assignment", "Pending afterassignment during NFSS body acquisition is unsupported"),

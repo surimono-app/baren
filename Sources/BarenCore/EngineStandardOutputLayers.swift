@@ -173,7 +173,7 @@ extension EngineJob {
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
                  .beginHorizontalBox, .endHorizontalBox, .positionedRegisterBoxes, .appendStoredBox,
                  .unpackHorizontalBox, .horizontalKern, .horizontalGlue, .horizontalGap,
-                 .removeLastGlue, .removeLastPenalty, .paragraphParameters, .dimension, .verticalGlue,
+                 .removeLastGlue, .removeLastPenalty, .removeLastKern, .paragraphParameters, .dimension, .verticalGlue,
                  .emptyBox, .indent, .leaveVerticalMode:
                 break
             default:

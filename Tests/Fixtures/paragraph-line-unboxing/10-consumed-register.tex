@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=150pt\noindent A B\par\global\setbox1=\lastbox}
+\setbox2=\hbox{\unhbox1\unskip\unskip\unpenalty}
+\ifvoid1\typeout{UNBOX:void}\else\typeout{UNBOX:nonvoid}\fi
+\noindent\box2\par
+\end{document}
