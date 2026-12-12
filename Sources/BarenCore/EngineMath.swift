@@ -209,6 +209,7 @@ extension EngineJob {
         var discretionaries: [DiscretionaryLists] = []
         var source = ""
         var alignedDisplay = false
+        var hasLabelMaterial = false
         var alignedRows: [PackedVerticalNode] = []
         var alignedIndent: Int64 = 0
         var length = 0
@@ -224,6 +225,21 @@ extension EngineJob {
             if try expandOne(token) { continue }
             let name = primitiveName(token)
             let symbol = mathSymbol(token)
+            // An alignment closes with assignments and the math shift. These
+            // operations can have effects without adding a formula fragment,
+            // so source.isEmpty alone cannot enforce the closing boundary.
+            if alignedDisplay, let name {
+                switch name {
+                case "label", "baren@recordlabel", "immediate", "typeout",
+                     "aftergroup", "afterassignment", "begin", "begingroup", "setbox",
+                     "box", "copy", "vsplit", "raise", "lower":
+                    throw fail("Material after display alignment is unsupported", at: token.point)
+                default: break
+                }
+            }
+            // A label also occupies the incoming list even when it is
+            // recorded outside the formula or auxiliary writes are disabled.
+            if name == "label" || name == "baren@recordlabel" { hasLabelMaterial = true }
             if name == "begin" || name == "end" {
                 let environmentTokens = try argument()
                 let environment = try textValue(environmentTokens)
@@ -243,8 +259,17 @@ extension EngineJob {
                 try executeNestedBoxAssignment(token)
                 continue
             }
+            if name == "baren@textfont" {
+                // The stock shape commands share a text-mode italic correction
+                // helper. In math, give the current NFSS wrapper both the
+                // declaration and its body, as \DeclareTextFontCommand does.
+                // amstext replaces the wrapper to select the right script size.
+                let face = try argument(), body = try argument()
+                try pushExpansion([controlToken("nfss@text")] + braceKeyArgument(face + body))
+                continue
+            }
             if name == "halign" {
-                guard !delimiter.inline, saved.count == depth + 1, source.isEmpty,
+                guard !delimiter.inline, saved.count == depth + 1, source.isEmpty, !hasLabelMaterial,
                       numberedBody == nil, !alignedDisplay else {
                     throw fail("Display alignment must be the only material in its math list")
                 }

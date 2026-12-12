@@ -27,6 +27,36 @@ final class DeclaredTextFontTests: XCTestCase {
         XCTAssertEqual(document.messages, ["1031647/455111/127431", "892747/455111/127431"])
     }
 
+    func testStockShapesInMathUseTheDeclaredFontPath() throws {
+        let stock = try compile("", #"\probe{$\textup{A}\textit{B}\textsl{C}\emph{D}$E}"#)
+        let declared = try compile(#"""
+        \DeclareTextFontCommand\myup{\upshape}
+        \DeclareTextFontCommand\myit{\itshape}
+        \DeclareTextFontCommand\mysl{\slshape}
+        \DeclareTextFontCommand\myem{\em}
+        """#, #"\probe{$\myup{A}\myit{B}\mysl{C}\myem{D}$E}"#)
+        let runs = stock.pages[0].runs
+        XCTAssertEqual(runs.map(\.text), ["A", "B", "C", "D", "E"])
+        XCTAssertEqual(runs.map(\.texFont), ["cmr10", "cmti10", "cmsl10", "cmti10", "cmr10"])
+        XCTAssertEqual(runs.map(\.xSP), declared.pages[0].runs.map(\.xSP))
+        XCTAssertEqual(stock.messages, declared.messages)
+    }
+
+    func testMathShapeUsesCurrentNFSSWrapperAndFaceAtInvocation() throws {
+        let document = try compile(#"\makeatletter"#, #"""
+        \let\saved\textup \def\textup#1{\mbox{X}}
+        {\def\nfss@text#1{\mbox{L#1R}}\def\upshape{U}\probe{$\saved{A}\textup{B}$}}
+        \probe{$\saved{C}$}
+        """#)
+        XCTAssertEqual(document.pages.flatMap(\.runs).map(\.text).joined(), "LUARXC")
+    }
+
+    func testMathShapeCannotSilentlyDropAnUnsupportedWrapper() throws {
+        XCTAssertThrowsError(try compile(#"\makeatletter"#, #"\def\nfss@text#1{\missingwrapper{#1}}$\textit{A}$"#)) {
+            XCTAssertTrue(String(describing: $0).contains("missingwrapper"))
+        }
+    }
+
     func testDeclarationRejectsInvalidTargetAndDocumentBody() throws {
         XCTAssertThrowsError(try compile(#"\DeclareTextFontCommand{x}{\itshape}"#, "x"))
         XCTAssertThrowsError(try compile("", #"\DeclareTextFontCommand\late{\itshape}\late{x}"#))
