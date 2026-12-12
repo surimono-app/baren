@@ -93,6 +93,10 @@ extension EngineJob {
         guard box == nil || box!.depth > -65_536_000 else {
             throw fail("Returned native column depth at or below -1000pt is unsupported")
         }
+        var recovered: [Int: String] = [:]
+        if output.acceptsFloatPages, let box {
+            recovered = try replacementDestinations([], box: box, layout: material)
+        }
         let replacements = try copyStoredOperations(box?.writes ?? [], stored: false)
         let number = material.pageNumber
         let marks = activeOutputMarks ?? explicitOutput.marks
@@ -111,8 +115,10 @@ extension EngineJob {
         }
         let (page, transition) = try output.frame.composeNativeCustomStandardPage(box,
             material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
-            replacements: replacements, number: number, marks: marks,
+            replacements: replacements, allowNavigation: output.acceptsFloatPages,
+            destinationsAtWrites: recovered, number: number, marks: marks,
             dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+        if output.acceptsFloatPages { releaseColumnDestinations(on: page) }
         // The original box is consumed before shipout hooks. A void box owns
         // no body writes, although the standard page still has its frame.
         takeBox(register)

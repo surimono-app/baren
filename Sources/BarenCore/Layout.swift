@@ -424,11 +424,12 @@ struct ParagraphLayout {
             && lineFloats.isEmpty && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
     }
 
+    var deferredFloatDestinations: [String] {
+        (topFloats + bottomFloats + deferredFloats).flatMap { $0.material.anchors.map(\.id) }
+    }
+
     var deferredFloatTransferProblem: EngineDiagnostic? {
         for item in topFloats + bottomFloats + deferredFloats {
-            if !item.material.anchors.isEmpty {
-                return EngineDiagnostic(point: item.source, reason: "Destinations in deferred float output are unsupported")
-            }
             if let native = item.nativeBox,
                let reason = NativeColumnMaterial.unsupportedNodes([.inTextFloat(native)]).first {
                 return EngineDiagnostic(point: item.source, reason: "Incomplete native column material: " + reason)
@@ -689,6 +690,9 @@ struct ParagraphLayout {
     private var word = Word()
     private var warnings: [String] = []
     private var anchorNames: Set<String> = []
+    func ownsDestination(_ name: String) -> Bool {
+        anchorNames.contains(name) || enclosingLayouts.contains { $0.anchorNames.contains(name) }
+    }
     private var enclosingLayouts: [ParagraphLayout] = []
     private var openFloat: (FloatPlacement, SourcePoint)?
     private var capturingColumnHeading: SourcePoint?
@@ -5729,6 +5733,7 @@ extension ParagraphLayout {
 
     mutating func composeNativeCustomStandardPage(_ box: StoredHorizontalBox?,
         material: ParagraphLayout, writes: [Int], replacements: [Int: Int],
+        allowNavigation: Bool, destinationsAtWrites: [Int: String],
         number: Int64, marks: TeXMarkSnapshot, dimensions: StandardOutputDimensions,
         physicalCount: Int) throws -> (BarenPage, StandardOutputTransition) {
         guard pages.isEmpty, columnWidth == nil, enclosingLayouts.isEmpty else {
@@ -5752,7 +5757,8 @@ extension ParagraphLayout {
         needPage = true
         try ensurePage(preparingFloats: false)
         if let box {
-            var body = try storedBoxPage(box, role: "body")
+            var body = try storedBoxPage(box, role: "body", allowNavigation: allowNavigation,
+                                         destinationsAtWrites: destinationsAtWrites)
             for index in body.rules.indices {
                 if let id = body.rules[index].deferredIO {
                     guard let replacement = replacements[id] else {
@@ -5824,7 +5830,10 @@ extension ParagraphLayout {
         var nodes = pendingMarks.map { NativeColumnNode.mark($0, source) }
         nodes += [.mark(.write(write), source), .glue(skip),
                   .box(NativeStoredBoxMaterial(box: box, pendingOperations: [], source: source))]
-        let column = NativeColumnMaterial(nodes: nodes, destinations: [], goal: goal,
+        // Check the retained nodes against the actual provisional paint in
+        // the same order in which the registers are exposed to @doclearpage.
+        let destinations = deferredFloatDestinations
+        let column = NativeColumnMaterial(nodes: nodes, destinations: destinations, goal: goal,
             maximumDepth: activeMaxDepth, outputPenalty: -10_001, selectedBoxCount: 1, hasFloatingMaterial: true,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,
                 penalty: -10_001, dimensions: dimensions, hasFloatingMaterial: true),
@@ -5839,6 +5848,17 @@ extension ParagraphLayout {
             throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
         }
         guard pages.count + output.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
+        // The helper may have moved, discarded or duplicated any box.
+        // Only destinations on physical pages belong to this document.
+        anchorNames.subtract(destinations)
+        for page in output.pages {
+            for anchor in page.anchors {
+                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                    throw EngineDiagnostic(point: source,
+                        reason: "Empty or duplicate destination in deferred float output: " + anchor.id)
+                }
+            }
+        }
         pages += output.pages
         shippedPages += output.pages.count
         adoptNativeColumnMaterial(output.material)

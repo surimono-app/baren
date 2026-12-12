@@ -236,11 +236,17 @@ extension EngineJob {
         case let .contents(record): try writeContents(record)
         case let .label(stream, key, record):
             let firstWrite = refs.writtenLabels.insert(key).inserted
-            if record.pendingDuplicate {
-                guard !refs.withheld.contains(key) else {
-                    throw fail("A repeated label lost its destination before physical shipout")
-                }
-                if !firstWrite { messages.append("Label '" + key + "' multiply defined") }
+            if record.occurrence == .pendingDuplicate && refs.withheld.contains(key) {
+                throw fail("A repeated label lost its destination before physical shipout")
+            }
+            // A top float can physically write a later occurrence before
+            // the body writes the original. Count duplicate writes once,
+            // regardless of which occurrence reached the page first.
+            if firstWrite && record.occurrence == .pendingDuplicate {
+                refs.pendingFirstWrites.insert(key)
+            } else if !firstWrite && (record.occurrence == .pendingDuplicate
+                        || (record.occurrence == .original && refs.pendingFirstWrites.remove(key) != nil)) {
+                messages.append("Label '" + key + "' multiply defined")
             }
             let protect = TeXSymbol.control("protect")
             let oldProtect = state.definitions[protect]

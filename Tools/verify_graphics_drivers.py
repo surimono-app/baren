@@ -12,6 +12,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from compare_tex_document import ROOT, sha
+from deferred_destinations import (LabelDVI, exported_destinations, first_destinations,
+                                   label_pages, marked_source)
 from serve_playground import reference_runtime
 from verify_expl_quarks import observed
 from verify_graphics_rotation import RotationDVI, geometry
@@ -43,7 +45,14 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
         check(trace[:1] == ['LANDSCAPE:driver=pdftex.def/pdfoutput=1'], 'Unexpected PDF driver')
     else:
         check(trace == expected['trace'], 'Original trace differs from the frozen observation')
+    markers = expected.get('markers')
+    if markers is not None:
+        labels = [[m[1], m[0]] for m in markers]
+        check(label_pages((folder / (source.stem + '.aux')).read_text()) == labels,
+              'Original label writes changed')
     rejection = None
+    if source.stem == 'duplicate' and markers is not None:
+        rejection = 'Empty or duplicate destination in deferred float output'
     if source.stem == 'unsupported-angle':
         rejection = ('PDF matrix requires an exact quarter-turn rotation' if direct
                      else 'Graphics rotation requires an exact multiple of 90 degrees')
@@ -54,6 +63,17 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
         path = folder / (source.stem + '.dvi')
         original = geometry(RotationDVI(path, dist).run()) if path.exists() else []
         check(original == oracle, 'Original DVI differs from the frozen observation')
+        if markers is not None:
+            # Keep the uninstrumented reference DVI and its auxiliary intact.
+            tagged = execute([executable, '-fmt=pdflatex', '-output-format=dvi', '-no-shell-escape',
+                              '-no-parse-first-line', '-halt-on-error', '-interaction=nonstopmode',
+                              '-jobname=markers', marked_source(source.name)], cwd=folder, env=env)
+            check(tagged.returncode == 0, repr(tagged.stdout[-400:]))
+            reader = LabelDVI(folder / 'markers.dvi', dist)
+            check(geometry(reader.run()) == original, 'Label probes changed physical output')
+            check(label_pages((folder / 'markers.aux').read_text()) == labels
+                  and observed([tagged.stdout.decode()], prefix) == trace, 'Label probes changed writes')
+            check(reader.destinations == markers, 'Reference label positions changed')
     if direct:
         check((folder / (source.stem + '.pdf')).is_file() == (oracle != []),
               'Unexpected original PDF output')
@@ -76,9 +96,20 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
         actual = observed(doc['messages'], prefix)
         check(actual == trace, 'Trace differs: ' + repr((actual, trace))[:500])
         check(geometry(doc['pages']) == oracle, 'Page geometry differs from the original DVI')
+        if markers is not None:
+            actual = [[n, a['id'], a['xSP'], a['ySP']]
+                      for n, page in enumerate(doc['pages'], 1) for a in page.get('anchors', [])]
+            check(actual == first_destinations(markers), 'Destination order, page or position differs')
+            check(label_pages(aux['files'].get(source.stem + '.aux', '')) == labels, 'Auxiliary label writes differ')
+            result['destinations'] = len(actual)
+            result['labelWrites'] = len(labels)
         if export:
-            reread = RotationDVI(output / 'current/document.dvi', dist)
+            path = output / 'current/document.dvi'
+            reread = LabelDVI(path, dist, exported=True) if markers is not None else RotationDVI(path, dist)
             check(geometry(reread.run()) == oracle, 'Re-exported DVI differs')
+            if markers is not None:
+                check(reread.destinations == exported_destinations(markers, oracle),
+                      'Re-exported DVI destination records differ')
         result.update(pages=len(doc['pages']), checkedDVIExport=export)
     if wasm:
         project = execute([cli, 'project', *args, *(['--replay-stop'] if rejection else [])])
@@ -112,7 +143,8 @@ def verify(cli, wasm, dist, keep):
         runtime[1]['max_print_line'] = '4096'
         work = keep or Path(tmp)
         for family, prefix in [('graphics-rotation', 'ROTATION:'), ('landscape-output', 'LANDSCAPE:'),
-                               ('deferred-float-output', 'FLOAT:')]:
+                               ('deferred-float-output', 'FLOAT:'),
+                               ('deferred-float-destinations', 'DEST:')]:
             fixtures = ROOT / 'Tests/Fixtures' / family
             path = fixtures / 'expected.json'
             frozen = json.loads(path.read_bytes())
@@ -122,6 +154,9 @@ def verify(cli, wasm, dist, keep):
             inputs = (frozen['inputs'] if 'inputs' in frozen else
                       {name: item['sha256'] for name, item in frozen['cases'].items()})
             check({p.name: sha(p) for p in fixtures.glob('*.tex')} == inputs, 'Input set changed: ' + family)
+            if family == 'deferred-float-destinations':
+                check(set(frozen['cases']) == set(inputs) and all('markers' in c for c in frozen['cases'].values()),
+                      'Missing label oracle')
             for name, record in frozen['cases'].items():
                 source = fixtures / (name if name.endswith('.tex') else name + '.tex')
                 for direct in (False, True):

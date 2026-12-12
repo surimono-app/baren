@@ -11,7 +11,7 @@ final class NativeEmptyClearPageTests: XCTestCase {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/native-empty-clearpage")
     }
-    private func compile(_ original: String, builtin: Bool = false) throws -> PageDocument {
+    private func files(_ original: String, builtin: Bool = false) -> [String: String] {
         let source = original.replacingOccurrences(of: #"\documentclass{article}"#,
             with: builtin ? #"\documentclass{baren}"# : #"\documentclass{probe}"#)
         let initial = #"""
@@ -24,8 +24,10 @@ final class NativeEmptyClearPageTests: XCTestCase {
         \newenvironment{figure}{\@float{figure}}{\end@float}
         \onecolumn\pagestyle{plain}
         """#
-        return try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
-                                 fontProfile: .computerModern)
+        return ["main.tex": source, "probe.cls": initial]
+    }
+    private func compile(_ original: String, builtin: Bool = false) throws -> PageDocument {
+        try Baren.compile(entry: "main.tex", files: files(original, builtin: builtin), fontProfile: .computerModern)
     }
     private func compare(_ name: String, pages: Int = 1, text: String = "X", builtin: Bool = false) throws {
         let reference = try JSONDecoder().decode(Reference.self,
@@ -276,16 +278,149 @@ final class NativeEmptyClearPageTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABC1", "TUXV2", "Y3"])
     }
 
-    func testDestinationInADeferredBoxCannotBeFlattenedAway() {
+    private func floatProject(_ body: String, action: String = "") throws -> CompilationOutput {
         let source = #"""
         \documentclass{article}\begin{document}\makeatletter
-        \let\OriginalMake\@makefcolumn\def\@makefcolumn#1{\OriginalMake#1}
-        \begin{figure}[p]\hypertarget{x}{F}\end{figure}
-        \clearpage X\end{document}
+        \let\OriginalMake\@makefcolumn
+        \def\@makefcolumn#1{\OriginalMake{#1}\if@fcolmade \#(action)\fi}
+        \makeatother
+        \#(body)
+        \end{document}
         """#
-        XCTAssertThrowsError(try compile(source)) {
-            XCTAssertTrue(String(describing: $0).contains("Destinations in deferred float output"), String(describing: $0))
+        return try Baren.compileProject(entry: "main.tex", files: files(source), fontProfile: .computerModern)
+    }
+
+    func testVerticalTargetAndLinkStayOnThePhysicalSheet() throws {
+        let output = try floatProject(#"""
+        \noindent\hyperlink{x}{See} X\clearpage
+        \begin{figure}[p]\hypertarget{x}{F}\end{figure}
+        \clearpage Y
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["x"], []])
+        XCTAssertEqual(pages[0].runs.filter { $0.link == "#x" }.map(\.text).joined(), "See")
+        let dvi = String(decoding: try output.document.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(dvi.components(separatedBy: "/DEST pdfmark").count - 1, 1)
+        XCTAssertEqual(dvi.components(separatedBy: "/ANN pdfmark").count - 1, 1)
+    }
+
+    func testLinkInsideAFloatStillRefersToTheNextPage() throws {
+        let output = try floatProject(#"""
+        \begin{figure}[p]\noindent\hyperlink{x}{See} F\end{figure}
+        \clearpage\noindent A\label{x}
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["x"]])
+        XCTAssertEqual(pages[0].runs.filter { $0.link == "#x" }.map(\.text).joined(), "See")
+        XCTAssertTrue(pages[0].runs.contains { $0.text == "F" && $0.link == nil })
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{x}{{}{2}{}{}{}}\n")
+    }
+
+    func testRepackedDeferredDestinationMovesWithTheRealBox() throws {
+        let body = #"\begin{figure}[p]\noindent A\label{x} B\end{figure}\clearpage X"#
+        let original = try floatProject(body)
+        let moved = try floatProject(body, action: #"\setbox\@outputbox\vbox{\kern3pt\box\@outputbox}"#)
+        let a = try XCTUnwrap(original.document.pages.first?.anchors.first)
+        let b = try XCTUnwrap(moved.document.pages.first?.anchors.first)
+        XCTAssertEqual(a.xSP, b.xSP)
+        XCTAssertEqual(b.ySP - a.ySP, 3 * 65_536)
+        XCTAssertEqual(moved.auxiliary.files["main.aux"], "\\newlabel{x}{{}{1}{}{}{}}\n")
+    }
+
+    func testDiscardedDestinationCannotResolveALinkOrReserveTheName() throws {
+        let first = #"\begin{figure}[p]\hypertarget{x}{F}\end{figure}\clearpage "#
+        let discard = #"\setbox\@outputbox\vbox{\hbox{Z}}"#
+        XCTAssertThrowsError(try floatProject(first + #"\hyperlink{x}{See}"#, action: discard)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #x"), String(describing: $0))
         }
+        let replacement = try floatProject(first + #"\hypertarget{x}{M}"#, action: discard)
+        XCTAssertEqual(replacement.document.pages.map { $0.anchors.map(\.id) }, [[], ["x"]])
+    }
+
+    func testCopyingADeferredDestinationCannotEmitTwoPhysicalTargets() {
+        let body = #"\begin{figure}[p]\noindent A\label{x}\end{figure}\clearpage X"#
+        let double = #"\setbox\@outputbox\vbox{\copy\@outputbox\box\@outputbox}"#
+        XCTAssertThrowsError(try floatProject(body, action: double)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination in deferred float output: x"),
+                          String(describing: $0))
+        }
+    }
+
+    func testRepeatedLabelsFollowTheFirstSurvivingFloatInASplitQueue() throws {
+        let body = #"""
+        \begin{figure}[p]\noindent A\label{x}\par\vskip310pt\end{figure}
+        \begin{figure}[p]\noindent B\label{x}\par\vskip246pt\end{figure}
+        \clearpage \noindent\hyperlink{x}{See} X
+        """#
+        for dropped in [1, 2] {
+            let output = try floatProject(body,
+                action: #"\ifnum\c@page=\#(dropped) \setbox\@outputbox\vbox{\hbox{Z}}\fi"#)
+            let expected = dropped == 1 ? 2 : 1
+            XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) },
+                           expected == 2 ? [[], ["x"], []] : [["x"], [], []])
+            XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{x}{{}{\(expected)}{}{}{}}\n")
+            XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+        }
+    }
+
+    func testAReinsertedSavedFloatOwnsItsNameBeforeALaterLabel() throws {
+        for separation in [" ", #"\clearpage "#] {
+            let output = try floatProject(#"""
+            \begin{figure}[p]\noindent F\label{x}\end{figure}
+            \clearpage \box7\#(separation) A\label{x}
+            """#, action: #"\global\setbox7\box\@outputbox\setbox\@outputbox\vbox{\hbox{Z}}"#)
+            XCTAssertEqual(output.document.pages.flatMap(\.anchors).map(\.id), ["x"])
+            XCTAssertEqual(output.document.pages[1].anchors.map(\.id), ["x"])
+            XCTAssertEqual(output.document.messages.filter { $0.contains("multiply defined") }.count, 1)
+        }
+    }
+
+    func testBodyCannotClaimALaterFloatDestinationBeforeLiveSelection() {
+        let body = #"""
+        \begin{figure}[p]\noindent F\label{x}\end{figure}
+        \noindent B\label{x}\clearpage X
+        """#
+        for action in ["", #"\setbox\@outputbox\vbox{\hbox{Z}}"#] {
+            XCTAssertThrowsError(try floatProject(body, action: action)) {
+                XCTAssertTrue(String(describing: $0).contains("preceding its deferred float destination"),
+                              String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\nofiles\begin{document}\makeatletter
+        \let\Orig\@makefcolumn\def\@makefcolumn#1{\Orig{#1}}
+        \begin{figure}[p]\noindent F\label{x}\end{figure}
+        \noindent B\label{x}\clearpage X\end{document}
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("preceding its deferred float destination"),
+                          String(describing: $0))
+        }
+    }
+
+    func testStockReorderedWritesReportExactlyOneDuplicate() throws {
+        for body in [#"\begin{figure}[p]\noindent F\label{x}\end{figure}\noindent B\label{x}"#,
+                     #"\noindent B\label{x}\par\begin{figure}[t]\noindent T\label{x}\end{figure}"#] {
+            let doc = try compile(#"\documentclass{article}\begin{document}"# + body + #"\clearpage X\end{document}"#)
+            XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 1)
+            XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.id), ["x"])
+        }
+    }
+
+    func testSavedCopyCannotEmitAnAlreadyShippedPhysicalTargetAgain() {
+        let body = #"\begin{figure}[p]\noindent F\label{x}\end{figure}\clearpage \box7 X"#
+        let action = #"\global\setbox7\copy\@outputbox"#
+        XCTAssertThrowsError(try floatProject(body, action: action)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor in a stored box"), String(describing: $0))
+        }
+    }
+
+    func testNestedLabelRecognizesAReinsertedFloatDestination() throws {
+        let output = try floatProject(#"""
+        \begin{figure}[p]\noindent F\label{x}\end{figure}
+        \clearpage \box7 \vbox{\hbox{A\label{x}}} X
+        """#, action: #"\global\setbox7\box\@outputbox\setbox\@outputbox\vbox{\hbox{Z}}"#)
+        XCTAssertEqual(output.document.pages.flatMap(\.anchors).map(\.id), ["x"])
+        XCTAssertEqual(output.document.messages.filter { $0.contains("multiply defined") }.count, 1)
     }
 
     func testFloatBoxUsesTheCurrentColumnMeasure() throws {

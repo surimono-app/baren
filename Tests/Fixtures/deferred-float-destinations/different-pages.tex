@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{lscape}
+\begin{document}
+\makeatletter
+\let\OldMake\@makefcolumn
+\def\@makefcolumn#1{\OldMake{#1}\if@fcolmade
+  \typeout{DEST:float-page=\thepage}%
+\fi}
+\makeatother
+\begin{figure}[p]\noindent A\label{a}\par\vskip310pt\end{figure}
+\begin{figure}[p]\noindent B\label{b}\par\vskip246pt\end{figure}
+\clearpage X
+\end{document}

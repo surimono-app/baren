@@ -4,7 +4,12 @@
 struct ReferenceState {
     struct PendingLabel {
         let value, title, target, extra: [TeXToken]
-        let pendingDuplicate: Bool
+        enum Occurrence {
+            case original
+            case pendingDuplicate
+            case alreadyReported
+        }
+        let occurrence: Occurrence
     }
     struct Fields {
         let value: [TeXToken]
@@ -16,6 +21,9 @@ struct ReferenceState {
     // saved box. Reusing it restores the ordinary duplicate-label rule.
     var withheld: Set<String> = []
     var writtenLabels: Set<String> = []
+    // A re-ordered top float can be the first physical occurrence. Remember
+    // it until the original is written, without counting early warnings twice.
+    var pendingFirstWrites: Set<String> = []
     var repeatedWithoutWrite: Set<String> = []
     var unresolved: Set<String> = []
     var initialLists: [String: String] = [:]
@@ -72,17 +80,26 @@ extension EngineJob {
         let key = try referenceKey()
         // The raw TeX profile exposes only the earlier named destination.
         guard document else { emit(.anchor(key, source)); return }
-        var pendingDuplicate = false
+        // A saved output box may have been reinserted by ordinary TeX
+        // between the original discard and this label. Let the builder
+        // see those nodes before offering their name to another anchor.
+        if refs.withheld.contains(key), !isRunningNativeCustomOutput, !isMeasuringNativeColumn {
+            try advanceLayoutProbe()
+            if pageProbe?.ownsDestination(key) == true { refs.withheld.remove(key) }
+        }
+        var occurrence = ReferenceState.PendingLabel.Occurrence.original
         if refs.emitted.insert(key).inserted {
             emit(.inlineAnchor(key, source))
-        } else if refs.writeEnabled, try needsLiveNativeColumnOutput() {
-            // A natural cut can read several definitions ahead. Keep all
+        } else if refs.writeEnabled, try needsLiveNativeColumnOutput()
+                    || (currentFloat != nil && !refs.withheld.contains(key)) {
+            // A natural cut or a float queue can read several definitions ahead. Keep all
             // later occurrences pending, even after a discard, so the first
             // actual write in the returned column owns the destination.
-            pendingDuplicate = true
+            occurrence = .pendingDuplicate
         } else if refs.withheld.remove(key) != nil {
             emit(.inlineAnchor(key, source))
         } else {
+            occurrence = .alreadyReported
             if !refs.writeEnabled { refs.repeatedWithoutWrite.insert(key) }
             messages.append("Label '" + key + "' multiply defined")
         }
@@ -102,7 +119,7 @@ extension EngineJob {
         defer { state.definitions[protect] = oldProtect }
         let record = try ReferenceState.PendingLabel(value: capture("@currentlabel"), title: capture("@currentlabelname"),
                                                      target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"),
-                                                     pendingDuplicate: pendingDuplicate)
+                                                     occurrence: occurrence)
         try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source)
     }
 
