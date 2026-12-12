@@ -49,6 +49,50 @@ final class DisplayAlignmentTests: XCTestCase {
         }
     }
 
+    func testDisplayAlignmentRejectsLabelsEvenWhenNoGlyphIsAppended() throws {
+        for command in [#"\label{x}"#, #"\saved{x}"#] {
+            for (prefix, suffix) in [(command, ""), ("", command)] {
+                let body = #"\let\saved\label $$"# + prefix + #"\displaylines{a\cr b}"# + suffix + "$$"
+                XCTAssertThrowsError(try compile(body)) {
+                    let expected = prefix.isEmpty ? "after display alignment" : "only material"
+                    XCTAssertTrue(String(describing: $0).contains(expected), "\(body) - \($0)")
+                }
+            }
+        }
+    }
+
+    func testDisplayAlignmentChecksNonPaintingCommandsBeforeClosing() throws {
+        for command in [#"\typeout{X}"#, #"\immediate\write16{X}"#, #"\aftergroup x"#,
+                        #"\afterassignment x"#, #"\begingroup\endgroup"#, #"\setbox2=\hbox{x}"#,
+                        #"\global\setbox2=\hbox{x}"#, #"\raise0pt\box2"#, #"\lower0pt\copy2"#,
+                        #"\box2"#, #"\copy2"#, #"\write16{X}"#, #"\kern0pt"#, #"\penalty0"#] {
+            let body = #"$$\halign{#\cr a\cr}"# + command + "$$"
+            XCTAssertThrowsError(try compile(body)) {
+                XCTAssertTrue(String(describing: $0).contains("after display alignment"), "\(body) - \($0)")
+            }
+        }
+        let result = try compile(#"""
+        \let\saved\label\def\label#1{\global\count7=19}
+        $$\displaylines{a\cr b}\label{x}\def\temporary{T}\relax$$
+        \typeout{VALUE=\number\count7}
+        """#)
+        XCTAssertEqual(result.document.messages, ["VALUE=19"])
+    }
+
+    func testDisplayAlignmentRejectsEmptyEnvironmentAndAliasedShift() throws {
+        for command in [#"\begin{emptycase}\end{emptycase}"#, #"\shiftbox0pt\box2"#] {
+            let source = #"""
+            \documentclass{baren}\newenvironment{emptycase}{}{}
+            \begin{document}\let\shiftbox\raise
+            \[\displaylines{a}
+            """# + command + #"\]\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                                   fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("after display alignment"), "\(command) - \($0)")
+            }
+        }
+    }
+
     func testPrimitiveDisplayAlignmentRetainsRowsAndColumnWidths() throws {
         let result = try compile(#"""
         \baselineskip=12pt
