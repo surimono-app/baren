@@ -751,4 +751,24 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: error).contains("Unspaced display"), String(describing: error))
         }
     }
+
+    func testFloatOnAnOverflowingLineWaitsForTheEarlierPageBreak() throws {
+        let setup = #"\global\vsize=44pt \global\@colht=44pt \global\@colroom=44pt"#
+        let action = #"\typeout{CUT:\thepage/\number\outputpenalty/\number\pagegoal/\number\pagetotal}"#
+        for option in ["p", "h", "!h", "htbp"] {
+            let body = #"""
+            \noindent A\par\noindent B\par\noindent C\par
+            \noindent Dg\begin{figure}[\#(option)]\noindent F\write16{PAGE:F/\thepage}\end{figure}\write16{PAGE:D/\thepage}
+            """#
+            let doc = try inTextColumn(setup + "\n" + body, action: action)
+            let waits = option == "p"
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() },
+                           waits ? ["ABC", "Dg", "F"] : ["ABC", "DgF"], option)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PAGE:") },
+                           ["PAGE:D/2", waits ? "PAGE:F/3" : "PAGE:F/2"], option)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("CUT:") },
+                           ["CUT:1/10000/2883584/3014656",
+                            waits ? "CUT:2/-10000/36044800/655360" : "CUT:2/-10000/36044800/2676052"], option)
+        }
+    }
 }

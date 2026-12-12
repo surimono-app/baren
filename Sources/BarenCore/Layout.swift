@@ -2500,7 +2500,7 @@ struct ParagraphLayout {
             // LaTeX's newpage subtracts positive prevdepth before vfil
             // transfers the page's held depth into page_total. Ordinary
             // penalties do not perform that cancellation.
-            let previous = previousDepthOverride ?? boxes.last?.depth ?? 0
+            let previous = previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0
             let cancelledDepth = previous > 0 ? min(previous, maxDepth) : 0
             let outputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth) - cancelledDepth
             let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, bottomFill: true,
@@ -2577,7 +2577,7 @@ struct ParagraphLayout {
             // LaTeX's clearpage wraps an otherwise empty body to the frozen
             // page goal before ejecting a column containing only insertions.
             let cancelledDepth = withBottomFill && placesFootnotes
-                ? min(max(0, previousDepthOverride ?? last?.depth ?? 0), maxDepth) : 0
+                ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
             let body = (last.map { $0.baseline + $0.depth - origin } ?? pageGoal) + point.trailingWidth - cancelledDepth
             delta = bodyColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
             all = all + above.flex + below.flex
@@ -2663,7 +2663,7 @@ struct ParagraphLayout {
             }
         }
         if point.bottomFill {
-            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
+            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].outerPreviousDepth : 0)
             if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
             originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
         }
@@ -6257,9 +6257,10 @@ extension ParagraphLayout {
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
                 columnDimensions: outputColumnDimensions))
         }
-        // A float's output penalty can expose a preceding legal page break
-        // before the kernel is called to decide which column owns the float.
-        if verticalCall, let last = boxes.last, total(at: last) + pendingVerticalWidth > pageGoal {
+        // A migrated float contributes its special penalty after the line.
+        // As for a vertical call, an overfull page may have to break before
+        // deciding which column owns this box and its pending operations.
+        if let last = boxes.last, total(at: last) + pendingVerticalWidth > pageGoal {
             try considerBreak(0)
             try prepareFloatColumn()
         }
@@ -6320,7 +6321,8 @@ extension ParagraphLayout {
         pages[page].appendContents(of: box.material, x: left, y: y)
         pendingIO[page, default: []].append(contentsOf: box.writes)
         let bottom = y + box.height
-        boxes.append(PageBox(start: cut, baseline: bottom, height: box.height, depth: 0, cumulativeFlex: flex))
+        boxes.append(PageBox(start: cut, baseline: bottom, height: box.height, depth: 0,
+                             cumulativeFlex: flex, preservedPreviousDepth: previousLine?.depth))
         hasBody = true
         // A here-float consumes the heading's no-break state just as the
         // kernel's addtocurcol does before appending the float box.
@@ -6415,7 +6417,7 @@ extension ParagraphLayout {
         let last = breakPoint.flatMap { $0.cut.boxes > 0 ? boxes[$0.cut.boxes - 1] : nil }
         let pageTop = top - firstBaselineOffset
         let cancelledDepth = breakPoint?.bottomFill == true && placesFootnotes
-            ? min(max(0, previousDepthOverride ?? last?.depth ?? 0), maxDepth) : 0
+            ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
         let bodyHeight = (last.map { $0.baseline + $0.depth } ?? pageTop) - pageTop - cancelledDepth
             + (breakPoint?.trailingWidth ?? 0) + outputFootnoteHeight
         var bodyFlex = (last?.cumulativeFlex ?? PageFlex()) + (breakPoint?.trailingFlex ?? PageFlex())

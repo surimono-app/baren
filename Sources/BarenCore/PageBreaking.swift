@@ -60,6 +60,9 @@ struct PageBox {
     let height: Int64
     let depth: Int64
     var cumulativeFlex: PageFlex
+    // A here-float has zero box depth but leaves the outer prevdepth intact.
+    var preservedPreviousDepth: Int64?
+    var outerPreviousDepth: Int64 { preservedPreviousDepth ?? depth }
 }
 
 struct PageBreakPoint {
