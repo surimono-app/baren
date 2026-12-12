@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hsize=105pt {\large A}\par B\par C\large D\par E\par}%
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0 F
+\end{document}

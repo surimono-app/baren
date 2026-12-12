@@ -79,5 +79,8 @@ final class AlignmentSpanTests: XCTestCase {
         XCTAssertEqual(runs.map(\.text), ["5", "%", "8", "%", "fi", "A", "V"])
         XCTAssertEqual(runs.map { $0.source?.column }, [1, 2, 9, 10, 1, 11, 12])
         XCTAssertEqual(runs.first { $0.text == "fi" }?.texSlot, 12)
+        let a = try XCTUnwrap(runs.first { $0.text == "A" })
+        let v = try XCTUnwrap(runs.first { $0.text == "V" })
+        XCTAssertEqual(v.xSP - a.xSP, 418_702)
     }
 }

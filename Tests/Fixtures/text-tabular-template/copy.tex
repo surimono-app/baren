@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}{ll}M\write16{TB=held/\thepage}&5\\U&9\end{tabular}}
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\copy0\newpage\noindent\box0
+\end{document}

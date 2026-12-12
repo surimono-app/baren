@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\word{far}
+\setbox0=\hbox{\begin{tabular}{cc}\def\word{near}\typeout{TB=first/\word}\word & \typeout{TB=next/\word}\word \\ \bfseries X&Y\end{tabular}}
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}

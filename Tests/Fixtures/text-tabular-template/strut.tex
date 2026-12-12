@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}[b]{@{}lp{48pt}@{}}A&The low bridge on the road.\\[3pt]B&Only two\\[-1pt]\end{tabular}}
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}

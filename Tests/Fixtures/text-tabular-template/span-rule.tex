@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}{|lc|r|}\hline \multicolumn{2}{|c|}{North coast}&77\\\cline{2-3} A&B&7\\\hline\end{tabular}}
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}

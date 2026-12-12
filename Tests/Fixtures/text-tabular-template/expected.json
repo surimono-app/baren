@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "cell-list.tex": {
+      "sha256": "4a03fa71f16678b92bc21def3268314a2ab96a30265003921c482e4d56854078",
+      "exit": 0,
+      "trace": [
+        "TB=box/8355842/1764010/1436330"
+      ],
+      "errors": []
+    },
+    "cell-size.tex": {
+      "sha256": "b0034d773adecfb009046f14f23ed8c1375a9d5d3accc9b300116cb1fc43fc86",
+      "exit": 0,
+      "trace": [
+        "TB=box/11206656/1409024/1081344"
+      ],
+      "errors": []
+    },
+    "cells.tex": {
+      "sha256": "c8dfb4d1112784648b19161d3622914de3267bdfcbfa7860697ea3e01321796e",
+      "exit": 0,
+      "trace": [
+        "TB=box/5199198/950272/622592"
+      ],
+      "errors": []
+    },
+    "color.tex": {
+      "sha256": "15e288027351b4d97cad1dd87237248d7ab232bc3b1a4b9491eab6a6b331ce9e",
+      "exit": 0,
+      "trace": [
+        "TB=box/2565010/950272/622592"
+      ],
+      "errors": []
+    },
+    "copy.tex": {
+      "sha256": "fec870a644adce9c95bf4cea6c3606fd6c7e2a572145d4a2681813771a0d11da",
+      "exit": 0,
+      "trace": [
+        "TB=box/2501295/950272/622592",
+        "TB=held/1",
+        "TB=held/2"
+      ],
+      "errors": []
+    },
+    "descending-cline.tex": {
+      "sha256": "dacafadd7a718e1e5fa8154498f5e9768847c948fd661769e9335bedbebe03d5",
+      "exit": 0,
+      "trace": [
+        "TB=box/2555908/950272/622592"
+      ],
+      "errors": []
+    },
+    "direct.tex": {
+      "sha256": "f78272e5d1ffba1e20d478795a8a00d8c3479e295a7d6018eab490fa846e7d2d",
+      "exit": 0,
+      "trace": [
+        "TB=box/2956406/950272/622592"
+      ],
+      "errors": []
+    },
+    "empty.tex": {
+      "sha256": "f53a5ca0b0e3888f540642ec232f1f7326bfb6ff9f640ae22ee6ac9bfdbe9cda",
+      "exit": 0,
+      "trace": [
+        "TB=box/0/163840/0"
+      ],
+      "errors": []
+    },
+    "endhead.tex": {
+      "sha256": "bc7779a2134b5c05feb320578da4b569721ae46f1f9e5ae80f63a64b2eac84b9",
+      "exit": 0,
+      "trace": [
+        "TB=box/8266642/976486/648806"
+      ],
+      "errors": []
+    },
+    "explicit-relax.tex": {
+      "sha256": "3bd7f162ecd86255746eeb1d0038de18a31a9c4d1bf5fd447c9f9170b542a944",
+      "exit": 0,
+      "trace": [
+        "TB=box/3420620/950272/622592"
+      ],
+      "errors": []
+    },
+    "formula.tex": {
+      "sha256": "7295d9e9cd39d6781df0dac5cd4b5dd0b6fb01bce4296e00c1e4e5c25358d453",
+      "exit": 0,
+      "trace": [
+        "TB=box/3848419/950272/622592"
+      ],
+      "errors": []
+    },
+    "fractional.tex": {
+      "sha256": "b8d27d20c482f0cf3f32af82ff7927cd64f16d7b2e7a9e3cf14a80017b178e22",
+      "exit": 0,
+      "trace": [
+        "TB=box/2971281/1284505/812647"
+      ],
+      "errors": []
+    },
+    "inside.tex": {
+      "sha256": "20d2ffc547d4e43a61375bd114ccbb983b8185208f33c9d207b2b4d718c50458",
+      "exit": 0,
+      "trace": [
+        "TB=box/5851217/950272/622592"
+      ],
+      "errors": []
+    },
+    "longrule.tex": {
+      "sha256": "08661bde3afcc8f90a81314691d06879540c8745901745736aafd27fa51ff18e",
+      "exit": 0,
+      "trace": [
+        "TB=box/5060846/1435238/1107558"
+      ],
+      "errors": []
+    },
+    "math-shift.tex": {
+      "sha256": "e19f5ea125983e4c5bb1b0394c58ae9ad340b29f26ffcc6057e696e253a65915",
+      "exit": 0,
+      "trace": [
+        "TB=shift",
+        "TB=math",
+        "TB=box/2392068/950272/622592"
+      ],
+      "errors": []
+    },
+    "negative/cell.tex": {
+      "sha256": "1864f24505dbfa784a9536610a2a8a803f419d996dd2d1372a62915bba4faf6b",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Misplaced \\noalign."
+      ]
+    },
+    "negative/cline.tex": {
+      "sha256": "a91c5354964eb7bbb9bc44e4d534b3e2aa5aac8d59d449402ddb89317dc7024d",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Extra alignment tab has been changed to \\cr."
+      ]
+    },
+    "negative/extra.tex": {
+      "sha256": "cc63afb672c2bf1c064037e2263710f4fb3b1044a75ab5188b9aa7bc88e78e49",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Extra alignment tab has been changed to \\cr."
+      ]
+    },
+    "negative/math-material.tex": {
+      "sha256": "fcc446b1b000f2bfb1812889c76ab436468aaaf9be8d5c58689b71890051574d",
+      "exit": 0,
+      "trace": [
+        "TB=box/1652510/557056/229376"
+      ],
+      "errors": []
+    },
+    "negative/page-callback.tex": {
+      "sha256": "52a5adffe1e895d1cd3171b997f9ae1197769fd8a8e9899d7e32b19f960aa495",
+      "exit": 0,
+      "trace": [
+        "TB=box/1459999/1048576/720896"
+      ],
+      "errors": []
+    },
+    "negative/preamble.tex": {
+      "sha256": "97c4d6d8898d6ac2383bbc784f64058fabc65ac5ba6f06af421ec5b041a15af8",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Illegal character in array arg."
+      ]
+    },
+    "negative/rule.tex": {
+      "sha256": "bd09c7e9f72fdbc23e62faf84940d3c78a23abfc6a4b9c167b432dc45865e785",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Misplaced \\noalign."
+      ]
+    },
+    "negative/span.tex": {
+      "sha256": "bfd87510f933f7bee445eb8beb56e7a1908f02cceff023e42ec5e4d59cc6d082",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Extra alignment tab has been changed to \\cr."
+      ]
+    },
+    "nested.tex": {
+      "sha256": "c3c4fd30854c4fdd88582bf105e3eab754ba0c240be4db63f19006701243c56f",
+      "exit": 0,
+      "trace": [
+        "TB=box/8192003/1736704/1409024"
+      ],
+      "errors": []
+    },
+    "nestedcenter.tex": {
+      "sha256": "f74c58dd9e729c273c0dcc1405f45609addfa40934fdf40889399a76d1dd3cab",
+      "exit": 0,
+      "trace": [
+        "TB=box/4329024/1343488/1015808"
+      ],
+      "errors": []
+    },
+    "paragraph-face.tex": {
+      "sha256": "cd603b5ebefa2cb1b14912e7864b227c4d7344c6c47d99e566d32e1341963a33",
+      "exit": 0,
+      "trace": [
+        "TB=box/6881280/2808946/0"
+      ],
+      "errors": []
+    },
+    "paragraph-first.tex": {
+      "sha256": "41e0ef6af7c5cd2ada456c37a9499161342580aad8a9f40c1af1729bfd864a14",
+      "exit": 0,
+      "trace": [
+        "TB=box/7831554/950272/622592"
+      ],
+      "errors": []
+    },
+    "paragraph-size.tex": {
+      "sha256": "935ec951d6d801b28ae2b02c6deb7c37f0ebab60d69f9649d92923c4e2a80690",
+      "exit": 0,
+      "trace": [
+        "TB=box/6881280/3158835/0"
+      ],
+      "errors": []
+    },
+    "paragraph.tex": {
+      "sha256": "646105d863801ad6b5ddedc7b65d3cdacd074f8e0e7f18791386e9787dc1bd58",
+      "exit": 0,
+      "trace": [
+        "TB=box/8963701/1762918/1435238"
+      ],
+      "errors": []
+    },
+    "pcommands.tex": {
+      "sha256": "35ce6c5c761d4f4c9bad736045d61c35d060af1b5ae77c6bbc79ef366b977904",
+      "exit": 0,
+      "trace": [
+        "TB=box/9109504/1343488/1015808"
+      ],
+      "errors": []
+    },
+    "pre-class.tex": {
+      "sha256": "fa614a2f3ecb000df8a5ceec9773fd4484df09b2a1026aeb05dc3c81a4eb50cb",
+      "exit": 0,
+      "trace": [
+        "TB=box/8847360/950272/622592"
+      ],
+      "errors": []
+    },
+    "prefix.tex": {
+      "sha256": "5ac0c3b0c8eea49baafd33a8c10bef60d97017685de0531e56085d03e0f3b73f",
+      "exit": 0,
+      "trace": [
+        "TB=box/5898240/1736704/1409024"
+      ],
+      "errors": []
+    },
+    "primitive-span.tex": {
+      "sha256": "25d6a2f1aed9b34782b601dcc4fdcef0f04da5ac7d31f0e819f7c839729c4ecc",
+      "exit": 0,
+      "trace": [
+        "TB=box/3815657/950272/622592"
+      ],
+      "errors": []
+    },
+    "relative-width.tex": {
+      "sha256": "5ba66650c0468fae8541e8a39b9137d53f2cab0ceabfe495c485e6524c7c40d4",
+      "exit": 0,
+      "trace": [
+        "TB=box/18530304/963379/635699"
+      ],
+      "errors": []
+    },
+    "row-space.tex": {
+      "sha256": "cd5979efc1f429f74143ce8c4dc9b1c16f2f93873924339c8977e850fa8a51a1",
+      "exit": 0,
+      "trace": [
+        "TB=box/2565010/1376256/1048576"
+      ],
+      "errors": []
+    },
+    "running-table.tex": {
+      "sha256": "46381f2fd3f2d02227416af70d81260e6ef6bbe088d75b5cc32f60ed2ce9bdb9",
+      "exit": 0,
+      "trace": [
+        "TB=running"
+      ],
+      "errors": []
+    },
+    "scalar.tex": {
+      "sha256": "32b78e69fbc3d5cbcba78546c0592d3ec4ed11da7f977abe4d0f5f54ca69fb82",
+      "exit": 0,
+      "trace": [
+        "TB=box/4854225/550500/1048578"
+      ],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "461ecd0e3102e4000d58c091e89998819b6370b02bbd7a1fa20fe6524cf1986f",
+      "exit": 0,
+      "trace": [
+        "TB=first/near",
+        "TB=next/far",
+        "TB=box/3597205/950272/622592"
+      ],
+      "errors": []
+    },
+    "separation.tex": {
+      "sha256": "410f07b72f0aaf34dc84d722b68d64d6a4dee765d1395a1241b36d30071db3d2",
+      "exit": 0,
+      "trace": [
+        "TB=box/3244041/950272/622592"
+      ],
+      "errors": []
+    },
+    "short-row.tex": {
+      "sha256": "9de2d556054807718dca4647434276ab39639ee5472ca35bf8f6cac9dab2584a",
+      "exit": 0,
+      "trace": [
+        "TB=box/8257540/550500/1808796"
+      ],
+      "errors": []
+    },
+    "size.tex": {
+      "sha256": "361369edfba2862a04251f140d2d7361a5119cbcdf7d34ea32fb6913cedf4a8a",
+      "exit": 0,
+      "trace": [
+        "TB=box/2738212/1114112/720896"
+      ],
+      "errors": []
+    },
+    "slash.tex": {
+      "sha256": "a96967395b002d91483a5e603310d9595a5d2868ff5d59c195922a7e68f21211",
+      "exit": 0,
+      "trace": [
+        "TB=box/1769477/950272/622592"
+      ],
+      "errors": []
+    },
+    "span-rule.tex": {
+      "sha256": "746ca231155f361966b0bd64a1fda7224e1fe899bc47c6732bcf7a5d9643d59a",
+      "exit": 0,
+      "trace": [
+        "TB=box/5601518/976486/648806"
+      ],
+      "errors": []
+    },
+    "spans.tex": {
+      "sha256": "2661a9d17f8eb7ad814fccda364c54ef21d98602e3e28ce77e6a28b01d0eb22f",
+      "exit": 0,
+      "trace": [
+        "TB=box/4569322/1343488/1015808"
+      ],
+      "errors": []
+    },
+    "standalone.tex": {
+      "sha256": "4574f7cab05e3415ba88c1883644da47fb36249507aeb8a5a9fc4d10cb64f8bc",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "star-bot.tex": {
+      "sha256": "ba4a28a7dac147ce72f1dc1a9bc88dfb07dfac1e6eafeab439c6a28f2a693434",
+      "exit": 0,
+      "trace": [
+        "TB=box/11141120/1336932/235932"
+      ],
+      "errors": []
+    },
+    "star-long.tex": {
+      "sha256": "204c2f6c50ce0af2f92b6c79fa46bd97e0773fb28ed18c97d9c61f6482df608e",
+      "exit": 0,
+      "trace": [
+        "TB=box/13107200/950272/622592"
+      ],
+      "errors": []
+    },
+    "star-nested.tex": {
+      "sha256": "19c2e81e491dae2dea0d2fe29333c52aa72723d8bec82d381b198a38006092f4",
+      "exit": 0,
+      "trace": [
+        "TB=box/11796480/1343488/1015808"
+      ],
+      "errors": []
+    },
+    "star-shrink.tex": {
+      "sha256": "b5e1a799484bd4cdedb0139b57c5da21ede6c102b51bc7be02a6487983818909",
+      "exit": 0,
+      "trace": [
+        "TB=box/2490368/950272/622592"
+      ],
+      "errors": []
+    },
+    "star-spread.tex": {
+      "sha256": "a3f7c29569092f284d54b897c7303953f3eb528ac3cdabb753d0e0cfe7d4f941",
+      "exit": 0,
+      "trace": [
+        "TB=box/11141120/950272/622592"
+      ],
+      "errors": []
+    },
+    "star-top.tex": {
+      "sha256": "a52463329794b21054201b24ec0180105bea6cfd5a1ef7f8d57c71a6cd3d85ac",
+      "exit": 0,
+      "trace": [
+        "TB=box/11141120/550500/1022364"
+      ],
+      "errors": []
+    },
+    "star-width.tex": {
+      "sha256": "e0d07189a410698754b216a078b09bed768efabcb72dac1fda1a6f8da8397361",
+      "exit": 0,
+      "trace": [
+        "TB=box/11304960/950272/622592"
+      ],
+      "errors": []
+    },
+    "strut.tex": {
+      "sha256": "c95494490af9cf7fb128462ce4f4fc2f81ad62bbed42362180ab09246431cd3d",
+      "exit": 0,
+      "trace": [
+        "TB=box/4423682/3276800/0"
+      ],
+      "errors": []
+    },
+    "surround.tex": {
+      "sha256": "b69add9d6e70095935d9feaa151efb6c05edbafdb051a9cefc1f705f303554ee",
+      "exit": 0,
+      "trace": [
+        "TB=box/3520746/950272/622592"
+      ],
+      "errors": []
+    },
+    "wrapper.tex": {
+      "sha256": "55db5cf4d67f8b0cfd341f56d0a23f389c7a214f51f0fc9bd06d287c5461d2db",
+      "exit": 0,
+      "trace": [
+        "TB=opening",
+        "TB=closing",
+        "TB=box/2392068/950272/622592"
+      ],
+      "errors": []
+    }
+  }
+}

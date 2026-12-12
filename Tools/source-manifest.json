@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 43094,
-      "sha256": "38a48a18faf43088862f3cba041c69b20160ce5d70339f73cb56b209eeece723",
+      "bytes": 43574,
+      "sha256": "6e02467f472029b5bb930bb6cf14fe32af5de86fbdc541d0b9186c9f00bbf3c2",
       "mode": "100644"
     },
     {
@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 48520,
-      "sha256": "d039ad8f8a8f3e9f32957d4aee87f8d2b4b591482dcd1febb6bd4718488f4d71",
+      "bytes": 48888,
+      "sha256": "3cdf13c701e39e57b46903cb81eac05bbb2afde259bcece29cf5713795395778",
       "mode": "100644"
     },
     {
@@ -1150,14 +1150,14 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 97261,
-      "sha256": "cb7d54494f9ec7f5f81c7b159222c98335c2cb5fec4dbc10f13dab6c744a09cb",
+      "bytes": 97553,
+      "sha256": "5087ef212ef2c9d792d77a1c8484bb1ef92abd294810091b92365442e2c9f715",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineArrayPreamble.swift",
-      "bytes": 5813,
-      "sha256": "01fa74600fa1af03a329f9b5e80ee4e246ec061e8ddf0ee77e770cb8c5bf228b",
+      "bytes": 7603,
+      "sha256": "f94acdfa87234f67d5f488135d3619b9ba5b8cbe0a114d856c4010936351da5f",
       "mode": "100644"
     },
     {
@@ -1204,8 +1204,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineClassLoader.swift",
-      "bytes": 41788,
-      "sha256": "9a210fa7fd3bc4a45627257c483272818227d57edebd0520537ced4c3feedddf",
+      "bytes": 41958,
+      "sha256": "623dd694daf7de001b9187c70e8dc66ac37f2505a591631674df6f9635326466",
       "mode": "100644"
     },
     {
@@ -1216,8 +1216,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 27179,
-      "sha256": "7f6f7604d6da724d579cd0027a715304f098d00900a31fd93876e96669bc1887",
+      "bytes": 28621,
+      "sha256": "9f0987d9bf1a6be8a6b9761fa9998bd26a825f67d47c43f59cef5097a8401a07",
       "mode": "100644"
     },
     {
@@ -1294,8 +1294,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 106238,
-      "sha256": "2f624de374fbc11e408aef84ebda720a9f4a1218fe9843036c2d4d6ddb77edcc",
+      "bytes": 106339,
+      "sha256": "1ffd90e5c9acc363aa97dba0f8681fe6f506f1900bbd6b5f4753043f34912b26",
       "mode": "100644"
     },
     {
@@ -1714,8 +1714,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 32096,
-      "sha256": "bfbf14b1532302a26076a23ddbeb067a0d16e1a378693b578914645873c4e1ec",
+      "bytes": 33822,
+      "sha256": "13b31cec3e0eddc3eab009a08932081a3d6572d7141b658bad8c3e602c6a1962",
       "mode": "100644"
     },
     {
@@ -3952,8 +3952,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AlignmentSpanTests.swift",
-      "bytes": 4317,
-      "sha256": "60e1d954cfda7f26761300c73ddad5327e0bbb96bc41ae9df90e390de785f8f7",
+      "bytes": 4486,
+      "sha256": "3594b1ddcc9b9c3c2d21f364b892fa5d776c954ee550917aa476d4e91cdcda76",
       "mode": "100644"
     },
     {
@@ -5568,6 +5568,12 @@
       "path": "Tests/BarenCoreTests/TextTabularRuleTests.swift",
       "bytes": 3223,
       "sha256": "73242b0688abfa0f16be51d29c30fdd862b158a8cd29d74876353e4c7584dda0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/TextTabularTemplateTests.swift",
+      "bytes": 7664,
+      "sha256": "0a26b571698fd43a49fe75ee992f710e15f602ddbbd78f83fef88b22a6b86b1b",
       "mode": "100644"
     },
     {
@@ -29283,6 +29289,348 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/text-tabular-template/README.md",
+      "bytes": 1554,
+      "sha256": "27758950837d7a6dcb68f534266e8831936a6c44fc11b4ef94182d87e4d898a2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/cell-list.tex",
+      "bytes": 246,
+      "sha256": "4a03fa71f16678b92bc21def3268314a2ab96a30265003921c482e4d56854078",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/cell-size.tex",
+      "bytes": 242,
+      "sha256": "b0034d773adecfb009046f14f23ed8c1375a9d5d3accc9b300116cb1fc43fc86",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/cells.tex",
+      "bytes": 207,
+      "sha256": "c8dfb4d1112784648b19161d3622914de3267bdfcbfa7860697ea3e01321796e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/color.tex",
+      "bytes": 249,
+      "sha256": "15e288027351b4d97cad1dd87237248d7ab232bc3b1a4b9491eab6a6b331ce9e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/copy.tex",
+      "bytes": 248,
+      "sha256": "fec870a644adce9c95bf4cea6c3606fd6c7e2a572145d4a2681813771a0d11da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/descending-cline.tex",
+      "bytes": 211,
+      "sha256": "dacafadd7a718e1e5fa8154498f5e9768847c948fd661769e9335bedbebe03d5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/direct.tex",
+      "bytes": 193,
+      "sha256": "f78272e5d1ffba1e20d478795a8a00d8c3479e295a7d6018eab490fa846e7d2d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/empty.tex",
+      "bytes": 191,
+      "sha256": "f53a5ca0b0e3888f540642ec232f1f7326bfb6ff9f640ae22ee6ac9bfdbe9cda",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/endhead.tex",
+      "bytes": 233,
+      "sha256": "bc7779a2134b5c05feb320578da4b569721ae46f1f9e5ae80f63a64b2eac84b9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/expected.json",
+      "bytes": 12706,
+      "sha256": "2aae895afbf9d872442a41268fb8a7a2c902ae79474ce82a0c099f92c50a519a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/explicit-relax.tex",
+      "bytes": 227,
+      "sha256": "3bd7f162ecd86255746eeb1d0038de18a31a9c4d1bf5fd447c9f9170b542a944",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/formula.tex",
+      "bytes": 204,
+      "sha256": "7295d9e9cd39d6781df0dac5cd4b5dd0b6fb01bce4296e00c1e4e5c25358d453",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/fractional.tex",
+      "bytes": 234,
+      "sha256": "b8d27d20c482f0cf3f32af82ff7927cd64f16d7b2e7a9e3cf14a80017b178e22",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/inside.tex",
+      "bytes": 228,
+      "sha256": "20d2ffc547d4e43a61375bd114ccbb983b8185208f33c9d207b2b4d718c50458",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/longrule.tex",
+      "bytes": 274,
+      "sha256": "08661bde3afcc8f90a81314691d06879540c8745901745736aafd27fa51ff18e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/math-shift.tex",
+      "bytes": 390,
+      "sha256": "e19f5ea125983e4c5bb1b0394c58ae9ad340b29f26ffcc6057e696e253a65915",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/cell.tex",
+      "bytes": 202,
+      "sha256": "1864f24505dbfa784a9536610a2a8a803f419d996dd2d1372a62915bba4faf6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/cline.tex",
+      "bytes": 210,
+      "sha256": "a91c5354964eb7bbb9bc44e4d534b3e2aa5aac8d59d449402ddb89317dc7024d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/extra.tex",
+      "bytes": 196,
+      "sha256": "cc63afb672c2bf1c064037e2263710f4fb3b1044a75ab5188b9aa7bc88e78e49",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/math-material.tex",
+      "bytes": 205,
+      "sha256": "fcc446b1b000f2bfb1812889c76ab436468aaaf9be8d5c58689b71890051574d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/page-callback.tex",
+      "bytes": 215,
+      "sha256": "52a5adffe1e895d1cd3171b997f9ae1197769fd8a8e9899d7e32b19f960aa495",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/preamble.tex",
+      "bytes": 194,
+      "sha256": "97c4d6d8898d6ac2383bbc784f64058fabc65ac5ba6f06af421ec5b041a15af8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/rule.tex",
+      "bytes": 201,
+      "sha256": "bd09c7e9f72fdbc23e62faf84940d3c78a23abfc6a4b9c167b432dc45865e785",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/negative/span.tex",
+      "bytes": 214,
+      "sha256": "bfd87510f933f7bee445eb8beb56e7a1908f02cceff023e42ec5e4d59cc6d082",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/nested.tex",
+      "bytes": 284,
+      "sha256": "c3c4fd30854c4fdd88582bf105e3eab754ba0c240be4db63f19006701243c56f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/nestedcenter.tex",
+      "bytes": 238,
+      "sha256": "f74c58dd9e729c273c0dcc1405f45609addfa40934fdf40889399a76d1dd3cab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/paragraph-face.tex",
+      "bytes": 218,
+      "sha256": "cd603b5ebefa2cb1b14912e7864b227c4d7344c6c47d99e566d32e1341963a33",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/paragraph-first.tex",
+      "bytes": 229,
+      "sha256": "41e0ef6af7c5cd2ada456c37a9499161342580aad8a9f40c1af1729bfd864a14",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/paragraph-size.tex",
+      "bytes": 215,
+      "sha256": "935ec951d6d801b28ae2b02c6deb7c37f0ebab60d69f9649d92923c4e2a80690",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/paragraph.tex",
+      "bytes": 275,
+      "sha256": "646105d863801ad6b5ddedc7b65d3cdacd074f8e0e7f18791386e9787dc1bd58",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/pcommands.tex",
+      "bytes": 253,
+      "sha256": "35ce6c5c761d4f4c9bad736045d61c35d060af1b5ae77c6bbc79ef366b977904",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/pre-class.tex",
+      "bytes": 450,
+      "sha256": "fa614a2f3ecb000df8a5ceec9773fd4484df09b2a1026aeb05dc3c81a4eb50cb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/prefix.tex",
+      "bytes": 263,
+      "sha256": "5ac0c3b0c8eea49baafd33a8c10bef60d97017685de0531e56085d03e0f3b73f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/primitive-span.tex",
+      "bytes": 212,
+      "sha256": "25d6a2f1aed9b34782b601dcc4fdcef0f04da5ac7d31f0e819f7c839729c4ecc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/relative-width.tex",
+      "bytes": 254,
+      "sha256": "5ba66650c0468fae8541e8a39b9137d53f2cab0ceabfe495c485e6524c7c40d4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/row-space.tex",
+      "bytes": 230,
+      "sha256": "cd5979efc1f429f74143ce8c4dc9b1c16f2f93873924339c8977e850fa8a51a1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/running-table.tex",
+      "bytes": 255,
+      "sha256": "46381f2fd3f2d02227416af70d81260e6ef6bbe088d75b5cc32f60ed2ce9bdb9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/scalar.tex",
+      "bytes": 234,
+      "sha256": "32b78e69fbc3d5cbcba78546c0592d3ec4ed11da7f977abe4d0f5f54ca69fb82",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/scope.tex",
+      "bytes": 298,
+      "sha256": "461ecd0e3102e4000d58c091e89998819b6370b02bbd7a1fa20fe6524cf1986f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/separation.tex",
+      "bytes": 244,
+      "sha256": "410f07b72f0aaf34dc84d722b68d64d6a4dee765d1395a1241b36d30071db3d2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/short-row.tex",
+      "bytes": 230,
+      "sha256": "9de2d556054807718dca4647434276ab39639ee5472ca35bf8f6cac9dab2584a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/size.tex",
+      "bytes": 206,
+      "sha256": "361369edfba2862a04251f140d2d7361a5119cbcdf7d34ea32fb6913cedf4a8a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/slash.tex",
+      "bytes": 204,
+      "sha256": "a96967395b002d91483a5e603310d9595a5d2868ff5d59c195922a7e68f21211",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/span-rule.tex",
+      "bytes": 265,
+      "sha256": "746ca231155f361966b0bd64a1fda7224e1fe899bc47c6732bcf7a5d9643d59a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/spans.tex",
+      "bytes": 261,
+      "sha256": "2661a9d17f8eb7ad814fccda364c54ef21d98602e3e28ce77e6a28b01d0eb22f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/standalone.tex",
+      "bytes": 155,
+      "sha256": "4574f7cab05e3415ba88c1883644da47fb36249507aeb8a5a9fc4d10cb64f8bc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-bot.tex",
+      "bytes": 247,
+      "sha256": "ba4a28a7dac147ce72f1dc1a9bc88dfb07dfac1e6eafeab439c6a28f2a693434",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-long.tex",
+      "bytes": 222,
+      "sha256": "204c2f6c50ce0af2f92b6c79fa46bd97e0773fb28ed18c97d9c61f6482df608e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-nested.tex",
+      "bytes": 281,
+      "sha256": "19c2e81e491dae2dea0d2fe29333c52aa72723d8bec82d381b198a38006092f4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-shrink.tex",
+      "bytes": 252,
+      "sha256": "b5e1a799484bd4cdedb0139b57c5da21ede6c102b51bc7be02a6487983818909",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-spread.tex",
+      "bytes": 244,
+      "sha256": "a3f7c29569092f284d54b897c7303953f3eb528ac3cdabb753d0e0cfe7d4f941",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-top.tex",
+      "bytes": 247,
+      "sha256": "a52463329794b21054201b24ec0180105bea6cfd5a1ef7f8d57c71a6cd3d85ac",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/star-width.tex",
+      "bytes": 252,
+      "sha256": "e0d07189a410698754b216a078b09bed768efabcb72dac1fda1a6f8da8397361",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/strut.tex",
+      "bytes": 260,
+      "sha256": "c95494490af9cf7fb128462ce4f4fc2f81ad62bbed42362180ab09246431cd3d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/surround.tex",
+      "bytes": 220,
+      "sha256": "b69add9d6e70095935d9feaa151efb6c05edbafdb051a9cefc1f705f303554ee",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/text-tabular-template/wrapper.tex",
+      "bytes": 338,
+      "sha256": "55db5cf4d67f8b0cfd341f56d0a23f389c7a214f51f0fc9bd06d287c5461d2db",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/token-list-definition/README.md",
       "bytes": 4376,
       "sha256": "3780bb70ecb658783ddbb812a6b6883d4c9871d7dd7449963b8e0f7359769e66",
@@ -31596,6 +31944,12 @@
       "path": "Tools/verify_template_declarations.py",
       "bytes": 2759,
       "sha256": "337c08e5a9a653d57a471bc252b5a8d3e1f24bf7c3e314fb1adff1a702792adf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_text_tabular_template.py",
+      "bytes": 2087,
+      "sha256": "18ddeb33656c8f176af41abb272dc9bda39abf240960189e1b08ae1bc8526943",
       "mode": "100644"
     },
     {

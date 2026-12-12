@@ -119,6 +119,8 @@ The preloaded LaTeX backend callback follows document-start hook order. The stan
 
 Core font metrics and Japanese mapping data use generated, lazily decoded Base64 resources. The original source assets and their licenses remain in the source tree. Run `python3 Tools/generate_packed_resources.py --check` to verify their fixed byte identities and generated representation.
 
+Class-based Computer Modern documents in the pdfTeX profiles use the kernel alignment templates for `tabular` and `tabular*`. Paragraph columns, nested tables, multicolumn spans, partial rules and stretchable column gaps share the primitive alignment and box code. See the [original-engine comparisons and boundaries](Tests/Fixtures/text-tabular-template/README.md).
+
 ## Build and try it
 
 The verified development toolchain is Swift 6.4.3 on Linux. The native package and both Reader examples target macOS 15 or later. Native compilation uses Swift Package Manager and has no remote Swift package dependencies. The examples that are separate Swift packages require Swift 6.0 or later. macOS application integration and Apple WebKit printing are not covered by the Linux checks.

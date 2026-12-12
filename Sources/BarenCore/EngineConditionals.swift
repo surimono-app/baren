@@ -6,6 +6,7 @@
 extension EngineJob {
     private struct KernelDefinitions {
         let state: TeXState
+        let textTables: [TeXSymbol: TeXMeaning]
         let alphabetFaces: [String: [String: String]]
         let alphabetFamilies: [String: Int]
         let alphabetCommands: Set<String>
@@ -350,7 +351,21 @@ extension EngineJob {
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
-        return KernelDefinitions(state: kernel.state, alphabetFaces: kernel.alphabetFaces,
+        // These definitions belong to the external pdfTeX class adapter.
+        // Keep the pre-class, compact and Japanese command sets unchanged.
+        let base = kernel.state
+        let tables = TeXReader(file: "<Baren text tables>", text: EngineJob.textTabularDefinitions)
+        kernel.frames.append(TeXFrame(tables, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        let textTables = kernel.state.definitions.filter { base.definitions[$0.key] == nil }
+        let names = ["baren@endformattabular", "baren@formattabular", "endtabular*", "tabular*",
+                     "extracolsep", "@tabular", "@tabarray", "@array", "cline", "@cline"]
+        guard Set(textTables.keys) == Set(names.map(TeXSymbol.control)) else {
+            throw BarenError("Overlapping or incomplete text table definitions")
+        }
+        return KernelDefinitions(state: base, textTables: textTables, alphabetFaces: kernel.alphabetFaces,
                                  alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
                                  preambleOnly: kernel.preambleOnly,
                                  fontShapeSpecifications: kernel.fontShapeSpecifications,
@@ -403,6 +418,15 @@ extension EngineJob {
             throw fail("Missing kernel definition: " + name)
         }
         return sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: symbol)
+    }
+
+    func installClassTextTables() throws {
+        // A pre-class \csname lookup can leave an implicit \relax.
+        // A caller's explicit definition (including \let to \relax) wins.
+        for (symbol, meaning) in try Self.kernelConditionals.get().textTables {
+            guard state.definitions[symbol] == nil || state.implicitlyCreatedControls.contains(symbol) else { continue }
+            assign(symbol, meaning, global: true)
+        }
     }
 
     func installKernelConditionals() throws {

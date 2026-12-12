@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\ps@probe{\def\@oddhead{\hfil\begin{tabular}{ll}A&B\\C&\thepage\end{tabular}\hfil}\let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
+\pagestyle{probe}
+\begin{document}
+\typeout{TB=running}
+Y\newpage Z
+\end{document}

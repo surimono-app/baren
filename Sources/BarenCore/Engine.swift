@@ -1528,7 +1528,12 @@ final class EngineJob {
         case "tabular", "endtabular":
             // Classes may prepend or append to these public kernel macros. A
             // direct call must keep its original source site for table errors.
-            let command = name == "tabular" ? "baren@begintabular" : "baren@endtabular"
+            let command: String
+            if pageProfileActive, !usesBuiltinDocumentClass, engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern {
+                command = name == "tabular" ? "baren@formattabular" : "baren@endformattabular"
+            } else {
+                command = name == "tabular" ? "baren@begintabular" : "baren@endtabular"
+            }
             try push([TeXToken(symbol: .control(command), point: p)])
             return true
         case "baren@propitem", "baren@propin":

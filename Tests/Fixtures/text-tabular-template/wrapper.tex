@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\let\baseentry\tabular
+\let\baseend\endtabular
+\def\tabular{\typeout{TB=opening}\baseentry}
+\def\endtabular{\baseend\typeout{TB=closing}}
+\setbox0=\hbox{\begin{tabular}{rl}1&A\\2&B\end{tabular}}%
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}
