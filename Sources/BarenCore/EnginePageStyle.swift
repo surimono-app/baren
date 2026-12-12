@@ -119,10 +119,14 @@ extension EngineJob {
             emit(.columnWidth(inTwoColumns ? width : nil))
             let height = state.dimensions["textheight", default: 0]
             for name in ["@colht", "@colroom", "vsize"] { state.dimensions[name] = height }
+            // A class can set the column registers without invoking
+            // \onecolumn. Its paragraphs still need real TeX glue settings.
             if inTwoColumns {
                 tracksColumnShipouts = true
-                state.paragraph.usesLineSettings = true
                 state.paragraph.paragraphMeasureSP = width
+            }
+            if inTwoColumns || !state.paragraph.usesLineSettings {
+                state.paragraph.usesLineSettings = true
                 emit(.paragraphParameters(state.paragraph))
             }
             emitColumnOrigin()

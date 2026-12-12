@@ -110,4 +110,28 @@ final class IndexedPageOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: error).contains("placement count assignment"), String(describing: error))
         }
     }
+    func testDirectPageRegistersEnableTheSameParagraphBreakerAsOneColumn() throws {
+        let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
+        let tex = #"""
+        \documentclass{indexed}
+        \textwidth=112pt
+        \begin{document}
+        \noindent The ferry is back in the bay. A boat came in from the west.
+        \end{document}
+        """#
+        func body(_ setup: String) throws -> [GlyphRun] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["indexed.cls": setup, "main.tex": tex],
+                                        fontProfile: .computerModern)
+            XCTAssertEqual(doc.pages.count, 1)
+            return doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+        }
+        let direct = try body(cls.replacingOccurrences(of: #"\onecolumn"#, with: ""))
+        let explicit = try body(cls)
+        XCTAssertEqual(direct.map(\.text), explicit.map(\.text))
+        XCTAssertEqual(direct.map(\.xSP), explicit.map(\.xSP))
+        XCTAssertEqual(direct.map(\.ySP), explicit.map(\.ySP))
+        XCTAssertEqual(direct.first(where: { $0.text == "f" })?.xSP, 10_258_786)
+        XCTAssertEqual(direct.first(where: { $0.text == "A" })?.xSP, 10_230_812)
+        XCTAssertEqual(direct.first(where: { $0.text == "A" })?.ySP, 9_651_487)
+    }
 }
