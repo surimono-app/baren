@@ -230,6 +230,29 @@ final class BranchLiteralTests: XCTestCase {
         XCTAssertEqual(EngineJob.maximumStepLimit, 8_000_000)
     }
 
+    func testSkipPreservesTheNextLiteralBatchBoundary() throws {
+        // Text runs after a skipped branch must still start at the same
+        // source columns. The ordinary reader stops at each 1024-step check.
+        for length in [4, 9, 64] {
+            let body = letters(length) + [end]
+            for distance in [1, 2, length - 1, length, length + 1, length + 2, 70, 1024] {
+                let fast = try prepared(body)
+                let ordinary = job()
+                ordinary.frames = [TeXFrame(body)]
+                _ = try ordinary.beginCondition(type: 0)
+                for engine in [fast, ordinary] {
+                    engine.cancellationCheckAt = engine.steps + distance
+                    try engine.skipBranch(stopAtElse: true)
+                }
+                XCTAssertEqual(fast.cancellationCheckAt - fast.steps,
+                               ordinary.cancellationCheckAt - ordinary.steps,
+                               "length \(length), distance \(distance)")
+                XCTAssertEqual(ordinary.steps - fast.steps, length - 1)
+                XCTAssertEqual(fast.point, ordinary.point)
+            }
+        }
+    }
+
     func testDeadlineIsCheckedBeforeTakingAJump() throws {
         let engine = try prepared(letters(64) + [end])
         engine.cancellationCheckAt = Int.max

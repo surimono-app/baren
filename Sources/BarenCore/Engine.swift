@@ -257,7 +257,8 @@ final class EngineJob {
     var localFloatGlue: [Int: Set<Int>] = [:]
     var done = false
     var steps = 0
-    var cancellationCheckAt = 1024
+    private static let cancellationInterval = 1024
+    var cancellationCheckAt = EngineJob.cancellationInterval
     var allocated = 0
     var sourceBytes = 0
     var outputBytes = 0
@@ -443,7 +444,7 @@ final class EngineJob {
         if steps >= stepLimit { throw fail("TeX execution limit exceeded") }
         if steps >= cancellationCheckAt {
             try JobDeadline.check()
-            cancellationCheckAt = steps + 1024
+            cancellationCheckAt = steps + Self.cancellationInterval
         }
     }
     func push(_ tokens: [TeXToken]) throws {
@@ -1694,6 +1695,12 @@ final class EngineJob {
                 // One bounded cursor jump replaces count calls to raw().
                 // No per-token scan or copy occurs during the jump.
                 try spend()
+                // The checkpoint also ends literal batches in runDocument.
+                // Preserve its distance from the next input token so later
+                // text keeps the same source columns. A jump spans at most
+                // one checkpoint, and we already checked the deadline above.
+                cancellationCheckAt -= count - 1
+                if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
                 frame.cursor += count
                 point = frame.token(at: frame.cursor - 1).point
                 continue

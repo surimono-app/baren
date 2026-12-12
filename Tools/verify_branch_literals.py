@@ -35,6 +35,20 @@ def cases():
     yield 'limit', {'main.tex': repeated('abcd' + r'\relax ' * 2048, 23)}, 'main.tex:1:3545: TeX execution limit exceeded'
 
 
+def provenance(method):
+    # The same definitions are scanned in both jobs. Only the selected one
+    # differs: substituting an empty argument forces an ordinary body frame.
+    # An everypar hook makes text event boundaries observable as source columns.
+    run = 'abcdefgh' * 8
+    return (r'\documentclass{baren}' + '\n'
+            + r'\def\fast#1{\iffalse ' + run + r'\fi}'
+            + r'\def\slow#1{\iffalse ' + run + r'#1\fi}\let\useit' + method + '\n'
+            + r'\begin{document}\everypar{\relax}' + '\n'
+            + r'\useit{}' * 32 + '\n'
+            + 'Here is some text on the first line and a short passage to follow.\n' * 45
+            + r'\end{document}')
+
+
 def check(name, files, reason, cli, wasm, root):
     directory = root / name
     source = directory / 'input'
@@ -55,16 +69,19 @@ def check(name, files, reason, cli, wasm, root):
         document = json.loads(pages.read_bytes())
         auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
         actual = json.loads(web.stdout)
-        if (document['messages'] != ['EQUAL', 'LIVE', 'ARG'] or actual['document'] != document
-                or actual['auxiliary'] != auxiliary):
+        if name == 'live' and document['messages'] != ['EQUAL', 'LIVE', 'ARG']:
+            raise ValueError('Incorrect conditional branch or macro equality')
+        if name != 'live' and not any(page['runs'] for page in document['pages']):
+            raise ValueError(f'{name}: expected visible text')
+        if actual['document'] != document or actual['auxiliary'] != auxiliary:
             raise ValueError(f'{name}: output or trace mismatch')
-        return {'name': name, 'messages': document['messages']}
+        return {'name': name, 'messages': document['messages']}, (document, auxiliary)
     diagnostic = native.stderr.decode().removeprefix('baren: ').strip()
     other = web.stderr.decode().removeprefix('baren-wasm: ').strip()
     if (native.returncode != 1 or web.returncode != 1 or web.stdout.strip() or pages.exists()
             or reason != diagnostic or diagnostic != other):
         raise ValueError(f'{name}: unexpected outcome: {diagnostic!r}, {other!r}')
-    return {'name': name, 'diagnostic': diagnostic}
+    return {'name': name, 'diagnostic': diagnostic}, None
 
 
 def main():
@@ -73,8 +90,16 @@ def main():
     parser.add_argument('--wasm', required=True, type=Path)
     args = parser.parse_args()
     with TemporaryDirectory(prefix='baren-branch-literals-') as directory:
-        rows = [check(name, files, reason, args.cli.resolve(), args.wasm.resolve(), Path(directory))
-                for name, files, reason in cases()]
+        options = args.cli.resolve(), args.wasm.resolve(), Path(directory)
+        rows = [check(name, files, reason, *options)[0] for name, files, reason in cases()]
+        outputs = []
+        for method in (r'\fast', r'\slow'):
+            name = 'columns-' + method[1:]
+            row, output = check(name, {'main.tex': provenance(method)}, None, *options)
+            rows.append(row)
+            outputs.append(output)
+        if outputs[0] != outputs[1]:
+            raise ValueError('Indexed and ordinary output differ, including source columns')
     print(json.dumps({'nativeWasmParity': True, 'cases': rows}, indent=2))
 
 

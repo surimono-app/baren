@@ -1150,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 94541,
-      "sha256": "4d54ee2227d1c49357bc2bfc08a0469cd3fb566e477a74b85c2155e8d78c71d9",
+      "bytes": 95095,
+      "sha256": "569bac13bfd86aa3d44da9dbb7766e87f45531befe92151b90058afa7e762083",
       "mode": "100644"
     },
     {
@@ -4006,8 +4006,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BranchLiteralTests.swift",
-      "bytes": 12869,
-      "sha256": "6e863437a653b8c9b4e01a9cfb322d3d78aa67e0392d3cecc238df6cb8483626",
+      "bytes": 14032,
+      "sha256": "bfa228f47ef20693b8dfffcc0c71a255f875edbca556b1ae987d622b5949a8e6",
       "mode": "100644"
     },
     {
@@ -30706,8 +30706,8 @@
     },
     {
       "path": "Tools/verify_branch_literals.py",
-      "bytes": 3964,
-      "sha256": "8102877bee1f0c0f275c49f0b3b105f7fab0aa067f7f92630e86fc2419905f68",
+      "bytes": 5317,
+      "sha256": "74b60b70c4690c7a3fcc8b9de7e2acc267bfe19a31ba97f67e00e6b7287ea44e",
       "mode": "100644"
     },
     {
