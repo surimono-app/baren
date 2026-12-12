@@ -14,9 +14,14 @@ math boxes and discarded material. A 45-degree rotation is original-valid but re
 diagnostic. The Swift tests also exercise rotated links, destination anchors,
 PGF paths and clips, reader scaling, JSON round trips, and malformed scopes.
 
-Rotation specials require the explicit `latex` DVI profile. The `standard` (`pdflatex`),
-`ptex` and `uptex` profiles diagnose this operation; in particular, original
-pdfTeX PDF mode ignores raw dvips PostScript specials rather than rotating them.
+Raw rotation specials require the explicit `latex` DVI profile. The default
+`pdflatex` profile uses a DVI-mode graphics driver internally. It accepts
+the two typed rotation operations defined by the implicitly selected
+`dvips.def` at graphics package load. The driver's raw PostScript hook,
+an explicit dvips request, a different live driver or a raw rotation in
+the document still stops. The `ptex` and `uptex` profiles reject these
+rotation operations, including driver macros. In particular, original
+pdfTeX PDF mode ignores raw dvips PostScript specials.
 The protocol uses only ASCII whitespace, and both begin and restore payloads
 are limited to 1,024 bytes.
 

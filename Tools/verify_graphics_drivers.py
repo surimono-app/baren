@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Compare rotation and landscape output with the stock DVI and direct PDF drivers.
+"""Compare rotation and landscape output under three product profiles.
 
-The PDF format is started without an output override. Its complete console trace
-is independent of the frozen forced-PDF run. DVI remains the integer oracle.
+The direct profile uses the PDF format without an output override. The default
+pdflatex profile uses the live DVI-mode driver. DVI remains the integer oracle.
 """
 import argparse
 import json
@@ -28,7 +28,9 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, direct):
+def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, profile):
+    direct = profile == 'pdftex'
+    engine = 'latex' if profile == 'dvi' else 'pdflatex'
     folder.mkdir(parents=True)
     for path in [source, *source.parent.glob('trace.tex')]:
         shutil.copyfile(path, folder / path.name)
@@ -56,7 +58,7 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
     if source.stem == 'unsupported-angle':
         rejection = ('PDF matrix requires an exact quarter-turn rotation' if direct
                      else 'Graphics rotation requires an exact multiple of 90 degrees')
-    result = {'case': source.name, 'profile': 'pdftex' if direct else 'dvi',
+    result = {'case': source.name, 'profile': profile,
               'referenceTraceLines': len(trace), 'expectDiagnostic': rejection}
     oracle = expected.get('geometry')
     if not direct and oracle is not None:
@@ -78,9 +80,18 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
         check((folder / (source.stem + '.pdf')).is_file() == (oracle != []),
               'Unexpected original PDF output')
     args = [source, '--texmf', dist, '--font-profile', 'computer-modern']
-    args += ['--latex-engine', 'pdflatex', '--engine-profile', 'pdftex'] if direct else ['--latex-engine', 'latex']
+    args += ['--latex-engine', engine]
+    if direct:
+        args += ['--engine-profile', profile]
+    if profile == 'standard' and source.stem == 'quarter-turns':
+        invalid = folder / 'disabled-export'
+        reject = execute([cli, 'build', *args, '--emit', 'dvi', '-o', invalid])
+        check(reject.returncode == 1 and not invalid.exists() and
+              b'DVI output requires --latex-engine latex' in reject.stderr,
+              'Default pdflatex allowed classic DVI export')
+        result['classicDVIExportRejected'] = True
     output = folder / 'native'
-    export = not direct and bool(oracle) and not rejection
+    export = profile == 'dvi' and bool(oracle) and not rejection
     native = execute([cli, 'build', *args, '--emit', 'json,dvi' if export else 'json', '-o', output])
     if rejection:
         check(native.returncode == 1 and native.stderr.startswith(b'baren: ')
@@ -117,8 +128,10 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
             check(project.returncode == 1 and project.stderr == native.stderr
                   and set(json.loads(project.stdout)) == {'replayStop'}, 'Stop capture differs')
         else:
-            check(project.returncode == 0 and json.loads(project.stdout)['engineProfile'] == result['profile'],
-                  'Project did not preserve the profile')
+            check(project.returncode == 0, repr(project.stderr[:300]))
+            saved = json.loads(project.stdout)
+            check(saved['latexEngine'] == engine and saved.get('engineProfile', 'standard') == profile,
+                  'Project did not preserve the engine and profile')
         request = folder / 'project.json'
         request.write_bytes(project.stdout)
         portable = execute(['node', ROOT / 'Tools/run_wasm.cjs', '--full', request, wasm])
@@ -159,11 +172,11 @@ def verify(cli, wasm, dist, keep):
                       'Missing label oracle')
             for name, record in frozen['cases'].items():
                 source = fixtures / (name if name.endswith('.tex') else name + '.tex')
-                for direct in (False, True):
-                    directory = work / family / source.stem / ('pdftex' if direct else 'dvi')
+                for profile in ('dvi', 'pdftex', 'standard'):
+                    directory = work / family / source.stem / profile
                     try:
                         rows.append(compare_case(cli, wasm, dist, runtime, directory, source,
-                                                 record.get('dvi', record), prefix, direct))
+                                                 record.get('dvi', record), prefix, profile))
                     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as error:
                         rows.append({'case': source.name, 'profile': directory.name, 'error': str(error)})
     return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
