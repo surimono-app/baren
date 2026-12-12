@@ -54,3 +54,14 @@ The default Baren `pdflatex` profile still selects DVI-mode macros. Select
 driver. The pinned format starts with `pdfoutput=1`. The original observation
 above forces `-output-format=pdf`, for which pdfTeX reports `pdfoutput=2`.
 Keep the two engine invocations and their complete traces distinct.
+
+For a compiler comparison, run the following command. It checks the live
+driver and trace against the corresponding unmodified TeX input, verifies
+the integer page geometry against the DVI observations, and replays the
+document or diagnostic with Wasm. The empty case has no DVI to re-export.
+Expected stops are reported separately from completed documents.
+
+```sh
+python3 Tools/verify_graphics_drivers.py --cli /path/to/baren \
+  --texmf-dist /path/to/reference/profile --wasm /path/to/baren.wasm
+```

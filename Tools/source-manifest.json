@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 47250,
-      "sha256": "03a515a08ffb08cf6f68ec9bbd34a222167f7a54c90cb783aa1452a9519ec7a8",
+      "bytes": 47356,
+      "sha256": "61e5cdaf8af954f7936832e0699cf47d852f3d2e6fd000b28e0343986521dc05",
       "mode": "100644"
     },
     {
@@ -16894,8 +16894,8 @@
     },
     {
       "path": "Tests/Fixtures/landscape-output/README.md",
-      "bytes": 3441,
-      "sha256": "d29cbe2810636ff938eacd2efd981f143d717430b3d7ec5bd4577dcb81cbe358",
+      "bytes": 3944,
+      "sha256": "59b834f49a3809e055cc84278da9bc1e57eddeee411b619d4a4714ffb2b65f66",
       "mode": "100644"
     },
     {
@@ -31020,6 +31020,12 @@
       "path": "Tools/verify_explicit_make_column.py",
       "bytes": 2311,
       "sha256": "52edb703512819c37083f361677afd4f5e78b506e0b882507b964a12242dce54",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_graphics_drivers.py",
+      "bytes": 8350,
+      "sha256": "2e90c822b7a5d35cd89df81b978921ead534d383b54a710d8d3ece3d2205eb18",
       "mode": "100644"
     },
     {
