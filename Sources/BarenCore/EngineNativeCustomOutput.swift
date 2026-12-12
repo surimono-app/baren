@@ -200,7 +200,7 @@ extension EngineJob {
                 break
             case .hyphenationExceptions, .languageHyphenationExceptions:
                 throw fail("Hyphenation table changes in a custom native output routine are unsupported")
-            case .thisPageStyle, .onceHeadError, .classRunningHead(_, once: true),
+            case .thisPageStyle, .namedPageStyleOverride, .onceHeadError, .classRunningHead(_, once: true),
                  .outerFolioPrefix(_, once: true), .plainFooterSize(_, once: true),
                  .plainRunningFont(_, once: true), .plainFolioError(_, once: true):
                 // These are global one-shot layout changes even in a

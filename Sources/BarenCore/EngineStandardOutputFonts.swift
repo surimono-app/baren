@@ -1,5 +1,6 @@
 // LaTeX-derived patterns retain LPPL-1.3c-or-later; Japanese class patterns
-// retain the jsclasses BSD-2-Clause terms. See Notices/LaTeX-command-format.md.
+// retain the jsclasses BSD-2-Clause terms. Indexed size patterns derived
+// from amsclass.dtx retain LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
 // The page builder has already selected the physical header/footer fonts.
 // Omit the original temporary NFSS work only when its current commands have
 // a recognized, callback-free meaning and still request those same fonts.
@@ -60,6 +61,11 @@ private struct StandardOutputFontTokens {
         return result
     }
 
+    mutating func bracedArgument() -> [TeXSymbol]? {
+        guard index < symbols.count, symbols[index] == .character("{", 1) else { return nil }
+        return argument()
+    }
+
     mutating func finished() -> Bool {
         spaces()
         return index == symbols.count
@@ -73,7 +79,7 @@ extension EngineJob {
 
     // Tokenize trusted declarations independently of the document's catcodes.
     // Spaces inside numbers are not normalized: `1 0` is not the number 10.
-    private static func standardOutputFontSymbols(_ source: String) throws -> [TeXSymbol] {
+    static func standardOutputFontSymbols(_ source: String) throws -> [TeXSymbol] {
         var categories = TeXCategories()
         categories["@"] = 11
         let reader = TeXReader(file: "<standard output font declaration>", text: source)
@@ -193,7 +199,7 @@ extension EngineJob {
         return parser.state.definitions
     }
 
-    private func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
+    func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
         guard case .macro(let macro)? = meaning,
               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
               macro.documentArguments == nil, !macro.isOuter,
@@ -295,11 +301,102 @@ extension EngineJob {
         return texDimension(String(String.UnicodeScalarView(characters[start..<end])) + "pt")
     }
 
+    // Recognize the indexed size selector and local spacing assignments
+    // separately from the live size table. Never execute class code to
+    // decide whether those temporary assignments can be elided.
+    private static let indexedOutputPatterns: Result<[TeXSymbol: TeXMeaning], Error> = Result {
+        try JobDeadline.initializeShared(makeIndexedOutputPatterns)
+    }
+
+    private static func makeIndexedOutputPatterns() throws -> [TeXSymbol: TeXMeaning] {
+        let parser = EngineJob(project: try ProjectInputs(files: [:]))
+        parser.state.categories["@"] = 11
+        let patterns = #"""
+        \def\normalsize{\@xsetfontsize\normalsize 6\@adjustvertspacing\let\@listi\@listI}
+        \def\@xsetfontsize#1#2{%
+          \chardef\@currsizeindex#2\relax
+          \edef\@tempa{\@nx\@setfontsize\@nx#1%
+            \@xp\ifcase\@xp\@currsizeindex\@typesizes\else{99}{99}\fi}%
+          \@tempa}
+        \def\@adjustvertspacing{%
+          \bigskipamount.7\baselineskip plus.7\baselineskip
+          \medskipamount\bigskipamount\divide\medskipamount\tw@
+          \smallskipamount\medskipamount\divide\smallskipamount\tw@
+          \abovedisplayskip\medskipamount
+          \belowdisplayskip\abovedisplayskip
+          \abovedisplayshortskip\abovedisplayskip
+          \advance\abovedisplayshortskip-1\abovedisplayskip
+          \belowdisplayshortskip\abovedisplayshortskip
+          \advance\belowdisplayshortskip 1\smallskipamount
+          \jot\baselineskip\divide\jot 4 \relax}
+        """#
+        parser.frames.append(TeXFrame(TeXReader(file: "<indexed output size>", text: patterns), restoreAt: nil))
+        while let token = try parser.raw() {
+            if try !parser.expandOne(token) { try parser.execute(token) }
+        }
+        return parser.state.definitions
+    }
+
+    private func indexedOutputSize(_ symbols: [TeXSymbol], slot selected: Int = 6) throws -> StandardOutputSize? {
+        let patterns = try Self.indexedOutputPatterns.get()
+        guard symbols == standardOutputMacroSymbols(patterns[.control("normalsize")]),
+              state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
+              afterAssignmentToken == nil,
+              sameMeaning(controlToken("@nx"), controlToken("noexpand")),
+              sameMeaning(controlToken("@xp"), controlToken("expandafter")),
+              case .characterConstant(2)? = getMeaning(controlToken("tw@")),
+              case .skipRegister(24)? = getMeaning(controlToken("smallskipamount")),
+              case .skipRegister(25)? = getMeaning(controlToken("medskipamount")),
+              case .skipRegister(26)? = getMeaning(controlToken("bigskipamount")),
+              case .dimensionRegister(53)? = getMeaning(controlToken("jot")),
+              case .macro(let choices)? = getMeaning(controlToken("@typesizes")), !choices.isProtected,
+              let table = standardOutputMacroSymbols(.macro(choices)) else { return nil }
+        for name in ["@xsetfontsize", "@adjustvertspacing"] {
+            let token = controlToken(name)
+            guard let expected = patterns[token.symbol],
+                  sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                return nil
+            }
+        }
+        for name in ["noexpand", "chardef", "ifcase", "or", "advance", "divide", "abovedisplayskip",
+                     "belowdisplayskip", "abovedisplayshortskip", "belowdisplayshortskip"] {
+            guard isOriginalPrimitive(controlToken(name)) else { return nil }
+        }
+
+        // Check even the skipped branches: a conditional hidden in one
+        // of them would change which \or terminates TeX's skip scan.
+        var tokens = StandardOutputFontTokens(symbols: table)
+        var result: StandardOutputSize?
+        for slot in 1...11 {
+            guard tokens.take(.control("or")),
+                  let sizeTokens = tokens.bracedArgument(), let baselineTokens = tokens.bracedArgument(),
+                  let size = try standardOutputSizeArgument(sizeTokens),
+                  let baseline = try standardOutputSizeArgument(baselineTokens),
+                  (1...(32 * 65536)).contains(size), (1...(40 * 65536)).contains(baseline) else { return nil }
+            if slot == selected { result = StandardOutputSize(requestSP: size, baselineSP: baseline, stock: false) }
+        }
+        return tokens.finished() ? result : nil
+    }
+
+    func indexedFolioSize() throws -> Int64? {
+        guard standardOutputMacroSymbols(getMeaning(controlToken("scriptsize"))) == [.control("SMALL")],
+              standardOutputMacroSymbols(getMeaning(controlToken("SMALL"))) == [.control("protect"), .control("SMALL ")],
+              standardOutputMacroSymbols(getMeaning(controlToken("SMALL "))) ==
+                [.control("@xsetfontsize"), .control("SMALL"), .character("3", 12)],
+              let normal = standardOutputMacroSymbols(getMeaning(controlToken("normalsize"))) else { return nil }
+        return try indexedOutputSize(normal, slot: 3)?.requestSP
+    }
+
     private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
         var tokens = StandardOutputFontTokens(symbols: symbols)
         if tokens.finished() { return StandardOutputSize(requestSP: nil, baselineSP: nil, stock: false) }
         for pattern in try Self.standardOutputSizePatterns.get() where symbols == pattern.symbols {
             return StandardOutputSize(requestSP: pattern.size, baselineSP: pattern.baseline, stock: true)
+        }
+        if symbols.first == .control("@xsetfontsize") {
+            guard let size = try indexedOutputSize(symbols) else { return nil }
+            standardOutputPageContext?.usesIndexedSize = true
+            return size
         }
         if engineProfile.isJapanese,
            let expected = try Self.japaneseOutputFontPatterns.get()[.control("baren@japanese@normalsize")],

@@ -1,0 +1,21 @@
+\documentclass{indexed}
+\makeatletter
+\newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+\newcounter{table}\def\ftype@table{2}\def\fps@table{tbp}\def\ext@table{lot}
+\newenvironment{figure}{\@float{figure}}{\end@float}
+\newenvironment{table}{\@float{table}}{\end@float}
+\def\fnum@figure{F}\def\fnum@table{T}
+\def\inspectplacement{\typeout{SLOT=\the\@tempcnta/\the\@tempcntb/\the\count\@currbox}}
+\long\def\@makecaption#1#2{%
+  \ifnum\@tempcnta<64 \vskip12pt\fi
+  \hbox{#1}%
+  \ifnum\@tempcnta>63 \vskip12pt\fi}
+\begin{document}
+\@tempcnta=91 \@tempcntb=92
+\noindent A\par
+\begin{figure}[ht]\inspectplacement\hbox{B}\caption{One}\end{figure}
+\typeout{AFTER=\the\@tempcnta/\the\@tempcntb}
+\begin{table}[!htbp]\inspectplacement\hbox{C}\caption{Two}\end{table}
+\typeout{AFTER=\the\@tempcnta/\the\@tempcntb}
+\noindent D%
+\end{document}

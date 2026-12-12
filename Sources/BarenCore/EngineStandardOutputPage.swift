@@ -8,6 +8,7 @@ final class StandardOutputPageContext {
     let outputGroupDepth: Int
     let needsFirstMarkAlias: Bool
     var phase = Phase.pending
+    var usesIndexedSize = false
 
     init(_ transition: StandardOutputTransition, outputGroupDepth: Int, needsFirstMarkAlias: Bool) {
         self.transition = transition
@@ -133,7 +134,7 @@ extension EngineJob {
         let selector = pageProfileActive && !usesBuiltinDocumentClass
             ? try validateStandardOutputFonts() : nil
         for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
-            guard try hasKernelMeaning(controlToken(name), named: name) else {
+            guard try hasStandardOutputResetMeaning(name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
             }
         }
@@ -151,6 +152,7 @@ extension EngineJob {
             // font@name before shipout hooks and delayed writes can read it.
             setTokenMacro("font@name", [controlToken(name)], global: true)
         }
+        try applyClassStyleTopSkip(context.transition)
         // The real page-frame packs follow its paragraph/font reset. The
         // native frame does not expose their glue lists yet, so a strut pack
         // performed during reset cannot stand in for the physical vpack.

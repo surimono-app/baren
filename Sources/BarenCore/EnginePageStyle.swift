@@ -119,10 +119,14 @@ extension EngineJob {
             emit(.columnWidth(inTwoColumns ? width : nil))
             let height = state.dimensions["textheight", default: 0]
             for name in ["@colht", "@colroom", "vsize"] { state.dimensions[name] = height }
+            // A class can set the column registers without invoking
+            // \onecolumn. Its paragraphs still need real TeX glue settings.
             if inTwoColumns {
                 tracksColumnShipouts = true
-                state.paragraph.usesLineSettings = true
                 state.paragraph.paragraphMeasureSP = width
+            }
+            if inTwoColumns || !state.paragraph.usesLineSettings {
+                state.paragraph.usesLineSettings = true
                 emit(.paragraphParameters(state.paragraph))
             }
             emitColumnOrigin()
@@ -286,6 +290,8 @@ extension EngineJob {
             pageProbe?.applyPhysicalOutput = { [weak self] transitions in
                 guard let self else { throw BarenError("Page output outside its document") }
                 try self.applyStandardOutputTransitions(transitions)
+                guard transitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) else { return nil }
+                return self.glue(.parameter("topskip"))
             }
             pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] in
                 guard let self else { throw BarenError("Page output outside its document") }
@@ -356,9 +362,13 @@ extension EngineJob {
             emit(.slantedRunningFont(try runningFont(at: normalRunningSize, slanted: true)))
         }
         if once {
-            emit(.thisPageStyle(style))
+            let command = "ps@" + name
+            let reset = try hasClassTopSkipReset(command, style: style)
+            emit(.namedPageStyleOverride(style, command: command, resetsTopSkip: reset))
             if style == .plain {
-                try push([controlToken("begingroup"), setup, controlToken("baren@checkoncefolio"), controlToken("endgroup")])
+                let fields = try reset ? plainStyleMeasurement(command) : [setup]
+                try push([controlToken("begingroup")] + fields
+                    + [controlToken("baren@checkoncefolio"), controlToken("endgroup")])
             }
         }
         else {
