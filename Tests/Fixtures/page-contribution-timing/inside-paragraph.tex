@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\observe#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\begin{document}
+\parskip=3pt minus1pt
+\noindent\vrule width6pt height10pt depth2pt\par
+\vskip5pt minus4pt\observe{before}
+\noindent\observe{start}\par\observe{empty}
+\par\observe{after}
+\noindent Two\observe{during}\par\observe{complete}
+\end{document}

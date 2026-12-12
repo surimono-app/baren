@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 50081,
-      "sha256": "464353904c7dbca13621a41c800f1eddb7a05d1e1fa563c701925c6478cb6811",
+      "bytes": 50356,
+      "sha256": "8d1363a96ec08390c3983799d6288e40cc3af112a8b22b62ecff880537b3fd03",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 387224,
-      "sha256": "31921b384e9155e9228715e54944df3b65678abb96fa60728d18acbb5c7e40c8",
+      "bytes": 388448,
+      "sha256": "03acb92f3ef022fc757cb05c78eaa09d2097af9064ce78c747307fd357c9c59e",
       "mode": "100644"
     },
     {
@@ -5302,8 +5302,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageStatePrimitiveTests.swift",
-      "bytes": 8661,
-      "sha256": "3381276afc4f4329c4eeb0c1dc253eef37b95d6b16e6613c33bfa8621229e43a",
+      "bytes": 10406,
+      "sha256": "37b19753946c6199d43e3535fc8129d63337448ce45774a710a1ef572f561ad4",
       "mode": "100644"
     },
     {
@@ -22965,6 +22965,78 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/page-contribution-timing/README.md",
+      "bytes": 1715,
+      "sha256": "7bc979aed65ccc444c36bcbe5ca356895ff96a66f8d911e72a854d5070124c6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/after-float.tex",
+      "bytes": 456,
+      "sha256": "2e6e3a942bcc26dee1368ad391cd2c4efc4c834365402449d8947570ef415066",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/at-page-edge.tex",
+      "bytes": 365,
+      "sha256": "303aecd88da98a9b9815ad5670beb833102265983f0b283be57ce8e2ef9ef352",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/depth-and-kern.tex",
+      "bytes": 407,
+      "sha256": "01234a372a2190f4a9041f535e129eea1fdf2118d702361665df4b5c51c1fcda",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/expected.json",
+      "bytes": 4020,
+      "sha256": "64361ae8c3aee9bfba2fabcd2fc0b7428d77d76bbd2768bbf242e3d600befa00",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/inside-paragraph.tex",
+      "bytes": 379,
+      "sha256": "05a7bc70d5274fa12277e806b93b5748602ad1ef33bd51158a67ab508d295627",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/mark-after-kern.tex",
+      "bytes": 300,
+      "sha256": "a5a6d8df0c4019efa114082d49d18e270e98f9838cf77d749684182d0a7753fe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/repeated-head.tex",
+      "bytes": 660,
+      "sha256": "285117e7abc3d0b942fc36f9c9b5f5848bea0b0b94274a18a3841f9a11e8db78",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/returned-glue.tex",
+      "bytes": 412,
+      "sha256": "502e929ee88f8e7b44d5b8c8842a4cf72357254dc3f17548804a535f42389a5e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/returned-kern.tex",
+      "bytes": 420,
+      "sha256": "0cb89755b3d4e59f11105ac978b2c4a459a00a5118db5251b6ca2867e8b41524",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/section-and-group.tex",
+      "bytes": 418,
+      "sha256": "92f9d5b20b565b5e198168125b98fbf573aa5e8a56cd4f382902d8a45b615d52",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/skip-and-par.tex",
+      "bytes": 421,
+      "sha256": "2d0d967dfadd88ddd71213b29efe7d61ce270abaf0aa348be7c5505e207ee8c3",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/page-counter-actions-negative/expected.json",
       "bytes": 339,
       "sha256": "d128379261fba9939d889b03123691640437c91c3cb6a54f16077500a1d2133c",
@@ -31932,6 +32004,12 @@
       "path": "Tools/verify_packed_vertical_adjustments.py",
       "bytes": 11615,
       "sha256": "5467ef669c52115783f53316ea11a23a744cc8880eea32719545d9a4cecbb8b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_page_contribution_timing.py",
+      "bytes": 1574,
+      "sha256": "254b9432617b25901676c2acc704196fbc526a2b6dbba0710ec1bcd0a17cf120",
       "mode": "100644"
     },
     {

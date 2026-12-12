@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\observe#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\begin{document}
+\noindent\vrule width6pt height10pt depth3pt\par\observe{line}
+\kern4pt\observe{before}
+\par\observe{held}
+\kern2pt\par\observe{pair}
+\penalty10000\observe{after}
+\vskip3pt minus1pt\kern-1pt
+\par\observe{mixed}
+\penalty500\observe{forced}
+\hbox{End}
+\end{document}
