@@ -298,6 +298,9 @@ extension EngineJob {
             if key != "baren.cls" { try installLaTeXUTF8Input() }
             setCurrentInputName(io.entry)
             if engineProfile.isJapanese { try installJapaneseClassFormat() }
+            if !usesBuiltinDocumentClass, engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern {
+                try installClassTextTables()
+            }
             beginPageProfile()
         }
         setTokenMacro("ver@" + key, [], global: true)

@@ -79,4 +79,28 @@ final class VerticalParagraphTests: XCTestCase {
         XCTAssertEqual(result.auxiliary.files["proof.txt"], "on page 1\non page 2\n")
         XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["A", "A"])
     }
+
+    func testParagraphCapturePreservesFontUntilTheRealGroupEnds() throws {
+        let cases = [
+            (#"\textbf{A}\par B\par C\bfseries D\par E"#, "cmbx10"),
+            (#"{\fontsize{12pt}{14pt}\selectfont A}\par B\par C\fontsize{12pt}{14pt}\selectfont D\par E"#, "cmr12")
+        ]
+        for (body, changed) in cases {
+            let source = #"""
+            \documentclass{probe}\pagestyle{empty}
+            \begin{document}
+            \setbox0=\vbox{\hsize=105pt \baselineskip=12pt \#(body)\par}
+            \noindent\box0 F
+            \end{document}
+            """#
+            let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                             fontProfile: .computerModern)
+            let runs = document.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "ABCDEF")
+            XCTAssertEqual(runs.map(\.texFont), [changed, "cmr10", "cmr10", changed, changed, "cmr10"])
+            let d = try XCTUnwrap(runs.first { $0.text == "D" })
+            let e = try XCTUnwrap(runs.first { $0.text == "E" })
+            XCTAssertEqual(e.ySP - d.ySP, changed == "cmr12" ? 917_504 : 786_432)
+        }
+    }
 }

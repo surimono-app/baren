@@ -126,8 +126,8 @@ extension EngineJob {
 }
 
 enum MathDelimiter {
-    case dollar, doubleDollar, bracket, latexBracket, parenthesis
-    var inline: Bool { self == .dollar || self == .parenthesis }
+    case dollar, doubleDollar, bracket, latexBracket, parenthesis, tabular
+    var inline: Bool { self == .dollar || self == .parenthesis || self == .tabular }
     var doubleShift: Bool { self == .doubleDollar || self == .latexBracket }
 }
 
@@ -207,6 +207,7 @@ extension EngineJob {
         var numberedBody: (source: String, left: Bool, glues: [ScannedMathGlue])?
         var scannedGlues: [ScannedMathGlue] = []
         var capturedBoxes: [MathBox] = []
+        var tabular: (box: StoredHorizontalBox, centered: Bool)?
         var deferredOperations: [DeferredMathOperation] = []
         var nestedLists = 0
         // A mathchoice opens four consecutive subsidiary lists at this depth.
@@ -342,6 +343,23 @@ extension EngineJob {
                     emit(.startDisplayAlignmentRows(displaySkips, indent: alignedIndent, start))
                     try appendDisplayAlignment(alignedRows, width: state.dimensions["displaywidth", default: 0], at: start)
                     emit(.endDisplayAlignment(displaySkips, start))
+                } else if delimiter == .tabular {
+                    // The kernel uses a math shift around exactly one vertical
+                    // box. Keep its text roles, source points and deferred I/O
+                    // instead of flattening its rows into formula glyphs.
+                    guard let table = tabular, source.isEmpty, deferredOperations.isEmpty, !hasLabelMaterial,
+                          scannedGlues.isEmpty, discretionaries.isEmpty, geometry.surroundSP == 0 else {
+                        throw fail("Extra math material around a text tabular is unsupported", at: start)
+                    }
+                    var box = table.box
+                    if table.centered {
+                        let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],
+                            metrics: try selectedTextFont().metrics, parameters: geometry)
+                        let extent = box.height + box.depth
+                        box.height = math.symbolParameter(.axis, .text) + math.half(extent)
+                        box.depth = extent - box.height
+                    }
+                    try appendStoredBox(box, at: start)
                 } else if delimiter.inline {
                     emit(.inlineMath(source, start, geometry))
                 } else {
@@ -454,6 +472,14 @@ extension EngineJob {
                     captured = try name == "vcenter" ? packVerticalBox(.vcenter) : boxOperand(operand)
                 }
                 guard let captured else { continue }
+                if delimiter == .tabular {
+                    guard tabular == nil, saved.count == depth + 1,
+                          name == "vbox" || name == "vtop" || name == "vcenter" else {
+                        throw fail("Expected one vertical box in the text tabular wrapper")
+                    }
+                    tabular = (captured, name == "vcenter")
+                    continue
+                }
                 guard let layout = pageProbe else { throw fail("Missing layout for boxed math material") }
                 guard capturedBoxes.count < 4096 else { throw fail("Too many boxes in a formula") }
                 let kind = name == "vcenter" ? "\\barenvcenter " : "\\barenbox "
@@ -524,7 +550,7 @@ extension EngineJob {
 
     private func closesMath(_ symbol: TeXSymbol, name: String?, delimiter: MathDelimiter, at start: SourcePoint) throws -> Bool {
         if symbol.category == 3 {
-            guard delimiter == .dollar || delimiter.doubleShift else { throw EngineDiagnostic(point: start, reason: "Mismatched math delimiter") }
+            guard delimiter == .dollar || delimiter == .tabular || delimiter.doubleShift else { throw EngineDiagnostic(point: start, reason: "Mismatched math delimiter") }
             if delimiter.doubleShift {
                 guard try mathSymbol(take("second display math shift")).category == 3 else { throw fail("Expected a pair of math shifts") }
             }

@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}{l|p{91pt}}01&\begin{tabular}[t]{@{}lr@{}}June&5\\July&9\end{tabular}\\02&Road closed on Tuesday.\end{tabular}}
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}

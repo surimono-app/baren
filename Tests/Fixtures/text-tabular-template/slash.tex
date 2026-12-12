@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\begin{tabular}{r@{/}l}6&8\\8&9\end{tabular}}%
+\typeout{TB=box/\number\wd0/\number\ht0/\number\dp0}
+\noindent\box0
+\end{document}

@@ -2,6 +2,53 @@
 // Original: lttab and lterror in LaTeX2e 2024-11-01 patch level 2.
 // See Notices/LaTeX-command-format.md.
 extension EngineJob {
+    // Use the format's real alignment templates inside the math and box
+    // scanners. Keep the compact and Japanese table adapters independent.
+    static let textTabularDefinitions = #"""
+    \def\baren@endformattabular{\crcr\egroup\egroup $\egroup}
+    \def\baren@formattabular{\let\@halignto\@empty\@tabular}
+    \expandafter\let\csname endtabular*\endcsname=\endtabular
+    \@namedef{tabular*}#1{%
+      \setlength\dimen@{#1}%
+        \edef\@halignto{to\the\dimen@}\@tabular}
+    \def\extracolsep#1{\tabskip #1\relax}
+    \def\@tabular{\leavevmode \hbox \bgroup \baren@tabularmath\let\@acol\@tabacol
+       \let\@classz\@tabclassz
+       \let\@classiv\@tabclassiv \let\\\@tabularcr\@tabarray}
+    \def\@tabarray{\m@th\@ifnextchar[\@array{\@array[c]}}
+    \def\@array[#1]#2{%
+      \if #1t\vtop \else \if#1b\vbox \else \vcenter \fi\fi
+      \bgroup
+      \setbox\@arstrutbox\hbox{%
+        \vrule \@height\arraystretch\ht\strutbox
+               \@depth\arraystretch \dp\strutbox
+               \@width\z@}%
+      \@mkpream{#2}%
+      \edef\@preamble{%
+        \ialign \noexpand\@halignto
+          \bgroup \@arstrut \@preamble \tabskip\z@skip \cr}%
+      \let\@startpbox\@@startpbox \let\@endpbox\@@endpbox
+      \let\tabularnewline\\%
+        \let\par\@empty
+        \let\@sharp##%
+        \set@typeset@protect
+        \lineskip\z@skip\baselineskip\z@skip
+        \ifhmode \@preamerr\z@ \@@par\fi
+        \@preamble}
+    \def\cline#1{\@cline#1\@nil}
+    \def\@cline#1-#2\@nil{%
+      \omit
+      \@multicnt#1%
+      \advance\@multispan\m@ne
+      \ifnum\@multicnt=\@ne\@firstofone{&\omit}\fi
+      \@multicnt#2%
+      \advance\@multicnt-#1%
+      \advance\@multispan\@ne
+      \leaders\hrule\@height\arrayrulewidth\hfill
+      \cr
+      \noalign{\vskip-\arrayrulewidth}}
+    """#
+
     // Build the original alignment token list. Material packing and output
     // remain the responsibility of the caller and the ordinary TeX engine.
     static let arrayPreambleDefinitions = #"""

@@ -60,4 +60,27 @@ final class AlignmentSpanTests: XCTestCase {
             }
         }
     }
+
+    func testCharacterDefinitionsStartSourceRangesWithoutBreakingLigatures() throws {
+        let source = #"""
+        \documentclass{probe}
+        \pagestyle{empty}
+        \begin{document}
+        \chardef\pct=37 \chardef\iChar=105 \chardef\VChar=86
+        \setbox0=\vbox{\halign{#\hfil&\hfil#\cr
+        5\pct & 8\%\cr
+        f\iChar & A\VChar\cr}}
+        \noindent\box0
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": ""],
+                                         fontProfile: .computerModern)
+        let runs = document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text), ["5", "%", "8", "%", "fi", "A", "V"])
+        XCTAssertEqual(runs.map { $0.source?.column }, [1, 2, 9, 10, 1, 11, 12])
+        XCTAssertEqual(runs.first { $0.text == "fi" }?.texSlot, 12)
+        let a = try XCTUnwrap(runs.first { $0.text == "A" })
+        let v = try XCTUnwrap(runs.first { $0.text == "V" })
+        XCTAssertEqual(v.xSP - a.xSP, 418_702)
+    }
 }
