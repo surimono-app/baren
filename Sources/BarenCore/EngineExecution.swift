@@ -158,8 +158,8 @@ extension EngineJob {
         let expanding = command == "edef" || command == "xdef"
         var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try groupBody()
         if let braceDelimiter { body.append(braceDelimiter) }
-        try validateBody(body, parameters: pieces.count-1)
-        let macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body, optionalFirst: nil, isLong: isLong, isProtected: isProtected, isOuter: isOuter, parameterMarkers: parameterMarkers)
+        var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body, optionalFirst: nil, isLong: isLong, isProtected: isProtected, isOuter: isOuter, parameterMarkers: parameterMarkers)
+        try macro.validateDefinition(in: self)
         assign(target,.macro(macro),global: global)
     }
 
@@ -183,11 +183,17 @@ extension EngineJob {
         }
         return pieces
     }
-    func validateBody(_ body: [TeXToken], parameters: Int) throws {
+    @discardableResult
+    func validateBody(_ body: [TeXToken], parameters: Int, indexLiterals: Bool = false) throws -> [Int: Int]? {
+        var literals = indexLiterals ? BranchLiteralIndex(count: body.count) : nil
         var i = 0
         while i < body.count {
             let t = body[i]; i += 1
-            if t.symbol.category != 6 { continue }
+            if t.symbol.category != 6 {
+                literals?.observe(t, at: i - 1)
+                continue
+            }
+            literals = nil
             guard i < body.count else { throw fail("Missing parameter number in macro definition") }
             let key = body[i].symbol; i += 1
             if key.category == 6 { continue }
@@ -195,6 +201,7 @@ extension EngineJob {
                 throw fail("Undefined parameter in macro definition")
             }
         }
+        return literals?.finish(at: body.count)
     }
     func newcommand(_ command: String, global: Bool) throws {
         let short = try takeStar()

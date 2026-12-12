@@ -24,7 +24,11 @@ struct TeXMacro {
     // single non-space token or one balanced group.
     var delimiters: [[TeXToken]]
     var body: [TeXToken] {
-        didSet { appendUnexpandedTokenCount = nil; literalAppendBodyIsSafe = false }
+        didSet {
+            appendUnexpandedTokenCount = nil
+            literalAppendBodyIsSafe = false
+            branchLiterals = nil
+        }
     }
     var optionalFirst: [TeXToken]?
     var isLong = false
@@ -41,6 +45,13 @@ struct TeXMacro {
     // A balanced, parameter-free body can be copied directly into a later
     // literal append definition. This is a value cache, never TeX meaning.
     var literalAppendBodyIsSafe = false
+    // Only the fixed body was inspected. Neither a parameter value nor the
+    // current meaning of any control sequence is part of this index.
+    private(set) var branchLiterals: [Int: Int]?
+
+    mutating func validateDefinition(in job: EngineJob) throws {
+        branchLiterals = try job.validateBody(body, parameters: delimiters.count, indexLiterals: true)
+    }
 }
 
 enum TeXMeaning {
@@ -1159,6 +1170,13 @@ final class EngineJob {
                 }
             }
         }
+        // Validation proved the entire body contains no parameter marker.
+        // Still scan all arguments, including unused ones, before sharing it.
+        if m.branchLiterals != nil {
+            try JobDeadline.check()
+            try installTokenFrame(TeXFrame(fixedBodyOf: m), newlyAllocated: 0)
+            return
+        }
         try installMacroReplacement(m.body, arguments: args,
             balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
     }
@@ -1665,6 +1683,21 @@ final class EngineJob {
         var remaining = branchesToSkip
         var nesting = 0
         while true {
+            // An indexed run contains no control, active token, brace, loader
+            // marker or alignment action. Jump directly to its final token.
+            // Keep all live meanings (including aliases of if/else/or/fi)
+            // and all input-frame transitions on the ordinary reader.
+            if let frame = frames.last, let count = frame.branchLiteralLengths?[frame.cursor],
+               frame.reader == nil, frame.optionExecution == nil,
+               primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+                try JobDeadline.check()
+                // One bounded cursor jump replaces count calls to raw().
+                // No per-token scan or copy occurs during the jump.
+                try spend()
+                frame.cursor += count
+                point = frame.token(at: frame.cursor - 1).point
+                continue
+            }
             let t = try take("end of conditional from " + branchOrigin.file + ":" + String(branchOrigin.line))
             if let name = primitiveName(t), conditionalCode(name) != nil {
                 nesting += 1
