@@ -244,7 +244,9 @@ node --test Tools/test_prerender.mjs Web/test_wasi.cjs
 swift test --build-system native --package-path Examples/reader-session-sdk -j 1
 ```
 
-Most Swift tests use bundled fixtures. Some independent reference comparisons require an installed TeX Live tree and `pdftex`; those tests skip when their stated prerequisites are absent. The WASI host test also skips its real-compiler case until a module is supplied. A skipped reference comparison is not a compatibility pass.
+Most Swift tests use bundled fixtures. Some independent reference comparisons require TeX Live and `pdftex`. The Swift tests search absolute `PATH` entries, followed by `/Library/TeX/texbin` on macOS and `/usr/bin`. They pass this search path to the Python helpers they launch. Run standalone helpers with TeX on your own `PATH`.
+
+To select the tree for the LaTeX kernel and glyph mapping tests, set `BAREN_REFERENCE_TEXMF_DIST` to the `texmf-dist` directory. Otherwise the tests query `kpsewhich` alongside `pdftex`, with a fallback to `/usr/share/texlive/texmf-dist` for the system installation. The glyph mapping test still requires the pinned file hash. Tests skip when their stated prerequisites are absent. The WASI host test also skips its real-compiler case until a module is supplied. A skipped reference comparison is not a compatibility pass.
 
 The optional `verify_expl_x_variants.py`, `verify_expl_f_variants.py`, `verify_expl_immediate_output.py`, and `verify_pdf_glyph_unicode.py` tools compare a supplied native executable and optional WebAssembly module against frozen original-engine observations. Run each tool in `Tools` with `--help` for its arguments. They require the specific TeX sources recorded by their fixtures; the glyph comparison also checks the reference executable and format hashes and requires `pypdf`. A different TeX installation may require a separately reviewed set of reference observations.
 

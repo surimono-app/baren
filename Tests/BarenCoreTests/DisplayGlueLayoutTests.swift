@@ -56,13 +56,12 @@ final class DisplayGlueLayoutTests: XCTestCase {
     }
 
     func testExactSpParityWithPdfTeX() throws {
-        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/pdftex") else {
-            throw XCTSkip("pdfTeX unavailable")
-        }
+        _ = try ReferenceTeX.current.pdfTeX()
         let cases: [(Int64?, Int64?)] = [(nil, nil), (4_204_790, nil), (4_204_791, nil), (nil, 13 * sp)]
         for (measure, indent) in cases {
             let oracle = Process()
             oracle.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            oracle.environment = ReferenceTeX.current.environment
             var arguments = ["python3", root.appendingPathComponent("Tools/display_glue_reference.py").path]
             if let measure { arguments += ["--measure-sp", String(measure)] }
             if let indent { arguments += ["--parindent-sp", String(indent)] }

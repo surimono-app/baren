@@ -33,7 +33,7 @@ final class IntegerExpressionTests: XCTestCase {
 
     func testOperandGridAgainstPdfTeX() throws {
         let fm = FileManager.default
-        guard fm.isExecutableFile(atPath: "/usr/bin/pdftex") else { throw XCTSkip("pdfTeX unavailable") }
+        let executable = try ReferenceTeX.current.pdfTeX()
         let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: directory) }
@@ -49,7 +49,8 @@ final class IntegerExpressionTests: XCTestCase {
         source += #"\end"#
         try Data(source.utf8).write(to: directory.appendingPathComponent("expr.tex"))
         let process = Process(), output = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/pdftex")
+        process.executableURL = executable
+        process.environment = ReferenceTeX.current.environment
         process.arguments = ["-ini","-etex","-no-shell-escape","-interaction=nonstopmode","-halt-on-error","expr.tex"]
         process.currentDirectoryURL = directory
         process.standardOutput = output

@@ -40,9 +40,10 @@ final class ParagraphIndentTests: XCTestCase {
     }
 
     func testAllIndentSpecimenGlyphsMatchPdfTeX() throws {
-        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/pdftex") else { throw XCTSkip("pdfTeX unavailable") }
+        _ = try ReferenceTeX.current.pdfTeX()
         let oracle = Process()
         oracle.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        oracle.environment = ReferenceTeX.current.environment
         oracle.arguments = ["python3", root.appendingPathComponent("Tools/paragraph_indent_reference.py").path]
         let output = Pipe()
         oracle.standardOutput = output

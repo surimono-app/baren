@@ -37,11 +37,10 @@ final class ConditionalProfileTests: XCTestCase {
     }
 
     func testConditionalFixtureAgainstInstalledLaTeXKernel() throws {
-        let dist = "/usr/share/texlive/texmf-dist"
-        let fm = FileManager.default
-        guard fm.isExecutableFile(atPath: "/usr/bin/pdftex"),
-              fm.fileExists(atPath: dist + "/tex/latex/base/latex.ltx") else {
-            throw XCTSkip("TeX Live kernel unavailable")
+        _ = try ReferenceTeX.current.pdfTeX()
+        let dist = try ReferenceTeX.current.distribution().path
+        guard FileManager.default.fileExists(atPath: dist + "/tex/latex/base/latex.ltx") else {
+            throw XCTSkip("TeX Live kernel unavailable under \(dist)")
         }
         let script = #"""
         import sys, tempfile
@@ -57,6 +56,7 @@ final class ConditionalProfileTests: XCTestCase {
         """#
         let process = Process(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.environment = ReferenceTeX.current.environment
         process.arguments = ["python3", "-c", script, dist, tests.appendingPathComponent("Fixtures/conditionals/probe.tex").path]
         process.currentDirectoryURL = tests.deletingLastPathComponent().appendingPathComponent("Tools")
         process.standardOutput = output

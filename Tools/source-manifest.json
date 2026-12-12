@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 44894,
-      "sha256": "ed91bc19a011c24db83aeedd6a03cf802bfff598e2d62d1df33b898a9f943ca7",
+      "bytes": 45419,
+      "sha256": "137bc579f89c96fd01aedce95801179336f7da95599a07c879e7b708ec81053c",
       "mode": "100644"
     },
     {
@@ -4084,8 +4084,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ConditionalProfileTests.swift",
-      "bytes": 3471,
-      "sha256": "66cbe478d45ea3c6b02d3364699dbdf040d1b949bed1db5e7a814ae72e3750a6",
+      "bytes": 3525,
+      "sha256": "4b0fb0ec17340828d772917a484216f8ac2851ef28d2b3e77cb6aaec8f5c29df",
       "mode": "100644"
     },
     {
@@ -4168,8 +4168,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DisplayGlueLayoutTests.swift",
-      "bytes": 4972,
-      "sha256": "e39db4e810a53f71999de6c435665e0d0932a7e024364f30bbe6f9c1dff4aef5",
+      "bytes": 4941,
+      "sha256": "f0ff15900ff58131a5a8b157aea98c6214869af68dc5b46ad9299fb75876a70f",
       "mode": "100644"
     },
     {
@@ -4606,8 +4606,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FontLayoutTests.swift",
-      "bytes": 4999,
-      "sha256": "99023e3b9ef3b44efb4296066258add9439a5ac918f3878d366d466393353bd8",
+      "bytes": 4964,
+      "sha256": "19795d6b40472943535992d97e09423b36e38975decc0485ce1eb1d76de0486d",
       "mode": "100644"
     },
     {
@@ -4738,8 +4738,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/IntegerExpressionTests.swift",
-      "bytes": 3266,
-      "sha256": "7f99b950a8d942d80f7e982a36538170956b67b02d39625d164aeba33939174f",
+      "bytes": 3253,
+      "sha256": "f278fd4c026b5123de08d7442fe3496b23efcf14616d63a13dad896397d35ca3",
       "mode": "100644"
     },
     {
@@ -5134,8 +5134,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFGlyphUnicodeTests.swift",
-      "bytes": 12073,
-      "sha256": "bc95674e2cedb2ae63829e60b92d47ff50e7e4140a830344443ef9dc6d45e421",
+      "bytes": 11979,
+      "sha256": "0cb8d24bf47eb73fddec56a3c16da0eba867cd08bac34e78e8f69d2f6f043510",
       "mode": "100644"
     },
     {
@@ -5272,8 +5272,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphIndentTests.swift",
-      "bytes": 3721,
-      "sha256": "98b47984410d3301366d6539f98466ca647a73341c313c1406c402240d48a058",
+      "bytes": 3706,
+      "sha256": "46a21966e952e5886a1d05d03eab67baaedd88b35076b08e7d7d9704efda2141",
       "mode": "100644"
     },
     {
@@ -5373,9 +5373,15 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/ReferenceTeX.swift",
+      "bytes": 4551,
+      "sha256": "e25927f7323c232f4103b7a4725dcc60a8228eea709ccd231d6a88101f1a8675",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/RegisterTests.swift",
-      "bytes": 5241,
-      "sha256": "2f3631b7ccce92b88d34be579af37232404ac1a8dfe2127dfd9101c5e16bab99",
+      "bytes": 5179,
+      "sha256": "175600a0298ffd55f959d3752c9de45fabd33dd4ffc5f6970e0fb0a0507949a6",
       "mode": "100644"
     },
     {
