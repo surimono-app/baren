@@ -63,15 +63,36 @@
     const s = state();
     ui.tabs.replaceChildren();
     const names = [...Object.keys(s.files), ...Object.keys(s.byteFiles || {})];
-    for (const name of names) {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = name;
-      b.setAttribute("aria-pressed",String(name === s.selected));
-      b.onclick = () => { s.selected = name; tabs(); controls(); };
-      ui.tabs.append(b);
+    const entry = names.indexOf(s.entry);
+    if (entry > 0) names.unshift(...names.splice(entry, 1));
+    function select(name) {
+      s.selected = name;
+      ui.source.value = Object.hasOwn(s.files, name) ? s.files[name] : atob(s.byteFiles?.[name] || "");
+      ui.source.setAttribute("aria-label", name + " contents");
+      controls();
     }
-    ui.fileCount.textContent = names.length + " files";
-    ui.source.value = Object.hasOwn(s.files, s.selected) ? s.files[s.selected] : atob(s.byteFiles?.[s.selected] || "");
-    ui.source.setAttribute("aria-label",s.selected + " contents");
+    // Full TeX projects can have hundreds of dependencies. Keep the
+    // manuscript visible and use the native keyboard navigation for long lists.
+    if (names.length > 6) {
+      const picker = document.createElement("select");
+      picker.setAttribute("aria-label", "Project file");
+      for (const name of names) picker.add(new Option(name, name));
+      picker.value = s.selected;
+      picker.onchange = () => select(picker.value);
+      ui.tabs.append(picker);
+    } else {
+      for (const name of names) {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+        b.setAttribute("aria-pressed", String(name === s.selected));
+        b.onclick = () => {
+          for (const button of ui.tabs.children) button.setAttribute("aria-pressed", String(button === b));
+          select(name);
+        };
+        ui.tabs.append(b);
+      }
+    }
+    ui.fileCount.textContent = names.length + (names.length === 1 ? " file" : " files");
+    select(s.selected);
   }
   function fit() {
     const width = Math.max(ui.pages.clientWidth - 26, 100);

@@ -17,6 +17,10 @@ Omit `--wasm` to build a page that displays the included reference samples and a
 
 The reference samples are fixed DVI observations at two text widths. Live Swift compilation and these precomposed samples are separate modes. Japanese text in examples is intentional compiler input. A supported example does not imply compatibility with every package or engine.
 
+## Switching files
+
+Open a project JSON with **Open project**. The entry file comes first in the source panel. Up to six files have individual buttons. Larger projects use a single **Project file** menu so package files leave room for the source. Switching files retains edits. Sources stored as original bytes stay read-only.
+
 ## Optional local reference compiler
 
 The editor probes a reference service only when opened on a loopback HTTP host. `Tools/serve_playground.py --help` describes how to select the generated HTML and explicitly enable local TeX reference compilation. This mode sends the manuscript to the local TeX process and requires TeX Live. Browser-only Swift compilation does not require a server or TeX installation.
