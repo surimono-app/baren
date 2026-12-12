@@ -77,11 +77,10 @@ struct PageBreakPoint {
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var contributedDepth: Int64 = 0
-    // After addpenalty's depth cancellation, scoring from a baseline must
-    // include the absorbed depth. Marginal floats and footnotes already
-    // measure from the bottom of the last box and use the raw glue width.
-    var afterDepthCancellation = false
-    var widthFromBaseline: Int64 { trailingWidth + (afterDepthCancellation ? contributedDepth : 0) }
+    // Scoring and packing both start at the last baseline. At a penalty
+    // following glue or a kern, even a zero-width one, the held depth
+    // has joined page_total. At a break before it the depth is still held.
+    var widthFromBaseline: Int64 { trailingWidth + contributedDepth }
     // Only a real penalty node is rewritten when fire_up selects it.
     // Synthetic layout opportunities can have the same numeric penalty.
     var hasNativePenaltyNode = false

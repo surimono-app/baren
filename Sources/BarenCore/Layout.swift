@@ -2406,16 +2406,15 @@ struct ParagraphLayout {
             throw BarenError("Vertical glue arithmetic overflow")
         }
         try insertVerticalGlue(negatedVerticalGlue(cancel))
-        try insertVerticalPenalty(penalty, afterDepthCancellation: true)
+        try insertVerticalPenalty(penalty)
         if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
         try insertVerticalGlue(skip)
     }
 
-    mutating func insertVerticalPenalty(_ penalty: Int64, afterDepthCancellation: Bool = false) throws {
+    mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try drainPendingNativeSourceContributions()
         contributeSpacing()
-        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true,
-                                             afterDepthCancellation: afterDepthCancellation)
+        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
@@ -2498,7 +2497,7 @@ struct ParagraphLayout {
 
     @discardableResult
     private mutating func considerBreak(_ penalty: Int64, atGlue: Bool = false,
-        hasNativePenaltyNode: Bool = false, afterDepthCancellation: Bool = false) throws -> Bool {
+        hasNativePenaltyNode: Bool = false) throws -> Bool {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
@@ -2514,7 +2513,6 @@ struct ParagraphLayout {
             }
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: width,
                                       trailingFlex: flex, atGlue: atGlue, contributedDepth: depth,
-                                      afterDepthCancellation: afterDepthCancellation,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
             let cost = remember(point)
             guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,

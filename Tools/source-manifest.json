@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 388628,
-      "sha256": "27fd5f3b0b3e144ca3e30d6e44e6183b2391820c36a97172d085d65d35695580",
+      "bytes": 388343,
+      "sha256": "49ef85a8c91ace6f4d6d9fe4a586b9ef312a01218c8ee4d2a5422061013b9a48",
       "mode": "100644"
     },
     {
@@ -2482,8 +2482,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 6253,
-      "sha256": "9a3f55517162583ef84dfd9ac0896ad3ef8f4fcbcf230ba9ef24bc66d3a1e2f0",
+      "bytes": 6180,
+      "sha256": "6760b4a3e11ba442c040c58a6dbc87ed3e2f16af07ab1953ce81b0c215efc3fb",
       "mode": "100644"
     },
     {
@@ -5302,8 +5302,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageStatePrimitiveTests.swift",
-      "bytes": 10406,
-      "sha256": "37b19753946c6199d43e3535fc8129d63337448ce45774a710a1ef572f561ad4",
+      "bytes": 11486,
+      "sha256": "1eaa912f2cfc56bb8944bef3adfb964ece12e69ce57b53bed1e1acce6dd7c551",
       "mode": "100644"
     },
     {
@@ -7086,6 +7086,102 @@
       "path": "Tests/Fixtures/column-top-glue/main.tex",
       "bytes": 311,
       "sha256": "c81448b60a6720d9ec5f83fd130aded25c8d4379d87eb23c2cf4f17a7936b940",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/README.md",
+      "bytes": 925,
+      "sha256": "7d4a966311f0e26c7475707416c41a55275d5710390978ce441a615851b4c8b2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/clamp-glue.tex",
+      "bytes": 229,
+      "sha256": "633a91fd730e965805bc87491eac7a58febe82e4e2eacae7d09b0e2044de3a4a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-clamp.tex",
+      "bytes": 229,
+      "sha256": "a601d4245020e42c1863dc1c662935e934eddc1f4c75cfab77ae7bb384986550",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-kern.tex",
+      "bytes": 214,
+      "sha256": "b2ec3651a1036731dd988d4266237adbbdf40f6547fd0e8d49e3163dde96a362",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-skip.tex",
+      "bytes": 215,
+      "sha256": "a14aea20a679205e2a7adaf6027bb16d98bcc12583221950c707bd83baf8a7e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/end-column.tex",
+      "bytes": 200,
+      "sha256": "71622a356db4f7d025df45b4826086b857eca04118faade3808942fde62243e5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/expected.json",
+      "bytes": 2995,
+      "sha256": "b7dd572f6bbc48ecf5d234343d595cf5c74565a3c663f3a2ff48ffebbddddd72",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/glue-pen.tex",
+      "bytes": 216,
+      "sha256": "8cca2fc34e982726680caa5c3dca72a9b4f561da12756bc7ecc6731f1ada41cf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/held.tex",
+      "bytes": 206,
+      "sha256": "ba25587676a1f78704d4a68528e611609361a66b82e5ddcf63454d3b015d227f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/kern-lookahead.tex",
+      "bytes": 223,
+      "sha256": "2eef2122d0d3c80aef9133f73d7a5d41e92c968524d2725de6b40a296389ab22",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/kern.tex",
+      "bytes": 214,
+      "sha256": "1550d9b0e1ebba9c6d87796d25a414a47c7e073e0e065f2e3d70ea1dd38dafe4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/negative.tex",
+      "bytes": 216,
+      "sha256": "54abf5b415dd5383831fda295beab2cb5ea4e8af4bfda7ff069f18ed79f5a8ae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/parpen.tex",
+      "bytes": 220,
+      "sha256": "c93b2dbf12d49afd7ad21b495a51c5c9ece1e0a6e3c1708f9067b3e2a5849fd6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/skip.tex",
+      "bytes": 215,
+      "sha256": "694a52d97b2df7fe82d2098740750148904b27d3307e61c6d20f99b9aac6bd67",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/zero-kern.tex",
+      "bytes": 214,
+      "sha256": "0e78e68f1a3703b9ac692233a16feeeebc1d3bd8d555829b7e605273d2a35440",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/zero.tex",
+      "bytes": 215,
+      "sha256": "b72823e51ba02e0c9bcc79bea813083bbb3aed85cf7927ddca0d22f74b0f51d9",
       "mode": "100644"
     },
     {
@@ -31560,6 +31656,12 @@
       "path": "Tools/verify_clearpage_depth.py",
       "bytes": 1809,
       "sha256": "800fb3ed254a2ced9b88edf1b38f784d90dd95c2e897b3bd7d2cddafc9e8c0b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_column_trailing_depth.py",
+      "bytes": 1535,
+      "sha256": "a62988b0638fe64e691890624d3c1ec7bc678c68fde07c6f7c4938e655a030e3",
       "mode": "100644"
     },
     {
