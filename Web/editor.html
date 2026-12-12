@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Baren 0.36 prototype · Typesetting Studio</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Baren __BAREN_VERSION__ · Typesetting Studio</title>
 <style>
 @font-face{font-family:BarenJPMincho;src:url(data:font/woff2;base64,__BAREN_JP_FONT__) format("woff2");font-display:block}
 @font-face{font-family:BarenJPGothic;src:url(data:font/woff2;base64,__BAREN_JP_GOTHIC__) format("woff2");font-display:block}
@@ -18,6 +18,7 @@ label.btn{position:relative}.btn input{position:absolute;width:1px;height:1px;op
 .tools{padding:10px 12px}.tools button,.tools label{font-size:13px}.meta{margin:0 12px 12px;font-size:12px;color:var(--muted);min-height:1.4em;overflow-wrap:anywhere}#status,#proof-note{margin:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.statusbox{padding:10px 14px;border-top:1px solid var(--line)}.statusbox[data-error=true]{background:#f7e6df;color:#823a26}
 .sheet-actions{justify-content:flex-end}.sheet-actions button{padding:4px 8px;font-size:13px}.stage{min-height:318px;max-height:75vh;overflow:auto;padding:19px 12px;display:grid;gap:14px;align-content:start;background:#d8ded1}.page{background:white;position:relative;box-shadow:0 2px 8px #172b1725;margin:0 auto;overflow:hidden}.stageframe{margin:0 auto;max-width:100%;position:relative;flex-shrink:0}.stageframe .page{margin:0;transform-origin:top left}.page svg{width:100%;height:100%;display:block}.page text{font-family:BarenRoman,serif;font-kerning:none;font-variant-ligatures:none}.details{padding:9px 13px;color:var(--muted);font-size:12px;min-height:39px;border-top:1px solid var(--line)}#placeholder{margin:3rem auto;text-align:center;color:#526559;font-size:14px}#licenses{margin:21px 0;color:var(--muted);font-size:12px}#licenses summary{cursor:pointer}#notices{padding:12px;background:var(--paper);max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere} .nojs{color:#9c402a}
 #readerPanel{padding:9px 14px;border-bottom:1px solid var(--line);font-size:14px}#readerPanel summary{cursor:pointer;font-weight:600}.reader-option{display:block;margin:10px 0}.reader-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:8px 12px}#readerFields{border:1px solid var(--line);margin:0;padding:8px 10px 12px}#readerFields legend,.reader-grid label{font-size:12px}.reader-grid input{display:block;margin-top:2px;width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:3px;font:inherit;font-variant-numeric:tabular-nums}.reader-grid input:focus-visible{outline:2px solid #ab593e}
+.files button{max-width:100%;overflow-wrap:anywhere}.files select{min-width:0;width:100%;font:13px ui-monospace,"SFMono-Regular",Consolas,monospace}
 [hidden]{display:none!important}
 @media(max-width:900px){main{padding:0 15px}.mast{padding:16px}.brand{font-size:54px}.grid{grid-template-columns: minmax(270px,.86fr) minmax(300px,1.14fr)}}
 @media(max-width:665px){.mast{gap:16px}.brand{font-size:49px}h1{font-size:17px}main{margin-top:14px;padding:0 9px}.grid{grid-template-columns:1fr}.edit{min-height:230px}.stage{max-height:66vh}.modes button{font-size:13px;padding:6px 8px}.panelhead{padding:8px 11px;min-height:43px}}
@@ -25,7 +26,7 @@ label.btn{position:relative}.btn input{position:absolute;width:1px;height:1px;op
 .tools .btn{position:relative;overflow:hidden}.tools .btn input[type=file]{top:0;left:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .page{--baren-paper-ink:#17251e;--baren-link-ink:#185a59;color:var(--baren-paper-ink)}.page a{color:var(--baren-link-ink)}
 @media print{.page{--baren-paper-ink:#000;--baren-link-ink:#000}}
-</style></head><body><header><div class="mast"><span class="brand">Baren</span><h1>Typesetting Studio · 0.36 prototype</h1></div></header><main>
+</style></head><body><header><div class="mast"><span class="brand">Baren</span><h1>Typesetting Studio · __BAREN_VERSION__</h1></div></header><main>
 <noscript><p class="nojs">Enable JavaScript to compose documents in this editor.</p></noscript>
 <nav class="modes" aria-label="Compilation mode"><button id="mode-swift" type="button">Swift / WebAssembly</button><button id="mode-local" type="button">Local reference LaTeX</button><button id="mode-proof" type="button">Reference samples</button></nav>
 <p class="caption" id="caption"></p>

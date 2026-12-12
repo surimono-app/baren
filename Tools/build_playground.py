@@ -20,6 +20,15 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 
+def source_version(cli):
+    """Identify this editor's source tree, independent of any user-loaded Wasm."""
+    versions = re.findall(r'^private let version = "([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)"$',
+                          cli, flags=re.MULTILINE)
+    if len(versions) != 1:
+        raise ValueError("Expected one Baren CLI version declaration")
+    return versions[0]
+
+
 def project(name):
     folder = ROOT / "Examples" / name
     names = sorted((file for file in folder.iterdir() if file.suffix in {".tex", ".cls", ".clo", ".sty", ".fd", ".bib", ".bst"}),
@@ -28,7 +37,9 @@ def project(name):
 
 
 def build(wasm):
+    version = source_version(read(ROOT / "Sources/BarenCLI/main.swift"))
     assets = {
+        "sourceVersion": version,
         "swift": project("fieldnote"),
         "bibliography": project("bibliography"),
         "readerTimes": project("psnfss-times"),
@@ -96,6 +107,7 @@ def build(wasm):
             assets["latinModernFonts"][name] = base64.b64encode(packed).decode("ascii")
     assets["notices"] += "\n\n" + read(RES / "BarenLatinModern-License.txt")
     values = {
+        "__BAREN_VERSION__": version,
         "__BAREN_JP_FONT__": base64.b64encode((RES / "BarenJPMincho.woff2").read_bytes()).decode("ascii"),
         "__BAREN_JP_GOTHIC__": base64.b64encode((RES / "BarenJPGothic.woff2").read_bytes()).decode("ascii"),
         "__SLANTED_FONT__": base64.b64encode((RES / "cmunsl.ttf").read_bytes()).decode("ascii"),
