@@ -2026,8 +2026,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTextAlignment.swift",
-      "bytes": 27271,
-      "sha256": "3897bb094eb46f7a3f90439b91673a48669afda63952a4330ebc68b2a435de3a",
+      "bytes": 27582,
+      "sha256": "a74cc56a7bb73617871b33582be6c32a3547539e965f98ad48698f53d9a5dd8b",
       "mode": "100644"
     },
     {
@@ -3952,8 +3952,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/AlignmentSpanTests.swift",
-      "bytes": 3440,
-      "sha256": "4322d98d8adc7b242af3c53b020d42c8173c469d73afcaeae034308d34cec20a",
+      "bytes": 4317,
+      "sha256": "60e1d954cfda7f26761300c73ddad5327e0bbb96bc41ae9df90e390de785f8f7",
       "mode": "100644"
     },
     {

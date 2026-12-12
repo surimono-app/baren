@@ -382,6 +382,10 @@ extension EngineJob {
                 if !omitted { try push(nextTemplate.before) }
                 continue
             }
+            // As in the outer text scanner, a character definition starts
+            // its own source range. In particular an escaped character
+            // must not inherit the preceding number's source column.
+            if !pending.isEmpty, case .characterConstant? = getMeaning(token) { flushText() }
             if try !expandOne(token) { try execute(token) }
         }
         guard let nextCell = entry.moreColumns else { throw fail("Missing row terminator in halign") }
