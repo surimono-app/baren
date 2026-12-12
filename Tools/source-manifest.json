@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 43682,
-      "sha256": "8b1ee06a3c5a104167bf98a7a5b92b376d5dd69bbfc19f2e4d158848c4ee2ccd",
+      "bytes": 44349,
+      "sha256": "b2d9354568f4cec4d477d82bc887188f8624eb1e0a08f61a617e805b2a5f1898",
       "mode": "100644"
     },
     {
@@ -1071,6 +1071,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/BranchLiterals.swift",
+      "bytes": 1406,
+      "sha256": "cbe52abdfbde729e618fcc75b0a8045f14c296f0b876c1074667bca1170f9ea7",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/ClassicDVI.swift",
       "bytes": 17108,
       "sha256": "2f28aefc39a7c59ba1e6601d125da6373ba09777f21a581e813ae5caa4e86f1b",
@@ -1144,8 +1150,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 92881,
-      "sha256": "9e790de6009d952c54b13a0672b4e66ff88d284de8a796cc7d0fea322bebb22a",
+      "bytes": 95095,
+      "sha256": "569bac13bfd86aa3d44da9dbb7766e87f45531befe92151b90058afa7e762083",
       "mode": "100644"
     },
     {
@@ -1288,8 +1294,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 102528,
-      "sha256": "38cdb2dfc594d87d11fbf72299ee89278618088134fce293a9c018c11e21fa26",
+      "bytes": 102817,
+      "sha256": "9c420d45244f969f2341442c0a33c63ebc900f4076bb3780052f847f11c1aad8",
       "mode": "100644"
     },
     {
@@ -2044,8 +2050,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 38470,
-      "sha256": "1792b48e7592bd4650d39be608d851ae78a095fcbaab56e8f43d0b7dca1ebc4f",
+      "bytes": 38777,
+      "sha256": "7518a701c47372b221cb4953b4d1826316ad32683222879660674acb0ce73b03",
       "mode": "100644"
     },
     {
@@ -3996,6 +4002,12 @@
       "path": "Tests/BarenCoreTests/BoxPackingBadnessTests.swift",
       "bytes": 13990,
       "sha256": "a72824948982fae5eba4cf84c5f55c1aa77c8b0d93566a1dba812f51489e61a6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BranchLiteralTests.swift",
+      "bytes": 14032,
+      "sha256": "bfa228f47ef20693b8dfffcc0c71a255f875edbca556b1ae987d622b5949a8e6",
       "mode": "100644"
     },
     {
@@ -30690,6 +30702,12 @@
       "path": "Tools/verify_box_packing_badness.py",
       "bytes": 13477,
       "sha256": "c292ac76ae92cfeae907f2a0cd01a430a22a65285f7116c647ea21225d56895e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_branch_literals.py",
+      "bytes": 5317,
+      "sha256": "74b60b70c4690c7a3fcc8b9de7e2acc267bfe19a31ba97f67e00e6b7287ea44e",
       "mode": "100644"
     },
     {

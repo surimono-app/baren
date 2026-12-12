@@ -780,10 +780,17 @@ struct BalancedMacroArgument {
 final class TeXFrame {
     var reader: TeXReader?
     var tokens: [TeXToken] {
-        didSet { borrowedTokens = nil; segmentedTokens = nil; balancedArguments = [:]; tokenCount = tokens.count }
+        didSet {
+            borrowedTokens = nil
+            segmentedTokens = nil
+            balancedArguments = [:]
+            branchLiteralLengths = nil
+            tokenCount = tokens.count
+        }
     }
     private(set) var borrowedTokens: TeXTokenSplice?
     private(set) var segmentedTokens: TeXTokenSegments?
+    private(set) var branchLiteralLengths: [Int: Int]?
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet { balancedArgumentStarts = balancedArguments.keys.sorted() }
     }
@@ -852,6 +859,11 @@ final class TeXFrame {
     var emittedEOF = false
     var restoreAt: Int?
     init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
+    init(fixedBodyOf macro: TeXMacro) {
+        tokens = macro.body
+        tokenCount = tokens.count
+        branchLiteralLengths = macro.branchLiterals
+    }
     init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }
     init(_ segments: TeXTokenSegments) { tokens = []; segmentedTokens = segments; tokenCount = segments.count }
     init(_ reader: TeXReader, restoreAt: Int?) {
