@@ -172,6 +172,15 @@ struct PGFDriver {
             case .rotation: break // Resolved after vector paths have been painted.
             case .setup: break
             case .object: break
+            case .resetTextColorProcedures:
+                guard picture, !section, textBoxStage == .text else {
+                    throw error("PGF box color reset requires a suspended text box")
+                }
+                // Clear both procedures in the VM saved by pgfs. Nested
+                // pictures inherit the reset. Current ink and the DVI color
+                // stack stay intact, and pgfr restores the saved definitions.
+                state.strokeColor = nil
+                state.fillColor = nil
             case .origin:
                 if picture, textBoxStage == .text, !section,
                    let parentOrigin = origin, let depth = textBoxSavedDepth {
