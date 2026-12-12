@@ -22,7 +22,10 @@ enum NativeColumnNode {
 
 struct NativeFloatRegister: Sendable {
     let number: Int
+    let placement: Int64
     let tokens: [TeXToken]
+    // @resethfps promotes an unsuccessful h-only placement to ht.
+    var deferredPlacement: Int64 { placement & 15 == 1 ? placement + 2 : placement }
 }
 
 struct NativeFloatBox {
@@ -88,6 +91,10 @@ struct NativeColumnMaterial {
     // footins is separate from box 255. Its writes are still pending copies
     // until the original insertion lists have been packed and checked.
     var footnotes: [ColumnFootnote] = []
+    // The following boxes remain in the placement queue. In particular
+    // deferredOperations must not transfer their pending writes to box 255.
+    var waitingFloats: [NativeFloatBox] = []
+    var waitingDestinations: [String] = []
 
     var deferredOperations: [Int] {
         let ordinary = Self.operations(in: nodes)
@@ -111,6 +118,8 @@ struct NativeColumnMaterial {
         var reasons = Self.unsupportedNodes(nodes)
         if let floatQueues {
             reasons += Self.unsupportedNodes(floatQueues.inPlacementOrder.map(NativeColumnNode.inTextFloat))
+        } else if !waitingFloats.isEmpty {
+            reasons += Self.unsupportedNodes(waitingFloats.map(NativeColumnNode.inTextFloat))
         } else if hasFloatingMaterial {
             reasons.append("Floating material requires a separate ownership handoff")
         }
@@ -153,7 +162,7 @@ struct NativeColumnMaterial {
                                packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                                emptyWrite: () throws -> PackedVerticalNode) throws -> [StoredHorizontalBox] {
         var result: [StoredHorizontalBox] = []
-        for box in floatQueues?.inPlacementOrder ?? [] {
+        for box in floatQueues?.inPlacementOrder ?? waitingFloats {
             let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
                                            packFloat: packFloat, emptyWrite: emptyWrite)
             result.append(try packFloat(box, children, &layout))

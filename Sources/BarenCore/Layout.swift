@@ -204,8 +204,16 @@ struct ParagraphLayout {
     private var columnRule: Int64 = 0
     private var measure: Int64 { columnWidth ?? textWidth }
     private var bodyColumnHeight: Int64 { textHeight - (columnHeading?.height ?? 0) - spanningReserve }
+    // The room remaining after reservations is independent of both
+    // textheight and a manual vsize (the current page builder's goal).
+    private var assignedColumnHeight: Int64?
+    private var packedColumnHeight: Int64 { assignedColumnHeight ?? bodyColumnHeight }
+    private var roomBeforeReservations: Int64?
+    private var currentColumnRoom: Int64 {
+        (roomBeforeReservations ?? bodyColumnHeight) - topReserve - bottomReserve
+    }
     var outputColumnDimensions: (height: Int64, room: Int64) {
-        enclosingLayouts.last?.outputColumnDimensions ?? (bodyColumnHeight, bodyColumnHeight - topReserve - bottomReserve)
+        enclosingLayouts.last?.outputColumnDimensions ?? (packedColumnHeight, currentColumnRoom)
     }
     // LaTeX saves the completed left column until its partner is ready.
     // Both columns' deferred writes are expanded only at physical shipout.
@@ -705,6 +713,7 @@ struct ParagraphLayout {
     private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
     var releaseStockFloatRegisters: (([NativeFloatRegister]) throws -> Void)?
+    var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?
     private var inTextRegisters: [NativeFloatRegister] = []
     private var spanningTop: [TypesetFloat] = []
     var floatQueueOccupancy: FloatQueueOccupancy {
@@ -1734,7 +1743,7 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             try drainPendingNativeSourceContributions()
-            if !holdHeadingBreak { try considerBreak(value, beforeLastGlue: true); glueBreakAllowed = false }
+            if !holdHeadingBreak { try insertParagraphPenalty(value) }
         case let .horizontalGap(amount, point):
             lastHorizontalGlue = nil
             appendGap(amount, at: point)
@@ -2360,10 +2369,30 @@ struct ParagraphLayout {
         try insertVerticalGlue(replacement)
     }
 
-    mutating func insertVerticalPenalty(_ penalty: Int64) throws {
+    // \addpenalty preserves the last skip and cancels both it and the
+    // outstanding depth before the penalty. A cut keeps the cancellation,
+    // while the replacement glues disappear at the next page top.
+    private mutating func insertParagraphPenalty(_ penalty: Int64) throws {
+        guard let skip = lastVerticalGlue, skip.widthSP != 0 else {
+            try insertVerticalPenalty(penalty)
+            return
+        }
+        let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+        let depth = previous == -1000 * sp ? 0 : min(previous, maxDepth)
+        guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
+            throw BarenError("Vertical glue arithmetic overflow")
+        }
+        try insertVerticalGlue(negatedVerticalGlue(cancel))
+        try insertVerticalPenalty(penalty, afterDepthCancellation: true)
+        if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
+        try insertVerticalGlue(skip)
+    }
+
+    mutating func insertVerticalPenalty(_ penalty: Int64, afterDepthCancellation: Bool = false) throws {
         try drainPendingNativeSourceContributions()
         contributedPendingShrink = pendingVerticalFlex.shrink
-        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true)
+        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true,
+                                             afterDepthCancellation: afterDepthCancellation)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
@@ -2433,7 +2462,7 @@ struct ParagraphLayout {
                                        flex: flex, penalty: point.penalty)
         }
         let box = boxes[point.cut.boxes - 1]
-        return PageBreakCost.score(total: total(at: box) + point.trailingWidth, goal: goal,
+        return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: goal,
                                    flex: box.cumulativeFlex + flex, penalty: point.penalty)
     }
 
@@ -2445,20 +2474,14 @@ struct ParagraphLayout {
     }
 
     @discardableResult
-    private mutating func considerBreak(_ penalty: Int64, beforeLastGlue: Bool = false, atGlue: Bool = false,
-        hasNativePenaltyNode: Bool = false) throws -> Bool {
+    private mutating func considerBreak(_ penalty: Int64, atGlue: Bool = false,
+        hasNativePenaltyNode: Bool = false, afterDepthCancellation: Bool = false) throws -> Bool {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
             let generation = nativeOutputReturnGeneration
             var width = pendingVerticalWidth
-            var flex = pendingVerticalFlex
-            if beforeLastGlue, let glue = lastVerticalGlue, glue.widthSP != 0 {
-                width -= glue.widthSP + min(previousLine?.depth ?? 0, activeMaxDepth)
-                var excluded = PageFlex()
-                try excluded.add(glue)
-                flex = flex - excluded
-            }
+            let flex = pendingVerticalFlex
             var cut = currentCut()
             var depth = pendingOutputDepth
             if atGlue, let kern = pendingBreakBeforeKern {
@@ -2466,11 +2489,9 @@ struct ParagraphLayout {
                 depth = kern.outputDepth
                 if recordsNativeColumnNodes, case .kern? = nativeColumnNodes.last { cut.nativeNodes -= 1 }
             }
-            if beforeLastGlue, lastVerticalGlue?.widthSP != 0, recordsNativeColumnNodes {
-                if case .glue? = nativeColumnNodes.last { cut.nativeNodes -= 1 }
-            }
             let point = PageBreakPoint(cut: cut, penalty: penalty, trailingWidth: width,
                                       trailingFlex: flex, atGlue: atGlue, contributedDepth: depth,
+                                      afterDepthCancellation: afterDepthCancellation,
                                       hasNativePenaltyNode: hasNativePenaltyNode && recordsNativeColumnNodes)
             let cost = remember(point)
             guard cost == PageBreakCost.awful || penalty <= -PageBreakCost.forbidden,
@@ -2500,7 +2521,7 @@ struct ParagraphLayout {
             // LaTeX's newpage subtracts positive prevdepth before vfil
             // transfers the page's held depth into page_total. Ordinary
             // penalties do not perform that cancellation.
-            let previous = previousDepthOverride ?? boxes.last?.depth ?? 0
+            let previous = previousDepthOverride ?? boxes.last?.outerPreviousDepth ?? 0
             let cancelledDepth = previous > 0 ? min(previous, maxDepth) : 0
             let outputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth) - cancelledDepth
             let end = PageBreakPoint(cut: currentCut(), penalty: -10_000, bottomFill: true,
@@ -2568,8 +2589,8 @@ struct ParagraphLayout {
         var beforeBody = topFlex
         // LaTeX packs the chosen body to colht even when a manual vsize
         // assignment made TeX choose an earlier breakpoint.
-        let packingGoal = columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0)
-        var delta = packingGoal - (last.map(total(at:)) ?? 0) - point.trailingWidth - columnTopGlue.widthSP
+        let packingGoal = assignedColumnHeight ?? (columnPackingGoal + (holdingInserts > 0 ? footnoteReserve : 0))
+        var delta = packingGoal - (last.map(total(at:)) ?? 0) - point.widthFromBaseline - columnTopGlue.widthSP
         if placesFootnotes || !topFloats.isEmpty || !bottomFloats.isEmpty {
             let above = try FloatListMetrics(topFloats, active: floatGlues)
             let below = try FloatListMetrics(bottomFloats, active: floatGlues)
@@ -2577,9 +2598,9 @@ struct ParagraphLayout {
             // LaTeX's clearpage wraps an otherwise empty body to the frozen
             // page goal before ejecting a column containing only insertions.
             let cancelledDepth = withBottomFill && placesFootnotes
-                ? min(max(0, previousDepthOverride ?? last?.depth ?? 0), maxDepth) : 0
+                ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
             let body = (last.map { $0.baseline + $0.depth - origin } ?? pageGoal) + point.trailingWidth - cancelledDepth
-            delta = bodyColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
+            delta = packedColumnHeight - columnTopGlue.widthSP - body - above.height - below.height - outputFootnoteHeight
             all = all + above.flex + below.flex
             beforeBody = topFlex + above.flex
             if let skip = outputFootnoteSkip {
@@ -2663,7 +2684,7 @@ struct ParagraphLayout {
             }
         }
         if point.bottomFill {
-            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
+            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].outerPreviousDepth : 0)
             if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
             originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
         }
@@ -2694,6 +2715,21 @@ struct ParagraphLayout {
             // with inf_penalty, just like a currently selected penalty.
             contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
         }
+        // A deferred register is visible to the live output group, but its
+        // physical placement and original operations still belong to a future
+        // column. Do not detach this list as for the final clearpage.
+        var waiting: [NativeFloatBox] = []
+        if useLiveColumn, !useCustomOutput, !deferredFloats.isEmpty,
+           openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty,
+           firstColumn == nil, topFloats.isEmpty, bottomFloats.isEmpty,
+           columnFootnotes.isEmpty || transfersNotes {
+            for item in deferredFloats {
+                guard !item.placement.spanning, let box = item.nativeBox else {
+                    throw EngineDiagnostic(point: item.source, reason: "A deferred float has no single-column register")
+                }
+                waiting.append(box)
+            }
+        }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
             selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
@@ -2705,7 +2741,8 @@ struct ParagraphLayout {
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
-            footnotes: transfersNotes ? columnFootnotes : [])
+            footnotes: transfersNotes ? columnFootnotes : [], waitingFloats: waiting,
+            waitingDestinations: waiting.isEmpty ? [] : deferredFloatDestinations)
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
@@ -3111,6 +3148,10 @@ struct ParagraphLayout {
         case .verticalPageSize(let value):
             // Inner vertical lists are boxes, not independent TeX pages.
             if enclosingLayouts.isEmpty { verticalPageSize = value }
+        case .columnHeight(let value):
+            if enclosingLayouts.isEmpty { assignedColumnHeight = value }
+        case .columnRoom(let value):
+            if enclosingLayouts.isEmpty { roomBeforeReservations = value + topReserve + bottomReserve }
         case .currentPageGoal(let value):
             if enclosingLayouts.isEmpty, !boxes.isEmpty || !columnFootnotes.isEmpty { pageGoal = value }
         case let .currentPageShrink(value, includingContributions):
@@ -3357,8 +3398,11 @@ struct ParagraphLayout {
                 pages[index] = first.page
             }
         }
+        // The stock single column has zero depth. A changed colht sets
+        // the height of its output box, independently of the frozen vsize.
+        let stockHeight = !floatOnly && columnWidth == nil ? assignedColumnHeight : nil
         try composeRunningMaterial(at: index, writes: &writes, marks: marks, outputMarks: outputMarks,
-                                   nativeColumnDimensions: nativeColumnDimensions)
+            nativeColumnDimensions: nativeColumnDimensions ?? stockHeight.map { ($0, 0) })
         let locations = try pages[index].takeDeferredLocations()
         var occurrences: [Int: Int] = [:]
         let shipped = writes.map { id -> ShippedTeXOperation in
@@ -3416,6 +3460,8 @@ struct ParagraphLayout {
     }
 
     private mutating func resetColumnFloats() {
+        assignedColumnHeight = nil
+        roomBeforeReservations = nil
         columnLimits = columnWidth == nil ? nextLimits : nextLimits?.forColumn(height: bodyColumnHeight)
         topFloats.removeAll(keepingCapacity: true)
         bottomFloats.removeAll(keepingCapacity: true)
@@ -3579,6 +3625,19 @@ struct ParagraphLayout {
                     original.fragments.removeAll { $0.verticalAdjustment != nil }
                 }
             }
+            // A non-font kern ends TeX's lookahead for letters. The stock
+            // shaper may hyphenate the run before it, but must not feed the
+            // kern or following text (possibly in another font) to the TFM.
+            var afterKern = ArraySlice<Fragment>()
+            if fontProfile == .computerModern, original.fragments.count > 1, trailingAdjustments.isEmpty,
+               let boundary = original.fragments.firstIndex(where: { $0.explicitKern }), boundary > 0,
+               original.fragments[boundary...].allSatisfy({ fragment in
+                   fragment.explicitKern || (!fragment.text.isEmpty && fragment.encodedGlyph == nil
+                       && fragment.text.utf8.allSatisfy { $0 < 128 })
+               }) {
+                afterKern = original.fragments[boundary...]
+                original.fragments.removeSubrange(boundary...)
+            }
             guard (original.gapBefore > 0 || !original.additionalLeading.isEmpty), original.hyphenAtBreak == nil, original.discretionary == nil,
                   original.breakPenalty == 0 || original.endsWithExplicitPenalty,
                   original.packedSpans.isEmpty,
@@ -3618,11 +3677,17 @@ struct ParagraphLayout {
                 let reconstructed = reconstitutedHyphenationWord(original, letters: alphabetic.count,
                                                                   separatesPunctuation: separatesPunctuation)
                 var pieces = try stockDiscretionaries(reconstructed, bytes: bytes, positions: cuts.sorted(), face: stock)
-                if !pieces.isEmpty { pieces[pieces.count - 1].fragments += trailingAdjustments }
+                if !pieces.isEmpty {
+                    pieces[pieces.count - 1].fragments += trailingAdjustments
+                    if !afterKern.isEmpty {
+                        try appendKernSuffix(afterKern, to: &pieces[pieces.count - 1])
+                    }
+                }
                 guard resulting.count + pieces.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
                 resulting.append(contentsOf: pieces)
                 continue
             }
+            guard afterKern.isEmpty else { resulting.append(unsplit); continue }
             if let stock, !cuts.isEmpty {
                 let text = String(decoding: bytes, as: UTF8.self)
                 let full = try stock.shape(text, at: first.size).glyphs
@@ -3680,6 +3745,24 @@ struct ParagraphLayout {
         }
         guard resulting.count <= 8192 else { throw BarenError("Paragraph exceeds 8192 breakpoints") }
         words = resulting
+    }
+
+    // This suffix is present in both the broken and unbroken alternatives,
+    // always on the last piece. Its width cancels in the suffix correction.
+    private func appendKernSuffix(_ suffix: ArraySlice<Fragment>, to piece: inout Word) throws {
+        for fragment in suffix {
+            piece.fragments.append(fragment)
+            piece.width += fragment.width
+            if let width = piece.prefixWidth { piece.prefixWidth = width + fragment.width }
+            guard !fragment.text.isEmpty else { continue }
+            let face = try StockTextFace.select(fragment.font, at: fragment.size)
+            for glyph in try face.shape(fragment.text, at: fragment.size).glyphs {
+                let height = face.metrics.height(of: glyph.slot, at: fragment.size) ?? 0
+                let depth = face.metrics.depth(of: glyph.slot, at: fragment.size) ?? 0
+                piece.height = max(piece.height, height - fragment.shiftedBaselineSP)
+                piece.depth = max(piece.depth, depth + fragment.shiftedBaselineSP)
+            }
+        }
     }
 
     private func reconstitutedHyphenationWord(_ original: Word, letters: Int,
@@ -6216,34 +6299,40 @@ extension ParagraphLayout {
         self = enclosing
     }
 
-    private func negativeFloatSkip(_ glue: TeXGlue) -> TeXGlue {
+    private func negatedVerticalGlue(_ glue: TeXGlue) -> TeXGlue {
         TeXGlue(widthSP: -glue.widthSP,
             stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
             shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
     }
 
+    // Special output assigns vsize from colroom before the held material
+    // reaches build_page again. A manually shortened vsize only governs the
+    // initial cut, never a fresh penalty following an admitted here-float.
+    private mutating func restoreFloatColumnGoal() {
+        verticalPageSize = roomBeforeReservations == nil ? nil : currentColumnRoom
+        guard !needPage else { return }
+        if roomBeforeReservations != nil { columnPackingGoal = currentColumnRoom - footnoteReserve }
+        pageGoal = columnPackingGoal
+        bestCandidate = nil
+        bestCost = PageBreakCost.awful
+        for (i, candidate) in candidates.enumerated() {
+            let cost = score(candidate)
+            if cost <= bestCost { bestCost = cost; bestCandidate = i }
+        }
+    }
+
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool) throws {
         observeVerticalNode(nil)
+        var restoredGoal = false
         defer {
-            // LaTeX's special output reinserts the held page and then
-            // globally assigns vsize from colroom, even without shipout.
-            // The reinserted page freezes the resulting standard goal.
-            verticalPageSize = nil
-            if !needPage {
-                pageGoal = columnPackingGoal
-                bestCandidate = nil
-                bestCost = PageBreakCost.awful
-                for (i, candidate) in candidates.enumerated() {
-                    let cost = score(candidate)
-                    if cost <= bestCost { bestCost = cost; bestCandidate = i }
-                }
-            }
+            if !restoredGoal { restoreFloatColumnGoal() }
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
                 columnDimensions: outputColumnDimensions))
         }
-        // A float's output penalty can expose a preceding legal page break
-        // before the kernel is called to decide which column owns the float.
-        if verticalCall, let last = boxes.last, total(at: last) + pendingVerticalWidth > pageGoal {
+        // A migrated float contributes its special penalty after the line.
+        // As for a vertical call, an overfull page may have to break before
+        // deciding which column owns this box and its pending operations.
+        if let last = boxes.last, total(at: last) + pendingVerticalWidth > pageGoal {
             try considerBreak(0)
             try prepareFloatColumn()
         }
@@ -6262,8 +6351,9 @@ extension ParagraphLayout {
         let blocked = deferredFloats.contains { $0.placement.type == p.type }
         let atBottom = bottomFloats.contains { $0.placement.type == p.type }
         let count = topFloats.count + bottomFloats.count + inTextKinds.count
-        let available = bodyColumnHeight - topReserve - bottomReserve - footnoteReserve
+        let available = currentColumnRoom - footnoteReserve
         if blocked || (!flexible && count >= limits.totalCount) {
+            if let register = p.register { try deferStockFloatRegister?(register, box.source) }
             deferredFloats.append(box)
             return
         }
@@ -6272,7 +6362,10 @@ extension ParagraphLayout {
             let afterHereTest = p.options.contains("h") && !atBottom ? used + p.inTextSep.widthSP : used
             if reserveAtMargin(box, used: afterHereTest, mayMoveHereToTop: false) {
                 try ejectCrowdedFloatColumn()
-            } else { deferredFloats.append(box) }
+            } else {
+                if let register = p.register { try deferStockFloatRegister?(register, box.source) }
+                deferredFloats.append(box)
+            }
             return
         }
 
@@ -6286,7 +6379,7 @@ extension ParagraphLayout {
                 // addpenalty cancels a nonzero last skip, then restores it
                 // after the penalty. Preserve both nodes for unvbox/vsplit.
                 if !holdHeadingBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
-                    nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+                    nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
                     nativeColumnNodes.append(.penalty(penalties.interline))
                     nativeColumnNodes.append(.glue(skip))
                 } else {
@@ -6304,7 +6397,8 @@ extension ParagraphLayout {
         pages[page].appendContents(of: box.material, x: left, y: y)
         pendingIO[page, default: []].append(contentsOf: box.writes)
         let bottom = y + box.height
-        boxes.append(PageBox(start: cut, baseline: bottom, height: box.height, depth: 0, cumulativeFlex: flex))
+        boxes.append(PageBox(start: cut, baseline: bottom, height: box.height, depth: 0,
+                             cumulativeFlex: flex, preservedPreviousDepth: previousDepthOverride ?? preceding?.outerPreviousDepth ?? previousLine?.depth))
         hasBody = true
         // A here-float consumes the heading's no-break state just as the
         // kernel's addtocurcol does before appending the float box.
@@ -6326,6 +6420,8 @@ extension ParagraphLayout {
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
         contributedPendingShrink = 0
+        restoreFloatColumnGoal()
+        restoredGoal = true
         let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
@@ -6335,7 +6431,7 @@ extension ParagraphLayout {
             nativeColumnNodes.append(.glue(p.inTextSep))
             if verticalCall {
                 let skip = pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)
-                nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+                nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
             }
         }
         pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
@@ -6364,7 +6460,7 @@ extension ParagraphLayout {
         guard flexible || count < limits.totalCount else { return false }
         let topGap = topFloats.isEmpty ? p.textSep.widthSP : p.floatSep.widthSP
         let bottomGap = bottomFloats.isEmpty ? p.textSep.widthSP : p.floatSep.widthSP
-        let available = bodyColumnHeight - topReserve - bottomReserve - footnoteReserve
+        let available = currentColumnRoom - footnoteReserve
         let topAttempt = permitTop && (flexible || topFloats.count < limits.topCount)
         let required = used + box.height + (topAttempt ? topGap : 0)
         if topAttempt && !inTextKinds.contains(p.type) && !bottomFloats.contains(where: { $0.placement.type == p.type }),
@@ -6399,7 +6495,7 @@ extension ParagraphLayout {
         let last = breakPoint.flatMap { $0.cut.boxes > 0 ? boxes[$0.cut.boxes - 1] : nil }
         let pageTop = top - firstBaselineOffset
         let cancelledDepth = breakPoint?.bottomFill == true && placesFootnotes
-            ? min(max(0, previousDepthOverride ?? last?.depth ?? 0), maxDepth) : 0
+            ? min(max(0, previousDepthOverride ?? last?.outerPreviousDepth ?? 0), maxDepth) : 0
         let bodyHeight = (last.map { $0.baseline + $0.depth } ?? pageTop) - pageTop - cancelledDepth
             + (breakPoint?.trailingWidth ?? 0) + outputFootnoteHeight
         var bodyFlex = (last?.cumulativeFlex ?? PageFlex()) + (breakPoint?.trailingFlex ?? PageFlex())
@@ -6410,7 +6506,7 @@ extension ParagraphLayout {
         var topFlex = PageFlex()
         try topFlex.add(columnTopGlue)
         all = all + topFlex
-        let adjustment = PageGlueSet(delta: bodyColumnHeight - columnTopGlue.widthSP - above.height - bodyHeight - below.height, flex: all)
+        let adjustment = PageGlueSet(delta: packedColumnHeight - columnTopGlue.widthSP - above.height - bodyHeight - below.height, flex: all)
 
         var position = pageTop + columnTopGlue.widthSP, prefix = topFlex
         for (i, box) in topBoxes.enumerated() {
@@ -6528,7 +6624,7 @@ extension ParagraphLayout {
     // The kernel's @emptycol ships top and bottom lists on a text page when
     // their reservation leaves less than one and a half baselines for text.
     private mutating func ejectCrowdedFloatColumn() throws {
-        let room = bodyColumnHeight - topReserve - bottomReserve
+        let room = currentColumnRoom
         guard needPage, room < textHeight, room < leading * 3 / 2 else { return }
         try ensurePage(preparingFloats: false)
         let cut = currentCut()

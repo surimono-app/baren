@@ -57,7 +57,7 @@ extension EngineJob {
         try writeCount(number, value: placement, global: true)
         setTokenMacro("@freelist", Array(free.body.dropFirst(2)), global: true)
         setTokenMacro("@currbox", [register])
-        return NativeFloatRegister(number: number, tokens: [marker, register])
+        return NativeFloatRegister(number: number, placement: placement, tokens: [marker, register])
     }
 
     // Stock output owns the paint directly. Live @makecol and @makefcolumn
@@ -301,10 +301,13 @@ extension EngineJob {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
-        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeFloatBox) {
+        func emptyWrite() throws -> PackedVerticalNode {
             let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
             return .deferredIO(id, savesPosition: false, source)
         }
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID,
+                                       packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        let waitingBoxes = try packWaitingFloats(column, in: &measurement, emptyWrite: emptyWrite)
         pageProbe = measurement
         let footnoteRegister = try exposeNativeFootnotes(column.footnotes, at: source)
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
@@ -329,6 +332,7 @@ extension EngineJob {
             discardStandardOutputEntry(scope)
             pageDiscardList.removeAll(keepingCapacity: true)
         }
+        let waiting = try exposeWaitingFloats(column.waitingFloats, boxes: waitingBoxes)
         // box255 exists before this first assignment, so a chained
         // afterassignment can inspect it and then the real outputbox transfer.
         let program = [controlToken("let"), controlToken("par"), controlToken("@@par"), controlToken("@makecol")]
@@ -386,7 +390,10 @@ extension EngineJob {
         isApplyingPageCounterActions = false
         isMeasuringNativeColumn = false
         pageProbe = nil
-        return try consume(result, layout)
+        try validateWaitingFloats(waiting, column: column, boxes: waitingBoxes, depth: scope.depth)
+        let value = try consume(result, layout)
+        try validateWaitingFloats(waiting, column: column, boxes: waitingBoxes, depth: scope.depth)
+        return value
     }
 
     func advanceNativeColumnProbe() throws {

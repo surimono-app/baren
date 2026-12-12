@@ -60,6 +60,9 @@ struct PageBox {
     let height: Int64
     let depth: Int64
     var cumulativeFlex: PageFlex
+    // A here-float has zero box depth but leaves the outer prevdepth intact.
+    var preservedPreviousDepth: Int64?
+    var outerPreviousDepth: Int64 { preservedPreviousDepth ?? depth }
 }
 
 struct PageBreakPoint {
@@ -74,6 +77,11 @@ struct PageBreakPoint {
     // Page_total absorbs the held box depth when glue or a kern enters.
     // This observation is separate from the layout's baseline arithmetic.
     var contributedDepth: Int64 = 0
+    // After addpenalty's depth cancellation, scoring from a baseline must
+    // include the absorbed depth. Marginal floats and footnotes already
+    // measure from the bottom of the last box and use the raw glue width.
+    var afterDepthCancellation = false
+    var widthFromBaseline: Int64 { trailingWidth + (afterDepthCancellation ? contributedDepth : 0) }
     // Only a real penalty node is rewritten when fire_up selects it.
     // Synthetic layout opportunities can have the same numeric penalty.
     var hasNativePenaltyNode = false

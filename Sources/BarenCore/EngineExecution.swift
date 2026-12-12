@@ -69,7 +69,9 @@ extension EngineJob {
     func setDimension(_ name: String, _ d: Int64, global: Bool) throws {
         // Finish earlier page-builder events before an explicit assignment
         // replaces the value restored by the standard output routine.
-        if name == "vsize", document { try synchronizeOutputParameters() }
+        if document, name == "vsize" || name == "@colht" || name == "@colroom" {
+            try synchronizeOutputParameters()
+        }
         guard state.dimensions[name] != nil else { throw fail("Undefined length register " + name) }
         guard (-1_073_741_823...1_073_741_823).contains(d) else { throw fail("Dimension overflow") }
         recordRunningPageResetValue(name, global: global)
@@ -119,6 +121,13 @@ extension EngineJob {
             // page builder freezes this value when its first box arrives.
             emit(.outputParameter(.verticalPageSize(d), global: global))
         }
+        // Inside a standard page action the column is already packed.
+        // Its local assignments and kernel reset are observed by TeX's
+        // hooks, not new input for the suspended page builder.
+        if document, name == "@colht", standardOutputPageContext == nil {
+            emit(.outputParameter(.columnHeight(d), global: global))
+        }
+        if document, name == "@colroom", standardOutputPageContext == nil { emit(.outputParameter(.columnRoom(d), global: global)) }
         if name == "columnseprule" { emit(.columnSeparatorRule(d)) }
         if tracksColumnShipouts, name == "textheight" { markSpanningSettingsChanged(global: global) }
         if usesColumnGeometry, document, Self.columnOriginRegisters.contains(name) {
@@ -361,6 +370,14 @@ extension EngineJob {
         }
         if document, state.dimensions["vsize"] != previous.dimensions["vsize"], let value = previous.dimensions["vsize"] {
             emit(.outputParameter(.verticalPageSize(value), global: false))
+        }
+        if document, standardOutputPageContext == nil, state.dimensions["@colht"] != previous.dimensions["@colht"],
+           let value = previous.dimensions["@colht"] {
+            emit(.outputParameter(.columnHeight(value), global: false))
+        }
+        if document, standardOutputPageContext == nil, state.dimensions["@colroom"] != previous.dimensions["@colroom"],
+           let value = previous.dimensions["@colroom"] {
+            emit(.outputParameter(.columnRoom(value), global: false))
         }
         if state.unsupportedHead != previous.unsupportedHead { emit(.runningHeadError(previous.unsupportedHead)) }
         if state.pageStyle != previous.pageStyle || state.classHeadID != previous.classHeadID {
