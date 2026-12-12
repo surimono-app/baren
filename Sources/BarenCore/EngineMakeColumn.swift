@@ -11,10 +11,10 @@ extension EngineJob {
     \def\@midlist{}
     \def\@combinefloats{%
       \ifx\@toplist\@empty\else
-        \errmessage{Nonempty top floats in an explicit make-column call are unsupported}%
+        \@cflt
       \fi
       \ifx\@botlist\@empty\else
-        \errmessage{Nonempty bottom floats in an explicit make-column call are unsupported}%
+        \@cflb
       \fi}
     \gdef\@makecol{%
       \ifvoid\footins \setbox\@outputbox\box\@cclv
@@ -35,5 +35,36 @@ extension EngineJob {
         \vskip-\dimen@
         \@textbottom}%
       \global\maxdepth\@maxdepth}
+    """#
+
+    // ltoutput.dtx. Accumulate the float list in its own vbox before
+    // unboxing either side of the page. The final floatsep is cancelled,
+    // not removed: an output wrapper can inspect the original glue nodes.
+    static let marginFloatDefinitions = #"""
+    \let\topfigrule\relax
+    \let\botfigrule\relax
+    \def\@comflelt#1{%
+      \setbox\@tempboxa\vbox{\unvbox\@tempboxa\box#1\vskip\floatsep}}
+    \def\@cflt{%
+      \let\@elt\@comflelt
+      \setbox\@tempboxa\vbox{}%
+      \@toplist
+      \setbox\@outputbox\vbox{%
+        \boxmaxdepth\maxdepth
+        \unvbox\@tempboxa\vskip-\floatsep
+        \topfigrule\vskip\textfloatsep\unvbox\@outputbox}%
+      \let\@elt\relax
+      \xdef\@freelist{\@freelist\@toplist}%
+      \global\let\@toplist\@empty}
+    \def\@cflb{%
+      \let\@elt\@comflelt
+      \setbox\@tempboxa\vbox{}%
+      \@botlist
+      \setbox\@outputbox\vbox{%
+        \unvbox\@outputbox\vskip\textfloatsep\botfigrule
+        \unvbox\@tempboxa\vskip-\floatsep}%
+      \let\@elt\relax
+      \xdef\@freelist{\@freelist\@botlist}%
+      \global\let\@botlist\@empty}
     """#
 }

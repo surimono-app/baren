@@ -100,9 +100,47 @@ final class ExplicitMakeColumnTests: XCTestCase {
         }
     }
 
+    func testExplicitTopAndBottomQueuesMatchFrozenInputs() throws {
+        try compare("negative/top-float.tex")
+        try compare("negative/bottom-float.tex")
+    }
+
+    func testExplicitFloatQueuesConsumeInListOrderAndKeepRulesAndDelayedWrites() throws {
+        let source = #"""
+        \documentclass{article}
+        \pagestyle{empty}\makeatletter
+        \begin{document}
+        \begingroup
+        \@colht=105pt\let\@texttop\relax\let\@textbottom\relax
+        \let\backup\@makecol
+        \def\@toplist{}\def\@botlist{}
+        \setbox255=\vbox{\hbox{Ag}\write16{FL=Body/\thepage}}
+        \setbox\bx@A=\vbox{\hbox{F1}\write16{FL=F1/\thepage}}
+        \setbox\bx@B=\vbox{\hbox{F2}\write16{FL=F2/\thepage}}
+        \setbox\bx@C=\vbox{\hbox{F3}\write16{FL=F3/\thepage}}
+        \def\@toplist{\@elt\bx@C\@elt\bx@A}\def\@botlist{\@elt\bx@B}
+        \def\@freelist{}
+        \def\topfigrule{\hrule width20pt height1pt\write16{FL=trule}}\def\botfigrule{\hrule width12pt height2pt\write16{FL=brule}}
+        \backup
+        \def\@elt#1{\typeout{QUE=\number#1/\ifvoid#1v\else t\fi}}\@freelist\let\@elt\relax
+        \typeout{END=\ifx\@toplist\@empty T\fi/\ifx\@botlist\@empty B\fi/\number\wd\@outputbox/\number\ht\@outputbox/\number\dp\@outputbox}
+        \box\@outputbox
+        \endgroup
+        \noindent X\end{document}
+        """#
+        let doc = try compile(source)
+        let events = doc.messages.filter {
+            $0.hasPrefix("QUE=") || $0.hasPrefix("END=") || $0.hasPrefix("FL=")
+        }
+        XCTAssertEqual(events, [
+            "QUE=250/v", "QUE=252/v", "QUE=251/v", "END=T/B/1310720/6881280/0",
+            "FL=F3/1", "FL=F1/1", "FL=trule", "FL=Body/1", "FL=brule", "FL=F2/1"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP), [20 * 65536, 12 * 65536])
+    }
+
     func testUnrepresentedColumnMaterialRemainsAnExplicitBoundary() throws {
         for (name, reason) in [
-            ("top-float", "Nonempty top floats"), ("bottom-float", "Nonempty bottom floats"),
             ("enlarged-page", "An enlarged-page insertion"),
             ("enlarged-afterassignment", "An enlarged-page insertion"),
             ("enlarged-live-combine", "An enlarged-page insertion")

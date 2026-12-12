@@ -303,7 +303,7 @@ extension EngineJob {
             EngineJob.bodySeriesDefaultDefinitions, EngineJob.bodyFontExtractionDefinitions,
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
-            EngineJob.addPenaltyDefinitions].joined(separator: "\n")
+            EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {
