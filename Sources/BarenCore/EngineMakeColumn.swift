@@ -4,8 +4,9 @@ extension EngineJob {
     // Keep a real, saveable meaning for the kernel column builder. A caller
     // supplies actual box registers; the ordinary box primitives preserve
     // child lists, delayed writes, callbacks and local/global assignments.
-    // The native page builder still needs a separate material handoff before
-    // it can invoke a changed @makecol on an automatically selected column.
+    // A nonvoid footins is an actual vertical register. Run the current
+    // separator under the color group when unboxing it, after box 255.
+    // Keep the line count stable for later sources in the composite kernel.
     static let makeColumnDefinitions = #"""
     \def\@midlist{}
     \def\@combinefloats{%
@@ -16,10 +17,10 @@ extension EngineJob {
         \errmessage{Nonempty bottom floats in an explicit make-column call are unsupported}%
       \fi}
     \gdef\@makecol{%
-      \ifvoid\footins\else
-        \errmessage{Footnotes in an explicit make-column call are unsupported}%
-      \fi
-      \setbox\@outputbox\box\@cclv
+      \ifvoid\footins \setbox\@outputbox\box\@cclv
+      \else \setbox\@outputbox\vbox{\boxmaxdepth\@maxdepth
+        \unvbox\@cclv\vskip\skip\footins
+        \color@begingroup\normalcolor\footnoterule\unvbox\footins\color@endgroup}\fi
       \let\@elt\relax
       \xdef\@freelist{\@freelist\@midlist}%
       \global\let\@midlist\@empty

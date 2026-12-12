@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 42867,
-      "sha256": "e50266e9b96a3b44f507f266ad2f85234bf26fccd2ad36aaf77f908c43d39a88",
+      "bytes": 42885,
+      "sha256": "7a8c6b0caa69a4ca6f3838a67c5e8ecbc401e58e5401cbef5f96bb47c2f8ce9b",
       "mode": "100644"
     },
     {
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMakeColumn.swift",
-      "bytes": 1572,
-      "sha256": "061c1a399ba03c4a44f3674eff4ea3c66e63f4837a122a4ca5326718b150c6fe",
+      "bytes": 1723,
+      "sha256": "9c2259feeaf141eda2cbb04e832724ec5e418ff5c07c2f4e42e6550907d1e97e",
       "mode": "100644"
     },
     {
@@ -4564,8 +4564,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplicitMakeColumnTests.swift",
-      "bytes": 7690,
-      "sha256": "f1894c6bd5f9154a23a88af57f079f1000a583c2e9d77abaacb4c64964678eac",
+      "bytes": 9055,
+      "sha256": "ea887a43dedd147e53639641a162c3fd6f3ea4d791861f8e99324985ce5911b3",
       "mode": "100644"
     },
     {
@@ -14806,8 +14806,8 @@
     },
     {
       "path": "Tests/Fixtures/explicit-make-column/README.md",
-      "bytes": 3123,
-      "sha256": "cb220da6ad23c1f6a1aedb358c8f39afb63106ac64bd7f569d0e84c62eaf23b3",
+      "bytes": 3252,
+      "sha256": "51705da527d706dc8232fbb2752c2349917367fa9967c6f21e9e494a186644fc",
       "mode": "100644"
     },
     {
@@ -31288,8 +31288,8 @@
     },
     {
       "path": "Tools/verify_explicit_make_column.py",
-      "bytes": 2311,
-      "sha256": "52edb703512819c37083f361677afd4f5e78b506e0b882507b964a12242dce54",
+      "bytes": 2313,
+      "sha256": "eed59780dc0462661498ff908bcd294be590e8ef6f9319844434d6ce0a5872c1",
       "mode": "100644"
     },
     {
