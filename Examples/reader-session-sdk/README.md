@@ -4,6 +4,12 @@ This standalone Swift package shows how a host application can change paper size
 
 The example uses the public `BarenCore` API. It has no AppKit, SwiftUI, WebKit, or external TeX runtime dependency. It is not installed in a host application by building this package.
 
+## Worker stacks on macOS
+
+The synchronous layout engine can exceed the stack available to a cooperative Swift task. On macOS 15 and later, each document actor drains queued jobs on a 32 MiB worker stack and releases the worker when idle. It runs the original jobs, including their cancellation state and task-local deadlines. Separate sessions can run concurrently. Linux uses the default actor executor.
+
+Use the session from asynchronous UI code. A host that calls the synchronous core directly from a background task must also provision an adequate stack. The session executor only covers work performed by the actor.
+
 ## Pass resolved layout settings
 
 `ResolvedReaderPage` converts a host's logical page dimensions from PDF points to millimeters and preserves fractional margins. PDF points are 1/72 inch; TeX points are 1/72.27 inch. Resolve page orientation and any booklet or N-up slot geometry in the host before creating the request. Do not subtract sheet margins a second time from an already resolved logical page.

@@ -358,8 +358,8 @@
     },
     {
       "path": "Examples/reader-session-sdk/README.md",
-      "bytes": 4184,
-      "sha256": "ee75d7fc8eaddfa75a750aa22a7a239ea79858cae3deb109e68abfc537ebb3f8",
+      "bytes": 4807,
+      "sha256": "1a04777c1b3fdd0b7921101b48d1c159eec21b35be8b5b1355f43307ded18c81",
       "mode": "100644"
     },
     {
@@ -382,8 +382,14 @@
     },
     {
       "path": "Examples/reader-session-sdk/Sources/ReaderSessionExample/ReaderSession.swift",
-      "bytes": 7028,
-      "sha256": "6e09356c2f7a524aca6386412f0864d721ca009ae6faeeef895606a104aea237",
+      "bytes": 7238,
+      "sha256": "f51c24c84cd230c7a28ff76f18f86c540d3e6120805ecbae59f31b451ccc0327",
+      "mode": "100644"
+    },
+    {
+      "path": "Examples/reader-session-sdk/Sources/ReaderSessionExample/ReaderSessionExecutor.swift",
+      "bytes": 1531,
+      "sha256": "2e7291ed896c287d43a0e422aebb6b3d4951eb89874444bd89a6a68400e891f5",
       "mode": "100644"
     },
     {
@@ -394,8 +400,8 @@
     },
     {
       "path": "Examples/reader-session-sdk/Tests/ReaderSessionExampleTests/ReaderHTMLRequestTests.swift",
-      "bytes": 3783,
-      "sha256": "0ffaa77240e680ea71ca42997504a9b718225fa4a222ef09419ec5a616e2098b",
+      "bytes": 4340,
+      "sha256": "e6f1dd337f817ee11497ec9b26eb6159d3960d265c76ad6ffb752524e72d80bc",
       "mode": "100644"
     },
     {
@@ -412,8 +418,8 @@
     },
     {
       "path": "Examples/reader-session-sdk/Tests/ReaderSessionExampleTests/ReaderSessionTests.swift",
-      "bytes": 8714,
-      "sha256": "ff3c9b6b5ec056250feeb3d02016f33f285980c0e94347f23fba46b33b949363",
+      "bytes": 9628,
+      "sha256": "1860f3add7250c5f23fd638791ff8e2d8522dcc78570ecab7bb9310e2b936ae4",
       "mode": "100644"
     },
     {

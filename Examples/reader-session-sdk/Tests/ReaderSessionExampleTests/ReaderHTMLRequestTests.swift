@@ -4,6 +4,18 @@ import Foundation
 import XCTest
 
 final class ReaderHTMLRequestTests: XCTestCase, @unchecked Sendable {
+    #if os(macOS)
+    func testConversionUsesTheSessionWorkerStack() async throws {
+        let request = ReaderRequest(entry: "main.tex", files: ["main.tex":
+            #"\documentclass{baren}\begin{document}Stack\end{document}"#], layout: nil)
+        let size = try await ReaderDocumentSession().withCompilation(request, timeLimitMilliseconds: 30_000) { _ in
+            XCTAssertFalse(Thread.isMainThread)
+            return pthread_get_stacksize_np(pthread_self())
+        }
+        XCTAssertGreaterThanOrEqual(size, 32 * 1_048_576)
+    }
+    #endif
+
     func testOriginalRequestInitializerCanStillBeReferenced() {
         let make: (String, [String: String], ReaderPageLayout?, BarenFontProfile,
                    BarenEngineProfile, Int, Bool, Bool, String?) -> ReaderRequest

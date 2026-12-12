@@ -96,6 +96,13 @@ public struct ReaderResult: Sendable {
 /// single-document cache and keeps synchronous typesetting off the main actor.
 /// Cancelling the calling task interrupts Baren at its regular cancellation points.
 public actor ReaderDocumentSession {
+    #if os(macOS)
+    private nonisolated let executor = ReaderSessionExecutor()
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        executor.asUnownedSerialExecutor()
+    }
+    #endif
+
     private var cache = BarenCompilationCache()
 
     public init() {}

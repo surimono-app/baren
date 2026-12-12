@@ -19,6 +19,24 @@ final class ReaderSessionTests: XCTestCase, @unchecked Sendable {
         result.output.document.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.text).joined()
     }
 
+    func testConcurrentRequestsOnOneSessionCompleteOnceEach() async throws {
+        let session = ReaderDocumentSession()
+        for batch in 0..<3 {
+            let requests = (0..<16).map { request("Item \(batch * 16 + $0)") }
+            var received = Set<UUID>()
+            try await withThrowingTaskGroup(of: ReaderResult.self) { group in
+                for item in requests {
+                    group.addTask { try await session.compile(item) }
+                }
+                for try await result in group {
+                    XCTAssertTrue(received.insert(result.requestID).inserted)
+                }
+            }
+            XCTAssertEqual(received, Set(requests.map(\.id)))
+            await session.resetCache()
+        }
+    }
+
     func testSourceAndSettingsAreValueSnapshots() async throws {
         var source = ["main.tex": #"\documentclass{baren}\begin{document}\noindent Original\end{document}"#]
         var settings = layout
@@ -50,6 +68,9 @@ final class ReaderSessionTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(body.sizeSP, 897_843)
     }
 
+    // The uncached reference invokes the synchronous core directly. Give
+    // it the main thread's stack, independently of the session executor.
+    @MainActor
     func testAllReaderSettingsInvalidateTheDocumentCache() async throws {
         let session = ReaderDocumentSession()
         let base = request("Text")
