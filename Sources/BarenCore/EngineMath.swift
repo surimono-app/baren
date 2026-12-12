@@ -243,6 +243,15 @@ extension EngineJob {
                 try executeNestedBoxAssignment(token)
                 continue
             }
+            if name == "baren@textfont" {
+                // The stock shape commands share a text-mode italic correction
+                // helper. In math, give the current NFSS wrapper both the
+                // declaration and its body, as \DeclareTextFontCommand does.
+                // amstext replaces the wrapper to select the right script size.
+                let face = try argument(), body = try argument()
+                try pushExpansion([controlToken("nfss@text")] + braceKeyArgument(face + body))
+                continue
+            }
             if name == "halign" {
                 guard !delimiter.inline, saved.count == depth + 1, source.isEmpty,
                       numberedBody == nil, !alignedDisplay else {

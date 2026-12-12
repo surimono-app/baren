@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 41014,
-      "sha256": "813701e78edd5b06bb66bfb6b1fe5a1dd025154a07f5e8073466e30b32eefa0c",
+      "bytes": 41185,
+      "sha256": "6eaf1073d2aad473da6a3d40dbeeb0c81ec50744c530bdf22dbab4b924ce3adc",
       "mode": "100644"
     },
     {
@@ -1714,8 +1714,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 30117,
-      "sha256": "eb63a4e1d06f14ad8b97882150eeb47df95ef5f5c187abff704a71a6d60e3a2a",
+      "bytes": 30672,
+      "sha256": "eca2f3224797de0a14b0f5ad1120b1a2d56efd223b75e8947012dc6384e38788",
       "mode": "100644"
     },
     {
@@ -4138,8 +4138,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
-      "bytes": 4700,
-      "sha256": "53def8cb7a9267397d86737f149685cf8935fd50dcf31c935cb6b4533baca443",
+      "bytes": 6169,
+      "sha256": "2295c4627dd961597649362f74be3586c1a127b9e7c3c5d03d344d567b26c46a",
       "mode": "100644"
     },
     {
