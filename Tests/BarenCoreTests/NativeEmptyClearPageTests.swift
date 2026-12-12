@@ -39,6 +39,18 @@ final class NativeEmptyClearPageTests: XCTestCase {
         XCTAssertEqual(document.pages.flatMap(\.runs).map(\.text).joined(), text, name)
     }
     func testNativeEmptyTailExecutesLiveHelpersInTheirOriginalGroups() throws { try compare("01-live-helpers.tex") }
+    func testClassColumnInitializationCannotInvokeALaterPreambleHelper() throws {
+        let doc = try compile(#"""
+        \documentclass{article}
+        \makeatletter
+        \let\oldmakefcolumn\@makefcolumn
+        \def\@makefcolumn#1{\typeout{EMPTY:live}\oldmakefcolumn#1}
+        \makeatother
+        \begin{document}\clearpage X\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0 == "EMPTY:live" }.count, 2)
+        XCTAssertEqual(doc.pages.count, 1)
+    }
     func testVoidCanBecomeARealEmptyVerticalBox() throws { try compare("02-real-empty-box.tex") }
     func testLocalAndNestedGroupEffectsAcrossRepeatedCallbacks() throws { try compare("03-local-and-repeat.tex") }
     func testAnUnshippedOutputBoxNeverExecutesItsWrite() throws { try compare("04-discarded-box-write.tex") }

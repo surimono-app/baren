@@ -10,7 +10,7 @@ extension EngineJob {
     static let pdfTeXFormatPaper = PDFMediaRegisters(width: texDimension("210mm"), height: texDimension("297mm"))
 
     var usesPDFTeXFormatPaper: Bool {
-        engineProfile == .standard && pageProfileActive && loader.loaded["baren.cls"] == nil
+        engineProfile.usesPDFTeXFormat && pageProfileActive && loader.loaded["baren.cls"] == nil
     }
 
     /// Explicit driver dimensions are captured at each shipout. They override

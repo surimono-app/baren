@@ -41,6 +41,7 @@ extension EngineJob {
     ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
+        if engineProfile == .pdfTeX, name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -104,7 +105,7 @@ extension EngineJob {
             }
             emit(.paragraphParameters(state.paragraph))
         }
-        if engineProfile == .standard, name == "pdfpagewidth" || name == "pdfpageheight" {
+        if engineProfile.usesPDFTeXFormat, name == "pdfpagewidth" || name == "pdfpageheight" {
             let key = name == "pdfpagewidth" ? \PDFMediaRegisters.width : \PDFMediaRegisters.height
             state.explicitPDFMedia[keyPath: key] = d
             if global { for i in saved.indices { saved[i].explicitPDFMedia[keyPath: key] = d } }
@@ -1142,7 +1143,32 @@ extension EngineJob {
             guard firstPageDVIMaterial.count + material.count <= 250_000 else { throw fail("First-page DVI material exceeds token limit") }
             firstPageDVIMaterial += material
         case "shipout": try shipExplicitStoredBox(at: t.point)
+        case let name where engineProfile == .pdfTeX && (name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix"):
+            guard !isPackingStandardOutputLayer, !isPackingRunningHead else {
+                throw fail("PDF graphics state in a running head or shipout layer is unsupported", at: t.point)
+            }
+            // A vertical whatsit needs its own node in the page builder, with
+            // the final glue adjustment and possible transfer to box 255.
+            // Only horizontal lists retain the graphics origin through packing.
+            guard try inHorizontalList() else {
+                throw fail("PDF graphics state requires a horizontal list", at: t.point)
+            }
+            let operation: RotationSpecial.Body
+            if name == "pdfsave" { operation = .pdfSave }
+            else if name == "pdfrestore" { operation = .end }
+            else {
+                guard try expandedOperand("PDF matrix").symbol.category == 1 else {
+                    throw fail("Expected a braced PDF matrix", at: t.point)
+                }
+                let payload = try spellTokens(expandList(groupBody()))
+                operation = .matrix(try RotationSpecial.pdfMatrix(payload, at: t.point))
+            }
+            let node = RotationSpecial(body: operation, source: t.point)
+            emit(.pgfSpecial(PGFSpecial(body: .rotation(node), source: t.point), t.point))
         case "special":
+            guard engineProfile != .pdfTeX else {
+                throw fail("DVI specials are unsupported in the pdftex profile", at: t.point)
+            }
             let payload = try spellTokens(expandList(argument()))
             if isPackingStandardOutputLayer {
                 guard let index = PGFStandardPrologs.index(of: payload) else {
@@ -1161,7 +1187,7 @@ extension EngineJob {
                 if try !queueExplicitOutputNode(.emptySpecial(t.point), at: t.point) { emit(.emptySpecial(t.point)) }
             } else if let paper = try dviPaperSpecial(payload, at: t.point) {
                 guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
-                guard engineProfile == .standard || engineProfile == .dvi else {
+                guard engineProfile.usesPDFTeXPrimitives else {
                     throw fail("Direct papersize special requires the latex or pdflatex profile")
                 }
                 emit(.dviPaperSpecial(paper, t.point))

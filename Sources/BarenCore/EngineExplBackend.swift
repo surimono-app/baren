@@ -1,12 +1,17 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
-// l3sys backend selection for the existing DVI-execution profiles. The driver
+// l3sys backend selection for the current execution profiles. The driver
 // file is real input: selecting a backend never implies that its PDF/PostScript
 // operations are supported. Unimplemented operations retain their diagnostic.
 extension EngineJob {
     func installExplEngineIdentity() {
         let engine = engineProfile.isJapanese ? engineProfile.rawValue : "pdftex"
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
+        if engineProfile == .pdfTeX {
+            for name in ["pdfoutput", "pdfsave", "pdfrestore", "pdfsetmatrix"] {
+                assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
+            }
+        }
         if engineProfile.isJapanese {
             // pLaTeX/upLaTeX's pinned formats allocate l3color four counts
             // earlier than pdflatex. Keep integer identity, not a macro value.
@@ -36,12 +41,11 @@ extension EngineJob {
 
     func finaliseExplSystem() throws {
         try checkExplSystemAssignmentContext()
-        // pdfoutput is fixed at zero by the current execution contract. Native
-        // HTML/PDF rendering does not turn this macro executor into PDF mode.
-        setTokenMacro("c_sys_output_str", symbolList("dvi", point), global: true)
-        installExplSystemConditional("sys_if_output_dvi", matching: true, global: true)
-        installExplSystemConditional("sys_if_output_pdf", matching: false, global: true)
-        var selected = "dvips"
+        let direct = engineProfile == .pdfTeX
+        setTokenMacro("c_sys_output_str", symbolList(direct ? "pdf" : "dvi", point), global: true)
+        installExplSystemConditional("sys_if_output_dvi", matching: !direct, global: true)
+        installExplSystemConditional("sys_if_output_pdf", matching: direct, global: true)
+        var selected = direct ? "pdftex" : "dvips"
         let classOptions = controlToken("@classoptionslist")
         if isDefined(classOptions.symbol), primitiveName(classOptions) != "relax" {
             let tokens = try explVariableValue(classOptions)
@@ -88,7 +92,13 @@ extension EngineJob {
             setTokenMacro("g__sys_backend_tl", request, global: true)
         }
         let selected = try spellTokens(explVariableValue(controlToken("g__sys_backend_tl")))
-        guard ["dvips", "dvipdfmx", "dvisvgm"].contains(selected) else {
+        if engineProfile == .pdfTeX {
+            if selected == "pdfmode" {
+                setTokenMacro("g__sys_backend_tl", symbolList("pdftex", point), global: true)
+            } else if selected != "pdftex" {
+                throw fail("Backend request inconsistent with direct pdfTeX execution: " + selected)
+            }
+        } else if !["dvips", "dvipdfmx", "dvisvgm"].contains(selected) {
             throw fail("Backend request inconsistent with DVI execution: " + selected)
         }
         // The check is a Vn string comparison, but str_const:Ne expands the

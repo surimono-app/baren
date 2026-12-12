@@ -24,6 +24,7 @@ extension BarenEngineProfile {
     /// opening the document. Projects without either field retain the original default.
     public static func resolve(latexEngine: LaTeXEngine?, engineProfile: Self? = nil) throws -> Self {
         guard let latexEngine else { return engineProfile ?? .standard }
+        if latexEngine == .pdfLaTeX, engineProfile == .pdfTeX { return .pdfTeX }
         guard let selected = latexEngine.engineProfile else {
             throw BarenError("No Baren engine profile is available for " + latexEngine.rawValue)
         }

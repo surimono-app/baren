@@ -2,6 +2,28 @@ import XCTest
 import BarenCore
 
 final class LaTeXEngineTests: XCTestCase {
+    func testDirectPDFDriverIsExplicitAndRestrictedToPDFLaTeX() throws {
+        XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: nil, engineProfile: .pdfTeX), .pdfTeX)
+        XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: .pdfLaTeX), .standard)
+        XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: .pdfLaTeX, engineProfile: .pdfTeX), .pdfTeX)
+        for engine in LaTeXEngine.allCases where engine != .pdfLaTeX {
+            XCTAssertThrowsError(try BarenEngineProfile.resolve(latexEngine: engine, engineProfile: .pdfTeX))
+        }
+    }
+
+    func testDirectGraphicsPrimitivesOnlyExistInTheirOwnProfile() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\begin{document}
+        \ifdefined\pdfsave S\else N\fi\ifdefined\pdfsetmatrix M\else N\fi\ifdefined\pdfrestore R\else N\fi
+        \end{document}
+        """#
+        for profile: BarenEngineProfile in [.standard, .dvi, .pTeX, .upTeX, .pdfTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), profile == .pdfTeX ? "SMR" : "NNN")
+        }
+    }
+
     func testMissingOrAvailableDeclarationsResolveTheirProfiles() throws {
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: nil), .standard)
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: nil, engineProfile: .upTeX), .upTeX)

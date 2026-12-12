@@ -14,7 +14,7 @@ extension EngineJob {
         }
         switch engineProfile {
         case .dvi: return instruction
-        case .standard:
+        case .standard, .pdfTeX:
             // pdfTeX's direct PDF backend ignores this exact dvips special.
             // Keep that finite, observed behavior distinct from DVI painting.
             return ignored

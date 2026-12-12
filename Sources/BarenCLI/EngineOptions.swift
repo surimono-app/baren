@@ -14,7 +14,7 @@ struct EngineOptions {
             }
             latexEngine = engine
         } else {
-            guard let profile = BarenEngineProfile(rawValue: value) else { throw BarenError("Expected standard, dvi, ptex or uptex") }
+            guard let profile = BarenEngineProfile(rawValue: value) else { throw BarenError("Expected standard, pdftex, dvi, ptex or uptex") }
             explicitProfile = profile
         }
     }

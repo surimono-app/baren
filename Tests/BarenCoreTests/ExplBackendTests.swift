@@ -27,6 +27,22 @@ final class ExplBackendTests: XCTestCase {
         }
     }
 
+    func testDirectPDFBackendSelectionAgreesWithThePrimitiveAndDriver() throws {
+        let input = try source("default").replacingOccurrences(of: "dvips", with: "pdftex")
+            .replacingOccurrences(of: #"\ExplSyntaxOff"#, with: #"""
+            \typeout{DIRECT:\the\pdfoutput/\the\tex_pdfoutput:D/\sys_if_output_pdf:TF{yes}{no}/\sys_if_output_dvi:TF{yes}{no}}
+            \ExplSyntaxOff
+            """#)
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": input], engineProfile: .pdfTeX)
+        XCTAssertTrue(result.messages.contains("BAREN-LOAD=l3backend-pdftex"))
+        XCTAssertTrue(result.messages.contains("BAREN-STATE=pdftex/pdf/pdftex"))
+        XCTAssertTrue(result.messages.contains("DIRECT:1/1/yes/no"))
+        let conflict = try source("explicit-dvipdfmx")
+        XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": conflict], engineProfile: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("inconsistent with direct pdfTeX execution"))
+        }
+    }
+
     func testFinalisationHooksRunOnceAndSelectionSurvivesGroup() throws {
         let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source("group-and-finalise")])
         XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-") }, [

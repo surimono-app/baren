@@ -2,11 +2,15 @@
 /// The upTeX profile implements the tested character primitives of e-upTeX u1.30.
 public enum BarenEngineProfile: String, Codable, Sendable {
     case standard
+    /// Opt in to the direct pdfTeX macro driver. The historical standard
+    /// profile keeps its DVI-mode package selection for existing projects.
+    case pdfTeX = "pdftex"
     case dvi
     case upTeX = "uptex"
     case pTeX = "ptex"
 
-    var usesPDFTeXPrimitives: Bool { self == .standard || self == .dvi }
+    var usesPDFTeXFormat: Bool { self == .standard || self == .pdfTeX }
+    var usesPDFTeXPrimitives: Bool { usesPDFTeXFormat || self == .dvi }
     var isJapanese: Bool { self == .pTeX || self == .upTeX }
     var yokoEncoding: String { self == .pTeX ? "JY1" : "JY2" }
     var tateEncoding: String { self == .pTeX ? "JT1" : "JT2" }

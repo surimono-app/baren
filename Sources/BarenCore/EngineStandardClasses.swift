@@ -498,8 +498,10 @@ extension EngineJob {
             emit(.pageBreak)
         }
         try flushCurrentOutput(at: point)
-        // Finish the old two-column sheet while its output routine is active.
-        if document, tracksColumnShipouts { try advanceLayoutProbe() }
+        // Finish the old sheet while its output routine is active. The
+        // class's initial column selection also executes a clearpage. Its
+        // empty output must not pick up later preamble redefinitions.
+        if !document || tracksColumnShipouts { try advanceLayoutProbe() }
         usesColumnGeometry = true
         // The LaTeX column output routine starts paragraphs fully justified.
         // Built-in demonstration classes retain their historical ragged layout.

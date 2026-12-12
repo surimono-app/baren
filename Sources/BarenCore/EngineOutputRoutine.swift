@@ -214,7 +214,7 @@ extension EngineJob {
                 let conditionDepth = conditions.count
                 while let token = try nextExpanded(ordinaryExecution: true) {
                     if token.symbol.category == 10 || primitiveName(token) == "relax" { continue }
-                    guard primitiveName(token) == "special" else {
+                    guard engineProfile != .pdfTeX, primitiveName(token) == "special" else {
                         throw fail("Unsupported shipout/firstpage hook at first physical shipout")
                     }
                     let payload = try textArg()

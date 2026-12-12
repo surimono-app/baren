@@ -116,6 +116,7 @@ extension EngineJob {
               driver == "geometry.sty" || driver == "dvips.def" else { return false }
         let paper = try readDVIPaper(material, expected: nil, allowLandscape: driver == "geometry.sty")
         if driver == "dvips.def" {
+            guard engineProfile != .pdfTeX else { return false }
             // An author who explicitly selected dvips asked for DVI specials;
             // pdfTeX ignores that stock declaration when writing a physical PDF.
             let requested = (loader.loaded["graphics.sty"] ?? []).union(loader.globalOptions.map(\.key))
