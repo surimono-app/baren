@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ReaderSessionExample",
+    platforms: [.macOS("15.0")],
     products: [
         .library(name: "ReaderSessionExample", targets: ["ReaderSessionExample"]),
         .executable(name: "ReaderSessionProof", targets: ["ReaderSessionProof"])

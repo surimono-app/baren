@@ -10,6 +10,7 @@ let nativePlatforms: [Platform] = [.linux, .macOS, .iOS, .tvOS, .watchOS, .visio
 
 let package = Package(
     name: "Baren",
+    platforms: [.macOS("15.0")],
     products: [
         .library(name: "BarenCore", targets: ["BarenCore"]),
         .library(name: "BarenParagraph", targets: ["BarenParagraph"]),

@@ -113,7 +113,7 @@ Core font metrics and Japanese mapping data use generated, lazily decoded Base64
 
 ## Build and try it
 
-The verified development toolchain is Swift 6.4.3 on Linux. Native compilation uses Swift Package Manager and has no remote Swift package dependencies. The examples that are separate Swift packages require Swift 6.0 or later. macOS application integration and Apple WebKit printing are not covered by the Linux checks.
+The verified development toolchain is Swift 6.4.3 on Linux. The native package and both Reader examples target macOS 15 or later. Native compilation uses Swift Package Manager and has no remote Swift package dependencies. The examples that are separate Swift packages require Swift 6.0 or later. macOS application integration and Apple WebKit printing are not covered by the Linux checks.
 
 ```sh
 swift build --build-system native -c release --product baren
