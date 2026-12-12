@@ -248,6 +248,15 @@ extension EngineJob {
             spanningSettingsDirty = false
             emit(.spanningFloatLimits(try spanningFloatLimits()))
         }
+        try installPageProbeIfNeeded()
+        try consumePendingPageEvents()
+        try synchronizeProbedPage()
+    }
+
+    // Keep setup and observation temporaries off the stack while a page
+    // event can synchronously ship a column or run output callbacks.
+    @inline(never)
+    private func installPageProbeIfNeeded() throws {
         if pageProbe == nil {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true)
             attachBoxPackingObserver()
@@ -316,6 +325,10 @@ extension EngineJob {
                                                 marks: marks, measurement: measurement)
             }
         }
+    }
+
+    @inline(never)
+    private func consumePendingPageEvents() throws {
         // The first character of an implicit paragraph inserts paragraph
         // glue, which may itself trigger shipout before the next expansion.
         flushText()
@@ -334,6 +347,10 @@ extension EngineJob {
             pageProbeIndex += 1
             try applyStandardOutputTransitions(pageProbe!.takeStandardOutputTransitions())
         }
+    }
+
+    @inline(never)
+    private func synchronizeProbedPage() throws {
         if state.customOutputAt == nil { restoreExplicitOutputTailToStandardLayout() }
         if observesFloatQueues { updateFloatQueueMacros(pageProbe!.floatQueueOccupancy) }
         if lastColumnShipout != pageProbe!.columnShipouts {

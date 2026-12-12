@@ -24,7 +24,9 @@ struct RunningMark {
 
 enum LayoutMark {
     case footnote(ColumnFootnote)
-    case float(TypesetFloat)
+    // A float is rare, but an inline payload would also enlarge every
+    // ordinary text fragment, native column node and break candidate.
+    indirect case float(TypesetFloat)
     case pageMark(ColumnMark)
     case emptySpecial
     case color(DVIColorSpecial)

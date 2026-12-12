@@ -74,6 +74,25 @@ private struct PackedSpan {
     var isDiscretionaryReplacement = false
 }
 
+// A dormant page builder must not reserve inline space for every
+// optional box, float, and column. The payload is immutable while
+// shared. Replacing or clearing the slot affects only this builder.
+@propertyWrapper
+private enum PendingMaterial<Value> {
+    case empty
+    indirect case held(Value)
+
+    init() { self = .empty }
+
+    var wrappedValue: Value? {
+        get {
+            if case let .held(value) = self { return value }
+            return nil
+        }
+        set { self = newValue.map(Self.held) ?? .empty }
+    }
+}
+
 private struct Word {
     var verticalAdjustments: [Int] = []
     // A nested box stays indivisible when the enclosing hbox is unpacked.
@@ -96,7 +115,8 @@ private struct Word {
     var discretionaryStart: DiscretionaryStartWidths? = nil
     var hyphenAdjustment: Int64? = nil
     var breakPenalty: Int64 = 0
-    var hyphenAtBreak: Fragment? = nil
+    // The shaped fragment remains intact when copying and rejoining words.
+    @PendingMaterial var hyphenAtBreak: Fragment?
     var discretionary: DiscretionaryLists?
     var emptyDiscardableSegment = false
     var trailingMathOffAfterDiscretionary: Int64?
@@ -217,7 +237,7 @@ struct ParagraphLayout {
     }
     // LaTeX saves the completed left column until its partner is ready.
     // Both columns' deferred writes are expanded only at physical shipout.
-    private var firstColumn: (page: BarenPage, writes: [Int], marks: [ColumnMark], hasFloatingMaterial: Bool)?
+    @PendingMaterial private var firstColumn: (page: BarenPage, writes: [Int], marks: [ColumnMark], hasFloatingMaterial: Bool)?
     var isFirstColumn: Bool { enclosingLayouts.last?.isFirstColumn ?? (firstColumn == nil) }
     private var completedColumns = 0
     var columnShipouts: Int { enclosingLayouts.last?.columnShipouts ?? completedColumns }
@@ -372,7 +392,7 @@ struct ParagraphLayout {
             ? "Page-total observation after deferred native source spacing is unsupported" : nil
     }
     private var replayingReturnedOutput = false
-    private var returnedOutputBreak: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
+    @PendingMaterial private var returnedOutputBreak: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
@@ -583,8 +603,8 @@ struct ParagraphLayout {
     private var nativeColumnLines: [NativeParagraphLineMaterial] = []
     private var nativeColumnNodes: [NativeColumnNode] = []
     private var flushingOuterVerticalBox = false
-    private var nativeOuterBoxRaw: Word?
-    private var nativeOuterStoredBox: NativeStoredBoxMaterial?
+    @PendingMaterial private var nativeOuterBoxRaw: Word?
+    @PendingMaterial private var nativeOuterStoredBox: NativeStoredBoxMaterial?
     private var nativeFramePrefix: PageCut?
     private var capturedNativeLine: Word?
     private var capturedNativeLineOrigin: Int64 = 0
@@ -614,7 +634,7 @@ struct ParagraphLayout {
 
     private var runInHeading = false
     private var textRole: String { activeSection != nil || chapterHeading || runInHeading ? "heading" : "body" }
-    private var activeSection: SectionLayout?
+    @PendingMaterial private var activeSection: SectionLayout?
     private var suppressNextIndent = false
     private var ignoreFollowingSpaces = false
     private var spaceFactor = 1000
@@ -728,9 +748,9 @@ struct ParagraphLayout {
         anchorNames.contains(name) || enclosingLayouts.contains { $0.anchorNames.contains(name) }
     }
     private var enclosingLayouts: [ParagraphLayout] = []
-    private var openFloat: (FloatPlacement, SourcePoint)?
+    @PendingMaterial private var openFloat: (FloatPlacement, SourcePoint)?
     private var capturingColumnHeading: SourcePoint?
-    private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
+    @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
     var releaseStockFloatRegisters: (([NativeFloatRegister]) throws -> Void)?
     var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?

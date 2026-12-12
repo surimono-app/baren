@@ -434,6 +434,9 @@ public enum Baren {
         return files
     }
 
+    // The final builder is a large value. Do not reserve its temporaries
+    // during macro expansion and any synchronous output callbacks.
+    @inline(never)
     private static func layout(_ result: EngineResult, job: EngineJob) throws -> PageDocument {
         var document: PageDocument
         if let rendered = job.renderedDocument {
