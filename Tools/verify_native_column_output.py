@@ -38,8 +38,9 @@ if __name__ == '__main__':
                     scope='Seventeen finite native-column inputs: actual box255 ownership, live '
                           'helper execution, copied/discarded writes, natural glue, page carry, '
                           'returned height/depth, local/global maximum-depth restoration, physical folio and output-group lifetime. '
-                          'Float and footnote ownership, and returned depth at or below -1000pt, '
-                          'remain explicit boundaries; the original eighteen input bytes are unchanged.')
+                          'The [t] float in case 11, the footnote in case 12 and the depth at or below '
+                          '-1000pt in case 18 remain explicit boundaries. NativeColumnOutputTests '
+                          'covers admitted [h] floats separately. All frozen inputs are unchanged.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

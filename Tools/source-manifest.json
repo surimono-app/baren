@@ -30621,6 +30621,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_packed_vertical_adjustments.py",
+      "bytes": 1840,
+      "sha256": "26c24fc7180b40154aa17ef15c5608316d301d521d6d34272e659bcc321c5e65",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_palatino_assets.py",
       "bytes": 5482,
       "sha256": "a1d5d0693f91c59093cb29fd08a9e89042d32dccbfd6b573d919f71895820510",
@@ -31048,8 +31054,8 @@
     },
     {
       "path": "Tools/verify_native_column_output.py",
-      "bytes": 2472,
-      "sha256": "68d284ba82e033b09a3ca2a498e9dfa5a5ed7311cb6baf862d0edbba1fde5844",
+      "bytes": 2573,
+      "sha256": "aa011045caa4a12f18950a1012a299d3d3e004f254d4b80c4c02fadd1cc58d4d",
       "mode": "100644"
     },
     {
@@ -31150,8 +31156,8 @@
     },
     {
       "path": "Tools/verify_packed_vertical_adjustments.py",
-      "bytes": 10672,
-      "sha256": "d3d2f2a17fabc5bec3ebd4507fa78a196aba69c0dfb4717f81b4268ba8af47bf",
+      "bytes": 11615,
+      "sha256": "5467ef669c52115783f53316ea11a23a744cc8880eea32719545d9a4cecbb8b0",
       "mode": "100644"
     },
     {

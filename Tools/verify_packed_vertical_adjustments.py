@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from compare_tex_document import ROOT, check, sha
 from serve_playground import reference_runtime
-from verify_expl_quarks import observed
+from verify_expl_quarks import enforce_boundary_diagnostic_parity, observed
 
 FIXTURES = ROOT / 'Tests/Fixtures/packed-vertical-adjustments'
 EMPTY_CASES = {'unshipped-adjustment.tex'}
@@ -29,9 +29,19 @@ def original(source, runtime, directory, mode, prefix='BAREN-ADJ:'):
             'errors': [line for line in console.splitlines() if line.startswith('!')]}
 
 
+def boundary_reasons(expected):
+    boundaries_by_name = {name: item['diagnostic'] for name, item in expected['cases'].items() if 'diagnostic' in item}
+    # The frozen file predates support for penalties in outer paragraphs.
+    # Keep its original traces and input hashes. This case still stops on
+    # non-penalty material, just as in verify_outer_paragraph_adjustments.
+    boundaries_by_name['outer-paragraph.tex'] = (
+        'Non-penalty material in an outer paragraph vertical adjustment is unsupported')
+    return boundaries_by_name
+
+
 def verify(cli, dist, wasm=None, keep=None):
     expected = json.loads((FIXTURES / 'expected.json').read_bytes())
-    boundaries_by_name = {name: item['diagnostic'] for name, item in expected['cases'].items() if 'diagnostic' in item}
+    boundaries_by_name = boundary_reasons(expected)
     for name, digest in expected['reference']['sources'].items():
         if sha(dist / name) != digest:
             raise ValueError('Original source differs from frozen observations: ' + name)
@@ -63,7 +73,10 @@ def verify(cli, dist, wasm=None, keep=None):
                 (directory / 'native-stderr.txt').write_text(native.stderr)
                 row.update(nativeExit=native.returncode, nativeDiagnostic=native.stderr.strip())
                 if name in boundaries_by_name:
-                    row.update(nativeMatchesExpected=native.returncode == 1 and boundaries_by_name[name] in native.stderr,
+                    row.update(frozenDiagnostic=frozen['diagnostic'], expectedDiagnostic=boundaries_by_name[name],
+                               nativeMatchesExpected=(native.returncode == 1
+                                                      and not (output / 'pages.json').exists()
+                                                      and boundaries_by_name[name] in native.stderr),
                                compatibility='both-rejected' if frozen['exit'] else 'unsupported-original-valid-input')
                 else:
                     document = json.loads((output / 'pages.json').read_bytes()) if native.returncode == 0 else None
@@ -106,9 +119,9 @@ def verify(cli, dist, wasm=None, keep=None):
                 (directory / 'wasm-stdout.txt').write_text(portable.stdout)
                 (directory / 'wasm-stderr.txt').write_text(portable.stderr)
                 if name in boundaries_by_name:
-                    diagnostic = portable.stdout + portable.stderr
-                    row.update(wasmExit=portable.returncode, wasmDiagnostic=diagnostic.strip(),
-                               wasmMatchesExpected=portable.returncode == 1 and boundaries_by_name[name] in diagnostic)
+                    row.update(wasmExit=portable.returncode, wasmDiagnostic=portable.stderr.strip(),
+                               wasmMatchesExpected=(portable.returncode == 1 and not portable.stdout.strip()
+                                                    and boundaries_by_name[name] in portable.stderr))
                 elif portable.returncode == 0 and (output / 'pages.json').exists():
                     value = json.loads(portable.stdout)
                     document = json.loads((output / 'pages.json').read_bytes())
@@ -121,24 +134,25 @@ def verify(cli, dist, wasm=None, keep=None):
                                    (row.get('nativeMatchesExpected', False) if name in boundaries_by_name else supported) and
                                    row.get('wasmMatchesExpected', True) and row.get('wasmDocumentAndAuxiliaryEqual', True))
             (boundaries if name in boundaries_by_name else rows).append(row)
-    return {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
-            'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
-            'originalValidSupportedCases': len(rows),
-            'originalValidUnsupportedCases': [r['case'] for r in boundaries if r['compatibility'] == 'unsupported-original-valid-input'],
-            'originalRejectedCases': [r['case'] for r in boundaries if r['compatibility'] == 'both-rejected'],
-            'originalOutputModesCompared': ['dvi', 'pdf'],
-            'allChecksPass': all(r['allChecksPass'] for r in rows + boundaries),
-            'scope': 'Post-line vertical adjustments inside paragraphs packed into vbox/vtop, '
-                     'including multiple and nested adjustments, original group/aftergroup ordering, '
-                     'everyvbox suppression, line previous-depth preservation, copied and unused boxes. '
-                     'Horizontal unboxing starts packed paragraphs even for empty or void boxes, runs '
-                     'everypar before reading the source, and retains breakable material, font state, '
-                     'delayed operations and following adjustments. '
-                     'Outer paragraphs and restricted hboxes are explicit original-valid unsupported inputs. '
-                     'Vertical-mode use and an extent keyword are rejected by the original as well. '
-                     'The original input that reads prevdepth during write expansion is retained only as '
-                     'exploration evidence; the public state fixture reads it in normal vertical mode.'}
-
+    report = {'schema': 1, 'nativeSHA256': sha(cli), 'wasmSHA256': sha(wasm) if wasm else None,
+              'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows, 'boundaries': boundaries,
+              'originalValidSupportedCases': len(rows),
+              'originalValidUnsupportedCases': [r['case'] for r in boundaries if r['compatibility'] == 'unsupported-original-valid-input'],
+              'originalRejectedCases': [r['case'] for r in boundaries if r['compatibility'] == 'both-rejected'],
+              'originalOutputModesCompared': ['dvi', 'pdf'],
+              'allChecksPass': all(r['allChecksPass'] for r in rows + boundaries),
+              'scope': 'Post-line vertical adjustments inside paragraphs packed into vbox/vtop, '
+                       'including multiple and nested adjustments, original group/aftergroup ordering, '
+                       'everyvbox suppression, line previous-depth preservation, copied and unused boxes. '
+                       'Horizontal unboxing starts packed paragraphs even for empty or void boxes, runs '
+                       'everypar before reading the source, and retains breakable material, font state, '
+                       'delayed operations and following adjustments. '
+                       'The non-penalty outer adjustment and the restricted hbox remain explicit '
+                       'original-valid unsupported inputs. '
+                       'Vertical-mode use and an extent keyword are rejected by the original as well. '
+                       'The original input that reads prevdepth during write expansion is retained only as '
+                       'exploration evidence; the public state fixture reads it in normal vertical mode.'}
+    return enforce_boundary_diagnostic_parity(report)
 
 
 if __name__ == '__main__':
