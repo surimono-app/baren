@@ -7,13 +7,13 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from compare_tex_document import ROOT, sha
+from original_dvi_reference import complete_original_documents
 from verify_expl_quarks import enforce_boundary_diagnostic_parity, verify
 from verify_native_custom_output import verify_reexport
 
 
-# The frozen documents include this face in the series-register observation.
-# Pin its original TFM explicitly without rewriting those frozen documents or
-# allowing the reexport importer to resolve an unverified host metric.
+# Pin the original faces used by the finite shape and series observations.
+# The DVI importer must not resolve an unverified host metric.
 ADDITIONAL_METRIC_FILES = {
     'fonts/tfm/public/cm/cmitt10.tfm':
         'bef521b29b7f2cd162767471db15078e30fd2df5a4bb1e1293a1a4c081ed3f6a',
@@ -81,6 +81,10 @@ def main():
                               'fallback and changes to the retained merge/extraction helpers remain '
                               'explicit boundaries.')
         if args.latex_engine == 'latex':
+            exported_expected, references = complete_original_documents(exported_expected, report,
+                fixtures, args.texmf_dist.resolve(), work,
+                {name for name in expected['cases'] if not name.startswith('negative/')})
+            report['originalDVIReferenceDocuments'] = references
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work,
                             exported_expected)
         else:

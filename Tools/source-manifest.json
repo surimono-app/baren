@@ -30525,6 +30525,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/original_dvi_reference.py",
+      "bytes": 6063,
+      "sha256": "2b58f67d35d520467b05609fb046a2a6d34ffa350b4d583f460ae6d9df98209a",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/paragraph_indent_reference.py",
       "bytes": 1390,
       "sha256": "ab47e63cd546cd81c74deccc8f0115d8984eb201001dd2a45c1d062562f7c780",
@@ -31108,14 +31114,14 @@
     },
     {
       "path": "Tools/verify_nfss_typewriter_series.py",
-      "bytes": 5736,
-      "sha256": "285490520006c74961569005d3d544e3db6db87d8411bdaff576ccf9e792a9cc",
+      "bytes": 5971,
+      "sha256": "e384aa0020e34d377a8c57e4ff8385eb6e035dd45a4fefb8234143aa0bc13d35",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_nfss_typewriter_shapes.py",
-      "bytes": 6542,
-      "sha256": "01c3bd40e5058f357684bb555f566147f8535fc022c892a9bbf83b2fa3ef1a3e",
+      "bytes": 6830,
+      "sha256": "6b710495591433f064a1c4bff5a1f1a073b728e01a651db2e57ee4701d4de452",
       "mode": "100644"
     },
     {
