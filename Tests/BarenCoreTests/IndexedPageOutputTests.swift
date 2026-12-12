@@ -49,4 +49,32 @@ final class IndexedPageOutputTests: XCTestCase {
             }
         }
     }
+    private func resetDocument(edit: (String) -> String = { $0 }) throws -> PageDocument {
+        let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
+        let tex = try String(contentsOf: fixtures.appendingPathComponent("paragraph-reset.tex"), encoding: .utf8)
+        return try Baren.compile(entry: "main.tex", files: ["indexed.cls": cls, "main.tex": edit(tex)],
+                                 fontProfile: .computerModern)
+    }
+
+    func testLocalEquationResetExecutesDuringShipoutAndRestoresTheCaller() throws {
+        let doc = try resetDocument()
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("RESET=") || $0.hasPrefix("BACK=") },
+                       ["RESET=ga/Inside/9999", "BACK=GA/Outside/700"])
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "footer" }.map(\.text), ["2"])
+    }
+
+    func testChangedLocalResetsCannotBypassTheRunningMaterialChecks() throws {
+        for (original, replacement) in [
+            (#"\let\tag\dft@tag"#, #"\global\let\tag\dft@tag"#),
+            (#"\let\ifinalign@\iffalse"#, #"\let\ifingather@\iffalse"#),
+            (#"\def\print@eqnum"#, #"\typeout{SIDE EFFECT}\def\print@eqnum"#),
+            (#"\emergencystretch 3em\relax"#, #"\emergencystretch 3em\relax\typeout{MORE}"#)
+        ] {
+            XCTAssertThrowsError(try resetDocument { $0.replacingOccurrences(of: original, with: replacement) }) { error in
+                let message = String(describing: error)
+                XCTAssertTrue(message.contains("nonstandard running material") || message.contains("redefined sloppy"), message)
+            }
+        }
+    }
 }

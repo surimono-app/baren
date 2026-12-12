@@ -133,7 +133,7 @@ extension EngineJob {
         let selector = pageProfileActive && !usesBuiltinDocumentClass
             ? try validateStandardOutputFonts() : nil
         for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
-            guard try hasKernelMeaning(controlToken(name), named: name) else {
+            guard try hasStandardOutputResetMeaning(name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
             }
         }

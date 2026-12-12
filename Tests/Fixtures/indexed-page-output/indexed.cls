@@ -30,5 +30,6 @@
 \oddsidemargin=62pt \evensidemargin=62pt
 \topmargin=16pt \headheight=12pt \headsep=25pt \footskip=30pt
 \parskip=0pt plus1pt \parindent=15pt \maxdepth=5pt
+\pagenumbering{arabic}
 \onecolumn\pagestyle{plain}
 \endinput

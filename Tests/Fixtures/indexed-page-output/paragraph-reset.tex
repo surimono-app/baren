@@ -1,0 +1,26 @@
+% Equation reset adapted from amsmath.dtx. LPPL-1.3c-or-later.
+% See Notices/LaTeX-command-format.md.
+\documentclass{indexed}
+\makeatletter
+\def\sloppy{\tolerance9999 \emergencystretch 3em\relax}
+\let\ifingather@\iftrue
+\let\ifinalign@\iftrue
+\def\ingather@false{\let\ifingather@\iffalse}
+\def\inalign@false{\let\ifinalign@\iffalse}
+\def\default@tag{\let\tag\dft@tag}
+\def\dft@tag{Inside}\def\tag{Outside}
+\expandafter\def\expandafter\@arrayparboxrestore\expandafter{\@arrayparboxrestore
+  \ingather@false\inalign@false \default@tag
+  \let\spread@equation\@spread@equation
+  \let\reset@equation\@empty
+  \def\print@eqnum{\tagform@\theequation}%
+  \def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}%
+}
+\def\showreset{\ifingather@ G\else g\fi\ifinalign@ A\else a\fi/\tag/\the\tolerance}
+\begin{document}
+\tolerance=700
+\thispagestyle{empty}
+\noindent A\write16{RESET=\showreset}\newpage
+\typeout{BACK=\showreset}
+\noindent B%
+\end{document}

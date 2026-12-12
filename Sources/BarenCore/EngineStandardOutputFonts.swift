@@ -79,7 +79,7 @@ extension EngineJob {
 
     // Tokenize trusted declarations independently of the document's catcodes.
     // Spaces inside numbers are not normalized: `1 0` is not the number 10.
-    private static func standardOutputFontSymbols(_ source: String) throws -> [TeXSymbol] {
+    static func standardOutputFontSymbols(_ source: String) throws -> [TeXSymbol] {
         var categories = TeXCategories()
         categories["@"] = 11
         let reader = TeXReader(file: "<standard output font declaration>", text: source)
@@ -199,7 +199,7 @@ extension EngineJob {
         return parser.state.definitions
     }
 
-    private func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
+    func standardOutputMacroSymbols(_ meaning: TeXMeaning?) -> [TeXSymbol]? {
         guard case .macro(let macro)? = meaning,
               macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
               macro.documentArguments == nil, !macro.isOuter,

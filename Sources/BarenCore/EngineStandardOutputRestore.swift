@@ -1,3 +1,5 @@
+// Reset patterns derived from amsclass.dtx and amsmath.dtx retain
+// LPPL-1.3c-or-later. See Notices/LaTeX-command-format.md.
 import BarenParagraph
 
 private struct StandardOutputPersistentLayout: Equatable {
@@ -16,11 +18,49 @@ private struct StandardOutputPersistentLayout: Equatable {
 }
 
 extension EngineJob {
+    // A direct local reset expands even under protect=noexpand. The reset
+    // interpreter executes these assignments; the robust kernel wrapper
+    // keeps its original protection behavior.
+    func hasStandardOutputResetMeaning(_ name: String) throws -> Bool {
+        if try hasKernelMeaning(controlToken(name), named: name) { return true }
+        guard name == "sloppy",
+              state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
+              let symbols = standardOutputMacroSymbols(getMeaning(controlToken(name))),
+              symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999 \emergencystretch 3em\relax"#)) else {
+            return false
+        }
+        return ["tolerance", "emergencystretch", "relax"].allSatisfy { isOriginalPrimitive(controlToken($0)) }
+    }
+
+    // The additional equation reset is live code: the token recognizer
+    // only establishes which controls it can change. All assignments still
+    // run inside the standard output group.
+    func hasLocalEquationReset() throws -> Bool {
+        guard let stock = standardOutputMacroSymbols(try Self.kernelControlMeaning("@arrayparboxrestore")),
+              let actual = standardOutputMacroSymbols(getMeaning(controlToken("@arrayparboxrestore"))),
+              state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
+              isOriginalPrimitive(controlToken("let")), isOriginalPrimitive(controlToken("def")),
+              isOriginalPrimitive(controlToken("iffalse")) else { return false }
+        let suffix = try Self.standardOutputFontSymbols(
+            #"\ingather@false\inalign@false\default@tag"#
+            + #"\let\spread@equation\@spread@equation\let\reset@equation\@empty"#
+            + #"\def\print@eqnum{\tagform@\theequation}\def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}"#)
+        guard actual == stock + suffix else { return false }
+        for (name, lhs, rhs) in [("ingather@false", "ifingather@", "iffalse"),
+                                 ("inalign@false", "ifinalign@", "iffalse"),
+                                 ("default@tag", "tag", "dft@tag")] {
+            let expected: [TeXSymbol] = [.control("let"), .control(lhs), .control(rhs)]
+            guard standardOutputMacroSymbols(getMeaning(controlToken(name))) == expected else { return false }
+        }
+        return true
+    }
+
     func executeStandardOutputParagraphReset(selector: String?) throws -> String? {
         var finalSelector = selector
         let changed = try !hasKernelMeaning(controlToken("@arrayparboxrestore"), named: "@arrayparboxrestore")
         let style = standardOutputPageContext?.transition.standardParagraphResetStyle
-        if changed {
+        let localEquations = try changed && hasLocalEquationReset()
+        if changed && !localEquations {
             guard let style, hasStandardOutputStockRunningMaterial(style) else {
                 throw fail("A live array paragraph reset with nonstandard running material is unsupported")
             }
@@ -82,8 +122,14 @@ extension EngineJob {
             }
         }
         if changed {
-            guard let style, hasStandardOutputStockRunningMaterial(style) else {
-                throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+            if localEquations {
+                guard try hasLocalEquationReset() else {
+                    throw fail("The equation reset changed while preparing the standard page")
+                }
+            } else {
+                guard let style, hasStandardOutputStockRunningMaterial(style) else {
+                    throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+                }
             }
             guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
                   (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
@@ -91,7 +137,7 @@ extension EngineJob {
             }
             if pageProfileActive, !usesBuiltinDocumentClass { finalSelector = try validateStandardOutputFonts() }
             for name in ["reset@font", "sloppy"] {
-                guard try hasKernelMeaning(controlToken(name), named: name) else {
+                guard try hasStandardOutputResetMeaning(name) else {
                     throw fail("A redefined " + name + " during standard page output is unsupported")
                 }
             }

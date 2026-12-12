@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 42160,
-      "sha256": "693d5c508a29ee0ef500c0583042810c76fef9dc49707891cd60c1a209424391",
+      "bytes": 42790,
+      "sha256": "29ab3979d4abfb542282990e7b0a7334b9aa6a693c6d2c9c4b14c11daa8039ed",
       "mode": "100644"
     },
     {
@@ -1924,8 +1924,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 45222,
-      "sha256": "30e8fc0bc62912485506dd9676b3633bc1ee59e5f3d05b3159eb9988ef135d11",
+      "bytes": 45206,
+      "sha256": "788509f068347361c631ef3b0c53b3ce0febabc259382e954d84de2e54d341ef",
       "mode": "100644"
     },
     {
@@ -1942,14 +1942,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 15916,
-      "sha256": "a1974fa4e34cbcf6c23b6d0ae554ae20ba70222580473604e73b7bc4b711e6f1",
+      "bytes": 15902,
+      "sha256": "7f0d3eb5f6f176c80cc99e59db91aa9db0c4352e33ddcd3d603ad00ca39b3d17",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputRestore.swift",
-      "bytes": 6242,
-      "sha256": "0b48bf4386750fb9eb26e132218dc433bd32d5f51ce88c60dd5c2e9de2213b3d",
+      "bytes": 9078,
+      "sha256": "f573c783c8d5db7ea09bbc4573056c18edd8cd5a5eedce7f2519cfa7259be56d",
       "mode": "100644"
     },
     {
@@ -4738,8 +4738,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/IndexedPageOutputTests.swift",
-      "bytes": 2625,
-      "sha256": "94de6c41889ca8820bc2fd8991eb8e25bb13ebc70bb20bbc7ff07f6129262950",
+      "bytes": 4331,
+      "sha256": "b955c6289444a903e9b41265e7115b1b70681c24cd1a1ed5bc8d5a1cea8fb110",
       "mode": "100644"
     },
     {
@@ -16312,14 +16312,20 @@
     },
     {
       "path": "Tests/Fixtures/indexed-page-output/indexed.cls",
-      "bytes": 1433,
-      "sha256": "8a32192b74f940ace0afea93b2e7298e8d2b0f011a1f18fbe5d2a7c8d3b0ea28",
+      "bytes": 1456,
+      "sha256": "01e7b039361ac567f03e82552937793a0ee72b5a9ea4e8ddd76afaf7e2891219",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/indexed-page-output/main.tex",
       "bytes": 149,
       "sha256": "e7d1873cb71a65b750c303345f4a503d5cd1ee2fedd6b302fb41b49b8d40f1f7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/indexed-page-output/paragraph-reset.tex",
+      "bytes": 953,
+      "sha256": "b9961d0b9e81f7685c742a788056a7042492a3a02575cd9c5d92f4da58dd28d7",
       "mode": "100644"
     },
     {
