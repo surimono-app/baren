@@ -47,8 +47,6 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, dir
     if source.stem == 'unsupported-angle':
         rejection = ('PDF matrix requires an exact quarter-turn rotation' if direct
                      else 'Graphics rotation requires an exact multiple of 90 degrees')
-    if source.stem == 'float-page':
-        rejection = 'A redefined @makefcolumn in native clearpage output is unsupported'
     result = {'case': source.name, 'profile': 'pdftex' if direct else 'dvi',
               'referenceTraceLines': len(trace), 'expectDiagnostic': rejection}
     oracle = expected.get('geometry')
@@ -113,7 +111,8 @@ def verify(cli, wasm, dist, keep):
         engine_hash = sha(Path(runtime[0]).resolve())
         runtime[1]['max_print_line'] = '4096'
         work = keep or Path(tmp)
-        for family, prefix in [('graphics-rotation', 'ROTATION:'), ('landscape-output', 'LANDSCAPE:')]:
+        for family, prefix in [('graphics-rotation', 'ROTATION:'), ('landscape-output', 'LANDSCAPE:'),
+                               ('deferred-float-output', 'FLOAT:')]:
             fixtures = ROOT / 'Tests/Fixtures' / family
             path = fixtures / 'expected.json'
             frozen = json.loads(path.read_bytes())

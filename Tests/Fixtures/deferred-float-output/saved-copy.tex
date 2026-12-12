@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\begin{document}
+\makeatletter
+\let\SavedMake\@makefcolumn
+\def\@makefcolumn#1{\SavedMake{#1}\if@fcolmade\global\setbox7\copy\@outputbox\fi}
+\makeatother
+\begin{figure}[p]\hbox{F\write16{FLOAT:late=\thepage}}\end{figure}
+\clearpage\copy7 X
+\end{document}

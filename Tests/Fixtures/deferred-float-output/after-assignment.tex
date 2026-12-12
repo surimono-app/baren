@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{lscape}
+\input{trace.tex}
+\begin{document}
+\def\Callback{\typeout{FLOAT:assignment=\thepage}}
+\begin{figure}[p]\hbox{F}\end{figure}
+\afterassignment\Callback\clearpage
+\typeout{FLOAT:next=\thepage}X
+\end{document}

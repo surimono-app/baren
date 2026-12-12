@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 41185,
-      "sha256": "6eaf1073d2aad473da6a3d40dbeeb0c81ec50744c530bdf22dbab4b924ce3adc",
+      "bytes": 41460,
+      "sha256": "6cacd2711276a88bec1370062257bf00fcdee756048c08653d8f50debeaa15db",
       "mode": "100644"
     },
     {
@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 47356,
-      "sha256": "61e5cdaf8af954f7936832e0699cf47d852f3d2e6fd000b28e0343986521dc05",
+      "bytes": 47589,
+      "sha256": "eef1fc9293d8a18db49b28d0496e0f7b847d12b4a0df8d9b82dc55a154c5dc1e",
       "mode": "100644"
     },
     {
@@ -1216,8 +1216,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 26455,
-      "sha256": "f067e114c2dce150a3ca1ee50779f761863b6dfac431860b2fcea73287eb4148",
+      "bytes": 26582,
+      "sha256": "ccffce3d40deb0890c507adf3b836d3d09346bbad7ea641ff89e48b0955309e6",
       "mode": "100644"
     },
     {
@@ -1282,8 +1282,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineEmptyClearPageOutput.swift",
-      "bytes": 12925,
-      "sha256": "6a33746a0f4775ae9c68394f83e79e5580c0803ac2638e4e4086931a61d05080",
+      "bytes": 16847,
+      "sha256": "5684c62ba2bdbc13ed4a542b1280147bbe2ad9e0015a5c17fa46384ab025d808",
       "mode": "100644"
     },
     {
@@ -1294,8 +1294,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 104503,
-      "sha256": "1b6b0f11db7272a60ebe0579825742eece83b49de32341dad6eeb0df773ab43d",
+      "bytes": 104747,
+      "sha256": "27d5f670839dd9adfcf013191d59561a059099811074116dc8be82bb584d9957",
       "mode": "100644"
     },
     {
@@ -1546,14 +1546,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineFloatRegisters.swift",
-      "bytes": 2127,
-      "sha256": "c9681d9e9e6c3ab815b61b823369a6bd8740bdae2d0a34991bb12a57a6a61585",
+      "bytes": 2193,
+      "sha256": "3f0f41c8f9da82542f54546eefced791323bc07f6ab6be4b6cad455c653d7395",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineFloats.swift",
-      "bytes": 7146,
-      "sha256": "921f95d353ff14addd894303bc7a87d668055fe99c287c77f96deeae273b095f",
+      "bytes": 7525,
+      "sha256": "962881b0433ad10662ff9ab483d5d5d10d8f18fbb1bd6d89a76692bfe9a1995c",
       "mode": "100644"
     },
     {
@@ -1648,8 +1648,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineJapaneseClass.swift",
-      "bytes": 12295,
-      "sha256": "05ddb3d4ec204d1f11f3f23b7219e8d08f652d6f159ff3e598e0ac56419f3e17",
+      "bytes": 12315,
+      "sha256": "e25765ab44b0d912569401b4f82828d5892aaee2d009cb711d4e26efa1b1b10b",
       "mode": "100644"
     },
     {
@@ -1762,20 +1762,20 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 17470,
-      "sha256": "c5b7debbcb81be0767949e73c5a2311887b1e38edbef438fc7ea3225e76ad8ee",
+      "bytes": 20722,
+      "sha256": "b29e70b86295747de1b87d93ba27dd2c44d372d5bfe9eb296b56f2523a35b626",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNativeCustomOutput.swift",
-      "bytes": 11877,
-      "sha256": "62828f03f1e3740cb867daeab46a8251f0b2fa0cd0b5d76bc03b2890751b1a76",
+      "bytes": 13383,
+      "sha256": "89b19f6d9be2b198608cc8114254f6ebb538e513c98232b0e5c91e5c7a5b6d73",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNativeCustomStandardOutput.swift",
-      "bytes": 7255,
-      "sha256": "3049a882bb5a5d8fe4054e74b442b62b7306701c232e6f1f225f5c7f4b79db44",
+      "bytes": 7289,
+      "sha256": "7733a93bb9a8bef3850efdbecfffeee4bb997a7404c5c14e493f8833777f179b",
       "mode": "100644"
     },
     {
@@ -1810,8 +1810,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 27732,
-      "sha256": "71f44c1b3d278c4e5c5b879f3995a59bdc6f62009d13a43d9de0f434985e3100",
+      "bytes": 27983,
+      "sha256": "9a6a0c62915a1098a2c79b0fe3c7504e81a7f9045a94ac75fb02fe29719d589d",
       "mode": "100644"
     },
     {
@@ -1942,8 +1942,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 15764,
-      "sha256": "5dd4b22d346ec3298711232e11c775338c98e7bf1765157be20915c4bfa84e75",
+      "bytes": 15916,
+      "sha256": "a1974fa4e34cbcf6c23b6d0ae554ae20ba70222580473604e73b7bc4b711e6f1",
       "mode": "100644"
     },
     {
@@ -2074,8 +2074,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 32622,
-      "sha256": "6f357aa9dae9a36d4a96ed9aa364ada833a7b1a61eb37f1b8384cef3d2f444ef",
+      "bytes": 32901,
+      "sha256": "5880a8762dbfd90be58fb3d9385d22f11604fc94ca88b8386c60e6d6bb020ea9",
       "mode": "100644"
     },
     {
@@ -2104,8 +2104,8 @@
     },
     {
       "path": "Sources/BarenCore/FloatLayout.swift",
-      "bytes": 3518,
-      "sha256": "2efbde8e6fed416ea4e8bb91ae3701a64c80852ad6669fd82c6aaa808b210bc3",
+      "bytes": 3529,
+      "sha256": "0c5744953a6a5fc61e8a6c16bb6c24718111a8f56cb7ce58786da9f681eaf1bb",
       "mode": "100644"
     },
     {
@@ -2290,8 +2290,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 363444,
-      "sha256": "95baf8011867ccb5ebe8f1bfa70ca1e051cbe097bee5fcb5cefb124b4ed103da",
+      "bytes": 368518,
+      "sha256": "a7e65480129b01681aa6d1044f1a27fde3ac935f478d63f0749a612f2dd1537d",
       "mode": "100644"
     },
     {
@@ -2362,8 +2362,8 @@
     },
     {
       "path": "Sources/BarenCore/NativeColumnMaterial.swift",
-      "bytes": 9270,
-      "sha256": "987a05081b478ceb00e8ccf118c73b035fd180348b301028da16165506e54657",
+      "bytes": 10732,
+      "sha256": "9d8fb73c36dfa584fd4ed9a2e2a998fbcb7536957f5886256602040f0908fa86",
       "mode": "100644"
     },
     {
@@ -5044,8 +5044,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeEmptyClearPageTests.swift",
-      "bytes": 12507,
-      "sha256": "ba646f58d0cdc4e79db4de9c39a051dd1a7b2e44f78526f5ea2a715dc9a97dd9",
+      "bytes": 20619,
+      "sha256": "3881a8b5d0778cc779c076ab857cc29137dc4269a50f70e592db196724f1b733",
       "mode": "100644"
     },
     {
@@ -7236,6 +7236,84 @@
       "path": "Tests/Fixtures/declared-text-fonts/unsupported-family/main.tex",
       "bytes": 225,
       "sha256": "f89e58f57242c8e8eec6473b333a249607aee2722bfbf93bc5266e700c237124",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/README.md",
+      "bytes": 1737,
+      "sha256": "877247a34888f6df0260fd5612b676665dc1e59d6afd1e94f2971cd322dcff3e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/after-assignment.tex",
+      "bytes": 250,
+      "sha256": "72cdffe082e2dcba97bf0123bce2b839c3b42ddaef2b712866a5ea12fc0a4c80",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/body-and-mark.tex",
+      "bytes": 198,
+      "sha256": "b1c4f62b96ba9b893eb20fc04e12f8b8707259aa78c05bdf724ff354f72a59cf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/discarded-write.tex",
+      "bytes": 309,
+      "sha256": "62abe6c7511d6881264ecfba9cfaa73fe068b4fedf6979e6cd327d37b6002fcf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/expected.json",
+      "bytes": 44528,
+      "sha256": "1bcf94afc35e2fd7c5d68d578e9de085fd30a826e28e99771e3ecf731a33b5fb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/landscape-pair.tex",
+      "bytes": 298,
+      "sha256": "0629c7eb9e18df181ad0e37a61a1e76950559bef630ea7034889bba3b723e863",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/mixed-lists.tex",
+      "bytes": 290,
+      "sha256": "d9e0b52f3f23a23ae1f4a33705513d650fa9849c7af1f3afc3e7570e94f39199",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/next-queue.tex",
+      "bytes": 242,
+      "sha256": "526e4e6f227c90b5e6cf553d50adc4655a3192910b6742503eac66d8d38dd28e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/partial-fit.tex",
+      "bytes": 278,
+      "sha256": "c7aaf2f1eafeefc21561e1e36b1113a5f335e990bf4d15e84a07e5b28ae1b4f6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/repacked-column.tex",
+      "bytes": 340,
+      "sha256": "103a16fc6b269dd276c83c7b9587f0456ef45e8c99213237e8f9d8daf0d045f2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/saved-copy.tex",
+      "bytes": 317,
+      "sha256": "bd80dab411da9cfe63c1b5b6009ca61b61be76d2d65b306b7b92b32ced66ec96",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/split-column.tex",
+      "bytes": 304,
+      "sha256": "c9662d49fd603c677370085fe44201207b7212344be024092a7d86c9b23d977e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/deferred-float-output/trace.tex",
+      "bytes": 500,
+      "sha256": "0cdf11fe7613e74ecbc24d4d807b7ce29d7e9f4a7f933063b18d308a34dd2c8b",
       "mode": "100644"
     },
     {
@@ -16894,8 +16972,8 @@
     },
     {
       "path": "Tests/Fixtures/landscape-output/README.md",
-      "bytes": 3944,
-      "sha256": "59b834f49a3809e055cc84278da9bc1e57eddeee411b619d4a4714ffb2b65f66",
+      "bytes": 3994,
+      "sha256": "123cea30d6db9e87071018444fc2a5b1204349e9789f6a9a4eab1f57182c1a51",
       "mode": "100644"
     },
     {
@@ -31024,8 +31102,8 @@
     },
     {
       "path": "Tools/verify_graphics_drivers.py",
-      "bytes": 8350,
-      "sha256": "2e90c822b7a5d35cd89df81b978921ead534d383b54a710d8d3ece3d2205eb18",
+      "bytes": 8293,
+      "sha256": "8b0f787be771c0e89e73b833600941982bf642dd367861a82de5895e173c5974",
       "mode": "100644"
     },
     {

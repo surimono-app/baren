@@ -5,6 +5,7 @@ final class NativeCustomStandardOutputContext {
     var frame: ParagraphLayout
     let entryState: TeXState
     var used = false
+    var acceptsFloatPages = false
 
     init(frame: ParagraphLayout, state: TeXState) {
         self.frame = frame
