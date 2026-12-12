@@ -634,8 +634,8 @@
     },
     {
       "path": "Notices/LaTeX-kernel-math.md",
-      "bytes": 1334,
-      "sha256": "297f18697fffe5171f618c3676edf7f24f78697bff0f797d12be7b04c5333557",
+      "bytes": 1361,
+      "sha256": "091884928cbaf6a7197183e107a7f0447377723ffe1743a4dac55a5e5529a788",
       "mode": "100644"
     },
     {
@@ -1216,8 +1216,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 26408,
-      "sha256": "5904e082eb98f1cba59cd8aa55e4d2fbe5fe0316821bfba1392abad1e9b0f721",
+      "bytes": 26455,
+      "sha256": "f067e114c2dce150a3ca1ee50779f761863b6dfac431860b2fcea73287eb4148",
       "mode": "100644"
     },
     {
@@ -1726,8 +1726,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 11138,
-      "sha256": "a9114b16a8b0f4b15d2155b34a4b3ee797c4d287119f6cf816a2c988898c129a",
+      "bytes": 11734,
+      "sha256": "a0f58f69124ee716016cbe669a670fb4d90851ec14b8173472ac88c8239980c8",
       "mode": "100644"
     },
     {
@@ -4156,8 +4156,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DisplayAlignmentTests.swift",
-      "bytes": 5324,
-      "sha256": "6308bff9e9daebf57fc0eddf3c47f01d571f4d70d1fab228762549c603b8e38e",
+      "bytes": 7070,
+      "sha256": "84dd7105c3af7c9d3e8914dc682d795868f6858c66b8d09aada368ef1c91c88f",
       "mode": "100644"
     },
     {

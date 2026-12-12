@@ -8,6 +8,47 @@ final class DisplayAlignmentTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testDisplayLinesCentersRowsAndUsesLocalJot() throws {
+        let result = try compile(#"""
+        \baselineskip=12pt\jot=5pt\hsize=120pt
+        \noindent X$$\displaylines{a\cr aaa\cr a}$$
+        \typeout{OUTER=\number\baselineskip}
+        """#)
+        let runs = result.document.pages.flatMap(\.runs).filter { $0.text == "a" }
+        XCTAssertEqual(runs.count, 5)
+        guard runs.count == 5 else { return }
+        XCTAssertEqual(runs[0].xSP, runs[2].xSP)
+        XCTAssertEqual(runs[0].xSP, runs[4].xSP)
+        XCTAssertEqual(runs[2].ySP - runs[0].ySP, 17 * 65536)
+        XCTAssertEqual(runs[4].ySP - runs[2].ySP, 17 * 65536)
+        XCTAssertEqual(result.document.messages, ["OUTER=786432"])
+    }
+
+    func testDisplayLinesUsesCurrentDisplayHelperAndPreservesSavedMeanings() throws {
+        let result = try compile(#"""
+        \makeatletter
+        \let\saved\displaylines \def\displaylines#1{z}
+        \def\displ@y{\typeout{CALLED}}
+        $$\saved{x\cr y\cr}$$
+        $$\displaylines{a}$$
+        """#)
+        XCTAssertEqual(result.document.messages, ["CALLED"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "xyz")
+    }
+
+    func testDisplayLinesKeepsAlignmentBoundaries() throws {
+        for (source, message) in [
+            (#"$\displaylines{a\cr b}$"#, "only material"),
+            (#"$$x\displaylines{a\cr b}$$"#, "only material"),
+            (#"$$\displaylines{a\cr b}x$$"#, "after display alignment"),
+            (#"$$\displaylines{a&b\cr c}$$"#, "Extra alignment tab")
+        ] {
+            XCTAssertThrowsError(try compile(source)) {
+                XCTAssertTrue(String(describing: $0).contains(message), "\(source) - \($0)")
+            }
+        }
+    }
+
     func testPrimitiveDisplayAlignmentRetainsRowsAndColumnWidths() throws {
         let result = try compile(#"""
         \baselineskip=12pt

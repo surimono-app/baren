@@ -170,4 +170,16 @@ extension EngineJob {
                   #"\def\pr@@@s#1{\prim@s}\def\pr@@@t#1#2{#2\egroup}"#]
         return lines.joined(separator: "\n")
     }()
+
+    // Kept as ordinary macros so that packages such as amsmath can replace
+    // the display setup without changing the alignment or the row template.
+    static let displayLinesDefinitions = #"""
+    \def\displ@y{\global\dt@ptrue\openup\jot\m@th
+      \everycr{\noalign{\ifdt@p \global\dt@pfalse \ifdim\prevdepth>-1000\p@
+          \vskip-\lineskiplimit \vskip\normallineskiplimit \fi
+          \else \penalty\interdisplaylinepenalty \fi}}}
+    \def\displaylines#1{\displ@y \tabskip\z@skip
+      \halign{\hb@xt@\displaywidth{$\@lign\hfil\displaystyle##\hfil$}\crcr
+        #1\crcr}}
+    """#
 }
