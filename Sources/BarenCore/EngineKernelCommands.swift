@@ -2,6 +2,19 @@
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 // Baren adaptations of LaTeX base ltdefns.dtx. See Notices/LaTeX-command-format.md.
 extension EngineJob {
+    // ltspace.dtx. The zero-skip test expands while TeX is still
+    // scanning preceding glue unless that scan has been terminated.
+    // For a retained skip the outer builder owns the depth cancellation.
+    static let addPenaltyDefinitions = #"""
+    \let\baren@nativelistpenalty\addpenalty
+    \protected\def\addpenalty#1{%
+      \ifhmode\ifinner\@LRmoderr\else\par\fi\fi
+      \if@minipage\else\if@nobreak\else
+        \ifdim\lastskip=\z@\penalty#1\relax
+        \else\baren@nativelistpenalty{#1}\fi
+      \fi\fi}
+    """#
+
     // ltlist.dtx. Preserve the public dispatcher so a class can save it and
     // supply a different label or item implementation.
     static let listItemDefinitions = #"""

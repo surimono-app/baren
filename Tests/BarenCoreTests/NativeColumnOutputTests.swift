@@ -858,4 +858,20 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.messages.first { $0.hasPrefix("CUT:") }, "CUT:1/-101/1966080/0")
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["g", "CDEB"])
     }
+
+    func testAddPenaltyWhileScanningLiteralGlueSeesThePrecedingSkip() throws {
+        // A missing minus part makes scan_glue expand the next command
+        // before the new skip has reached the page builder.
+        let action = #"""
+        \typeout{CUT:\number\pagetotal/\number\dp255}%
+        \setbox\held\vbox{\unvcopy255\relax\edef\tail{\the\lastskip}\typeout{TAIL:\tail}}
+        """#
+        for (separator, total, tail) in [("", 1_176_007, "6.0pt plus 2.0pt"),
+                                          (#"\relax"#, 655_360, "-7.94444pt plus -2.0pt")] {
+            let body = #"\noindent Ag\par\vskip6pt plus 2pt\#(separator)\addpenalty{-10000}\noindent B"#
+            let doc = try inTextColumn(body, action: action)
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("CUT:") }, "CUT:\(total)/0")
+            XCTAssertEqual(doc.messages.first { $0.hasPrefix("TAIL:") }, "TAIL:" + tail)
+        }
+    }
 }

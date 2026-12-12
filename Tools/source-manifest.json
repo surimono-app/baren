@@ -1216,8 +1216,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 27100,
-      "sha256": "b02c06354902169a38e9ca1d472dcd811586d97bcaeac6c03d82d691e5b8991b",
+      "bytes": 27145,
+      "sha256": "dd8b7a7a3764b0684c0523fbf7225a0716c8a10c9501abaa1c2b85614124de6f",
       "mode": "100644"
     },
     {
@@ -1654,8 +1654,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKernelCommands.swift",
-      "bytes": 17634,
-      "sha256": "3cff8cf0cad9f816379d275ae88f680be0720747d20b464d52099f33c4035dac",
+      "bytes": 18166,
+      "sha256": "4d1e0e906375fd9c05cfbd4ab7594ff6bfbb0b4c76ad7f662fbf616bccbecfb2",
       "mode": "100644"
     },
     {
@@ -5050,8 +5050,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 49396,
-      "sha256": "9563f4cf086af5f214f925ee267fb4c876bde252cffa2974112fea5e5d389697",
+      "bytes": 50325,
+      "sha256": "4574b248723073ec2876c6fdd1ad69a11532ccf15cd7551975a430dcfc502d53",
       "mode": "100644"
     },
     {
