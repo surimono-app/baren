@@ -1,0 +1,15 @@
+\documentclass{article}
+\def\readprefix#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\setlength{\parskip}{1pt plus1pt minus0.5pt}
+\begin{document}
+\pagestyle{empty}
+\noindent\vrule width8pt height10pt depth3pt\par
+\vskip2pt minus1pt\par\readprefix{before}
+\begin{figure}[h]
+\vskip9pt minus5pt\par\readprefix{inner}
+\hbox{Float}
+\readprefix{after}
+\end{figure}
+\readprefix{placed}
+\noindent Tail\par\readprefix{tail}
+\end{document}

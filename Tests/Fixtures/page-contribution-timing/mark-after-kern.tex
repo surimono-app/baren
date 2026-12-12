@@ -1,0 +1,9 @@
+\documentclass{article}
+\def\readprefix#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\begin{document}
+\pagestyle{empty}
+\noindent\vrule width8pt height10pt depth3pt\par
+\kern4pt\mark{x}\par\readprefix{mark}
+\kern-1pt\special{}\par\readprefix{special}
+\hbox{Z}
+\end{document}

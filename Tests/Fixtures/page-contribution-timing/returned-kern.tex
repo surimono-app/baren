@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\newtoks\originaloutput\originaloutput=\output
+\def\readprefix#1{\immediate\write16{STATUS=#1:\number\pagetotal/\number\pageshrink}}
+\output{\shipout\box255
+  \hbox{Prefix}\vskip5pt minus2pt\kern3pt
+  \global\output\originaloutput}
+\begin{document}
+\noindent First\newpage
+\readprefix{returned}
+\penalty10000\readprefix{after}
+\noindent Tail\par\readprefix{tail}
+\end{document}

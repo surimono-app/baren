@@ -68,6 +68,18 @@ final class PageStatePrimitiveTests: XCTestCase {
         }
     }
 
+    func testAProcessedSkipChangesTheSelectedPageWithoutChangingItsWidth() throws {
+        let file = fixtures.deletingLastPathComponent()
+            .appendingPathComponent("page-contribution-timing/at-page-edge.tex")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        for engine in [BarenEngineProfile.standard, .dvi] {
+            let doc = try compileSource(source, engine: engine)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["A", "BC"])
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, [[10_437_919], [9_323_807, 9_848_095]])
+            XCTAssertNoThrow(try doc.classicDVI())
+        }
+    }
+
     func testShrinkAssignmentsIgnoreGroupingAndGlobaldefs() throws {
         try compare("pageshrink/assignment-scope-and-reset.tex")
     }

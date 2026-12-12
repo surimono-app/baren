@@ -13,6 +13,18 @@
     "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
   },
   "cases": {
+    "after-float.tex": {
+      "sha256": "2e6e3a942bcc26dee1368ad391cd2c4efc4c834365402449d8947570ef415066",
+      "exit": 0,
+      "trace": [
+        "STATUS=before:983040/65536",
+        "STATUS=inner:983040/65536",
+        "STATUS=after:983040/65536",
+        "STATUS=placed:3535303/294912",
+        "STATUS=tail:4190663/327680"
+      ],
+      "errors": []
+    },
     "at-page-edge.tex": {
       "sha256": "303aecd88da98a9b9815ad5670beb833102265983f0b283be57ce8e2ef9ef352",
       "exit": 0,
@@ -46,10 +58,39 @@
       ],
       "errors": []
     },
+    "mark-after-kern.tex": {
+      "sha256": "a5a6d8df0c4019efa114082d49d18e270e98f9838cf77d749684182d0a7753fe",
+      "exit": 0,
+      "trace": [
+        "STATUS=mark:1114112/0",
+        "STATUS=special:1048576/0"
+      ],
+      "errors": []
+    },
     "repeated-head.tex": {
       "sha256": "285117e7abc3d0b942fc36f9c9b5f5848bea0b0b94274a18a3841f9a11e8db78",
       "exit": 0,
       "trace": [],
+      "errors": []
+    },
+    "returned-glue.tex": {
+      "sha256": "502e929ee88f8e7b44d5b8c8842a4cf72357254dc3f17548804a535f42389a5e",
+      "exit": 0,
+      "trace": [
+        "STATUS=returned:983040/131072",
+        "STATUS=after:983040/131072",
+        "STATUS=tail:1769472/131072"
+      ],
+      "errors": []
+    },
+    "returned-kern.tex": {
+      "sha256": "0cb89755b3d4e59f11105ac978b2c4a459a00a5118db5251b6ca2867e8b41524",
+      "exit": 0,
+      "trace": [
+        "STATUS=returned:1179648/131072",
+        "STATUS=after:1179648/131072",
+        "STATUS=tail:1966080/131072"
+      ],
       "errors": []
     },
     "section-and-group.tex": {

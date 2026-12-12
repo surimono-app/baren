@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 388137,
-      "sha256": "8c9e52a9039b77d90c86f0ddf41d95937ae44108d756a8231b212865c6fd3516",
+      "bytes": 388448,
+      "sha256": "03acb92f3ef022fc757cb05c78eaa09d2097af9064ce78c747307fd357c9c59e",
       "mode": "100644"
     },
     {
@@ -5302,8 +5302,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageStatePrimitiveTests.swift",
-      "bytes": 9733,
-      "sha256": "3b6d86d65db222c808433373c45aca153e63ecbb0c020be168b10b42680e0eb0",
+      "bytes": 10406,
+      "sha256": "37b19753946c6199d43e3535fc8129d63337448ce45774a710a1ef572f561ad4",
       "mode": "100644"
     },
     {
@@ -22966,8 +22966,14 @@
     },
     {
       "path": "Tests/Fixtures/page-contribution-timing/README.md",
-      "bytes": 1366,
-      "sha256": "d4fa89af3f6df197749c0dc4af7351f286fa136b88bf5bc44e7b3b6061f94711",
+      "bytes": 1715,
+      "sha256": "7bc979aed65ccc444c36bcbe5ca356895ff96a66f8d911e72a854d5070124c6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/after-float.tex",
+      "bytes": 456,
+      "sha256": "2e6e3a942bcc26dee1368ad391cd2c4efc4c834365402449d8947570ef415066",
       "mode": "100644"
     },
     {
@@ -22984,8 +22990,8 @@
     },
     {
       "path": "Tests/Fixtures/page-contribution-timing/expected.json",
-      "bytes": 2809,
-      "sha256": "c611f5527d1804ec999ca38c411ff7ffae10cd22d64aa1d0ac53cec3087ce6d4",
+      "bytes": 4020,
+      "sha256": "64361ae8c3aee9bfba2fabcd2fc0b7428d77d76bbd2768bbf242e3d600befa00",
       "mode": "100644"
     },
     {
@@ -22995,9 +23001,27 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/page-contribution-timing/mark-after-kern.tex",
+      "bytes": 300,
+      "sha256": "a5a6d8df0c4019efa114082d49d18e270e98f9838cf77d749684182d0a7753fe",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/page-contribution-timing/repeated-head.tex",
       "bytes": 660,
       "sha256": "285117e7abc3d0b942fc36f9c9b5f5848bea0b0b94274a18a3841f9a11e8db78",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/returned-glue.tex",
+      "bytes": 412,
+      "sha256": "502e929ee88f8e7b44d5b8c8842a4cf72357254dc3f17548804a535f42389a5e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/page-contribution-timing/returned-kern.tex",
+      "bytes": 420,
+      "sha256": "0cb89755b3d4e59f11105ac978b2c4a459a00a5118db5251b6ca2867e8b41524",
       "mode": "100644"
     },
     {
@@ -31984,8 +32008,8 @@
     },
     {
       "path": "Tools/verify_page_contribution_timing.py",
-      "bytes": 1559,
-      "sha256": "19c96f9fc6e205d74ad27b6bd2fdb2a4b8f714fbb6aaad7add4cab15ecd61f73",
+      "bytes": 1574,
+      "sha256": "254b9432617b25901676c2acc704196fbc526a2b6dbba0710ec1bcd0a17cf120",
       "mode": "100644"
     },
     {

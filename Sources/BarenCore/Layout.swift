@@ -5806,6 +5806,9 @@ extension ParagraphLayout {
         }
         returnedOutputContributions.removeAll(keepingCapacity: true)
         returnedOutputContributionIndex = 0
+        // The source glue or penalty which fired output still follows
+        // this material. It provides lookahead for a returned final kern.
+        contributeSpacing()
         return nil
     }
 
@@ -6487,13 +6490,15 @@ extension ParagraphLayout {
         pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
         pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
         pendingVerticalFlex = PageFlex()
-        contributedSpacing = (0, 0)
         try pendingVerticalFlex.add(p.inTextSep)
         if verticalCall, let parSkipGlue = pageGlues["parskip"] {
             var cancellation = PageFlex()
             try cancellation.add(parSkipGlue)
             pendingVerticalFlex = pendingVerticalFlex - cancellation
         }
+        // On return from the float output routine TeX runs the builder
+        // before the caller can observe (or change) the page registers.
+        contributeSpacing()
         // The penalty already provided this cut. Neither following glue node
         // introduces a second break that retains the in-text gap on page one.
         glueBreakAllowed = false

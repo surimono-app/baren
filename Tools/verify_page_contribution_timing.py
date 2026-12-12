@@ -15,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', type=Path, required=True)
     parser.add_argument('--texmf-dist', type=Path, required=True)
-    parser.add_argument('--wasm', type=Path)
+    parser.add_argument('--wasm', type=Path, required=True)
     parser.add_argument('--keep', type=Path)
     args = parser.parse_args()
     profiles = {}
