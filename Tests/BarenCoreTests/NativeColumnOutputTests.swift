@@ -660,4 +660,57 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: error).contains("duplicate destination"), String(describing: error))
         }
     }
+
+    private let shapedDisplay = #"""
+    \parshape=6 2pt 240pt 4pt 228pt 8pt 210pt 10pt 200pt 12pt 190pt 14pt 170pt
+    \everydisplay{\typeout{DIMS=\number\displaywidth/\number\displayindent}}
+    """#
+
+    func testDisplayAndResumedLinesUseTheirOwnShapeEntries() throws {
+        let body = #"\noindent Ag\[x=y\]Z.\[x=2\]B."#
+        let doc = try inTextColumn(body, action: #"\setbox255=\vbox{\unvbox255}"#,
+                                   before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("DIMS=") },
+                       ["DIMS=13762560/524288", "DIMS=11141120/917504"])
+        let tracked = doc.pages.flatMap(\.runs).filter { ["x", "Z", "B"].contains($0.text) }
+        XCTAssertEqual(tracked.map(\.xSP), [15_408_494, 9_585_951, 14_499_562, 9_717_023])
+        XCTAssertEqual(tracked.map(\.ySP), [9_651_487, 10_831_135, 11_617_567, 12_797_215])
+    }
+
+    func testHangAfterAndEveryDisplayUseTheActualMeasure() throws {
+        for (settings, x, z) in [
+            (#"\hangindent=22pt \hangafter=2 "#, Int64(20_028_782), Int64(10_241_311)),
+            (#"\hangindent=-22pt \hangafter=-3 "#, 18_586_990, 8_799_519),
+            (#"\everydisplay{\displaywidth=115pt \displayindent=21pt}"#, 13_147_502, 8_799_519)
+        ] {
+            let doc = try inTextColumn(#"\noindent Ag\[x=y\]Z."#, before: displaySetup + settings)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.first { $0.text == "x" }?.xSP, x, settings)
+            XCTAssertEqual(runs.first { $0.text == "Z" }?.xSP, z, settings)
+        }
+    }
+
+    func testShapedAlignmentPreservesTheShiftAcrossAForcedPageBreak() throws {
+        let doc = try inTextColumn(#"\noindent Ag$$\halign to\displaywidth{#\hfil\cr x\cr\noalign{\penalty-10000}y\cr}$$Z."#,
+            action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["Agx", "yZ."])
+        let tracked = doc.pages.flatMap(\.runs).filter { ["x", "y", "Z"].contains($0.text) }
+        XCTAssertEqual(tracked.map(\.xSP), [9_323_807, 9_323_807, 9_585_951])
+        XCTAssertEqual(tracked.map(\.ySP), [10_306_847, 8_865_055, 10_306_847])
+    }
+
+    func testMarkOnlyLineAndVerticalDisplaySurviveUnboxing() throws {
+        let doc = try inTextColumn(#"\noindent\mark{{a}{b}}\[\frac{1}{2}\]Z."#,
+            action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup + "\n" + shapedDisplay)
+        XCTAssertEqual(doc.pages.first?.rules.first?.xSP, 16_041_247)
+        XCTAssertEqual(doc.pages.first?.rules.first?.ySP, 9_619_343)
+        for (body, expected) in [(#"\noindent Ag\par\[x\]Z."#, Int64(10_434_278)),
+                                  (#"\noindent Ag\par$$x$$Z."#, Int64(10_437_919))] {
+            let copy = try inTextColumn(body, action: #"\setbox255=\vbox{\unvbox255}"#, before: displaySetup)
+            XCTAssertEqual(copy.pages.first?.runs.first { $0.text == "x" }?.ySP, expected, body)
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\[x\]Z."#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Unspaced display"), String(describing: error))
+        }
+    }
 }

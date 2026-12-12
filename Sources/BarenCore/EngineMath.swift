@@ -166,6 +166,7 @@ extension EngineJob {
         guard !inMathMode, saved.count < 512 else { throw fail("Nested math or group limit exceeded") }
         let depth = saved.count
         beginGroup(.mathShift, semi: true)
+        var displayStart: (width: Int64, indent: Int64)?
         if !delimiter.inline {
             let skips = displaySkips
             let hasSkips = skips.above != nil || skips.below != nil || skips.aboveShort != nil || skips.belowShort != nil
@@ -178,8 +179,12 @@ extension EngineJob {
             // display body run. AMS's openup must only spread the display rows.
             emit(.beginDisplayMath(implicitParagraph: hasSkips, verticalBracketWidthSP: bracketWidth, start))
             try advanceLayoutProbe()
-            state.dimensions["displaywidth"] = pageProbe?.currentDisplayMeasure ?? state.dimensions["textwidth", default: 0]
-            state.dimensions["displayindent"] = 0
+            let line = pageProbe?.currentDisplayLine
+            let width = line?.widthSP ?? state.dimensions["textwidth", default: 0]
+            let indent = line?.indentSP ?? 0
+            displayStart = (width, indent)
+            state.dimensions["displaywidth"] = width
+            state.dimensions["displayindent"] = indent
         }
         state.mathFamily = -1
         inMathMode = true
@@ -273,10 +278,6 @@ extension EngineJob {
                       numberedBody == nil, !alignedDisplay else {
                     throw fail("Display alignment must be the only material in its math list")
                 }
-                guard state.paragraph.lineSettings.shape.isEmpty,
-                      state.paragraph.lineSettings.hangingIndentSP == 0 else {
-                    throw fail("Display alignment after a shaped paragraph is unsupported")
-                }
                 alignedDisplay = true
                 emit(.beginDisplayAlignment(displaySkips, indent: state.dimensions["displayindent", default: 0], start))
                 try advanceLayoutProbe()
@@ -348,6 +349,14 @@ extension EngineJob {
                     let hasSkips = skips.above != nil || skips.below != nil || skips.aboveShort != nil || skips.belowShort != nil
                     if delimiter == .bracket || delimiter == .latexBracket, fontProfile == .computerModern, pageProfileActive, hasSkips, let width = state.dimensions["linewidth"] {
                         geometry.verticalBracketWidthSP = width * 39_322 / 65_536
+                    }
+                    if let displayStart {
+                        if state.dimensions["displaywidth"] != displayStart.width {
+                            geometry.displayWidthOverrideSP = state.dimensions["displaywidth"]
+                        }
+                        if state.dimensions["displayindent"] != displayStart.indent {
+                            geometry.displayIndentOverrideSP = state.dimensions["displayindent"]
+                        }
                     }
                     if geometry != .standard { emit(.configuredDisplayMath(source, start, hasSkips ? skips : nil, geometry)) }
                     else if hasSkips { emit(.spacedDisplayMath(source, start, skips)) }

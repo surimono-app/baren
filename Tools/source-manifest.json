@@ -1714,8 +1714,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 31659,
-      "sha256": "8c6628ce38ef8bdee2d81597b3ce5c1a62baef36af70928fb57070904d3ab662",
+      "bytes": 32096,
+      "sha256": "bfbf14b1532302a26076a23ddbeb067a0d16e1a378693b578914645873c4e1ec",
       "mode": "100644"
     },
     {
@@ -2296,8 +2296,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 374487,
-      "sha256": "f78f94fd1ee8a37c73cdc3cbe416400b4faf671689eb061ec1eba1306c744766",
+      "bytes": 375717,
+      "sha256": "2311aa0994bd878d2d34bf222aa1a19145babac045a5343648bb15c1631f0f67",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 11777,
-      "sha256": "522f7c479adefca02af795ad4389134190fcbcf107d5e08a57f08fe7f653185d",
+      "bytes": 11856,
+      "sha256": "c860b832419c27efeca56070628be6adbd5b4880c5b89b26d425e78bdb5935fb",
       "mode": "100644"
     },
     {
@@ -2368,8 +2368,8 @@
     },
     {
       "path": "Sources/BarenCore/NativeColumnMaterial.swift",
-      "bytes": 10922,
-      "sha256": "ace53e7bb814bcca9c0996d9295342b932d463b4e7f68b01ad3a71cd0a100de1",
+      "bytes": 11259,
+      "sha256": "2f917429aba8dc769545513477f25d7dad9e94ce647e2f59f897838f17ee71e0",
       "mode": "100644"
     },
     {
@@ -3880,8 +3880,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 24784,
-      "sha256": "9c97ffd3dbaf187687f4e60182e0554079f116eccc717efb6943fe02d9894c9b",
+      "bytes": 25087,
+      "sha256": "377b245658e5f6e57d5a470cc31b7ba3479ba6350028adf3a08868b4aebf3f73",
       "mode": "100644"
     },
     {
@@ -5044,8 +5044,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 38026,
-      "sha256": "5a02cb3dcda172a90a040ddd298467a6cd675638ef9e38d651910e0420ab8764",
+      "bytes": 41263,
+      "sha256": "5f92cdb24fd2d94ab3f8398d9dec9de3d13b0a882555857cc91a949c9f55294a",
       "mode": "100644"
     },
     {

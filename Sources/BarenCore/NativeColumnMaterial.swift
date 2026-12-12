@@ -48,6 +48,10 @@ struct NativeStoredBoxMaterial {
     let pendingOperations: [Int]
     let source: SourcePoint
     var shift: Int64 = 0
+    var shiftError: String? {
+        guard shift != 0, box.representedVerticalNodeType == 3 || box.horizontalShift != 0 else { return nil }
+        return "A shifted rule or doubly shifted outer box has no native column handoff"
+    }
     // Keep the occurrence's mapping as well as the register snapshot. A
     // carried box must retain its pending copies, not allocate them again.
     var writeMapping: [Int: Int] = [:]
@@ -130,7 +134,7 @@ struct NativeColumnMaterial {
             case .mark(.pgf(let special), _):
                 if case .object = special.body { return nil }
                 return "A non-declaration PGF special has no native column node handoff"
-            case .box(let material) where material.shift != 0: return "A shifted outer box has no native column shift node"
+            case .box(let material): return material.shiftError
             default: return nil
             }
         }
@@ -169,7 +173,9 @@ struct NativeColumnMaterial {
                 result.append(.box(try packFloat(box, children, &layout)))
             case .line(let line): result.append(.box(try line.install(as: allocateID(), in: &layout)))
             case .box(let material):
-                let box = material.box
+                var box = material.box
+                if let reason = material.shiftError { throw BarenError(reason) }
+                if material.shift != 0 { box.horizontalShift = material.shift }
                 if box.representedVerticalNodeType == 3 {
                     result.append(.rule(width: box.width, height: box.height, depth: box.depth,
                                         point: material.source))

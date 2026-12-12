@@ -508,9 +508,14 @@ struct ParagraphLayout {
     var currentPreviousDepth: Int64? {
         horizontalMode ? nil : previousDepthOverride ?? previousLine?.depth ?? (-1000 * sp)
     }
-    var currentDisplayMeasure: Int64 { paragraphParameters.paragraphMeasureSP ?? measure }
+    // The display occupies line prev_graf + 2 in TeX's one-based
+    // paragraph shape. Both the scanner and the replay consume this line.
+    var currentDisplayLine: LineMeasure {
+        paragraphParameters.lineSettings.lineMeasure(at: previousParagraphLines + 1,
+            width: paragraphParameters.paragraphMeasureSP ?? measure)
+    }
     private var displayAlignmentIndent: Int64?
-    private var displayParagraph: (horizontal: Bool, width: Int64?)?
+    private var displayParagraph: (horizontal: Bool, width: Int64?, line: LineMeasure)?
     private var previousLine: (baseline: Int64, depth: Int64, paragraphSkip: Int64)?
     private var paragraphIndent: Int64 = 0
     private var centered = false
@@ -1503,7 +1508,7 @@ struct ParagraphLayout {
             }
             let wasHorizontal = horizontalMode
             let width = try flush(beforeDisplay: true)
-            displayParagraph = (wasHorizontal, width)
+            displayParagraph = (wasHorizontal, width, currentDisplayLine)
         case let .beginDisplayAlignment(_, indent, point):
             guard displayAlignmentIndent == nil else { throw EngineDiagnostic(point: point, reason: "Nested display alignment") }
             // TeX starts an empty indented paragraph when $$ is encountered
@@ -1532,6 +1537,7 @@ struct ParagraphLayout {
             if let below = skips.below { try insertVerticalGlue(below) }
             horizontalMode = true
             resumesAfterDisplay = true
+            previousParagraphLines += 3
             previousLine?.paragraphSkip = 0
         case let .configuredDisplayMath(sourceText, point, skips, parameters):
             try placeMath(sourceText, at: point, skips: skips, parameters: parameters)
@@ -1881,13 +1887,16 @@ struct ParagraphLayout {
                                     parameters: MathParameters = .standard) throws {
         let startedInHorizontalMode: Bool
         let lastWidth: Int64?
+        let line: LineMeasure
         if let prepared = displayParagraph {
+            line = prepared.line
             startedInHorizontalMode = prepared.horizontal
             lastWidth = prepared.width
             displayParagraph = nil
         } else {
             startedInHorizontalMode = horizontalMode
             lastWidth = try flush(beforeDisplay: true)
+            line = currentDisplayLine
         }
         try insertVerticalPenalty(penalties.beforeDisplay)
         if skips == nil, recordsNativeColumnNodes {
@@ -1900,7 +1909,9 @@ struct ParagraphLayout {
         catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
         try ensurePage()
         let lowerLimit = min(paperHeight, top - firstBaselineOffset + textHeight)
-        let displayMeasure = paragraphParameters.paragraphMeasureSP ?? measure
+        let displayMeasure = parameters.displayWidthOverrideSP ?? line.widthSP
+        let displayIndent = parameters.displayIndentOverrideSP ?? line.indentSP
+        let displayLeft = left + displayIndent
         var tag: MathBox?
         var separateTag = false
         if let number = parameters.equationNumber {
@@ -1967,7 +1978,7 @@ struct ParagraphLayout {
             let emptyHorizontalList = startedInHorizontalMode && lastWidth == nil
             let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP
             let precedingWidth = lastWidth ?? bracketLine.map { $0 + paragraphIndent } ?? paragraphIndent
-            let short = parameters.equationNumber?.left != true && (emptyHorizontalList || offset > precedingWidth + 2 * quad)
+            let short = parameters.equationNumber?.left != true && (emptyHorizontalList || displayIndent + offset > precedingWidth + 2 * quad)
             let aboveGlue = separateTag && leftTag ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
             let above = aboveGlue?.widthSP ?? 0
             if hasBody, let aboveGlue {
@@ -1998,24 +2009,28 @@ struct ParagraphLayout {
         }
         baseline += pendingVerticalWidth
         if separateTag && leftTag, let tag {
-            try appendDisplayMathBox(tag, x: left, baseline: baseline, at: point)
+            try appendDisplayMathBox(tag, x: displayLeft, baseline: baseline,
+                                     precedingPenalty: penalties.beforeDisplay, at: point)
             try insertVerticalPenalty(10_000)
             baseline += baselineDistance(previousDepth: tag.descentSP, height: math.ascentSP)
         }
         if residualOverfull || math.widthSP > measure || baseline + math.descentSP > lowerLimit {
             warnings.append("Overfull display math at " + point.file + ":" + String(point.line))
         }
-        try appendDisplayMathBox(math, x: left + displayOffset, baseline: baseline, at: point)
+        try appendDisplayMathBox(math, x: displayLeft + displayOffset, baseline: baseline,
+                                 precedingPenalty: separateTag && leftTag ? 10_000 : penalties.beforeDisplay, at: point)
         var lastDepth = math.descentSP
         if separateTag && !leftTag, let tag {
             try insertVerticalPenalty(10_000)
             baseline += baselineDistance(previousDepth: math.descentSP, height: tag.ascentSP)
-            try appendDisplayMathBox(tag, x: left + displayMeasure - tag.widthSP, baseline: baseline, at: point)
+            try appendDisplayMathBox(tag, x: displayLeft + displayMeasure - tag.widthSP, baseline: baseline,
+                                     precedingPenalty: 10_000, at: point)
             lastDepth = tag.descentSP
             below = nil
         }
         horizontalMode = true
         resumesAfterDisplay = skips != nil
+        if resumesAfterDisplay { previousParagraphLines += 3 }
         previousLine = resumesAfterDisplay ? (baseline, lastDepth, 0) : nil
         cursor = baseline + lastDepth + max(0, leading) + (resumesAfterDisplay ? 0 : paragraphSkip)
         try insertVerticalPenalty(penalties.afterDisplay)
@@ -2023,7 +2038,7 @@ struct ParagraphLayout {
     }
 
     private mutating func appendDisplayMathBox(_ math: MathBox, x: Int64, baseline: Int64,
-                                               at point: SourcePoint) throws {
+                                               precedingPenalty: Int64, at point: SourcePoint) throws {
         let boxStart = currentCut()
         let flex = try nextFlex(height: math.ascentSP, paragraph: false)
         pendingVerticalWidth = 0
@@ -2037,11 +2052,11 @@ struct ParagraphLayout {
             // No reconstruction from the painted page is involved.
             var line = Word()
             let formula = InlineFormula(math, surround: 0, closingSurround: 0, discardableTail: false)
-            line.fragments.append(Fragment(isInlineMathBoundary: true, formula: formula, text: "", source: point,
+            line.fragments.append(Fragment(formula: formula, text: "", source: point,
                                          link: nil, size: size, width: math.widthSP))
             line.width = math.widthSP
             try deliverNativeLine(line, measure: LineMeasure(indentSP: x - left, widthSP: math.widthSP),
-                                  height: math.ascentSP, depth: math.descentSP, penalty: 0,
+                                  height: math.ascentSP, depth: math.descentSP, penalty: precedingPenalty,
                                   source: point, display: (x, baseline))
         }
         drawMath(math, x: x, baseline: baseline, at: point)
@@ -5171,7 +5186,7 @@ struct ParagraphLayout {
         let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
         if japanese { try adjustJapaneseParagraph() }
         if japanese || paragraphParameters.usesLineSettings || words.contains(where: { $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity) }) {
-            adjusted = try chooseTeXBreaks()
+            adjusted = try chooseTeXBreaks(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
         } else {
             if !exceptions.isEmpty { try insertDiscretionaries(usePatterns: false) }
             adjusted = nil
@@ -5184,7 +5199,9 @@ struct ParagraphLayout {
             $0.discretionary != nil || $0.hyphenAtBreak != nil || $0.isAutomaticHyphen
         }
         let ends = try coalesceUnbrokenPieces(at: selected)
-        previousParagraphLines += ends.count
+        // A packed outer box (including an alignment row) goes through
+        // this painter without contributing another paragraph line.
+        if !flushingOuterVerticalBox { previousParagraphLines += ends.count }
         if words.contains(where: { $0.discretionary != nil }) { realizeDiscretionaries(at: ends) }
         // post_line_break packages every selected line before it contributes
         // that vertical list to build_page. Later line drawing must not undo
@@ -5563,8 +5580,9 @@ struct ParagraphLayout {
         }
     }
 
-    private mutating func chooseTeXBreaks() throws -> ParagraphBreaks {
+    private mutating func chooseTeXBreaks(precedingLines: Int) throws -> ParagraphBreaks {
         var settings = paragraphParameters.lineSettings
+        settings.precedingLines = precedingLines
         let width = paragraphParameters.paragraphMeasureSP ?? measure
         if settings.pretolerance >= 0,
            let plain = try TeXLineBreaker.firstPass(lineSegments(), measureSP: width, settings: settings) { return plain }
