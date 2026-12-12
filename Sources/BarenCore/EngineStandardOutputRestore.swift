@@ -55,16 +55,34 @@ extension EngineJob {
         return true
     }
 
+    // Running text has already been packed. A local equation or tolerance
+    // assignment may change the text produced by an arbitrary head or foot.
+    // For a one-page override inspect the command chosen for *that* page,
+    // including aliases, instead of the class's ordinary running fields.
+    private func checkResetRunningMaterial(changed: Bool, localEquations: Bool) throws {
+        guard let context = standardOutputPageContext else {
+            throw fail("Missing physical page during paragraph reset")
+        }
+        let directSloppy = try !hasKernelMeaning(controlToken("sloppy"), named: "sloppy")
+        guard changed || directSloppy || context.usesIndexedSize else { return }
+        let transition = context.transition
+        if (!changed || localEquations), let name = transition.overrideCommand {
+            if transition.standardParagraphResetStyle == .empty,
+               try hasKernelMeaning(controlToken(name), named: "ps@empty"),
+               standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [] {
+                return
+            }
+        } else if let style = transition.standardParagraphResetStyle, hasStandardOutputStockRunningMaterial(style) {
+            return
+        }
+        throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+    }
+
     func executeStandardOutputParagraphReset(selector: String?) throws -> String? {
         var finalSelector = selector
         let changed = try !hasKernelMeaning(controlToken("@arrayparboxrestore"), named: "@arrayparboxrestore")
-        let style = standardOutputPageContext?.transition.standardParagraphResetStyle
         let localEquations = try changed && hasLocalEquationReset()
-        if changed && !localEquations {
-            guard let style, hasStandardOutputStockRunningMaterial(style) else {
-                throw fail("A live array paragraph reset with nonstandard running material is unsupported")
-            }
-        }
+        try checkResetRunningMaterial(changed: changed, localEquations: localEquations)
         // Only local paragraph settings can be discarded with the output
         // group. A global update must not leave the engine and the suspended
         // page builder with different settings for subsequent paragraphs.
@@ -126,10 +144,6 @@ extension EngineJob {
                 guard try hasLocalEquationReset() else {
                     throw fail("The equation reset changed while preparing the standard page")
                 }
-            } else {
-                guard let style, hasStandardOutputStockRunningMaterial(style) else {
-                    throw fail("A live array paragraph reset with nonstandard running material is unsupported")
-                }
             }
             guard (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
                   (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
@@ -142,6 +156,7 @@ extension EngineJob {
                 }
             }
         }
+        try checkResetRunningMaterial(changed: changed, localEquations: localEquations)
         events.removeSubrange(eventStart..<events.count)
         return finalSelector
     }

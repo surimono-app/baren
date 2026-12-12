@@ -335,7 +335,7 @@ extension EngineJob {
             let event = events[pageProbeIndex]
             if isPackingRunningPageMaterial {
                 switch event {
-                case .thisPageStyle, .onceHeadError, .classRunningHead(_, once: true),
+                case .thisPageStyle, .namedPageStyleOverride, .onceHeadError, .classRunningHead(_, once: true),
                      .outerFolioPrefix(_, once: true), .plainFooterSize(_, once: true),
                      .plainRunningFont(_, once: true), .plainFolioError(_, once: true):
                     throw fail("One-shot page style changes inside live running material are unsupported")

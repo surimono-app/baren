@@ -657,6 +657,7 @@ struct ParagraphLayout {
     private var onceClassHead: Int?
     private var pageStyle: PageStyle = .empty
     private var onceStyle: PageStyle?
+    private var onceStyleCommand: String?
     private var unsupportedHead: String?
     private var customOutputAt: SourcePoint?
     private var holdingInserts: Int64 = 0
@@ -1254,7 +1255,7 @@ struct ParagraphLayout {
             clearPageWritePending = true
             if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyWrite) }
             if pageNumber.isMultiple(of: 2) {
-                if case .clearToOddPageWithEmptyVerso = event { onceStyle = .empty }
+                if case .clearToOddPageWithEmptyVerso = event { onceStyle = .empty; onceStyleCommand = nil }
                 try ensurePage()
                 try shipPage(at: pages.count - 1)
                 try completePendingSheet()
@@ -1399,7 +1400,10 @@ struct ParagraphLayout {
             assignPageNumber(value, localDepth: localDepth)
         case let .pageNumberFormat(format): pageFormat = format
         case let .pageStyle(style): pageStyle = style; classHead = nil
-        case let .thisPageStyle(style): onceStyle = style; onceClassHead = nil; onceHeadError = nil
+        case let .thisPageStyle(style):
+            onceStyle = style; onceStyleCommand = nil; onceClassHead = nil; onceHeadError = nil
+        case let .namedPageStyleOverride(style, command):
+            onceStyle = style; onceStyleCommand = command; onceClassHead = nil; onceHeadError = nil
         case let .onceHeadError(reason): onceHeadError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
@@ -1419,7 +1423,7 @@ struct ParagraphLayout {
                 observeVerticalNode(4)
             }
         case let .classRunningHead(id, once):
-            if once { onceStyle = .headings; onceClassHead = id }
+            if once { onceStyle = .headings; onceStyleCommand = nil; onceClassHead = id }
             else { pageStyle = .headings; classHead = id }
         case let .restorePageCounter(depth):
             if let old = savedPageNumbers.removeValue(forKey: depth) { pageNumber = old }
@@ -3305,10 +3309,11 @@ struct ParagraphLayout {
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
             standardFontLocalHookStyle: localFontHookStyle,
-            standardParagraphResetStyle: paragraphResetStyle))
+            standardParagraphResetStyle: paragraphResetStyle, overrideCommand: onceStyleCommand))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
         onceStyle = nil
+        onceStyleCommand = nil
         onceClassHead = nil
         onceOuterFolioPrefix = nil
         oncePlainSize = nil
@@ -5702,6 +5707,7 @@ extension ParagraphLayout {
         frame.onceClassHead = onceClassHead
         frame.pageStyle = pageStyle
         frame.onceStyle = onceStyle
+        frame.onceStyleCommand = onceStyleCommand
         frame.unsupportedHead = unsupportedHead
         frame.onceHeadError = onceHeadError
         frame.normalRunningFont = normalRunningFont
@@ -5724,6 +5730,7 @@ extension ParagraphLayout {
     private mutating func adoptNativeStandardOutputFrameState(_ frame: ParagraphLayout) {
         lastRunningMark = frame.lastRunningMark
         onceStyle = frame.onceStyle
+        onceStyleCommand = frame.onceStyleCommand
         onceClassHead = frame.onceClassHead
         onceOuterFolioPrefix = frame.onceOuterFolioPrefix
         oncePlainSize = frame.oncePlainSize

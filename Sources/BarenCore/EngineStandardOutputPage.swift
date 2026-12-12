@@ -8,6 +8,7 @@ final class StandardOutputPageContext {
     let outputGroupDepth: Int
     let needsFirstMarkAlias: Bool
     var phase = Phase.pending
+    var usesIndexedSize = false
 
     init(_ transition: StandardOutputTransition, outputGroupDepth: Int, needsFirstMarkAlias: Bool) {
         self.transition = transition

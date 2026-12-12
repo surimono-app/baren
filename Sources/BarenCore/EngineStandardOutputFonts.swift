@@ -384,7 +384,11 @@ extension EngineJob {
         for pattern in try Self.standardOutputSizePatterns.get() where symbols == pattern.symbols {
             return StandardOutputSize(requestSP: pattern.size, baselineSP: pattern.baseline, stock: true)
         }
-        if symbols.first == .control("@xsetfontsize") { return try indexedOutputSize(symbols) }
+        if symbols.first == .control("@xsetfontsize") {
+            guard let size = try indexedOutputSize(symbols) else { return nil }
+            standardOutputPageContext?.usesIndexedSize = true
+            return size
+        }
         if engineProfile.isJapanese,
            let expected = try Self.japaneseOutputFontPatterns.get()[.control("baren@japanese@normalsize")],
            symbols == standardOutputMacroSymbols(expected) {

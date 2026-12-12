@@ -356,7 +356,7 @@ extension EngineJob {
             emit(.slantedRunningFont(try runningFont(at: normalRunningSize, slanted: true)))
         }
         if once {
-            emit(.thisPageStyle(style))
+            emit(.namedPageStyleOverride(style, command: "ps@" + name))
             if style == .plain {
                 try push([controlToken("begingroup"), setup, controlToken("baren@checkoncefolio"), controlToken("endgroup")])
             }

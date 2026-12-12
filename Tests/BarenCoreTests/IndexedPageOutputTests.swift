@@ -77,4 +77,15 @@ final class IndexedPageOutputTests: XCTestCase {
             }
         }
     }
+    func testRunningFieldsCannotObserveAResetBeforeItRuns() throws {
+        for foot in [#"\tag"#, #"\ifinalign@ A\else a\fi"#, #"\the\tolerance"#, #"\indirect"#] {
+            XCTAssertThrowsError(try resetDocument {
+                $0.replacingOccurrences(of: #"\thispagestyle{empty}"#,
+                    with: #"\def\indirect{\tag}\def\@oddfoot{\hfil "# + foot + #"\hfil}"#)
+            }) { error in
+                XCTAssertTrue(String(describing: error).contains("nonstandard running material"), "\(foot): \(error)")
+            }
+        }
+        XCTAssertThrowsError(try compile(append: #"\def\@setfontsize#1#2#3{\typeout{X}}"#))
+    }
 }
