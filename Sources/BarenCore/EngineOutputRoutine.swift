@@ -141,6 +141,7 @@ struct StandardOutputTransition {
     var writes: [ShippedTeXOperation]
     var columnDimensions: (height: Int64, room: Int64)? = nil
     var verticalSizeOverride: Int64? = nil
+    var clearsHeadingNoBreak = false
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
     var isFirstPhysicalPage = false
@@ -194,6 +195,14 @@ extension EngineJob {
             // The kernel assigns vsize after @opcol has expanded delayed
             // writes, and also after a float-only output cycle. Keep the
             // column values at that point instead of reading a later page.
+            if transition.clearsHeadingNoBreak {
+                guard try hasKernelMeaning(controlToken("@nobreakfalse"), named: "@nobreakfalse") else {
+                    throw fail("A redefined @nobreakfalse during here-float placement is unsupported")
+                }
+                // @nobreakfalse is global, but the associated everypar
+                // assignment belongs to the short-lived output group.
+                assign(.control("if@nobreak"), .alias(.control("iffalse")), global: true)
+            }
             if let dimensions = transition.columnDimensions {
                 updateOutputColumnDimensions(dimensions, verticalSize: transition.verticalSizeOverride)
             }

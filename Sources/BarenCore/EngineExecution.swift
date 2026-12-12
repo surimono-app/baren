@@ -1112,7 +1112,12 @@ extension EngineJob {
         case "baren@endfloat":
             guard currentFloat != nil else { throw fail("Float close outside a float") }
             currentFloat = nil
-            emit(.endFloat)
+            // The inner float box temporarily resets if@nobreak. Read it
+            // only after that group has closed and resolve any here placement
+            // before a following expansion can observe the old flag.
+            let noBreak = sameMeaning(controlToken("if@nobreak"), controlToken("iftrue"))
+            emit(.endFloat(noBreak: noBreak))
+            if noBreak { try advanceLayoutProbe() }
         case "baren@checkcaption":
             if sameMeaning(controlToken("@captype"), controlToken("@undefined")) { throw fail("Caption outside a float") }
         case "secdef": try chapterDispatch()

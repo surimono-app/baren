@@ -27,7 +27,6 @@ public struct FloatPlacement: Sendable {
     let nextColumn: FloatColumnLimits
     let minimumText: Int64
     let minimumTextRatio: Int64
-    let noBreak: Bool
 }
 
 extension EngineJob {
@@ -129,8 +128,7 @@ extension EngineJob {
             topGlue: glue(topRegister), separationGlue: glue(topRegister + 1), bottomGlue: glue(topRegister + 2),
             floatSep: glue(spanning ? 41 : 38), textSep: glue(spanning ? 42 : 39),
             inTextSep: glue(40), nextColumn: limits, minimumText: floatFraction("textfraction"),
-            minimumTextRatio: floatFraction("textfraction", base: "p@"),
-            noBreak: sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")))
+            minimumTextRatio: floatFraction("textfraction", base: "p@"))
         currentFloat = kind
         // The class can compare the original macro body with \ifx.
         setTokenMacro("@captype", typeTokens)

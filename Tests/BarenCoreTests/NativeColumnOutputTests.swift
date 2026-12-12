@@ -1049,6 +1049,34 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["1", "FB2"])
     }
 
+    func testOnlyHerePlacementClearsTheHeadingFlagBeforeTheNextFloat() throws {
+        for (first, expected) in [("h", "N"), ("t", "Y"), ("b", "Y"), ("p", "Y")] {
+            let doc = try inTextColumn(#"""
+            \noindent X\par\@nobreaktrue
+            \begin{figure}[\#(first)]\noindent F\end{figure}
+            \typeout{FLAG=\if@nobreak Y\else N\fi}
+            \begin{figure}[h]\noindent G\end{figure}
+            \typeout{FLAG=\if@nobreak Y\else N\fi}\noindent Next
+            """#)
+            let second = first == "t" ? "N" : expected
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FLAG=") }, ["FLAG=" + expected, "FLAG=" + second], first)
+        }
+    }
+
+    func testHerePlacementReadsTheRestoredFlagAndRejectsChangedResetCode() throws {
+        let doc = try inTextColumn(#"""
+        \begin{figure}[h]\noindent F\@nobreaktrue\end{figure}
+        \typeout{FLAG=\if@nobreak Y\else N\fi}\noindent B
+        """#)
+        XCTAssertEqual(doc.messages.first { $0.hasPrefix("FLAG=") }, "FLAG=N")
+        XCTAssertThrowsError(try inTextColumn(#"""
+        \@nobreaktrue\def\@nobreakfalse{\message{RESET}}
+        \begin{figure}[h]\noindent F\end{figure}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("redefined @nobreakfalse"), String(describing: error))
+        }
+    }
+
     func testCrowdedDeferredFloatContributesItsPenaltyBeforeTheEmptyBox() throws {
         let observe = #"""
         \typeout{SIZE=\number\vsize/\number\@colroom}%

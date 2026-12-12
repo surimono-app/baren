@@ -962,7 +962,7 @@ struct ParagraphLayout {
             if columnLimits == nil { columnLimits = limits }
             nextLimits = limits
         case let .beginFloat(placement, point): try beginFloat(placement, point)
-        case .endFloat: try endFloat()
+        case .endFloat(let noBreak): try endFloat(noBreak: noBreak)
         case .flushFloats:
             try clearStandardOutput()
             // LaTeX's final -10001 penalty runs the output routine again,
@@ -2376,13 +2376,13 @@ struct ParagraphLayout {
     // \addpenalty preserves the last skip and cancels both it and the
     // outstanding depth before the penalty. A cut keeps the cancellation,
     // while the replacement glues disappear at the next page top.
-    private mutating func insertParagraphPenalty(_ penalty: Int64) throws {
+    private mutating func insertParagraphPenalty(_ penalty: Int64, ignoringDepth: Bool = false) throws {
         guard let skip = lastVerticalGlue, skip.widthSP != 0 else {
             try insertVerticalPenalty(penalty)
             return
         }
         let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
-        let depth = previous == -1000 * sp ? 0 : min(previous, maxDepth)
+        let depth = ignoringDepth || previous == -1000 * sp ? 0 : min(previous, maxDepth)
         guard let cancel = skip.adding(TeXGlue(widthSP: depth)) else {
             throw BarenError("Vertical glue arithmetic overflow")
         }
@@ -6257,7 +6257,7 @@ extension ParagraphLayout {
         self = outer
     }
 
-    private mutating func endFloat() throws {
+    private mutating func endFloat(noBreak: Bool) throws {
         guard let (placement, source) = openFloat, !enclosingLayouts.isEmpty else {
             throw BarenError("Float close without matching beginning")
         }
@@ -6281,7 +6281,7 @@ extension ParagraphLayout {
         }
         enclosing.anchorNames.formUnion(anchorNames)
         enclosing.warnings += warnings
-        var box = TypesetFloat(material: pages[0], height: height, placement: placement,
+        var box = TypesetFloat(material: pages[0], height: height, placement: placement, noBreak: noBreak,
                                writes: pendingIO[0] ?? [], source: source)
         if retainsFloatNodes, let register = placement.register {
             let count = nativeColumnNodes.reduce(0) { n, node in
@@ -6389,7 +6389,7 @@ extension ParagraphLayout {
         if blocked || (!flexible && count >= limits.totalCount) {
             if let register = p.register { try deferStockFloatRegister?(register, box.source) }
             deferredFloats.append(box)
-            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || p.noBreak)
+            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || box.noBreak)
             return
         }
         guard p.options.contains("h"), !atBottom,
@@ -6399,7 +6399,7 @@ extension ParagraphLayout {
                 if let register = p.register { try deferStockFloatRegister?(register, box.source) }
                 deferredFloats.append(box)
             }
-            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || p.noBreak)
+            try finishMarginPlacement(goal: specialGoal, noBreak: holdHeadingBreak || box.noBreak)
             return
         }
 
@@ -6410,7 +6410,7 @@ extension ParagraphLayout {
         let cut = currentCut()
         if recordsNativeColumnNodes {
             if hasBody {
-                appendFloatPenalty(noBreak: holdHeadingBreak || p.noBreak)
+                appendFloatPenalty(noBreak: holdHeadingBreak || box.noBreak)
                 nativeColumnNodes.append(.glue(p.inTextSep))
             } else {
                 nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
@@ -6446,7 +6446,8 @@ extension ParagraphLayout {
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
         contributedPendingShrink = 0
-        try recordFloatPlacement(crowdedGoal: needsEmptyColumn ? specialGoal : nil)
+        let crowded = needsEmptyColumn
+        try recordFloatPlacement(crowdedGoal: crowded ? specialGoal : nil, clearsHeadingNoBreak: box.noBreak)
         let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
@@ -6473,7 +6474,7 @@ extension ParagraphLayout {
         // introduces a second break that retains the in-text gap on page one.
         glueBreakAllowed = false
         cursor = bottom + p.inTextSep.widthSP
-        if try ejectCrowdedFloatColumn(goal: specialGoal, afterHere: true) { try prepareFloatColumn() }
+        if crowded, try ejectCrowdedFloatColumn(goal: specialGoal, afterHere: true) { try prepareFloatColumn() }
     }
 
     // The held list was unboxed in a fresh output group. Its prevdepth
@@ -6672,11 +6673,12 @@ extension ParagraphLayout {
 
     // Publish reservations before a nested physical output can observe
     // them. A forced empty column leaves vsize at the special output goal.
-    private mutating func recordFloatPlacement(crowdedGoal: Int64? = nil) throws {
+    private mutating func recordFloatPlacement(crowdedGoal: Int64? = nil, clearsHeadingNoBreak: Bool = false) throws {
         if let crowdedGoal { pageGoal = crowdedGoal - footnoteReserve }
         else { restoreFloatColumnGoal() }
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
-            columnDimensions: outputColumnDimensions, verticalSizeOverride: crowdedGoal))
+            columnDimensions: outputColumnDimensions, verticalSizeOverride: crowdedGoal,
+            clearsHeadingNoBreak: clearsHeadingNoBreak))
         try finishStandardOutput(closeEntry: false)
     }
 
@@ -6685,8 +6687,9 @@ extension ParagraphLayout {
         if needsEmptyColumn {
             if recordsNativeColumnNodes, !boxes.isEmpty { appendFloatPenalty(noBreak: noBreak) }
             if try ejectCrowdedFloatColumn(goal: goal) { try prepareFloatColumn() }
-        } else if !boxes.isEmpty, noBreak || (lastVerticalGlue?.widthSP ?? 0) == 0 {
-            try insertVerticalPenalty(noBreak ? PageBreakCost.forbidden : penalties.interline)
+        } else if !boxes.isEmpty {
+            if noBreak { try insertVerticalPenalty(PageBreakCost.forbidden) }
+            else { try insertParagraphPenalty(penalties.interline, ignoringDepth: true) }
         }
     }
 
