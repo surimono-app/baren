@@ -341,6 +341,14 @@ extension EngineJob {
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
+        // latex.ltx selects the empty style before any document class.
+        // The initial meanings are observable through ifx and renewcommand.
+        // Give the setup its own reader to preserve saved source positions.
+        let initialStyle = TeXReader(file: "<Baren initial page style>", text: #"\ps@empty"#)
+        kernel.frames.append(TeXFrame(initialStyle, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
         return KernelDefinitions(state: kernel.state, alphabetFaces: kernel.alphabetFaces,
                                  alphabetFamilies: kernel.alphabetFamilies, alphabetCommands: kernel.alphabetCommands,
                                  preambleOnly: kernel.preambleOnly,
