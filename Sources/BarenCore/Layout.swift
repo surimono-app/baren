@@ -1889,7 +1889,12 @@ struct ParagraphLayout {
             startedInHorizontalMode = horizontalMode
             lastWidth = try flush(beforeDisplay: true)
         }
-        try considerBreak(penalties.beforeDisplay)
+        try insertVerticalPenalty(penalties.beforeDisplay)
+        if skips == nil, recordsNativeColumnNodes {
+            // The compact, unspaced display path has no TeX display glues
+            // or implicit paragraph to transfer into a real output routine.
+            nativeColumnNodes.append(.unsupported("Unspaced display has no native column handoff"))
+        }
         var math: MathBox
         do { math = try DisplayMath.displayList(source, sizeSP: size, metrics: metrics, parameters: parameters) }
         catch let error as BarenError { throw EngineDiagnostic(point: point, reason: error.description) }
@@ -1945,11 +1950,13 @@ struct ParagraphLayout {
             }
             if leftTag { offset = available - offset }
             var row = MathBox()
+            // The right-numbered row retains its shift separately from
+            // its natural width, which \lastbox can observe.
+            displayOffset = leftTag ? 0 : offset
             if leftTag { row.place(tag, x: 0, y: 0) }
-            row.place(math, x: offset, y: 0)
-            if !leftTag { row.place(tag, x: displayMeasure - tag.widthSP, y: 0) }
+            row.place(math, x: offset - displayOffset, y: 0)
+            if !leftTag { row.place(tag, x: displayMeasure - displayOffset - tag.widthSP, y: 0) }
             math = row
-            displayOffset = 0
         }
         let firstHeight = separateTag && leftTag ? tag!.ascentSP : math.ascentSP
         var baseline = cursor + firstHeight
@@ -1961,10 +1968,13 @@ struct ParagraphLayout {
             let bracketLine = startedInHorizontalMode ? nil : parameters.verticalBracketWidthSP
             let precedingWidth = lastWidth ?? bracketLine.map { $0 + paragraphIndent } ?? paragraphIndent
             let short = parameters.equationNumber?.left != true && (emptyHorizontalList || offset > precedingWidth + 2 * quad)
-            let aboveGlue = separateTag && leftTag ? nil : (short ? skips.aboveShort : skips.above)
+            let aboveGlue = separateTag && leftTag ? nil : ((short ? skips.aboveShort : skips.above) ?? TeXGlue())
             let above = aboveGlue?.widthSP ?? 0
-            if hasBody, let aboveGlue { try pendingVerticalFlex.add(aboveGlue) }
-            below = short ? skips.belowShort : skips.below
+            if hasBody, let aboveGlue {
+                try pendingVerticalFlex.add(aboveGlue)
+                if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(aboveGlue)) }
+            }
+            below = (short ? skips.belowShort : skips.below) ?? TeXGlue()
             if (lastWidth != nil || emptyHorizontalList), let prev = previousLine {
                 let pending = lastWidth == nil ? prev.paragraphSkip : 0
                 baseline = prev.baseline + pending + above
@@ -2021,6 +2031,19 @@ struct ParagraphLayout {
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
         contributedPendingShrink = 0
+        if recordsNativeColumnNodes {
+            appendNativeInterlineGlue(height: math.ascentSP, previousDepth: boxes.last?.depth)
+            // Keep the original math and its deferred operations together.
+            // No reconstruction from the painted page is involved.
+            var line = Word()
+            let formula = InlineFormula(math, surround: 0, closingSurround: 0, discardableTail: false)
+            line.fragments.append(Fragment(isInlineMathBoundary: true, formula: formula, text: "", source: point,
+                                         link: nil, size: size, width: math.widthSP))
+            line.width = math.widthSP
+            try deliverNativeLine(line, measure: LineMeasure(indentSP: x - left, widthSP: math.widthSP),
+                                  height: math.ascentSP, depth: math.descentSP, penalty: 0,
+                                  source: point, display: (x, baseline))
+        }
         drawMath(math, x: x, baseline: baseline, at: point)
         boxes.append(PageBox(start: boxStart, baseline: baseline, height: math.ascentSP,
                              depth: math.descentSP, cumulativeFlex: flex))
@@ -5282,18 +5305,7 @@ struct ParagraphLayout {
                     capturedNativeLineMigrations.removeAll(keepingCapacity: true)
                 }
                 if recordsNativeColumnNodes {
-                    if boxes.isEmpty {
-                        if !retainsFloatNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
-                    }
-                    else if (previousDepthOverride ?? previousLine?.depth ?? 0) > -1000 * sp {
-                        let previousDepth = previousDepthOverride ?? previousLine?.depth ?? 0
-                        let natural = leading - previousDepth - height
-                        let glue = pageGlues[natural < lineSkipLimit ? "lineskip" : "baselineskip"]
-                            ?? TeXGlue(widthSP: natural < lineSkipLimit ? lineSkip : leading)
-                        nativeColumnNodes.append(.glue(TeXGlue(
-                            widthSP: natural < lineSkipLimit ? glue.widthSP : natural,
-                            stretch: glue.stretch, shrink: glue.shrink)))
-                    }
+                    appendNativeInterlineGlue(height: height, previousDepth: previousLine?.depth)
                 }
             }
             var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
@@ -5921,8 +5933,12 @@ extension ParagraphLayout {
 
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
-                                            source fallbackSource: SourcePoint? = nil) throws {
+                                            source fallbackSource: SourcePoint? = nil,
+                                            display: (x: Int64, baseline: Int64)? = nil) throws {
         guard capturesNativeLines else { return }
+        if display != nil, !capturedNativeLineMigrations.isEmpty {
+            throw BarenError("A display cannot inherit migrations from an undelivered paragraph line")
+        }
         // A mark-only paragraph still contributes an empty line box after
         // its marks migrate. Keep the source of that original horizontal
         // list instead of treating its empty painted contents as missing.
@@ -5944,7 +5960,8 @@ extension ParagraphLayout {
         let packet = NativeParagraphLineMaterial(width: line.width, height: height, depth: depth,
             shift: measure.indentSP, source: source, precedingPenalty: penalty,
             deferredOperations: writes, migrations: capturedNativeLineMigrations,
-            originX: capturedNativeLineOrigin, baseline: cursor, pageIndex: pages.count - 1) { id, destination in
+            originX: display?.x ?? capturedNativeLineOrigin, baseline: display?.baseline ?? cursor,
+            pageIndex: pages.count - 1) { id, destination in
                 guard id >= 0, destination.storedBoxes[id] == nil, destination.rawStoredBoxes[id] == nil else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line material ID is already in use")
                 }
@@ -5976,6 +5993,21 @@ extension ParagraphLayout {
         }
         try captureNativeParagraphLine?(packet)
         capturedNativeLineMigrations.removeAll(keepingCapacity: true)
+    }
+
+    private mutating func appendNativeInterlineGlue(height: Int64, previousDepth: Int64?) {
+        guard !boxes.isEmpty else {
+            if !retainsFloatNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
+            return
+        }
+        let depth = previousDepthOverride ?? previousDepth ?? 0
+        guard depth > -1000 * sp else { return }
+        let natural = leading - depth - height
+        let useLineSkip = natural < lineSkipLimit
+        let glue = pageGlues[useLineSkip ? "lineskip" : "baselineskip"]
+            ?? TeXGlue(widthSP: useLineSkip ? lineSkip : leading)
+        nativeColumnNodes.append(.glue(TeXGlue(widthSP: useLineSkip ? glue.widthSP : natural,
+                                               stretch: glue.stretch, shrink: glue.shrink)))
     }
 
     private func nativeTopSkip(height: Int64) -> TeXGlue {

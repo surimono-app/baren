@@ -594,4 +594,70 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("Hyphenation table changes in a native column helper"), String(describing: $0))
         }
     }
+
+    // Same skips as the reference article class, but retain the small
+    // self-contained test class for the live output routine.
+    private let displaySetup = #"""
+    \newbox\displayrow
+    \abovedisplayskip=10pt plus 2pt minus 5pt
+    \abovedisplayshortskip=0pt plus 3pt
+    \belowdisplayshortskip=6pt plus 3pt minus 3pt
+    \belowdisplayskip=\abovedisplayskip
+    """#
+
+    func testLastboxExposesTheNaturalDisplayAndTheShiftedNumberedRow() throws {
+        let inspect = #"""
+        \setbox\held\vbox{\unvcopy255\unskip\unskip\setbox\displayrow\lastbox
+          \unskip\unskip\unpenalty\setbox\displayrow\lastbox
+          \typeout{ROW=\number\wd\displayrow/\number\ht\displayrow/\number\dp\displayrow}}
+        """#
+        let fraction = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+                                        action: inspect, before: displaySetup)
+        XCTAssertTrue(fraction.messages.contains("ROW=1733329/865699/449545"))
+        let rule = try XCTUnwrap(fraction.pages.first?.rules.first)
+        XCTAssertEqual(rule.xSP, 20_564_820)
+        XCTAssertEqual(rule.ySP, 9_619_343)
+
+        let numbered = try inTextColumn(#"\noindent A\par\begin{equation}x=Y\end{equation}Z."#,
+                                        action: inspect, before: displaySetup)
+        XCTAssertTrue(numbered.messages.contains("ROW=12192195/491520/163840"))
+        let x = try XCTUnwrap(numbered.pages.first?.runs.first { $0.text == "x" })
+        XCTAssertEqual(x.xSP, 19_217_244)
+        XCTAssertEqual(x.ySP, 10_437_919)
+    }
+
+    func testSplitDisplayKeepsItsRuleAndOriginalInterlineGlue() throws {
+        let doc = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+            action: #"\setbox\held=\vsplit255 to16pt\setbox255=\vbox{\box\held\kern2pt\unvbox255}"#,
+            before: displaySetup)
+        let row = try XCTUnwrap(doc.pages.first?.runs.first { $0.text == "x" })
+        XCTAssertEqual(row.ySP, 10_975_938)
+        let rule = try XCTUnwrap(doc.pages.first?.rules.first)
+        XCTAssertEqual(rule.xSP, 20_564_820)
+        XCTAssertEqual(rule.ySP, 10_798_991)
+    }
+
+    func testDisplayPenaltiesCutBeforeAndAfterTheActualRow() throws {
+        let doc = try inTextColumn(#"\noindent A.\[x=\frac{1}{2}\]Z."#,
+            action: #"\typeout{COL=\number\wd255/\number\ht255/\number\dp255}"#,
+            before: displaySetup + #"\predisplaypenalty=-10000 \postdisplaypenalty=-10000"#)
+        XCTAssertEqual(doc.pages.map { $0.rules.count }, [0, 1, 0])
+        XCTAssertEqual(doc.pages.flatMap(\.rules).first?.ySP, 8_898_447)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COL=") },
+            ["COL=22609920/36044800/0", "COL=12171625/36044800/327680", "COL=22609920/36044800/0"])
+    }
+
+    func testCopiedAndDiscardedDisplaysOwnTheirDeferredWrites() throws {
+        let body = #"\noindent A\[x\hbox{y\write16{ROW=F/\thepage}}\]Z."#
+        let copy = try inTextColumn(body, action: #"\setbox255=\vbox{\unvcopy255\unvbox255}"#, before: displaySetup)
+        XCTAssertEqual(copy.messages.filter { $0.hasPrefix("ROW=") }, ["ROW=F/1", "ROW=F/1"])
+        let drop = try inTextColumn(body, action: #"\setbox\held=\box255\setbox255=\vbox{\hbox{B}}"#,
+                                    before: displaySetup)
+        XCTAssertFalse(drop.messages.contains { $0.hasPrefix("ROW=") })
+        XCTAssertEqual(drop.pages.flatMap(\.runs).map(\.text).joined(), "B")
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\begin{equation}\label{e:x}x=Y\end{equation}B"#,
+            action: #"\setbox255=\vbox{\unvcopy255\unvbox255}"#, before: displaySetup)) { error in
+            XCTAssertTrue(String(describing: error).contains("duplicate destination"), String(describing: error))
+        }
+    }
 }
