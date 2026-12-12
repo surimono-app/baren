@@ -2585,6 +2585,12 @@ struct ParagraphLayout {
            NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
             originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
+        // Only the live single-column path can currently reconcile a
+        // provisional destination with the final physical occurrence.
+        let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
+        if useCustomOutput, cut.anchors > 0 {
+            originalNodes.append(.unsupported("A destination in a custom native output routine is unsupported"))
+        }
         var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
         if point.hasNativePenaltyNode, !point.atGlue,
            case .penalty(let value)? = contributionSuffix.first, value == point.penalty {
@@ -2593,7 +2599,7 @@ struct ParagraphLayout {
             // with inf_penalty, just like a currently selected penalty.
             contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
         }
-        return NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
+        return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
             selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
@@ -2716,6 +2722,17 @@ struct ParagraphLayout {
             guard let prefix = nativeFramePrefix else { throw BarenError("Missing native page frame prefix") }
             pages[index].runs.removeSubrange(prefix.runs...)
             pages[index].rules.removeSubrange(prefix.rules...)
+            // Names on the provisional column are reservations only. A
+            // dropped box must not satisfy a later link. Keep the frame and
+            // the contribution suffix reserved while validating the result.
+            for anchor in pages[index].anchors.dropFirst(prefix.anchors) {
+                anchorNames.remove(anchor.id)
+            }
+            for anchor in nativeOutput.page.anchors {
+                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                    throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
+                }
+            }
             pages[index].anchors.removeSubrange(prefix.anchors...)
             pages[index].paintOrder?.removeSubrange(prefix.painted...)
             pages[index].appendContents(of: nativeOutput.page, x: left,
@@ -3954,7 +3971,19 @@ struct ParagraphLayout {
         return count
     }
 
-    func storedBoxPage(_ stored: StoredHorizontalBox, role: String) throws -> BarenPage {
+    func nativeColumnDestinations(in box: StoredHorizontalBox) throws -> [String] {
+        guard let word = storedBoxes[box.material] else {
+            if StoredHorizontalBox.isCompactStrutMaterial(box.material) { return [] }
+            throw BarenError("Missing packed material for native column destinations")
+        }
+        return word.fragments.compactMap { fragment in
+            if case .anchor(let name) = fragment.mark { return name }
+            return nil
+        }
+    }
+
+    func storedBoxPage(_ stored: StoredHorizontalBox, role: String, allowNavigation: Bool = false,
+                       destinationsAtWrites: [Int: String] = [:]) throws -> BarenPage {
         guard let word = storedBoxes[stored.material]
             ?? (StoredHorizontalBox.isCompactStrutMaterial(stored.material) ? Word() : nil) else {
             throw BarenError("Missing packed math material")
@@ -3966,20 +3995,21 @@ struct ParagraphLayout {
         var x: Int64 = 0
         for var fragment in word.fragments {
             fragment.resolveRule(height: stored.height, depth: stored.depth)
+            if case .write(let id) = fragment.mark, let name = destinationsAtWrites[id] {
+                output.placeMark(.anchor(name), at: x, y: output.cursor + fragment.shiftedBaselineSP)
+            }
             switch fragment.mark {
             case .emptySpecial, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             default: break
             }
-            if role == "footnote" {
-                if fragment.mark?.deferredOperationID != nil { continue }
-                if case .anchor = fragment.mark {
-                    try output.drawFragment(fragment, at: x, role: role)
-                    continue
-                }
+            if role == "footnote", fragment.mark?.deferredOperationID != nil { continue }
+            if role == "footnote" || allowNavigation, case .anchor = fragment.mark {
+                try output.drawFragment(fragment, at: x, role: role)
+                continue
             }
-            guard fragment.mark == nil, role == "footnote" || fragment.link == nil else {
+            guard fragment.mark == nil, role == "footnote" || allowNavigation || fragment.link == nil else {
                 throw BarenError("A link, mark or write inside a math box is unsupported")
             }
             try output.drawFragment(fragment, at: x, role: role)

@@ -65,6 +65,28 @@ extension EngineJob {
             || !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats")
     }
 
+    // Natural page selection can read a second definition before the
+    // helper drops the first one. Recover its physical location from the
+    // matching label write, without running the write or the helper twice.
+    private func replacementDestinations(_ column: NativeColumnMaterial, box: StoredHorizontalBox,
+                                         layout: ParagraphLayout) throws -> [Int: String] {
+        guard !box.writes.isEmpty, !refs.withheld.isEmpty || !column.destinations.isEmpty else { return [:] }
+        var candidates = refs.withheld.union(column.destinations)
+        let existing = Set(try layout.nativeColumnDestinations(in: box))
+        var replacements: [Int: String] = [:]
+        for id in box.writes {
+            guard case let .label(_, key, record)? = io.storedWrites[id]?.operation,
+                  candidates.remove(key) != nil, record.pendingDuplicate else { continue }
+            // A helper may put a later label before a saved, already
+            // anchored definition. Never silently attach it to the latter.
+            guard !existing.contains(key) else {
+                throw fail("Reordering a repeated label before its saved destination is unsupported")
+            }
+            replacements[id] = key
+        }
+        return replacements
+    }
+
     func applyNativeColumnOutput(_ column: NativeColumnMaterial,
         consume: (NativeColumnOutput) throws -> Void) throws {
         try withNativeColumnOutput(column, at: point) { box, material in
@@ -81,7 +103,9 @@ extension EngineJob {
                 throw self.fail("Missing native column output-group restoration state")
             }
             let replacements = try self.copyStoredOperations(box.writes, stored: false)
-            var page = try material.storedBoxPage(box, role: "body")
+            let recovered = try self.replacementDestinations(column, box: box, layout: material)
+            var page = try material.storedBoxPage(box, role: "body", allowNavigation: true,
+                                                  destinationsAtWrites: recovered)
             for index in page.rules.indices {
                 if let id = page.rules[index].deferredIO {
                     guard let replacement = replacements[id] else {
@@ -89,6 +113,15 @@ extension EngineJob {
                     }
                     page.rules[index].deferredIO = replacement
                 }
+            }
+            // A label in a discarded box never wrote its definition. A
+            // later occurrence can supply the first physical destination.
+            for name in column.destinations where self.refs.emitted.contains(name) {
+                self.refs.withheld.insert(name)
+            }
+            for anchor in page.anchors { self.refs.withheld.remove(anchor.id) }
+            guard self.refs.withheld.isDisjoint(with: self.refs.repeatedWithoutWrite) else {
+                throw self.fail("A discarded repeated label without an auxiliary write is unsupported")
             }
             try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
                 writes: box.writes.map { replacements[$0]! },
@@ -151,6 +184,12 @@ extension EngineJob {
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+        // Verify the transfer before TeX can intentionally discard, split
+        // or copy this box. A missing node must not look like a real discard.
+        try advanceNativeColumnProbe()
+        guard let probe = pageProbe, try probe.nativeColumnDestinations(in: original) == column.destinations else {
+            throw fail("The selected column's destinations do not match the packed box", at: source)
+        }
         storeBox(original, in: 255, global: true)
         try applyStandardOutputTransitions([StandardOutputTransition(penalty: column.entry.penalty, ships: false,
             writes: [], pageDimensions: column.entry.dimensions)])

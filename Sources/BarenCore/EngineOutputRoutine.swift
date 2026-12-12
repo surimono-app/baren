@@ -592,6 +592,8 @@ extension EngineJob {
                 } else {
                     try savePageDiscard(item)
                 }
+            case .destination:
+                throw fail("A destination in a custom output page is unsupported")
             case .mark, .deferredIO, .color, .emptySpecial, .pgfDeclaration:
                 explicitOutput.page.append(item)
             case .previousDepth:

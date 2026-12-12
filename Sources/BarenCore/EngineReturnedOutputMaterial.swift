@@ -24,6 +24,7 @@ extension EngineJob {
                 guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
                 result.append(.mark(savesPosition ? .savePosition(copy) : .write(copy), point))
             case let .color(instruction, point): result.append(.mark(.color(instruction), point))
+            case .destination: throw fail("A destination in a returned custom output list is unsupported")
             case .emptySpecial(let point): result.append(.mark(.emptySpecial, point))
             case .pgfDeclaration(let special): result.append(.mark(.pgf(special), special.source))
             case .previousDepth:
