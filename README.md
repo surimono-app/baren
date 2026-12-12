@@ -221,6 +221,25 @@ node Tools/run_wasm.cjs project.json .build/browser/baren.wasm
 
 The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_PATH` can select the SDK installation directory. A WebAssembly binary is not required for native builds and is not included in the source tree. Keep the [runtime license notices](Notices/Wasm/Sources.md) with any distributed WebAssembly executable.
 
+### Reproduce a compiler stop
+
+Use `baren project main.tex --replay-stop > stop.json` with the same engine, font,
+distribution and pass options as the failing build. A captured failure writes the
+original diagnostic to stderr and exits with status 1. Check that the file is
+nonempty before running `node Tools/run_wasm.cjs --full stop.json baren.wasm`.
+Compare both diagnostics after removing the CLI prefixes. Use the same clock
+settings for time-dependent documents. The guest applies the same optional
+time limit to a new run. A timeout on either side leaves the stop unverified.
+Keep these files private because they contain the source bytes read by the compiler.
+
+The request records successful and missing lookups across passes, including
+explicit `./` queries. Unopened attachments remain in the original project.
+The same file, job and transport limits apply. Failed reads, unstable inputs
+and unrepresentable traces do not produce a request. The guest computes its
+own diagnostic and rejects a changed lookup set or a newly successful build.
+This check covers only the observed stop. Use a normal project export for a
+full document and auxiliary comparison.
+
 ## Browser editor
 
 The English browser editor supports source editing, project import/export, reader layout controls, live page previews, auxiliary files, and printing. Build its self-contained HTML after compiling the WebAssembly target:

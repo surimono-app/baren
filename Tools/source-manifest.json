@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 45419,
-      "sha256": "137bc579f89c96fd01aedce95801179336f7da95599a07c879e7b708ec81053c",
+      "bytes": 46587,
+      "sha256": "4d89fefa627c56a090e68179fc75a80228db9c121e1c464464e90c5410452a8f",
       "mode": "100644"
     },
     {
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 19917,
-      "sha256": "a318a138242b2474d7412cd16ee2c29263e65d0a59c4538b16e1087a199f2207",
+      "bytes": 21078,
+      "sha256": "c962dfc7a85c0d8c50a044f0985f74c62ec2874fa87aea1dec4a7197bceda463",
       "mode": "100644"
     },
     {
@@ -1084,8 +1084,8 @@
     },
     {
       "path": "Sources/BarenCore/CompilationCache.swift",
-      "bytes": 8754,
-      "sha256": "f4f2e3698fca31457f25a98825cf05fd14e923e139630603cf32be342af51612",
+      "bytes": 9057,
+      "sha256": "96f0c623fa3a7cee65cbbacb1571e80382cafcccba6c2ceb4913e150a98b3828",
       "mode": "100644"
     },
     {
@@ -2482,8 +2482,8 @@
     },
     {
       "path": "Sources/BarenCore/ProjectInputs.swift",
-      "bytes": 7955,
-      "sha256": "b75be1246587d725a6423a8880a31a968001c854ccd6d133f6f3a2221829aae5",
+      "bytes": 8090,
+      "sha256": "18f5de5d11fbf7de15bf8b23bf812617a7b3f79d91942d3550144edf54b6da28",
       "mode": "100644"
     },
     {
@@ -3771,6 +3771,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/StoppedProject.swift",
+      "bytes": 5873,
+      "sha256": "d67f7a958741ce525998c4e393af997e96eb3b47d84c4e4c9e460ba48022e153",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/TeXDimensionFormat.swift",
       "bytes": 753,
       "sha256": "6b13e596b324fbfe420a9912de6b9b9a1ed0cf3a729e514e741d9e788dea1ebf",
@@ -3892,8 +3898,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 4278,
-      "sha256": "bdb1dd25b6b4e5164e90df342496b25362f065e92ed73e0eaa3df8372353555c",
+      "bytes": 4973,
+      "sha256": "dfc248fcb808af65a3ca140fd30597e20cdd48bc36afa1ebae8556c177060545",
       "mode": "100644"
     },
     {
@@ -5338,8 +5344,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ProjectInputScopeTests.swift",
-      "bytes": 8354,
-      "sha256": "ed5899cc5c2f1c95a50ff562d6d7a4443e5db0c2d534164f40d9ec1303aab977",
+      "bytes": 12146,
+      "sha256": "88bdd12ad6a0c0fc848bf46ae3677a053f57791031f3038c93b6957ef346d28c",
       "mode": "100644"
     },
     {
@@ -31354,8 +31360,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 4747,
-      "sha256": "14b7cb5245156fcd49b75225d86d32ff7d729d2be2041c93730713c71c09dc65",
+      "bytes": 7313,
+      "sha256": "686e98577110797143f583881e6f05647986df5fecb4683fc54dde691e8aa274",
       "mode": "100644"
     },
     {

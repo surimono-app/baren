@@ -17,6 +17,7 @@ Baren \(version) · experimental Swift typesetter
   baren index FILE.idx [--index-style STYLE.ist]  Write the generated .ind to standard output
   baren bench FILE.tex [--iterations N] [--texmf DIRECTORY] [--font-profile bundled|computer-modern]
   baren project FILE.tex [--font-profile bundled|computer-modern] [--texmf DIRECTORY] [--max-passes 1...8] > project.json
+  baren project FILE.tex --replay-stop [options] > stop.json   Capture inputs for one failure (exit 1).
   build, check and project accept --timeout-ms MILLISECONDS for the complete compilation.
   build, check, project, bench and diagnose accept --latex-engine NAME or --engine-profile standard|dvi|ptex|uptex.
   The available engine names are latex, pdflatex, uplatex, platex, xelatex and lualatex. See baren engines for availability.
@@ -271,8 +272,12 @@ func run(_ args: [String]) throws {
     var psnfssTimes: PSNFSSTimesPrintCatalog?
     var bitmapOrigin: BarenBitmapOrigin?
     var wantPDF = false, wantDVI = false, generateBibliography = false, generateIndex = false, maxPasses = 5
+    var replayStop = false
     var i = 2
     while i < args.count {
+        if cmd == "project", args[i] == "--replay-stop", !replayStop {
+            replayStop = true; i += 1; continue
+        }
         if args[i] == "--bibtex" { generateBibliography = true; i += 1; continue }
         if args[i] == "--makeindex" { generateIndex = true; i += 1; continue }
         guard i+1 < args.count else { throw failure(help) }
@@ -329,6 +334,19 @@ func run(_ args: [String]) throws {
         throw failure("DVI output requires --latex-engine latex --font-profile computer-modern")
     }
     if cmd == "project" {
+        if replayStop {
+            let (stop, diagnostic) = try StoppedProject.capture(entry: input.lastPathComponent,
+                root: input.deletingLastPathComponent(), texmf: texmf, maxPasses: maxPasses,
+                fontProfile: fontProfile, engineProfile: engineProfile, latexEngine: engine.latexEngine,
+                readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex,
+                indexStyle: indexStyle, timeoutMilliseconds: timeoutMilliseconds)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(["replayStop": stop])
+            guard data.count <= 12 * 1_048_576 else { throw failure("Replay request exceeds 12 MiB") }
+            FileHandle.standardOutput.write(data)
+            throw failure(diagnostic)
+        }
         var portable = try Baren.withTimeLimit(milliseconds: timeoutMilliseconds) {
             try Baren.portableProject(entry: input.lastPathComponent, root: input.deletingLastPathComponent(), texmf: texmf, maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile, readerLayout: readerLayout, generateBibliography: generateBibliography, generateIndex: generateIndex, indexStyle: indexStyle)
         }
