@@ -87,6 +87,21 @@ final class NFSSRomanAcquisitionTests: XCTestCase {
         }
     }
 
+    func testExactRomanSizesNeedNoWarningCallback() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \let\@font@warning\@font@info
+        \begin{document}\fontsize{12}{14}\selectfont X\end{document}
+        """#
+        let result = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(result.pages.first?.runs.first(where: { $0.text == "X" })?.sizeSP, 12 * 65536)
+        let substitute = source.replacingOccurrences(of: "{12}", with: "{13}")
+        XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": substitute],
+                                               fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("@font@warning"), String(describing: $0))
+        }
+    }
+
     func testDeferredSeriesRejectsChangedNativeConditionalOperations() throws {
         for name in ["ifcsname", "iffalse"] {
             let source = #"""
