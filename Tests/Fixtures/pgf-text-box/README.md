@@ -55,8 +55,10 @@ position messages exactly.
 - HTML's embedded PageDocument is checked against JSON. The shared renderer
   is executed through `prerender.mjs`, and the SVG glyph positions, rules,
   paths, widths, colors and paint order must match Page IR exactly.
-- Optional Native/Wasm document and auxiliary equality is checked. Classic
-  DVI export must retain its existing vector-path diagnostic.
+- Optional Native/Wasm document and auxiliary equality is checked. The
+  exported DVI is decoded in sp, then printed with the same dvips setup to
+  compare ink and geometry independently. The translated example is also
+  printed at 137% with dvips offsets of 0.25 and 0.125 inches.
 
 The fixtures use the `latex` profile for the original-driver comparison.
 The existing standard-profile PGF bridge is not evidence that direct

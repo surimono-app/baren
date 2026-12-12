@@ -39,8 +39,8 @@ containing graphics rotation, remains unsupported. The separately verified
 [PGF text-box protocol](../pgf-text-box/README.md) accepts raw black while a
 translation-only picture is suspended to paint ordinary text. Its `pgfr`
 restore returns to the saved picture ink. The Japanese engine profiles remain
-unsupported. Classic DVI's existing vector-path diagnostic is retained; this
-change does not make that exporter accept PGF paths.
+unsupported. Classic DVI emits each path in its own saved graphics state,
+including black paths between runs of colored text.
 
 The original format embeds the absolute path of its input profile. These new
 observations use the stable logical path `/tmp/baren-reference/039/profile`,

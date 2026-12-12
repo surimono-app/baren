@@ -17,6 +17,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from compare_tex_document import ROOT, PhysicalDVI, paint_steps, sha
+from dvi_paths import verify_vector_export
 from serve_playground import reference_runtime
 from verify_document_view import command
 from verify_pdf_glyph_unicode import original_run
@@ -347,7 +348,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             row = {'case': name, 'referenceMatchesFrozen': original == expected['observation']}
             output = directory / 'native'
             options = ['--texmf', str(dist), '--latex-engine', 'latex', '--font-profile', 'computer-modern']
-            emits = 'json,html,dvi' if expected['dviExportExpected'] else 'json,html'
+            emits = 'json,html,dvi'
             native = subprocess.run([str(cli), 'build', str(source), *options, '--emit', emits, '-o', str(output)],
                                     capture_output=True, text=True, timeout=90)
             row['nativeExit'] = native.returncode
@@ -420,6 +421,13 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                 exported_pages = exported.run()
                 row['exportedDVILayoutEqual'] = layout(exported_pages) == original['layout']
                 row['exportedDVINominalColorsEqual'] = color_rows(exported_pages) == expected_colors
+            else:
+                # The six PGF fixtures previously had no export. Keep the
+                # frozen ordinary-color observations and audit all their paths.
+                count = verify_vector_export(output / 'current/document.dvi', document, dist)
+                row['exportedVectorCount'] = count
+                row['exportedVectorPaintEqual'] = count == sum(
+                    item['kind'] == 'path' for page in expected['observation']['paint'] for item in page)
             if wasm:
                 request = subprocess.run([str(cli), 'project', str(source), *options], capture_output=True, timeout=90, check=True)
                 packet = directory / 'project.json'
@@ -435,6 +443,8 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                     'originalGeometryMatchesTolerance']
             if expected['dviExportExpected']:
                 keys += ['exportedDVILayoutEqual', 'exportedDVINominalColorsEqual']
+            else:
+                keys.append('exportedVectorPaintEqual')
             if wasm:
                 keys.append('wasmDocumentAndAuxiliaryEqual')
             if 'paintGroups' in expected:
@@ -452,7 +462,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             'representationChecksPass': bool(rows) and all(row.get('representationChecksPass') is True for row in rows),
             'originalPhysicalPDFGatePass': bool(rows) and all(row.get('originalPhysicalPDFGatePass') is True for row in rows),
             'allChecksPass': bool(rows) and all(row['allChecksPass'] for row in rows + boundaries),
-            'scope': 'Finite ordinary DVI RGB/gray binary32 operands, color stack, boxes, PGF entry reset and restoration, exact DVI geometry, legacy packed projection, HTML/SVG and optional Native/Wasm parity. The independent physical PDF gate keeps exact RGB equality and 0.02bp geometry. DeviceGray color management and small-value PDF quantization are not accepted as RGB equivalence. A global color change inside a pushed scope remains an explicit product boundary; original warning recovery is preserved separately. Direct PDF is an original-driver control for package fixtures, not a product-profile acceptance result.'}
+            'scope': 'Finite ordinary DVI RGB/gray binary32 operands, color stack, boxes, PGF entry reset and restoration, exact DVI geometry, legacy packed projection, vector DVI export, HTML/SVG and optional Native/Wasm parity. The independent physical PDF gate keeps exact RGB equality and 0.02bp geometry. DeviceGray color management and small-value PDF quantization are not accepted as RGB equivalence. A global color change inside a pushed scope remains an explicit product boundary; original warning recovery is preserved separately. Direct PDF is an original-driver control for package fixtures, not a product-profile acceptance result.'}
 
 
 if __name__ == '__main__':

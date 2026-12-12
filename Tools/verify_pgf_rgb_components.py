@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 from compare_tex_document import PhysicalDVI, ROOT, paint_steps, sha
+from dvi_paths import verify_vector_export
 from serve_playground import reference_runtime
 from verify_document_view import command
 from verify_graphics_rotation import geometry
@@ -190,13 +191,17 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             row = {'case': name, 'referenceMatchesFrozen': original == expected['observation']}
             output = directory / 'native'
             options = ['--texmf', str(dist), '--latex-engine', 'latex', '--font-profile', 'computer-modern']
-            native = subprocess.run([str(cli), 'build', str(source), *options, '--emit', 'json,html', '-o', str(output)],
+            native = subprocess.run([str(cli), 'build', str(source), *options, '--emit', 'json,html,dvi', '-o', str(output)],
                                     capture_output=True, text=True, timeout=90)
             row['nativeExit'] = native.returncode
             if native.returncode:
                 rows.append(dict(row, nativeDiagnostic=native.stderr[-2400:], allChecksPass=False))
                 continue
             document = json.loads((output / 'pages.json').read_bytes())
+            count = verify_vector_export(output / 'current/document.dvi', document, dist)
+            row['exportedVectorCount'] = count
+            row['exportedVectorPaintEqual'] = count == sum(
+                item['kind'] == 'path' for page in expected['observation']['paint'] for item in page)
             painted = native_paint(document)
             row['originalDVILayoutEqual'] = layout(document['pages']) == original['layout']
             row['originalPaintMatchesTolerance'], row['maximumPDFPositionErrorBP'] = compare_pdf(painted, original['paint'], 0.02)
@@ -226,7 +231,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                 row['wasmDocumentAndAuxiliaryEqual'] = portable['document'] == document and portable['auxiliary'] == auxiliary
             representation_keys = ['referenceMatchesFrozen', 'originalDVILayoutEqual',
                 'nominalPostScriptComponentsEqual', 'physicalMediaMatchesExpected',
-                'htmlDocumentEqual', 'svgComponentsEqual']
+                'htmlDocumentEqual', 'svgComponentsEqual', 'exportedVectorPaintEqual']
             if wasm:
                 representation_keys.append('wasmDocumentAndAuxiliaryEqual')
             row['representationChecksPass'] = all(row[key] is True for key in representation_keys)
@@ -238,7 +243,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             'representationChecksPass':bool(rows) and all(row.get('representationChecksPass') is True for row in rows),
             'originalPhysicalPDFGatePass':bool(rows) and all(row.get('originalPhysicalPDFGatePass') is True for row in rows),
             'allChecksPass':bool(rows) and all(row['allChecksPass'] for row in rows),
-            'scope':'Finite nominal PGF RGB operands, exact original DVI layout, SVG components and optional full Native/Wasm parity. The separate original physical PDF gate requires unrounded RGB equality and 0.02bp geometry; known Ghostscript PDF color differences remain failures. DeviceGray/CMYK color management and vector DVI export remain outside this finite representation scope.'}
+            'scope':'Finite nominal PGF RGB operands, exact original DVI layout, SVG components and optional full Native/Wasm parity. The separate original physical PDF gate requires unrounded RGB equality and 0.02bp geometry; known Ghostscript PDF color differences remain failures. Vector DVI preserves nominal inks. DeviceGray/CMYK color management is outside this scope.'}
 
 
 if __name__ == '__main__':
