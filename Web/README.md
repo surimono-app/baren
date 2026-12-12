@@ -1,4 +1,6 @@
-# Browser editor (0.36 prototype)
+# Browser editor
+
+The title and source download identify the Baren source tree used to build this page. Loading a different Wasm module in the editor leaves the bundled sources and their version unchanged.
 
 The editor runs Baren's WebAssembly command in a browser worker and renders its page data with the same bundled renderer and fonts used by the native HTML output. It supports editable multi-file projects, cancellation, JSON import/export, paper size, four margins, integer text scaling from 80% through 200%, auxiliary outputs, and browser printing.
 

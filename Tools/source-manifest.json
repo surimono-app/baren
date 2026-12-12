@@ -30418,8 +30418,8 @@
     },
     {
       "path": "Tools/build_playground.py",
-      "bytes": 7211,
-      "sha256": "79357afd4e8c16e4d2f7782f6811401d523768bc8f335ca4020ac86ab743e24e",
+      "bytes": 7739,
+      "sha256": "ede3047320b1ec94ba7b1cb0ee6345b719549dbe49b27ed901976fffbce6348e",
       "mode": "100755"
     },
     {
@@ -30660,6 +30660,12 @@
       "path": "Tools/test_playground_server.py",
       "bytes": 4247,
       "sha256": "f5a38c3f2fc54b796c92d2b9d47265d57af123c2286d892b9d14a6fa021fc47d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_playground_version.py",
+      "bytes": 838,
+      "sha256": "b0886e5b74d8e39fdcbb6c31e757decbc2ee49da619a76453d06a9e34dfe88a2",
       "mode": "100644"
     },
     {
@@ -31324,20 +31330,20 @@
     },
     {
       "path": "Web/README.md",
-      "bytes": 3465,
-      "sha256": "b47974e9133e898d85431e7cff29f0ce59750b5c7c4b52faff21b8964dfbfc47",
+      "bytes": 3637,
+      "sha256": "c3724bcdf28775200f8a94f1eeed8dab32bb0887d44e103c0c76017fbbf95a42",
       "mode": "100644"
     },
     {
       "path": "Web/app.js",
-      "bytes": 28374,
-      "sha256": "19cef9c582ad0f647f55c96a3e707384dc4534db2138894536e750e123d31c3a",
+      "bytes": 28396,
+      "sha256": "55b5d25125fd98b2fc74d3d7103ac4982078fde63474181990be29d279a9502d",
       "mode": "100644"
     },
     {
       "path": "Web/editor.html",
-      "bytes": 12275,
-      "sha256": "21ccc5768a151a6ca33bdcbea1eda39198b635c3a985c660914d738cac981e4b",
+      "bytes": 12281,
+      "sha256": "964206af21ac2ea5aa27ec90dc2c84ede68c0e196c8533d40459578d7c01cbc4",
       "mode": "100644"
     },
     {
