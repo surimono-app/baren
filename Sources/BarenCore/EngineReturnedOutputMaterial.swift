@@ -44,6 +44,8 @@ extension EngineJob {
         for node in column.contributionSuffix {
             try JobDeadline.check()
             switch node {
+            case .inTextFloat(let box):
+                throw fail("An in-text float in a custom output suffix is unsupported", at: box.source)
             case .line(let line):
                 let box = try line.install(as: allocateBoxID(), in: &layout)
                 var writes: [Int: Int] = [:]

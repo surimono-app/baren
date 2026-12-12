@@ -533,9 +533,14 @@ struct ParagraphLayout {
     private var capturedNativeLine: Word?
     private var capturedNativeLineOrigin: Int64 = 0
     private var capturedNativeLineMigrations: [LayoutMark] = []
+    private var retainsFloatNodes = false
+    private var capturesNativeLines: Bool {
+        captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil
+            || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil || retainsFloatNodes
+    }
     private var recordsNativeColumnNodes: Bool {
-        (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil)
-            && enclosingLayouts.isEmpty && measuredBoxDepth == 0
+        measuredBoxDepth == 0 && (retainsFloatNodes || (enclosingLayouts.isEmpty &&
+            (captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil)))
     }
     private(set) var measuredParagraphLines: [StoredHorizontalBox] = []
     private var leaderPacking = HorizontalLeaderPacking()
@@ -682,8 +687,11 @@ struct ParagraphLayout {
     private var topFloats: [TypesetFloat] = []
     private var bottomFloats: [TypesetFloat] = []
     private var hasFloatingMaterial: Bool {
+        !inTextKinds.isEmpty || hasUnplacedFloats
+    }
+    private var hasUnplacedFloats: Bool {
         openFloat != nil || !deferredFloats.isEmpty || !spanningTop.isEmpty
-            || !lineFloats.isEmpty || !inTextKinds.isEmpty
+            || !lineFloats.isEmpty
             || !topFloats.isEmpty || !bottomFloats.isEmpty
             || firstColumn?.hasFloatingMaterial == true
     }
@@ -2040,6 +2048,10 @@ struct ParagraphLayout {
     }
 
     private mutating func addMark(_ mark: LayoutMark, source: SourcePoint) {
+        // A float's closing space hook skips immediately following spaces
+        // only. A write or another whatsit ends that scan, even if it leaves
+        // no ink before the next interword glue.
+        if horizontalMode, case .float? = word.fragments.last?.mark { ignoreFollowingSpaces = false }
         if recordsNativeColumnNodes, !horizontalMode { nativeColumnNodes.append(.mark(mark, source)) }
         if horizontalMode { lastHorizontalGlue = nil } else { lastVerticalGlue = nil }
         if !horizontalMode {
@@ -2562,12 +2574,16 @@ struct ParagraphLayout {
         }
         let representedBoxes = originalNodes.reduce(0) { count, node in
             switch node {
-            case .line, .box: return count + 1
+            case .line, .box, .inTextFloat: return count + 1
             default: return count
             }
         }
         if representedBoxes != cut.boxes {
             originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
+        }
+        if originalNodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }),
+           NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
+            originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
         var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
         if point.hasNativePenaltyNode, !point.atGlue,
@@ -2579,10 +2595,10 @@ struct ParagraphLayout {
         }
         return NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
-            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty,
+            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                 penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
-                hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
+                hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
@@ -2824,6 +2840,13 @@ struct ParagraphLayout {
                 } else if case .box(let material) = node {
                     if beforeFirstBox {
                         nativeColumnNodes.append(.glue(nativeTopSkip(height: material.box.height)))
+                        nativePrefixDelta += 1
+                        beforeFirstBox = false
+                    }
+                    nativeColumnNodes.append(node)
+                } else if case .inTextFloat(let box) = node {
+                    if beforeFirstBox {
+                        nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
                         nativePrefixDelta += 1
                         beforeFirstBox = false
                     }
@@ -5143,8 +5166,8 @@ struct ParagraphLayout {
             var adjustment = adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = Word() }
-            if captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil,
-               packedParagraphLines == nil, enclosingLayouts.isEmpty,
+            if capturesNativeLines,
+               packedParagraphLines == nil, enclosingLayouts.isEmpty || retainsFloatNodes,
                !flushingOuterVerticalBox || nativeOuterBoxRaw != nil || nativeOuterStoredBox != nil {
                 if !flushingOuterVerticalBox || nativeOuterStoredBox == nil {
                     capturedNativeLine = Word()
@@ -5152,7 +5175,9 @@ struct ParagraphLayout {
                     capturedNativeLineMigrations.removeAll(keepingCapacity: true)
                 }
                 if recordsNativeColumnNodes {
-                    if boxes.isEmpty { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
+                    if boxes.isEmpty {
+                        if !retainsFloatNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: height))) }
+                    }
                     else if (previousDepthOverride ?? previousLine?.depth ?? 0) > -1000 * sp {
                         let previousDepth = previousDepthOverride ?? previousLine?.depth ?? 0
                         let natural = leading - previousDepth - height
@@ -5724,7 +5749,7 @@ extension ParagraphLayout {
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
                                             source fallbackSource: SourcePoint? = nil) throws {
-        guard captureNativeParagraphLine != nil || captureNativeColumnLines != nil || captureNativeColumnMaterial != nil || applyNativeColumnOutput != nil || applyNativeCustomOutput != nil else { return }
+        guard capturesNativeLines else { return }
         // A mark-only paragraph still contributes an empty line box after
         // its marks migrate. Keep the source of that original horizontal
         // list instead of treating its empty painted contents as missing.
@@ -5769,7 +5794,12 @@ extension ParagraphLayout {
         if captureNativeColumnLines != nil { nativeColumnLines.append(packet) }
         if recordsNativeColumnNodes {
             nativeColumnNodes.append(.line(packet))
-            for mark in capturedNativeLineMigrations { nativeColumnNodes.append(.mark(mark, source)) }
+            for mark in capturedNativeLineMigrations {
+                // admitFloat will insert its actual box at the placement
+                // point, or keep it on a separately guarded queue.
+                if case .float = mark { continue }
+                nativeColumnNodes.append(.mark(mark, source))
+            }
         }
         try captureNativeParagraphLine?(packet)
         capturedNativeLineMigrations.removeAll(keepingCapacity: true)
@@ -5835,7 +5865,9 @@ extension ParagraphLayout {
         guard openFloat == nil else { throw EngineDiagnostic(point: source, reason: "Nested float") }
         try prepareFloatColumn()
         if !placement.spanning { nextLimits = placement.nextColumn }
+        let retain = recordsNativeColumnNodes && !placement.spanning
         self = try internalVerticalBox(width: placement.spanning ? textWidth : measure)
+        retainsFloatNodes = retain
         openFloat = (placement, source)
     }
 
@@ -5922,8 +5954,28 @@ extension ParagraphLayout {
         }
         enclosing.anchorNames.formUnion(anchorNames)
         enclosing.warnings += warnings
-        let box = TypesetFloat(material: pages[0], height: height, placement: placement,
+        var box = TypesetFloat(material: pages[0], height: height, placement: placement,
                                writes: pendingIO[0] ?? [], source: source)
+        if retainsFloatNodes {
+            let count = nativeColumnNodes.reduce(0) { n, node in
+                switch node {
+                case .line, .box: return n + 1
+                default: return n
+                }
+            }
+            if count != boxes.count {
+                nativeColumnNodes.append(.unsupported("The in-text float contains an unrepresented child box"))
+            }
+            // The kernel's endfloatbox terminates the paragraph with a
+            // zero skip. Its depth belongs to the natural vbox height.
+            nativeColumnNodes.append(.glue(TeXGlue()))
+            var flags: Int64 = placement.options.contains("!") ? 0 : 16
+            for (i, option) in "htbp".enumerated() where placement.options.contains(option) {
+                flags |= 1 << i
+            }
+            box.nativeBox = NativeInTextFloat(children: nativeColumnNodes, height: height,
+                source: source, operations: box.writes, registerCount: placement.type * 32 + flags)
+        }
         let waiting = enclosing.deferredFloats.count + enclosing.topFloats.count + enclosing.bottomFloats.count
         guard waiting < 1024 else { throw BarenError("Too many pending floats") }
         // @endfloatbox closes an actual natural vbox. A following special
@@ -5937,6 +5989,12 @@ extension ParagraphLayout {
             try enclosing.admitFloat(box, verticalCall: true)
         }
         self = enclosing
+    }
+
+    private func negativeFloatSkip(_ glue: TeXGlue) -> TeXGlue {
+        TeXGlue(widthSP: -glue.widthSP,
+            stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
+            shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
     }
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool) throws {
@@ -5998,6 +6056,24 @@ extension ParagraphLayout {
         let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
         let y = priorBottom + pendingVerticalWidth + gap
         let cut = currentCut()
+        if recordsNativeColumnNodes {
+            if hasBody {
+                // addpenalty cancels a nonzero last skip, then restores it
+                // after the penalty. Preserve both nodes for unvbox/vsplit.
+                if !holdHeadingBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
+                    nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+                    nativeColumnNodes.append(.penalty(penalties.interline))
+                    nativeColumnNodes.append(.glue(skip))
+                } else {
+                    nativeColumnNodes.append(.penalty(holdHeadingBreak ? PageBreakCost.forbidden : penalties.interline))
+                }
+                nativeColumnNodes.append(.glue(p.inTextSep))
+            } else {
+                nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
+            }
+            if let native = box.nativeBox { nativeColumnNodes.append(.inTextFloat(native)) }
+            else { nativeColumnNodes.append(.unsupported("Missing original in-text float material")) }
+        }
         var flex = (preceding?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
         if hasBody { try flex.add(p.inTextSep) }
         pages[page].appendContents(of: box.material, x: left, y: y)
@@ -6024,8 +6100,18 @@ extension ParagraphLayout {
         lastVerticalGlue = nil
         pendingVerticalFlex = PageFlex()
         contributedPendingShrink = 0
-        try considerBreak(penalties.interline)
+        let selectedHere = try considerBreak(penalties.interline, hasNativePenaltyNode: true)
+        if recordsNativeColumnNodes, !boxes.isEmpty {
+            nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalties.interline))
+        }
         guard !needPage else { return }
+        if recordsNativeColumnNodes {
+            nativeColumnNodes.append(.glue(p.inTextSep))
+            if verticalCall {
+                let skip = pageGlues["parskip"] ?? TeXGlue(widthSP: paragraphSkip)
+                nativeColumnNodes.append(.glue(negativeFloatSkip(skip)))
+            }
+        }
         pendingVerticalWidth = p.inTextSep.widthSP - (verticalCall ? paragraphSkip : 0)
         pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
         pendingVerticalFlex = PageFlex()

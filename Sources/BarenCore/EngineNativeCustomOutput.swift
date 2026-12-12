@@ -2,6 +2,11 @@
 // token list runs. Physical pages are only those explicitly shipped by it.
 extension EngineJob {
     func applyNativeCustomOutput(_ column: NativeColumnMaterial) throws -> NativeCustomOutput {
+        // A replacement output routine can observe LaTeX's special float
+        // penalties before the standard placement decision is made.
+        if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
+            throw fail("In-text floats with a custom output routine are unsupported")
+        }
         let source = state.customOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
@@ -61,7 +66,7 @@ extension EngineJob {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
-        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID) {
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeInTextFloat) {
             let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
             return .deferredIO(id, savesPosition: false, source)
         }

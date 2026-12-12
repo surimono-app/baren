@@ -6,6 +6,9 @@ struct TypesetFloat {
     let placement: FloatPlacement
     let writes: [Int]
     let source: SourcePoint
+    // Keep the original vbox alongside the page used by the stock placer.
+    // Only an admitted in-text float can enter a live output column.
+    var nativeBox: NativeInTextFloat? = nil
 }
 
 extension BarenPage {
