@@ -1180,7 +1180,7 @@ extension EngineJob {
             guard try inHorizontalList() else {
                 throw fail("PDF graphics state requires a horizontal list", at: t.point)
             }
-            let operation: RotationSpecial.Body
+            let operation: GraphicsTransformSpecial.Body
             if name == "pdfsave" { operation = .pdfSave }
             else if name == "pdfrestore" { operation = .end }
             else {
@@ -1188,10 +1188,10 @@ extension EngineJob {
                     throw fail("Expected a braced PDF matrix", at: t.point)
                 }
                 let payload = try spellTokens(expandList(groupBody()))
-                operation = .matrix(try RotationSpecial.pdfMatrix(payload, at: t.point))
+                operation = .matrix(try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point))
             }
-            let node = RotationSpecial(body: operation, source: t.point)
-            emit(.pgfSpecial(PGFSpecial(body: .rotation(node), source: t.point), t.point))
+            let node = GraphicsTransformSpecial(body: operation, source: t.point)
+            emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
         case "special":
             guard engineProfile != .pdfTeX else {
                 throw fail("DVI specials are unsupported in the pdftex profile", at: t.point)
@@ -1225,8 +1225,9 @@ extension EngineJob {
             } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
-                if case .rotation(let rotation) = instruction.body, !allowsGraphicsRotation(rotation) {
-                    throw fail("Graphics rotation special requires the latex DVI profile", at: t.point)
+                if case .pageTransform(let operation) = instruction.body, !allowsGraphicsTransform(operation) {
+                    let kind = operation.body.isScale ? "scale" : "rotation"
+                    throw fail("Graphics \(kind) special requires the latex DVI profile", at: t.point)
                 }
                 emit(.pgfSpecial(instruction, t.point))
             } else {

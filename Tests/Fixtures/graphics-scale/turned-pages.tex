@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{graphicx,color}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\scalebox{1.5}{\color[rgb]{.25,.5,.75}Tin\kern2pt\rule{4pt}{9pt}}}
+\typeout{SCALE-BOX: \number\wd0,\number\ht0,\number\dp0}
+\noindent\copy0\kern8pt\rotatebox{180}{\copy0} Ink
+\newpage
+\noindent\rotatebox{270}{\copy0}\kern8pt\box0 B
+\end{document}

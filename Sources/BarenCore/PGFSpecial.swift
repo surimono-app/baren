@@ -8,16 +8,16 @@ public struct PGFSpecial: Sendable, Equatable {
         case begin, end
         case object(Int, [PGFCommand])
         case draw([PGFCommand])
-        case rotation(RotationSpecial)
+        case pageTransform(GraphicsTransformSpecial)
     }
     let body: Body
     let source: SourcePoint
 
-    var isRotation: Bool { if case .rotation = body { return true }; return false }
+    var isPageTransform: Bool { if case .pageTransform = body { return true }; return false }
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> PGFSpecial? {
-        if let rotation = try RotationSpecial.parse(payload, at: source) {
-            return Self(body: .rotation(rotation), source: source)
+        if let transform = try GraphicsTransformSpecial.parse(payload, at: source) {
+            return Self(body: .pageTransform(transform), source: source)
         }
         let text = payload.drop(while: { $0.isWhitespace })
         func node(_ body: Body) -> PGFSpecial { Self(body: body, source: source) }

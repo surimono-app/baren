@@ -50,7 +50,7 @@ private struct ClassicDVIWriter {
     }
 
     mutating func define(_ font: Font, id: UInt8) throws {
-        guard font.size > 0 else { throw error("unsupported TeX font or size: " + font.name) }
+        guard font.size > 0, font.size < 1 << 27 else { throw error("unsupported TeX font or size: " + font.name) }
         let checksum: UInt32, designSize: Int64
         if let metrics = try MathFont.catalog.get()[font.name] ?? StockTextFace.catalog.get()[font.name]?.metrics ?? PSNFSSTimesFace(rawValue: font.name)?.metrics() ?? PSNFSSPalatinoFace(rawValue: font.name)?.metrics() {
             checksum = metrics.checksum

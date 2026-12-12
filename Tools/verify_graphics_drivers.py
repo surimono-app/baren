@@ -28,6 +28,32 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def check_portable(cli, wasm, args, folder, engine, profile, native, outputs):
+    """Replay exactly one native success or its observed stop in the portable runtime."""
+    rejection = outputs is None
+    project = execute([cli, 'project', *args, *(['--replay-stop'] if rejection else [])])
+    if rejection:
+        check(project.returncode == 1 and project.stderr == native.stderr
+              and set(json.loads(project.stdout)) == {'replayStop'}, 'Stop capture differs')
+    else:
+        check(project.returncode == 0, repr(project.stderr[:300]))
+        saved = json.loads(project.stdout)
+        check(saved['latexEngine'] == engine and saved.get('engineProfile', 'standard') == profile,
+              'Project did not preserve the engine and profile')
+    request = folder / 'project.json'
+    request.write_bytes(project.stdout)
+    portable = execute(['node', ROOT / 'Tools/run_wasm.cjs', '--full', request, wasm])
+    if rejection:
+        check(portable.returncode == 1 and not portable.stdout
+              and portable.stderr == b'baren-wasm: ' + native.stderr[len(b'baren: '):],
+              'Native/Wasm diagnostics differ: ' + repr(portable.stderr[:300]))
+    else:
+        check(portable.returncode == 0, repr(portable.stderr[:300]))
+        doc, aux = outputs
+        reply = json.loads(portable.stdout)
+        check(reply['document'] == doc and reply['auxiliary'] == aux, 'Native/Wasm outputs differ')
+
+
 def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, profile):
     direct = profile == 'pdftex'
     engine = 'latex' if profile == 'dvi' else 'pdflatex'
@@ -123,26 +149,7 @@ def compare_case(cli, wasm, dist, runtime, folder, source, expected, prefix, pro
                       'Re-exported DVI destination records differ')
         result.update(pages=len(doc['pages']), checkedDVIExport=export)
     if wasm:
-        project = execute([cli, 'project', *args, *(['--replay-stop'] if rejection else [])])
-        if rejection:
-            check(project.returncode == 1 and project.stderr == native.stderr
-                  and set(json.loads(project.stdout)) == {'replayStop'}, 'Stop capture differs')
-        else:
-            check(project.returncode == 0, repr(project.stderr[:300]))
-            saved = json.loads(project.stdout)
-            check(saved['latexEngine'] == engine and saved.get('engineProfile', 'standard') == profile,
-                  'Project did not preserve the engine and profile')
-        request = folder / 'project.json'
-        request.write_bytes(project.stdout)
-        portable = execute(['node', ROOT / 'Tools/run_wasm.cjs', '--full', request, wasm])
-        if rejection:
-            check(portable.returncode == 1 and not portable.stdout
-                  and portable.stderr == b'baren-wasm: ' + native.stderr[len(b'baren: '):],
-                  'Native/Wasm diagnostics differ: ' + repr(portable.stderr[:300]))
-        else:
-            check(portable.returncode == 0, repr(portable.stderr[:300]))
-            reply = json.loads(portable.stdout)
-            check(reply['document'] == doc and reply['auxiliary'] == aux, 'Native/Wasm outputs differ')
+        check_portable(cli, wasm, args, folder, engine, profile, native, None if rejection else (doc, aux))
         result['nativeWasmMatch'] = True
     return result
 

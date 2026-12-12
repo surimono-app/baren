@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\scalebox{1.125}{Sun\rule[-1pt]{3pt}{8pt}set}}
+\setbox1=\hbox{\scalebox{5}{DISCARD}}
+\typeout{SCALE-BOX: \number\wd0,\number\ht0,\number\dp0}
+\noindent\copy0\kern12pt\copy0\kern5pt Z\par
+\noindent\scalebox{.62}{\box0} next\par
+\typeout{SCALE-BOX: \ifvoid0void\else stored\fi}
+\end{document}

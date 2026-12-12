@@ -13,10 +13,20 @@ public enum QuarterTurn: Int, Codable, Sendable {
     }
 }
 
-/// A dvips turn combines save and rotation. The pdfTeX driver generates
-/// separate save and matrix operations. Both retain the physical box origin.
-struct RotationSpecial: Sendable, Equatable {
-    enum Body: Sendable, Equatable { case begin(QuarterTurn), pdfSave, matrix(QuarterTurn), end }
+/// Paired dvips turns and uniform scales retain the physical box origin.
+/// The pdfTeX driver generates separate save and rotation matrix operations.
+struct GraphicsTransformSpecial: Sendable, Equatable {
+    enum Body: Sendable, Equatable {
+        case begin(QuarterTurn), pdfSave, matrix(QuarterTurn), end
+        case beginScale(GraphicsScale), endScale(GraphicsScale)
+
+        var isScale: Bool {
+            switch self {
+            case .beginScale, .endScale: return true
+            default: return false
+            }
+        }
+    }
     let body: Body
     let source: SourcePoint
 
@@ -57,6 +67,24 @@ struct RotationSpecial: Sendable, Equatable {
         func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
         guard text.allSatisfy({ $0 < 128 }) else { throw error("Non-ASCII graphics rotation special") }
         let words = text.split(whereSeparator: space).map { String(decoding: $0, as: UTF8.self) }
+        if words.starts(with: ["ps:", "currentpoint", "currentpoint", "translate"]) {
+            guard payload.utf8.count <= 1024 else { throw error("Graphics scale special exceeds size limit") }
+            guard words.suffix(6).elementsEqual(["scale", "neg", "exch", "neg", "exch", "translate"]) else {
+                throw error("Unsupported graphics scale special")
+            }
+            let a: String, b: String, closing: Bool
+            if words.count == 12 {
+                (a, b, closing) = (words[4], words[5], false)
+            } else if words.count == 16, words[4] == "1", words[6] == "div", words[7] == "1", words[9] == "div" {
+                (a, b, closing) = (words[5], words[8], true)
+            } else {
+                throw error("Unsupported graphics scale special")
+            }
+            guard let scale = GraphicsScale(a), scale == GraphicsScale(b) else {
+                throw error("Graphics scale requires equal positive decimal factors")
+            }
+            return Self(body: closing ? .endScale(scale) : .beginScale(scale), source: source)
+        }
         let restores = words == ["ps:", "currentpoint", "grestore", "moveto"]
         guard restores || words.starts(with: ["ps:", "gsave", "currentpoint", "currentpoint", "translate"]) else { return nil }
         guard payload.utf8.count <= 1024 else { throw error("Graphics rotation special exceeds size limit") }
@@ -87,35 +115,28 @@ struct RotationSpecial: Sendable, Equatable {
     }
 }
 
-/// Rotation nodes travel in packed boxes with ordinary ink. Resolve them only
+/// Graphics nodes travel in packed boxes with ordinary ink. Resolve them only
 /// after page breaking, box placement, stock-font expansion and PGF drawing.
 /// Box dimensions remain the dimensions computed by the live graphics macros.
 enum PageRotation {
-    private struct Transform {
-        var turn = QuarterTurn.zero
-        var x: Int64 = 0, y: Int64 = 0
-        func point(_ px: Int64, _ py: Int64) -> (x: Int64, y: Int64) {
-            let v = turn.vector(px, py)
-            return (v.x + x, v.y + y)
-        }
-        func followed(by next: QuarterTurn, about px: Int64, _ py: Int64) -> Self {
-            let combined = QuarterTurn(rawValue: (turn.rawValue + next.rawValue) % 4)!
-            let origin = point(px, py), rotated = combined.vector(px, py)
-            return Self(turn: combined, x: origin.x - rotated.x, y: origin.y - rotated.y)
-        }
+    private struct Saved {
+        let transform: PageGraphicsTransform
+        let source: SourcePoint
+        let origin: (x: Int64, y: Int64)?
+        let scale: GraphicsScale?
     }
 
     static func resolve(_ pages: inout [BarenPage]) throws {
         for index in pages.indices {
             guard pages[index].anchorOnlyPaintOrder
-                || pages[index].rules.contains(where: { $0.pgf?.isRotation == true || $0.rotationAnchorID != nil }) else { continue }
+                || pages[index].rules.contains(where: { $0.pgf?.isPageTransform == true || $0.rotationAnchorID != nil }) else { continue }
             try resolve(&pages[index])
         }
     }
 
     private static func resolve(_ page: inout BarenPage) throws {
         guard let order = page.paintOrder else {
-            guard !page.rules.contains(where: { $0.pgf?.isRotation == true }) else {
+            guard !page.rules.contains(where: { $0.pgf?.isPageTransform == true }) else {
                 throw BarenError("Rotation nodes require a physical paint order")
             }
             // Unrotated anchors need no painting order. Their carriers stayed
@@ -124,22 +145,22 @@ enum PageRotation {
             page.anchorOnlyPaintOrder = false
             return
         }
-        var transform = Transform()
-        var saved: [(transform: Transform, source: SourcePoint, pdfOrigin: (x: Int64, y: Int64)?)] = []
+        var transform = PageGraphicsTransform()
+        var saved: [Saved] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf?.isRotation != true && rule.rotationAnchorID == nil { rules.append(rule) }
+            if rule.pgf?.isPageTransform != true && rule.rotationAnchorID == nil { rules.append(rule) }
         }
         var anchorIndices: [String: Int] = [:]
         for (index, anchor) in page.anchors.enumerated() {
             guard anchorIndices.updateValue(index, forKey: anchor.id) == nil else { throw BarenError("Duplicate rotation destination anchor: " + anchor.id) }
         }
-        func segment(_ value: PagePath.Segment) -> PagePath.Segment {
+        func segment(_ value: PagePath.Segment) throws -> PagePath.Segment {
             var result = value
             for i in stride(from: 0, to: result.pointsSP.count, by: 2) {
-                let p = transform.point(result.pointsSP[i], result.pointsSP[i + 1])
+                let p = try transform.point(result.pointsSP[i], result.pointsSP[i + 1])
                 result.pointsSP[i] = p.x; result.pointsSP[i + 1] = p.y
             }
             return result
@@ -148,66 +169,91 @@ enum PageRotation {
             try JobDeadline.check()
             switch step.kind {
             case "run":
-                let run = page.runs[step.index], p = transform.point(run.xSP, run.ySP)
-                var placed = run.offset(byX: p.x - run.xSP, y: p.y - run.ySP)
-                let turn = (transform.turn.rawValue + (run.quarterTurns?.rawValue ?? 0)) % 4
-                placed.quarterTurns = turn == 0 ? nil : QuarterTurn(rawValue: turn)
-                page.runs[step.index] = placed
+                page.runs[step.index] = try transform.glyph(page.runs[step.index])
                 painted.append(step)
             case "path":
                 var path = page.paths![step.index]
-                path.segments = path.segments.map(segment)
-                path.clips = path.clips.map { PagePath.Clip(evenOdd: $0.evenOdd, segments: $0.segments.map(segment)) }
+                path.segments = try path.segments.map(segment)
+                path.clips = try path.clips.map { PagePath.Clip(evenOdd: $0.evenOdd, segments: try $0.segments.map(segment)) }
+                path.widthSP = try transform.length(path.widthSP)
+                path.dashSP = try path.dashSP.map(transform.length)
+                path.dashPhaseSP = try transform.displacement(path.dashPhaseSP)
                 page.paths![step.index] = path
                 painted.append(step)
             case "rule":
                 let rule = page.rules[step.index]
-                if let special = rule.pgf, case .rotation(let rotation) = special.body {
-                    switch rotation.body {
-                    case .begin(let turn):
-                        guard saved.count < 64 else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation stack limit exceeded") }
-                        saved.append((transform, rotation.source, nil))
-                        transform = transform.followed(by: turn, about: rule.xSP, rule.ySP)
-                    case .pdfSave:
-                        guard saved.count < 64 else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation stack limit exceeded") }
-                        saved.append((transform, rotation.source, (rule.xSP, rule.ySP)))
-                    case .matrix(let turn):
-                        guard saved.last?.pdfOrigin != nil else {
-                            throw EngineDiagnostic(point: rotation.source, reason: "PDF rotation requires a saved graphics state")
+                if let special = rule.pgf, case .pageTransform(let operation) = special.body {
+                    let here = (x: rule.xSP, y: rule.ySP)
+                    func save(origin: (x: Int64, y: Int64)? = nil, scale: GraphicsScale? = nil) throws {
+                        guard saved.count < 64 else {
+                            let kind = scale == nil ? "rotation" : "scale"
+                            throw EngineDiagnostic(point: operation.source, reason: "Graphics \(kind) stack limit exceeded")
                         }
-                        transform = transform.followed(by: turn, about: rule.xSP, rule.ySP)
+                        saved.append(Saved(transform: transform, source: operation.source, origin: origin, scale: scale))
+                    }
+                    switch operation.body {
+                    case .begin(let turn):
+                        try save()
+                        transform = try transform.followed(by: turn, about: here.x, here.y)
+                    case .beginScale(let scale):
+                        try save(origin: here, scale: scale)
+                        transform = try transform.followed(by: scale, about: here.x, here.y)
+                    case .endScale(let scale):
+                        guard let prior = saved.popLast(), prior.scale == scale, let origin = prior.origin,
+                              here == origin else {
+                            throw EngineDiagnostic(point: operation.source, reason: "Graphics scale restore requires the matching factor and origin")
+                        }
+                        transform = prior.transform
+                    case .pdfSave:
+                        try save(origin: here)
+                    case .matrix(let turn):
+                        guard saved.last?.origin != nil, saved.last?.scale == nil else {
+                            throw EngineDiagnostic(point: operation.source, reason: "PDF rotation requires a saved graphics state")
+                        }
+                        transform = try transform.followed(by: turn, about: here.x, here.y)
                     case .end:
-                        guard let prior = saved.popLast() else { throw EngineDiagnostic(point: rotation.source, reason: "Graphics rotation restore without a saved rotation") }
-                        if let origin = prior.pdfOrigin, origin.x != rule.xSP || origin.y != rule.ySP {
-                            throw EngineDiagnostic(point: rotation.source, reason: "PDF graphics restore at a different position is unsupported")
+                        guard let prior = saved.popLast(), prior.scale == nil else {
+                            throw EngineDiagnostic(point: operation.source, reason: "Graphics rotation restore without a saved rotation")
+                        }
+                        if let origin = prior.origin, here != origin {
+                            throw EngineDiagnostic(point: operation.source, reason: "PDF graphics restore at a different position is unsupported")
                         }
                         transform = prior.transform
                     }
                 } else if let id = rule.rotationAnchorID {
                     if let index = anchorIndices[id] {
-                        let p = transform.point(rule.xSP, rule.ySP)
+                        let p = try transform.point(rule.xSP, rule.ySP)
                         page.anchors[index] = PageAnchor(id: id, xSP: p.x, ySP: p.y)
                     }
                 } else {
                     if rule.dviEmptySpecial != nil, !saved.isEmpty {
-                        throw BarenError("An empty special inside graphics rotation is unsupported")
+                        let kind = saved.last?.scale == nil ? "rotation" : "scale"
+                        throw BarenError("An empty special inside graphics \(kind) is unsupported")
                     }
                     // Document-level and I/O whatsits have no painted geometry.
                     if rule.dviPaper == nil && rule.documentView == nil && rule.dviEmptySpecial == nil && rule.deferredIO == nil {
-                        let corners = [(rule.xSP, rule.ySP), (rule.xSP + rule.widthSP, rule.ySP),
-                                       (rule.xSP, rule.ySP + rule.heightSP), (rule.xSP + rule.widthSP, rule.ySP + rule.heightSP)]
-                            .map { transform.point($0.0, $0.1) }
-                        let x = corners.map(\.x).min()!, y = corners.map(\.y).min()!
-                        rules[ruleIndices[step.index]] = PageRule(xSP: x, ySP: y,
-                            widthSP: corners.map(\.x).max()! - x, heightSP: corners.map(\.y).max()! - y, fillRGB: rule.fillRGB, fillRGBComponents: rule.fillRGBComponents)
+                        // Map the corner that becomes top left. Round the two
+                        // lengths independently, just like Reader page scaling.
+                        let turn = transform.turn
+                        let x = rule.xSP + (turn == .left || turn == .half ? rule.widthSP : 0)
+                        let y = rule.ySP + (turn == .right || turn == .half ? rule.heightSP : 0)
+                        let p = try transform.point(x, y)
+                        let swap = turn == .left || turn == .right
+                        rules[ruleIndices[step.index]] = try PageRule(xSP: p.x, ySP: p.y,
+                            widthSP: transform.length(swap ? rule.heightSP : rule.widthSP),
+                            heightSP: transform.length(swap ? rule.widthSP : rule.heightSP),
+                            fillRGB: rule.fillRGB, fillRGBComponents: rule.fillRGBComponents)
                     }
                     painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 }
-            default: painted.append(step)
+            default:
+                guard saved.isEmpty else { throw BarenError("Unsupported paint operation in graphics transform") }
+                painted.append(step)
             }
         }
         guard saved.isEmpty else {
-            throw EngineDiagnostic(point: saved.last!.source, reason: "Unclosed graphics rotation at page boundary")
+            let reason = saved.last!.scale == nil ? "Unclosed graphics rotation at page boundary" : "Unclosed graphics scale at page boundary"
+            throw EngineDiagnostic(point: saved.last!.source, reason: reason)
         }
         page.rules = rules
         page.paintOrder = page.anchorOnlyPaintOrder ? nil : painted

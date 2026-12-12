@@ -339,17 +339,17 @@ final class RotationTests: XCTestCase {
         let restore = "ps: currentpoint grestore moveto"
         for marker in [begin, restore] {
             for separator in [" ", "\t", "\n", "\r", "\u{000c}", "\r\n"] {
-                XCTAssertNotNil(try RotationSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source))
+                XCTAssertNotNil(try GraphicsTransformSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source))
             }
             for separator in ["\u{00a0}", "\u{2003}", "\u{2028}", "\u{0085}"] {
-                XCTAssertThrowsError(try RotationSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source)) {
+                XCTAssertThrowsError(try GraphicsTransformSpecial.parse(marker.replacingOccurrences(of: " ", with: separator), at: source)) {
                     XCTAssertTrue(String(describing: $0).contains("Non-ASCII"))
                 }
                 // A non-ASCII prefix must not be stripped into a valid marker.
-                XCTAssertNil(try RotationSpecial.parse(separator + marker, at: source))
+                XCTAssertNil(try GraphicsTransformSpecial.parse(separator + marker, at: source))
             }
-            XCTAssertNotNil(try RotationSpecial.parse(marker + String(repeating: " ", count: 1024 - marker.utf8.count), at: source))
-            XCTAssertThrowsError(try RotationSpecial.parse(marker + String(repeating: " ", count: 1025 - marker.utf8.count), at: source)) {
+            XCTAssertNotNil(try GraphicsTransformSpecial.parse(marker + String(repeating: " ", count: 1024 - marker.utf8.count), at: source))
+            XCTAssertThrowsError(try GraphicsTransformSpecial.parse(marker + String(repeating: " ", count: 1025 - marker.utf8.count), at: source)) {
                 XCTAssertTrue(String(describing: $0).contains("exceeds size limit"))
             }
         }

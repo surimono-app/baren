@@ -77,6 +77,7 @@ struct LaTeXLoader {
     var loaded: [String: Set<String>] = [:]
     var versions: [String: String] = [:]
     var graphicsRotation: (start: SourcePoint, end: SourcePoint)?
+    var graphicsScale: (start: SourcePoint, end: SourcePoint)?
 }
 
 extension EngineJob {
@@ -412,7 +413,7 @@ extension EngineJob {
             state.definitions[symbol] = file.previousCurrentFiles[symbol]
         }
         try checkVersion(file.identity, minimum: file.minimum)
-        if file.identity == "graphics.sty" { captureGraphicsRotation() }
+        if file.identity == "graphics.sty" { captureGraphicsTransforms() }
         setTokenMacro("@currnamestack", file.previousFilenameStack)
         switchFileMacros(to: loader.stack.last)
     }

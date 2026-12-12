@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{graphicx}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\resizebox*{!}{31pt}{$f(t)=\frac{t_1+t_2}{2}$}}
+\typeout{SCALE-BOX: \number\wd0,\number\ht0,\number\dp0}
+\noindent\scalebox{.75}{\copy0}\kern4pt\box0\kern4pt Q
+\end{document}
