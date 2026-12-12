@@ -172,11 +172,9 @@ extension EngineJob {
         for index in saved.indices { saved[index].dimensions["@maxdepth"] = value }
     }
 
-    func restoreStandardOutputMaximumDepth() throws -> Int64 {
-        // The native builder supplies the kernel column directly. Until a
-        // live make-column adapter can receive that packed material, a
-        // replacement must not be skipped: packages such as lscape transform
-        // the body here, before the running heads and folio are attached.
+    func restoreStandardOutputMaximumDepth(_ queues: FloatQueueOccupancy) throws -> Int64 {
+        // Built-in and two-column frames cannot execute a live make-column
+        // wrapper. Don't silently skip a replacement on a stock frame.
         // Read the current meaning after output-entry actions, since an
         // afterassignment callback can replace it during this output group.
         if try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol") {
@@ -184,6 +182,9 @@ extension EngineJob {
         }
         if try !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats") {
             throw fail("A redefined @combinefloats in native column output is unsupported")
+        }
+        if let name = try changedMarginFloatHelper(queues) {
+            throw fail("A redefined " + name + " in native column output is unsupported")
         }
         let value = state.dimensions["@maxdepth", default: 0]
         state.dimensions["maxdepth"] = value
@@ -259,9 +260,9 @@ extension EngineJob {
                 guard let self else { throw BarenError("Float output outside its document") }
                 try self.releaseNativeFloatRegisters(registers)
             }
-            pageProbe?.needsNativeColumnOutput = { [weak self] in
+            pageProbe?.needsNativeColumnOutput = { [weak self] queues in
                 guard let self else { throw BarenError("Page output outside its document") }
-                return try self.needsLiveNativeColumnOutput()
+                return try self.needsLiveNativeColumnOutput(queues)
             }
             pageProbe?.applyNativeCustomOutput = { [weak self] column in
                 guard let self else { throw BarenError("Page output outside its document") }
@@ -297,9 +298,9 @@ extension EngineJob {
                 guard transitions.contains(where: { $0.styleOverride?.resetsTopSkip == true }) else { return nil }
                 return self.glue(.parameter("topskip"))
             }
-            pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] in
+            pageProbe?.restoreStandardOutputMaximumDepth = { [weak self] queues in
                 guard let self else { throw BarenError("Page output outside its document") }
-                return try self.restoreStandardOutputMaximumDepth()
+                return try self.restoreStandardOutputMaximumDepth(queues)
             }
             pageProbe?.makeFootnoteSeparator = { [weak self] width, marks in
                 guard let self else { throw BarenError("Footnote outside its document") }

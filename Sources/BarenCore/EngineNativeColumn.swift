@@ -79,7 +79,8 @@ extension EngineJob {
         setTokenMacro("@freelist", try free.body.tokens(in: self) + registers.flatMap(\.tokens), global: true)
     }
 
-    func exposeDeferredFloats(_ queues: NativeFloatQueues, boxes: [StoredHorizontalBox]) throws -> [Int] {
+    func exposeDeferredFloats(_ queues: NativeFloatQueues, boxes: [StoredHorizontalBox],
+                              bodyColumn: Bool = false) throws -> [Int] {
         let originals = queues.inPlacementOrder
         guard !boxes.isEmpty, originals.count == boxes.count,
               Set(originals.map(\.register.number)).count == boxes.count,
@@ -87,7 +88,11 @@ extension EngineJob {
             throw fail("Invalid native deferred float list")
         }
         for (name, list) in [("@toplist", queues.top), ("@botlist", queues.bottom)] {
-            let expected = list.isEmpty ? [] : unexposedFloatList(name)
+            // A single builder event can transfer a waiting float and
+            // immediately ship that column. Check the last *published*
+            // placeholder before installing the newly selected list.
+            let occupied = name == "@toplist" ? lastFloatQueues.top : lastFloatQueues.bottom
+            let expected = (bodyColumn ? occupied : !list.isEmpty) ? unexposedFloatList(name) : []
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
                   macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
                   macro.documentArguments == nil, !macro.isOuter,
@@ -168,7 +173,22 @@ extension EngineJob {
         return index
     }
 
-    func needsLiveNativeColumnOutput() throws -> Bool {
+    // Only helpers reached by the selected lists can affect this column.
+    // While recording references the break is unknown, so consider both.
+    func changedMarginFloatHelper(_ queues: FloatQueueOccupancy?) throws -> String? {
+        let top = queues?.top ?? true
+        let bottom = queues?.bottom ?? true
+        guard top || bottom else { return nil }
+        var names = ["@comflelt"]
+        if top { names += ["@cflt", "topfigrule"] }
+        if bottom { names += ["@cflb", "botfigrule"] }
+        for name in names {
+            if try !hasKernelMeaning(controlToken(name), named: name) { return name }
+        }
+        return nil
+    }
+
+    func needsLiveNativeColumnOutput(_ queues: FloatQueueOccupancy? = nil) throws -> Bool {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.
         if inTwoColumns || usesBuiltinDocumentClass { return false }
@@ -176,6 +196,7 @@ extension EngineJob {
         if afterAssignmentToken != nil { return true }
         return try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol")
             || !hasKernelMeaning(controlToken("@combinefloats"), named: "@combinefloats")
+            || changedMarginFloatHelper(queues) != nil
     }
 
     // Natural page selection can read a second definition before the
@@ -230,7 +251,8 @@ extension EngineJob {
                 throw self.fail("Missing native column output-group restoration state")
             }
             let replacements = try self.copyStoredOperations(box.writes, stored: false)
-            let recovered = try self.replacementDestinations(column.destinations, box: box, layout: material)
+            let destinations = column.destinations + column.marginDestinations
+            let recovered = try self.replacementDestinations(destinations, box: box, layout: material)
             var page = try material.storedBoxPage(box, role: "body", allowNavigation: true,
                                                   destinationsAtWrites: recovered)
             for index in page.rules.indices {
@@ -243,7 +265,7 @@ extension EngineJob {
             }
             // A label in a discarded box never wrote its definition. A
             // later occurrence can supply the first physical destination.
-            self.withholdColumnDestinations(column.destinations)
+            self.withholdColumnDestinations(destinations)
             self.releaseColumnDestinations(on: page)
             try self.validateWithheldColumnDestinations()
             try consume(NativeColumnOutput(page: page, height: box.height, depth: box.depth,
@@ -307,6 +329,7 @@ extension EngineJob {
         }
         let nodes = try column.install(in: &measurement, allocateID: allocateBoxID,
                                        packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        let margins = try exposeMarginFloats(column, in: &measurement, emptyWrite: emptyWrite)
         let waitingBoxes = try packWaitingFloats(column, in: &measurement, emptyWrite: emptyWrite)
         pageProbe = measurement
         let footnoteRegister = try exposeNativeFootnotes(column.footnotes, at: source)
@@ -390,8 +413,16 @@ extension EngineJob {
         isApplyingPageCounterActions = false
         isMeasuringNativeColumn = false
         pageProbe = nil
+        try validateMarginFloats(margins, depth: scope.depth)
         try validateWaitingFloats(waiting, column: column, boxes: waitingBoxes, depth: scope.depth)
+        if margins != nil {
+            // The lists are already empty globally. Shipout callbacks may
+            // inspect the next state while the output group is still live.
+            lastFloatQueues.top = false
+            lastFloatQueues.bottom = false
+        }
         let value = try consume(result, layout)
+        try validateMarginFloats(margins, depth: scope.depth)
         try validateWaitingFloats(waiting, column: column, boxes: waitingBoxes, depth: scope.depth)
         return value
     }

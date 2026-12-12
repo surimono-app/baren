@@ -332,7 +332,7 @@ struct ParagraphLayout {
     var beginStandardOutput: ((StandardOutputEntry) throws -> Void)?
     var endStandardOutput: (() throws -> Void)?
     var abortStandardOutput: (() -> Void)?
-    var needsNativeColumnOutput: (() throws -> Bool)?
+    var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
     var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
     var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
     private var returnedOutputContributions: [NativeOutputContribution] = []
@@ -363,7 +363,7 @@ struct ParagraphLayout {
     // @makecol restores maxdepth before either column is handed to @opcol.
     // Return the engine's current saved register so subsequent lines from
     // this same paragraph use it without waiting for another input event.
-    var restoreStandardOutputMaximumDepth: (() throws -> Int64)?
+    var restoreStandardOutputMaximumDepth: ((FloatQueueOccupancy) throws -> Int64)?
     private var pendingIO: [Int: [Int]] = [:]
     // A vertical whatsit can fall between two glues rather than on a line's
     // baseline. Its own cumulative glue prefix determines the final offset.
@@ -430,6 +430,10 @@ struct ParagraphLayout {
             && !(topFloats.isEmpty && bottomFloats.isEmpty && deferredFloats.isEmpty)
             && (topFloats + bottomFloats + deferredFloats).allSatisfy { !$0.placement.spanning && $0.nativeBox != nil }
             && lineFloats.isEmpty && inTextKinds.isEmpty && clearPageBlocker(allowDeferred: true) == nil
+    }
+
+    private var marginFloatDestinations: [String] {
+        (topFloats + bottomFloats).flatMap { $0.material.anchors.map(\.id) }
     }
 
     var deferredFloatDestinations: [String] {
@@ -2715,20 +2719,25 @@ struct ParagraphLayout {
             // with inf_penalty, just like a currently selected penalty.
             contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
         }
-        // A deferred register is visible to the live output group, but its
-        // physical placement and original operations still belong to a future
-        // column. Do not detach this list as for the final clearpage.
+        // The margin queues move into this output group. Waiting boxes
+        // are only borrowed: the next column still owns their original
+        // operations. Never expose a partial selection of either group.
+        var margins: NativeFloatQueues?
         var waiting: [NativeFloatBox] = []
-        if useLiveColumn, !useCustomOutput, !deferredFloats.isEmpty,
-           openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty,
-           firstColumn == nil, topFloats.isEmpty, bottomFloats.isEmpty,
+        if useLiveColumn, !useCustomOutput, hasUnplacedFloats, columnWidth == nil,
+           openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
-            for item in deferredFloats {
+            func register(_ item: TypesetFloat) throws -> NativeFloatBox {
                 guard !item.placement.spanning, let box = item.nativeBox else {
-                    throw EngineDiagnostic(point: item.source, reason: "A deferred float has no single-column register")
+                    throw EngineDiagnostic(point: item.source, reason: "A float has no single-column register")
                 }
-                waiting.append(box)
+                return box
             }
+            if !topFloats.isEmpty || !bottomFloats.isEmpty {
+                margins = try NativeFloatQueues(top: topFloats.map(register),
+                    bottom: bottomFloats.map(register), deferred: [])
+            }
+            waiting = try deferredFloats.map(register)
         }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
@@ -2741,8 +2750,9 @@ struct ParagraphLayout {
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
             suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
+            floatQueues: margins, marginDestinations: margins == nil ? [] : marginFloatDestinations,
             footnotes: transfersNotes ? columnFootnotes : [], waitingFloats: waiting,
-            waitingDestinations: waiting.isEmpty ? [] : deferredFloatDestinations)
+            waitingDestinations: waiting.isEmpty ? [] : deferredFloats.flatMap { $0.material.anchors.map(\.id) })
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
@@ -2764,7 +2774,7 @@ struct ParagraphLayout {
                 outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
-        let useLiveColumn = try needsNativeColumnOutput?() ?? false
+        let useLiveColumn = try needsNativeColumnOutput?(floatQueueOccupancy) ?? false
         let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -2863,6 +2873,7 @@ struct ParagraphLayout {
             for anchor in pages[index].anchors.dropFirst(prefix.anchors) {
                 anchorNames.remove(anchor.id)
             }
+            anchorNames.subtract(marginFloatDestinations)
             for anchor in nativeOutput.page.anchors {
                 guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
                     throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
@@ -3327,11 +3338,12 @@ struct ParagraphLayout {
         if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
             try releaseStockFloatRegisters(inTextRegisters + (topFloats + bottomFloats).compactMap(\.placement.register))
         }
-        if hasBody { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
+        let placedQueues = floatQueueOccupancy
+        if hasBody, nativeColumnDimensions == nil { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
         if !floatOnly, nativeColumnDimensions == nil, let restoreStandardOutputMaximumDepth {
-            try setDimension("maxdepth", restoreStandardOutputMaximumDepth())
+            try setDimension("maxdepth", restoreStandardOutputMaximumDepth(placedQueues))
         }
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0

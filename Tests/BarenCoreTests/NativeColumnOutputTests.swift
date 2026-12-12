@@ -437,23 +437,159 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
-    func testInTextTransferDoesNotHideOtherQueuesOrReplacementOutput() throws {
-        for option in ["t", "b"] {
-            XCTAssertThrowsError(try inTextColumn(here.replacingOccurrences(of: "[h]", with: "[" + option + "]"))) {
-                XCTAssertTrue(String(describing: $0).contains("Floating material requires a separate ownership handoff"), "\($0)")
+    func testTopAndBottomRegistersAreVisibleAndTheirWritesFollowPaint() throws {
+        let body = #"""
+        \noindent A\write16{FL=A/\thepage}\par
+        \begin{figure}[t]\noindent X\write16{FL=X/\thepage}\end{figure}
+        \noindent B\write16{FL=B/\thepage}\par
+        \begin{figure}[b]\noindent Y\write16{FL=Y/\thepage}\end{figure}
+        \noindent C\write16{FL=C/\thepage}
+        """#
+        let action = #"""
+        \def\@elt##1{\typeout{BOX=\number##1/\number\count##1/\number\ht##1}}%
+        \@toplist\@botlist\let\@elt\relax
+        """#
+        let doc = try inTextColumn(body, action: action, before: #"""
+        \def\topfigrule{\hrule width15pt height1pt\write16{FL=T}}
+        \def\botfigrule{\hrule width12pt height2pt\write16{FL=B}}
+        """#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "XABCY")
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP), [15 * 65536, 12 * 65536])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("BOX=") }, ["BOX=252/50/447828", "BOX=251/52/447828"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") },
+                       ["FL=X/1", "FL=T", "FL=A/1", "FL=B/1", "FL=C/1", "FL=B", "FL=Y/1"])
+    }
+
+    func testMarginCopyAndDropFollowPhysicalWritesAndDestinations() throws {
+        for (option, text) in [("t", "FFAB"), ("b", "FABF")] {
+            let body = #"""
+            \noindent A\par
+            \begin{figure}[\#(option)]\noindent F\label{dest}\write16{FL=F}\end{figure}
+            \noindent B
+            """#
+            let action = #"\setbox255\vbox{\copy\bx@A\unvbox255}"#
+            let copy = try inTextColumn(body.replacingOccurrences(of: #"\label{dest}"#, with: ""), action: action)
+            XCTAssertEqual(copy.pages.flatMap(\.runs).map(\.text).joined(), text)
+            XCTAssertEqual(copy.messages.filter { $0 == "FL=F" }.count, 2)
+            let page = try XCTUnwrap(inTextColumn(body).pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["dest"])
+            let glyph = try XCTUnwrap(page.runs.first { $0.text == "F" })
+            XCTAssertEqual(page.anchors.first?.xSP, glyph.xSP + glyph.advanceSP)
+            XCTAssertEqual(page.anchors.first?.ySP, glyph.ySP)
+            XCTAssertThrowsError(try inTextColumn(body, action: action)) { error in
+                XCTAssertTrue(String(describing: error).contains("duplicate destination"), String(describing: error))
+            }
+            let drop = try inTextColumn(body, before: #"""
+            \let\stock\@makecol
+            \def\@makecol{\stock\setbox\@outputbox\vbox{\hbox{D}}}
+            """#)
+            XCTAssertEqual(drop.pages.flatMap(\.runs).map(\.text).joined(), "D")
+            XCTAssertFalse(drop.messages.contains("FL=F"))
+            XCTAssertTrue(drop.pages.flatMap(\.anchors).isEmpty)
+        }
+    }
+
+    func testMixedTopAndWaitingRegistersHaveIndependentLifetimes() throws {
+        let doc = try inTextColumn(#"""
+        \noindent A\par
+        \begin{figure}[t]\noindent T\label{top}\write16{FL=T/\thepage}\end{figure}
+        \begin{figure}[p]\noindent P\label{later}\write16{FL=P/\thepage}\end{figure}
+        \noindent B
+        """#, action: #"\typeout{BOX=\number\count\bx@A/\number\count\bx@B/\ifvoid\bx@B V\else B\fi}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TAB", "P"])
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["top"], ["later"]])
+        XCTAssertTrue(doc.messages.contains("BOX=50/56/B"))
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") }, ["FL=T/1", "FL=P/2"])
+    }
+
+    func testChangedMarginQueuesCannotLeakBackIntoThePageBuilder() throws {
+        for action in [#"\global\let\@toplist\@empty"#,
+                       #"\global\def\@freelist{}"#,
+                       #"\global\def\@deferlist{\@elt\bx@A}"#,
+                       #"\global\let\bx@A\bx@B"#] {
+            XCTAssertThrowsError(try inTextColumn(here.replacingOccurrences(of: "[h]", with: "[t]"),
+                                                   action: action), action) { error in
+                XCTAssertTrue(String(describing: error).contains("margin float"), "\(action): \(error)")
             }
         }
+    }
+
+    func testMarginRegistersRejoinFreeListAfterInlineOnes() throws {
+        let doc = try inTextColumn(#"""
+        \noindent A\par
+        \begin{figure}[t]\noindent T\end{figure}
+        \begin{figure}[h]\noindent H\end{figure}
+        \begin{figure}[b]\noindent B\end{figure}
+        \noindent Z\clearpage
+        \def\@elt#1{\ifnum#1>249 \ifnum#1<253 \typeout{FREE=\number#1}\fi\fi}%
+        \@freelist\let\@elt\relax
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["TAHZB"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FREE=") }, ["FREE=251", "FREE=252", "FREE=250"])
+    }
+
+    func testActiveListHelperRunsWithoutAChangedMakeColumn() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \let\stock\@comflelt
+        \def\@comflelt#1{\typeout{ELT=\number#1}\stock#1}
+        \begin{document}
+        \begin{figure}[b]\noindent F\end{figure}
+        \noindent A\clearpage
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AF"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ELT=") }, ["ELT=252"])
+    }
+
+    func testUnusedRuleLeavesStockDuplicateLabelsIntact() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \def\topfigrule{\errmessage{No top float here}}
+        \begin{document}\noindent A\label{x}\par\noindent B\label{x}\clearpage\end{document}
+        """#
+        let checked = try compileProbe(source)
+        let stock = try compileProbe(source.replacingOccurrences(
+            of: #"\def\topfigrule{\errmessage{No top float here}}"#, with: ""))
+        XCTAssertEqual(checked.document.messages, stock.document.messages)
+        XCTAssertEqual(checked.document.pages.flatMap(\.anchors).map(\.id), ["x"])
+        XCTAssertTrue(checked.document.messages.contains("Label 'x' multiply defined"))
+        XCTAssertEqual(checked.auxiliary.files, stock.auxiliary.files)
+    }
+
+    func testTwoColumnOutputCannotSilentlySkipChangedTopRule() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\pagestyle{empty}
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \def\topfigrule{\hrule width10pt height1pt}
+        \begin{document}\twocolumn
+        \begin{figure}[t]\noindent F\end{figure}
+        \noindent A\clearpage
+        \end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) { error in
+            XCTAssertTrue(String(describing: error).contains("redefined topfigrule"), String(describing: error))
+        }
+    }
+
+    func testInTextTransferDoesNotHideReplacementOutput() throws {
         XCTAssertThrowsError(try inTextColumn(here, before: #"\output{\shipout\box255}"#)) {
             XCTAssertTrue(String(describing: $0).contains("custom output routine"), "\($0)")
         }
     }
 
     @discardableResult
-    private func compare(_ name: String) throws -> PageDocument {
+    private func compare(_ name: String, preamble: String = "") throws -> PageDocument {
         let expected = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
         let row = try XCTUnwrap(expected.cases[name])
-        let document = try compile(String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8))
+        let source = try String(contentsOf: fixtures.appendingPathComponent(name), encoding: .utf8)
+        let document = try compile(source.replacingOccurrences(of: #"\begin{document}"#,
+                                                               with: preamble + #"\begin{document}"#))
         let trace = document.messages.filter { $0.hasPrefix("COL:") }
         XCTAssertEqual(trace, row.trace, name)
         XCTAssertEqual(document.pages.count, row.referenceDocument.pages.count, name)
@@ -489,6 +625,13 @@ final class NativeColumnOutputTests: XCTestCase {
     func testLeadingWhatsitsKeepTheZeroGlyphPage() throws { try compare("08-leading-whatsit-cut.tex") }
     func testBaseFolioPosition() throws { try compare("09-frame-base.tex") }
     func testNaturalReturnedHeightMovesTheFolio() throws { try compare("10-frame-returned-kern.tex") }
+    func testTopFloatReachesTheFrozenNativeColumn() throws {
+        // The minimal probe class has no figure environment of its own.
+        try compare("11-float-boundary.tex", preamble: #"""
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        """#)
+    }
     func testFixedReturnedHeightKeepsTheFolio() throws { try compare("13-frame-fixed-height.tex") }
     func testChainedAssignmentsSeeBoxOwnership() throws { try compare("14-chained-assignment.tex") }
     func testOuterHBoxKeepsItsOwnWidth() throws { try compare("15-outer-hbox.tex") }

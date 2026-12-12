@@ -10,7 +10,6 @@ from verify_expl_quarks import enforce_boundary_diagnostic_parity, verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/native-column-handoff'
 BOUNDARIES = {
-    '11-float-boundary.tex': 'Floating material requires a separate ownership handoff',
     '18-ignore-depth-boundary.tex': 'Returned native column depth at or below -1000pt is unsupported',
 }
 
@@ -34,12 +33,12 @@ if __name__ == '__main__':
                     args.keep.resolve() if args.keep else None,
                     fixtures=FIXTURES, boundary_reasons=BOUNDARIES, trace_prefix='COL:',
                     require_reference_format=True,
-                    scope='Eighteen finite native-column inputs: actual box255 ownership, live '
+                    scope='Nineteen finite native-column inputs: actual box255 ownership, live '
                           'helper execution, copied/discarded writes, natural glue, page carry, '
                           'returned height/depth, local/global maximum-depth restoration, physical folio and output-group lifetime. '
-                          'Case 12 hands off an actual footnote insertion. The [t] float in case 11 and the depth at or below '
-                          '-1000pt in case 18 remain explicit boundaries. NativeColumnOutputTests '
-                          'covers admitted [h] floats separately. All frozen inputs are unchanged.')
+                          'Case 11 transfers a top float and case 12 transfers a footnote insertion. '
+                          'The depth at or below -1000pt in case 18 remains an explicit boundary. '
+                          'NativeColumnOutputTests also covers mixed float queues. All frozen inputs are unchanged.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)
