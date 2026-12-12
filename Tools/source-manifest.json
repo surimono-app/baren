@@ -1918,8 +1918,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 38856,
-      "sha256": "fcb5ef620f027062779ae675bc618b792406ba97190294412ce3ff76ab42d073",
+      "bytes": 40457,
+      "sha256": "c77eb9ed03260f4a064e0fedfe9230ae07d8578b3b82cebec13ca255c24ef2a8",
       "mode": "100644"
     },
     {
@@ -1936,14 +1936,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 15486,
-      "sha256": "d2b6a35a7e782008a328e59b71cca7f2e7ec43b9cb1550f3f1d660e9db1ea927",
+      "bytes": 15764,
+      "sha256": "5dd4b22d346ec3298711232e11c775338c98e7bf1765157be20915c4bfa84e75",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputRestore.swift",
-      "bytes": 6132,
-      "sha256": "72fcbafc3f02b1d08fa129e10b88cd603ef0fb985fade5fda2bd54abac1e3768",
+      "bytes": 6242,
+      "sha256": "0b48bf4386750fb9eb26e132218dc433bd32d5f51ce88c60dd5c2e9de2213b3d",
       "mode": "100644"
     },
     {
@@ -4960,14 +4960,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSLoaderMacroTests.swift",
-      "bytes": 4442,
-      "sha256": "544dc13b5162bc9a4cf0cac60f2a491e4d13b8f66b6a8bc59f5d245fe4f488d1",
+      "bytes": 6116,
+      "sha256": "6320bca35721688e5616dc1a15d12fc161a6ba0025aeea2c50b91242c4fdcf02",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/NFSSRomanAcquisitionTests.swift",
-      "bytes": 7931,
-      "sha256": "ec4d960dc06001ee1fc5c649e3db7601538d14a6d73d550934856053c167947b",
+      "bytes": 7853,
+      "sha256": "eb10b4824a48190bc7a113b7328f860de8ae4f3c0262e6bae4d50900db806e49",
       "mode": "100644"
     },
     {
@@ -31096,14 +31096,14 @@
     },
     {
       "path": "Tools/verify_nfss_loader_macro.py",
-      "bytes": 2391,
-      "sha256": "e17ec686faf25e0175ac65096bdba2c30c2c99216ab5ced21214722f8edcd96f",
+      "bytes": 2205,
+      "sha256": "c979a5c50a2e23565f3cfb7e47d4eb2b408e4180b9cb5a62defd4d53425bc46f",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_nfss_roman_acquisition.py",
-      "bytes": 7161,
-      "sha256": "0d781d003c5d52b71d811e1c083570227a9648096051715475a772b3ca1f0c7b",
+      "bytes": 6997,
+      "sha256": "46e617fe93c5f6b7af53571016c1b681c8f4bb9b31e1a9026f59865591006cac",
       "mode": "100644"
     },
     {

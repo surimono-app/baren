@@ -83,8 +83,6 @@ def main():
                                 'A redefined helper during NFSS body acquisition is unsupported: gen@sfcnt',
                             'negative/changed-request.tex':
                                 'Changing the request inside an NFSS body loader is unsupported',
-                            'negative/changed-page-loader.tex':
-                                'A redefined try@load@fontshape during standard page output is unsupported',
                         },
                         trace_prefix='BAREN-NFSS-ROMAN:', require_reference_format=True,
                         latex_engine=args.latex_engine,
@@ -95,7 +93,7 @@ def main():
                               'The two original-valid direct series-declaration boundaries now run '
                               'as supported cases against the unchanged frozen observations. '
                               'General series defaults, shape adjustment, '
-                              'substitution, changed family/extractor programs and page-output loaders '
+                              'substitution, changed family/extractor programs and uncached page-output loaders '
                               'remain explicit unsupported boundaries.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work,

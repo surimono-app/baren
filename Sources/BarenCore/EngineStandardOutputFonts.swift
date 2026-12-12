@@ -505,7 +505,7 @@ extension EngineJob {
     }
 
     private func validateStandardOutputFontCache(_ snapshot: StandardOutputFontSnapshot,
-                                                 sizeText: String) throws {
+                                                 sizeText: String, requireAcquired: Bool) throws -> String {
         let descriptor = Self.standardOutputDefaultNames.map { snapshot.defaults[$0] ?? "" }.joined(separator: "/")
         let name = descriptor + "/" + sizeText
         let symbol = TeXSymbol.control(name)
@@ -520,7 +520,13 @@ extension EngineJob {
                     throw fail("A changed acquired NFSS font during standard page output is unsupported: " + name)
                 }
             }
-            return
+            return name
+        }
+        // A native face alone does not establish that pickup@font would
+        // bypass define@newfont. In particular, a missing or implicit relax
+        // selector could invoke an arbitrary package loader here.
+        if requireAcquired {
+            throw fail("A redefined try@load@fontshape during standard page output is unsupported")
         }
         // Native NFSS keeps loaded instances outside the TeX definition table.
         // A bare csname lookup may therefore have created an inert relax here.
@@ -531,6 +537,7 @@ extension EngineJob {
         guard state.definitions[symbol] == nil || implicitLookup else {
             throw fail("A redefined NFSS font cache during standard page output is unsupported: " + name)
         }
+        return name
     }
 
     private func standardOutputSubstitution(_ name: String) -> Bool {
@@ -549,7 +556,10 @@ extension EngineJob {
         return tokens.finished()
     }
 
-    func validateStandardOutputFonts() throws {
+    // Validation can also run while probing material. Only the actual page
+    // reset may commit a selector returned by this function.
+    @discardableResult
+    func validateStandardOutputFonts() throws -> String? {
         for name in ["selectfont", "normalfont", "fontsize", "fontencoding", "UseHook"] {
             try requireStandardOutputFontControl(name)
             guard getMeaning(controlToken(name + " ")) == nil else {
@@ -568,7 +578,7 @@ extension EngineJob {
         let japaneseLookup = try size.japanese
             && !hasKernelMeaning(controlToken("get@external@font"), named: "get@external@font")
         for name in ["pickup@font", "curr@fontshape", "@forced@seriesfalse", "extract@font",
-                     "define@newfont", "try@load@fontshape", "baren@fontshapeloader", "wrong@fontshape"] {
+                     "define@newfont", "baren@fontshapeloader", "wrong@fontshape"] {
             try requireUnchangedOmittedFontControl(name)
         }
         if !japaneseLookup { try requireUnchangedOmittedFontControl("get@external@font") }
@@ -646,20 +656,34 @@ extension EngineJob {
         // installs a new size@update even if the current update is relax.
         // Conversely, an unchanged spread plus relax never reads the baseline.
         let resetsSpread = !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch"))
+        let changedLoader = try !hasUnchangedBodyFontLoader()
+        if changedLoader {
+            guard fontProfile == .computerModern, !engineProfile.isJapanese, !size.japanese,
+                  !suppressesRobustFonts, size.requestSP != nil,
+                  Self.standardOutputDefaultNames.map({ snapshot.defaults[$0] }) == ["OT1", "cmr", "m", "n"],
+                  state.font.deferredBodySeries == nil, !state.font.acquisitionAdjustmentPending,
+                  isOriginalPrimitive(controlToken("xdef")), try canOmitStandardOutputFontAssignments() else {
+                throw fail("A redefined try@load@fontshape during standard page output is unsupported")
+            }
+        }
+        var finalSelector: String?
         if !suppressesRobustFonts && !japaneseLookup {
             // reset@font first selects the defaults at the live body size.
             // A spread update canonicalizes that size through set@fontsize;
             // otherwise even a spelling such as 10.00 is an observable key.
             let firstSizeText = resetsSpread ? nfssSizeString(liveSize) : liveSizeText
-            try validateStandardOutputFontCache(snapshot, sizeText: firstSizeText)
+            var selector = try validateStandardOutputFontCache(snapshot, sizeText: firstSizeText,
+                                                                requireAcquired: changedLoader)
             // normalsize then selects its own canonical size. The plain-page
             // footer may repeat reset@font at this same size.
             if let normalSize = size.requestSP {
                 let normalSizeText = nfssSizeString(normalSize)
                 if normalSizeText != firstSizeText {
-                    try validateStandardOutputFontCache(snapshot, sizeText: normalSizeText)
+                    selector = try validateStandardOutputFontCache(snapshot, sizeText: normalSizeText,
+                                                                   requireAcquired: changedLoader)
                 }
             }
+            if changedLoader { finalSelector = selector }
         }
         if resetsSpread || !standardOutputRelax("size@update") {
             guard let baselineText = standardOutputFontLiteral("f@baselineskip", numeric: true),
@@ -688,5 +712,6 @@ extension EngineJob {
         }
         try validateStandardOutputFontHook("normalfont")
         try validateStandardOutputFontHook("selectfont")
+        return finalSelector
     }
 }

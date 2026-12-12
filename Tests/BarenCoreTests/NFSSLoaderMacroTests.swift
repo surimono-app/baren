@@ -72,10 +72,48 @@ final class NFSSLoaderMacroTests: XCTestCase {
         try compare("07-repeat-and-reset.tex")
     }
 
-    func testImplicitPageAcquisitionStillRejectsAChangedPublicLoader() throws {
-        XCTAssertThrowsError(try compile("negative/modified-page-loader.tex")) {
-            XCTAssertTrue(String(describing: $0).contains(
-                "A redefined try@load@fontshape during standard page output is unsupported"), "\($0)")
+    func testAcquiredPageSelectorBypassesTheChangedPublicLoader() throws {
+        try compare("negative/modified-page-loader.tex")
+    }
+
+    func testPageCacheHitPublishesTheNormalSelectorWithoutRunningTheLoaderAgain() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \newcount\calls
+        \let\savedloader\try@load@fontshape
+        \begin{document}
+        \def\try@load@fontshape{\global\advance\calls1\relax\savedloader}
+        \noindent A\par\clearpage
+        \typeout{MARK:\the\calls/\meaning\font@name}
+        \fontsize{9}{11}\selectfont\noindent B\par\clearpage
+        \typeout{MARK:\the\calls/\meaning\font@name}
+        \end{document}
+        """#
+        let document = try compileSource(source)
+        XCTAssertEqual(document.pages.count, 2)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("MARK:") },
+                       [#"MARK:0/macro:->\OT1/cmr/m/n/10 "#, #"MARK:1/macro:->\OT1/cmr/m/n/10 "#])
+    }
+
+    func testChangedPageLoaderRequiresExactOwnedSelectors() throws {
+        for change in [
+            #"\def\f@size{10.00}"#,
+            #"\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#,
+            #"\expandafter\let\expandafter\saved\csname OT1/cmr/m/n/10\endcsname\expandafter\let\csname OT1/cmr/m/n/10\endcsname\saved"#,
+            #"\fontsize{9}{11}\selectfont\expandafter\let\csname OT1/cmr/m/n/10\endcsname\relax"#,
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \begin{document}
+            \let\savedloader\try@load@fontshape
+            \def\try@load@fontshape{\relax\savedloader}
+            \#(change)\noindent A\clearpage
+            \end{document}
+            """#
+            XCTAssertThrowsError(try compileSource(source), change) {
+                XCTAssertTrue(String(describing: $0).contains(
+                    "A redefined try@load@fontshape during standard page output is unsupported"), "\(change) \($0)")
+            }
         }
     }
 

@@ -27,16 +27,13 @@ def main():
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(),
                     args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None,
-                    fixtures=fixtures, boundary_reasons={
-                        'negative/modified-page-loader.tex':
-                            'A redefined try@load@fontshape during standard page output is unsupported',
-                    },
+                    fixtures=fixtures, boundary_reasons={},
                     trace_prefix='BAREN-NFSS-LOADER:', require_reference_format=True,
                     scope='Explicit calls to the public NFSS loader: one-expansion prepend/append, '
                           'saved aliases, nested wrappers, local restoration and aftergroup, '
                           'changed request fields, actual family-file loading and explicit family-cache reset. '
-                          'Implicit selectfont acquisition, size-key caching, substitution callbacks '
-                          'and changed standard-output loaders remain outside this finite scope.')
+                          'The unchanged historical page fixture uses an acquired selector. '
+                          'Uncached page acquisition and substitution callbacks remain outside this scope.')
     enforce_boundary_diagnostic_parity(report)
     print(json.dumps(report, indent=2))
     return 0 if report['allChecksPass'] else 1

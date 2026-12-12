@@ -129,9 +129,8 @@ extension EngineJob {
         if usesBuiltinDocumentClass, state.tokenLists[Self.everyVBoxRegister]?.isEmpty == false {
             throw fail("Box callbacks with the built-in document class are unsupported")
         }
-        if pageProfileActive, !usesBuiltinDocumentClass {
-            try validateStandardOutputFonts()
-        }
+        let selector = pageProfileActive && !usesBuiltinDocumentClass
+            ? try validateStandardOutputFonts() : nil
         for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
@@ -146,7 +145,11 @@ extension EngineJob {
         // group. Local changes in before remain visible to the writes and
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
-        try executeStandardOutputParagraphReset()
+        if let name = try executeStandardOutputParagraphReset(selector: selector) {
+            // Even on a cache hit, kernel selectfont globally defines
+            // font@name before shipout hooks and delayed writes can read it.
+            setTokenMacro("font@name", [controlToken(name)], global: true)
+        }
         // The real page-frame packs follow its paragraph/font reset. The
         // native frame does not expose their glue lists yet, so a strut pack
         // performed during reset cannot stand in for the physical vpack.
