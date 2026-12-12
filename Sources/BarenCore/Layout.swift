@@ -6348,7 +6348,9 @@ extension ParagraphLayout {
         }
         let held = (runningMarks[pages.count - 1] ?? []).dropLast(max(0, laterMarks))
         advanceTeXMarks(held)
-        if !boxes.isEmpty || !columnFootnotes.isEmpty {
+        // An insertion by itself freezes page parameters but still
+        // discards the initial penalty until a box has contributed.
+        if !boxes.isEmpty {
             texMarks.advance(EmptyCollection<TeXPageMark>())
         }
     }
@@ -6370,7 +6372,7 @@ extension ParagraphLayout {
         }
         // With a held page the first special penalty set vsize to
         // maxdimen. With no boxes that penalty was discarded.
-        let specialGoal: Int64 = !boxes.isEmpty || !columnFootnotes.isEmpty
+        let specialGoal: Int64 = !boxes.isEmpty
             ? 1_073_741_823 : verticalPageSize ?? (bodyColumnHeight - topReserve - bottomReserve)
         advanceFloatMarks(laterMarks: laterMarks)
         let p = box.placement

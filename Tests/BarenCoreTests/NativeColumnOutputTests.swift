@@ -461,6 +461,39 @@ final class NativeColumnOutputTests: XCTestCase {
                        ["TRACE=/A/B//Z/Z", "TRACE=B/A/C/Z/Z/Z"])
     }
 
+    func testFootnoteInsertionAloneDoesNotActivateTheFirstFloatPenalty() throws {
+        let observe = #"\typeout{TRACE=\topmark/\firstmark/\botmark}"#
+        let doc = try inTextColumn(#"""
+        \mark{A}\insert\footins{\hbox{Hello}}\mark{B}%
+        \begin{figure}[t]\noindent F\end{figure}%
+        \#(observe)\noindent X
+        """#, action: observe, before: #"""
+        \def\footnoterule{\kern-3pt\hrule width36pt height1pt\kern2pt}
+        \skip\footins=10pt \dimen\footins=100pt
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") }, ["TRACE=/A/B", "TRACE=B/A/B"])
+    }
+
+    func testShipoutStillSeesFirstMarkFromTheBoxlessFloatCycle() throws {
+        let doc = try inTextColumn(#"""
+        \mark{A}\mark{B}\marks2{Z}%
+        \begin{figure}[p]\centering F\end{figure}%
+        \mark{C}\noindent E
+        """#, before: #"""
+        \AddToHook{shipout/before}{\typeout{TRACE=\topmark/\firstmark/\botmark/\topmarks2/\firstmarks2/\botmarks2}}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") }, ["TRACE=B/A/C/Z/Z/Z", "TRACE=C/C/C/Z/Z/Z"])
+    }
+
+    func testClassedMarksAfterAMigratedFloatStayWithTheBody() throws {
+        let doc = try inTextColumn(#"""
+        \noindent A\mark{a}\marks2{Q}\begin{figure}[t]F\end{figure}%
+        \mark{b}\marks2{R}B\par
+        \typeout{TRACE=\topmark/\firstmark/\botmark/\topmarks2/\firstmarks2/\botmarks2}
+        """#, action: #"\typeout{TRACE=\topmark/\firstmark/\botmark/\topmarks2/\firstmarks2/\botmarks2}"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") }, ["TRACE=a/a/a/Q/Q/Q", "TRACE=a/a/b/Q/Q/R"])
+    }
+
     func testMigratedFloatsOnlySeeEarlierMarksInTheirLine() throws {
         let observe = #"\typeout{TRACE=\topmark/\firstmark/\botmark}"#
         let doc = try inTextColumn(#"""
