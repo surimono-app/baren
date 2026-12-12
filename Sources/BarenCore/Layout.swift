@@ -727,7 +727,7 @@ struct ParagraphLayout {
     private var spanningReserve: Int64 = 0
     private var spanningLimits: FloatColumnLimits?
     private var reconsiderSpanningFloats = false
-    private var lineFloats: [TypesetFloat] = []
+    private var lineFloats: [(box: TypesetFloat, marksBefore: Int)] = []
     private var inTextKinds: [Int64] = []
     private var inTextFloatHeight: Int64 = 0
     private var floatGlues: [Int: TeXGlue] = [:]
@@ -2199,7 +2199,7 @@ struct ParagraphLayout {
             // their original order. Ordinary whatsits stay inside its hbox.
             lineFootnotes.append(note)
             observeVerticalNode(4)
-        case .float(let box): lineFloats.append(box)
+        case .float(let box): lineFloats.append((box, runningMarks[page]?.count ?? 0))
         case .pageMark(let mark):
             runningMarks[page, default: []].append(mark)
             observeVerticalNode(5)
@@ -5519,6 +5519,7 @@ struct ParagraphLayout {
             lastBodyDepth = depth
             cursor += max(0, leading)
             let notes = lineFootnotes
+            let markCount = lineFloats.isEmpty ? 0 : runningMarks[pages.count - 1]?.count ?? 0
             lineFootnotes.removeAll(keepingCapacity: true)
             // Footnote placement may rebase a page and replay retained marks.
             // Preserve the tail selected by this line's actual migration order.
@@ -5528,7 +5529,9 @@ struct ParagraphLayout {
             observeVerticalNode(migratedTail, material: migratedBoxMaterial)
             let inserts = lineFloats
             lineFloats.removeAll(keepingCapacity: true)
-            for box in inserts { try admitFloat(box, verticalCall: false) }
+            for insert in inserts {
+                try admitFloat(insert.box, verticalCall: false, laterMarks: markCount - insert.marksBefore)
+            }
             // TeX migrates adjustment lists after the containing line, in
             // their original order with marks. A forced penalty may ship the
             // page here; later lines are still in `words` and remain intact.
@@ -6333,7 +6336,24 @@ extension ParagraphLayout {
         }
     }
 
-    private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool) throws {
+    // LaTeX (ltfloat.dtx, end@float) contributes two special penalties.
+    // The first holds the current page. The second returns its original
+    // list and places the float. Each
+    // output advances TeX's mark registers. With no page box the first
+    // penalty is discarded, so the dummy box triggers just one output.
+    private mutating func advanceFloatMarks(laterMarks: Int) {
+        if needPage || pages.isEmpty {
+            texMarks.advance(pendingMarks.compactMap { if case .pageMark(.tex(let m)) = $0 { return m }; return nil })
+            return
+        }
+        let held = (runningMarks[pages.count - 1] ?? []).dropLast(max(0, laterMarks))
+        advanceTeXMarks(held)
+        if !boxes.isEmpty || !columnFootnotes.isEmpty {
+            texMarks.advance(EmptyCollection<TeXPageMark>())
+        }
+    }
+
+    private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool, laterMarks: Int = 0) throws {
         observeVerticalNode(nil)
         var restoredGoal = false
         defer {
@@ -6348,6 +6368,7 @@ extension ParagraphLayout {
             try considerBreak(0)
             try prepareFloatColumn()
         }
+        advanceFloatMarks(laterMarks: laterMarks)
         let p = box.placement
         if p.spanning {
             deferredFloats.append(box)

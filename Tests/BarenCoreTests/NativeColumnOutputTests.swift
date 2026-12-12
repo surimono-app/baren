@@ -437,6 +437,40 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testSpecialFloatOutputsAdvancePrimitiveMarksBeforeTheBodyShips() throws {
+        let observe = #"\typeout{TRACE=\topmark/\firstmark/\botmark/\topmarks2/\firstmarks2/\botmarks2}"#
+        for option in ["h", "t", "b", "p"] {
+            let doc = try inTextColumn(#"""
+            \mark{A}\noindent A\par\mark{B}\marks2{Z}%
+            \begin{figure}[\#(option)]\noindent F\mark{In}\end{figure}%
+            \#(observe)\mark{C}\marks2{M}\noindent E
+            """#, action: observe)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") },
+                           ["TRACE=B/B/B/Z/Z/Z", "TRACE=B/A/C/Z/Z/M"], option)
+        }
+    }
+
+    func testFirstFloatAfterOnlyMarksSkipsTheFirstSpecialPenalty() throws {
+        let observe = #"\typeout{TRACE=\topmark/\firstmark/\botmark/\topmarks2/\firstmarks2/\botmarks2}"#
+        let doc = try inTextColumn(#"""
+        \mark{A}\mark{B}\marks2{Z}%
+        \begin{figure}[p]\noindent F\end{figure}%
+        \#(observe)\mark{C}\noindent E
+        """#, action: observe)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") },
+                       ["TRACE=/A/B//Z/Z", "TRACE=B/A/C/Z/Z/Z"])
+    }
+
+    func testMigratedFloatsOnlySeeEarlierMarksInTheirLine() throws {
+        let observe = #"\typeout{TRACE=\topmark/\firstmark/\botmark}"#
+        let doc = try inTextColumn(#"""
+        \mark{A}\noindent A\mark{B}%
+        \begin{figure}[t]\noindent F\end{figure}\mark{C}E%
+        \begin{figure}[t]\noindent G\end{figure}\mark{D}T\par\#(observe)
+        """#, action: observe)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TRACE=") }, ["TRACE=C/C/C", "TRACE=C/A/D"])
+    }
+
     func testTopAndBottomRegistersAreVisibleAndTheirWritesFollowPaint() throws {
         let body = #"""
         \noindent A\write16{FL=A/\thepage}\par
