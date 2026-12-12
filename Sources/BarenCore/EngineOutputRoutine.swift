@@ -181,6 +181,10 @@ extension EngineJob {
                 if transition.directShipout {
                     defer { explicitOutput.deadCycles = 0 }
                     try applyShippedIO(transition.writes)
+                } else if livePageActionPending {
+                    livePageActionPending = false
+                    try runStandardOutputPage(transition, expandedAction: true)
+                    if let step = transition.pageCounterStep { io.shippingPage = step.number + 1 }
                 } else { try runStandardOutputPage(transition) }
                 if afterAssignmentToken != nil {
                     throw fail("Pending afterassignment during standard page output is unsupported")

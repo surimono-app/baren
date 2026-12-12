@@ -407,7 +407,6 @@ extension EngineJob {
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a native column helper are unsupported", at: source)
         }
-        takeBox(outputRegister)
         // Physical output owns its own execution/measurement contexts. The
         // live output snapshot continues to prevent recursive column entry.
         isApplyingPageCounterActions = false
@@ -421,7 +420,17 @@ extension EngineJob {
             lastFloatQueues.top = false
             lastFloatQueues.bottom = false
         }
-        let value = try consume(result, layout)
+        let value = try runLivePageWrapper {
+            if livePageActionPending {
+                guard let box = state.boxes[outputRegister], box.id == result.id,
+                      box.width == result.width, box.height == result.height, box.depth == result.depth,
+                      try scanArgument([controlToken("@outputbox")], { try countIndex() }) == outputRegister else {
+                    throw fail("A changed output box in a physical page wrapper is unsupported")
+                }
+            }
+            takeBox(outputRegister)
+            return try consume(result, layout)
+        }
         try validateMarginFloats(margins, depth: scope.depth)
         try validateWaitingFloats(waiting, column: column, boxes: waitingBoxes, depth: scope.depth)
         return value

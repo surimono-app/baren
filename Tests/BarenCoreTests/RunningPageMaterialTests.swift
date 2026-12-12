@@ -76,6 +76,53 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(document.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() }, ["1", "2", "3"])
     }
 
+    func testLiveWrapperPrefixSetsFieldsBeforePackingAndRestoresThemAfterShipout() throws {
+        for name in [#"\@opcol"#, #"\@outputpage"#] {
+            let doc = try compile(#"""
+            \documentclass{article}\makeatletter\@twosidetrue
+            \newcount\mycounter\def\tagname{old}
+            \def\ps@fields{%
+              \def\@oddhead{\typeout{FIELD:head/\tagname/\the\mycounter}\tagname\hfil}%
+              \let\@evenhead\@oddhead
+              \def\@oddfoot{\hfil\the\mycounter}\let\@evenfoot\@oddfoot}
+            \let\stock\#(name)%
+            \def\#(name){\typeout{FIELD:pre/\thepage}\def\tagname{new}%
+              \advance\mycounter1\relax\stock\typeout{FIELD:post/\thepage}}
+            \pagestyle{fields}
+            \begin{document}
+            \noindent A\write16{FIELD:body/\tagname/\the\mycounter}\newpage
+            \noindent B\newpage\typeout{FIELD:after/\tagname/\the\mycounter}
+            \end{document}
+            """#)
+            XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                           ["new", "new"], name)
+            XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() },
+                           ["1", "1"], name)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD:") }, [
+                "FIELD:pre/1", "FIELD:head/new/1", "FIELD:body/new/1", "FIELD:post/2",
+                "FIELD:pre/2", "FIELD:head/new/1", "FIELD:post/3", "FIELD:after/old/0"
+            ], name)
+        }
+    }
+
+    func testLiveWrapperCannotReplaceOrSkipThePhysicalBox() throws {
+        for (action, reason) in [
+            ("", "must ship exactly once"),
+            (#"\stock\stock"#, "must ship exactly once"),
+            (#"\ht\@outputbox=12pt\relax\stock"#, "changed output box")
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \def\ps@fields{\def\@oddhead{Odd\hfil}\let\@oddfoot\@empty}
+            \let\stock\@outputpage\def\@outputpage{\#(action)}
+            \pagestyle{fields}\begin{document}A\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), action) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), "\(action): \(error)")
+            }
+        }
+    }
+
     func testUnsupportedPhysicalGroupObservationIsExplicit() throws {
         let source = #"""
         \documentclass{article}\makeatletter

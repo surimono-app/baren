@@ -265,11 +265,67 @@ extension EngineJob {
         try scanArgument(tokens) { try drainStandardOutputActions() }
     }
 
+    // A wrapped @opcol or @outputpage may set a token, count, or field
+    // used by a live header. Execute the prefix with the actual output box
+    // still present, then synchronously let the builder pack the physical
+    // frame at the saved action. Do not replay the wrapper at shipout.
+    func runLivePageWrapper<Result>(deliver: () throws -> Result) throws -> Result {
+        guard (state.classHeadID ?? 0) < 0 else { return try deliver() }
+        let column = try !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
+        guard try column || !hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage") else {
+            return try deliver()
+        }
+        let depth = saved.count
+        guard !livePageActionPending, !isApplyingPageCounterActions, depth > 0,
+              !inTwoColumns, groups.last?.kind == .output else {
+            throw fail("A live page wrapper requires an ordinary output group")
+        }
+        let action = controlToken(column ? "@opcol" : "@outputpage")
+        var result: Result?
+        isApplyingPageCounterActions = true
+        defer {
+            isApplyingPageCounterActions = false
+            livePageActionPending = false
+        }
+        try scanArgument([action]) {
+            try scanStandardOutputActions { token in
+                switch primitiveName(token) {
+                case "baren@floatpageentry":
+                    break
+                case "baren@standardoutputpage":
+                    guard result == nil, saved.count == depth, groups.last?.kind == .output,
+                          afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+                        throw fail("A live page wrapper must ship exactly once in its output group")
+                    }
+                    livePageActionPending = true
+                    isApplyingPageCounterActions = false
+                    result = .some(try deliver())
+                    isApplyingPageCounterActions = true
+                    guard !livePageActionPending else { throw fail("A live page action did not ship") }
+                default:
+                    try execute(token)
+                }
+                guard saved.count >= depth, groups.count >= depth, groups[depth - 1].kind == .output else {
+                    throw fail("Unbalanced live page wrapper")
+                }
+            }
+        }
+        guard let result, saved.count == depth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+            throw fail("A live page wrapper must ship exactly once in its output group")
+        }
+        return result
+    }
+
     func drainStandardOutputActions(allowParagraphReset: Bool = false) throws {
+        try scanStandardOutputActions(allowParagraphReset: allowParagraphReset) { try execute($0) }
+    }
+
+    private func scanStandardOutputActions(allowParagraphReset: Bool = false,
+                                           action: (TeXToken) throws -> Void) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded(ordinaryExecution: true) {
             if token.symbol.category == 10 { continue }
-            try execute(token)
+            try action(token)
             if let context = standardOutputPageContext {
                 guard saved.count >= context.outputGroupDepth,
                       groups.count >= context.outputGroupDepth,
