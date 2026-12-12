@@ -104,9 +104,14 @@ enum ProjectInputs {
         let query = projectOnly ? "./" + relative : relative
         switch self {
         case let .recording(base, dependencies):
-            let input = try base.readIfPresent(query)
-            dependencies.record(query, input)
-            return input
+            do {
+                let input = try base.readIfPresent(query)
+                dependencies.record(query, input)
+                return input
+            } catch {
+                dependencies.invalidate()
+                throw error
+            }
         case .memory(let files):
             guard let file = files[relative] else { return nil }
             return ResolvedInput(path: relative, file: file, origin: relative)

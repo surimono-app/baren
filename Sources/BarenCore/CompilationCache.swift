@@ -149,10 +149,17 @@ final class InputDependencies {
     var readPDFTime = false
     private var bytes = 0
 
+    // A failed physical read is different from a successful "not found".
+    // Neither reuse nor a portable replay may silently turn it into a miss.
+    func invalidate() {
+        files.removeAll()
+        cacheable = false
+    }
     func record(_ name: String, _ input: ResolvedInput?) {
         guard cacheable else { return }
-        if let previous = files[name] {
-            if previous.matches(input) { return }
+        if let index = files.index(forKey: name) {
+            let previous = files[index]
+            if name.utf8.elementsEqual(previous.key.utf8), previous.value.matches(input) { return }
         } else {
             bytes += (input?.file.byteCount ?? 0) + name.utf8.count
             if files.count < 1024 && bytes <= ProjectInputs.jobLimit {
@@ -162,7 +169,6 @@ final class InputDependencies {
         }
         // Inconsistent disk reads or a large trace disable reuse for this job.
         // The document itself still follows the ordinary compiler's limits.
-        files.removeAll()
-        cacheable = false
+        invalidate()
     }
 }

@@ -41,9 +41,25 @@ struct CompileResponse: Encodable {
     var inspection: ExpansionInspection? = nil
 }
 
+enum Request: Decodable {
+    case compile(CompileRequest)
+    case replayStop(StoppedProject)
+
+    private enum Key: String, CodingKey { case replayStop }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        if container.contains(.replayStop) {
+            self = .replayStop(try container.decode(StoppedProject.self, forKey: .replayStop))
+        } else {
+            self = .compile(try CompileRequest(from: decoder))
+        }
+    }
+}
+
 // WASI preview 1 command. The host grants stdin, stdout and stderr only.
 // Use buffered reads so malformed or unbounded input cannot fill guest memory.
-func readRequest() throws -> CompileRequest {
+func readRequest() throws -> Request {
     var data = Data()
     var buffer = [UInt8](repeating: 0, count: 16_384)
     while true {
@@ -57,12 +73,18 @@ func readRequest() throws -> CompileRequest {
         guard data.count + count <= 12 * 1_048_576 else { throw BarenError("JSON input exceeds 12 MiB") }
         data.append(contentsOf: buffer.prefix(count))
     }
-    return try JSONDecoder().decode(CompileRequest.self, from: data)
+    return try JSONDecoder().decode(Request.self, from: data)
 }
 
 func compile() -> CompileResponse {
     do {
-        let request = try readRequest()
+        let request: CompileRequest
+        switch try readRequest() {
+        case .replayStop(let stop):
+            return CompileResponse(ok: false, error: try stop.replay())
+        case .compile(let job):
+            request = job
+        }
         let profile = try BarenEngineProfile.resolve(latexEngine: request.latexEngine, engineProfile: request.engineProfile)
         if request.operation == "inspectExpansion" {
             let answers = request.inspectionReplies ?? []

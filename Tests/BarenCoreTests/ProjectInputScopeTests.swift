@@ -25,6 +25,65 @@ final class ProjectInputScopeTests: XCTestCase {
     \begin{document}\input{./shared.tex}\end{document}
     """#
 
+    func testStoppedProjectReplaysOnlyObservedInputsAndPreservesScopes() throws {
+        try withInputs { project, tree in
+            let source = #"\InputIfFileExists{shared.tex}{}{}\InputIfFileExists{./shared.tex}{\wrong}{\expectedStop}"#
+            try Data(source.utf8).write(to: project.appendingPathComponent("main.tex"))
+            // Unread attachments exceed the portable budget as a whole.
+            let attachment = Data(repeating: 0x41, count: ProjectInputs.fileLimit)
+            for n in 0..<9 { try attachment.write(to: project.appendingPathComponent("figure-\(n).dat")) }
+            let (record, diagnostic) = try StoppedProject.capture(entry: "main.tex", root: project, texmf: tree,
+                maxPasses: 2, fontProfile: .computerModern, engineProfile: .dvi, latexEngine: .latex)
+            XCTAssertTrue(diagnostic.contains("expectedStop"), diagnostic)
+            XCTAssertTrue(record.found.contains("shared.tex"))
+            XCTAssertTrue(record.missing.contains("./shared.tex"))
+            XCTAssertEqual(record.project.distributionFiles, ["shared.tex"])
+            XCTAssertEqual(record.project.origins["shared.tex"], "texmf-dist/tex/latex/scopetest/shared.tex")
+            XCTAssertEqual(record.project.files, ["main.tex": source, "shared.tex": "Distributed\n"])
+            XCTAssertEqual(record.project.maxPasses, 2)
+            XCTAssertEqual(record.project.latexEngine, .latex)
+            let json = try JSONEncoder().encode(record)
+            let decoded = try JSONDecoder().decode(StoppedProject.self, from: json)
+            XCTAssertEqual(try decoded.replay(), diagnostic)
+            let incomplete = StoppedProject(project: decoded.project, found: decoded.found, missing: [], timeoutMilliseconds: nil)
+            XCTAssertThrowsError(try incomplete.replay()) {
+                XCTAssertTrue(String(describing: $0).contains("lookups differ"))
+            }
+        }
+    }
+
+    func testStoppedProjectRetainsRawBytesAndDoesNotPublishSuccessfulJobs() throws {
+        try withInputs { project, _ in
+            let main = project.appendingPathComponent("main.tex")
+            let bytes = Data([0x25, 0xff, 0x0a] + Array(#"\undefinedStop"#.utf8))
+            try bytes.write(to: main)
+            let (record, diagnostic) = try StoppedProject.capture(entry: "main.tex", root: project)
+            XCTAssertEqual(record.project.byteFiles?["main.tex"], bytes)
+            XCTAssertEqual(try record.replay(), diagnostic)
+            let success = PortableProject(entry: "main.tex", files: ["main.tex": "Hello"], origins: [:])
+            let changed = StoppedProject(project: success, found: record.found, missing: record.missing, timeoutMilliseconds: nil)
+            XCTAssertThrowsError(try changed.replay()) {
+                XCTAssertTrue(String(describing: $0).contains("requires a stopped compilation"))
+            }
+            try Data("Hello".utf8).write(to: main)
+            XCTAssertThrowsError(try StoppedProject.capture(entry: "main.tex", root: project))
+        }
+    }
+
+    func testStoppedProjectRefusesUnreadableInputsAndUnstableTraces() throws {
+        try withInputs { project, _ in
+            try Data(#"\input{large.tex}"#.utf8).write(to: project.appendingPathComponent("main.tex"))
+            try Data(repeating: 65, count: ProjectInputs.fileLimit + 1).write(to: project.appendingPathComponent("large.tex"))
+            XCTAssertThrowsError(try StoppedProject.capture(entry: "main.tex", root: project)) {
+                XCTAssertTrue(String(describing: $0).contains("Cannot capture a stable input trace"))
+            }
+            let reads = InputDependencies()
+            reads.record("\u{e9}.tex", nil)
+            reads.record("e\u{301}.tex", nil)
+            XCTAssertFalse(reads.cacheable)
+        }
+    }
+
     func testExplicitCurrentDirectoryDoesNotFallBackToTheDistribution() throws {
         try withInputs { root, tree in
             let project = try ProjectInputs.sources(root: root, texmf: tree)

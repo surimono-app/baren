@@ -85,6 +85,52 @@ test('real Swift WASM processes isolated projects and fails explicitly on invali
 });
 
 
+test('diagnostic replay independently fails and cannot produce a document', { skip: !wasmPath }, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  function replay(source, missing = []) {
+    const project = {entry:'main.tex', files:{'main.tex':source}, origins:{'main.tex':'main.tex'}};
+    return BarenWASI.compileProject(module, {replayStop:{project, found:['main.tex'], missing}});
+  }
+  await assert.rejects(replay('\\missingControl'), /main.tex:1:1: Unsupported control sequence \\missingControl/);
+  await assert.rejects(replay('\\missingControl', ['extra.tex']), /input lookups differ/);
+  await assert.rejects(replay('Hello'), /requires a stopped compilation/);
+  if (process.env.BAREN_NATIVE_CLI) {
+    const {spawnSync} = require('node:child_process');
+    const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'baren-stop-'));
+    try {
+      const tree = path.join(tmp, 'dist');
+      const pkg = path.join(tree, 'tex/latex/fixture');
+      fs.mkdirSync(pkg, {recursive:true});
+      fs.writeFileSync(path.join(pkg, 'shared.tex'), 'Example');
+      const entry = path.join(tmp, 'main.tex');
+      const body = '\\InputIfFileExists{shared.tex}{}{}\\InputIfFileExists{./shared.tex}{\\wrong}{\\expectedStop}';
+      fs.writeFileSync(entry, Buffer.concat([Buffer.from([37,255,10]), Buffer.from(body)]));
+      function capture(...extra) {
+        const run = spawnSync(process.env.BAREN_NATIVE_CLI, ['project',entry,'--texmf',tree,'--replay-stop',...extra], {encoding:'utf8'});
+        assert.equal(run.status, 1, run.stderr);
+        return run;
+      }
+      const failure = capture();
+      assert.match(failure.stderr, /expectedStop/);
+      const packet = JSON.parse(failure.stdout);
+      assert.deepEqual(packet.replayStop.project.distributionFiles, ['shared.tex']);
+      assert.ok(packet.replayStop.project.byteFiles['main.tex']);
+      assert.ok(packet.replayStop.missing.includes('./shared.tex'));
+      const file = path.join(tmp,'stop.json');
+      fs.writeFileSync(file, failure.stdout);
+      const wasm = spawnSync(process.execPath, [path.resolve(__dirname,'../Tools/run_wasm.cjs'),'--full',file,wasmPath], {encoding:'utf8'});
+      assert.equal(wasm.status, 1);
+      assert.equal(wasm.stdout, '');
+      assert.equal(wasm.stderr, failure.stderr.replace(/^baren:/, 'baren-wasm:'));
+      assert.equal(capture('--replay-stop').stdout, '');
+      fs.writeFileSync(entry, 'Hello');
+      assert.equal(capture().stdout, '');
+    } finally {
+      fs.rmSync(tmp, {recursive:true});
+    }
+  }
+});
+
 test('a pinned job date fixes only the real-time clock', () => {
   const {calls,view} = harness('', {realtimeMilliseconds: 1735689600000});
   assert.equal(calls.clock_time_get(0, 0n, 8), 0);
