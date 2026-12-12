@@ -301,10 +301,43 @@ final class IndexedPageOutputTests: XCTestCase {
         XCTAssertTrue(local.messages.contains("BACK=GA/Outside/700"))
     }
 
+    func testStockResetAndOneSidedFieldsUseTheCurrentStyle() throws {
+        let doc = try runningDocument { source in
+            var oneSide = source.replacingOccurrences(of: #"\@twosidetrue"#, with: #"\@twosidefalse"#)
+            if let start = oneSide.range(of: #"\expandafter\def\expandafter\@arrayparboxrestore"#),
+               let end = oneSide.range(of: #"\def\showreset"#) {
+                oneSide.removeSubrange(start.lowerBound..<end.lowerBound)
+            }
+            return oneSide
+        }
+        XCTAssertTrue(doc.messages.contains("FIELD=1/runhead/GA/Outside/9999"))
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                       ["Ro1", "Re2", "Rt3"])
+        let alternate = try runningDocument {
+            $0.replacingOccurrences(of: #"\noindent B"#, with: #"\pagestyle{empty}\noindent B"#)
+              .replacingOccurrences(of: #"\noindent C"#, with: #"\pagestyle{headings}\noindent C"#)
+        }
+        XCTAssertEqual(alternate.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                       ["Ro1", "", "Rt3"])
+    }
+
+    func testRunningFieldObservesThePhysicalListFlag() throws {
+        let doc = try runningDocument {
+            $0.replacingOccurrences(of: #"\def\setTrue#1{"#,
+                with: #"\def\setTrue#1{\if@newlist\typeout{NEW=yes}\else\typeout{NEW=no}\fi"#)
+                .replacingOccurrences(of: #"\noindent A"#, with: #"\noindent A\@newlisttrue "#)
+        }
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NEW=") }, Array(repeating: "NEW=no", count: 3))
+    }
+
     func testRunningFieldCannotReplaceAResetHelperGlobally() throws {
         for assignment in [
             #"\gdef\tag{Outside}"#, #"\global\let\@normalcr\@normalcr"#, #"\global\let\@typesizes\@typesizes"#,
-            #"\global\let\@xsetfontsize\@xsetfontsize"#, #"\global\let\print@eqnum\relax"#
+            #"\global\let\@xsetfontsize\@xsetfontsize"#, #"\global\let\print@eqnum\relax"#,
+            #"\global\jot\jot"#, #"\global\dimen53=5pt "#, #"\global\bigskipamount\bigskipamount"#,
+            #"\global\medskipamount\medskipamount"#, #"\global\skip24=\smallskipamount "#,
+            #"\global\skip29=36pt "#, #"\global\language=0 "#,
+            #"\let\savedright\@rightskip\global\savedright=2pt "#
         ] {
             XCTAssertThrowsError(try runningDocument {
                 $0.replacingOccurrences(of: #"\def\setTrue#1{"#, with: #"\def\setTrue#1{"# + assignment)

@@ -65,6 +65,9 @@ extension EngineJob {
             recordRunningPageResetValue(name, global: global)
         } else if register == .numbered(12) {
             recordRunningPageResetValue("normalbaselineskip", global: global)
+        } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
+                  let name = Self.indexedResetSkips[index] {
+            recordRunningPageResetValue(name, global: global)
         }
         if document, case .numbered(let index) = register, (38...48).contains(index) {
             if !global && !saved.isEmpty { localFloatGlue[saved.count, default: []].insert(index) }

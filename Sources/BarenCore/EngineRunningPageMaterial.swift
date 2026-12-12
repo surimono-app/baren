@@ -54,6 +54,7 @@ extension EngineJob {
     // must replace one of the temporary frame meanings between the fields.
     static let indexedRunningResetControls: Set<String> = [
         "language", "document@default@language", "@normalcr", "\\", "sloppy", "sloppy ",
+        "@newlistfalse", "if@newlist", "@@if@newlist",
         "@rightskip", "@flushglue", "z@skip",
         "@dischyph", "@acci", "@accii", "@acciii", "-", "'", "`", "=", "@resetactivechars",
         "ingather@false", "ifingather@", "inalign@false", "ifinalign@", "default@tag", "tag",
@@ -73,9 +74,15 @@ extension EngineJob {
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 
+    // The indexed class additionally stores these values. Check the
+    // underlying registers even for a numeric assignment or a saved alias.
+    static let indexedResetSkips = [24: "smallskipamount", 25: "medskipamount",
+                                    26: "bigskipamount", 29: "@rightskip"]
+
     func recordRunningPageResetValue(_ name: String, global: Bool) {
-        if isPackingRunningPageMaterial, global, runningPageResetAssignment == nil,
-           Self.runningPageResetValueControls.contains(name) {
+        guard isPackingRunningPageMaterial, global, runningPageResetAssignment == nil else { return }
+        if Self.runningPageResetValueControls.contains(name)
+            || (Self.indexedRunningResetControls.contains(name) && runningPageResetTargets.contains(name)) {
             runningPageResetAssignment = name
         }
     }
@@ -134,8 +141,17 @@ extension EngineJob {
         let equations = try indexed && hasLocalEquationReset()
         let indexedReset: IndexedRunningReset?
         if indexed {
+            for helper in ["@resetactivechars", "@newlistfalse", "@normalcr"] {
+                guard try hasKernelMeaning(controlToken(helper), named: helper) else {
+                    throw fail("Changed running-field reset helper in indexed page output: " + helper)
+                }
+            }
+            // At begin-document the initial sentinel is replaced by a
+            // character constant holding the selected language.
             guard try hasStandardOutputResetMeaning("sloppy"),
-                  try hasKernelMeaning(controlToken("@resetactivechars"), named: "@resetactivechars"),
+                  case .characterConstant? = getMeaning(controlToken("document@default@language")),
+                  case .skipRegister(29)? = getMeaning(controlToken("@rightskip")),
+                  isOriginalPrimitive(controlToken("language")), isOriginalPrimitive(controlToken("iffalse")),
                   isOriginalPrimitive(controlToken("noexpand")), isOriginalPrimitive(controlToken("let")) else {
                 throw fail("Changed running-field reset in indexed page output")
             }
@@ -233,8 +249,11 @@ extension EngineJob {
             // before \scriptsize and the actual marks are typeset.
             var reset: [TeXToken] = []
             if indexed {
+                // Model the list flag locally in each field. The physical
+                // reset still owns its sole global save and restoration.
                 reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
-                    "@resetactivechars", "@arrayparboxrestore", "let", "\\", "@normalcr"])
+                    "@resetactivechars", "let", "@@if@newlist", "if@newlist", "@newlistfalse",
+                    "@arrayparboxrestore", "let", "\\", "@normalcr"])
             }
             reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                 "let", "index", "@gobble", "let", "glossary", "@gobble",
