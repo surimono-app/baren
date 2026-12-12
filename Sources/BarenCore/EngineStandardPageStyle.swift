@@ -12,6 +12,27 @@ extension EngineJob {
             #"\ps@empty\def\@oddfoot{\normalfont\scriptsize\hfil\thepage\hfil}\let\@evenfoot\@oddfoot"#)
     }
 
+    private static let indexedFirstPageStyle: Result<[TeXSymbol], Error> = Result {
+        try standardOutputFontSymbols(
+            #"\ps@plain\def\@oddfoot{\normalfont\scriptsize\hfil\thepage\hfil\global\topskip\normaltopskip}"#
+            + #"\let\@evenfoot\@oddfoot\def\@oddhead{\@serieslogo\hss}\let\@evenhead\@oddhead"#)
+    }
+
+    func hasIndexedFirstPageStyle(_ command: String) throws -> Bool {
+        let pattern = try Self.indexedFirstPageStyle.get()
+        guard case .macro(let macro)? = getMeaning(controlToken(command)), macro.body.count == pattern.count,
+              standardOutputMacroSymbols(.macro(macro)) == pattern else {
+            return false
+        }
+        // The first-page header contains only the logo and a stretchable
+        // space. A nonempty logo needs its own running-material program.
+        guard standardOutputMacroSymbols(getMeaning(controlToken("@serieslogo"))) == [],
+              isOriginalPrimitive(controlToken("hss")), isOriginalPrimitive(controlToken("hfil")) else {
+            throw fail("A nonempty first-page series heading is unsupported")
+        }
+        return true
+    }
+
     // Only the exact local field program plus a single global skip assignment
     // is split across selection and physical output. Recheck both the named
     // alias and the live helpers on the page that consumes the override.
@@ -22,8 +43,12 @@ extension EngineJob {
         if style == .empty {
             guard body == blank else { return false }
         } else {
-            guard body == (try Self.indexedPlainStyle.get()),
-                  standardOutputMacroSymbols(getMeaning(controlToken("ps@empty"))) == blank else { return false }
+            let plain = try Self.indexedPlainStyle.get()
+            if body != plain {
+                guard try hasIndexedFirstPageStyle(command),
+                      standardOutputMacroSymbols(getMeaning(controlToken("ps@plain"))) == plain else { return false }
+            }
+            guard standardOutputMacroSymbols(getMeaning(controlToken("ps@empty"))) == blank else { return false }
         }
         guard standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
               case .skipRegister? = getMeaning(controlToken("normaltopskip")),
@@ -35,8 +60,9 @@ extension EngineJob {
     }
 
     func plainStyleMeasurement(_ command: String) throws -> [TeXToken] {
+        let name = try hasIndexedFirstPageStyle(command) ? "ps@plain" : command
         guard case .macro(let empty)? = getMeaning(controlToken("ps@empty")),
-              case .macro(let plain)? = getMeaning(controlToken(command)),
+              case .macro(let plain)? = getMeaning(controlToken(name)),
               try indexedFolioSize() != nil else {
             throw fail("Unsupported one-page class folio")
         }
@@ -66,6 +92,10 @@ extension EngineJob {
         guard case .skipRegister(let index)? = getMeaning(controlToken("normaltopskip")) else {
             throw fail("Missing one-page top skip register")
         }
+        // The exact first-page footer repeats the same global assignment.
+        // validateStandardOutputFonts checks normalfont and its hooks,
+        // indexedFolioSize checks the live size selector and table, and the
+        // decimal folio cannot change the skip before that second store.
         // Delayed writes see the current value, including a change made after
         // \thispagestyle. Persist the assignment through every TeX save level.
         let value = glue(.numbered(index))

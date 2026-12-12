@@ -21,6 +21,18 @@ final class NativeColumnMaterialTests: XCTestCase {
         return (columns, try XCTUnwrap(job.renderedDocument))
     }
 
+    func testCapturingStockFootnotesDoesNotTransferTheRegister() throws {
+        let (columns, document) = try capture(
+            #"\noindent A\insert\footins{\hbox{X\write16{NOTE=\thepage}}}\par\clearpage"#,
+            preamble: #"\skip\footins=10pt \dimen\footins=100pt"#)
+        let selected = try XCTUnwrap(columns.first)
+        XCTAssertTrue(selected.footnotes.isEmpty)
+        XCTAssertTrue(selected.hasFloatingMaterial)
+        XCTAssertFalse(selected.unsupportedReasons.isEmpty)
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("NOTE=") }, ["NOTE=1"])
+        XCTAssertEqual(document.pages.flatMap(\.runs).map(\.text).joined(), "AX")
+    }
+
     func testNaturalLinesKeepTopskipBaselineGlueAndUnpackedDepths() throws {
         let (columns, _) = try capture(#"\noindent Ag\\Bg\\Cg\\Dg\\Eg\par"#,
                                        preamble: #"\textheight=27pt"#)

@@ -76,10 +76,33 @@ final class ExplicitMakeColumnTests: XCTestCase {
     func testExplicitColumnBoxCanShipAtTheBackendOrigin() throws { try compare("negative/explicit-primitive-shipout.tex", pages: 3) }
     func testDirectlyContributedColumnCanShipAtTheBackendOrigin() throws { try compare("negative/direct-primitive-shipout.tex", pages: 3) }
 
+    func testFootnoteRegisterIsUnboxedUnderTheCurrentSeparator() throws {
+        try compare("negative/footnotes.tex")
+        let source = try String(contentsOf: fixtures.appendingPathComponent("negative/footnotes.tex"), encoding: .utf8)
+        let run = source.replacingOccurrences(of: #"\@makecol\box\@outputbox"#, with: #"""
+        \def\footnoterule{\typeout{COL:rule}\hrule width20pt height1pt}
+        \@makecol
+        \typeout{COL:consumed=\ifvoid\footins yes\else no\fi/\ifvoid255 yes\else no\fi}
+        \copy\@outputbox\box\@outputbox
+        """#)
+        let doc = try compile(run)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("COL:") }, ["COL:rule", "COL:consumed=yes/yes"])
+        let lines = doc.pages.flatMap(\.rules).filter { $0.heightSP == 65536 }
+        XCTAssertEqual(lines.map(\.widthSP), [20 * 65536, 20 * 65536])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.text == "F" }.count, 2)
+    }
+
+    func testHorizontalFootnoteRegisterCannotBeUnboxedVertically() throws {
+        let source = try String(contentsOf: fixtures.appendingPathComponent("negative/footnotes.tex"), encoding: .utf8)
+        XCTAssertThrowsError(try compile(source.replacingOccurrences(
+            of: #"\setbox\footins=\vbox"#, with: #"\setbox\footins=\hbox"#))) { error in
+            XCTAssertTrue(String(describing: error).contains("Cannot unbox a horizontal"), String(describing: error))
+        }
+    }
+
     func testUnrepresentedColumnMaterialRemainsAnExplicitBoundary() throws {
         for (name, reason) in [
             ("top-float", "Nonempty top floats"), ("bottom-float", "Nonempty bottom floats"),
-            ("footnotes", "Footnotes in an explicit make-column call"),
             ("enlarged-page", "An enlarged-page insertion"),
             ("enlarged-afterassignment", "An enlarged-page insertion"),
             ("enlarged-live-combine", "An enlarged-page insertion")

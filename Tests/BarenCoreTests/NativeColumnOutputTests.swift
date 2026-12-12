@@ -332,6 +332,73 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(split.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:one", "FLOAT:two"])
     }
 
+    private func footnoteColumn(_ action: String = "", before: String = "", body: String? = nil) throws -> PageDocument {
+        let tex = try String(contentsOf: fixtures.deletingLastPathComponent()
+            .appendingPathComponent("native-column-footnotes/selection.tex"), encoding: .utf8)
+        let prefix = try XCTUnwrap(tex.range(of: #"\begin{document}"#)).upperBound
+        let suffix = try XCTUnwrap(tex.range(of: #"\par\clearpage"#, options: .backwards)).lowerBound
+        let contents = body ?? String(tex[prefix..<suffix])
+        let program = String(tex[..<prefix]).replacingOccurrences(
+            of: #"  \savedmakecol"#, with: "  " + action + #"\savedmakecol"#)
+        return try compile(program + "\n" + before + "\n" + contents + "\n" + tex[suffix...])
+    }
+
+    func testSelectedInlineAndVerticalInsertionsReachFootins() throws {
+        let doc = try footnoteColumn()
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NOTES=") || $0.hasPrefix("DONE=") },
+            ["NOTES=491521/729996/127431", "DONE=void", "NOTES=491521/447828/0", "DONE=void"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1", "SHIP=g/1", "SHIP=Y/2"])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "ABXgCY")
+        XCTAssertEqual(runs.filter { ["X", "g", "Y"].contains($0.text) }.map(\.ySP),
+                       [43_968_695, 44_250_863, 44_250_833])
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.ySP), [43_324_259, 43_606_397])
+    }
+
+    func testTheRegisterOwnsCopiesAndDroppedWrites() throws {
+        let copy = try footnoteColumn(#"\setbox\footins=\vbox{\unvcopy\footins\kern2pt\unvbox\footins}"#)
+        XCTAssertEqual(copy.messages.filter { $0.hasPrefix("SHIP=") },
+                       ["SHIP=X/1", "SHIP=g/1", "SHIP=X/1", "SHIP=g/1", "SHIP=Y/2", "SHIP=Y/2"])
+        XCTAssertEqual(copy.pages.flatMap(\.runs).map(\.text).joined(), "ABXgXgCYY")
+        XCTAssertEqual(copy.pages.flatMap(\.rules).map(\.ySP), [42_335_866, 43_027_559])
+
+        let drop = try footnoteColumn(#"\setbox\notebox=\box\footins"#)
+        XCTAssertEqual(drop.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        XCTAssertTrue(drop.pages.flatMap(\.rules).isEmpty)
+        XCTAssertFalse(drop.messages.contains { $0.hasPrefix("SHIP=") })
+    }
+
+    func testTheLastFootnoteBoxCanBeRepacked() throws {
+        let doc = try footnoteColumn(
+            #"\setbox\footins=\vbox{\unvbox\footins\setbox\notebox=\lastbox\typeout{LAST=\the\wd\notebox}\kern1pt\box\notebox}"#,
+            body: #"\noindent A\par\chapterNote{X}\chapterNote{g}"#)
+        XCTAssertTrue(doc.messages.contains("LAST=5.00002pt"))
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1", "SHIP=g/1"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), [8_865_055, 43_903_166, 44_250_870])
+    }
+
+    func testBreakCarriesOnlyTheLaterNotesAndTheirOperations() throws {
+        let doc = try footnoteColumn(before: #"\global\vsize=47pt \global\@colht=47pt \global\@colroom=47pt"#,
+            body: #"\noindent A\chapterNote{X}\par\noindent B\par\noindent C\chapterNote{Y}\par\noindent D\par\noindent E\par\noindent F"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("SHIP=") }, ["SHIP=X/1", "SHIP=Y/2"])
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["ABX", "CDEFY"])
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.ySP), [10_110_239, 43_606_649])
+    }
+
+    func testMissingOrRetainedInsertionRegistersAreNotSilentlyDiscarded() throws {
+        for (setup, action, diagnostic) in [
+            (#"\setbox\footins=\vbox{\hbox{Existing}}"#, "", "original insertion boxes"),
+            (#"\holdinginserts=1"#, "", "separate ownership handoff"),
+            ("", #"\setbox\footins=\box\voidb@x"#, "retained the footnote insertion"),
+            ("", #"\let\savedmakecol\relax\setbox\@outputbox=\box255"#, "retained the footnote insertion")
+        ] {
+            XCTAssertThrowsError(try footnoteColumn(action, before: setup), setup + action) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), "\(error)")
+            }
+        }
+    }
+
     func testInTextTransferDoesNotHideOtherQueuesOrReplacementOutput() throws {
         for option in ["t", "b", "p"] {
             XCTAssertThrowsError(try inTextColumn(here.replacingOccurrences(of: "[h]", with: "[" + option + "]"))) {

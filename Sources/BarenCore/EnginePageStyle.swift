@@ -346,7 +346,8 @@ extension EngineJob {
         let setup = controlToken("ps@" + name)
         // Classes can name the same style with \let; \thispagestyle honors
         // the alias without replacing the ordinary head and foot definitions.
-        let style = PageStyle(rawValue: name) ?? [PageStyle.plain, .empty, .headings].first {
+        let first = try once && hasIndexedFirstPageStyle("ps@" + name)
+        let style = first ? .plain : PageStyle(rawValue: name) ?? [PageStyle.plain, .empty, .headings].first {
             getMeaning(setup) != nil && sameMeaning(setup, controlToken("ps@" + $0.rawValue))
         }
         guard let style else {
@@ -364,6 +365,9 @@ extension EngineJob {
         if once {
             let command = "ps@" + name
             let reset = try hasClassTopSkipReset(command, style: style)
+            guard !first || reset else {
+                throw fail("Changed helper in a first-page class style")
+            }
             emit(.namedPageStyleOverride(style, command: command, resetsTopSkip: reset))
             if style == .plain {
                 let fields = try reset ? plainStyleMeasurement(command) : [setup]

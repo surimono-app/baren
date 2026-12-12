@@ -11,7 +11,6 @@ FIXTURES = ROOT / 'Tests/Fixtures/explicit-make-column'
 BOUNDARIES = {
     'negative/top-float.tex': 'Nonempty top floats in an explicit make-column call are unsupported',
     'negative/bottom-float.tex': 'Nonempty bottom floats in an explicit make-column call are unsupported',
-    'negative/footnotes.tex': 'Footnotes in an explicit make-column call are unsupported',
     'negative/enlarged-page.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-afterassignment.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-live-combine.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
@@ -31,7 +30,8 @@ if __name__ == '__main__':
                     scope='The saved kernel make-column meaning operates on explicitly supplied '
                           'box255 material, preserving vertical children, split/lastbox, live hooks, '
                           'assignment callbacks, delayed-write ownership, dimensions and scope. '
-                          'Nonempty float queues, footnotes and enlarged-page insertions are '
+                          'The footnote register uses its current separator and actual list. '
+                          'Nonempty top and bottom queues and enlarged-page insertions are '
                           'explicit boundaries. The native combine-wrapper input is checked '
                           'here; full native-column behavior has its own verifier. Landscape '
                           'is not accepted by this family.')

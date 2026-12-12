@@ -1,0 +1,18 @@
+\documentclass{article}
+\makeatletter
+\pagestyle{empty}
+\newbox\notebox
+\let\savedmakecol\@makecol
+\def\@makecol{%
+  \typeout{NOTES=\ifvoid\footins void\else\number\wd\footins/\number\ht\footins/\number\dp\footins\fi}%
+  \savedmakecol
+  \typeout{DONE=\ifvoid\footins void\else kept\fi}}
+\def\chapterNote#1{\insert\footins{\hbox{#1\write16{SHIP=#1/\thepage}}}}
+\def\footnoterule{\kern-3pt\hrule width36pt height1pt\kern2pt}
+\skip\footins=10pt \dimen\footins=100pt
+\begin{document}
+
+\noindent A\chapterNote{X}B\chapterNote{g}\par\clearpage
+\noindent C\par\chapterNote{Y}
+\par\clearpage
+\end{document}

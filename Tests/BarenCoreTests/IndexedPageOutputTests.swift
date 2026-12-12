@@ -168,6 +168,46 @@ final class IndexedPageOutputTests: XCTestCase {
         }
     }
 
+    func testFirstPageFolioRechecksTheEmptyLogoAndBothStyleHelpers() throws {
+        // First-page pattern adapted from amsclass.dtx under LPPL-1.3c-or-later.
+        // See Notices/LaTeX-command-format.md.
+        let select = #"""
+        \let\@serieslogo\@empty
+        \def\ps@opening{\ps@plain
+          \def\@oddfoot{\normalfont\scriptsize \hfil\thepage\hfil
+            \global\topskip\normaltopskip}%
+          \let\@evenfoot\@oddfoot
+          \def\@oddhead{\@serieslogo\hss}%
+          \let\@evenhead\@oddhead}
+        \let\ps@titleleaf\ps@opening
+        \thispagestyle{titleleaf}
+        """#
+        XCTAssertThrowsError(try onePageStyle {
+            $0.replacingOccurrences(of: #"\thispagestyle{plain}"#,
+                with: select.replacingOccurrences(of: #"\let\@serieslogo\@empty"#, with: #"\def\@serieslogo{Journal}"#))
+        }) { error in
+            XCTAssertTrue(String(describing: error).contains("first-page series heading"), String(describing: error))
+        }
+        let doc = try onePageStyle { $0.replacingOccurrences(of: #"\thispagestyle{plain}"#, with: select) }
+        let plain = try onePageStyle()
+        XCTAssertEqual(doc.messages, plain.messages)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text) }, plain.pages.map { $0.runs.map(\.text) })
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP), plain.pages.flatMap(\.runs).map(\.sizeSP))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.xSP), plain.pages.flatMap(\.runs).map(\.xSP))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), plain.pages.flatMap(\.runs).map(\.ySP))
+        for change in [
+            #"\def\@serieslogo{Journal}"#, #"\let\hss\relax"#, #"\def\ps@plain{\typeout{LATE}}"#,
+            #"\def\ps@empty{\typeout{LATE}}"#, #"\def\ps@titleleaf{\typeout{LATE}}"#
+        ] {
+            XCTAssertThrowsError(try onePageStyle {
+                $0.replacingOccurrences(of: #"\thispagestyle{plain}"#, with: select + change)
+            }, change) { error in
+                let message = String(describing: error).lowercased()
+                XCTAssertTrue(message.contains("first-page") || message.contains("one-page"), message)
+            }
+        }
+    }
+
     func testDirectPageRegistersEnableTheSameParagraphBreakerAsOneColumn() throws {
         let cls = try String(contentsOf: fixtures.appendingPathComponent("indexed.cls"), encoding: .utf8)
         let tex = #"""

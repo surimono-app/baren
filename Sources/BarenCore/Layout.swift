@@ -1415,7 +1415,9 @@ struct ParagraphLayout {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
             }
             if horizontalMode {
-                addMark(.footnote(note), source: note.source)
+                var migrated = note
+                migrated.migratedFromLine = true
+                addMark(.footnote(migrated), source: note.source)
             } else {
                 try ensurePage()
                 lastVerticalGlue = nil
@@ -2596,10 +2598,32 @@ struct ParagraphLayout {
     // construction off the ordinary shipout stack, even in release builds.
     @inline(never)
     private func selectedColumnMaterial(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
-                                        useCustomOutput: Bool) throws -> NativeColumnMaterial {
+                                        useLiveColumn: Bool, useCustomOutput: Bool) throws -> NativeColumnMaterial {
         let cut = point.cut
         let index = pages.count - 1
         var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
+        let transfersNotes = useLiveColumn && !useCustomOutput && placesFootnotes
+        if transfersNotes {
+            // Each insertion migrated from a line must belong to the selected
+            // prefix. Direct vertical insertions have no line mark. Neither is
+            // part of box 255 after TeX has extracted the insertion list.
+            let ids = columnFootnotes.compactMap { $0.material?.box.id }
+            guard Set(ids).count == cut.footnotes, cut.footnotes == columnFootnotes.count else {
+                throw BarenError("The selected footnotes require distinct original insertion boxes")
+            }
+            let migrated = columnFootnotes.filter(\.migratedFromLine).compactMap { $0.material?.box.id }
+            var cursor = migrated.makeIterator()
+            try originalNodes.removeAll { node in
+                guard case .mark(.footnote(let note), _) = node else { return false }
+                guard let original = note.material, cursor.next() == original.box.id else {
+                    throw EngineDiagnostic(point: note.source, reason: "A migrated footnote has no selected insertion")
+                }
+                return true
+            }
+            guard cursor.next() == nil else {
+                throw BarenError("The selected column lost a migrated footnote mark")
+            }
+        }
         if point.bottomFill {
             let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
             if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
@@ -2634,14 +2658,16 @@ struct ParagraphLayout {
         }
         return NativeColumnMaterial(nodes: originalNodes, destinations: destinations, goal: pageGoal,
             maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
-            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty,
+            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasUnplacedFloats
+                || (!columnFootnotes.isEmpty && !transfersNotes),
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                 penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
-            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [])
+            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [],
+            footnotes: transfersNotes ? columnFootnotes : [])
     }
 
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
@@ -2666,7 +2692,8 @@ struct ParagraphLayout {
         let useLiveColumn = try needsNativeColumnOutput?() ?? false
         let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
-            let column = try selectedColumnMaterial(at: point, dimensions: dimensions, useCustomOutput: useCustomOutput)
+            let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
+                useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
             try captureNativeColumnMaterial?(column)
             if useCustomOutput, let applyNativeCustomOutput {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
@@ -2771,6 +2798,10 @@ struct ParagraphLayout {
             pages[index].appendContents(of: nativeOutput.page, x: left,
                 y: top - firstBaselineOffset + nativeOutput.height)
             pendingIO[index] = nativeOutput.writes
+            // The returned output box now owns the only physical occurrences.
+            // Stock shipout must not append the provisional notes a second time.
+            columnFootnotes.removeAll(keepingCapacity: true)
+            footnoteReserve = 0
             adoptNativeColumnMaterial(nativeOutput.material)
             try setDimension("maxdepth", nativeOutput.maximumDepth)
         }
