@@ -104,4 +104,43 @@ final class TrailingPenaltyHyphenationTests: XCTestCase {
             }
         }
     }
+
+    func testAutomaticHyphenationStopsAtExplicitKernAndKeepsTheSuffix() throws {
+        for (width, suffix, expected, x) in [
+            (37, #"\kern3pt Y"#, ["X", "abcdef-", "ghijklY"], 10_598_124),
+            (37, #"\kern-2pt Y"#, ["X", "abcdef-", "ghijklY"], 10_270_444),
+            (37, #"\kern3pt\kern-1pt Y"#, ["X", "abcdef-", "ghijklY"], 10_532_588),
+            (37, #".\kern3pt{\itshape Y}"#, ["Xabc-", "defghi-", "jkl.Y"], 9_906_353),
+            (200, #"\kern3pt Y"#, ["XabcdefghijklY"], 13_164_956)
+        ] {
+            let source = #"""
+            \documentclass{probe}\textwidth=\#(width)pt
+            \pretolerance=-1\rightskip=0pt plus 1fil\hyphenation{abc-def-ghi-jkl}
+            \begin{document}\noindent X abcdefghijkl\#(suffix)\par\end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                        fontProfile: .computerModern)
+            XCTAssertEqual(lines(doc), expected, suffix)
+            XCTAssertEqual(doc.pages.first?.runs.last?.xSP, Int64(x), suffix)
+        }
+    }
+
+    func testHyphenatedItalicHeadingPreservesTheFollowingRomanText() throws {
+        let source = #"""
+        \documentclass{probe}\textwidth=148pt
+        \pretolerance=-1\tolerance=9999
+        \begin{document}
+        \noindent{\fontsize{8}{10}\selectfont {\itshape 2020 Mathematics Subject Classification.}\enspace Primary 05B45\par}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                    fontProfile: .computerModern)
+        XCTAssertEqual(lines(doc), ["2020MathematicsSubjectClassifica-", "tion.Primary05B45"])
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        let hyphen = try XCTUnwrap(runs.first { $0.text == "-" })
+        XCTAssertEqual(hyphen.texFont, "cmti8")
+        XCTAssertEqual(hyphen.xSP, 18_297_505)
+        XCTAssertEqual(runs.last?.texFont, "cmr8")
+        XCTAssertEqual(runs.last?.xSP, 13_634_313)
+    }
 }
