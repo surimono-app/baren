@@ -15,7 +15,7 @@ extension EngineJob {
               macro.optionalFirst == nil, macro.documentArguments == nil,
               !macro.isOuter, !macro.isProtected, macro.body.count >= 5 else { return false }
 
-        let body = macro.body
+        let body = try macro.body.tokens(in: self)
         guard case .tokenRegister(let register)? = getMeaning(body[0]), register >= 0,
               body[1].symbol.category == 1, body[2].symbol.category == 6,
               case .character(let digit, 12) = body[3].symbol,

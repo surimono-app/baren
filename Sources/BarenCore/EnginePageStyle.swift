@@ -382,7 +382,7 @@ extension EngineJob {
             return
         }
         guard emptyHeads, !duplex || sameMeaning(odd, even), case .macro(let foot)? = getMeaning(odd),
-              let selectors = centeredFolioFontCommands(foot.body) else {
+              let selectors = centeredFolioFontCommands(try foot.body.tokens(in: self)) else {
             recordPlainFolio(.unsupported(String(describing: fail("Unsupported plain page head or footer template"))), once: once)
             return
         }
@@ -464,7 +464,7 @@ extension EngineJob {
 
     func selectEmptyPageStyle(once: Bool) throws {
         if !emptyRunningMaterial {
-            if selectClassRunningHead(once: once) { return }
+            if try selectClassRunningHead(once: once) { return }
             if selectLiveRunningPage(once: once) { return }
             let reason = String(describing: fail("Unsupported page style head or footer template"))
             if once {
@@ -493,7 +493,7 @@ extension EngineJob {
             return
         }
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
-        if selectClassRunningHead(once: false) { return }
+        if try selectClassRunningHead(once: false) { return }
         var heads = [("@oddhead", ["slshape","rightmark","hfil","thepage"])]
         if duplex { heads.append(("@evenhead", ["thepage","hfil","slshape","leftmark"])) }
         state.unsupportedHead = nil

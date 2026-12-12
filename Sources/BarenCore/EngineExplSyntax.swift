@@ -31,7 +31,7 @@ extension EngineJob {
             guard case .macro(let value)? = getMeaning(token), value.prefix.isEmpty && value.delimiters.isEmpty else {
                 throw fail("Expected a token list containing string cases")
             }
-            pairs = try replacingParameters(in: value.body, arguments: [])
+            pairs = try replacingParameters(in: value.body.tokens(in: self), arguments: [])
         } else { pairs = try argument() }
         let otherwise = fallback ? try argument() : []
         let result = try scanArgument(pairs) {
@@ -50,7 +50,7 @@ extension EngineJob {
     func explVariableValue(_ token: TeXToken) throws -> [TeXToken] {
         if case .macro(let macro)? = getMeaning(token),
            macro.prefix.isEmpty && macro.delimiters.isEmpty && macro.documentArguments == nil {
-            return try replacingParameters(in: macro.body, arguments: [])
+            return try replacingParameters(in: macro.body.tokens(in: self), arguments: [])
         }
         guard isDefined(token.symbol) else { throw fail("Undefined expl3 variable: " + token.symbol.notation) }
         return try scanArgument([token]) { try theTokens(at: token.point) }

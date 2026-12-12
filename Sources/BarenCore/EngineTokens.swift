@@ -735,7 +735,7 @@ final class TeXTokenSegments {
     let slices: [ArraySlice<TeXToken>]
     let starts: [Int]
     let count: Int
-    private var currentSlice = 0
+
 
     init(_ slices: [ArraySlice<TeXToken>]) {
         precondition(!slices.isEmpty && slices.allSatisfy { !$0.isEmpty })
@@ -747,7 +747,12 @@ final class TeXTokenSegments {
         self.count = count
     }
 
-    @inline(__always) subscript(index: Int) -> TeXToken {
+    subscript(index: Int) -> TeXToken {
+        var hint = 0
+        return token(at: index, hint: &hint)
+    }
+
+    @inline(__always) func token(at index: Int, hint currentSlice: inout Int) -> TeXToken {
         precondition(index >= 0 && index < count)
         var selected = currentSlice
         if index < starts[selected] || index >= starts[selected] + slices[selected].count {
@@ -819,7 +824,12 @@ final class TeXFrame {
     var cursor = 0
 
     private(set) var tokenCount: Int
-    @inline(__always) func token(at index: Int) -> TeXToken { borrowedTokens?[index] ?? segmentedTokens?[index] ?? tokens[index] }
+    // A table can back several simultaneously active frames and saved
+    // meanings. Only this reader owns its sequential lookup hint.
+    private var currentSlice = 0
+    @inline(__always) func token(at index: Int) -> TeXToken {
+        borrowedTokens?[index] ?? segmentedTokens?.token(at: index, hint: &currentSlice) ?? tokens[index]
+    }
 
     func appendLiteralRun(to output: inout String, after point: SourcePoint, categories: TeXCategories,
                           limit: Int) -> (count: Int, last: SourcePoint)? {
@@ -860,8 +870,9 @@ final class TeXFrame {
     var restoreAt: Int?
     init(_ tokens: [TeXToken]) { self.tokens = tokens; tokenCount = tokens.count }
     init(fixedBodyOf macro: TeXMacro) {
-        tokens = macro.body
-        tokenCount = tokens.count
+        tokens = macro.body.plain ?? []
+        segmentedTokens = macro.body.segments
+        tokenCount = macro.body.count
         branchLiteralLengths = macro.branchLiterals
     }
     init(_ splice: TeXTokenSplice) { tokens = []; borrowedTokens = splice; tokenCount = splice.count }

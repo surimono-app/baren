@@ -58,7 +58,7 @@ final class MacroAppendTests: XCTestCase {
             return XCTFail("Expected appended macro")
         }
         XCTAssertEqual(result.appendUnexpandedTokenCount, 2)
-        result.body.append(job.controlToken("relax"))
+        try result.editBody(in: job) { $0.append(job.controlToken("relax")) }
         XCTAssertNil(result.appendUnexpandedTokenCount)
     }
 

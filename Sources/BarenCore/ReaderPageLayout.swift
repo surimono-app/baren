@@ -180,7 +180,7 @@ extension EngineJob {
             if case .macro(var definition)? = getMeaning(section) {
                 let boundary = [controlToken("if@nobreak"), controlToken("penalty")]
                     + symbolList("0 ", section.point) + [controlToken("fi")]
-                definition.body.insert(contentsOf: boundary, at: 0)
+                try definition.editBody(in: self) { $0.insert(contentsOf: boundary, at: 0) }
                 assign(section.symbol, .macro(definition), global: false)
             }
         }

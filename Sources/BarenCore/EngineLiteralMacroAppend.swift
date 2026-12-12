@@ -56,7 +56,7 @@ extension EngineJob {
         try JobDeadline.check()
         textGroupBoundary()
         frame.cursor += 6
-        let body = try groupBody(startingWith: original.body)
+        let body = try groupBody(startingWith: original.body.tokens(in: self))
         try validateBody(body, parameters: 0)
         try JobDeadline.check()
         var result = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)

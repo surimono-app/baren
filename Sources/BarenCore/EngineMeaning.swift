@@ -3,8 +3,9 @@ extension EngineJob {
     // only the second token of that pair; the first marker's spelling is not
     // part of the saved meaning. Keep expansion storage unchanged, and use
     // this representation for the observable meaning and ifx comparison.
-    func macroBodyForMeaning(_ body: [TeXToken], parameterMarker: TeXSymbol = .character("#", 6)) -> [TeXToken] {
-        var result = body
+    func macroBodyForMeaning(_ body: TeXMacroBody, parameterMarker: TeXSymbol = .character("#", 6)) -> TeXMacroBody {
+        // Appended bodies are already normalized, with literal marker pairs only.
+        guard var result = body.plain else { return body }
         var index = 0
         while index < body.count {
             if body[index].symbol.category == 6, index + 1 < body.count {
@@ -23,7 +24,7 @@ extension EngineJob {
                 index += 1
             }
         }
-        return result
+        return TeXMacroBody(result)
     }
 
     private var meaningEscape: String {

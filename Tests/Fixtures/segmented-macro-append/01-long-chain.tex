@@ -1,0 +1,11 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\newcount\steps\newcount\tally\def\program{}
+\loop\ifnum\steps<2500
+  \Add\program{\advance\tally1\relax}\advance\steps1
+\repeat
+\begin{document}
+\program
+\typeout{SHARE:count=\the\tally}
+\noindent Count \the\tally.
+\end{document}

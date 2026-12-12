@@ -43,7 +43,7 @@ extension EngineJob {
             return true
         }
         func interpretOriginalBody() throws -> Bool {
-            try pushExpansion(replacingParameters(in: macro.body, arguments: arguments))
+            try pushExpansion(replacingParameters(in: macro.body.tokens(in: self), arguments: arguments))
             return true
         }
 
@@ -59,13 +59,33 @@ extension EngineJob {
               original.optionalFirst == nil, original.documentArguments == nil,
               !original.isOuter else { return try interpretOriginalBody() }
 
+        let payload = arguments[1]
+        var ranges: [ArraySlice<TeXToken>] = []
         var body: [TeXToken]
         let oldCount: Int
         if let count = original.appendUnexpandedTokenCount {
-            // The existing body is already validated and encoded. Array's
-            // contiguous copy avoids expanding and scanning it token by token.
-            body = original.body
             oldCount = count
+            guard oldCount + payload.count < 250_000 else { return try interpretOriginalBody() }
+            // Keep immutable prefixes in decreasing size order. Each retained
+            // slice is at least twice the size of its successor, so a bounded
+            // definition has at most 18 slices. Charge every copied token,
+            // including the whole coalesced tail, even on a branch from a
+            // saved meaning. No choice depends on Swift's buffer ownership.
+            ranges = original.body.ranges
+            var first = ranges.count
+            var capacity = payload.count * 2
+            while first > 0, !payload.isEmpty,
+                  ranges[first - 1].count < max(32, 2 * capacity) {
+                first -= 1
+                capacity += ranges[first].count
+            }
+            body = []
+            body.reserveCapacity(min(250_000, capacity))
+            for slice in ranges[first...] {
+                try JobDeadline.check()
+                body.append(contentsOf: slice)
+            }
+            ranges.removeLast(ranges.count - first)
         } else {
             // A normal definition can use two different catcode-6 characters
             // for a literal parameter. Expansion keeps the second; unexpanded
@@ -94,21 +114,18 @@ extension EngineJob {
             try spend(original.body.count)
             oldCount = decodedCount
         }
-
-        let payload = arguments[1]
         // generalText's balanced-group limit and edef's encoded-body limit
         // remain distinct when literal parameter characters are present.
         guard oldCount + payload.count < 250_000 else { return try interpretOriginalBody() }
         try JobDeadline.check()
+        let prefixCount = ranges.reduce(0) { $0 + $1.count }
         body.reserveCapacity(min(250_000, body.count + payload.count * 2))
         for (index, value) in payload.enumerated() {
             if index.isMultiple(of: 1024) { try JobDeadline.check() }
             if value.symbol.category == 6 { body.append(value) }
             body.append(value)
-            guard body.count <= 250_000 else { return try interpretOriginalBody() }
+            guard prefixCount + body.count <= 250_000 else { return try interpretOriginalBody() }
         }
-        // Copying still consumes resources. Keep the existing cumulative token
-        // allocation cap; lower only the scans which no longer take place.
         allocated += body.count
         guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
         try spend(payload.count + 1)
@@ -116,6 +133,14 @@ extension EngineJob {
 
         textGroupBoundary()
         var result = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+        if !ranges.isEmpty {
+            if body.isEmpty {
+                result.body = original.body
+            } else {
+                ranges.append(body[...])
+                result.body = TeXMacroBody(TeXTokenSegments(ranges))
+            }
+        }
         result.appendUnexpandedTokenCount = oldCount + payload.count
         assign(target.symbol, .macro(result), global: false)
         point = macro.body[macro.body.count - 1].point

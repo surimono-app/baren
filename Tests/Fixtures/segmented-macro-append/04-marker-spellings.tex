@@ -1,0 +1,12 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\catcode33=6
+\def\result{abcdefghijklmnopqrstuvwxyz0123456789#!}
+\Add\result{A}\Add\result{!1}
+\def\literal{abcdefghijklmnopqrstuvwxyz0123456789!!A!!1}
+\ifx\result\literal\typeout{SHARE:equal}\else\typeout{SHARE:wrong}\fi
+\typeout{SHARE:markers=\meaning\result}
+\edef\copyresult{\unexpanded\expandafter{\result}}
+\typeout{SHARE:copy=\meaning\copyresult}
+\catcode33=12
+\begin{document}\noindent Markers.\end{document}

@@ -54,13 +54,13 @@ final class MacroBorrowTests: XCTestCase {
         let frame = try XCTUnwrap(job.frames.last)
         XCTAssertEqual(job.allocated, 4_999_999)
         XCTAssertEqual(frame.tokens.count, 249_999)
-        macro.body.withUnsafeBufferPointer { original in
+        try macro.body.tokens(in: job).withUnsafeBufferPointer { original in
             frame.tokens.withUnsafeBufferPointer { shared in
                 XCTAssertEqual(original.baseAddress, shared.baseAddress,
                                "A lower allocation count must correspond to actual shared token storage")
             }
         }
-        macro.body[0] = job.controlToken("par")
+        try macro.editBody(in: job) { $0[0] = job.controlToken("par") }
         XCTAssertEqual(frame.tokens.first?.symbol, .control("relax"))
         XCTAssertEqual(macro.body.first?.symbol, .control("par"))
     }

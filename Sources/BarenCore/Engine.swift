@@ -23,7 +23,7 @@ struct TeXMacro {
     // Delimiter following each numbered argument. An empty delimiter takes a
     // single non-space token or one balanced group.
     var delimiters: [[TeXToken]]
-    var body: [TeXToken] {
+    var body: TeXMacroBody {
         didSet {
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
@@ -49,8 +49,28 @@ struct TeXMacro {
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
 
+    init(prefix: [TeXToken], delimiters: [[TeXToken]], body: [TeXToken], optionalFirst: [TeXToken]?,
+         isLong: Bool = false, isProtected: Bool = false, isOuter: Bool = false,
+         documentArguments: [DocumentArgument]? = nil, parameterMarkers: [TeXSymbol] = []) {
+        self.prefix = prefix
+        self.delimiters = delimiters
+        self.body = TeXMacroBody(body)
+        self.optionalFirst = optionalFirst
+        self.isLong = isLong
+        self.isProtected = isProtected
+        self.isOuter = isOuter
+        self.documentArguments = documentArguments
+        self.parameterMarkers = parameterMarkers
+    }
+
+    mutating func editBody(in job: EngineJob, _ edit: (inout [TeXToken]) -> Void) throws {
+        var tokens = try body.tokens(in: job)
+        edit(&tokens)
+        body = TeXMacroBody(tokens)
+    }
+
     mutating func validateDefinition(in job: EngineJob) throws {
-        branchLiterals = try job.validateBody(body, parameters: delimiters.count, indexLiterals: true)
+        branchLiterals = try job.validateBody(body.tokens(in: job), parameters: delimiters.count, indexLiterals: true)
     }
 }
 
@@ -260,6 +280,7 @@ final class EngineJob {
     private static let cancellationInterval = 1024
     var cancellationCheckAt = EngineJob.cancellationInterval
     var allocated = 0
+    var macroBodyCache = MacroBodyCache()
     var sourceBytes = 0
     var outputBytes = 0
     var pending = ""
@@ -1136,7 +1157,7 @@ final class EngineJob {
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
             let values = try readDocumentArguments(specification, expandable: !m.isProtected)
-            try pushExpansion(replacingParameters(in: m.body, arguments: values))
+            try pushExpansion(replacingParameters(in: m.body.tokens(in: self), arguments: values))
             return
         }
         for t in m.prefix {
@@ -1178,7 +1199,14 @@ final class EngineJob {
             try installTokenFrame(TeXFrame(fixedBodyOf: m), newlyAllocated: 0)
             return
         }
-        try installMacroReplacement(m.body, arguments: args,
+        if let segments = m.body.segments, m.appendUnexpandedTokenCount == segments.count {
+            // No literal markers need decoding. The entire encoded body
+            // is already a valid replacement frame.
+            try JobDeadline.check()
+            try installTokenFrame(TeXFrame(segments), newlyAllocated: 0)
+            return
+        }
+        try installMacroReplacement(m.body.tokens(in: self), arguments: args,
             balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
     }
 
@@ -1787,7 +1815,7 @@ final class EngineJob {
         }
         if case .countRegister? = right { return false }
         if case .macro(let x)? = left, case .macro(let y)? = right {
-            func symbols(_ tokens: [TeXToken]) -> [TeXSymbol] {
+            func symbols(_ tokens: some Sequence<TeXToken>) -> [TeXSymbol] {
                 var result: [TeXSymbol] = []
                 for token in tokens {
                     if let parts = splitInputSpelling(token) {

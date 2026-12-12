@@ -1,0 +1,12 @@
+\documentclass{article}
+\long\def\Add#1#2{\edef#1{\unexpanded\expandafter{#1#2}}}
+\def\result{abcdefghijklmnopqrstuvwxyz0123456789}
+\Add\result{A}\Add\result{B}
+\let\saved\result
+\def\result#1{[#1]}\Add\result{C}
+\typeout{SHARE:parameter=\meaning\result}
+\let\result\saved
+\def\extend{\expandafter\def\expandafter\result\expandafter{\result W}}
+\extend
+\typeout{SHARE:literal=\meaning\result}
+\begin{document}\noindent\result\end{document}
