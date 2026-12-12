@@ -2547,6 +2547,48 @@ struct ParagraphLayout {
         }
     }
 
+    // These snapshots include the full paragraph builder. Keep their
+    // construction off the ordinary shipout stack, even in release builds.
+    @inline(never)
+    private func selectedColumnMaterial(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
+                                        useCustomOutput: Bool) throws -> NativeColumnMaterial {
+        let cut = point.cut
+        let index = pages.count - 1
+        var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
+        if point.bottomFill {
+            let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
+            if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
+            originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
+        }
+        let representedBoxes = originalNodes.reduce(0) { count, node in
+            switch node {
+            case .line, .box: return count + 1
+            default: return count
+            }
+        }
+        if representedBoxes != cut.boxes {
+            originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
+        }
+        var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
+        if point.hasNativePenaltyNode, !point.atGlue,
+           case .penalty(let value)? = contributionSuffix.first, value == point.penalty {
+            // An earlier remembered penalty may be selected only after
+            // later material overflows. It rejoins the contribution list
+            // with inf_penalty, just like a currently selected penalty.
+            contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
+        }
+        return NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
+            maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
+            selectedBoxCount: cut.boxes, hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty,
+            entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
+                penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
+                hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
+            measurementLayout: try nativeColumnMeasurementLayout(),
+            standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
+            contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
+            suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [])
+    }
+
     private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         let cut = point.cut
@@ -2569,39 +2611,7 @@ struct ParagraphLayout {
         let useLiveColumn = try needsNativeColumnOutput?() ?? false
         let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
-            var originalNodes = Array(nativeColumnNodes.prefix(cut.nativeNodes))
-            if point.bottomFill {
-                let previous = previousDepthOverride ?? (cut.boxes > 0 ? boxes[cut.boxes - 1].depth : 0)
-                if previous > 0 { originalNodes.append(.glue(TeXGlue(widthSP: -min(previous, maxDepth)))) }
-                originalNodes.append(.glue(TeXGlue(stretch: .init(amountSP: sp, order: 1))))
-            }
-            let representedBoxes = originalNodes.reduce(0) { count, node in
-                switch node {
-                case .line, .box: return count + 1
-                default: return count
-                }
-            }
-            if representedBoxes != cut.boxes {
-                originalNodes.append(.unsupported("The selected native column contains an unrepresented outer box"))
-            }
-            var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
-            if point.hasNativePenaltyNode, !point.atGlue,
-               case .penalty(let value)? = contributionSuffix.first, value == point.penalty {
-                // An earlier remembered penalty may be selected only after
-                // later material overflows. It rejoins the contribution list
-                // with inf_penalty, just like a currently selected penalty.
-                contributionSuffix[0] = .penalty(PageBreakCost.forbidden)
-            }
-            let column = NativeColumnMaterial(nodes: originalNodes, goal: pageGoal,
-                maximumDepth: activeMaxDepth, outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
-                selectedBoxCount: cut.boxes, hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty,
-                entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
-                    penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
-                    hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty),
-                measurementLayout: try nativeColumnMeasurementLayout(),
-                standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
-                contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
-                suffixDeferredOperations: useCustomOutput ? Array((pendingIO[index] ?? []).dropFirst(cut.writes)) : [])
+            let column = try selectedColumnMaterial(at: point, dimensions: dimensions, useCustomOutput: useCustomOutput)
             try captureNativeColumnMaterial?(column)
             if useCustomOutput, let applyNativeCustomOutput {
                 guard columnWidth == nil, columnHeading == nil, capturingColumnHeading == nil else {
@@ -2999,6 +3009,96 @@ struct ParagraphLayout {
         if closeEntry { try endStandardOutput?() }
     }
 
+    // Construct the measurement layout only on the live class-header path.
+    @inline(never)
+    private mutating func prepareClassHead(at index: Int, id: Int, verso: Bool, marks: TeXMarkSnapshot) throws {
+        if let packClassHead {
+            packedRunningHeads[index] = try packClassHead(id, verso, pageNumber, textWidth, marks,
+                id < 0 ? nativeColumnMeasurementLayout() : nil)
+        }
+    }
+
+    @inline(never)
+    private mutating func composeRunningMaterial(at index: Int, writes: inout [Int], marks: [ColumnMark], outputMarks: TeXMarkSnapshot,
+                                                 nativeColumnDimensions: (height: Int64, depth: Int64)?) throws {
+        // The legacy text view is derived at its consumer. Recording it as
+        // another mark would add a synthetic node to the native column and
+        // make a real paired TeX mark appear to lack its token material.
+        let headings: [RunningMark] = marks.compactMap {
+            switch $0 {
+            case .running(let value): return value
+            case .tex(let value): return value.legacyRunningMark
+            }
+        }
+        let firstRight = headings.first?.right ?? lastRunningMark.right
+        for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
+        if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : onceClassHead {
+            let verso = twoSided && pageNumber.isMultiple(of: 2)
+            try prepareClassHead(at: index, id: id, verso: verso, marks: outputMarks)
+            guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
+            var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
+            if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
+            composed.appendContents(of: running.header, x: left, y: top - firstBaselineOffset - headSeparation)
+            if pageStyleInk != nil { composed.appendColor(.pop) }
+            composed.appendContents(of: pages[index], x: 0, y: 0)
+            if let footer = running.footer {
+                if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
+                let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
+                    + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + running.footerHeight)
+                composed.appendContents(of: footer, x: left, y: baseline)
+                if pageStyleInk != nil { composed.appendColor(.pop) }
+            }
+            writes = running.headerWrites + writes + running.footerWrites
+            pages[index] = composed
+        } else if (onceStyle ?? pageStyle) == .headings {
+            if let reason = onceStyle == nil ? unsupportedHead : onceHeadError ?? unsupportedHead { throw BarenError(reason) }
+            let isVerso = twoSided && pageNumber.isMultiple(of: 2)
+            guard let pageFormat else { throw BarenError("Custom page number in running head") }
+            let folio = try pageFormat.label(pageNumber)
+            let text = isVerso ? lastRunningMark.left ?? RunningHeadText() : firstRight
+            var heads: [GlyphRun] = []
+            let y = top - firstBaselineOffset - headSeparation
+            for (mark, font, right) in [(RunningHeadText(text: folio), normalRunningFont, !isVerso), (text, slantedRunningFont, isVerso)] where !mark.isEmpty {
+                heads += try runningText(mark, atRight: right, font: font, size: footerSize, baseline: y, role: "header")
+            }
+            pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: pageStyleInk)
+        }
+        if (onceStyle ?? pageStyle) == .plain {
+            if let ink = pageStyleInk { pages[index].appendColor(.pushRGB(ink)) }
+            defer { if pageStyleInk != nil { pages[index].appendColor(.pop) } }
+            if let reason = onceStyle == .plain ? oncePlainFolioError : plainFolioError { throw BarenError(reason) }
+            let footerSize = (onceStyle == .plain ? oncePlainSize : plainSize) ?? self.footerSize
+            let font = (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) ?? normalRunningFont
+            guard let pageFormat else { throw BarenError("Custom page-number expansion in plain footer is unsupported") }
+            let text = try pageFormat.label(pageNumber)
+            if let prefix = onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix {
+                let verso = twoSided && pageNumber.isMultiple(of: 2)
+                let mark = verso ? lastRunningMark.left ?? RunningHeadText() : firstRight
+                let folio = RunningHeadText(text: prefix + text)
+                let metrics = try textMetrics(for: font, at: footerSize)
+                let height = (mark.text + folio.text).utf8.compactMap { metrics.height(of: $0, at: footerSize) }.max() ?? 0
+                let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
+                    + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height)
+                let fields = verso ? [(folio, false), (mark, true)] : [(mark, false), (folio, true)]
+                for (field, right) in fields where !field.isEmpty {
+                    for run in try runningText(field, atRight: right, font: font, size: footerSize, baseline: baseline, role: "footer") {
+                        pages[index].appendRun(run)
+                    }
+                }
+            } else if !text.isEmpty {
+                let width = try widthOf(text, at: footerSize, font: font)
+                let folioMetrics = try textMetrics(for: font, at: footerSize)
+                let height = text.utf8.compactMap { folioMetrics.height(of: $0, at: footerSize) }.max() ?? 0
+                let run = GlyphRun(text: text, xSP: left + (textWidth - width + 1) / 2,
+                    ySP: top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
+                        + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height), sizeSP: footerSize,
+                    advanceSP: width, role: "footer", link: nil, source: nil, fontFace: font == .regular ? nil : font,
+                    glyphOffsetsSP: try glyphOffsets(text, at: footerSize, font: font))
+                pages[index].appendRun(run)
+            }
+        }
+    }
+
     private mutating func shipPage(at index: Int, breakPoint: PageBreakPoint? = nil,
                                   fullWidthFloatPage: Bool = false, dimensions: StandardOutputDimensions? = nil,
                                   outputStarted: Bool = false, floatOnly: Bool = false,
@@ -3105,85 +3205,8 @@ struct ParagraphLayout {
                 pages[index] = first.page
             }
         }
-        // The legacy text view is derived at its consumer. Recording it as
-        // another mark would add a synthetic node to the native column and
-        // make a real paired TeX mark appear to lack its token material.
-        let headings: [RunningMark] = marks.compactMap {
-            switch $0 {
-            case .running(let value): return value
-            case .tex(let value): return value.legacyRunningMark
-            }
-        }
-        let firstRight = headings.first?.right ?? lastRunningMark.right
-        for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
-        if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : onceClassHead {
-            let verso = twoSided && pageNumber.isMultiple(of: 2)
-            if let packClassHead {
-                packedRunningHeads[index] = try packClassHead(id, verso, pageNumber, textWidth, outputMarks,
-                    id < 0 ? nativeColumnMeasurementLayout() : nil)
-            }
-            guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
-            var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
-            if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
-            composed.appendContents(of: running.header, x: left, y: top - firstBaselineOffset - headSeparation)
-            if pageStyleInk != nil { composed.appendColor(.pop) }
-            composed.appendContents(of: pages[index], x: 0, y: 0)
-            if let footer = running.footer {
-                if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
-                let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
-                    + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + running.footerHeight)
-                composed.appendContents(of: footer, x: left, y: baseline)
-                if pageStyleInk != nil { composed.appendColor(.pop) }
-            }
-            writes = running.headerWrites + writes + running.footerWrites
-            pages[index] = composed
-        } else if (onceStyle ?? pageStyle) == .headings {
-            if let reason = onceStyle == nil ? unsupportedHead : onceHeadError ?? unsupportedHead { throw BarenError(reason) }
-            let isVerso = twoSided && pageNumber.isMultiple(of: 2)
-            guard let pageFormat else { throw BarenError("Custom page number in running head") }
-            let folio = try pageFormat.label(pageNumber)
-            let text = isVerso ? lastRunningMark.left ?? RunningHeadText() : firstRight
-            var heads: [GlyphRun] = []
-            let y = top - firstBaselineOffset - headSeparation
-            for (mark, font, right) in [(RunningHeadText(text: folio), normalRunningFont, !isVerso), (text, slantedRunningFont, isVerso)] where !mark.isEmpty {
-                heads += try runningText(mark, atRight: right, font: font, size: footerSize, baseline: y, role: "header")
-            }
-            pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: pageStyleInk)
-        }
-        if (onceStyle ?? pageStyle) == .plain {
-            if let ink = pageStyleInk { pages[index].appendColor(.pushRGB(ink)) }
-            defer { if pageStyleInk != nil { pages[index].appendColor(.pop) } }
-            if let reason = onceStyle == .plain ? oncePlainFolioError : plainFolioError { throw BarenError(reason) }
-            let footerSize = (onceStyle == .plain ? oncePlainSize : plainSize) ?? self.footerSize
-            let font = (onceStyle == .plain ? oncePlainRunningFont : plainRunningFont) ?? normalRunningFont
-            guard let pageFormat else { throw BarenError("Custom page-number expansion in plain footer is unsupported") }
-            let text = try pageFormat.label(pageNumber)
-            if let prefix = onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix {
-                let verso = twoSided && pageNumber.isMultiple(of: 2)
-                let mark = verso ? lastRunningMark.left ?? RunningHeadText() : firstRight
-                let folio = RunningHeadText(text: prefix + text)
-                let metrics = try textMetrics(for: font, at: footerSize)
-                let height = (mark.text + folio.text).utf8.compactMap { metrics.height(of: $0, at: footerSize) }.max() ?? 0
-                let baseline = top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
-                    + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height)
-                let fields = verso ? [(folio, false), (mark, true)] : [(mark, false), (folio, true)]
-                for (field, right) in fields where !field.isEmpty {
-                    for run in try runningText(field, atRight: right, font: font, size: footerSize, baseline: baseline, role: "footer") {
-                        pages[index].appendRun(run)
-                    }
-                }
-            } else if !text.isEmpty {
-                let width = try widthOf(text, at: footerSize, font: font)
-                let folioMetrics = try textMetrics(for: font, at: footerSize)
-                let height = text.utf8.compactMap { folioMetrics.height(of: $0, at: footerSize) }.max() ?? 0
-                let run = GlyphRun(text: text, xSP: left + (textWidth - width + 1) / 2,
-                    ySP: top - firstBaselineOffset + (nativeColumnDimensions?.height ?? textHeight)
-                        + max(footSkip, (nativeColumnDimensions?.depth ?? 0) + height), sizeSP: footerSize,
-                    advanceSP: width, role: "footer", link: nil, source: nil, fontFace: font == .regular ? nil : font,
-                    glyphOffsetsSP: try glyphOffsets(text, at: footerSize, font: font))
-                pages[index].appendRun(run)
-            }
-        }
+        try composeRunningMaterial(at: index, writes: &writes, marks: marks, outputMarks: outputMarks,
+                                   nativeColumnDimensions: nativeColumnDimensions)
         let locations = try pages[index].takeDeferredLocations()
         var occurrences: [Int: Int] = [:]
         let shipped = writes.map { id -> ShippedTeXOperation in

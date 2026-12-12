@@ -32,6 +32,15 @@ struct NativeStoredBoxMaterial {
     var writeMapping: [Int: Int] = [:]
 }
 
+// A layout is a large value. Keep each handoff snapshot immutable and
+// out of line so even a plain page does not reserve multiple layouts for
+// the optional custom-output paths on a Swift concurrency worker stack.
+@propertyWrapper
+final class ColumnSnapshot<Value> {
+    let wrappedValue: Value
+    init(wrappedValue: Value) { self.wrappedValue = wrappedValue }
+}
+
 struct NativeColumnMaterial {
     let nodes: [NativeColumnNode]
     let goal: Int64
@@ -42,8 +51,8 @@ struct NativeColumnMaterial {
     let entry: StandardOutputEntry
     // This contains actual stored/raw material and font metrics, without the
     // suspended document page or its output callbacks.
-    let measurementLayout: ParagraphLayout
-    var standardFrameLayout: ParagraphLayout? = nil
+    @ColumnSnapshot var measurementLayout: ParagraphLayout
+    @ColumnSnapshot var standardFrameLayout: ParagraphLayout? = nil
     var contributionSuffix: [NativeColumnNode] = []
     var suffixBoxCount: Int = 0
     var suffixDeferredOperations: [Int] = []
@@ -129,7 +138,7 @@ struct NativeColumnOutput {
     let depth: Int64
     let writes: [Int]
     let maximumDepth: Int64
-    let material: ParagraphLayout
+    @ColumnSnapshot var material: ParagraphLayout
     let pageDimensions: StandardOutputDimensions
 }
 
@@ -138,12 +147,12 @@ struct NativeColumnOutput {
 struct NativeCustomOutput {
     let pages: [BarenPage]
     let returnedPrefix: [(LayoutMark, SourcePoint)]
-    let material: ParagraphLayout
+    @ColumnSnapshot var material: ParagraphLayout
     let pageNumber: Int64
     let maximumDepth: Int64
     let verticalPageSize: Int64
     let customOutputAt: SourcePoint?
-    var standardFrameLayout: ParagraphLayout? = nil
+    @ColumnSnapshot var standardFrameLayout: ParagraphLayout? = nil
     var returnedMaterial: [NativeOutputContribution] = []
     var contributionSuffix: [NativeOutputContribution]? = nil
 }

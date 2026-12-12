@@ -97,12 +97,19 @@ struct TeXSourceTree {
             throw BarenError("Cannot enumerate TeX distribution")
         }
         var paths: [String: [String]] = [:], visited = 0
-        let start = directory.path.count + 1
         for case let url as URL in entries {
             visited += 1
             if visited.isMultiple(of: 1024) { try JobDeadline.check() }
             guard visited <= 300_000 else { throw BarenError("TeX distribution index exceeds 300000 entries") }
-            let relative = String(url.path.dropFirst(start))
+            // Foundation can enumerate /tmp under /private/tmp on Darwin.
+            // The enumerator's depth is relative to the requested directory
+            // even when the two URL paths spell their parent differently.
+            let depth = entries.level
+            let components = url.pathComponents
+            guard depth > 0, depth < components.count else {
+                throw BarenError("Invalid TeX distribution entry depth")
+            }
+            let relative = components.suffix(depth).joined(separator: "/")
             if let areas, let top = relative.split(separator: "/").first, !areas.contains(String(top)) {
                 entries.skipDescendants()
                 continue

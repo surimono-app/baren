@@ -22,6 +22,23 @@ final class SourceTreeAndJobTests: XCTestCase {
         try block(project, tree)
     }
 
+    #if os(macOS)
+    func testDistributionUnderTemporaryDirectoryAlias() throws {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/tmp").appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let path = "tex/latex/deep/package/article.cls"
+        let file = root.appendingPathComponent(path)
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("class".utf8).write(to: file)
+        for base in [root, URL(fileURLWithPath: "/private" + root.path)] {
+            let tree = try TeXSourceTree(root: base)
+            XCTAssertEqual(try tree.read("article.cls")?.origin, "texmf-dist/" + path)
+        }
+    }
+    #endif
+
     func testExplicitSourceTreePrecedenceAndPortableProject() throws {
         try withTree { project, tree in
             let build = try Baren.compileProject(entry:"paper.tex", root:project, texmf:tree)
