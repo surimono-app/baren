@@ -72,9 +72,11 @@ final class PostScriptBlackTests: XCTestCase {
         XCTAssertEqual(page.paths?.map(\.rgb), [nil])
         XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0, nil])
         XCTAssertEqual(page.paintOrder?.map(\.kind), ["run", "path", "run", "run"])
-        XCTAssertThrowsError(try document.classicDVI()) {
-            XCTAssertTrue(String(describing: $0).contains("vector"))
-        }
+        let output = String(decoding: try document.classicDVI(), as: UTF8.self)
+        let pathInk = try XCTUnwrap(output.range(of: "0.0 0.0 0.0 setrgbcolor"))
+        XCTAssertTrue(output[..<pathInk.lowerBound].contains("color rgb 1.0 0.0 0.0"))
+        XCTAssertTrue(output[pathInk.upperBound...].contains("stroke grestore"))
+        XCTAssertTrue(output[pathInk.upperBound...].contains("color rgb 0.0 0.0 0.0"))
         XCTAssertThrowsError(try compile("A" + start + black + line + end)) {
             XCTAssertTrue(String(describing: $0).contains("inside an active PGF section"))
         }

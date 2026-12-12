@@ -970,8 +970,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 48888,
-      "sha256": "3cdf13c701e39e57b46903cb81eac05bbb2afde259bcece29cf5713795395778",
+      "bytes": 49486,
+      "sha256": "ab9eb3de21fe00bb639c86e5df37b56023329be932fcd12cbd3aaf3c8038c9fa",
       "mode": "100644"
     },
     {
@@ -1078,8 +1078,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 17108,
-      "sha256": "2f28aefc39a7c59ba1e6601d125da6373ba09777f21a581e813ae5caa4e86f1b",
+      "bytes": 17844,
+      "sha256": "0479bdee0adf14e6383096b0bacbf0186382beffe40ee9341c3073086b0068c3",
       "mode": "100644"
     },
     {
@@ -1116,6 +1116,12 @@
       "path": "Sources/BarenCore/DVIPaperEncoding.swift",
       "bytes": 5189,
       "sha256": "23f7c3fbd05fcdeb4542ac1944c2dd25ddc6a75d4ebe4df840dc5fc759ce36ca",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/DVIPathEncoding.swift",
+      "bytes": 3833,
+      "sha256": "1076ff3e2851d69e983251b69447454492ab888cb5abd0d09401bccf1cae0100",
       "mode": "100644"
     },
     {
@@ -4161,6 +4167,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/DVIPathEncodingTests.swift",
+      "bytes": 5830,
+      "sha256": "d11215856bd6dd5485b0c9b3b105a73846041bdaa6d97758860c167a7b1c1c10",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
       "bytes": 6169,
       "sha256": "2295c4627dd961597649362f74be3586c1a127b9e7c3c5d03d344d567b26c46a",
@@ -5332,8 +5344,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PostScriptBlackTests.swift",
-      "bytes": 6933,
-      "sha256": "ab060aa21744757c2d7811b6304a6207cfdc48ac179d34ad657f1a36421b6750",
+      "bytes": 7212,
+      "sha256": "c2bf93fcc7046b5387863d55158ae7a08d2f26db748780c8ebbb850c2666a4d7",
       "mode": "100644"
     },
     {
@@ -7876,8 +7888,8 @@
     },
     {
       "path": "Tests/Fixtures/dvi-color-components/README.md",
-      "bytes": 5016,
-      "sha256": "f2ad8ef003e68d5ad64286ea0a9542a477ff1edb2e62a759547a17fbb6054417",
+      "bytes": 5128,
+      "sha256": "a9b3daad3c40706de1b042e1c755ad7bc751217dee2ef8ca653dffbaca73e353",
       "mode": "100644"
     },
     {
@@ -15911,7 +15923,7 @@
     {
       "path": "Tests/Fixtures/graphics-rotation/README.md",
       "bytes": 3641,
-      "sha256": "c5b7e88a7c502f298aad611c1d8f5cc70efdf1b153353dfeb71dd6390dec9970",
+      "sha256": "14c1ec71b6658383a89d825df78d4f6d90ac3914ab3881eb98090668f626e2d0",
       "mode": "100644"
     },
     {
@@ -24454,8 +24466,8 @@
     },
     {
       "path": "Tests/Fixtures/pgf-nested-picture/README.md",
-      "bytes": 2391,
-      "sha256": "d56bec5e9c4e1c171158bcacb9b2e67d920730e56fb13ee2843ad432974e113a",
+      "bytes": 2559,
+      "sha256": "04c1d9e968dbfdde2084537a22625306667d65eac3ea0da2e0c0069dff47f853",
       "mode": "100644"
     },
     {
@@ -24496,8 +24508,8 @@
     },
     {
       "path": "Tests/Fixtures/pgf-rgb-components/README.md",
-      "bytes": 3474,
-      "sha256": "7ce56ca8123f1f74cf3cc94ef6282a2ed8f40364dac161dc3029f71f26ff1bb2",
+      "bytes": 3580,
+      "sha256": "fde38684e4618011e028b93bece5418ba24ecd5d7b9addd835cdcb32e2ed8d5c",
       "mode": "100644"
     },
     {
@@ -24556,8 +24568,8 @@
     },
     {
       "path": "Tests/Fixtures/pgf-text-box/README.md",
-      "bytes": 4743,
-      "sha256": "e1853c17f59de997457ca77afb636a97a10c2aee3107ee34b065cdffe7d65d12",
+      "bytes": 4888,
+      "sha256": "1fcde461af2132282b88d4c8ac014500960ae5074ad557ff4a7ca917341eb942",
       "mode": "100644"
     },
     {
@@ -24664,8 +24676,8 @@
     },
     {
       "path": "Tests/Fixtures/postscript-black/README.md",
-      "bytes": 4096,
-      "sha256": "9094dd6ff1c1b8b7a6e5fe316358b8ac79fa1b767e869d78cfaf731bacb26d82",
+      "bytes": 4092,
+      "sha256": "4140804005214592cef0e50b49d16892fe6a92c77c802891893b9356781d8e2c",
       "mode": "100644"
     },
     {
@@ -31000,8 +31012,8 @@
     },
     {
       "path": "Tools/README.md",
-      "bytes": 10238,
-      "sha256": "222c7d6dafbab2358989d2fe67ecf9017288395f65e441a20edd4fef1ca8ed82",
+      "bytes": 10258,
+      "sha256": "222b63cd285810b9ca504fea8c9acb21c0f2381cc2a2380c8bc3c3fb3ea4b3e8",
       "mode": "100644"
     },
     {
@@ -31161,6 +31173,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/dvi_paths.py",
+      "bytes": 9052,
+      "sha256": "60e7599ab77bd417c44fdd77f764548c7b12a79b2ef724c85fb87b50c87b5e8f",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/font_layout_reference.py",
       "bytes": 2046,
       "sha256": "c733f7ead69d5fb29ae16133253d9bf41267960fe7c2b15c8e63b2be5b3d9156",
@@ -31254,6 +31272,12 @@
       "path": "Tools/test_dvi_import.py",
       "bytes": 10675,
       "sha256": "111e8724b70fe63e8bec4e16fd0c303d71f29c2990019b8cf934d6c0d03e7a17",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_dvi_paths.py",
+      "bytes": 2839,
+      "sha256": "3ae09739359073bdd77d3c5cfc4136afce5b57da7f1734fb52eb5b680b71bd82",
       "mode": "100644"
     },
     {
@@ -31372,8 +31396,8 @@
     },
     {
       "path": "Tools/verify_dvi_color_components.py",
-      "bytes": 28991,
-      "sha256": "9328fec94559328f9d646e2903cc1e86712950c6be5c76e1bc5c8c0dde07b68a",
+      "bytes": 29564,
+      "sha256": "d65e508697840e0f96d6031c6f8b8b95a904f3a72165fe306558ef64ce4d5e6d",
       "mode": "100644"
     },
     {
@@ -31858,20 +31882,20 @@
     },
     {
       "path": "Tools/verify_pgf_nested_picture.py",
-      "bytes": 11114,
-      "sha256": "d95ee3b2e3b733f9b4ab1d5415fde9846a4ba439dbd1c3b0cb8b1a1a65b6c06b",
+      "bytes": 10994,
+      "sha256": "b81ccfc8cb7c70fc927f03d2348f205cc5c06e251582e481a2a51693a6edd05f",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_pgf_rgb_components.py",
-      "bytes": 14129,
-      "sha256": "e6bd01e04714f79a53e3a4cfc9b96ec980506b5e07ac1bacaaaa07f3ab7cfe30",
+      "bytes": 14490,
+      "sha256": "520c5c3472ae10c9296d00065fa30056c7e1a44d6416eef261ba0592eec74e79",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_pgf_text_box.py",
-      "bytes": 16546,
-      "sha256": "7610a5c39571c604e7a708cd2e6ec12ca15512a7a48d8d26307314c5b4dfc48d",
+      "bytes": 18316,
+      "sha256": "79564f3af74d89bb6881e3667159df70c04b043321d55aea807bff964b2e745c",
       "mode": "100644"
     },
     {

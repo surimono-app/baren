@@ -16,7 +16,7 @@ from serve_playground import reference_runtime
 from verify_document_view import command
 from verify_graphics_rotation import geometry
 from verify_pdf_glyph_unicode import original_run
-from verify_pgf_text_box import (DVIPS_ARGUMENTS, PAPER, compare_pdf, page_paint,
+from verify_pgf_text_box import (DVIPS_ARGUMENTS, PAPER, check_export, compare_pdf, page_paint,
                                  pdf_paint, svg_paint as glyph_svg_paint)
 from verify_postscript_black import driver_environment
 
@@ -141,7 +141,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
                     all(box == [0, 0] + reference['physicalMediaBP'] for box in original['mediaBoxesBP'])}
             output = directory / 'native'
             options = ['--texmf', str(dist), '--latex-engine', 'latex', '--font-profile', 'computer-modern']
-            native = subprocess.run([str(cli), 'build', str(source), *options, '--emit', 'json,html', '-o', str(output)],
+            native = subprocess.run([str(cli), 'build', str(source), *options, '--emit', 'json,html,dvi', '-o', str(output)],
                                     capture_output=True, text=True, timeout=90)
             row['nativeExit'] = native.returncode
             if native.returncode:
@@ -160,9 +160,8 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             subprocess.run(['node', str(ROOT / 'Tools/prerender.mjs'), str(output / 'index.html'), '-o', str(static)],
                            capture_output=True, timeout=90, check=True)
             row['svgPaintEqual'] = svg_paint(static.read_text()) == painted
-            export = subprocess.run([str(cli), 'build', str(source), *options, '--emit', 'dvi', '-o', str(directory / 'dvi-export')],
-                                    capture_output=True, text=True, timeout=90)
-            row['dviBoundaryMatchesExpected'] = export.returncode == 1 and 'vector' in export.stderr.lower()
+            row.update(check_export(directory, document, dist, driver_env,
+                                    original, reference['pdfToleranceBP']))
             if wasm:
                 request = subprocess.run([str(cli), 'project', str(source), *options], capture_output=True, timeout=90, check=True)
                 path = directory / 'project.json'
@@ -178,7 +177,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
             'pdfObservationPyMuPDFVersion': fitz.VersionBind,
             'frozenExpectationsSHA256': sha(FIXTURES / 'expected.json'), 'cases': rows,
             'allChecksPass': bool(rows) and all(row['allChecksPass'] for row in rows),
-            'scope': 'Nested PGF pictures inside suspended translation-only text boxes; exact untransformed DVI placement, independent original PDF paint with the frozen device tolerance, exact SVG/IR paint and optional Native/Wasm document and auxiliary parity. Direct-PDF PGF and WebKit PDF are not accepted by this family.'}
+            'scope': 'Nested PGF pictures inside suspended translation-only text boxes; exact untransformed DVI placement, independent original PDF paint with the frozen device tolerance, exact SVG/IR paint, DVI re-export and its dvips PDF, and optional Native/Wasm document and auxiliary parity. Direct-PDF PGF and WebKit PDF are not accepted by this family.'}
 
 
 if __name__ == '__main__':

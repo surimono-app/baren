@@ -57,8 +57,9 @@ exactly once. This specifically checks the reconstruction of a carried prefix.
 `Tools/verify_dvi_color_components.py` checks nominal components, exact original
 DVI placement, geometry within 0.02 bp, the compatible packed field, embedded
 HTML JSON, static SVG, and the optional full Native/Wasm document and auxiliary
-result. Non-vector cases also check the emitted DVI. Vector DVI export remains
-outside this finite scope.
+result. The frozen `dviExportExpected` flag selects the ordinary color
+observer for the original non-vector set. The other six cases now check the
+exported paths, text, rules and paint order with `Tools/dvi_paths.py`.
 
 The physical PDF gate additionally requires exact observed RGB equality. PDF
 color quantization, DeviceGray conversion, and the original named CMYK black

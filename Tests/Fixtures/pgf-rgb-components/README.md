@@ -55,6 +55,7 @@ preservation, and full Native/Wasm document and auxiliary equality when Wasm is
 provided. PDF geometry is also reported independently so a color difference
 does not hide its numerical result.
 
-DeviceGray color management, general CMYK conversion, vector DVI export,
-arbitrary PostScript, and whole-manuscript physical PDF acceptance remain
-separate requirements.
+The DVI export observer checks nominal inks and the number of paths in the
+frozen paint record, including the text-only case. DeviceGray color management,
+general CMYK conversion, arbitrary PostScript and whole-manuscript physical PDF
+acceptance remain separate requirements.

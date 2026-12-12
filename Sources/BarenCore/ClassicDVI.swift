@@ -5,7 +5,7 @@ import Foundation
 #endif
 
 extension PageDocument {
-    /// DVI v2 shipout of positioned, encoded CM/TS1 glyphs and rules.
+    /// DVI v2 shipout of encoded glyphs, rules and typed dvips paths.
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
         var writer = ClassicDVIWriter()
@@ -89,12 +89,16 @@ private struct ClassicDVIWriter {
         if newY != y { data.append(160); try word(newY - y); y = newY }
     }
 
-    mutating func setInk(_ rgb: Int?, components: RGBComponents?) throws {
+    func checkedInk(_ rgb: Int?, components: RGBComponents?) throws -> RGBComponents {
         guard rgb.map({ (0...0xffffff).contains($0) }) ?? true else { throw error("invalid RGB color") }
         if let components, let rgb, components.packed != rgb {
             throw error("RGB components do not match their packed projection")
         }
-        let next = components ?? RGBComponents(packed: rgb ?? 0)
+        return components ?? RGBComponents(packed: rgb ?? 0)
+    }
+
+    mutating func setInk(_ rgb: Int?, components: RGBComponents?) throws {
+        let next = try checkedInk(rgb, components: components)
         if next == ink { return }
         let channels = next.values.map { String($0) }
         try special("color rgb " + channels.joined(separator: " "))
@@ -260,9 +264,12 @@ private struct ClassicDVIWriter {
     mutating func page(_ page: BarenPage, number: Int, previous: Int64, headers: [String], pgfPrologs: [Int], documentView: String?, emptyCatalogPutCount: Int) throws {
         let width = page.mediaWidthSP ?? page.widthSP
         let height = page.mediaHeightSP ?? page.heightSP
-        guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil,
-              page.paths?.isEmpty != false else {
-            throw error("unsupported paper or vector path")
+        guard width > 0, height > 0, Int32(exactly: width) != nil, Int32(exactly: height) != nil else {
+            throw error("unsupported paper")
+        }
+        let paths = page.paths ?? []
+        guard paths.isEmpty || page.paintOrder != nil else {
+            throw error("vector paths require explicit paint order")
         }
         maxWidth = max(width, maxWidth)
         maxHeight = max(height, maxHeight)
@@ -283,17 +290,23 @@ private struct ClassicDVIWriter {
         for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
         try navigation(page, height: height)
         if let order = page.paintOrder {
-            var runs = Set<Int>(), rules = Set<Int>()
+            var runs = Set<Int>(), rules = Set<Int>(), paintedPaths = Set<Int>()
             for step in order {
                 switch step.kind {
                 case "run" where page.runs.indices.contains(step.index) && runs.insert(step.index).inserted:
                     try run(page.runs[step.index])
                 case "rule" where page.rules.indices.contains(step.index) && rules.insert(step.index).inserted:
                     try rule(page.rules[step.index])
+                case "path" where paths.indices.contains(step.index) && paintedPaths.insert(step.index).inserted:
+                    let path = paths[step.index]
+                    let color = try checkedInk(path.rgb, components: path.rgbComponents)
+                    try move(oneInchSP, oneInchSP)
+                    try special(DVIPathEncoding.payload(for: path, color: color))
                 default: throw error("unsupported or invalid paint operation: " + step.kind)
                 }
             }
-            guard runs.count == page.runs.count, rules.count == page.rules.count else { throw error("incomplete paint order") }
+            guard runs.count == page.runs.count, rules.count == page.rules.count,
+                  paintedPaths.count == paths.count else { throw error("incomplete paint order") }
         } else {
             for item in page.rules { try rule(item) }
             for item in page.runs { try run(item) }

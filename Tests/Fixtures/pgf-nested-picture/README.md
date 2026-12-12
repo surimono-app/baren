@@ -17,8 +17,10 @@ vertices, widths and RGB ink with the frozen 0.02 bp device tolerance. HTML's
 embedded document and prerendered SVG paint must equal the resolved IR. An
 inferred selectable space is excluded only when it is a single unpainted space
 with the renderer's strict marker; all adjacent glyph positions remain compared.
-An optional Wasm run compares the complete document and auxiliary output. Vector
-DVI export must retain its explicit diagnostic.
+An optional Wasm run compares the complete document and auxiliary output.
+The exporter preserves the resolved drawing order. Its DVI geometry, nominal
+ink and printed dvips result are checked separately. The translated case
+is printed again with different horizontal and vertical offsets at 137%.
 
 The finite protocol permits a child only while its parent is suspended for DVI
 text and has no unpainted path. Active-section nesting, incomplete picture

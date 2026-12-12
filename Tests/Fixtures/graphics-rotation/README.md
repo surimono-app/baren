@@ -36,8 +36,8 @@ manuscript PostScript bytes are not executed or copied into the output.
 
 This is a bounded driver interface. General angles, scale/shear transforms,
 rotation scopes crossing physical pages, and rotation nodes crossing an active
-PGF section are unsupported. Classic DVI still diagnoses vector paths rather
-than dropping them. See the [landscape fixtures](../landscape-output/README.md)
+PGF section are unsupported. Classic DVI emits the resolved page-space paths
+in the paint order. See the [landscape fixtures](../landscape-output/README.md)
 for real column handling. The optional `pdftex` profile rejects raw DVI
 specials and uses the graphics package's save, matrix and restore operations.
 The matrix must be an exact multiple of a quarter turn inside a saved scope.
