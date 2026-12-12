@@ -243,7 +243,10 @@ extension EngineJob {
             let customSelection = try Self.floatColumnHelpers.contains {
                 try !hasKernelMeaning(controlToken($0), named: $0)
             }
-            let liveFloatHelper = try customSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
+            // A class running head needs the same live output group as a
+            // wrapped @opcol, including on a final float-only page.
+            let liveFloatHelper = try customSelection || (state.classHeadID ?? 0) < 0
+                || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
             // The initial empty vbox runs before output. Its hook can install
             // the first live helper, even when the helpers still have their
             // kernel meanings at selection time.
