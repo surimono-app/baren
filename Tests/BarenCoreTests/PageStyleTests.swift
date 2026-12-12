@@ -45,6 +45,47 @@ final class PageStyleTests: XCTestCase {
         XCTAssertEqual(doc.pages.count,2)
     }
 
+    func testInitialFormatExposesEmptyPageFieldsBeforeClassCode() throws {
+        let cls = #"""
+        \def\initial#1{\ifx#1\@empty\typeout{BLANK}\else\errmessage{Expected empty page field}\fi}
+        \initial\@oddhead\initial\@evenhead\initial\@oddfoot\initial\@evenfoot
+        \ifx\@mkboth\@gobbletwo\typeout{NO-MARKS}\else\errmessage{Unexpected mark handler}\fi
+        \@mkboth{\errmessage{Left}}{\errmessage{Right}}
+        \renewcommand\@oddhead{First}
+        {\renewcommand\@oddhead{Local}\typeout{WITHIN=\@oddhead}}
+        \typeout{AFTER=\@oddhead}
+        \pagestyle{plain}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: [
+            "proof.cls": cls, "main.tex": #"\documentclass{proof}\begin{document}X\end{document}"#
+        ])
+        XCTAssertEqual(doc.messages, ["BLANK", "BLANK", "BLANK", "BLANK", "NO-MARKS",
+                                      "WITHIN=Local", "AFTER=First"])
+        XCTAssertEqual(footers(doc), ["1"])
+        XCTAssertFalse(doc.pages.flatMap(\.runs).contains { $0.role == "header" })
+    }
+
+    func testInitialPageFieldsCanBeSavedBeforeTheClassSelectsAStyle() throws {
+        let tex = #"""
+        \makeatletter
+        \let\originalfoot\@oddfoot
+        \renewcommand\@evenhead{Title}
+        \typeout{EARLY=\@evenhead}
+        \makeatother
+        \documentclass{baren}
+        \makeatletter
+        \pagestyle{plain}
+        \ifx\originalfoot\@empty\typeout{SAVED}\fi
+        \ifx\@oddfoot\@empty\errmessage{Missing footer}\fi
+        \ifx\@evenhead\@empty\typeout{CLEARED}\fi
+        \makeatother
+        \begin{document}A\newpage\thispagestyle{empty}B\newpage C\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": tex])
+        XCTAssertEqual(doc.messages, ["EARLY=Title", "SAVED", "CLEARED"])
+        XCTAssertEqual(footers(doc), ["1", nil, "3"])
+    }
+
     func testPlainAndEmptyAliasesExposeClassStyleDefinitions() throws {
         let classCode = #"""
         \let\ps@paper\ps@plain \let\ps@blank\ps@empty
