@@ -1,6 +1,60 @@
 // The native builder and TeX box primitives share one job and one material
 // identity space. Only their layout consumption contexts are separated.
 extension EngineJob {
+    // An admitted here-float has already consumed its register's vbox.
+    // The stock make-column program returns the *empty* register to the
+    // free list. Keep that program observable, including the count flags.
+    private func exposeInTextFloatRegisters(_ column: NativeColumnMaterial) throws {
+        let boxes = column.nodes.compactMap { node -> NativeInTextFloat? in
+            if case .inTextFloat(let box) = node { return box }
+            return nil
+        }
+        guard !boxes.isEmpty else { return }
+        guard sameMeaning(controlToken("@midlist"), controlToken("@empty")),
+              case .macro(let free)? = getMeaning(controlToken("@freelist")),
+              free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
+              free.documentArguments == nil, !free.isOuter,
+              free.body.count >= 2 * boxes.count else {
+            throw fail("Unavailable in-text float registers during native column handoff")
+        }
+        var registers: [Int] = []
+        for (index, box) in boxes.enumerated() {
+            let marker = free.body[2 * index]
+            let register = free.body[2 * index + 1]
+            guard marker.symbol == .control("@elt"), !marker.protected, !marker.frozenRelax,
+                  case .control(let name) = register.symbol, name.hasPrefix("bx@"),
+                  !register.protected, !register.frozenRelax,
+                  case .characterConstant(let number)? = getMeaning(register),
+                  try hasKernelMeaning(register, named: name),
+                  !registers.contains(number), state.boxes[number] == nil else {
+                throw fail("Unsupported in-text float register during native column handoff", at: box.source)
+            }
+            registers.append(number)
+        }
+        for (number, box) in zip(registers, boxes) {
+            try writeCount(number, value: box.registerCount, global: true)
+        }
+        setTokenMacro("@midlist", Array(free.body.prefix(2 * boxes.count)), global: true)
+        setTokenMacro("@freelist", Array(free.body.dropFirst(2 * boxes.count)), global: true)
+    }
+
+    // Pack from the original children in the isolated column layout. Packing
+    // gives each stored write a new ID. The provisional page never ships it.
+    func packNativeInTextFloat(_ original: NativeInTextFloat, children: [PackedVerticalNode],
+                               in layout: inout ParagraphLayout) throws -> StoredHorizontalBox {
+        let previous = pageProbe
+        defer { pageProbe = previous }
+        pageProbe = layout
+        let box = try packVerticalNodes(children, to: .natural, maxDepth: 0, at: original.source,
+                                        observesPacking: false)
+        guard box.height == original.height, box.depth == 0,
+              box.writes.count == original.operations.count, let packed = pageProbe else {
+            throw fail("In-text float dimensions or writes changed during native column handoff", at: original.source)
+        }
+        layout = packed
+        return box
+    }
+
     func needsLiveNativeColumnOutput() throws -> Bool {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.
@@ -65,6 +119,7 @@ extension EngineJob {
                 throw fail("Missing native column stream operation", at: source)
             }
         }
+        try exposeInTextFloatRegisters(column)
         let oldLayout = pageProbe
         let oldIndex = pageProbeIndex
         let firstEvent = events.count
@@ -90,7 +145,7 @@ extension EngineJob {
             if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
-        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID) {
+        let nodes = try column.install(in: &measurement, allocateID: allocateBoxID, packFloat: packNativeInTextFloat) {
             let id = try self.queueOperation(.init(operation: .write(-1, []), point: source), stored: true)
             return .deferredIO(id, savesPosition: false, source)
         }

@@ -4,6 +4,7 @@
 enum NativeColumnNode {
     case line(NativeParagraphLineMaterial)
     case box(NativeStoredBoxMaterial)
+    case inTextFloat(NativeInTextFloat)
     case glue(TeXGlue)
     case kern(Int64)
     case penalty(Int64)
@@ -17,6 +18,14 @@ enum NativeColumnNode {
         default: return false
         }
     }
+}
+
+struct NativeInTextFloat {
+    let children: [NativeColumnNode]
+    let height: Int64
+    let source: SourcePoint
+    let operations: [Int]
+    let registerCount: Int64
 }
 
 // The rendered occurrence owns pending copies, while the original box owns
@@ -58,10 +67,15 @@ struct NativeColumnMaterial {
     var suffixDeferredOperations: [Int] = []
 
     var deferredOperations: [Int] {
+        Self.operations(in: nodes)
+    }
+
+    static func operations(in nodes: [NativeColumnNode]) -> [Int] {
         nodes.flatMap { node -> [Int] in
             switch node {
             case .line(let line): return line.deferredOperations
             case .box(let material): return material.pendingOperations
+            case .inTextFloat(let box): return box.operations
             case .mark(let mark, _): return mark.deferredOperationID.map { [$0] } ?? []
             default: return []
             }
@@ -69,8 +83,19 @@ struct NativeColumnMaterial {
     }
 
     var unsupportedReasons: [String] {
-        var reasons = nodes.compactMap { node -> String? in
+        var reasons = Self.unsupportedNodes(nodes)
+        if hasFloatingMaterial { reasons.append("Floating material requires a separate ownership handoff") }
+        return reasons
+    }
+
+    static func unsupportedNodes(_ nodes: [NativeColumnNode]) -> [String] {
+        nodes.compactMap { node -> String? in
             switch node {
+            case .inTextFloat(let box):
+                guard operations(in: box.children) == box.operations else {
+                    return "In-text float stream operations do not match its original nodes"
+                }
+                return unsupportedNodes(box.children).first
             case .unsupported(let reason): return reason
             case .mark(.footnote, _): return "A footnote insertion has no native column node handoff"
             case .mark(.float, _): return "A float has no native column node handoff"
@@ -84,18 +109,27 @@ struct NativeColumnMaterial {
             default: return nil
             }
         }
-        if hasFloatingMaterial { reasons.append("Floating material requires a separate ownership handoff") }
-        return reasons
     }
 
     func install(in layout: inout ParagraphLayout, allocateID: () -> Int,
+                 packFloat: (NativeInTextFloat, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                  emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
         guard unsupportedReasons.isEmpty else {
             throw BarenError("Incomplete native column material: " + unsupportedReasons.joined(separator: "; "))
         }
+        return try installNodes(nodes, in: &layout, allocateID: allocateID, packFloat: packFloat, emptyWrite: emptyWrite)
+    }
+
+    private func installNodes(_ nodes: [NativeColumnNode], in layout: inout ParagraphLayout, allocateID: () -> Int,
+                              packFloat: (NativeInTextFloat, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
+                              emptyWrite: () throws -> PackedVerticalNode) throws -> [PackedVerticalNode] {
         var result: [PackedVerticalNode] = []
         for node in nodes {
             switch node {
+            case .inTextFloat(let box):
+                let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
+                                                packFloat: packFloat, emptyWrite: emptyWrite)
+                result.append(.box(try packFloat(box, children, &layout)))
             case .line(let line): result.append(.box(try line.install(as: allocateID(), in: &layout)))
             case .box(let material):
                 let box = material.box

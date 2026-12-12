@@ -50,6 +50,98 @@ final class NativeColumnOutputTests: XCTestCase {
             "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
             "probe.cls": initial], fontProfile: .computerModern)
     }
+    private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \intextsep=12pt plus 2pt minus 2pt
+        \newbox\held\let\kernelmake\@makecol
+        \def\@makecol{%
+          \typeout{MID:\meaning\@midlist}%
+          \typeout{FLAGS:\the\count\bx@A/\the\count\bx@B}%
+          \#(action)\kernelmake
+          \typeout{AFTER:\meaning\@midlist}}
+        \pagestyle{empty}\#(before)
+        \begin{document}
+        \#(body)
+        \par\clearpage
+        \end{document}
+        """#
+        return try compile(source)
+    }
+
+    private let here = #"""
+    \noindent Ag\par
+    \begin{figure}[h]
+    \noindent Float\write16{FLOAT:one}
+    \end{figure}
+    \noindent Bg
+    """#
+
+    func testInTextBoxRetainsOriginalChildrenAndRegisters() throws {
+        let doc = try inTextColumn(here)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AgFloatBg")
+        // The pinned article output places all three baselines independently.
+        let rows = Set(doc.pages.flatMap(\.runs).map(\.ySP)).sorted()
+        XCTAssertEqual(rows.map { $0 - rows[0] }, [0, 1_368_974, 2_814_407])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MID:") }, [#"MID:macro:->\@elt \bx@A "#])
+        XCTAssertTrue(doc.messages.contains("FLAGS:49/0"))
+        XCTAssertTrue(doc.messages.contains("AFTER:macro:->"))
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:one"])
+    }
+
+    func testInTextBoxFollowsCopyDiscardAndRepacking() throws {
+        for (action, text, calls) in [
+            (#"\setbox\held\copy255\setbox255\vbox{\box\held\box255}"#, "AgFloatBgAgFloatBg", 2),
+            (#"\setbox\held\box255\setbox255\vbox{\hbox{Only}}"#, "Only", 0),
+            (#"\setbox255\vbox{\unvbox255\kern3pt}\wd255=300pt"#, "AgFloatBg", 1)
+        ] {
+            let doc = try inTextColumn(here, action: action)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), text)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FLOAT:") }, Array(repeating: "FLOAT:one", count: calls))
+        }
+    }
+
+    func testInlineFloatMigratesAfterBothWritesOnItsContainingLine() throws {
+        let doc = try inTextColumn(#"""
+        \noindent Ag\write16{MARK:L1} \begin{figure}[h]\noindent Float\write16{FLOAT:one}\end{figure}\write16{MARK:L2} text A text B text C text D text E text F text G text H text I text J text K text L text M text N text O text P text Q text R text S text T\par\noindent Bg
+        """#)
+        let trace = doc.messages.filter { $0.hasPrefix("MARK:") || $0.hasPrefix("FLOAT:") }
+        XCTAssertEqual(trace, ["MARK:L1", "MARK:L2", "FLOAT:one"])
+        let page = try XCTUnwrap(doc.pages.first)
+        let start = try XCTUnwrap(page.runs.first)
+        let text = try XCTUnwrap(page.runs.first { $0.text == "t" })
+        XCTAssertEqual(text.xSP - start.xSP, 1_254_864)
+        let rows = Set(page.runs.map(\.ySP)).sorted()
+        XCTAssertEqual(rows.map { $0 - start.ySP }, [0, 1_368_974, 2_814_407, 3_600_839])
+    }
+
+    func testInTextBoxesRetainOrderAcrossPageBreaksAndReleaseTheirRegisters() throws {
+        let second = here.replacingOccurrences(of: "one", with: "two")
+        let combined = try inTextColumn(here + #"\par "# + second)
+        XCTAssertTrue(combined.messages.contains(#"MID:macro:->\@elt \bx@A \@elt \bx@B "#))
+        XCTAssertTrue(combined.messages.contains("FLAGS:49/49"))
+        XCTAssertEqual(combined.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:one", "FLOAT:two"])
+        let split = try inTextColumn(here + #"\clearpage "# + second)
+        XCTAssertEqual(split.pages.count, 2)
+        XCTAssertEqual(split.messages.filter { $0.hasPrefix("MID:") },
+                       [#"MID:macro:->\@elt \bx@A "#, #"MID:macro:->\@elt \bx@B "#])
+        XCTAssertEqual(split.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:one", "FLOAT:two"])
+    }
+
+    func testInTextTransferDoesNotHideOtherQueuesOrReplacementOutput() throws {
+        for option in ["t", "b", "p"] {
+            XCTAssertThrowsError(try inTextColumn(here.replacingOccurrences(of: "[h]", with: "[" + option + "]"))) {
+                XCTAssertTrue(String(describing: $0).contains("Floating material requires a separate ownership handoff"), "\($0)")
+            }
+        }
+        XCTAssertThrowsError(try inTextColumn(here, before: #"\output{\shipout\box255}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("custom output routine"), "\($0)")
+        }
+    }
+
     @discardableResult
     private func compare(_ name: String) throws -> PageDocument {
         let expected = try JSONDecoder().decode(Reference.self,
