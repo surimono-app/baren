@@ -10,6 +10,7 @@ enum NativeColumnNode {
     case penalty(Int64)
     case mark(LayoutMark, SourcePoint)
     case emptyWrite
+    case emptyVBox
     case unsupported(String)
 
     var discardableAtPageTop: Bool {
@@ -86,8 +87,9 @@ struct NativeColumnMaterial {
     var suffixBoxCount: Int = 0
     var suffixDeferredOperations: [Int] = []
     // Detached from the placement queue, not children of box 255. The
-    // clear-page output routine sees them only through the register list.
+    // column or clear-page program sees them through the register lists.
     var floatQueues: NativeFloatQueues?
+    var marginDestinations: [String] = []
     // footins is separate from box 255. Its writes are still pending copies
     // until the original insertion lists have been packed and checked.
     var footnotes: [ColumnFootnote] = []
@@ -118,9 +120,10 @@ struct NativeColumnMaterial {
         var reasons = Self.unsupportedNodes(nodes)
         if let floatQueues {
             reasons += Self.unsupportedNodes(floatQueues.inPlacementOrder.map(NativeColumnNode.inTextFloat))
-        } else if !waitingFloats.isEmpty {
+        }
+        if !waitingFloats.isEmpty {
             reasons += Self.unsupportedNodes(waitingFloats.map(NativeColumnNode.inTextFloat))
-        } else if hasFloatingMaterial {
+        } else if hasFloatingMaterial, floatQueues == nil {
             reasons.append("Floating material requires a separate ownership handoff")
         }
         return reasons
@@ -158,11 +161,11 @@ struct NativeColumnMaterial {
         return try installNodes(nodes, in: &layout, allocateID: allocateID, packFloat: packFloat, emptyWrite: emptyWrite)
     }
 
-    func installDeferredFloats(in layout: inout ParagraphLayout, allocateID: () -> Int,
+    func installFloats(_ boxes: [NativeFloatBox], in layout: inout ParagraphLayout, allocateID: () -> Int,
                                packFloat: (NativeFloatBox, [PackedVerticalNode], inout ParagraphLayout) throws -> StoredHorizontalBox,
                                emptyWrite: () throws -> PackedVerticalNode) throws -> [StoredHorizontalBox] {
         var result: [StoredHorizontalBox] = []
-        for box in floatQueues?.inPlacementOrder ?? waitingFloats {
+        for box in boxes {
             let children = try installNodes(box.children, in: &layout, allocateID: allocateID,
                                            packFloat: packFloat, emptyWrite: emptyWrite)
             result.append(try packFloat(box, children, &layout))
@@ -195,6 +198,7 @@ struct NativeColumnMaterial {
             case .kern(let amount): result.append(.kern(amount))
             case .penalty(let penalty): result.append(.penalty(penalty))
             case .emptyWrite: result.append(try emptyWrite())
+            case .emptyVBox: result.append(.box(.emptyVerticalBox(id: allocateID())))
             case .mark(let mark, let source):
                 switch mark {
                 case .pageMark(.tex(let value)): result.append(.mark(value, source))

@@ -27,12 +27,84 @@ extension EngineJob {
                 io.storedWrites[id] = pending
             }
         }
-        let boxes = try column.installDeferredFloats(in: &layout, allocateID: allocateBoxID,
+        let boxes = try column.installFloats(column.waitingFloats, in: &layout, allocateID: allocateBoxID,
                                                      packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
         guard try boxes.flatMap({ try layout.nativeColumnDestinations(in: $0) }) == column.waitingDestinations else {
             throw fail("The waiting float destinations do not match their registers")
         }
         return boxes
+    }
+
+    struct MarginRegisters {
+        let releases: [NativeFloatRegister]
+        let free: [TeXSymbol]
+        let hasWaiting: Bool
+    }
+
+    func exposeMarginFloats(_ column: NativeColumnMaterial, in layout: inout ParagraphLayout,
+                            emptyWrite: () throws -> PackedVerticalNode) throws -> MarginRegisters? {
+        guard let queues = column.floatQueues else { return nil }
+        let items = queues.inPlacementOrder
+        let mid = column.nodes.compactMap { node -> NativeFloatRegister? in
+            if case .inTextFloat(let box) = node { return box.register }
+            return nil
+        }
+        let releases = mid + items.map(\.register)
+        let all = releases + column.waitingFloats.map(\.register)
+        guard queues.deferred.isEmpty, !items.isEmpty,
+              Set(all.map(\.number)).count == all.count,
+              case .macro(let free)? = getMeaning(controlToken("@freelist")),
+              free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
+              free.documentArguments == nil, !free.isOuter, !free.isLong, !free.isProtected else {
+            throw fail("Invalid float registers at native column output")
+        }
+        let before = free.body.map(\.symbol)
+        for item in items {
+            let register = item.register
+            guard state.counts[register.number] == register.deferredPlacement,
+                  !before.contains(register.tokens[1].symbol) else {
+                throw fail("A margin float register has changed or was released", at: item.source)
+            }
+        }
+        let boxes = try column.installFloats(items, in: &layout, allocateID: allocateBoxID,
+                                             packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        guard try boxes.flatMap({ try layout.nativeColumnDestinations(in: $0) }) == column.marginDestinations else {
+            throw fail("The margin float destinations do not match their registers")
+        }
+        _ = try exposeDeferredFloats(queues, boxes: boxes, bodyColumn: true)
+        return MarginRegisters(releases: releases, free: before + releases.flatMap { $0.tokens.map(\.symbol) },
+                               hasWaiting: !column.waitingFloats.isEmpty)
+    }
+
+    // The live program may move, copy or discard material. It must
+    // release the emptied registers once, globally and in list order.
+    func validateMarginFloats(_ expected: MarginRegisters?, depth: Int) throws {
+        guard let expected else { return }
+        guard saved.count == depth + 1 else { throw fail("Missing margin float output group") }
+        for snapshot in [state, saved[depth]] {
+            var emptied = ["@empty", "@midlist", "@toplist", "@botlist"]
+            if !expected.hasWaiting { emptied.append("@deferlist") }
+            for name in emptied {
+                guard case .macro(let list)? = snapshot.definitions[.control(name)],
+                      list.prefix.isEmpty, list.delimiters.isEmpty, list.optionalFirst == nil,
+                      list.documentArguments == nil, !list.isOuter, !list.isLong, !list.isProtected,
+                      list.body.isEmpty else {
+                    throw fail("A native column retained a margin float list")
+                }
+            }
+            guard case .macro(let free)? = snapshot.definitions[.control("@freelist")],
+                  free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
+                  free.documentArguments == nil, !free.isOuter, !free.isLong, !free.isProtected,
+                  free.body.map(\.symbol) == expected.free else {
+                throw fail("A native column changed the margin float release order")
+            }
+            for register in expected.releases {
+                guard snapshot.boxes[register.number] == nil,
+                      case .characterConstant(register.number)? = snapshot.definitions[register.tokens[1].symbol] else {
+                    throw fail("A native column retained or reassigned a margin float register")
+                }
+            }
+        }
     }
 
     // A local binding inside the output group disappears after physical

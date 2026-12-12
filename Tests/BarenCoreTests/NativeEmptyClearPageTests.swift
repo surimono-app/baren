@@ -448,6 +448,83 @@ final class NativeEmptyClearPageTests: XCTestCase {
         }
     }
 
+    func testFloatOnlyPagesUseLiveFieldsMarksAndTheirOwnWrites() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@fields{%
+          \def\@oddhead{Odd\write16{FL=odd/\thepage}\hfil\botmark}%
+          \def\@evenhead{\topmark\hfil Even\write16{FL=even/\thepage}}%
+          \def\@oddfoot{\hfil\thepage\hfil}\let\@evenfoot\@oddfoot}
+        \pagestyle{fields}
+        \begin{document}
+        \noindent A\mark{Z}\par
+        \begin{figure}[p]\noindent F\label{f}\write16{FL=F/\thepage}\end{figure}
+        \noindent B\write16{FL=body/\thepage}
+        \clearpage
+        \begin{figure}[p]\noindent G\label{g}\write16{FL=G/\thepage}\end{figure}
+        \clearpage\noindent W\clearpage
+        \typeout{FL=done/\thepage}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                       ["OddZ", "ZEven", "OddZ", "ZEven"])
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() },
+                       ["1", "2", "3", "4"])
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], ["f"], ["g"], []])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") }, [
+            "FL=odd/1", "FL=body/1", "FL=even/2", "FL=F/2", "FL=odd/3", "FL=G/3",
+            "FL=even/4", "FL=done/5"
+        ])
+    }
+
+    func testLiveOutputWrapperSelectsTheHeadOfTheFinalFloatPage() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@fields{%
+          \def\@oddhead{Odd\hfil}\def\@evenhead{Even\hfil}%
+          \let\@oddfoot\@empty\let\@evenfoot\@oddfoot}
+        \let\stock\@opcol
+        \def\@opcol{\typeout{FL=op/\thepage}\def\@evenhead{Final\hfil}\stock}
+        \pagestyle{fields}
+        \begin{document}\noindent A\par
+        \begin{figure}[p]\noindent F\write16{FL=F/\thepage}\end{figure}
+        \clearpage\typeout{FL=done/\thepage}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "header" }.map(\.text).joined() },
+                       ["Odd", "Final"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FL=") },
+                       ["FL=op/1", "FL=op/2", "FL=F/2", "FL=done/3"])
+    }
+
+    func testLiveHeadDoesNotBypassTheRepeatedDestinationGuard() {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter
+        \def\ps@fields{\def\@oddhead{\thepage\hfil}\let\@oddfoot\@empty}
+        \pagestyle{fields}
+        \begin{document}
+        \begin{figure}[p]\noindent F\label{x}\end{figure}
+        \noindent A\label{x}\clearpage B
+        \end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("preceding its deferred float destination"),
+                          String(describing: error))
+        }
+    }
+
+    func testFloatOnlyLiveHeadRetainsThePhysicalFieldGuards() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter
+        \def\ps@fields{\def\@oddhead{\typeout{FL=level/\the\currentgrouplevel}\hfil}\let\@oddfoot\@empty}
+        \pagestyle{fields}
+        \begin{document}
+        \begin{figure}[p]\noindent F\end{figure}
+        \clearpage\end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Physical frame group observation"), String(describing: error))
+        }
+    }
+
     func testMakeColumnWrapperOnOrdinaryBodyDoesNotRequireAFloatQueue() throws {
         let doc = try compile(#"""
         \documentclass{article}\makeatletter

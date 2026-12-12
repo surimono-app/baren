@@ -6,6 +6,11 @@ struct StoredHorizontalBox: Sendable {
     // Separate from the strut material: a detached box must keep vbox type.
     static let emptyVerticalMaterial = -2
 
+    static func emptyVerticalBox(id: Int) -> StoredHorizontalBox {
+        StoredHorizontalBox(id: id, material: emptyVerticalMaterial, writes: [],
+            verticalList: [], packedHeight: 0, width: 0, height: 0, depth: 0)
+    }
+
     // Compact struts have no painted fragments, but their original rule
     // dimensions must survive copies, mutable register dimensions and lastbox.
     // Reserve the values below -2 for job-local strut identities; -1 and -2

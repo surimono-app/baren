@@ -365,6 +365,7 @@ final class EngineJob {
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false
     var standardOutputPageContext: StandardOutputPageContext?
+    var livePageActionPending = false
     // A nonpainting shipout layer has its own box-measurement layout. It
     // must never advance the suspended document page builder.
     var isPackingStandardOutputLayer = false

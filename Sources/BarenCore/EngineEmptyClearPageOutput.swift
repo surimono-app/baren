@@ -243,7 +243,10 @@ extension EngineJob {
             let customSelection = try Self.floatColumnHelpers.contains {
                 try !hasKernelMeaning(controlToken($0), named: $0)
             }
-            let liveFloatHelper = try customSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
+            // A class running head needs the same live output group as a
+            // wrapped @opcol, including on a final float-only page.
+            let needsLiveSelection = customSelection || (state.classHeadID ?? 0) < 0
+            let liveFloatHelper = try needsLiveSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
             // The initial empty vbox runs before output. Its hook can install
             // the first live helper, even when the helpers still have their
             // kernel meanings at selection time.
@@ -275,12 +278,13 @@ extension EngineJob {
             // The native placer still runs a wrapped @opcol at the physical
             // page action. Keep its original material if only this wrapper
             // changed and a lossless transfer to live boxes is unavailable.
-            // A changed selector must never be bypassed by that fallback.
+            // Neither a changed selector nor a class running head can
+            // be reproduced by that fallback.
             transferFloats = liveFloatHelper && !hasVBoxHook && !usesBuiltinDocumentClass
                 && pageProbe?.canTransferDeferredFloats == true
             if transferFloats, let layout = pageProbe {
                 if let problem = layout.deferredFloatTransferProblem {
-                    if customSelection { throw problem }
+                    if needsLiveSelection { throw problem }
                     emit(.flushFloats)
                     return
                 }
@@ -290,7 +294,7 @@ extension EngineJob {
                 let names = layout.deferredFloatDestinations
                 if !refs.writtenLabels.isDisjoint(with: names)
                     || !refs.repeatedWithoutWrite.isDisjoint(with: names) {
-                    if customSelection {
+                    if needsLiveSelection {
                         throw fail("A repeated label preceding its deferred float destination is unsupported", at: source)
                     }
                     emit(.flushFloats)

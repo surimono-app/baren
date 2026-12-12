@@ -79,7 +79,7 @@ extension EngineJob {
         var floatRegisters: [Int] = []
         if let queues = column.floatQueues {
             nativeCustomStandardOutput?.acceptsFloatPages = true
-            let boxes = try column.installDeferredFloats(in: &measurement, allocateID: allocateBoxID,
+            let boxes = try column.installFloats(queues.inPlacementOrder, in: &measurement, allocateID: allocateBoxID,
                                                          packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
             let packed = try boxes.flatMap { try measurement.nativeColumnDestinations(in: $0) }
             guard packed == column.destinations else {

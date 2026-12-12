@@ -9,8 +9,6 @@ from verify_expl_quarks import verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/explicit-make-column'
 BOUNDARIES = {
-    'negative/top-float.tex': 'Nonempty top floats in an explicit make-column call are unsupported',
-    'negative/bottom-float.tex': 'Nonempty bottom floats in an explicit make-column call are unsupported',
     'negative/enlarged-page.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-afterassignment.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
     'negative/enlarged-live-combine.tex': 'An enlarged-page insertion in an explicit make-column call is unsupported',
@@ -31,8 +29,9 @@ if __name__ == '__main__':
                           'box255 material, preserving vertical children, split/lastbox, live hooks, '
                           'assignment callbacks, delayed-write ownership, dimensions and scope. '
                           'The footnote register uses its current separator and actual list. '
-                          'Nonempty top and bottom queues and enlarged-page insertions are '
-                          'explicit boundaries. The native combine-wrapper input is checked '
+                          'Top and bottom queues use their live rules and release the boxes. '
+                          'Enlarged-page insertions remain explicit boundaries. '
+                          'The native combine-wrapper input is checked '
                           'here; full native-column behavior has its own verifier. Landscape '
                           'is not accepted by this family.')
     print(json.dumps(report, indent=2))

@@ -4,6 +4,7 @@ struct TypesetFloat {
     let material: BarenPage
     let height: Int64
     let placement: FloatPlacement
+    let noBreak: Bool
     let writes: [Int]
     let source: SourcePoint
     // Keep the original vbox alongside the page used by the stock placer.

@@ -41,8 +41,11 @@ extension EngineJob {
               state.explicitPDFMedia.height == output.entryState.explicitPDFMedia.height else {
             throw fail("Changed physical frame or page style inside custom standard output is unsupported")
         }
-        let frameControls = frameNames + ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot",
-            "ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
+        // A live class style expands the fields from the current output
+        // group at the physical action. A detached stock frame cannot do so.
+        let liveFields = output.acceptsFloatPages && (state.classHeadID ?? 0) < 0
+        let fixedFields = liveFields ? [] : ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"]
+        let frameControls = frameNames + fixedFields + ["ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
             "normalsfcodes", "normalcolor", "default@color", "hbox", "vbox", "box",
             "moveright", "vskip", "hb@xt@", "color@hbox", "color@endbox", "@begindvi",
             "@thehead", "@thefoot", "@themargin", "if@specialpage", "@specialstyle",
@@ -113,11 +116,22 @@ extension EngineJob {
             standardOutputDimensions = oldDimensions
             isRunningNativeCustomOutput = true
         }
-        let (page, transition) = try output.frame.composeNativeCustomStandardPage(box,
-            material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
-            replacements: replacements, allowNavigation: output.acceptsFloatPages,
-            destinationsAtWrites: recovered, number: number, marks: marks,
-            dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+        let (page, transition) = try {
+            // The output routine's vertical scanner belongs to the suspended
+            // program. Package a live class head in the detached frame, then
+            // resume the scanner before running the physical page actions.
+            if liveFields { verticalBoxLevels.removeLast() }
+            defer { if liveFields { verticalBoxLevels.append(level) } }
+            let result = try output.frame.composeNativeCustomStandardPage(box,
+                material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
+                replacements: replacements, allowNavigation: output.acceptsFloatPages,
+                destinationsAtWrites: recovered, number: number, marks: marks,
+                dimensions: dimensions, physicalCount: material.physicalShipoutCount)
+            guard !liveFields || verticalBoxLevels.isEmpty else {
+                throw fail("Unbalanced box while packing a live float page")
+            }
+            return result
+        }()
         if output.acceptsFloatPages { releaseColumnDestinations(on: page) }
         // The original box is consumed before shipout hooks. A void box owns
         // no body writes, although the standard page still has its frame.
