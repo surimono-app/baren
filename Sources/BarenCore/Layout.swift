@@ -6167,6 +6167,11 @@ extension ParagraphLayout {
         enclosing.rawStoredBoxes = rawStoredBoxes
         enclosing.storedBoxes = storedBoxes
         enclosing.storedFragmentCount = storedFragmentCount
+        // Paragraph capture is not a TeX group. A font switch (or the end
+        // of one) inside it also selects the face for the next paragraph.
+        enclosing.face = face
+        enclosing.faces = faces
+        enclosing.leading = leading
         enclosing.measuredParagraphLines = []
         for (index, line) in lines.enumerated() {
             let id = firstID + index
