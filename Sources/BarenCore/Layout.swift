@@ -230,7 +230,7 @@ private struct DVIBoxCursor {
             guard let span = spans[index - (parent?.start ?? 0)], !span.isDiscretionaryReplacement else {
                 return parent?.tag
             }
-            guard active.count < DVIBoxRange.maxDepth, span.count > 0,
+            guard span.count > 0,
                   index + span.count <= (parent?.end ?? word.fragments.count) else {
                 throw BarenError("Unsupported nested DVI box structure")
             }

@@ -48,6 +48,29 @@ final class HyperrefMaterialTests: XCTestCase {
         }
     }
 
+    func testOnlyNestedBoxRemainsAfterUnboxing() throws {
+        let doc = try compile(#"\setup\setbox1=\hbox{ii\hbox{iii\ptarget{a}}}\noindent F\unhbox1\ptarget{b}"#)
+        XCTAssertEqual(doc.pages.first?.dviBoxRanges, [DVIBoxRange(first: 4, last: 9)])
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.xBP), [154.387787, 154.387787])
+        let discarded = try compile(#"\setup\setbox0=\hbox{\ptarget{x}}\noindent X"#)
+        XCTAssertEqual(discarded.dviHyperrefDestinations, [])
+        _ = try discarded.classicDVI()
+    }
+
+    func testColorChangesDoNotSplitBoxesOrPaintTheirPositionMarkers() throws {
+        let doc = try compile(#"""
+        \setup\noindent X\special{color push rgb 0 0 1}%
+        \hbox{ii\special{color push rgb 1 0 0}i\special{color pop}iii\ptarget{test}i}%
+        \special{color pop}\ptarget{outer}X
+        """#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.dviBoxRanges?.count, 1)
+        XCTAssertEqual(page.runs.map(\.fillRGB), [nil, 255, 255, 0xff0000, 255, 255, 255, 255, nil])
+        XCTAssertTrue(page.rules.allSatisfy { $0.fillRGB == nil })
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.xBP), [160.89209, 158.12175])
+        _ = try doc.classicDVI()
+    }
+
     func testOnlyShippedInstructionsCountAndTheLastByteNameWins() throws {
         let doc = try compile(#"""
         \setbox0=\hbox{\ptarget{discard}}\setbox0=\hbox{\ptarget{used}X}

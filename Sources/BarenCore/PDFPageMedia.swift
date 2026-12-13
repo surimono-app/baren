@@ -38,7 +38,7 @@ extension EngineJob {
             }
             page.mediaWidthSP = width == page.widthSP ? nil : width
             page.mediaHeightSP = height == page.heightSP ? nil : height
-            if page.rules.contains(where: { $0.dviHyperref != nil }) { page.retainDVIBoxRanges() }
+            if page.rules.contains(where: { $0.dviHyperref != nil }) { try page.retainDVIBoxRanges() }
             return page
         }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,

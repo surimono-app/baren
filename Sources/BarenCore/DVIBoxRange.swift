@@ -21,7 +21,7 @@ public struct DVIBoxRange: Codable, Sendable, Equatable {
 }
 
 extension BarenPage {
-    mutating func retainDVIBoxRanges() {
+    mutating func retainDVIBoxRanges() throws {
         guard let order = paintOrder else { return }
         var ranges: [DVIBoxRange] = []
         var active: [(box: DVIBoxIdentity, slot: Int)] = []
@@ -37,6 +37,11 @@ extension BarenPage {
             default: box = nil
             }
             if box === active.last?.box { continue }
+            // The ink pass has already consumed color operations. Enforce the
+            // driver stack bound only for pages using these position ranges.
+            guard (box?.depth ?? 0) <= DVIBoxRange.maxDepth else {
+                throw BarenError("Unsupported nested DVI box structure")
+            }
             var entering: [DVIBoxIdentity] = []
             while let child = box {
                 if child.depth <= active.count, active[child.depth - 1].box === child { break }

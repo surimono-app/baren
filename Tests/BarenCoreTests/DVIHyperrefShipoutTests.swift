@@ -99,12 +99,43 @@ final class DVIHyperrefShipoutTests: XCTestCase {
         XCTAssertThrowsError(try decoded.command())
     }
 
+    func testDecodedCarrierAndBoxInvariantsAreCheckedAtExport() throws {
+        func check(_ pages: [BarenPage]) throws {
+            var value = document(pages)
+            value.dviHyperrefDestinations = []
+            let data = try JSONEncoder().encode(value)
+            let decoded = try JSONDecoder().decode(PageDocument.self, from: data)
+            XCTAssertThrowsError(try decoded.classicDVI())
+        }
+        let original = page([nil, .start, .rectangle])
+        let marker = original.rules[1]
+        for bad in [
+            PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, dviEmptySpecial: .empty, dviHyperref: marker.dviHyperref),
+            PageRule(xSP: x, ySP: y, widthSP: 1, heightSP: 0, dviHyperref: marker.dviHyperref),
+            PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, fillRGB: 0x0000ff, dviHyperref: marker.dviHyperref)
+        ] {
+            var value = original
+            value.rules[1] = bad
+            try check([value])
+        }
+        let pair = DVIBoxRange(first: 0, last: 1)
+        for ranges in [[pair, DVIBoxRange(first: 1, last: 2)], [DVIBoxRange(first: 3, last: 3)],
+                       Array(repeating: pair, count: 500)] {
+            var value = original
+            value.dviBoxRanges = ranges
+            try check([value])
+        }
+        var extra = page([])
+        extra.dviBoxRanges = [pair]
+        try check([original, extra])
+    }
+
     func testBoxRangesUseTheShippedOrderAndRejectInvalidIntervals() throws {
         var boxed = page([nil, .start, .rectangle])
         let tag = DVIBoxIdentity()
         boxed.rules[1].dviBox = tag
         boxed.rules[2].dviBox = tag
-        boxed.retainDVIBoxRanges()
+        try boxed.retainDVIBoxRanges()
         XCTAssertEqual(boxed.dviBoxRanges, [DVIBoxRange(first: 1, last: 2)])
         var good = document([boxed])
         try good.resolveHyperrefDestinations()
