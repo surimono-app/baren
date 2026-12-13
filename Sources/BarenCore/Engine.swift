@@ -29,6 +29,7 @@ struct TeXMacro {
             literalAppendBodyIsSafe = false
             branchLiterals = nil
             groupIndex = nil
+            lookahead = nil
         }
     }
     var optionalFirst: [TeXToken]?
@@ -50,6 +51,7 @@ struct TeXMacro {
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
     private(set) var groupIndex: MacroGroupIndex?
+    private(set) var lookahead: LookaheadProgram?
 
     init(prefix: [TeXToken], delimiters: [[TeXToken]], body: [TeXToken], optionalFirst: [TeXToken]?,
          isLong: Bool = false, isProtected: Bool = false, isOuter: Bool = false,
@@ -77,6 +79,7 @@ struct TeXMacro {
         branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
                                               indexLiterals: indexLiterals, groups: groups)
         groupIndex = groups?.finish()
+        lookahead = tokens.count == 20 ? LookaheadProgram(tokens) : nil
     }
 }
 
@@ -950,6 +953,12 @@ final class EngineJob {
         }
     }
 
+    private var synchronizesControlInput: Bool {
+        (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty ||
+            tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts ||
+            tracksColumnTopGlue || !classHeadPrograms.isEmpty
+    }
+
     private func runDocument(_ entry: String) throws -> EngineResult {
         try JobDeadline.check()
         io.entry = try ProjectInputs.relativePath(entry)
@@ -995,7 +1004,7 @@ final class EngineJob {
                 }
                 continue
             }
-            if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
+            if synchronizesControlInput { try synchronizeFileIO() }
             if try executeLiteralMacroAppend(token) { continue }
             if try executeTokenRegisterAppend(token) { continue }
             if try expandOne(token, ordinaryExecution: true) { continue }
@@ -1332,7 +1341,7 @@ final class EngineJob {
         return result
     }
 
-    func macroCall(_ m: TeXMacro) throws {
+    func macroCall(_ m: TeXMacro, ordinaryExecution: Bool = false) throws {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
@@ -1380,6 +1389,24 @@ final class EngineJob {
                 // even by a non-long reader. Do not certify that case.
                 if !m.isLong, !delim.contains(where: { $0.symbol == .control("par") }) {
                     paragraphFreeArguments |= UInt16(1) << i
+                }
+            }
+        }
+        if ordinaryExecution, let program = m.lookahead, let body = m.body.plain,
+           m.prefix.isEmpty, m.optionalFirst == nil, !m.isOuter, !m.isProtected,
+           !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
+           !hasDefinedOuterMacro, restrictedScanDepth == 1, primitiveAlignmentEntry == nil,
+           tabularCellDepth == nil, nfssBodyAcquisition == nil, !synchronizesControlInput {
+            try JobDeadline.check()
+            switch program {
+            case .select:
+                if args.isEmpty, let choice = selectedAssignment(body) {
+                    try spend()
+                    // Sixteen reads disappeared. Four remain on the frame.
+                    preservePollDistance(afterReading: 17 - choice.tests)
+                    if choice.tests == 2 { try spend() }
+                    try installTokenFrame(choice.frame, newlyAllocated: 0)
+                    return
                 }
             }
         }
@@ -1627,7 +1654,7 @@ final class EngineJob {
                 do {
                     if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
                     if ordinaryExecution, try executeTokenRegisterAssignment(t, macro: m) { return true }
-                    try macroCall(m)
+                    try macroCall(m, ordinaryExecution: ordinaryExecution)
                 } catch let error as InterruptedMacroArgument {
                     // TeX abandons the incomplete call and rereads its par.
                     // An inserted recovery line runs before that reread.
