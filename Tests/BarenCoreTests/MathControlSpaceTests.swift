@@ -65,4 +65,31 @@ final class MathControlSpaceTests: XCTestCase {
         """#)
         XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "[A](B)[C]")
     }
+
+    func testDelimiterScannerSkipsRelaxIncludingReboundNames() throws {
+        let doc = try compile(#"""
+        \pagestyle{empty}\noindent
+        {\let\lbrack\relax\let\saved\downarrow\let\downarrow\relax
+         $\left\lbrack\relax (x\saved y\right\downarrow )$}%
+        $\left\lbrack z\right\rbrack$
+        """#)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "(x↓y)[z]")
+    }
+
+    func testControlEndlineKeepsAFollowingBlankButTabSkipsIt() throws {
+        let doc = try compile(#"""
+        \setbox0=\hbox{A\ B}
+        \setbox1=\hbox{A\^^M B}
+        \setbox2=\hbox{A\^^I B}
+        \typeout{CR=\number\dimexpr\wd1-\wd0\relax,TAB=\number\dimexpr\wd2-\wd0\relax}
+        \noindent\box1\box2
+        """#)
+        XCTAssertEqual(doc.messages, ["CR=218453,TAB=0"])
+    }
+
+    func testMathOnlySymbolsFailInText() {
+        for command in [#"\uparrow"#, #"\oplus"#] {
+            XCTAssertThrowsError(try compile("A" + command + " B"), command)
+        }
+    }
 }

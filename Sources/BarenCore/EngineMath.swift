@@ -110,7 +110,10 @@ extension EngineJob {
     // TeX consults delcode only when a delimiter is being scanned. Its
     // ordinary mathcode still applies to the same character elsewhere.
     private func scanDelimiterFragment() throws -> String {
-        let token = try expandedOperand("delimiter")
+        // A control sequence rebound to \relax behaves like the primitive,
+        // including when it used to denote the requested delimiter.
+        var token = try expandedOperand("delimiter")
+        while primitiveName(token) == "relax" { token = try expandedOperand("delimiter") }
         if let name = primitiveName(token) {
             if name == "delimiter" { return "\\delimiter " + String(try integer()) + " " }
             if MathDelimiterCode.named[name] != nil || name == "|" { return "\\" + name + " " }

@@ -71,6 +71,14 @@
       "trace": [],
       "errors": []
     },
+    "relax.tex": {
+      "sha256": "daf2124781a258e0f18d80f8797c2e6433e63d7f059477368bd9a5327777c404",
+      "exit": 0,
+      "trace": [
+        "SYM=CR=218453,TAB=0"
+      ],
+      "errors": []
+    },
     "token-tests.tex": {
       "sha256": "ccba10d5b677965130507a9b32c5ef3131bcbe607a24d66835d40ef7889e9446",
       "exit": 0,

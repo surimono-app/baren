@@ -1720,8 +1720,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 33822,
-      "sha256": "13b31cec3e0eddc3eab009a08932081a3d6572d7141b658bad8c3e602c6a1962",
+      "bytes": 34058,
+      "sha256": "541f44be60c5f28adefb40105141765a5da212e75c4b8e13e7ec81a298a72d17",
       "mode": "100644"
     },
     {
@@ -4978,8 +4978,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathControlSpaceTests.swift",
-      "bytes": 3285,
-      "sha256": "4a36565164dc771f265f8dd22dcce60fabd768a36591f496f230b946e5c56138",
+      "bytes": 4274,
+      "sha256": "c6df136550e0569c4aa31db8548081031f5e4bcfb1ea4533fc8e70938bec71fe",
       "mode": "100644"
     },
     {
@@ -18862,8 +18862,8 @@
     },
     {
       "path": "Tests/Fixtures/math-table-symbols/expected.json",
-      "bytes": 2626,
-      "sha256": "8093252472e3f17538d58043fc551c9248a0c649770e6b0cbf3dc57d1a94e5da",
+      "bytes": 2828,
+      "sha256": "e61cf6cce555d37c0ea01a3cc3536a4772c5ea0ffbc0c62d6fe3b9cde8bf2cc8",
       "mode": "100644"
     },
     {
@@ -18888,6 +18888,12 @@
       "path": "Tests/Fixtures/math-table-symbols/operators.tex",
       "bytes": 265,
       "sha256": "a0aa85d817cf94b4a34c8358db0d95205a4affd5aa1ff03d69e42cc7d47aef92",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/relax.tex",
+      "bytes": 402,
+      "sha256": "daf2124781a258e0f18d80f8797c2e6433e63d7f059477368bd9a5327777c404",
       "mode": "100644"
     },
     {
