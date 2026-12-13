@@ -837,6 +837,7 @@ final class TeXFrame {
             segmentedTokens = nil
             balancedArguments = [:]
             branchLiteralLengths = nil
+            conditionalEdges = nil
             verifiedGroups = nil
             kernelTextBreak = false
             tokenCount = tokens.count
@@ -845,6 +846,16 @@ final class TeXFrame {
     private(set) var borrowedTokens: TeXTokenSplice?
     private(set) var segmentedTokens: TeXTokenSegments?
     private(set) var branchLiteralLengths: [Int: Int]?
+    private(set) var conditionalEdges: ConditionalEdges?
+
+    func bindConditionalEdges(of macro: TeXMacro) {
+        // Only a non-empty replacement can carry either edge. An empty
+        // replacement leaves a completely unrelated caller on the stack.
+        guard let edges = macro.conditionalEdges, cursor == 0,
+              tokenCount >= edges.prefix + edges.suffix else { return }
+        conditionalEdges = edges
+    }
+
     var verifiedGroups: BoundMacroGroups?
     var kernelTextBreak = false
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {

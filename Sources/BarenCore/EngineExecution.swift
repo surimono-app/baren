@@ -227,13 +227,13 @@ extension EngineJob {
             guard i < body.count else { throw fail("Missing parameter number in macro definition") }
             let key = body[i].symbol; i += 1
             if key.category == 6 {
-                groups?.observeParameter(0, marker: t, operand: body[i - 1])
+                groups?.observeParameter(0, marker: t, operand: body[i - 1], offset: i - 2)
                 continue
             }
             guard case let .character(digit, 12) = key, (49...57).contains(digit.value), Int(digit.value) - 48 <= parameters else {
                 throw fail("Undefined parameter in macro definition")
             }
-            groups?.observeParameter(Int(digit.value) - 48, marker: t, operand: body[i - 1])
+            groups?.observeParameter(Int(digit.value) - 48, marker: t, operand: body[i - 1], offset: i - 2)
         }
         return literals?.finish(at: body.count)
     }

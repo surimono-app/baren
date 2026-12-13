@@ -21,6 +21,8 @@ final class MacroGroupIndex {
         private let count: Int
         private var openings: [Position] = []
         private var groups: [(Position, Position)] = []
+        private var firstMarker: Int?
+        private var suffix = 0
         private var parameters: [Int] = []
         private var hasParagraph = false
         private var invalid = false
@@ -71,13 +73,21 @@ final class MacroGroupIndex {
 
         // Zero is an encoded literal parameter marker. The others are
         // one-based parameter numbers in the order they occur in the body.
-        func observeParameter(_ number: Int, marker: TeXToken, operand: TeXToken) {
+        func observeParameter(_ number: Int, marker: TeXToken, operand: TeXToken, offset: Int) {
             guard !invalid, parameters.count < 64, !marker.alignmentEnd, !operand.alignmentEnd else {
                 invalid = true
                 return
             }
             endName()
+            if firstMarker == nil { firstMarker = offset }
+            suffix = count - offset - 2
             parameters.append(number)
+        }
+
+        func conditionalEdges() -> ConditionalEdges? {
+            let prefix = firstMarker ?? count
+            guard !invalid, openings.isEmpty, prefix >= 5 || suffix >= 5 else { return nil }
+            return ConditionalEdges(prefix: prefix, suffix: suffix)
         }
 
         func finish() -> MacroGroupIndex? {

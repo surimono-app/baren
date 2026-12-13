@@ -27,6 +27,7 @@ struct TeXMacro {
         didSet {
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
+            conditionalEdges = nil
             branchLiterals = nil
             groupIndex = nil
             lookahead = nil
@@ -47,6 +48,8 @@ struct TeXMacro {
     // A balanced, parameter-free body can be copied directly into a later
     // literal append definition. This is a value cache, never TeX meaning.
     var literalAppendBodyIsSafe = false
+    // The first and last unchanged tokens can bound a conditional scan.
+    private(set) var conditionalEdges: ConditionalEdges?
     // Only the fixed body was inspected. Neither a parameter value nor the
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
@@ -78,6 +81,7 @@ struct TeXMacro {
         let groups = MacroGroupIndex.Builder(count: tokens.count, indexNames: indexLiterals)
         branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
                                               indexLiterals: indexLiterals, groups: groups)
+        conditionalEdges = groups?.conditionalEdges()
         groupIndex = groups?.finish()
         lookahead = tokens.count == 20 ? LookaheadProgram(tokens) : nil
     }
@@ -102,7 +106,12 @@ enum TeXMeaning {
 struct TeXState {
     var boxes: [Int: StoredHorizontalBox] = [:]
     var counts: [Int: Int64] = [:]
-    var definitions: [TeXSymbol: TeXMeaning] = [:]
+    // Any direct edit invalidates learned boundaries. Only defineSymbol
+    // may preserve the stamp after comparing the old and new branch roles.
+    var branchMeanings: BranchMeanings?
+    var definitions: [TeXSymbol: TeXMeaning] = [:] {
+        didSet { branchMeanings = nil }
+    }
     // A lookup of an absent csname creates relax without an explicit TeX
     // assignment. Keep that origin scoped with the corresponding definition.
     var implicitlyCreatedControls: Set<TeXSymbol> = []
@@ -298,6 +307,7 @@ final class EngineJob {
     var currentFloat: String?
     var localFloatGlue: [Int: Set<Int>] = [:]
     var done = false
+    var branchJumps: [BranchAddress: BranchJump] = [:]
     var steps = 0
     static let cancellationInterval = 1024
     static let conditionalNestingLimit = 512
@@ -520,7 +530,7 @@ final class EngineJob {
     // A bounded literal operation checks cancellation and spends one step
     // before advancing. Keep the next poll at its original token distance.
     // The interval also determines source positions for later text batches.
-    private func preservePollDistance(afterReading count: Int) {
+    func preservePollDistance(afterReading count: Int) {
         assert(count > 0 && count <= Self.cancellationInterval)
         cancellationCheckAt -= count - 1
         if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
@@ -1199,12 +1209,12 @@ final class EngineJob {
                 groups[groups.count - 1].localEnvironmentName = true
             }
         }
-        state.definitions[target] = value
+        state.defineSymbol(target, as: value, conditionalCode: conditionalCode)
         if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
         if state.nativeNFSSFontCaches.contains(target) { state.nativeNFSSFontCaches.remove(target) }
         if global {
             for i in saved.indices {
-                saved[i].definitions[target] = value
+                saved[i].defineSymbol(target, as: value, conditionalCode: conditionalCode)
                 if saved[i].implicitlyCreatedControls.contains(target) { saved[i].implicitlyCreatedControls.remove(target) }
                 if saved[i].nativeNFSSFontCaches.contains(target) { saved[i].nativeNFSSFontCaches.remove(target) }
             }
@@ -1472,6 +1482,7 @@ final class EngineJob {
                 balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
                 argumentLiterals: captured)
         }
+        frames.last?.bindConditionalEdges(of: m)
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
                                               paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
@@ -2063,6 +2074,8 @@ final class EngineJob {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         let branchOrigin = point
+        // A counted ifcase scan must still observe every top-level or.
+        let probe = try branchesToSkip == 0 ? startBranchProbe(stopAtElse: stopAtElse) : nil
         var remaining = branchesToSkip
         var nesting = 0
         while true {
@@ -2095,9 +2108,14 @@ final class EngineJob {
                 remaining -= 1
                 if remaining == 0 { return }
             case "fi":
-                if nesting == 0 { conditions.removeLast(); return }
+                if nesting == 0 {
+                    rememberBranch(probe)
+                    conditions.removeLast()
+                    return
+                }
                 nesting -= 1
             case "else" where nesting == 0 && stopAtElse:
+                rememberBranch(probe)
                 conditions[conditions.count-1].branch = .elseBranch; return
             default: break
             }
