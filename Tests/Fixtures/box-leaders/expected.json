@@ -720,6 +720,18 @@
       "rejection": null,
       "probes": []
     },
+    "edited-in-hbox.tex": {
+      "sha256": "72c48bf10660c5b9a8810dbb98aa67049d5b07f6df107f13a98fa104565fd4af",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "df0a34d18cde790bc588294afd4e336435f8ebfb34c491847cae93dd5b46560d",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 1,
+      "rejection": null,
+      "probes": []
+    },
     "elastic-flush.tex": {
       "sha256": "19ec181eda2a837c1f8eb5060b519747aff520dab20649e42dde16e984a5c142",
       "passes": 2,
@@ -895,6 +907,18 @@
       "rejection": null,
       "probes": []
     },
+    "horizontal-macro-relax.tex": {
+      "sha256": "4556344c001623b304dc6c0ac13025672f83cdea5c9969e2c3dbe50dfd4032a6",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "744403ebb0e8055420d212fc1de999a144e8d5720cc19fd071aae9623b6bdb60",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
     "horizontal-negfil.tex": {
       "sha256": "0dc007a86f74cbc73f65a1df349326b94f0b61e43568743700c09ec86a854d94",
       "passes": 2,
@@ -913,6 +937,42 @@
       "pages": 1,
       "glyphs": 4,
       "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "horizontal-ordinary-fill.tex": {
+      "sha256": "28197766e5d89b839d6860cb1afb70983930ade066e339b8480c275a47c62c7c",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "bd687d86e8f89077320dfa4ad9a0d66665ab9b2c38e74bcb042762587546153c",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 12,
+      "rules": 1,
+      "rejection": null,
+      "probes": []
+    },
+    "horizontal-relax.tex": {
+      "sha256": "9ed59f403f5c6366809b7c976f944cf59c6f58e51b92541b166f113a5ab8d100",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "d0fa1e1ddb539455f16f880d09bf478f5df6f76530cf074b846ae204c91fc8c8",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 10,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "horizontal-rule-relax.tex": {
+      "sha256": "0c306585c573967655ddec7092f84f29cfa15a0084d9fab0215182ab6a2e747c",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "3afc3a0cbe51efc3d863570c886018f6a1df36fd982cacd889b1e50211d54b1b",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 1,
       "rejection": null,
       "probes": []
     },
@@ -954,6 +1014,18 @@
       ],
       "pages": 1,
       "glyphs": 20,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "horizontal-void-relax.tex": {
+      "sha256": "9e96b842245e0dedec61eb18860ceb74a856689e6af83846da100cd5edf7f319",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "e585c38c0ee7454d8ab03a46ba590442b4af8cf4b9969c491359de52423237c5",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 4,
       "rules": 0,
       "rejection": null,
       "probes": []
@@ -1008,6 +1080,90 @@
       "markers": [],
       "pages": 1,
       "glyphs": 4,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-paragraph-center.tex": {
+      "sha256": "9e9f68d05dce63ca17875ea648a1440f8d10e3cc6bad382abc811c2750a8f98d",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "2ecdf84f20c03b4163c786a4da08c08d7dff579ed2d26a99373e8432a8ea2d17",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 39,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-paragraph.tex": {
+      "sha256": "d78478577f6e6f3aaa4b4bebc55ba6d773a0f796d3b4d46c03a98ba58c84fd3a",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "15df97b8610d939cefa20e0a0e57a1b2a4313ba3a1e3a019c2d4beae422fa376",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 39,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-parbox.tex": {
+      "sha256": "dbae27fd3f53a07fb65b51b8e719d5505ec94e5c8d3eabd123e33fb01d488a6e",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "623850c6b56ba7572cb0d5dd788ba35c1be29d9499137b5b23d6e119f805bff3",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 39,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-plain-stack.tex": {
+      "sha256": "12a1118928962346de2b63541f3cf90185fad05913e89a657cb80cf1a9da0225",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "801470f88e30f495847a0224405f4d1c72cd4c23cbf4829ff6506a697ec80052",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 12,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-stack-narrow.tex": {
+      "sha256": "b9fa03b116738116e168e3c3fd2050e2976155aa7c3ef76572e5ab236a3f5490",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "5169b77dafad78f6aa808a47fcca003ecd1196b134afe8ab10722abba63558d7",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 13,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-stack-penalty.tex": {
+      "sha256": "3c28f7624ae4bd04fda54b46ee0cc57ae2eeeabaed7df55eb2ab28b7669d5eb0",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "1affbc49dcf7b8340960b73c63c6b996e57f1a9c0182030cb7f006e64ba3e4ec",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 13,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "in-stack.tex": {
+      "sha256": "42f260aeb2e3f00f4f3f01cdbe2e768436569e38539ef7496079da7b56f41256",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "f84479e64d3dc34db5e97d476a2101bae621d30f7a76d38b2466296496bb95a7",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 13,
       "rules": 0,
       "rejection": null,
       "probes": []
@@ -1732,6 +1888,18 @@
       "rejection": null,
       "probes": []
     },
+    "relax-alias.tex": {
+      "sha256": "0db3861e61857581c10971bfd79a2ae404233bd78ea60d57ff169e101f4123b3",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "4beb65b4ea424c6d18619dcdf3705dd9064f5b607585b8523cfb5f162c5c8918",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 17,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
     "repeat.tex": {
       "sha256": "4caf8d498201f854db3b7a9c21b0585b303402ca85ac8b0f6dc2a24cc4ca2f87",
       "passes": 2,
@@ -1846,6 +2014,18 @@
       "markers": [],
       "pages": 1,
       "glyphs": 3,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "skip-relax.tex": {
+      "sha256": "cc0847317380ce81bfb0b236b847e6122ce35b01a0eb1ef3dd4644d11fb897b2",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "8a59d8f9af87949a32a2d5b99e78187bb51cf0e7385e48a0c3b535ddeac6f291",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 4,
       "rules": 0,
       "rejection": null,
       "probes": []
@@ -2054,6 +2234,30 @@
       "glyphs": 3,
       "rules": 0,
       "rejection": "Removing vertical glue with unskip is unsupported",
+      "probes": []
+    },
+    "vertical-relax.tex": {
+      "sha256": "079828b38cfe045ebb8e49e44deb5e407a0ec24173745da616b8a6819c6ba4c0",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "8a59d8f9af87949a32a2d5b99e78187bb51cf0e7385e48a0c3b535ddeac6f291",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "vertical-rule-relax.tex": {
+      "sha256": "96b3c0b99a733bfcc87862690198fab15da434a75a8736abbf818c9e5df1afdf",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "2097368c00622577a7510f40527d5ebe47274ae2d273a0777f7bdd5cfd813cef",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 1,
+      "rejection": null,
       "probes": []
     },
     "vertical-ss.tex": {
@@ -2612,6 +2816,42 @@
       "pages": 1,
       "glyphs": 4,
       "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "zero-running-empty.tex": {
+      "sha256": "0846bca01b6c646cfccb029be65ea98ce750d8906428bb581ccb890522eada97",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "08ba4b080ebcc40ccddfd30a0a781aaf06509311fe53928be2c50e4e1afa9e56",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "zero-running-none.tex": {
+      "sha256": "b421aff99c17a7e3232705b8aa5d65d91e68eca989c0983e74aba429b744090a",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "39b9d0b55d6bab9c4ebdb2fdd0d55301ef36e2aca10372729b2417b3a16077af",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null,
+      "probes": []
+    },
+    "zero-running-rule.tex": {
+      "sha256": "1a61cddb0d2b8f82bc9d891f13b5265785774dd096a07f58df1797936830cad2",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "71d6649a831f1c01a67ff34511ae5b2ea54a384418e0eed7b23212d3a7e9d2d8",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 1,
       "rejection": null,
       "probes": []
     },
