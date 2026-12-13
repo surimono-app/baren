@@ -1294,14 +1294,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineEnvironments.swift",
-      "bytes": 3290,
-      "sha256": "85284c3c0ea168e5dfa8043da27af9bf316d8cc2bfeadb12d8d60824efdb9759",
+      "bytes": 3285,
+      "sha256": "c418b524f7399849a9d32884fb13ddd28d5383ca3cd0c558ed9fb3f54c72f29b",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 107401,
-      "sha256": "e52279a0827a099fb6ef18f46aa27364a2c5ea6bd72d076330692263834e16bc",
+      "bytes": 107718,
+      "sha256": "50865aa60d7a781a18a5dff8da1eaea35051a05b9e4b8c2e2016ae95dbc66f1a",
       "mode": "100644"
     },
     {
@@ -4732,8 +4732,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HookOrderingTests.swift",
-      "bytes": 1591,
-      "sha256": "1128799f96a6965ca85289f1c66ddadfa5ed414fd692f0dbf2b2cb1c551eaca7",
+      "bytes": 2963,
+      "sha256": "1017f2b51a439c901e608b0d7484cd9b6a3ad32b41aa60022fba25d7cb49caf2",
       "mode": "100644"
     },
     {
@@ -18891,6 +18891,48 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-collected-environments/README.md",
+      "bytes": 602,
+      "sha256": "6f2f6b54e956d0caecae99d3997713efb1ab4cd32fe06bc4aa2529c858fc3d89",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/again.tex",
+      "bytes": 807,
+      "sha256": "843c731642bf9ec94c21fac7b20e91cc36c344147bdee97b481ed7185465435b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/control.tex",
+      "bytes": 758,
+      "sha256": "c9681cb0e619b29daffb5e122612493f5e01664ed3f743461f3d01c9ade56129",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/direct.tex",
+      "bytes": 532,
+      "sha256": "f9bad616ad79cd86ac3144cd32b617f07541b22e6380225bef61c8f22d64b5fb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/expected.json",
+      "bytes": 2871,
+      "sha256": "45cf39791c2a9dc1a6751d5cc979ac30d92e351aeaedea98b94a4bdb43051dd9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/nested.tex",
+      "bytes": 800,
+      "sha256": "ba010c7159838ffbc3ce2d0a39e3b2632dc8cc4fa755f9c7bebc41a698c9790c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/split.tex",
+      "bytes": 188,
+      "sha256": "6dc9f3ce02b76dc95d3f6c2727024f55d26e9fb4a5e9d37437e0e7df0e5ff3e7",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-delimiters/README.md",
       "bytes": 1407,
       "sha256": "9dca209ae2fdfeeffeae9ef084546baec014f6c825a946aa3fb100672d280f5f",
@@ -32562,6 +32604,12 @@
       "path": "Tools/verify_math_binary_relations.py",
       "bytes": 1574,
       "sha256": "34b9a63882c6eaa03440400891bc111226746194be6429126ae3abcf1bbb7f4b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_collected_environments.py",
+      "bytes": 1569,
+      "sha256": "dbae75a19dd23d3621c83d287f111f9580066f471d02d2eacfbd0dabbdf865ed",
       "mode": "100644"
     },
     {

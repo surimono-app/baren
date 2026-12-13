@@ -54,7 +54,7 @@ extension EngineJob {
     }
 
     func restoreEnvironment() throws {
-        guard let active = environmentStack.popLast(), saved.count == active.depth else {
+        guard let active = environmentStack.last, saved.count == active.depth else {
             throw fail("Unclosed group at end of environment")
         }
         try endGroup(semi: true)

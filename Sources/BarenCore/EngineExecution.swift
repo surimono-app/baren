@@ -346,6 +346,10 @@ extension EngineJob {
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
         let group = groups.popLast()
         guard group?.semi == semi else { throw fail("Mismatched group terminator") }
+        // The environment lives as long as the group that installed
+        // @currenvir. A body collector may consume its end tokens and close
+        // the group directly, without running the ordinary environment tail.
+        if environmentStack.last?.depth == saved.count + 1 { environmentStack.removeLast() }
         let deferred = afterGroupTokens.removeValue(forKey: saved.count + 1) ?? []
         // TeX discards tokens saved on the outer output group when fire_up
         // returns. Inner simple/vbox groups still insert theirs normally.
