@@ -348,6 +348,11 @@ struct PGFDriver {
                 try execute([op], paths: &paths)
                 pdfClipPending = false
             case let .paint(style, thenStroke):
+                // PGF can emit a final S after the marks have already been
+                // filled and stroked with B. There is no geometry left to
+                // stroke. The command was charged and the clip, stack and
+                // origin checks above still apply. Never replay the last path.
+                if style == .stroke && !thenStroke && state.path.isEmpty { continue }
                 guard !state.path.isEmpty else { throw error("Empty PDF drawing path") }
                 if style != .stroke {
                     state.rgb = state.fillColor

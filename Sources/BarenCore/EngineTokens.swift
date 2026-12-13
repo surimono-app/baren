@@ -829,6 +829,17 @@ struct ArgumentLiteralView {
 // unobserved outer token and never retain the input frame or token array.
 struct ArgumentDelimiters {
     private var first: [TeXSymbol: Int] = [:]
+    // Completed top-level groups inside this particular argument.
+    // Unlike the prefix table, these intervals need not cover the whole
+    // argument. Record only pairs seen by the scanner itself. Inheriting
+    // the start of a prefix never inherits a group ending beyond it.
+    private(set) var nested: [Int: Int] = [:]
+
+    mutating func group(_ start: Int, closedAt end: Int) {
+        guard start > 0, end - start >= 4, nested.count < 128 else { return }
+        nested[start] = end - start
+    }
+
     private(set) var limit = Int.max
 
     mutating func observe(_ token: TeXToken, at offset: Int) {
@@ -1042,6 +1053,20 @@ final class TeXFrame {
     func verifiedGroupLength(allowParagraph: Bool) -> Int? {
         if let local = verifiedGroups, allowParagraph || local.paragraphFree,
            let count = local.lengths[cursor] { return count }
+        // A repeated argument has a different base at every occurrence.
+        // Keep both braces inside the same occurrence and leave the close
+        // to the ordinary scanner. Exclude any unresolved paragraph test.
+        if !delimiterViews.isEmpty {
+            let position = insertionIndex(after: cursor)
+            if position > 0 {
+                let start = balancedArgumentStarts[position - 1]
+                let delta = cursor - start
+                if let arg = balancedArguments[start], delta > 0, delta < arg.tokens.count,
+                   allowParagraph || arg.paragraphFree,
+                   let count = delimiterViews[Int(arg.parameter)]?.nested[delta],
+                   count < arg.tokens.count - delta { return count }
+            }
+        }
         guard let (view, delta) = view(containing: cursor), delta > 0,
               allowParagraph || view.groups.paragraphFree,
               let count = view.groups.lengths[view.start + delta],
@@ -1049,28 +1074,33 @@ final class TeXFrame {
         return count
     }
 
-    var literalName: String? {
-        if let name = verifiedGroups?.names[cursor] { return name }
-        if !argumentNames.isEmpty, let proof = balancedArguments[cursor],
-           let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count { return name }
-        // The first token may have been read separately (a slash, an
-        // optional lookahead, or the beginning of a delimiter). A name
-        // contains only single-byte tokens. Reuse at least two remaining
-        // bytes, and never let either end escape the same argument view.
-        if cursor > 0 {
-            if let previous = verifiedGroups?.names[cursor - 1], previous.utf8.count > 2 {
-                return String(decoding: previous.utf8.dropFirst(), as: UTF8.self)
-            }
-            if !argumentNames.isEmpty, let proof = balancedArguments[cursor - 1],
-               let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count,
-               name.utf8.count > 2 { return String(decoding: name.utf8.dropFirst(), as: UTF8.self) }
+    // Only a complete, freshly installed expansion is eligible. Keep the
+    // original tokens and source points even when the proof succeeds.
+    func indexShortRegisterText() {
+        guard cursor == 0, tokens.count == tokenCount, (3...64).contains(tokenCount) else { return }
+        var word = ""
+        word.reserveCapacity(tokenCount)
+        for token in tokens {
+            guard let byte = token.indexableASCII else { return }
+            word.unicodeScalars.append(Unicode.Scalar(byte))
         }
-        // A run outside this substitution belongs to its original caller.
+        verifiedGroups = BoundMacroGroups(lengths: [:], names: [0: word], paragraphFree: true, markerFree: true)
+    }
+
+    var literalName: String? {
+        if let name = verifiedGroups?.nameFragment(at: cursor, from: 0, to: tokenCount) { return name }
+        if !argumentNames.isEmpty {
+            let index = insertionIndex(after: cursor)
+            if index > 0 {
+                let start = balancedArgumentStarts[index - 1], delta = cursor - start
+                if let proof = balancedArguments[start], let word = argumentNames[Int(proof.parameter)],
+                   word.utf8.count == proof.tokens.count, word.utf8.count >= delta + 2 {
+                    return delta == 0 ? word : String(decoding: word.utf8.dropFirst(delta), as: UTF8.self)
+                }
+            }
+        }
         guard let (view, delta) = view(containing: cursor) else { return nil }
-        if let name = view.groups.names[view.start + delta], name.utf8.count <= view.count - delta { return name }
-        guard delta > 0, let name = view.groups.names[view.start + delta - 1], name.utf8.count > 2,
-              name.utf8.count - 1 <= view.count - delta else { return nil }
-        return String(decoding: name.utf8.dropFirst(), as: UTF8.self)
+        return view.groups.nameFragment(at: view.start + delta, from: view.start, to: view.start + view.count)
     }
 
     // Delimiters are tested by token identity. When even the character

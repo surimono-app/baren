@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 119782,
-      "sha256": "fa1aa21df288f68496ad77399abd375c8b51b017b514b600c7657989b20b7a8f",
+      "bytes": 121044,
+      "sha256": "3895166156de2c23271d5f2ff5508d928795faadcf6ee5c8174705b3075b0e6d",
       "mode": "100644"
     },
     {
@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 52962,
-      "sha256": "55ec5db1c0904bffb822f745c5fe328b0075f89fa21dd39133a1c0446d3ad4a4",
+      "bytes": 54157,
+      "sha256": "e34d4603160b9ef08c54276b3938b993636bde23995ce2cb792941c865bc75ae",
       "mode": "100644"
     },
     {
@@ -2380,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 7082,
-      "sha256": "577aabf61bc3bb1f237dfb6b1be7fbe91e6b36d976476e51cd0a954940bd26f5",
+      "bytes": 8235,
+      "sha256": "4a05bbd63c11e40da045d19db8ad9e941dfdd4f5cffec647854cdf8bd9031d4d",
       "mode": "100644"
     },
     {
@@ -2500,8 +2500,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 28045,
-      "sha256": "a7eb473c2c1de192b26acb7228b75d38a60c6f60076cf4a94d7133402d9ee733",
+      "bytes": 28437,
+      "sha256": "eec4731b085ae50a52007300e8d0046e98812382b209221edf2250684307191a",
       "mode": "100644"
     },
     {
@@ -4684,8 +4684,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BalancedArgumentGroupTests.swift",
-      "bytes": 53135,
-      "sha256": "4a72817536d86e52dd4c66e1888e0f1fe752e272ad91c3a8bb10e26081cfdd7a",
+      "bytes": 59829,
+      "sha256": "cebdacad5eec18517a5867c9b7304fc26b526b1b05a75567c92c747aae0a824b",
       "mode": "100644"
     },
     {
@@ -4840,8 +4840,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ControlNameFragmentTests.swift",
-      "bytes": 45911,
-      "sha256": "a1c1c3f7545b779f6679ac3bed21f662519bbff47b23708c59d741c0e1700659",
+      "bytes": 53785,
+      "sha256": "5953bfe1fac8a9129d5a4f80970fb7ebd7fa1c91a2beffd06715b66a1d876a48",
       "mode": "100644"
     },
     {
@@ -5968,8 +5968,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDrawingTests.swift",
-      "bytes": 9298,
-      "sha256": "813f4908535bec2f097dec546046d2056f36ce73287b46b36c518bc4ae92279d",
+      "bytes": 10813,
+      "sha256": "61f69f79a65da100d3f7931baa17da4b048e80b9ef06c142f6e24e50e4eb0d3f",
       "mode": "100644"
     },
     {

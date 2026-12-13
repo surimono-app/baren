@@ -26,6 +26,111 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    private func registerExpansion(_ value: [TeXToken]) throws -> EngineJob {
+        let job = EngineJob(project: .memory(["setup.tex": .text(#"\toksdef\storage=232\bye"#)]))
+        _ = try job.run("setup.tex")
+        job.state.tokenLists[232] = value
+        job.frames = [TeXFrame([job.controlToken("storage"), stop])]
+        return job
+    }
+
+    func testShortRegisterExpansionProvesOnlyTheInstalledValueAndChargesItsScan() throws {
+        for count in [0, 2, 3, 64, 65] {
+            let word = String(repeating: "q", count: count)
+            let job = try registerExpansion(chars(word))
+            let before = job.steps
+            job.cancellationCheckAt = before + 2
+            XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+            let indexed = (3...64).contains(count)
+            XCTAssertEqual(job.steps - before, indexed ? 2 : 1)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, 1)
+            XCTAssertEqual(job.frames.count, count > 0 ? 2 : 1)
+            XCTAssertEqual(job.frames.last?.literalName, indexed ? word : nil)
+            job.state.tokenLists[232] = chars("replacement")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+            XCTAssertEqual(job.point, stop.point)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval - count - (count == 0 ? 0 : 1))
+        }
+    }
+
+    func testShortRegisterRejectsNonliteralAndDecoratedTokensWithoutConsumingThem() throws {
+        var special = [token(.character("é", 11)), token(.active("?")), stop,
+                       token(.character("#", 6)), token(.character("{", 1))]
+        var t = token(.character("a", 11))
+        t.protected = true
+        special.append(t)
+        t.protected = false
+        t.spelling = .utf8Scalar
+        special.append(t)
+        t.spelling = .single
+        t.alignmentRead = 1
+        special.append(t)
+        for last in special {
+            let body = chars("family") + [last]
+            let job = try registerExpansion(body)
+            let before = job.steps
+            job.cancellationCheckAt = before + 9
+            XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+            XCTAssertEqual(job.steps - before, 2)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, 8)
+            let frame = try XCTUnwrap(job.frames.last)
+            XCTAssertNil(frame.verifiedGroups)
+            XCTAssertEqual(frame.cursor, 0)
+            XCTAssertEqual(frame.tokens.map(\.symbol), body.map(\.symbol))
+        }
+    }
+
+    func testRegisterNameAfterTokenBackUpAndNumericExpansion() throws {
+        let job = try registerExpansion(chars("family"))
+        XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+        let frame = try XCTUnwrap(job.frames.last)
+        _ = try job.raw()
+        let backedUp = try XCTUnwrap(job.raw())
+        try job.push([backedUp])
+        XCTAssertEqual(frame.literalName, "mily")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("amily"))
+        for (setup, word) in [(#"\countdef\value=47\value=-134"#, "-134"),
+                              (#"\skipdef\value=49\value=1pt plus 2fil"#, "1.0pt plus 2.0fil")] {
+            let numeric = EngineJob(project: .memory(["count.tex": .text(setup + #"\relax\bye"#)]))
+            _ = try numeric.run("count.tex")
+            numeric.frames = [TeXFrame([numeric.controlToken("value"), stop])]
+            XCTAssertTrue(try numeric.expandOne(numeric.controlToken("the")))
+            XCTAssertEqual(numeric.frames.last?.literalName, word)
+            XCTAssertEqual(try numeric.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        }
+    }
+
+    func testRegisterNameInsideDefinitionUsesTheCurrentValue() throws {
+        let source = #"""
+        \toks0={first}\expandafter\def\csname\the\toks0\endcsname{one}%
+        \toks0={second}\expandafter\def\csname\the\toks0\endcsname{two}%
+        \message{\first,\second}\bye
+        """#
+        let job = EngineJob(project: .memory(["use.tex": .text(source)]))
+        _ = try job.run("use.tex")
+        XCTAssertEqual(job.messages, ["one,two"])
+    }
+
+    func testInteriorOffsetOfSeveralLiteralNamesRequiresAnExactStartOrOneByteSkip() {
+        let regions = BoundMacroGroups(lengths: [:], names: [0: "first", 6: "second"],
+                                       paragraphFree: true, markerFree: true)
+        for (base, word) in regions.names {
+            XCTAssertEqual(regions.nameFragment(at: base, from: 0, to: 12), word)
+            XCTAssertEqual(regions.nameFragment(at: base + 1, from: 0, to: 12), String(word.dropFirst()))
+            XCTAssertNil(regions.nameFragment(at: base + 2, from: 0, to: 12))
+        }
+    }
+
+    func testShortRegisterVerificationStillHonorsTheExecutionLimit() throws {
+        let job = try registerExpansion(chars("example"))
+        job.steps = EngineJob.baseStepLimit - 2
+        job.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try job.expandOne(job.controlToken("the"))) { error in
+            XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertNil(job.frames.last?.verifiedGroups)
+    }
+
     func testCommandBodyIndexesLiteralNamesAndInvalidatesThemOnEditing() throws {
         let job = EngineJob(project: .memory(["main.tex": .text("")]))
         let word = "keyfamily"
@@ -350,6 +455,54 @@ final class ControlNameFragmentTests: XCTestCase {
                 XCTAssertNil(frame.literalName)
             }
         }
+    }
+
+    func testInteriorSuffixAfterRepeatedDelimitersRespectsOffsetsAndRewinds() throws {
+        let name = chars("ab:middle:end")
+        let sep = [token(.character(":", 12))]
+        let body = first + [stop] + first + [stop]
+        for job in [try prepared(name + [stop]), try prepared(body, args: [name]), try delimited(body, name)] {
+            let frame = try XCTUnwrap(job.frames.last)
+            let count = frame.tokenCount / (name.count + 1)
+            for i in (0..<count).reversed() {
+                let start = i * (name.count + 1)
+                frame.cursor = start
+                XCTAssertEqual(try job.delimitedArgument(sep, allowParagraph: false).map(\.symbol), chars("ab").map(\.symbol))
+                XCTAssertEqual(frame.literalName, "middle:end")
+                let before = job.steps
+                let middle = try job.delimitedArgument(sep, allowParagraph: false)
+                XCTAssertEqual(middle.map(\.point), name[3..<9].map(\.point))
+                XCTAssertEqual(job.steps - before, 2)
+                XCTAssertEqual(frame.literalName, "end")
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("end"))
+                XCTAssertEqual(job.point, stop.point)
+                frame.cursor = start + name.count - 1
+                XCTAssertNil(frame.literalName)
+                frame.cursor = start + 5
+                XCTAssertEqual(frame.literalName, "ddle:end")
+            }
+        }
+    }
+
+    func testInteriorOffsetNeverCrossesAnUnverifiedArgumentOrActiveToken() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let marker = token(.active("~"), 94)
+        let value = chars("skip:") + [marker] + chars("tail")
+        let job = try prepared(first + [stop], args: [value])
+        let frame = try XCTUnwrap(job.frames.last)
+        frame.cursor = 5
+        job.assign(marker.symbol, .alias(.control("endcsname")), global: false)
+        XCTAssertNil(frame.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(""))
+        XCTAssertEqual(job.point, marker.point)
+        let full = [open] + chars("abcdefg") + [close]
+        let origin = try prepared(full)
+        let outer = try XCTUnwrap(origin.frames.last)
+        let groups = try XCTUnwrap(outer.verifiedGroups)
+        XCTAssertEqual(groups.nameFragment(at: 4, from: 1, to: 8), "defg")
+        XCTAssertNil(groups.nameFragment(at: 4, from: 1, to: 7))
+        XCTAssertNil(groups.nameFragment(at: 4, from: 2, to: 8))
+        XCTAssertNil(groups.nameFragment(at: 7, from: 1, to: 8))
     }
 
     func testSuffixJumpInSkippedBranchStillReadsTheLiveTerminator() throws {
