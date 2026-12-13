@@ -8,6 +8,18 @@ import Foundation
 #endif
 
 extension EngineJob {
+    func specialPayload(at token: TeXToken) throws -> String {
+        guard engineProfile == .pdfTeX else {
+            return try spellTokens(expandList(argument()))
+        }
+        // pdfTeX still creates a whatsit (which affects box layout), but
+        // there is no driver operation to perform for a truly empty list.
+        guard try expandList(generalText()).isEmpty else {
+            throw fail("DVI specials are unsupported in the pdftex profile", at: token.point)
+        }
+        return ""
+    }
+
     static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "pageshrink", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
         "baren@fpparse", "baren@fpdecimal",
         "baren@executeunknownkey", "baren@checkkeyhook",
@@ -41,7 +53,7 @@ extension EngineJob {
     ]).union(["baren@keyvalerror", "baren@templatecolon", "baren@templateflat"]).union(["baren@filename", "baren@filelookup", "baren@keyexists", "baren@clistsanitize", "baren@clistwrap"]).union(["baren@finalisesystem", "baren@loadbackend", "baren@onefile"]).union(["badness", "savingvdiscards", "pagediscards", "splitdiscards", "nullfont", "unkern", "outputpenalty", "maxdeadcycles", "deadcycles", "lastpenalty", "lastnodetype"]).union(conditionalCodes.keys).union(["unless","currentiflevel","currentiftype","currentifbranch","muexpr","gluetomu","mutoglue"]).union(["span","omit","vsplit","vbox","vtop","vcenter","halign","cr","crcr","raise","lower","moveright","moveleft","unhbox","unhcopy","vfilneg","vss","lastbox","hrule","currentgrouptype","currentgrouplevel","unvbox","unvcopy","prevdepth","inputlineno","baren@locrescan","baren@globrescan"]).union(EngineJob.muParameters).union(["muskip","muskipdef","mathop","smash"]).union(MathParser.atomClasses.keys).union(EncodedTextSymbol.named.keys).union(LargeMathOperator.named.keys).union(MathAccent.named.keys).union(MathSymbol.named.keys).union(["qquad","mkern","mskip",",",":",";","!","thinspace","negthinspace","medspace","thickspace","mathchar","mathaccent","limits","nolimits","displaylimits"])
 
     func isBuiltin(_ name: String) -> Bool {
-        if engineProfile == .pdfTeX, name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" { return true }
+        if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -1223,15 +1235,14 @@ extension EngineJob {
                     throw fail("Expected a braced PDF matrix", at: t.point)
                 }
                 let payload = try spellTokens(expandList(groupBody()))
-                operation = .matrix(try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point))
+                operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
+        case "pdfcolorstack" where engineProfile == .pdfTeX:
+            emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))
         case "special":
-            guard engineProfile != .pdfTeX else {
-                throw fail("DVI specials are unsupported in the pdftex profile", at: t.point)
-            }
-            let payload = try spellTokens(expandList(argument()))
+            let payload = try specialPayload(at: t)
             if isPackingHDvipsPageAnchor {
                 if let ink = try driverColorSpecial(payload, at: t.point) {
                     emit(.colorSpecial(ink, t.point))
@@ -1404,7 +1415,9 @@ extension EngineJob {
             if loader.loaded["xcolor.sty"] != nil || loader.loaded["color.sty"] != nil,
                isDefined(.control("default@color")) {
                 let name = try textValue([controlToken("default@color")])
-                guard let rgb = DVIColorSpecial.parse("color " + name)?.assignedInk else {
+                let ink = engineProfile == .pdfTeX ? Self.pdfColorOperands(name)
+                    : DVIColorSpecial.parse("color " + name)?.assignedInk
+                guard let rgb = ink else {
                     throw fail("Unsupported default page-style ink: " + name)
                 }
                 emit(.pageStyleRGBInk(rgb))

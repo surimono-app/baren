@@ -77,6 +77,40 @@ final class KernelLinkTargetTests: XCTestCase {
         XCTAssertEqual(document.pages.flatMap(\.rules).filter { $0.dviEmptySpecial != nil }.count, 2)
     }
 
+    func testPDFEmptySpecialKeepsItsPositionAndBoxEffects() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\begin{document}
+        \def\Empty{}\let\SavedSpecial\special
+        \setbox0=\vtop{\SavedSpecial{\Empty}\hbox{A}}
+        \typeout{TARGET:HEIGHT=\the\ht0/DEPTH=\the\dp0}
+        \copy0\box0\hbox{B\special{}C}
+        \setbox1=\hbox{\special{}D}
+        \end{document}
+        """#
+        let pdf = try compile(source, profile: .pdfTeX)
+        let dvi = try compile(source)
+        XCTAssertTrue(pdf.messages.contains { $0.hasPrefix("TARGET:HEIGHT=0.0pt/DEPTH=") })
+        XCTAssertEqual(pdf.pages.flatMap(\.rules).filter { $0.dviEmptySpecial != nil }.count, 3)
+        XCTAssertEqual(pdf.pages.flatMap(\.runs).map(\.text), dvi.pages.flatMap(\.runs).map(\.text))
+        XCTAssertEqual(pdf.pages.flatMap(\.runs).map(\.xSP), dvi.pages.flatMap(\.runs).map(\.xSP))
+        XCTAssertEqual(pdf.pages.flatMap(\.runs).map(\.ySP), dvi.pages.flatMap(\.runs).map(\.ySP))
+    }
+
+    func testPDFEmptySpecialDoesNotHideMalformedOrUnsupportedOperations() {
+        for (body, message) in [
+            (#"\special{ }"#, "DVI specials are unsupported"),
+            (#"\vbox{\special{color pop}}"#, "DVI specials are unsupported"),
+            (#"\def\ink{red}\special{\ink}"#, "DVI specials are unsupported"),
+            (#"\special\empty X"#, "opening brace"),
+            (#"$\special{}$"#, #"Unsupported math command: \special"#),
+        ] {
+            let source = #"\documentclass{article}\begin{document}"# + body + #"\end{document}"#
+            XCTAssertThrowsError(try compile(source, profile: .pdfTeX)) {
+                XCTAssertTrue(String(describing: $0).contains(message), "\(body): \($0)")
+            }
+        }
+    }
+
     func testWhitespaceAndUnknownNonemptyPayloadsAreDiagnosed() throws {
         for body in [#"\special{ }"#, #"\special{unknown}"#, #"\setbox0=\vbox{\special{ }}"#] {
             XCTAssertThrowsError(try compile(#"\documentclass{article}\begin{document}"# + body + #"X\end{document}"#))

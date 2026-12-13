@@ -14,15 +14,15 @@ public enum QuarterTurn: Int, Codable, Sendable {
 }
 
 /// Paired dvips turns and uniform scales retain the physical box origin.
-/// The pdfTeX driver generates separate save and rotation matrix operations.
+/// The pdfTeX driver uses a separate save and one or more matrix operations.
 struct GraphicsTransformSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
         case begin(QuarterTurn), pdfSave, matrix(QuarterTurn), end
-        case beginScale(GraphicsScale), endScale(GraphicsScale)
+        case beginScale(GraphicsScale), endScale(GraphicsScale), scaleMatrix(GraphicsScale)
 
         var isScale: Bool {
             switch self {
-            case .beginScale, .endScale: return true
+            case .beginScale, .endScale, .scaleMatrix: return true
             default: return false
             }
         }
@@ -30,16 +30,16 @@ struct GraphicsTransformSpecial: Sendable, Equatable {
     let body: Body
     let source: SourcePoint
 
-    static func pdfMatrix(_ value: String, at source: SourcePoint) throws -> QuarterTurn {
-        // Never round a tiny scale or shear to a quarter turn. Recognize the
-        // four exact rotation matrices using decimal syntax only.
+    static func pdfMatrix(_ value: String, at source: SourcePoint) throws -> Body {
+        // Never round a tiny scale or shear to a quarter turn. Keep positive
+        // equal diagonal factors as exact fractions through final placement.
         func invalid() -> EngineDiagnostic {
-            EngineDiagnostic(point: source, reason: "PDF matrix requires an exact quarter-turn rotation")
+            EngineDiagnostic(point: source, reason: "PDF matrix requires an exact quarter-turn rotation or a positive uniform scale")
         }
         guard value.utf8.count <= 1024 else { throw invalid() }
         let words = value.utf8.split { [9, 10, 12, 13, 32].contains($0) }
         guard words.count == 4 else { throw invalid() }
-        let numbers: [Int] = try words.map { word in
+        func unit(_ word: String.UTF8View.SubSequence) throws -> Int {
             var digits = word
             let negative = digits.first == 45
             if negative || digits.first == 43 { digits = digits.dropFirst() }
@@ -51,11 +51,15 @@ struct GraphicsTransformSpecial: Sendable, Equatable {
             guard significant.count == 1, significant.first == 49 else { throw invalid() }
             return negative ? -1 : 1
         }
-        switch numbers {
-        case [1, 0, 0, 1]: return .zero
-        case [0, 1, -1, 0]: return .left
-        case [-1, 0, 0, -1]: return .half
-        case [0, -1, 1, 0]: return .right
+        if try unit(words[1]) == 0, try unit(words[2]) == 0,
+           let scale = GraphicsScale(String(decoding: words[0], as: UTF8.self)),
+           scale == GraphicsScale(String(decoding: words[3], as: UTF8.self)) {
+            return scale.numerator == scale.denominator ? .matrix(.zero) : .scaleMatrix(scale)
+        }
+        switch try words.map(unit) {
+        case [0, 1, -1, 0]: return .matrix(.left)
+        case [-1, 0, 0, -1]: return .matrix(.half)
+        case [0, -1, 1, 0]: return .matrix(.right)
         default: throw invalid()
         }
     }
@@ -206,6 +210,11 @@ enum PageRotation {
                         transform = prior.transform
                     case .pdfSave:
                         try save(origin: here)
+                    case .scaleMatrix(let scale):
+                        guard saved.last?.origin != nil, saved.last?.scale == nil else {
+                            throw EngineDiagnostic(point: operation.source, reason: "PDF scale requires a saved graphics state")
+                        }
+                        transform = try transform.followed(by: scale, about: here.x, here.y)
                     case .matrix(let turn):
                         guard saved.last?.origin != nil, saved.last?.scale == nil else {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF rotation requires a saved graphics state")

@@ -8,7 +8,7 @@ extension EngineJob {
         let engine = engineProfile.isJapanese ? engineProfile.rawValue : "pdftex"
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
         if engineProfile == .pdfTeX {
-            for name in ["pdfoutput", "pdfsave", "pdfrestore", "pdfsetmatrix"] {
+            for name in ["pdfoutput", "pdfcolorstack", "pdfsave", "pdfrestore", "pdfsetmatrix"] {
                 assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
             }
         }

@@ -2,6 +2,96 @@ import XCTest
 @testable import BarenCore
 
 final class ColorSpecialTests: XCTestCase {
+    private func pdf(_ body: String) throws -> PageDocument {
+        try Baren.compile(entry: "main.tex", files: ["main.tex":
+            #"\documentclass{baren}\pagestyle{empty}\begin{document}\noindent "# + body + #"\end{document}"#],
+            fontProfile: .computerModern, engineProfile: .pdfTeX)
+    }
+
+    func testPDFStackFollowsPaintedBoxesAndPages() throws {
+        let doc = try pdf(#"""
+        \def\p{pu}\let\S\pdfcolorstack
+        \setbox0=\hbox{\S0 \p sh{1 0 0 rg 1 0 0 RG}A\S0 pop B}%
+        \setbox1=\hbox{\S0 push{1 g 1 G}D}%
+        \S0 PuSh{.5 g +0.50 G}\copy0\newpage\copy0\S0 PoP C
+        """#)
+        XCTAssertEqual(doc.pages.count, 2)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text), ["A", "B", "A", "B", "C"])
+        XCTAssertEqual(runs.map(\.fillRGB), [0xff0000, 0x808080, 0xff0000, 0x808080, nil])
+        XCTAssertEqual(runs[1].fillRGBComponents?.values, [0.5, 0.5, 0.5])
+        XCTAssertTrue(doc.pages.flatMap { $0.paintOrder ?? [] }.allSatisfy { !$0.isColor })
+    }
+
+    func testPDFSaveRestoresInkWithoutRollingBackTheLogicalStack() throws {
+        let doc = try pdf(#"""
+        \let\S\pdfcolorstack
+        \S0 push{1 0 0 rg 1 0 0 RG}\pdfsave\S0 pop\pdfrestore A%
+        \newpage B\pdfsave\S0 push{0 0 1 rg 0 0 1 RG}\pdfrestore C%
+        \newpage D\S0 pop E
+        """#)
+        XCTAssertEqual(doc.pages.count, 3)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.fillRGB), [0xff0000, nil, nil, 0x0000ff, nil])
+    }
+
+    func testPDFVerticalColorsCMYKAndUnquantizedRules() throws {
+        let doc = try pdf(#"""
+        \let\S\pdfcolorstack
+        \vbox{\S0 push{0 0 1 .2 k 0 0 1 .2 K}\hbox{A}\S0 pop}%
+        \def\gray{.9 g 0.9 G}\S0 push\relax{\gray}\vrule width2pt height8pt\S0 pop B
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.fillRGB), [0xcccc00, nil])
+        let rule = try XCTUnwrap(doc.pages.flatMap(\.rules).first { $0.widthSP == 2 * 65536 })
+        XCTAssertEqual(rule.fillRGB, 0xe6e6e6)
+        XCTAssertEqual(rule.fillRGBComponents?.values, [0.9, 0.9, 0.9])
+        XCTAssertEqual(EngineJob.pdfColorOperands("-0 g 0 G")?.packed, 0)
+        XCTAssertEqual(EngineJob.pdfColorOperands("1. g 1.0 G")?.packed, 0xffffff)
+        XCTAssertEqual(EngineJob.pdfColorOperands("0 0 .25 0 k 0 0 .25 0 K")?.values, [1, 1, 0.75])
+    }
+
+    func testPDFStackIdentityAndOtherEngines() throws {
+        let doc = try pdf(#"""
+        \ifpdfprimitive\pdfcolorstack\typeout{PRIMITIVE}\fi
+        \ExplSyntaxOn
+        \ifx\tex_pdfcolorstack:D\pdfcolorstack\typeout{ALIAS}\fi
+        \tex_pdfcolorstack:D 0~push~{.5~g~.5~G}A\tex_pdfcolorstack:D 0~pop
+        \ExplSyntaxOff
+        """#)
+        XCTAssertTrue(doc.messages.contains("PRIMITIVE"))
+        XCTAssertTrue(doc.messages.contains("ALIAS"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.fillRGB), [0x808080])
+        for profile in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
+            let other = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": #"""
+            \ifdefined\pdfcolorstack\typeout{BAD}\fi
+            \ifx\pdfcolorstack\undefined\typeout{UNDEFINED}\fi
+            """#], engineProfile: profile)
+            XCTAssertEqual(other.messages, ["UNDEFINED"], "\(profile)")
+        }
+    }
+
+    func testPDFStackRejectsOtherStacksProgramsAndInvalidComponents() throws {
+        for bad in ["1e0 g 1e0 G", ".5 g .6 G", "0 G 0 g", "-.1 g -.1 G",
+                    "1.0000000000000001 g 1 G", "1 0 0 rg 1 0 0 RG q", "1 0 0 rg",
+                    "0 0 0 .5 k 0 0 0 .4 K", "0x1 g 0x1 G", "0.5. g 0.5 G",
+                    ". g . G", "+ g + G", ".9999999999999999 g 1 G",
+                    String(repeating: "0", count: 507) + " g 0 G"] {
+            XCTAssertNil(EngineJob.pdfColorOperands(bad), bad)
+        }
+        for (body, message) in [
+            (#"\pdfcolorstack1 push{1 g 1 G}X"#, "stack 0"),
+            (#"\pdfcolorstack0 current X"#, "push and pop"),
+            (#"\pdfcolorstack0 set{1 g 1 G}X"#, "push and pop"),
+            (#"\pdfcolorstack0 pushx{1 g 1 G}X"#, "opening brace"),
+            (#"\pdfcolorstack0 push{1 g 0 G}X"#, "payload"),
+            (#"\pdfcolorstack0 pop X"#, "empty"),
+            (#"\let\P=p \pdfcolorstack0 \P op X"#, "push and pop"),
+        ] {
+            XCTAssertThrowsError(try pdf(body)) {
+                XCTAssertTrue(String(describing: $0).contains(message), "\(body): \($0)")
+            }
+        }
+    }
+
     func testTokenLoopConditionBreakAndOneLevelSanitization() throws {
         let doc = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": #"""
         \makeatletter

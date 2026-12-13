@@ -463,11 +463,11 @@ extension EngineJob {
                 if let id = try outputCommand(name, immediate: false, at: token.point, emitNode: false) {
                     verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, token.point))
                 }
+            case "pdfcolorstack" where engineProfile == .pdfTeX:
+                let color = try pdfColorStackSpecial(at: token.point)
+                verticalBoxLevels[level].nodes.append(.color(color, token.point))
             case "special":
-                guard engineProfile != .pdfTeX else {
-                    throw fail("DVI specials are unsupported in the pdftex profile", at: token.point)
-                }
-                let payload = try spellTokens(expandList(argument()))
+                let payload = try specialPayload(at: token)
                 if payload.isEmpty {
                     guard !isPackingRunningHead else {
                         throw fail("An empty special in a running head is unsupported", at: token.point)
