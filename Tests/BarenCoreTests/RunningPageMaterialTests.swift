@@ -30,6 +30,177 @@ final class RunningPageMaterialTests: XCTestCase {
     \pagestyle{plain}\makeatother
     """#
 
+    private let splitFields = #"""
+    \documentclass{article}\makeatletter
+    \def\ps@headings{\ps@empty\def\@oddhead{H\hfil\thepage}\def\@oddfoot{\hfil F\thepage}}
+    \def\ps@plain{\ps@empty\def\@oddfoot{P\hfil\thepage}}
+    \pagestyle{headings}\makeatother
+    """#
+
+    private func fieldText(_ doc: PageDocument, _ role: String) -> [String] {
+        doc.pages.map { $0.runs.filter { $0.role == role }.map(\.text).joined() }
+    }
+
+    func testHeadAndFootArePackedOnTheirOwnPages() throws {
+        let doc = try compile(splitFields + #"""
+        \begin{document}A\newpage\thispagestyle{plain}B\newpage
+        \thispagestyle{empty}C\newpage D\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H1", "", "", "H4"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1", "P2", "", "F4"])
+    }
+
+    func testHeadingFieldsAndPlainOverrideResolveAtShipout() throws {
+        let doc = try compile(splitFields + #"""
+        \begin{document}\thispagestyle{plain}A
+        \makeatletter\def\ps@plain{\ps@empty\def\@oddfoot{\hfil T\hfil}}\makeatother
+        \newpage B\makeatletter\def\@oddfoot{L\hfil\thepage}\makeatother\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["T", "L2"])
+    }
+
+    func testUnusedUnsupportedFieldIsNotRunOrSilentlySkippedWhenNeeded() throws {
+        let changed = splitFields + #"\makeatletter\def\@oddfoot{\UndefinedInFoot}\makeatother"#
+        let single = try compile(changed + #"\begin{document}\thispagestyle{empty}A\end{document}"#)
+        XCTAssertEqual(fieldText(single, "footer"), [""])
+        XCTAssertThrowsError(try compile(changed + #"\begin{document}\thispagestyle{empty}A\newpage B\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("UndefinedInFoot"), String(describing: $0))
+        }
+    }
+
+    func testEvenFootIsNotLostWhenOddFootIsEmpty() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@headings{\ps@empty\def\@oddhead{R\hfil}\def\@evenhead{\hfil L}\def\@evenfoot{E\thepage\hfil}}
+        \pagestyle{headings}\makeatother
+        \begin{document}A\newpage B\newpage C\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["R", "L", "R"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["", "E2", ""])
+    }
+
+    func testOnePageHeadingsInstallTheirOwnFieldsAndRestoreTheBaseStyle() throws {
+        for (base, head, foot) in [
+            ("", "H2", "F2"), (#"\pagestyle{plain}"#, "", "P2"), (#"\pagestyle{empty}"#, "", "")
+        ] {
+            let doc = try compile(splitFields + base +
+                #"\begin{document}\thispagestyle{headings}A\newpage B\end{document}"#)
+            XCTAssertEqual(fieldText(doc, "header"), ["H1", head], base)
+            XCTAssertEqual(fieldText(doc, "footer"), ["F1", foot], base)
+        }
+    }
+
+    func testOnePageHeadingAliasIsResolvedByNameAtWrappedShipout() throws {
+        let doc = try compile(splitFields + #"""
+        \makeatletter\let\ps@title\ps@headings\makeatother
+        \output\expandafter{\the\output\typeout{AFTER-HEAD}}
+        \begin{document}\thispagestyle{title}A
+        \makeatletter\def\ps@title{\ps@empty\def\@oddfoot{Z\hfil}}\makeatother
+        \newpage B\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["Z", "F2"])
+        XCTAssertEqual(doc.messages.filter { $0 == "AFTER-HEAD" }.count, 4)
+    }
+
+    func testNonMacroOrParameterizedFootIsNotMistakenForAnEmptyField() throws {
+        for bad in [#"\let\@oddfoot=X"#, #"\def\@oddfoot##1{}"#] {
+            let setup = #"\documentclass{article}\makeatletter\def\ps@headings{\ps@empty"#
+                + #"\def\@oddhead{{\slshape\rightmark}\hfil\thepage}"# + bad
+                + #"}\pagestyle{headings}\makeatother\begin{document}"#
+            XCTAssertThrowsError(try compile(setup + #"A\end{document}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+            }
+            XCTAssertNoThrow(try compile(setup + #"\thispagestyle{empty}A\end{document}"#))
+        }
+    }
+
+    func testTwoColumnsKeepCompactOnePageHeadsAndRejectAnUnpaintedFoot() throws {
+        let compact = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother\begin{document}\twocolumn
+        \thispagestyle{headings}
+        """#
+        let beforeSwitch = compact.replacingOccurrences(of: #"\twocolumn"#, with: "") + #"\twocolumn "#
+        for program in [compact, beforeSwitch] {
+            let doc = try compile(program + #"A\end{document}"#)
+            XCTAssertEqual(fieldText(doc, "header"), ["1"])
+            XCTAssertEqual(fieldText(doc, "footer"), [""])
+        }
+        let changed = compact + #"\makeatletter\def\ps@headings{\ps@empty\def\@oddfoot{X\hfil}}\makeatother "#
+        XCTAssertThrowsError(try compile(changed + #"A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+        XCTAssertNoThrow(try compile(changed + #"\thispagestyle{empty}A\end{document}"#))
+    }
+
+    func testOnePageStyleCanCrossAnEmptyColumnSwitchInEitherDirection() throws {
+        let doc = try compile(splitFields + #"""
+        \pagestyle{empty}\begin{document}\twocolumn
+        \thispagestyle{headings}\onecolumn A\newpage B\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H1", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1", ""])
+    }
+
+    func testLateFootAfterPersistentCompactStyleIsCheckedAtOutput() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\def\@oddfoot{L\hfil}\makeatother
+        \begin{document}\twocolumn
+        """#
+        XCTAssertThrowsError(try compile(source + #" A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+        XCTAssertNoThrow(try compile(source + #"\thispagestyle{empty}A\end{document}"#))
+        let late = source.replacingOccurrences(of: #"\def\@oddfoot{L\hfil}"#, with: #"\def\@oddhead{V\hfil}"#)
+        XCTAssertThrowsError(try compile(late + #" A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("changed before shipout"), String(describing: $0))
+        }
+    }
+
+    func testCompactOnePageHeadStillWorksWithAChangedColorReset() throws {
+        let compact = #"""
+        \documentclass{article}\makeatletter
+        \def\normalcolor{}
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother\begin{document}
+        \thispagestyle{headings}A\end{document}
+        """#
+        let doc = try compile(compact)
+        XCTAssertEqual(fieldText(doc, "header"), ["1"])
+        XCTAssertEqual(fieldText(doc, "footer"), [""])
+    }
+
+    func testSingleColumnOnePageHeadMatchesThePersistentArticleHead() throws {
+        let setup = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother
+        """#
+        let plain = try compile(setup + #"\begin{document}A\end{document}"#)
+        let once = try compile(setup + #"\begin{document}\thispagestyle{headings}A\end{document}"#)
+        XCTAssertEqual(fieldText(once, "header"), ["1"])
+        let a = try XCTUnwrap(plain.pages[0].runs.first { $0.role == "header" })
+        let b = try XCTUnwrap(once.pages[0].runs.first { $0.role == "header" })
+        XCTAssertEqual(a.xSP, b.xSP)
+        XCTAssertEqual(a.ySP, b.ySP)
+        XCTAssertEqual(a.texFont, b.texFont)
+        let late = #"\makeatletter\def\@oddfoot{X\hfil}\makeatother\begin{document}A\end{document}"#
+        XCTAssertThrowsError(try compile(setup + late)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+    }
+
+    func testRepeatedHeadingSelectionsKeepLateBoundFields() throws {
+        let many = String(repeating: #"\pagestyle{headings}"#, count: 258)
+        let doc = try compile(splitFields + many + #"\begin{document}A\end{document}"#)
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1"])
+    }
+
     func testPlainFieldsAreSelectedAtShipoutAndOnlyOverrideOnePage() throws {
         for (body, expected) in [
             (#"\thispagestyle{plain}\pagestyle{empty}"#, ["LeftRight", ""]),

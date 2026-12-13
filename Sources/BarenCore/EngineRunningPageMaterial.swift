@@ -94,10 +94,14 @@ extension EngineJob {
         }
     }
 
+    var supportsLiveRunningProfile: Bool {
+        !usesBuiltinDocumentClass && fontProfile == .computerModern && !engineProfile.isJapanese
+    }
+
     // A custom style supplies actual TeX programs. Resolve the selected field
     // control again at every physical output, including its outermost macro.
-    func selectLiveRunningPage(once: Bool) -> Bool {
-        guard !once, !usesBuiltinDocumentClass, !inTwoColumns else { return false }
+    func selectLiveRunningPage(once: Bool, overridesPlain: Bool = false) -> Bool {
+        guard !once, !inTwoColumns, supportsLiveRunningProfile else { return false }
         func field(_ name: String) -> Bool {
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
                   macro.prefix.isEmpty, macro.delimiters.isEmpty,
@@ -106,10 +110,16 @@ extension EngineJob {
         }
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
         guard field("@oddhead"), field("@oddfoot"),
-              !duplex || field("@evenhead") && field("@evenfoot"),
-              liveRunningPageStyleCount < 256 else { return false }
-        liveRunningPageStyleCount += 1
-        let id = -liveRunningPageStyleCount
+              !duplex || field("@evenhead") && field("@evenfoot") else { return false }
+        let id: Int
+        if overridesPlain, let known = liveStyleWithPlainID {
+            id = known
+        } else {
+            guard liveRunningPageStyleCount < 256 else { return false }
+            liveRunningPageStyleCount += 1
+            id = -liveRunningPageStyleCount
+            if overridesPlain { liveStyleWithPlainID = id }
+        }
         state.pageStyle = .headings
         state.classHeadID = id
         state.unsupportedHead = nil
@@ -118,30 +128,39 @@ extension EngineJob {
         return true
     }
 
-    // The document's plain style may use real TeX boxes instead of a
-    // centered folio. A title-page override must install its fields in the
-    // output group at shipout, not borrow the document's current footer.
-    func selectLivePlainOverride(_ command: String) throws {
-        if let id = livePlainOverrides.first(where: { $0.value == command })?.key {
-            emit(.classRunningHead(id, once: true))
-            return
-        }
+    // Resolve the one-page control inside the output group. A class can
+    // change its definition between selection and physical page output.
+    func liveHeadingOverrideID(_ command: String) throws -> Int? {
+        // Color packages may replace the field reset. Keep the compact
+        // adapter for such documents, with its shipout-time field check.
+        guard supportsLiveRunningProfile, standardOutputRelax("@typeset@protect"),
+              liveRunningPageStyleCount < 256 || livePageOverrides.values.contains(command),
+              state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
+              state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
+              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor"),
+              try hasKernelMeaning(controlToken("@parboxrestore"), named: "@parboxrestore") else { return nil }
+        return try livePageOverrideID(command)
+    }
+
+    func livePageOverrideID(_ command: String) throws -> Int {
+        if let id = livePageOverrides.first(where: { $0.value == command })?.key { return id }
         guard liveRunningPageStyleCount < 256 else { throw fail("Too many live running page styles") }
         liveRunningPageStyleCount += 1
         let id = -liveRunningPageStyleCount
-        livePlainOverrides[id] = command
-        emit(.classRunningHead(id, once: true))
+        livePageOverrides[id] = command
+        return id
     }
 
-    private func installLivePlainOverride(_ command: String, outputDepth: Int) throws {
+    func installLivePageOverride(_ command: String, outputDepth: Int) throws {
         let setup = controlToken(command)
         let depth = saved.count
         guard case .macro(let macro)? = getMeaning(setup), macro.prefix.isEmpty,
               macro.delimiters.isEmpty, macro.optionalFirst == nil, macro.documentArguments == nil else {
             throw fail("Invalid live one-page style at shipout")
         }
+        let wasApplying = isApplyingPageCounterActions
         isApplyingPageCounterActions = true
-        defer { isApplyingPageCounterActions = false }
+        defer { isApplyingPageCounterActions = wasApplying }
         try scanArgument([setup]) {
             try scanStandardOutputActions { token in
                 try execute(token)
@@ -168,16 +187,15 @@ extension EngineJob {
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
               groups.indices.contains(outputDepth - 1), groups[outputDepth - 1].kind == .output,
               groups.dropFirst(outputDepth).allSatisfy({ $0.kind == .simple || $0.kind == .semiSimple }),
-              !inTwoColumns, !usesBuiltinDocumentClass,
-              fontProfile == .computerModern, !engineProfile.isJapanese,
+              !inTwoColumns, supportsLiveRunningProfile,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Live running material requires an ordinary single-column output scope")
         }
-        if let command = livePlainOverrides[id] {
-            try installLivePlainOverride(command, outputDepth: outputDepth)
+        if let command = livePageOverrides[id] {
+            try installLivePageOverride(command, outputDepth: outputDepth)
         }
         try validateStandardOutputFonts()
         guard standardOutputRelax("@typeset@protect") else {

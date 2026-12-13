@@ -127,6 +127,7 @@ extension EngineJob {
         }
         if pageProfileActive, !usesBuiltinDocumentClass {
             try checkEmptyRunningFields(context.transition)
+            try checkHeadOnlyFields(context)
         }
         // The bare engine and the built-in compact Baren profile have no
         // class NFSS stage. The class loader handles Baren directly without
@@ -297,7 +298,7 @@ extension EngineJob {
         }
     }
 
-    private func executeStandardOutputActions(_ tokens: [TeXToken]) throws {
+    func executeStandardOutputActions(_ tokens: [TeXToken]) throws {
         try scanArgument(tokens) { try drainStandardOutputActions() }
     }
 

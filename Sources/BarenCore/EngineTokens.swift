@@ -102,7 +102,7 @@ public indirect enum EngineEvent: Sendable {
     case pageNumberFormat(PageNumberFormat?)
     case pageStyle(PageStyle)
     case thisPageStyle(PageStyle)
-    case namedPageStyleOverride(PageStyle, command: String, resetsTopSkip: Bool)
+    case namedPageStyleOverride(PageStyle, command: String, resetsTopSkip: Bool, liveHeadID: Int? = nil)
     case leadingFootnote(BarenPage, height: Int64, depth: Int64, TeXGlue, SourcePoint)
     case columnFootnote(ColumnFootnote)
     case classRunningHead(Int, once: Bool)

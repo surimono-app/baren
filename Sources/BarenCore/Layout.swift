@@ -778,9 +778,14 @@ struct ParagraphLayout {
     private var classHead: Int?
     private var onceHeadError: String?
     private var onceClassHead: Int?
-    // A later persistent style selection does not cancel this page's
-    // override. Keep its lifetime in the same layout as the actual ID.
-    var hasLivePageOverride: Bool { (onceClassHead ?? 0) < 0 }
+    // A change of column count on an empty page can carry an override
+    // across the switch. Select a layout when consuming the page, while
+    // retaining the command for validation in a compact two-column frame.
+    private var effectiveOnceHead: Int? {
+        if onceStyleCommand?.style == .headings && columnWidth != nil { return nil }
+        return onceClassHead
+    }
+    var hasLivePageOverride: Bool { onceStyle == .headings && (effectiveOnceHead ?? 0) < 0 }
     private var pageStyle: PageStyle = .empty
     private var onceStyle: PageStyle?
     private var onceStyleCommand: (style: PageStyle, command: String, resetsTopSkip: Bool)?
@@ -1575,9 +1580,9 @@ struct ParagraphLayout {
         case let .pageStyle(style): pageStyle = style; classHead = nil
         case let .thisPageStyle(style):
             onceStyle = style; onceStyleCommand = nil; onceClassHead = nil; onceHeadError = nil
-        case let .namedPageStyleOverride(style, command, reset):
+        case let .namedPageStyleOverride(style, command, reset, live):
             onceStyle = style; onceStyleCommand = (style, command, reset)
-            onceClassHead = nil; onceHeadError = nil
+            onceClassHead = live; onceHeadError = nil
         case let .onceHeadError(reason): onceHeadError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
             try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
@@ -3553,7 +3558,7 @@ struct ParagraphLayout {
         }
         let firstRight = headings.first?.right ?? lastRunningMark.right
         for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
-        if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : onceClassHead {
+        if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : effectiveOnceHead {
             let verso = twoSided && pageNumber.isMultiple(of: 2)
             try prepareClassHead(at: index, id: id, verso: verso, marks: outputMarks)
             guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
@@ -3756,6 +3761,11 @@ struct ParagraphLayout {
             paragraphResetStyle = .plain
         } else { paragraphResetStyle = nil }
         let localFontHookStyle = pageStyleInk == nil ? paragraphResetStyle : nil
+        let headOnly: StandardOutputTransition.HeadOnlyStyle?
+        if onceStyle == nil && pageStyle == .headings {
+            if let id = classHead { headOnly = id >= 0 ? .program(id) : nil }
+            else { headOnly = .compact }
+        } else { headOnly = nil }
         observeBoxPacking?(.unavailable("standard physical page packing"))
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
             writes: shipped,
@@ -3764,8 +3774,9 @@ struct ParagraphLayout {
             standardFontLocalHookStyle: localFontHookStyle,
             standardParagraphResetStyle: paragraphResetStyle,
             usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
+            headOnlyStyle: headOnly,
             indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
-            styleOverride: onceStyleCommand,
+            styleOverride: effectiveOnceHead == nil ? onceStyleCommand : nil,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
         assignPageNumber(pageNumber + 1, localDepth: nil)
@@ -6380,7 +6391,7 @@ extension ParagraphLayout {
         // running strings cannot be reconstructed from a discarded source
         // page, nor replayed after @outputpage aliases firstmark to botmark.
         let style = onceStyle ?? pageStyle
-        if style == .headings, (onceStyle == nil ? classHead : onceClassHead) == nil {
+        if style == .headings, (onceStyle == nil ? classHead : effectiveOnceHead) == nil {
             throw BarenError("Legacy running marks inside custom standard output are unsupported")
         }
         if style == .plain, (onceStyle == .plain ? onceOuterFolioPrefix : outerFolioPrefix) != nil {

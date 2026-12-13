@@ -153,6 +153,8 @@ struct StandardOutputTransition {
     // Only a regular empty style reads the document's current fields.
     // Inserted blank versos and one-page overrides have their own program.
     var usesLiveEmptyFields = false
+    enum HeadOnlyStyle { case compact, program(Int) }
+    var headOnlyStyle: HeadOnlyStyle? = nil
     var indexedRunningReset: IndexedRunningReset? = nil
     var styleOverride: (style: PageStyle, command: String, resetsTopSkip: Bool)? = nil
     var overrideFolioSize: Int64? = nil
