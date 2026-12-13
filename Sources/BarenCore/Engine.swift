@@ -2086,7 +2086,17 @@ final class EngineJob {
             try push(symbolList(String(try integer(deferBranchAt: depth)),p))
             return true
         case "the":
-            try pushExpansion(theTokens(at: p, deferBranchAt: depth))
+            let tokens = try theTokens(at: p, deferBranchAt: depth)
+            try pushExpansion(tokens)
+            if (3...64).contains(tokens.count), let frame = frames.last {
+                try JobDeadline.check()
+                // Charge this bounded inspection, which consumes no input.
+                // Keep the next text-batch boundary at the same raw token.
+                let next = cancellationCheckAt
+                try spend()
+                cancellationCheckAt = next == Int.max ? next : next + 1
+                frame.indexShortRegisterText()
+            }
             return true
         default: return false
         }

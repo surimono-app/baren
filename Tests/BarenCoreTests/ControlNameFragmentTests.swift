@@ -26,6 +26,66 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    private func registerExpansion(_ value: [TeXToken]) throws -> EngineJob {
+        let job = EngineJob(project: .memory(["setup.tex": .text(#"\toksdef\storage=232\bye"#)]))
+        _ = try job.run("setup.tex")
+        job.state.tokenLists[232] = value
+        job.frames = [TeXFrame([job.controlToken("storage"), stop])]
+        return job
+    }
+
+    func testShortRegisterExpansionProvesOnlyTheInstalledValueAndChargesItsScan() throws {
+        for count in [0, 2, 3, 64, 65] {
+            let word = String(repeating: "q", count: count)
+            let job = try registerExpansion(chars(word))
+            let before = job.steps
+            job.cancellationCheckAt = before + 2
+            XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+            let indexed = (3...64).contains(count)
+            XCTAssertEqual(job.steps - before, indexed ? 2 : 1)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, 1)
+            XCTAssertEqual(job.frames.count, count > 0 ? 2 : 1)
+            XCTAssertEqual(job.frames.last?.literalName, indexed ? word : nil)
+            job.state.tokenLists[232] = chars("replacement")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+            XCTAssertEqual(job.point, stop.point)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval - count - (count == 0 ? 0 : 1))
+        }
+    }
+
+    func testShortRegisterRejectsNonliteralAndDecoratedTokensWithoutConsumingThem() throws {
+        var special = [token(.character("é", 11)), token(.active("?")), stop,
+                       token(.character("#", 6)), token(.character("{", 1))]
+        var t = token(.character("a", 11))
+        t.protected = true
+        special.append(t)
+        t.protected = false
+        t.spelling = .utf8Scalar
+        special.append(t)
+        t.spelling = .single
+        t.alignmentRead = 1
+        special.append(t)
+        for last in special {
+            let body = chars("family") + [last]
+            let job = try registerExpansion(body)
+            XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+            let frame = try XCTUnwrap(job.frames.last)
+            XCTAssertNil(frame.verifiedGroups)
+            XCTAssertEqual(frame.cursor, 0)
+            XCTAssertEqual(frame.tokens.map(\.symbol), body.map(\.symbol))
+        }
+    }
+
+    func testShortRegisterVerificationStillHonorsTheExecutionLimit() throws {
+        let job = try registerExpansion(chars("example"))
+        job.steps = EngineJob.baseStepLimit - 2
+        job.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try job.expandOne(job.controlToken("the"))) { error in
+            XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertNil(job.frames.last?.verifiedGroups)
+    }
+
     func testCommandBodyIndexesLiteralNamesAndInvalidatesThemOnEditing() throws {
         let job = EngineJob(project: .memory(["main.tex": .text("")]))
         let word = "keyfamily"

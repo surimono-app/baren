@@ -1074,6 +1074,19 @@ final class TeXFrame {
         return count
     }
 
+    // Only a complete, freshly installed expansion is eligible. Keep the
+    // original tokens and source points even when the proof succeeds.
+    func indexShortRegisterText() {
+        guard cursor == 0, tokens.count == tokenCount, (3...64).contains(tokenCount) else { return }
+        var word = ""
+        word.reserveCapacity(tokenCount)
+        for token in tokens {
+            guard let byte = token.indexableASCII else { return }
+            word.unicodeScalars.append(Unicode.Scalar(byte))
+        }
+        verifiedGroups = BoundMacroGroups(lengths: [:], names: [0: word], paragraphFree: true, markerFree: true)
+    }
+
     var literalName: String? {
         if let name = verifiedGroups?.nameFragment(at: cursor, from: 0, to: tokenCount) { return name }
         if !argumentNames.isEmpty {
