@@ -217,6 +217,19 @@ extension EngineJob {
       \global\@mparbottom\z@
       \global\@textfloatsheight\z@
       \@floatplacement}
+    \def\@startcolumn{%
+      \global\@colroom\@colht
+      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \@tryfcolumn\@deferlist
+      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \if@fcolmade\else
+        \begingroup
+          \let\reserved@b\@deferlist
+          \global\let\@deferlist\@empty
+          \let\@elt\@scolelt
+          \reserved@b
+        \endgroup
+      \fi}
     """#
 
     private static let floatColumnHelpers = [

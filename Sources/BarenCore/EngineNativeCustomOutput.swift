@@ -149,9 +149,9 @@ extension EngineJob {
             }
         }
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
-        if column.floatQueues != nil {
+        if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
             guard state.dimensions["@colroom"] == state.dimensions["@colht"] else {
-                throw fail("A deferred float page did not restore the column room", at: source)
+                throw fail("The output routine did not restore the column room", at: source)
             }
             // The single-column @opcol program resets these allocation
             // registers globally. They remain live for the next placement.

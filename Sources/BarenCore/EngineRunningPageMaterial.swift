@@ -124,8 +124,14 @@ extension EngineJob {
             return RunningPageMaterial(header: try packClassRunningHead(id: id, even: even,
                 page: page, width: width, marks: marks))
         }
+        // A class may append work after a saved output token list. The
+        // outer output group then contains the original list's braces.
+        let wrappedOutput = nativeCustomStandardOutput?.activeFieldGroup.map { depth in
+            groups.indices.contains(depth - 1) && groups[depth - 1].kind == .output &&
+                groups.dropFirst(depth).allSatisfy { $0.kind == .simple || $0.kind == .semiSimple }
+        } ?? false
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
-              groups.last?.kind == .output, !inTwoColumns, !usesBuiltinDocumentClass,
+              groups.last?.kind == .output || wrappedOutput, !inTwoColumns, !usesBuiltinDocumentClass,
               fontProfile == .computerModern, !engineProfile.isJapanese,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,

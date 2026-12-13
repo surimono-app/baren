@@ -89,6 +89,35 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testAppendedOutputUsesTheSavedProgramAndThenRunsItsTail() throws {
+        let doc = try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{b}"#,
+            routine: #"\the\SavedOutput\typeout{CUSTOM:tail=\thepage}"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], ["b"]])
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.ySP), [8_865_055, 8_865_055])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("CUSTOM:") }, ["CUSTOM:tail=2", "CUSTOM:tail=3"])
+    }
+
+    func testSavedOutputCannotConsumeUnrepresentedColumnQueues() throws {
+        for routine in [
+            #"\def\@deferlist{X}\@makecol\@opcol"#,
+            #"\@makecol\@opcol\def\@deferlist{X}\@startcolumn"#,
+            #"\@makecol\@opcol\def\@tryfcolumn#1{\gdef\@deferlist{X}}\@startcolumn"#
+        ] {
+            XCTAssertThrowsError(try compile(#"\noindent Text"#, routine: routine)) {
+                let message = String(describing: $0)
+                XCTAssertTrue(message.contains("nonempty float queue") ||
+                              message.contains("pending float list"), message)
+            }
+        }
+    }
+
+    func testCustomOutputKeepsUnselectedDestinationsAcrossANaturalCut() throws {
+        let body = (1...8).map { #"\noindent Ag\label{p\#($0)}\par"# }.joined()
+        let doc = try compile(body, routine: #"\the\SavedOutput"#, setup: #"\textheight=28pt"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) },
+                       [["p1", "p2"], ["p3", "p4"], ["p5", "p6"], ["p7", "p8"]])
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)
