@@ -1413,4 +1413,32 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{dest}{{}{2}{}{}{}}\n")
         XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
     }
+
+    func testRecoveredLabelInAnotherDiscardedBoxIsAvailableToRealOutput() throws {
+        let action = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        for box in [#"\hbox{U\label{dest}V}"#, #"\vbox{\hbox{U}\label{dest}}"#,
+                    #"\hbox{$x+\hbox{C\label{dest}D}$}"#] {
+            let body = #"""
+            \noindent A\label{dest}B\par\clearpage
+            \let\@makecol\kernelmake
+            \setbox0=\#(box)
+            \noindent X\label{dest}Y
+            """#
+            let output = try inTextProject(body, action: action)
+            XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [[], ["dest"]], box)
+            let page = try XCTUnwrap(output.document.pages.last)
+            XCTAssertEqual(page.anchors.first?.xSP, page.runs.first { $0.text == "Y" }?.xSP, box)
+            XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{dest}{{}{2}{}{}{}}\n", box)
+            XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") }, box)
+        }
+    }
+
+    func testUnresolvedDuplicateTargetsInNestedBoxesStopExplicitly() throws {
+        for material in [#"\vbox{\vbox{\hbox{A}\label{k}}\label{k}\hbox{B}}"#,
+                         #"$\hbox{\hbox{A\label{k}}B\label{k}}$"#] {
+            XCTAssertThrowsError(try inTextColumn(#"\noindent X"# + material)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), String(describing: $0))
+            }
+        }
+    }
 }

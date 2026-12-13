@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\pagestyle{empty}
+\newbox\held
+\let\kernelmake\@makecol
+\def\@makecol{\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi\kernelmake}
+\begin{document}
+\noindent A\label{dest}B\par\clearpage
+\let\@makecol\kernelmake
+\setbox0\vbox{\hbox{U}\label{dest}}
+\noindent X\label{dest}Y
+\end{document}

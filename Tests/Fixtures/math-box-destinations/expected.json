@@ -65,6 +65,84 @@
       "glyphs": 10,
       "rules": 0
     },
+    "caption0.tex": {
+      "sha256": "b5b758bad529e6dfb663574cae74227c6353ea28df9a07498becbf2e6bc9c901",
+      "geometrySHA256": "8c61f282b69244dbfcd367fcf734ae93a6caefe34527d6cd2ae7004b3b13c3fa",
+      "markers": [
+        [
+          1,
+          "first",
+          8799519,
+          9651487
+        ],
+        [
+          1,
+          "last",
+          8799519,
+          11668538
+        ]
+      ],
+      "labels": [
+        "\\newlabel{first}{{}{1}{}{}{}}",
+        "\\newlabel{last}{{1}{1}{}{figure.1}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 17,
+      "rules": 0
+    },
+    "caption1.tex": {
+      "sha256": "35fcd3ba08f7466f3aa33a7aa4a2d6684637c8dba42c57e28252477c8bb2ad2d",
+      "geometrySHA256": "46033a2e65d47c5a762f44994b9e6de9bcd3b2c0882600fe66c63f8eb125e210",
+      "markers": [
+        [
+          2,
+          "first",
+          8799519,
+          25833417
+        ],
+        [
+          2,
+          "last",
+          8799519,
+          27275209
+        ]
+      ],
+      "labels": [
+        "\\newlabel{first}{{}{2}{}{}{}}",
+        "\\newlabel{last}{{1}{2}{}{table.1}{}}"
+      ],
+      "rejection": null,
+      "pages": 2,
+      "glyphs": 16,
+      "rules": 0
+    },
+    "caption2.tex": {
+      "sha256": "370726ac8600ebeb4a23049bbc3328729c7cabb55c5eca768738926cdc369e8f",
+      "geometrySHA256": "4bf2a58fd27ea9582773dd004d6ef292a42668dd4af112ccab33cb41eb66a419",
+      "markers": [
+        [
+          1,
+          "prev",
+          8799519,
+          10226746
+        ],
+        [
+          1,
+          "base",
+          8799519,
+          10885747
+        ]
+      ],
+      "labels": [
+        "\\newlabel{prev}{{}{1}{}{}{}}",
+        "\\newlabel{base}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 11,
+      "rules": 0
+    },
     "capture.tex": {
       "sha256": "f8cab11aeeec67f0b80c0bd0f540ad0d386a24d405cc8d7ccc2b31d0d53fa30e",
       "geometrySHA256": "19640f1ddbf4fe268e30b04e25f4278ef6236739fd3b80cd3bc376554eb0436c",
@@ -378,6 +456,32 @@
       "glyphs": 18,
       "rules": 0
     },
+    "math-nested.tex": {
+      "sha256": "0f5084f2d19ef5f6a0b2849d0c54fc0ea7cc0c5d713ab5e25a270f94f9c360d8",
+      "geometrySHA256": "eb2c33cbe428ae7bf202e2e8cbb4eed42c641b2a9cf5c4f7f2510a4ef6a6e8db",
+      "markers": [
+        [
+          1,
+          "k",
+          9782561,
+          8865055
+        ],
+        [
+          1,
+          "k",
+          10246776,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{k}{{}{1}{}{}{}}",
+        "\\newlabel{k}{{}{1}{}{}{}}"
+      ],
+      "rejection": "Empty or duplicate anchor in a math box",
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 0
+    },
     "multiline.tex": {
       "sha256": "695e5bb5b8b69421d44d4bfcf0cb74d96df6013b24268e971a00967468fb832a",
       "geometrySHA256": "b5ecab3e7735813ace4d515b05c4fd85d93314192f78e6ec5d85c0d4c1ca4c87",
@@ -506,6 +610,63 @@
       "rejection": "Empty or duplicate anchor in a math box",
       "pages": 1,
       "glyphs": 9,
+      "rules": 0
+    },
+    "recover-held.tex": {
+      "sha256": "abe4570ecccf555b122e80efa4b0fd1e6a34adc5b0bf6c03e3a21f2dd9225ad7",
+      "geometrySHA256": "087518025783af0987efd1862e552b7cae6838599cf78089ca1a958632faa60a",
+      "markers": [
+        [
+          2,
+          "dest",
+          9291040,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{dest}{{}{2}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 2,
+      "glyphs": 6,
+      "rules": 0
+    },
+    "recover-math.tex": {
+      "sha256": "c3dd8e3c369e3f298e08b7ec9b6b6845dda4335f2bd96916622fa7da8ab1b8de",
+      "geometrySHA256": "087518025783af0987efd1862e552b7cae6838599cf78089ca1a958632faa60a",
+      "markers": [
+        [
+          2,
+          "dest",
+          9291040,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{dest}{{}{2}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 2,
+      "glyphs": 6,
+      "rules": 0
+    },
+    "recover-vbox.tex": {
+      "sha256": "4d07c3324e54c8280bd5bc4a744a42ecd225c6c5206e249851549fa31a0e1231",
+      "geometrySHA256": "087518025783af0987efd1862e552b7cae6838599cf78089ca1a958632faa60a",
+      "markers": [
+        [
+          2,
+          "dest",
+          9291040,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{dest}{{}{2}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 2,
+      "glyphs": 6,
       "rules": 0
     },
     "repeat.tex": {
@@ -964,6 +1125,32 @@
       "rejection": null,
       "pages": 1,
       "glyphs": 8,
+      "rules": 0
+    },
+    "vertical-nested.tex": {
+      "sha256": "4953f8a4ed6a547077c2788763982d0bc28f704f24816fb742382c576db44917",
+      "geometrySHA256": "3520c65f9c82f02a1f29e351d60f8f78af4a5302eb25808b434b69f92f3c9107",
+      "markers": [
+        [
+          1,
+          "k",
+          9291040,
+          8657523
+        ],
+        [
+          1,
+          "k",
+          9291040,
+          8657523
+        ]
+      ],
+      "labels": [
+        "\\newlabel{k}{{}{1}{}{}{}}",
+        "\\newlabel{k}{{}{1}{}{}{}}"
+      ],
+      "rejection": "Empty or duplicate anchor in a stored box",
+      "pages": 1,
+      "glyphs": 3,
       "rules": 0
     },
     "vertical-nowrite.tex": {

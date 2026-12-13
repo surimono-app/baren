@@ -1858,8 +1858,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineReferences.swift",
-      "bytes": 9456,
-      "sha256": "f5425ec719438f436cb1a3f855f037fa170eaaa876dfdf0ce583ccda7fffea15",
+      "bytes": 9644,
+      "sha256": "f34e32f21bde1e2d6191223906bba186fe5edcfb9dc845a301f546158b1a353a",
       "mode": "100644"
     },
     {
@@ -5104,8 +5104,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 79950,
-      "sha256": "73fa68bdc6406c14871dd0b9167f417976731f109036c63a9d77f591bdfb96e7",
+      "bytes": 81460,
+      "sha256": "64bc0db4c0d1d31262211bf03337adf841a8a36c54b6d3c72b3e8f40fdc0687d",
       "mode": "100644"
     },
     {
@@ -18892,8 +18892,8 @@
     },
     {
       "path": "Tests/Fixtures/math-box-destinations/README.md",
-      "bytes": 1541,
-      "sha256": "220a8c2fb79504b0f5d3a74c4f678236e44ba0f91139dda811879edf02f09c9b",
+      "bytes": 1937,
+      "sha256": "7366f9e90324d172a114391d441b9605496d8ff840d0690a9fcc9f707c7fde6c",
       "mode": "100644"
     },
     {
@@ -18906,6 +18906,24 @@
       "path": "Tests/Fixtures/math-box-destinations/alternate.tex",
       "bytes": 152,
       "sha256": "72dfc2f15632fa816052e86a100bc54b6f779850bd3839041569c67d3c87bb2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption0.tex",
+      "bytes": 179,
+      "sha256": "b5b758bad529e6dfb663574cae74227c6353ea28df9a07498becbf2e6bc9c901",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption1.tex",
+      "bytes": 187,
+      "sha256": "35fcd3ba08f7466f3aa33a7aa4a2d6684637c8dba42c57e28252477c8bb2ad2d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption2.tex",
+      "bytes": 168,
+      "sha256": "370726ac8600ebeb4a23049bbc3328729c7cabb55c5eca768738926cdc369e8f",
       "mode": "100644"
     },
     {
@@ -18946,8 +18964,8 @@
     },
     {
       "path": "Tests/Fixtures/math-box-destinations/expected.json",
-      "bytes": 26774,
-      "sha256": "336d8904ed8fb4b83f25da355eb4cd3416d9cbff53a620521da550ab32f1bff1",
+      "bytes": 31264,
+      "sha256": "75573be5ab366d9ed99f0ffb00893bf571420eb103f30d864bd5e7d5c03b8755",
       "mode": "100644"
     },
     {
@@ -18993,6 +19011,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-box-destinations/math-nested.tex",
+      "bytes": 122,
+      "sha256": "0f5084f2d19ef5f6a0b2849d0c54fc0ea7cc0c5d713ab5e25a270f94f9c360d8",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-box-destinations/multiline.tex",
       "bytes": 155,
       "sha256": "695e5bb5b8b69421d44d4bfcf0cb74d96df6013b24268e971a00967468fb832a",
@@ -19020,6 +19044,24 @@
       "path": "Tests/Fixtures/math-box-destinations/pair.tex",
       "bytes": 134,
       "sha256": "b089d34ce8384e03328fd8559ca50f65d4fccea32e21e7d1fec337c5f479146e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-held.tex",
+      "bytes": 338,
+      "sha256": "abe4570ecccf555b122e80efa4b0fd1e6a34adc5b0bf6c03e3a21f2dd9225ad7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-math.tex",
+      "bytes": 349,
+      "sha256": "c3dd8e3c369e3f298e08b7ec9b6b6845dda4335f2bd96916622fa7da8ab1b8de",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-vbox.tex",
+      "bytes": 344,
+      "sha256": "4d07c3324e54c8280bd5bc4a744a42ecd225c6c5206e249851549fa31a0e1231",
       "mode": "100644"
     },
     {
@@ -19134,6 +19176,12 @@
       "path": "Tests/Fixtures/math-box-destinations/vertical-measure.tex",
       "bytes": 226,
       "sha256": "3c6a69a0344768f6bc7cf61d4a259d1b1a0f0f6c44527213a94842f16c2a0de9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-nested.tex",
+      "bytes": 134,
+      "sha256": "4953f8a4ed6a547077c2788763982d0bc28f704f24816fb742382c576db44917",
       "mode": "100644"
     },
     {

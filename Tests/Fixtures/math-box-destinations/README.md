@@ -6,4 +6,6 @@ Run `Tools/verify_math_box_destinations.py` with `--cli`, `--wasm` and `--texmf-
 
 Vertical boxes include local command definitions, rule-led paragraphs, label hooks, saved and discarded boxes and duplicate names. The paired subcaptions case uses two runs of each reference job to settle the forward references and checks both the normal and `sub@` labels.
 
-Six cases require explicit stops. Copying the same anchored material twice, reintroducing a saved box after another instance has claimed its name, ambiguous duplicates within one formula and leader boxes containing destinations must fail on both runtimes. This includes copying a labeled vertical box twice. Unboxing a packed destination onto the outer vertical list must also stop.
+The recovery cases discard the first labeled column, restore the kernel output helper and discard a second labeled box. Only the last label should be written, on page two. The caption cases include a destination before the first box and targets separated by glue in deferred material.
+
+Eight cases require explicit stops. Copying the same anchored material twice, reintroducing a saved box after another instance has claimed its name, ambiguous duplicates within one formula and leader boxes containing destinations must fail on both runtimes. This includes copying a labeled vertical box twice. Unboxing a packed destination onto the outer vertical list must also stop. Two nested cases still cannot disambiguate repeated targets in separate embedded lists and fail explicitly.

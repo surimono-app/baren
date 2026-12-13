@@ -85,6 +85,16 @@ extension EngineJob {
         let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
             ? verticalBoxLevels.indices.last : nil
         func placeLabel() {
+            // Reclaiming a withheld name is provisional too. Its new box
+            // may itself never appear on a page.
+            if document {
+                let vbox = verticalBoxLevels.last.flatMap { $0.packingNodes ? $0.group : nil }
+                let math = innerMathList != nil ? horizontalBoxGroups.keys.max() : nil
+                if let depth = [vbox, math, storedBoxGroups.keys.max(), measuredGroups.keys.max()]
+                    .compactMap({ $0 }).max() {
+                    refs.labelsInOpenBoxes[depth, default: []].append(key)
+                }
+            }
             if let level {
                 verticalBoxLevels[level].nodes.append(.destination(key, source))
             } else {
@@ -112,12 +122,6 @@ extension EngineJob {
         }
         var occurrence = ReferenceState.PendingLabel.Occurrence.original
         if refs.emitted.insert(key).inserted {
-            let vbox = verticalBoxLevels.last.flatMap { $0.packingNodes ? $0.group : nil }
-            let math = innerMathList != nil ? horizontalBoxGroups.keys.max() : nil
-            if let depth = [vbox, math, storedBoxGroups.keys.max(), measuredGroups.keys.max()]
-                .compactMap({ $0 }).max() {
-                refs.labelsInOpenBoxes[depth, default: []].append(key)
-            }
             placeLabel()
         } else if refs.writeEnabled, try needsLiveNativeColumnOutput()
                     || (currentFloat != nil && !refs.withheld.contains(key)) {
