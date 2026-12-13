@@ -26,6 +26,57 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    func testCommandBodyIndexesLiteralNamesAndInvalidatesThemOnEditing() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let word = "keyfamily"
+        var input = [token(.character("{", 1))] + chars(word)
+        input += [stop, token(.character("}", 2))]
+        job.frames = [TeXFrame(input)]
+        var macro = try job.commandBody(isLong: true)
+        XCTAssertEqual(macro.branchLiterals, [0: word.utf8.count])
+        try job.macroCall(macro)
+        XCTAssertEqual(job.frames.last?.literalName, word)
+        let before = job.steps
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+        flat.frames = [TeXFrame(chars(word) + [stop])]
+        XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        XCTAssertEqual(job.steps - before, 2)
+        XCTAssertEqual(job.steps - before + word.utf8.count - 1, flat.steps)
+        try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
+        XCTAssertNil(macro.branchLiterals)
+        XCTAssertNil(macro.groupIndex)
+        try job.macroCall(macro)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("xeyfamily"))
+    }
+
+    func testOptionalCommandWrapperLeavesLiteralOffsetsOnTheInnerBody() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let open = token(.character("[", 12)), close = token(.character("]", 12))
+        let one = token(.character("1", 12))
+        let left = token(.character("{", 1)), right = token(.character("}", 2))
+        var input = [open, one, close, open] + chars("fallback") + [close, left, marker, one]
+        input += chars("family") + [stop, right]
+        job.frames = [TeXFrame(input)]
+        let macro = try job.commandBody(isLong: false)
+        guard case .macro(let wrapper) = job.commandMeaning(macro, target: .control("key"), global: false),
+              case .macro(let inner)? = job.state.definitions[.control("\\key")] else {
+            return XCTFail("Missing optional argument wrapper or its callable implementation")
+        }
+        XCTAssertNil(wrapper.groupIndex)
+        XCTAssertNil(wrapper.branchLiterals)
+        XCTAssertNil(inner.optionalFirst)
+        XCTAssertNil(inner.branchLiterals)
+        for value in ["", "x", "longprefix"] {
+            let argument = chars(value)
+            job.frames = [TeXFrame([open] + argument + [close])]
+            try job.macroCall(inner)
+            XCTAssertEqual(job.frames.last?.verifiedGroups?.names[argument.count], "family")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(value + "family"))
+        }
+    }
+
     func testNameReadsAreBoundedAndLeaveInputPositionAndPollDistanceUnchanged() throws {
         for length in [4, 7, 8, 17, 64, 65, 4096] {
             let word = String(repeating: "a", count: length)
@@ -67,6 +118,240 @@ final class ControlNameFragmentTests: XCTestCase {
         job.frames = [TeXFrame(value + delimiter + [stop, token(.control("tail"))])]
         try job.macroCall(macro)
         return job
+    }
+
+    func testBracedArgumentsMatchFlatReadsAcrossSizeBoundsAndRepeatedParameters() throws {
+        for length in [3, 4, 16, 64, 65] {
+            let word = String(repeating: "z", count: length - 2) + " :"
+            let indexed = (4...64).contains(length)
+            for copies in [1, 2, 5] {
+                let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
+                let job = try prepared(body, args: [chars(word)])
+                let frame = try XCTUnwrap(job.frames.last)
+                let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+                flat.frames = [TeXFrame((0..<frame.tokenCount).map { frame.token(at: $0) })]
+                for i in 0..<copies {
+                    frame.cursor = i * length
+                    XCTAssertEqual(frame.literalName, indexed ? word : nil)
+                }
+                frame.cursor = 0
+                let before = job.steps
+                for e in [job, flat] {
+                    e.cancellationCheckAt = e.steps + 3
+                    let name = try e.scanControlName(deferBranchAt: nil)
+                    XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
+                    XCTAssertEqual(e.point, stop.point)
+                }
+                XCTAssertEqual(job.steps - before + (indexed ? (length - 1) * copies : 0), flat.steps)
+                XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
+                frame.balancedArguments = [:]
+                frame.cursor = 0
+                XCTAssertNil(frame.literalName)
+            }
+        }
+    }
+
+    func testBracedReadsComposeCheckedCopiesAndRejectUnknownPieces() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        for word in ["east", "nw", String(repeating: "q", count: 54), String(repeating: "r", count: 55)] {
+            let body = [open] + chars("north") + first + chars("south") + [close]
+            let job = try prepared(body, args: [chars(word)])
+            try job.macroCall(wrapper)
+            let result = "north" + word + "south"
+            // The short substitution is balanced but not indexed. Its bulk
+            // copy must not borrow the adjacent literal as evidence.
+            let verified = word.count >= 4 && result.count <= 64
+            // Only the fixed prefix can be borrowed separately here.
+            XCTAssertEqual(job.frames.last?.literalName, verified ? result : "north")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(result))
+        }
+        let split = EngineJob(project: .memory(["main.tex": .text("")]))
+        split.frames = [TeXFrame(chars("line") + [close]), TeXFrame([open] + chars("base"))]
+        try split.macroCall(wrapper)
+        XCTAssertEqual(split.frames.last?.literalName, "baseline")
+        XCTAssertEqual(try split.scanControlName(deferBranchAt: nil).symbol, .control("baseline"))
+    }
+
+    func testBracedArgumentsNeverCertifyLiveOrDecoratedTokens() throws {
+        let raw = chars("letter")
+        var protected = raw, frozen = raw, marked = raw
+        protected[3].protected = true
+        frozen[0].frozenRelax = true
+        marked[2].alignmentRead = 4
+        let nested = [token(.character("{", 1))] + raw + [token(.character("}", 2))]
+        for input in [protected, frozen, marked, nested, raw + chars("é"), raw + [token(.active("!"))]] {
+            let job = try prepared(first, args: [input])
+            XCTAssertNil(job.frames.last?.literalName)
+        }
+        let alias = token(.control("late"), 71)
+        let job = try prepared(first, args: [raw + [alias] + chars("next")])
+        XCTAssertNil(job.frames.last?.literalName)
+        job.assign(alias.symbol, .alias(.control("endcsname")), global: false)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("letter"))
+        XCTAssertEqual(job.point, alias.point)
+        XCTAssertEqual(try job.raw()?.symbol, .character("n", 11))
+    }
+
+    func testBracedSourceReaderChecksTheClosingBraceAndTheFollowingToken() throws {
+        let input = #" {base^^6cine}\tail"#
+        let job = EngineJob(project: .memory(["main.tex": .text(input)]))
+        try job.readFile("main.tex")
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        try job.macroCall(wrapper)
+        XCTAssertEqual(job.frames.last?.literalName, "baseline")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("baseline"))
+        let tail = try job.take("tail")
+        XCTAssertEqual(tail.symbol, .control("tail"))
+        XCTAssertEqual(tail.point.file, "main.tex")
+    }
+
+    func testMixedBracesForwardOnlyTheLiteralRangesOfEachOccurrence() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let split = token(.control("late"), 72)
+        let value = chars("power") + [split] + chars("level")
+        var source = chars("before") + [open] + value
+        source += [close] + chars("outside")
+        for copies in [1, 2, 9] {
+            let job = try prepared(source)
+            let sourceFrame = try XCTUnwrap(job.frames.last)
+            sourceFrame.cursor = 6
+            let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
+            let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil)
+            try job.macroCall(wrapper)
+            let frame = try XCTUnwrap(job.frames.last)
+            // A view retains no reference to the input stack. Replacing
+            // the source must not affect this already consumed argument.
+            sourceFrame.tokens = chars("other")
+            for i in (0..<copies).reversed() {
+                frame.cursor = i * value.count + 6
+                XCTAssertEqual(frame.literalName, "level")
+                frame.cursor = i * value.count + 5
+                XCTAssertNil(frame.literalName)
+                frame.cursor = i * value.count
+                XCTAssertEqual(frame.literalName, "power")
+            }
+            frame.cursor = value.count * copies
+            XCTAssertNil(frame.literalName)
+            frame.cursor = 0
+            job.assign(split.symbol, .alias(.control("endcsname")), global: false)
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("power"))
+            XCTAssertEqual(job.point, split.point)
+            frame.balancedArguments = [:]
+            XCTAssertNil(frame.literalName)
+        }
+    }
+
+    func testNestedMixedGroupRebasesTheViewAfterTheCallingFrameEnds() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let inner = chars("north") + [stop] + chars("south")
+        let value = [open, open] + inner + [close, close] + chars("outside")
+        let job = try prepared(value)
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        // The opening brace comes from the caller below an exhausted frame.
+        job.frames.append(TeXFrame([]))
+        try job.macroCall(identity)
+        try job.macroCall(identity)
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertEqual(frame.literalName, "north")
+        let before = job.steps
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("north"))
+        XCTAssertEqual(job.steps - before, 2)
+        XCTAssertEqual(frame.literalName, "south")
+        frame.tokens = chars("east")
+        frame.cursor = 0
+        XCTAssertNil(frame.literalName)
+    }
+
+    func testMixedGroupCannotImportRangesFromOtherFrames() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let source = [open] + chars("prefix") + [stop, close] + chars("outside")
+        let job = try prepared(source)
+        let proof = try XCTUnwrap(job.frames.last?.verifiedGroups)
+        // Consume the close from a different frame. A mixed argument
+        // cannot use the first frame as a certificate for the whole range.
+        let partial = TeXFrame(Array(source.prefix(8)))
+        partial.verifiedGroups = BoundMacroGroups(lengths: [:], names: proof.names, paragraphFree: true)
+        job.frames = [TeXFrame([close]), partial]
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        try job.macroCall(identity)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("prefix"))
+    }
+
+    func testSplitGroupOnlyCertifiesTheMaterialActuallyCopied() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let body = [open] + chars("northsouth") + [close]
+        let job = try prepared(body)
+        let frame = TeXFrame(TeXTokenSegments([body[..<6], body[6...]]))
+        frame.verifiedGroups = try XCTUnwrap(job.frames.last?.verifiedGroups)
+        job.frames = [frame]
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        try job.macroCall(wrapper)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("northsouth"))
+    }
+
+    func testForwardedInteriorLiteralStopsAtTheActualDelimiter() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let head = token(.control("relax"))
+        let body = [open, head] + chars("north:south") + [stop, close]
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        for matchColon in [true, false] {
+            let job = try prepared(body)
+            try job.macroCall(identity)
+            XCTAssertEqual(try job.take("first").symbol, head.symbol)
+            XCTAssertEqual(job.frames.last?.literalName, "north:south")
+            let delimiter = matchColon ? [token(.character(":", 12))] : [stop]
+            let found = try job.delimitedArgument(delimiter, allowParagraph: false)
+            let expected = matchColon ? "north" : "north:south"
+            XCTAssertEqual(found.map(\.symbol), chars(expected).map(\.symbol))
+            if matchColon {
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("south"))
+            }
+        }
+    }
+
+    func testForwardedInteriorLiteralCannotHideAnAliasOfFi() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let end = token(.control("late"), 98)
+        var body = [open, token(.control("relax"))] + chars("prefix")
+        body += [end] + chars("suffix") + [close]
+        let job = try prepared(body)
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        try job.macroCall(identity)
+        job.assign(end.symbol, .alias(.control("fi")), global: false)
+        _ = try job.beginCondition(type: 0)
+        try job.skipBranch(stopAtElse: true)
+        XCTAssertTrue(job.conditions.isEmpty)
+        XCTAssertEqual(job.point, end.point)
+        XCTAssertEqual(job.frames.last?.literalName, "suffix")
+        XCTAssertEqual(try job.take("tail").symbol, .character("s", 11))
+    }
+
+    func testShortBracedArgumentRejectsParagraphAtItsOriginalPosition() throws {
+        let paragraph = token(.control("par"), 77)
+        let input = [token(.character("{", 1))] + chars("prefix") + [paragraph, token(.character("}", 2))]
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let frame = TeXFrame(input)
+        job.frames = [frame]
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        XCTAssertThrowsError(try job.macroCall(wrapper)) {
+            XCTAssertTrue(String(describing: $0).contains("Paragraph ended before a non-long macro argument"))
+        }
+        XCTAssertEqual(job.point, paragraph.point)
+        XCTAssertEqual(job.restrictedScanDepth, 0)
+        XCTAssertTrue(frame.argumentNames.isEmpty)
+        XCTAssertTrue(job.frames.last === frame)
+        XCTAssertEqual(try job.take("tail").symbol.category, 2)
+    }
+
+    func testBracedArgumentCannotCaptureAnAlignmentTerminator() throws {
+        var end = token(.control("cr"), 88)
+        end.alignmentEnd = true
+        XCTAssertThrowsError(try prepared(first, args: [chars("prefix") + [end]])) {
+            XCTAssertTrue(String(describing: $0).contains("Forbidden alignment template end while scanning"))
+        }
     }
 
     func testDelimitedNamesFollowBorrowedCopiedAndRepeatedArguments() throws {

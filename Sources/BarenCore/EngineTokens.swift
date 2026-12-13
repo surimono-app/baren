@@ -813,6 +813,19 @@ struct BalancedMacroArgument {
     let paragraphFree: Bool
 }
 
+// Each view holds immutable offsets into a validated literal table, not an
+// input frame or its tokens. The visible interval must fit in the argument.
+struct ArgumentNameView {
+    fileprivate let names: [Int: String]
+    fileprivate let start: Int
+    fileprivate let count: Int
+}
+
+struct CapturedArgumentNames {
+    var names: [Int: String] = [:]
+    var views: [Int: ArgumentNameView] = [:]
+}
+
 final class TeXFrame {
     var reader: TeXReader?
     var tokens: [TeXToken] {
@@ -833,6 +846,7 @@ final class TeXFrame {
         didSet {
             balancedArgumentStarts = balancedArguments.keys.sorted()
             argumentNames = [:]
+            nameViews = [:]
         }
     }
     private var balancedArgumentStarts: [Int] = []
@@ -861,7 +875,7 @@ final class TeXFrame {
         return append(tokens[...], at: 0)
     }
 
-    func nextBalancedArgumentStart(after cursor: Int) -> Int {
+    private func insertionIndex(after cursor: Int) -> Int {
         // Literal separators between many argument occurrences must not
         // rescan the complete range table. Cursor rewinds still use the same
         // ordered starts rather than a mutable one-way iterator.
@@ -871,19 +885,60 @@ final class TeXFrame {
             if balancedArgumentStarts[middle] <= cursor { lower = middle + 1 }
             else { upper = middle }
         }
+        return lower
+    }
+
+    func nextBalancedArgumentStart(after cursor: Int) -> Int {
+        let lower = insertionIndex(after: cursor)
         return lower < balancedArgumentStarts.count ? balancedArgumentStarts[lower] : tokenCount
     }
 
-    // One spelling per parameter, shared by all of its substitution sites.
+    // One spelling or table view per parameter, shared by its occurrences.
     private(set) var argumentNames: [Int: String] = [:]
-    func bindArgumentNames(_ names: [Int: String]) {
-        if !names.isEmpty, !balancedArguments.isEmpty { argumentNames = names }
+    private var nameViews: [Int: ArgumentNameView] = [:]
+    func bindArgumentNames(_ capture: CapturedArgumentNames) {
+        guard !balancedArguments.isEmpty else { return }
+        argumentNames = capture.names
+        nameViews = capture.views
+    }
+
+    // An argument may occur repeatedly or on either side of a rewind.
+    // Identify the occurrence at this cursor, never a previous lookup.
+    private func view(containing offset: Int) -> (ArgumentNameView, Int)? {
+        guard !nameViews.isEmpty else { return nil }
+        let index = insertionIndex(after: offset)
+        guard index > 0 else { return nil }
+        let start = balancedArgumentStarts[index - 1]
+        guard let proof = balancedArguments[start], let view = nameViews[Int(proof.parameter)],
+              proof.tokens.count == view.count, offset - start < view.count else { return nil }
+        return (view, offset - start)
+    }
+
+    func nameView(start: Int, count: Int) -> ArgumentNameView? {
+        let origin: Int, names: [Int: String]
+        if let (parent, delta) = view(containing: start), count <= parent.count - delta {
+            // Narrow an inherited view directly. Do not build a chain of
+            // parent frames or scan the complete table on each handoff.
+            names = parent.names
+            origin = parent.start + delta
+        } else {
+            guard let local = verifiedGroups?.names, !local.isEmpty else { return nil }
+            names = local
+            origin = start
+        }
+        // The single-name path owns complete names, including its fallback
+        // when a contiguous copy ended early at a storage boundary.
+        if let name = names[origin], name.utf8.count >= count { return nil }
+        return ArgumentNameView(names: names, start: origin, count: count)
     }
 
     var literalName: String? {
         if let name = verifiedGroups?.names[cursor] { return name }
-        guard !argumentNames.isEmpty, let proof = balancedArguments[cursor],
-              let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count else { return nil }
+        if !argumentNames.isEmpty, let proof = balancedArguments[cursor],
+           let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count { return name }
+        // A run outside this substitution belongs to its original caller.
+        guard let (view, delta) = view(containing: cursor),
+              let name = view.names[view.start + delta], name.utf8.count <= view.count - delta else { return nil }
         return name
     }
 
