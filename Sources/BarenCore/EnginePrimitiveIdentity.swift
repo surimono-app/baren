@@ -36,7 +36,7 @@ extension EngineJob {
         vadjust vbadness vbox vfil vfill vfilneg vfuzz voffset vrule vsize vskip vsplit vss vtop wd widowpenalty
         write xdef xspaceskip year
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)).union([" ", "/", "-"]).union(pdfAbsoluteConditionCodes.keys)
-        .union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
+        .union(PDFTeXMargins.names).union(PDFTeXIntegerParameters.parameters.keys).union(PDFTeXIntegerParameters.aliases.keys)
 
     func isOriginalPrimitive(_ token: TeXToken) -> Bool {
         guard let name = token.symbol.name,

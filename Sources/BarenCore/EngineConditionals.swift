@@ -495,6 +495,10 @@ extension EngineJob {
             for (alias, original) in PDFTeXIntegerParameters.aliases {
                 state.definitions[.control(alias)] = .alias(.control(original))
             }
+            for name in PDFTeXMargins.names {
+                state.dimensions[name] = 0
+                state.definitions[.control("tex_" + name + ":D")] = .alias(.control(name))
+            }
             // Absolute sheet dimensions set by the pinned TeX Live pdftexconfig.tex.
             state.dimensions["pdfpagewidth"] = EngineJob.pdfTeXFormatPaper.width
             state.dimensions["pdfpageheight"] = EngineJob.pdfTeXFormatPaper.height
