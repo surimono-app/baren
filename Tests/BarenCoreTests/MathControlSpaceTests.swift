@@ -63,7 +63,10 @@ final class MathControlSpaceTests: XCTestCase {
         \lbrack A\rbrack{\def\lbrack{(}\def\rbrack{)}$\lbrack B\rbrack$}%
         $\left\lbrack C\right\rbrack$
         """#)
-        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "[A](B)[C]")
+        let runs = doc.pages[0].runs
+        XCTAssertEqual(runs.map(\.text).joined(), "[A](B)[C]")
+        XCTAssertEqual(runs.first?.source?.file, "<Baren supplementary symbols>")
+        XCTAssertEqual(runs.first { $0.text == "A" }?.source?.file, "main.tex")
     }
 
     func testDelimiterScannerSkipsRelaxIncludingReboundNames() throws {

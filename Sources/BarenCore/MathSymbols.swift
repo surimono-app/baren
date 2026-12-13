@@ -7,7 +7,14 @@ struct MathSymbol {
     var slot: UInt8 { UInt8(code & 255) }
     var kind: MathAtomClass { MathAtomClass(rawValue: code >> 12 == 7 ? 0 : code >> 12) ?? .ordinary }
 
-    static let named: [String: Self] = {
+    static let circledOperators: [String: Self] = [
+        "oplus": Self(code: 0x2208, text: "⊕"), "ominus": Self(code: 0x2209, text: "⊖"),
+        "otimes": Self(code: 0x220A, text: "⊗"), "oslash": Self(code: 0x220B, text: "⊘"),
+        "odot": Self(code: 0x220C, text: "⊙")
+    ]
+    static let named = baseSymbols.merging(circledOperators) { original, _ in original }
+
+    static let baseSymbols: [String: Self] = {
         var result: [String: Self] = [:]
         let definitions: [(String, Int, String)] = [
             ("mathdollar", 0x0024, "$"),
@@ -34,8 +41,6 @@ struct MathSymbol {
             ("mp", 0x2207, "∓"), ("pm", 0x2206, "±"), ("cdot", 0x2201, "⋅"),
             ("times", 0x2202, "×"), ("ast", 0x2203, "∗"), ("star", 0x213F, "⋆"),
             ("diamond", 0x2205, "⋄"), ("circ", 0x220E, "∘"), ("bullet", 0x220F, "∙"),
-            ("oplus", 0x2208, "⊕"), ("ominus", 0x2209, "⊖"), ("otimes", 0x220A, "⊗"),
-            ("oslash", 0x220B, "⊘"), ("odot", 0x220C, "⊙"),
             ("cap", 0x225C, "∩"), ("cup", 0x225B, "∪"), ("wedge", 0x225E, "∧"),
             ("vee", 0x225F, "∨"), ("propto", 0x322F, "∝"), ("leq", 0x3214, "≤"),
             ("geq", 0x3215, "≥"), ("le", 0x3214, "≤"), ("ge", 0x3215, "≥"),

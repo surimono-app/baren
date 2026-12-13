@@ -138,8 +138,6 @@ extension EngineJob {
         \def\mddefault{m}
         \def\f@encoding{OT1}\def\f@family{cmr}\def\f@series{m}\def\f@shape{n}
         \def\space{ }\def\lq{`}\def\rq{'}
-        \def\^^M{\ }\let\^^I\^^M
-        \def\lbrack{[}\def\rbrack{]}
         \def\@reinserts{\ifvoid\footins\else\insert\footins{\unvbox\footins}\fi
           \ifvbox\@kludgeins\insert\@kludgeins{\unvbox\@kludgeins}\fi}
         \chardef\@kludgeins=200 \count14=51 \mathchardef\float@count=32767
@@ -350,6 +348,13 @@ extension EngineJob {
         // Give the setup its own reader to preserve saved source positions.
         let initialStyle = TeXReader(file: "<Baren initial page style>", text: #"\ps@empty"#)
         kernel.frames.append(TeXFrame(initialStyle, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
+        // Keep the earlier kernel, including its generated math definitions,
+        // at the same positions in source maps.
+        let symbols = TeXReader(file: "<Baren supplementary symbols>", text: EngineJob.supplementarySymbolDefinitions)
+        kernel.frames.append(TeXFrame(symbols, restoreAt: nil))
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
