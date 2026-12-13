@@ -32,6 +32,30 @@ final class PageCounterActionTests: XCTestCase {
         return document
     }
 
+    func testMeasuredBoxesRestoreLocalAssignmentsAndRetainGlobalPageWrites() throws {
+        let result = try compileArticle(#"""
+        \documentclass{article}
+        \begin{document}
+        \count0=7
+        \setbox0=\hbox{\count0=0 \count0=18
+          {\count0=19 \typeout{BAREN-CHILD=\thepage}}
+          \typeout{BAREN-BOX=\thepage}\thepage}
+        \typeout{BAREN-BACK=\thepage}\noindent\box0\par
+        {\count0=23
+         \setbox0=\hbox{\count0=24 \global\count0=25
+             \count0=26 \typeout{BAREN-GLOBAL-LOCAL=\thepage}\thepage}
+         \typeout{BAREN-PARENT=\thepage}\noindent\box0\par}
+        \typeout{BAREN-REST=\thepage}\newpage
+        \typeout{BAREN-NEXT=\thepage}\noindent End
+        \end{document}
+        """#)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("BAREN-") }, [
+            "BAREN-CHILD=19", "BAREN-BOX=18", "BAREN-BACK=7", "BAREN-GLOBAL-LOCAL=26",
+            "BAREN-PARENT=25", "BAREN-REST=25", "BAREN-NEXT=26"
+        ])
+        XCTAssertEqual(result.pages.map { $0.runs.map(\.text).joined() }, ["182625", "End26"])
+    }
+
     func testPhysicalShipoutAndManualStepsHaveOriginalOrder() throws {
         XCTAssertEqual(try frozen("physical-and-manual").pages.count, 2)
     }
