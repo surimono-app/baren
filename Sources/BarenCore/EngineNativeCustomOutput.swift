@@ -127,7 +127,7 @@ extension EngineJob {
         let returnedList = returned.verticalList ?? []
         let hasReturnedMaterial = returnedList.contains { node in
             switch node {
-            case .box, .rule, .glue, .kern, .penalty, .previousDepth: return true
+            case .box, .rule, .glue, .kern, .penalty, .previousDepth, .destination: return true
             default: return false
             }
         }

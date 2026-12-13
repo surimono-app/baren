@@ -161,7 +161,7 @@ final class NativeReturnedOutputTests: XCTestCase {
         }
     }
 
-    func testAnUnrepresentedVerticalDestinationCannotDisappearWithTheOldPaint() throws {
+    func testVerticalDestinationInTheRetainedSuffixMovesWithItsBox() throws {
         let source = #"""
         \documentclass{probe}\pagestyle{empty}
         \newtoks\SavedOutput\SavedOutput=\output
@@ -170,11 +170,12 @@ final class NativeReturnedOutputTests: XCTestCase {
         \vskip0pt plus8pt\penalty-100\hypertarget{suffix}{}\hbox{Second}\vskip0pt
         \hbox{Third}\newpage\output\SavedOutput\end{document}
         """#
-        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
-            files: ["main.tex": source, "probe.cls": initial], maxPasses: 1, fontProfile: .computerModern)) {
-            XCTAssertTrue(String(describing: $0).contains("An unrepresented special or insertion in a returned native contribution suffix is unsupported"),
-                String(describing: $0))
-        }
+        let doc = try Baren.compileProject(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": initial], maxPasses: 1, fontProfile: .computerModern).document
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [[], ["suffix"], []])
+        let anchor = try XCTUnwrap(doc.pages.flatMap(\.anchors).first)
+        XCTAssertEqual(anchor.xSP, 8_799_519)
+        XCTAssertEqual(anchor.ySP, 8_865_055)
     }
 
     func testCompleteTracesAndDVIPositionsMatchTheIndependentOriginal() throws {

@@ -147,6 +147,37 @@ final class NativeCustomOutputTests: XCTestCase {
         }
     }
 
+    func testOutputCanReturnTheColumnOrItsContentsAtAForcedBreak() throws {
+        for (instruction, y) in [(#"\unvbox255"#, Int64(23_415_868)), (#"\box255"#, 41_440_088)] {
+            let doc = try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{b}"#,
+                routine: #"\ifnum\count9=0 \global\count9=1"# + instruction + #"\else\shipout\box255\fi"#,
+                setup: #"\count9=0"#)
+            XCTAssertEqual(doc.pages.count, 1)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+            XCTAssertEqual(page.anchors.map(\.ySP), [5_391_647, y])
+        }
+    }
+
+    func testReturnedLabelMustNotAlreadyBeOnAShippedCopy() throws {
+        XCTAssertThrowsError(try compile(#"\noindent Ag\label{a}\newpage\noindent Bg"#,
+            routine: #"\ifnum\count9=0 \global\count9=1\shipout\copy255\unvbox255\else\shipout\box255\fi"#,
+            setup: #"\count9=0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination in a returned output box"),
+                          String(describing: $0))
+        }
+    }
+
+    func testReturnedHeaderPrecedesTheRetainedLabelledLines() throws {
+        let body = #"\noindent Ag\label{pa}\par\noindent Bg\label{pb}\par\noindent Cg\label{pc}\par\noindent Dg\label{pd}\par"#
+        let doc = try compile(body,
+            routine: #"\ifnum\count9=0 \global\count9=1\shipout\box255\hbox{H\label{h}}\else\shipout\box255\fi"#,
+            setup: #"\textheight=28pt\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["pa", "pb"], ["h", "pc"], ["pd"]])
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.ySP),
+                       [5_391_647, 6_571_295, 5_391_647, 6_571_295, 5_391_647])
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)
