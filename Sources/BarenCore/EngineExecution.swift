@@ -121,8 +121,9 @@ extension EngineJob {
             }
             emit(.paragraphParameters(state.paragraph))
         }
-        if engineProfile == .pdfTeX, name == "pdfdestmargin", d != 0 {
-            try observePDFDestinationFeature(.margin, at: point)
+        if engineProfile == .pdfTeX, d != 0 {
+            if name == "pdfdestmargin" { try observePDFDestinationFeature(.margin, at: point) }
+            if name == "pdflinkmargin" { try observePDFDestinationFeature(.linkMargin, at: point) }
         }
         if engineProfile.usesPDFTeXFormat, name == "pdfpagewidth" || name == "pdfpageheight" {
             let key = name == "pdfpagewidth" ? \PDFMediaRegisters.width : \PDFMediaRegisters.height
@@ -1625,6 +1626,7 @@ extension EngineJob {
         case "href", "hyperlink":
             let url = try name == "hyperlink" ? "#" + textArg() : readLinkURL()
             let label = try textArg()
+            try observePDFDestinationFeature(.link, at: t.point)
             emit(.link(url,label,t.point))
         case "baren@atdocument":
             if document { try push(argument()) } else { try registerDocumentHook(.begin) }
@@ -1649,6 +1651,7 @@ extension EngineJob {
             assign(.control("protected@write"), .macro(swallow), global: true)
         case "hypertarget":
             let id = try textArg(), content = try argument()
+            try observePDFDestinationFeature(.target, at: t.point)
             emit(.anchor(id,t.point)); try push(content)
         case "indent","noindent": if !preamble || !measuredGroups.isEmpty || storesBoxWrites { emit(.indent(name == "indent", t.point)) }
         case "relax": textGroupBoundary()

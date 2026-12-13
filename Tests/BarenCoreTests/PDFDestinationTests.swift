@@ -87,6 +87,28 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertThrowsError(try compile(margin + plain + #"\hbox{\pdfsave\pdfsetmatrix{2 0 0 2}\pdfrestore}"#))
     }
 
+    func testBuiltInLinksAndTargetsCannotLoseMargins() throws {
+        let linkMargin = #"\let\pad\pdflinkmargin\advance\pad by 1sp\relax "#
+        for link in [#"\href{https://example.com}{X}"#, #"\hypertarget{A}{Y}\hyperlink{A}{X}"#] {
+            _ = try compile(#"\pdflinkmargin=0pt\relax "# + link)
+            for body in [linkMargin + link, link + linkMargin, #"\setbox1=\hbox{"# + link + "}" + linkMargin] {
+                XCTAssertThrowsError(try compile(body)) { error in
+                    XCTAssertTrue(String(describing: error).contains("PDF link margin"), "\(error)")
+                }
+            }
+        }
+        let matrix = #"\noindent\hbox{\pdfsave\pdfsetmatrix{2 0 0 2}\pdfrestore}"#
+        let destMargin = #"\pdfdestmargin=-2pt\relax "#
+        for target in [#"\hypertarget{B}{Y}"#, #"\label{B}"#] {
+            _ = try compile(destMargin + target + "X")
+            for body in [matrix + target + destMargin, destMargin + matrix + target, target + destMargin + matrix] {
+                XCTAssertThrowsError(try compile(body)) { error in
+                    XCTAssertTrue(String(describing: error).contains("PDF destination margin"), "\(error)")
+                }
+            }
+        }
+    }
+
     func testVerticalDestinationUsesItsOwnGluePrefix() throws {
         for saved in ["", #"\pdfsavepos"#] {
             let doc = try compile(#"\noindent A\par\vfill"# + saved + #"\pdfdest name{Last}xyz\relax\noindent B"#)
@@ -106,7 +128,7 @@ final class PDFDestinationTests: XCTestCase {
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",
-            "name{baren-document}xyz", "name{baren-paper-style}xyz",
+            "name{baren-document}xyz", "name{baren-paper-style}xyz", "name{baren-document-view}xyz",
             "name{" + String(repeating: "x", count: 257) + "}xyz",
             "name{A}fit", "name{A}xyz zoom 2000", "name{A}fitr width 5pt height 4pt",
         ] {

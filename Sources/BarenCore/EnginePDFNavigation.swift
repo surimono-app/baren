@@ -6,13 +6,21 @@ struct PDFDestinationFeatures: OptionSet {
     static let target = Self(rawValue: 1)
     static let margin = Self(rawValue: 2)
     static let matrix = Self(rawValue: 4)
+    static let link = Self(rawValue: 8)
+    static let linkMargin = Self(rawValue: 16)
 }
 
 // Only typed navigation settings reach the output document. Other catalog
 // entries and arbitrary action dictionaries require their own validation.
 extension EngineJob {
     func observePDFDestinationFeature(_ feature: PDFDestinationFeatures, at source: SourcePoint) throws {
+        guard engineProfile == .pdfTeX else { return }
         pdfDestinationFeatures.insert(feature)
+        // Built-in text links cannot express an expanded annotation rectangle.
+        // A register assignment may occur after a link was packed in a box.
+        if pdfDestinationFeatures.contains([.link, .linkMargin]) {
+            throw fail("A nonzero PDF link margin with a text link is unsupported", at: source)
+        }
         if pdfDestinationFeatures.contains([.target, .margin, .matrix]) {
             throw fail("A nonzero PDF destination margin with a PDF matrix is unsupported", at: source)
         }
@@ -27,7 +35,7 @@ extension EngineJob {
         }
         let name = try expandedPDFText()
         guard !name.isEmpty, name.utf8.count <= 256,
-              !["pages", "baren-paper-style", "baren-document"].contains(name),
+              !["pages", "baren-paper-style", "baren-document", "baren-document-view"].contains(name),
               name.utf8.allSatisfy({ byte in
                   switch byte {
                   case 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
