@@ -2172,8 +2172,9 @@ final class EngineJob {
         while true {
             try returnEmptyTokenFrames()
             // Use only bytes verified during definition or argument scanning.
-            // Live controls, aliases of endcsname and frame returns still
-            // belong to the ordinary reader.
+            // Only the original endcsname may finish a verified literal
+            // span in the same frame. Live aliases and input boundaries
+            // remain on the single-token reader.
             if let frame = frames.last, let literal = frame.literalName,
                literal.utf8.count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
@@ -2182,20 +2183,32 @@ final class EngineJob {
                 try spend()
                 let count = literal.utf8.count
                 name.append(literal)
-                frame.cursor += count
-                point = frame.token(at: frame.cursor - 1).point
+                let next = frame.cursor + count
+                if next < frame.tokenCount, count < Self.cancellationInterval,
+                   !hasDefinedOuterMacro, steps + 1 < stepLimit {
+                    let end = frame.token(at: next)
+                    if end.symbol == .control("endcsname"), !end.protected, !end.frozenRelax,
+                       !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,
+                       isOriginalPrimitive(end) {
+                        frame.cursor = next + 1
+                        point = end.point
+                        preservePollDistance(afterReading: count + 1)
+                        break
+                    }
+                }
+                frame.cursor = next
+                point = frame.token(at: next - 1).point
                 preservePollDistance(afterReading: count)
                 continue
             }
             let token = try take("endcsname")
-            if primitiveName(token) == "endcsname" {
-                return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
-            }
+            if primitiveName(token) == "endcsname" { break }
             if try expandOne(token, deferBranchAt: depth) { continue }
             guard let character = token.symbol.literal else { throw fail("Invalid csname token") }
             if token.spelling == .utf8Scalar { multibyte = true }
             name += character
         }
+        return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
     }
     // Scanning a number, a dimension or a character may open another
     // conditional before this one has chosen a branch (TeX's save_cond_ptr).

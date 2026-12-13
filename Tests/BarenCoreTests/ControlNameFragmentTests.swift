@@ -265,8 +265,8 @@ final class ControlNameFragmentTests: XCTestCase {
         let flat = EngineJob(project: .memory(["main.tex": .text("")]))
         flat.frames = [TeXFrame(chars(word) + [stop])]
         XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, .control(word))
-        XCTAssertEqual(job.steps - before, 2)
-        XCTAssertEqual(job.steps - before + word.utf8.count - 1, flat.steps)
+        XCTAssertEqual(job.steps - before, 1)
+        XCTAssertEqual(job.steps - before + word.utf8.count, flat.steps)
         try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
         XCTAssertNil(macro.branchLiterals)
         XCTAssertNil(macro.groupIndex)
@@ -289,11 +289,73 @@ final class ControlNameFragmentTests: XCTestCase {
             let start = fast.steps
             let name = try fast.scanControlName(deferBranchAt: nil)
             XCTAssertEqual(name.symbol, try slow.scanControlName(deferBranchAt: nil).symbol)
-            XCTAssertEqual(fast.steps - start, 2)
+            XCTAssertEqual(fast.steps - start, 1)
             XCTAssertEqual(fast.point, stop.point)
             XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
             XCTAssertEqual(try fast.raw()?.symbol, .control("tail"))
         }
+    }
+
+    func testAdjacentOriginalTerminatorKeepsPointAndPollDistance() throws {
+        let ending = token(.control("endcsname"), 200)
+        let body = chars("alphabet") + [ending, token(.control("next"))]
+        for distance in [1, 2, 8, 9, 10, EngineJob.cancellationInterval] {
+            let fast = try prepared(body)
+            let slow = try prepared(body, index: false)
+            let start = fast.steps
+            fast.cancellationCheckAt = start + distance
+            slow.cancellationCheckAt = slow.steps + distance
+            let origin = fast.point
+            let name = try fast.scanControlName(deferBranchAt: nil)
+            XCTAssertEqual(name.symbol, try slow.scanControlName(deferBranchAt: nil).symbol)
+            XCTAssertEqual(name.point, origin)
+            XCTAssertEqual(fast.point, ending.point)
+            XCTAssertEqual(fast.steps - start, 1)
+            XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
+            XCTAssertEqual(try fast.raw()?.symbol, .control("next"))
+        }
+    }
+
+    func testMarkedTerminatorsStillGoThroughTheIndividualReader() throws {
+        var protected = stop, frozen = stop, alignment = stop, spelled = stop
+        protected.protected = true
+        frozen.frozenRelax = true
+        alignment.alignmentRead = 1
+        spelled.spelling = .utf8ControlName
+        for end in [protected, frozen, alignment, spelled] {
+            let job = try prepared(chars("prefix") + [stop])
+            // Supply this marker via the argument, outside the literal
+            // whose meaning has already been checked.
+            let macro = try prepared(chars("prefix") + first, args: [[end]])
+            let plain = try prepared(chars("prefix") + first, args: [[end]], index: false)
+            XCTAssertEqual(macro.frames.last?.literalName, job.frames.last?.literalName)
+            func observed(_ engine: EngineJob) -> String {
+                do { return String(describing: try engine.scanControlName(deferBranchAt: nil).symbol) }
+                catch { return String(describing: error) }
+            }
+            let before = macro.steps
+            XCTAssertEqual(observed(macro), observed(plain))
+            XCTAssertEqual(macro.point, plain.point)
+            XCTAssertEqual(macro.steps - before, 2)
+        }
+    }
+
+    func testTerminatorLookupIsLiveEvenAfterTheLiteralWasIndexed() throws {
+        let body = chars("first") + [stop, token(.control("tail"))]
+        let job = try prepared(body)
+        job.assign(stop.symbol, .alias(.control("relax")), global: false)
+        XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+            XCTAssertTrue(String(describing: $0).contains("Invalid csname token"))
+        }
+        XCTAssertEqual(job.point, stop.point)
+        XCTAssertEqual(try job.raw()?.symbol, .control("tail"))
+
+        let split = try prepared(chars("first"))
+        split.frames.insert(TeXFrame([stop]), at: 0)
+        let before = split.steps
+        XCTAssertEqual(try split.scanControlName(deferBranchAt: nil).symbol, .control("first"))
+        XCTAssertEqual(split.steps - before, 3)
+        XCTAssertEqual(split.point, stop.point)
     }
 
     func testIndexedStemStopsAtAliasesMarkersAndTheFirstNonliteral() throws {
@@ -426,7 +488,7 @@ final class ControlNameFragmentTests: XCTestCase {
             let before = job.steps
             job.cancellationCheckAt = before + 5
             XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
-            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : word.count) + 1)
+            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : word.count + 1))
             XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval + 5 - 3 - word.count - 1)
             XCTAssertEqual(job.point, stop.point)
         }
@@ -473,7 +535,7 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(job.frames.last?.cursor, length + 1)
                     XCTAssertEqual(try job.take("tail").symbol, .control("after"))
                 }
-                XCTAssertEqual(fast.steps - before, (indexed ? 1 : length) + 2)
+                XCTAssertEqual(fast.steps - before, indexed ? 2 : length + 2)
                 XCTAssertEqual(slow.steps - ordinary, length + 2)
                 XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
             }
@@ -516,7 +578,7 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
                     XCTAssertEqual(e.point, stop.point)
                 }
-                XCTAssertEqual(job.steps - before + (indexed ? (length - 1) * copies : 0), flat.steps)
+                XCTAssertEqual(job.steps - before + (indexed ? (length - 1) * copies + 1 : 0), flat.steps)
                 XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
                 frame.balancedArguments = [:]
                 frame.cursor = 0
@@ -629,7 +691,7 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertEqual(frame.literalName, "north")
         let before = job.steps
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("north"))
-        XCTAssertEqual(job.steps - before, 2)
+        XCTAssertEqual(job.steps - before, 1)
         XCTAssertEqual(frame.literalName, "south")
         frame.tokens = chars("east")
         frame.cursor = 0
@@ -682,7 +744,7 @@ final class ControlNameFragmentTests: XCTestCase {
                     XCTAssertEqual(frame.literalName, expected)
                     let before = job.steps
                     XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(String(word.dropFirst())))
-                    XCTAssertEqual(job.steps - before, expected == nil ? length : 2)
+                    XCTAssertEqual(job.steps - before, expected == nil ? length : 1)
                     XCTAssertEqual(job.point, stop.point)
                     XCTAssertEqual(frame.cursor, offset + length + 1)
                 }
@@ -900,7 +962,7 @@ final class ControlNameFragmentTests: XCTestCase {
                 XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
                 XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, name.symbol)
                 XCTAssertEqual(job.point, flat.point)
-                XCTAssertEqual(job.steps - before + (indexed ? copies * (length - 1) : 0), flat.steps)
+                XCTAssertEqual(job.steps - before + (indexed ? copies * (length - 1) + 1 : 0), flat.steps)
                 XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
                 frame.tokens = chars("stale") + [stop]
                 frame.cursor = 0
