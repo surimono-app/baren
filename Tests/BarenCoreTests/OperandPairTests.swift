@@ -90,6 +90,70 @@ final class OperandPairTests: XCTestCase {
         XCTAssertEqual(restricted.point, outer.point)
     }
 
+    func testLetPairDoesNotConsumeSpacesOrTheOperandAfterABadTarget() throws {
+        let target = token(.control("store"), 6)
+        let active = token(.active("!"), 7)
+        let space = token(.character(" ", 10), 8)
+        let equals = token(.character("=", 12), 9)
+        for first in [target, active] {
+            for second in [a, equals, target] {
+                let engine = job([first, second])
+                let operands = try XCTUnwrap(engine.takeOperandPair(forLet: true))
+                XCTAssertEqual(operands.0.symbol, first.symbol)
+                XCTAssertEqual(operands.1.symbol, second.symbol)
+                XCTAssertEqual(engine.point, second.point)
+            }
+        }
+        for pair in [[a, b], [target, space], [space, target], [equals, target]] {
+            let engine = job(pair)
+            XCTAssertNil(try engine.takeOperandPair(forLet: true))
+            XCTAssertEqual(engine.frames.last?.cursor, 0)
+            XCTAssertEqual(engine.steps, 0)
+        }
+        let engine = job([a, target])
+        XCTAssertThrowsError(try engine.execute(engine.controlToken("let"))) { error in
+            XCTAssertTrue(String(describing: error).contains("Expected a control sequence or active character"))
+        }
+        XCTAssertEqual(engine.point, a.point)
+        XCTAssertEqual(try engine.raw()?.point, target.point)
+    }
+
+    func testLetEqualsSourceAndFutureletReplayKeepTheSameOrder() throws {
+        let target = token(.control("Store"), 3)
+        let equals = token(.character("=", 12), 5)
+        let space = token(.character(" ", 10), 6)
+        for input in [[target, a], [target, equals, a], [target, equals, space, a], [space, target, space, a]] {
+            let engine = job(input + [tail])
+            try engine.execute(engine.controlToken("let"))
+            XCTAssertTrue(engine.sameMeaning(target, a))
+            XCTAssertEqual(try engine.raw()?.point, tail.point)
+        }
+        let engine = job([target, a, b, tail])
+        let frame = try XCTUnwrap(engine.frames.last)
+        let before = engine.steps
+        try engine.execute(engine.controlToken("futurelet"))
+        XCTAssertEqual(engine.steps - before, 2)
+        XCTAssertTrue(engine.sameMeaning(target, b))
+        XCTAssertTrue(frame === engine.frames.last)
+        XCTAssertEqual(frame.cursor, 1)
+        for item in [a, b, tail] { XCTAssertEqual(try engine.raw()?.point, item.point) }
+    }
+
+    func testFutureletStillRejectsTemplateEndBeforeReadingLookahead() throws {
+        let target = token(.control("Store"), 3)
+        var action = tail
+        action.alignmentEnd = true
+        for prefix in [[target], [target, a]] {
+            let engine = job(prefix + [action, b])
+            XCTAssertThrowsError(try engine.execute(engine.controlToken("futurelet"))) { error in
+                XCTAssertTrue(String(describing: error).contains("Inspecting alignment template completion"))
+            }
+            XCTAssertEqual(engine.frames.last?.cursor, prefix.count + 1)
+            XCTAssertEqual(engine.point, action.point)
+            XCTAssertEqual(try engine.raw()?.point, b.point)
+        }
+    }
+
     func testPollAndExecutionLimitFallBackBeforeTheFirstRead() throws {
         for distance in 1...2 {
             let polling = job([a, b])

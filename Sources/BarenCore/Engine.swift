@@ -696,7 +696,7 @@ final class EngineJob {
     // Fetch a pair from one replacement with a single stack lookup, cursor
     // update and source position change. A split spelling, read action,
     // boundary, or nearby poll/limit needs the individual operand readers.
-    func takeOperandPair() throws -> (TeXToken, TeXToken)? {
+    func takeOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
         guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
               !hasDefinedOuterMacro || restrictedScanDepth == 0,
               steps + 2 < cancellationCheckAt, steps + 2 < stepLimit,
@@ -706,6 +706,15 @@ final class EngineJob {
         guard !first.alignmentEnd, first.spelling == .single, first.symbol != .loaderBoundary else { return nil }
         let second = frame.token(at: frame.cursor + 1)
         guard !second.alignmentEnd, second.spelling == .single, second.symbol != .loaderBoundary else { return nil }
+        // A let target is checked before its source is read. Leave
+        // leading spaces and bad targets entirely to definitionTarget.
+        if forLet {
+            switch first.symbol {
+            case .control, .active: break
+            default: return nil
+            }
+            guard second.symbol.category != 10 else { return nil }
+        }
         try spend()
         frame.cursor += 2
         point = second.point

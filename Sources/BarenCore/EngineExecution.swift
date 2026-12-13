@@ -921,10 +921,15 @@ extension EngineJob {
             let target = try definitionTarget(nonspace("futurelet target"))
             let source = frames.last
             let savedStart = source?.cursor ?? 0
-            let first = try singleInputToken(take("futurelet continuation"))
-            guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
-            let lookahead = try singleInputToken(take("futurelet lookahead"))
-            guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
+            let first: TeXToken, lookahead: TeXToken
+            if let operands = try takeOperandPair() {
+                (first, lookahead) = operands
+            } else {
+                first = try singleInputToken(take("futurelet continuation"))
+                guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
+                lookahead = try singleInputToken(take("futurelet lookahead"))
+                guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
+            }
             assign(target, getMeaning(lookahead) ?? (isDefined(lookahead.symbol) ? .alias(lookahead.symbol) : .undefined), global: global)
             // Back up in the same immutable replacement when neither token
             // was split and the frame remains live. Keeping its span lets a
@@ -938,8 +943,15 @@ extension EngineJob {
                 source.cursor = savedStart
             } else { try push([first, lookahead]) }
         case "let":
-            let target = try definitionTarget(nonspace("let target"))
-            var next = try nonspace("let source")
+            let target: TeXSymbol
+            var next: TeXToken
+            if let pair = try takeOperandPair(forLet: true) {
+                target = pair.0.symbol
+                next = pair.1
+            } else {
+                target = try definitionTarget(nonspace("let target"))
+                next = try nonspace("let source")
+            }
             if next.symbol == .character("=", 12) {
                 next = try take("let source")
                 if next.symbol.category == 10 { next = try take("let source") }
