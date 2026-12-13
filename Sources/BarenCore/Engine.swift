@@ -1862,7 +1862,9 @@ final class EngineJob {
             // marker or alignment action. Jump directly to its final token.
             // Keep all live meanings (including aliases of if/else/or/fi)
             // and all input-frame transitions on the ordinary reader.
-            if let frame = frames.last, let count = frame.branchLiteralLengths?[frame.cursor],
+            if let frame = frames.last,
+               let count = frame.branchLiteralLengths?[frame.cursor]
+                   ?? frame.verifiedGroups?.names[frame.cursor]?.utf8.count,
                count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
