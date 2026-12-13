@@ -1402,7 +1402,7 @@ extension EngineJob {
             emit(.normalRunningFont(try runningFont(at: size)))
             if state.pageStyle == .headings { emit(.slantedRunningFont(try runningFont(at: size, slanted: true))) }
         case "end":
-            if document || !environmentStack.isEmpty {
+            if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()
                 let environment = try textValue(environmentTokens)
                 if environment != "document" { try endEnvironment(environment, nameTokens: environmentTokens); return }

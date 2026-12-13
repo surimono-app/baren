@@ -40,7 +40,25 @@ extension EngineJob {
         try useNamedHook("env/" + name + "/begin")
     }
 
+    // A collector can discard the opening group, then build a new one
+    // around its own end (also in the preamble). An inherited @currenvir
+    // inside an unclosed inner group is not such a replacement.
+    var hasLocalEnvironmentGroup: Bool {
+        guard let group = groups.last, group.kind == .semiSimple, group.localEnvironmentName,
+              saved.count > (environmentStack.last?.depth ?? 0),
+              case .macro(let current)? = state.definitions[.control("@currenvir")] else { return false }
+        return current.prefix.isEmpty && current.delimiters.isEmpty && current.optionalFirst == nil
+            && current.documentArguments == nil
+    }
+
     func endEnvironment(_ name: String, nameTokens: [TeXToken]) throws {
+        if hasLocalEnvironmentGroup {
+            let key = TeXSymbol.control("@currenvir")
+            let requested = TeXMacro(prefix: [], delimiters: [], body: nameTokens, optionalFirst: nil)
+            if sameMeaning(state.definitions[key], .macro(requested), leftSymbol: key, rightSymbol: key) {
+                environmentStack.append((name, saved.count))
+            }
+        }
         // The closing macro may itself end an inner environment, as in a
         // user-defined wrapper around quote. Check the name after it runs.
         let endHook = "env/" + name + "/end"

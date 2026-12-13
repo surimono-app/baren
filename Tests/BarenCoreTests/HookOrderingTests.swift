@@ -64,4 +64,27 @@ final class HookOrderingTests: XCTestCase {
             XCTAssertThrowsError(try run(preamble, body), body)
         }
     }
+
+    func testCollectedEnvironmentMayInstallItsClosingGroupInThePreambleAndBody() throws {
+        let definitions = #"""
+        \makeatletter
+        \newenvironment{restart}{\endgroup\begingroup\def\@currenvir{restart}}{\typeout{end \@currenvir}}
+        \AddToHook{env/restart/after}{\typeout{restored}}
+        \makeatother
+        """#
+        let pair = #"\begin{restart}\end{restart}"#
+        let nested = #"\begin{restart}"# + pair + #"\end{restart}"#
+        XCTAssertEqual(try run(definitions + pair, nested),
+                       ["end restart", "restored", "end restart", "restored", "end restart", "restored"])
+    }
+
+    func testRebuiltGroupRequiresTheLocalMatchingName() {
+        for replacement in [#"\def\@currenvir{wrong}"#, "", #"\let\@currenvir\relax"#,
+                            #"\def\@currenvir{restart}\gdef\@currenvir{restart}"#] {
+            let macros = #"\makeatletter\newenvironment{restart}{\endgroup\begingroup"# +
+                replacement + #"}{}\makeatother"#
+            XCTAssertThrowsError(try run(macros, #"\begin{restart}A\end{restart}"#), replacement)
+            XCTAssertThrowsError(try run(macros + #"\begin{restart}\end{restart}"#, ""), replacement)
+        }
+    }
 }

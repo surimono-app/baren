@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 101009,
-      "sha256": "a135310cc349167f27a458d315826bc81a6a07a8511b51b38ac45b7a2d9e3a47",
+      "bytes": 101474,
+      "sha256": "2074b65a4b0ed42050d661d5864c887d47603c1aaa6c7fd7ae277d401291d44d",
       "mode": "100644"
     },
     {
@@ -1294,14 +1294,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineEnvironments.swift",
-      "bytes": 3285,
-      "sha256": "c418b524f7399849a9d32884fb13ddd28d5383ca3cd0c558ed9fb3f54c72f29b",
+      "bytes": 4343,
+      "sha256": "518761848d6814178d7d05ca7369dd3ec533dd95d81949264bf0713386d5e24b",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 107894,
-      "sha256": "e7976bb749d252df62529be75cd16bb03c8d785bc301f0faabf1f226cefdc10d",
+      "bytes": 107936,
+      "sha256": "6d51c5563682f3ddacdd99aa581ccce8b0fda5a7f9c9f763f65de7e4642956f2",
       "mode": "100644"
     },
     {
@@ -4732,8 +4732,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HookOrderingTests.swift",
-      "bytes": 2963,
-      "sha256": "1017f2b51a439c901e608b0d7484cd9b6a3ad32b41aa60022fba25d7cb49caf2",
+      "bytes": 4184,
+      "sha256": "b770b490d04b05d1648556bb682230da382f31c8fa2ea1ead3f286a66b6cc0fa",
       "mode": "100644"
     },
     {
@@ -19222,8 +19222,8 @@
     },
     {
       "path": "Tests/Fixtures/math-collected-environments/README.md",
-      "bytes": 602,
-      "sha256": "6f2f6b54e956d0caecae99d3997713efb1ab4cd32fe06bc4aa2529c858fc3d89",
+      "bytes": 795,
+      "sha256": "c195cbbe4c360dbdd278f5ff4423c94f609d6af4b52d3581295d51c604d6d215",
       "mode": "100644"
     },
     {
@@ -19246,14 +19246,32 @@
     },
     {
       "path": "Tests/Fixtures/math-collected-environments/expected.json",
-      "bytes": 2871,
-      "sha256": "45cf39791c2a9dc1a6751d5cc979ac30d92e351aeaedea98b94a4bdb43051dd9",
+      "bytes": 3929,
+      "sha256": "dbef2f3ecd6382a391fa6d8e1e1c5e13f3cba101e51b855cde08e103e3a7605d",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/math-collected-environments/nested.tex",
       "bytes": 800,
       "sha256": "ba010c7159838ffbc3ce2d0a39e3b2632dc8cc4fa755f9c7bebc41a698c9790c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/preamble-comment.tex",
+      "bytes": 328,
+      "sha256": "a4dc742ebec58069bbd56983e6f8ba25010806fbf5308c0e3ee21d4b38ec54d3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/rebuilt-nested.tex",
+      "bytes": 525,
+      "sha256": "f3593f234d3242d8617fc8645e91c9e6d0e336a7199babde86de901d3b26778f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/rebuilt.tex",
+      "bytes": 495,
+      "sha256": "a468c12c0647e45bd0ee73ac36ce4fce742b13b1c238bbb8cdd74d10f541a5bb",
       "mode": "100644"
     },
     {
