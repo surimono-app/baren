@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check boxed math labels against two independent passes of the fixed LaTeX format."""
+"""Check math and vertical box labels against plain and marked LaTeX runs."""
 import argparse
 import hashlib
 import json
@@ -42,8 +42,9 @@ def original(source, expected, folder, runtime, dist):
     flags = [exe, '-fmt=pdflatex', '-output-format=dvi', '-no-shell-escape',
              '-no-parse-first-line', '-halt-on-error', '-interaction=nonstopmode']
     for job, entry in [('plain', source.name), ('markers', marked_source(source.name))]:
-        process = execute([*flags, '-jobname=' + job, entry], cwd=folder, env=env)
-        check(process.returncode == 0, repr(process.stdout[-500:]))
+        for _ in range(expected.get('passes', 1)):
+            process = execute([*flags, '-jobname=' + job, entry], cwd=folder, env=env)
+            check(process.returncode == 0, repr(process.stdout[-500:]))
         check(labels(folder / (job + '.aux')) == expected['labels'], 'Reference label writes changed')
     pages = geometry(RotationDVI(folder / 'plain.dvi', dist).run())
     check(geometry_hash(pages) == expected['geometrySHA256'], 'Reference DVI geometry changed')

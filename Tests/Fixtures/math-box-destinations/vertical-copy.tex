@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vbox{\hbox{AB}\label{saved}\hbox{CD}}
+\setbox2=\vbox{\hbox{X}\label{never}}
+\noindent A\newpage\noindent B\copy0 C
+\end{document}

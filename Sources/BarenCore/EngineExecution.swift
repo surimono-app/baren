@@ -350,6 +350,9 @@ extension EngineJob {
         // @currenvir. A body collector may consume its end tokens and close
         // the group directly, without running the ordinary environment tail.
         if environmentStack.last?.depth == saved.count + 1 { environmentStack.removeLast() }
+        if !refs.labelsInOpenBoxes.isEmpty, let labels = refs.labelsInOpenBoxes.removeValue(forKey: saved.count + 1) {
+            refs.boxedLabels.formUnion(labels)
+        }
         let deferred = afterGroupTokens.removeValue(forKey: saved.count + 1) ?? []
         // TeX discards tokens saved on the outer output group when fire_up
         // returns. Inner simple/vbox groups still insert theirs normally.

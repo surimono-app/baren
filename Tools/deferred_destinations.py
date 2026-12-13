@@ -20,7 +20,7 @@ class LabelDVI(RotationDVI):
                 self.destinations.append([len(self.pages) + 1, name, m[2].decode(), m[3].decode()])
                 return
         else:
-            m = re.fullmatch(rb'baren-label:([a-z]+)', payload)
+            m = re.fullmatch(rb'baren-label:((?:sub@)?[a-z]+)', payload)
             if m:
                 self.destinations.append([len(self.pages) + 1, m[1].decode(), *self.point(*self.position())])
                 return

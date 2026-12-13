@@ -1,0 +1,6 @@
+\documentclass{article}
+\AddToHookWithArguments{label}{\typeout{SYM=stored:#1}}
+\pagestyle{empty}
+\begin{document}
+\noindent A\vbox{\hbox{B}\label{spot}\kern4pt\hbox{C}}D
+\end{document}

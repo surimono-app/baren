@@ -330,6 +330,8 @@ extension EngineJob {
                 guard nativeCustomStandardOutput?.acceptsFloatPages == true, !inTwoColumns else {
                     throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: \\@opcol")
                 }
+            case "label", "baren@recordlabel":
+                try execute(token)
             case "immediate":
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.
@@ -408,7 +410,7 @@ extension EngineJob {
             case "relax", "par": break
             default:
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
-                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
+                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
                     var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []
@@ -440,7 +442,7 @@ extension EngineJob {
                         try execute(token)
                     default:
                         if Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil ||
-                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "global", "long", "protected", "outer", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
+                            ["begin", "end", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv", "newcommand", "renewcommand", "providecommand", "DeclareRobustCommand", "global", "long", "protected", "outer", "afterassignment", "aftergroup", "message", "typeout", "centering", "ignorespaces",
                              "baren@afterindenttrue", "baren@afterindentfalse",
                              "setcounter", "addtocounter",
                              "normalfont", "rmfamily", "sffamily", "ttfamily", "mdseries", "bfseries", "mathversion",

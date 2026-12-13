@@ -11,7 +11,10 @@
       "tex/latex/graphics/lscape.sty": "f6e5aa0ffc5b23c372f88f0e452777ea29c2f3398dadc79babce03dded748db4",
       "tex/latex/graphics/graphicx.sty": "054ee1ff8f09c98c43d4d7198ef167b0d42331e10e9d3f9668bec99280fd99c8",
       "tex/latex/graphics/graphics.sty": "36f90e32faa7c4971823c90c1c8a522c7b6cacb54c9fbd5d3449b74bc4f6f076",
-      "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab"
+      "tex/latex/graphics-def/dvips.def": "f5eeb986870191dcd150b5c3a66df9d9bc62eec145087ad721b4326dc9b789ab",
+      "tex/latex/caption/caption.sty": "94b3a07d83bfdc9171d3fcb5ea510e6a9ce01ff9bebac37a1dc066e55f6ad48f",
+      "tex/latex/caption/caption3.sty": "73f00aabd0be454c9e552841856c573e096ef42d032fe9fd1801763b1b37bea5",
+      "tex/latex/caption/subcaption.sty": "5b6b3644307e6db3b04f0f3e2bd0709b8a84add87094da9e5395285e0b705d7e"
     },
     "formatProfilePath": "/tmp/baren-reference/039/profile",
     "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
@@ -735,6 +738,296 @@
       "glyphs": 4,
       "rules": 0
     },
+    "vcommands.tex": {
+      "sha256": "6158baf03d592dde644c9a56b10a3b63da175fda84e64282bc51ff528d149f00",
+      "geometrySHA256": "d336e5eed2519f59815b116951edd227d5bfd3f0f291c82b0e63e07751ebf6fa",
+      "markers": [
+        [
+          1,
+          "middle",
+          9291040,
+          9028895
+        ]
+      ],
+      "labels": [
+        "\\newlabel{middle}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 8,
+      "rules": 0
+    },
+    "vertical-app.tex": {
+      "sha256": "19549271e1094fc9287d52898e026e6612c42a10b713c2657a1aa5ce74e23d9d",
+      "geometrySHA256": "ced11374d2592f6d605e54fdfc67e3c8fbbe4d152edda97f75485d35802462f9",
+      "markers": [
+        [
+          1,
+          "vmark",
+          8799519,
+          9378419
+        ],
+        [
+          1,
+          "hmark",
+          10565346,
+          10164851
+        ]
+      ],
+      "labels": [
+        "\\newlabel{vmark}{{}{1}{}{}{}}",
+        "\\newlabel{hmark}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0
+    },
+    "vertical-caption.tex": {
+      "sha256": "31c914ad3b35185502e2dbd5f19d76dd56d269ead2f1ba10c9c92cedaa393919",
+      "geometrySHA256": "7aa2ecc6b41c93c5fdbd9350f2137125626c101304d03f4b6f7ab5e60ed8fe20",
+      "markers": [
+        [
+          1,
+          "low",
+          10951423,
+          10442614
+        ],
+        [
+          1,
+          "sub@low",
+          10951423,
+          10442614
+        ],
+        [
+          1,
+          "high",
+          20213706,
+          10442614
+        ],
+        [
+          1,
+          "sub@high",
+          20213706,
+          10442614
+        ],
+        [
+          1,
+          "whole",
+          8799519,
+          11884406
+        ]
+      ],
+      "labels": [
+        "\\newlabel{low}{{1a}{1}{}{subfigure.1.1}{}}",
+        "\\newlabel{sub@low}{{a}{1}{}{subfigure.1.1}{}}",
+        "\\newlabel{high}{{1b}{1}{}{subfigure.1.2}{}}",
+        "\\newlabel{sub@high}{{b}{1}{}{subfigure.1.2}{}}",
+        "\\newlabel{whole}{{1}{1}{}{figure.1}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 57,
+      "rules": 2,
+      "passes": 2
+    },
+    "vertical-copy.tex": {
+      "sha256": "949b8d0401330639cbfab42f4dd38682ab6c4c3ba175923374372c62461edd2c",
+      "geometrySHA256": "139ef94d61e1fc3b537fdb08f0d4924f89084a84fd2da382b5fc58ce24f0d5fd",
+      "markers": [
+        [
+          2,
+          "saved",
+          9263734,
+          8657523
+        ]
+      ],
+      "labels": [
+        "\\newlabel{saved}{{}{2}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 2,
+      "glyphs": 7,
+      "rules": 0
+    },
+    "vertical-drop.tex": {
+      "sha256": "c2478da3f5501bb0462ed442146beeddbf7a4a49748f814a90338d914ec5b06b",
+      "geometrySHA256": "bc95d94d83e89c36b47ff8ae3d5221cf99653139aff0e29370cf939f9f2c8f40",
+      "markers": [
+        [
+          1,
+          "ghost",
+          9291040,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{ghost}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0
+    },
+    "vertical-duplicate.tex": {
+      "sha256": "f34bc6b4edd235cd67057ac3547ef11222f88eda9d99121f7ba5fe7bff7b4a2c",
+      "geometrySHA256": "6102fe37877a2bce2a0be9468fc81162f1fa7d7197070613ccd1ba434f7f8425",
+      "markers": [
+        [
+          1,
+          "multi",
+          8799519,
+          8657523
+        ],
+        [
+          1,
+          "multi",
+          9291040,
+          8657523
+        ]
+      ],
+      "labels": [
+        "\\newlabel{multi}{{}{1}{}{}{}}",
+        "\\newlabel{multi}{{}{1}{}{}{}}"
+      ],
+      "rejection": "Empty or duplicate anchor in a stored box",
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0
+    },
+    "vertical-hook.tex": {
+      "sha256": "ce55d4f191803ec9817840c31d5ef5a288b95377f154c6768ed31df65dea8dd7",
+      "geometrySHA256": "cfc825bf8a04defd3a6dc7e8280c3fd1b2335f06916d53bef6962136b7ef7639",
+      "markers": [
+        [
+          1,
+          "spot",
+          9291040,
+          8657523
+        ]
+      ],
+      "labels": [
+        "\\newlabel{spot}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0
+    },
+    "vertical-label.tex": {
+      "sha256": "d52dde626d43b61757823c0cddde6ab7f53a66be4ded9a038a2226e024e96078",
+      "geometrySHA256": "221c8ddc901cd2787710cda76459380213599756981e6af14713f95dbcdb7535",
+      "markers": [
+        [
+          1,
+          "middle",
+          9291040,
+          8657523
+        ],
+        [
+          1,
+          "last",
+          9291040,
+          9640563
+        ]
+      ],
+      "labels": [
+        "\\newlabel{middle}{{}{1}{}{}{}}",
+        "\\newlabel{last}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0
+    },
+    "vertical-measure.tex": {
+      "sha256": "3c6a69a0344768f6bc7cf61d4a259d1b1a0f0f6c44527213a94842f16c2a0de9",
+      "geometrySHA256": "af693c3aa5d004aea15c690db1dc77eae9cb0e33fee5dc26a4562fd8529b5335",
+      "markers": [
+        [
+          1,
+          "first",
+          9291040,
+          8865055
+        ],
+        [
+          1,
+          "taken",
+          9272835,
+          10423354
+        ]
+      ],
+      "labels": [
+        "\\newlabel{first}{{}{1}{}{}{}}",
+        "\\newlabel{taken}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 8,
+      "rules": 0
+    },
+    "vertical-nowrite.tex": {
+      "sha256": "73b3390b8f2276fa5bdea85c20af6682b8b2046bcc8370069a4fd6428f3354be",
+      "geometrySHA256": "d94a3686431308db81325992984cca4f656b2ed2332ff4aedabf0c28b154bd2e",
+      "markers": [
+        [
+          1,
+          "silent",
+          9291040,
+          8657523
+        ]
+      ],
+      "labels": [],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0
+    },
+    "vertical-repeat.tex": {
+      "sha256": "5dda4e5a4af4588a73fe809cc41427f40a0a49aecd8c8086cb0d732b3f909c28",
+      "geometrySHA256": "d549af46fde11f355faa8c0cdc47046ae3f0f8f8446b3e9e2d1072838f72bc5e",
+      "markers": [
+        [
+          1,
+          "tag",
+          9291040,
+          8657523
+        ],
+        [
+          1,
+          "tag",
+          9291040,
+          8723059
+        ]
+      ],
+      "labels": [
+        "\\newlabel{tag}{{}{1}{}{}{}}",
+        "\\newlabel{tag}{{}{1}{}{}{}}"
+      ],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0
+    },
+    "vertical-unpack.tex": {
+      "sha256": "4b155dd517d56fb6353408bf1f58b9a03e99e845cbab519bed707cb2bbd1c6dc",
+      "geometrySHA256": "17eace772c0f506c305ac7b7332058f09e1acea42af56e1d7cf95da3021901aa",
+      "markers": [
+        [
+          1,
+          "vmark",
+          8799519,
+          8865055
+        ]
+      ],
+      "labels": [
+        "\\newlabel{vmark}{{}{1}{}{}{}}"
+      ],
+      "rejection": "Unboxing a packed destination onto the outer vertical list is unsupported",
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0
+    },
     "vertical.tex": {
       "sha256": "b0a534795dde7accee96c8aa26fe291d62973441a1a24b8754c998dda93df1d9",
       "geometrySHA256": "7d843622984004307c35c992742935205bbccf952e9752f6ad2c9d2dac56ec7a",
@@ -760,6 +1053,26 @@
       "pages": 1,
       "glyphs": 4,
       "rules": 0
+    },
+    "vrule-alias.tex": {
+      "sha256": "78aa16e9cc3dfc142eeacb15fb3bc0edc6360bbfd52fe410bd38ed2a3225e0f9",
+      "geometrySHA256": "4db820530bd6b33d8e736aaba609ddaafbfd96f012d9fa408011a006170f60e9",
+      "markers": [],
+      "labels": [],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 2
+    },
+    "vrule-entry.tex": {
+      "sha256": "b984d99231ebf57201ae8692667bff45c5ae09f6e4476c24966569e383ae2969",
+      "geometrySHA256": "f8e5a6e5abc867ff89476014044a099ebe505229dc95bf0a674324b1d9719e6e",
+      "markers": [],
+      "labels": [],
+      "rejection": null,
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 2
     }
   }
 }

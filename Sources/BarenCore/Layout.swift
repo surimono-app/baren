@@ -2217,6 +2217,11 @@ struct ParagraphLayout {
                 placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
                 pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].emptySpecialVerticalFlex =
                     (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
+            } else if openFloat != nil, case .anchor = mark {
+                // A float packs a natural vertical list. A label following
+                // its caption sits below the entire last box and any glue.
+                let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
+                placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }

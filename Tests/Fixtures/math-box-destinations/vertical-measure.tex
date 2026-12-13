@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\vtop{\hbox{A}\label{first}\kern2pt\hbox{B}}
+\noindent X\box0 Y\par
+\setbox2=\vbox{\hbox{Q}\label{taken}\hbox{R}}
+\noindent T\lower 4pt\box2 Z
+\end{document}

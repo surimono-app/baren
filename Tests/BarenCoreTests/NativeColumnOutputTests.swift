@@ -1332,4 +1332,51 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(output.auxiliary.files["main.aux"], String(repeating: "\\newlabel{inbox}{{}{1}{}{}{}}\n", count: 2))
         XCTAssertEqual(output.document.messages.filter { $0.contains("multiply defined") }.count, 1)
     }
+
+    func testVerticalLabelsTravelWithTheirRuleAndAreWrittenOnThePageOfUse() throws {
+        let body = #"""
+        \setbox0=\vbox{\hbox{\vrule height4pt depth2pt width6pt}\kern1pt\label{lift}}
+        \noindent A\clearpage\noindent B\box0 C
+        """#
+        let output = try inTextProject(body)
+        let page = try XCTUnwrap(output.document.pages.last)
+        XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [[], ["lift"]])
+        let rule = try XCTUnwrap(page.rules.first)
+        let placed = try XCTUnwrap(page.anchors.first)
+        XCTAssertEqual(placed.xSP, rule.xSP)
+        XCTAssertEqual(placed.ySP, rule.ySP + rule.heightSP + 65536)
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{lift}{{}{2}{}{}{}}\n")
+    }
+
+    func testVerticalLabelOwnershipStartsWhenTheBoxAppears() throws {
+        let discarded = #"\setbox0=\vbox{\hbox{A}\label{spot}}\noindent X\label{spot}Y"#
+        let output = try inTextProject(discarded)
+        let page = try XCTUnwrap(output.document.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["spot"])
+        XCTAssertEqual(page.anchors.first?.xSP, page.runs.first { $0.text == "Y" }?.xSP)
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{spot}{{}{1}{}{}{}}\n")
+        XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+
+        let repeated = try inTextProject(#"\noindent X\vbox{\hbox{A}\label{tag}\kern1pt\label{tag}\hbox{B}}"#)
+        XCTAssertEqual(repeated.document.pages.flatMap(\.anchors).map(\.id), ["tag"])
+        XCTAssertEqual(repeated.auxiliary.files["main.aux"], String(repeating: "\\newlabel{tag}{{}{1}{}{}{}}\n", count: 2))
+        XCTAssertEqual(repeated.document.messages.filter { $0.contains("multiply defined") }.count, 1)
+        XCTAssertThrowsError(try inTextColumn(#"\setbox0=\vbox{\hbox{A}\label{x}}\noindent \copy0\box0"#))
+    }
+
+    func testLocalCommandsCanStartARuleParagraphInsideAPackedBox() throws {
+        let body = #"""
+        \newcommand\localword{C}
+        \noindent X\vbox{\hsize=70pt\parindent=0pt
+          \renewcommand*\localword{B}\newcommand\barwidth{8pt}
+          \providecommand\barwidth{9pt}\DeclareRobustCommand\finalword{A}
+          \rule[2pt]{\barwidth}{5pt}\finalword\localword\par}Y\localword
+        """#
+        let page = try XCTUnwrap(inTextColumn(body).pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "XABYC")
+        let rule = try XCTUnwrap(page.rules.first)
+        XCTAssertEqual(rule.widthSP, 8 * 65536)
+        XCTAssertEqual(rule.heightSP, 5 * 65536)
+        XCTAssertThrowsError(try inTextColumn(#"\noindent \vbox{\renewcommand\missing{X}\hbox{A}}"#))
+    }
 }
