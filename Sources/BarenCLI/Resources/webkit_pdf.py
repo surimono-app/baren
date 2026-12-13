@@ -700,12 +700,18 @@ def install_driver_destinations(writer, pages):
         existing = writer.get_named_dest_root()
         for index in range(0, len(existing), 2):
             title = existing[index]
-            # ClassicDVIWriter.pdfString encodes ordinary anchors as UTF-8.
-            # Preserve the same byte identity when the two namespaces meet.
-            raw = bytes(title) if isinstance(title, bytes) else str(title).encode('utf-8')
+            if isinstance(title, bytes):
+                raw = bytes(title)
+            else:
+                # pypdf 3.17 can return an unhashable bytearray and can
+                # shorten a BOM-prefixed key on write. A matching GoTo in
+                # another object must never be stranded by that conversion.
+                raw = bytes(title.get_encoded_bytes())
+                if title.autodetect_utf16 and bytes(title.original_bytes) != raw:
+                    raise ValueError('PDF writer would change a UTF-16 destination name')
             if raw in targets:
                 raise ValueError('Conflicting PDF destination names')
-            targets[raw] = (ByteStringObject(raw), existing[index + 1])
+            targets[raw] = (title, existing[index + 1])
         del existing[:]
         for key in sorted(targets):
             existing.extend(targets[key])
@@ -717,7 +723,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     try:
         from pypdf import PdfReader, PdfWriter, Transformation
         from pypdf.annotations import Link
-        from pypdf.generic import ArrayObject, Destination, Fit, NameObject, RectangleObject, TextStringObject
+        from pypdf.generic import ArrayObject, ByteStringObject, Destination, Fit, NameObject, RectangleObject, TextStringObject
     except ImportError as exc:
         raise RuntimeError("Install python3-pypdf (pypdf 3.17 or later) for logical PDF export") from exc
     pages = report['pages']
@@ -772,6 +778,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     # Only compiler-declared targets become public PDF destinations. Other DOM
     # ids (including SVG clip paths) are still available for local HTML links.
     if names:
+        mixed_names = any(page.get('driverDestinations') for page in pages)
         existing = writer.get_named_dest_root()
         for i in range(len(existing) - 2, -1, -2):
             if str(existing[i]) in names:
@@ -782,7 +789,13 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             index, x, y = destinations[name]
             title = TextStringObject(name)
             dest = Destination(title, writer.pages[index].indirect_reference, Fit.xyz(left=x, top=y))
-            writer.add_named_destination_array(title, dest.dest_array)
+            if mixed_names:
+                # Match the DVI writer at creation time. Existing name-tree
+                # keys keep their own serialization. The links rebuilt below
+                # use explicit page destinations, independent of string decoding.
+                existing.extend([ByteStringObject(name.encode('utf-8')), dest.dest_array])
+            else:
+                writer.add_named_destination_array(title, dest.dest_array)
     report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
@@ -821,7 +834,11 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 annotation = Link(rect=rect,url=href)
             else:
                 continue
-            writer.add_annotation(page_number=index,annotation=annotation)
+            written = writer.add_annotation(page_number=index,annotation=annotation)
+            if href.startswith('#'):
+                # Older pypdf versions leave an integer page index in local
+                # GoTo arrays. PDF requires an indirect reference here.
+                written['/Dest'][0] = writer.pages[target].indirect_reference
             links += 1
     if 'pdf_document_view' in report:
         report['pdf_document_view_applied'] = apply_document_view(writer, report['pdf_document_view'])

@@ -1000,8 +1000,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 43900,
-      "sha256": "8069a954b8c65d18ef657bfa972790f1e870cfd422445d59ab3f7d419400196d",
+      "bytes": 44927,
+      "sha256": "05df5d16709496ae620ecc9db830a9bb4567cbc9072489ddc6c2fbe0806bec9d",
       "mode": "100755"
     },
     {
@@ -34288,8 +34288,8 @@
     },
     {
       "path": "Tools/test_hdvips_pdf.py",
-      "bytes": 4437,
-      "sha256": "b484356869208f555c2ecb22505c21dfd89d6cd448c9c57303a1991a2fd9c0f6",
+      "bytes": 7300,
+      "sha256": "840a0397ba45d7a8f9069ed913299fc6d002a0b273dbc3d957d0b2f4fdab9156",
       "mode": "100644"
     },
     {

@@ -47,20 +47,63 @@ class HDvipsBridgeTests(unittest.TestCase):
                 self.assertEqual(tuple(map(float, view[2:4])), (x, y))
                 self.assertIsInstance(view[4], NullObject)
 
-    def test_ordinary_anchor_uses_dvi_bytes_in_a_mixed_tree(self):
-        from pypdf import PdfWriter
-        from pypdf.generic import TextStringObject
-        writer = PdfWriter()
-        writer.add_blank_page(width=210, height=140)
-        writer.add_named_destination(TextStringObject('é'), 0)
-        def merge(key):
-            return bridge.install_driver_destinations(writer, [
-                dict(driverDestinations=[dict(nameHex=key, xBP=0, yBP=1)])])
-        with self.assertRaisesRegex(ValueError, 'Conflicting PDF destination names'):
-            merge('c3a9')
-        self.assertEqual(merge('e9'), 1)
-        self.assertEqual([bytes(key) for key in writer.get_named_dest_root()[::2]],
-                         [bytes.fromhex('c3a9'), bytes.fromhex('e9')])
+    def test_mixed_tree_and_rebuilt_link_share_the_physical_target(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw, target = (Path(folder) / name for name in ('raw.pdf', 'out.pdf'))
+            writer = PdfWriter()
+            writer.add_blank_page(width=220, height=140)
+            with raw.open('wb') as stream:
+                writer.write(stream)
+            entry = dict(nameHex='e9', xBP=0, yBP=1)
+            frame = dict(width=280, height=160, mediaHeightBP=120, mediaWidthBP=210,
+                         namedDestinations=['é'], anchors=[dict(id='é', x=4, y=4)],
+                         links=[dict(href='#%C3%A9', rect=[1, 2, 3, 4])], driverDestinations=[entry])
+            bridge.finalize_logical_pdf(raw, target, dict(pages=[frame]))
+            result = PdfReader(target)
+            tree = result.trailer['/Root']['/Names']['/Dests']['/Names']
+            keys = [bytes(item) if isinstance(item, bytes) else item.original_bytes for item in tree[::2]]
+            self.assertEqual(keys, [bytes.fromhex('c3a9'), bytes.fromhex('e9')])
+            link = result.pages[0]['/Annots'][0].get_object()['/Dest']
+            self.assertEqual(link[0].idnum, tree[1][0].idnum)
+            self.assertEqual(link[1:4], tree[1][1:4])
+            self.assertEqual(type(link[4]).__name__, 'NullObject')
+            entry['nameHex'] = 'c3a9'
+            with self.assertRaisesRegex(ValueError, 'Conflicting PDF destination names'):
+                bridge.finalize_logical_pdf(raw, target, dict(pages=[frame]))
+
+    def test_existing_pdf_keys_and_indirect_references_survive_the_merge(self):
+        from io import BytesIO
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject
+        def raw(item):
+            return bytes(item) if isinstance(item, bytes) else item.original_bytes
+        for key in [bytes.fromhex(code) for code in ['e9', 'c3a9', 'feff00e9', 'feff3042']]:
+            writer = PdfWriter()
+            page = writer.add_blank_page(width=210, height=140)
+            tree = writer.get_named_dest_root()
+            tree.extend([ByteStringObject(key), ArrayObject([page.indirect_reference, NameObject('/Fit')])])
+            page[NameObject('/AA')] = DictionaryObject({NameObject('/O'): DictionaryObject({
+                NameObject('/S'): NameObject('/GoTo'), NameObject('/D'): ByteStringObject(key)})})
+            buf = BytesIO()
+            writer.write(buf)
+            copy = PdfWriter(clone_from=PdfReader(buf))
+            row = dict(nameHex=key.hex(), xBP=0, yBP=1)
+            title = copy.get_named_dest_root()[0]
+            if key == bytes.fromhex('feff00e9') and bytes(title.get_encoded_bytes()) != key:
+                with self.assertRaisesRegex(ValueError, 'would change a UTF-16'):
+                    bridge.install_driver_destinations(copy, [dict(driverDestinations=[row])])
+                continue
+            with self.assertRaisesRegex(ValueError, 'Conflicting PDF destination names'):
+                bridge.install_driver_destinations(copy, [dict(driverDestinations=[row])])
+            row['nameHex'] = '01'
+            bridge.install_driver_destinations(copy, [dict(driverDestinations=[row])])
+            out = BytesIO()
+            copy.write(out)
+            reloaded = PdfReader(out)
+            values = reloaded.trailer['/Root']['/Names']['/Dests']['/Names']
+            self.assertEqual([raw(item) for item in values[::2]], [bytes([1]), key])
+            self.assertEqual(raw(reloaded.pages[0]['/AA']['/O']['/D']), key)
 
     def test_reject_invalid_or_conflicting_data_before_serialization(self):
         from pypdf import PdfWriter
