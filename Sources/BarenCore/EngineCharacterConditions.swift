@@ -185,7 +185,8 @@ extension EngineJob {
             let rhs = try integer(deferBranchAt: currentDepth)
             truth = comparison(Int64(lhs), op, Int64(rhs), absolute: name == "ifpdfabsnum")
         default:
-            let a = try singleInputToken(take("ifx operand")), b = try singleInputToken(take("ifx operand"))
+            let (a, b) = try takeOperandPair() ??
+                (singleInputToken(take("ifx operand")), singleInputToken(take("ifx operand")))
             truth = sameMeaning(a,b)
         }
         conditions[level].branch = .thenBranch

@@ -693,6 +693,26 @@ final class EngineJob {
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
         return token
     }
+    // Fetch a pair from one replacement with a single stack lookup, cursor
+    // update and source position change. A split spelling, read action,
+    // boundary, or nearby poll/limit needs the individual operand readers.
+    func takeOperandPair() throws -> (TeXToken, TeXToken)? {
+        guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+              !hasDefinedOuterMacro || restrictedScanDepth == 0,
+              steps + 2 < cancellationCheckAt, steps + 2 < stepLimit,
+              let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+              frame.cursor <= frame.tokenCount - 2 else { return nil }
+        let first = frame.token(at: frame.cursor)
+        guard !first.alignmentEnd, first.spelling == .single, first.symbol != .loaderBoundary else { return nil }
+        let second = frame.token(at: frame.cursor + 1)
+        guard !second.alignmentEnd, second.spelling == .single, second.symbol != .loaderBoundary else { return nil }
+        try spend()
+        frame.cursor += 2
+        point = second.point
+        preservePollDistance(afterReading: 2)
+        return (first, second)
+    }
+
     func nonspace(_ what: String) throws -> TeXToken {
         var t = try take(what)
         while t.symbol.category == 10 { t = try take(what) }
@@ -2027,7 +2047,8 @@ final class EngineJob {
             var t = try take("noexpand operand")
             t.protected = true; try push([t]); return true
         case "expandafter":
-            let first = try take("expandafter first operand"), next = try take("expandafter second operand")
+            let (first, next) = try takeOperandPair() ??
+                (take("expandafter first operand"), take("expandafter second operand"))
             guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
             expansionDepth += 1
             defer { expansionDepth -= 1 }
