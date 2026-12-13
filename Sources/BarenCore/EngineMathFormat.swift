@@ -12,6 +12,15 @@ extension EngineJob {
             let code = String(arrow.value, radix: 16, uppercase: true)
             lines.append("\\protected\\def\\" + arrow.name + "{\\delimiter\"3" + code + " }")
         }
+        lines.append(#"""
+        \let\math@bgroup\bgroup
+        \def\math@egroup#1{#1\egroup}
+        \let\@@math@bgroup\math@bgroup \let\@@math@egroup\math@egroup
+        \def\@fontswitch#1#2{\ifmmode
+          \let\math@bgroup\relax
+          \def\math@egroup{\let\math@bgroup\@@math@bgroup\let\math@egroup\@@math@egroup}%
+          #2\relax\else#1\fi}
+        """#)
         return lines.joined(separator: "\n")
     }()
 

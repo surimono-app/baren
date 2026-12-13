@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\let\saved\bf
+\pagestyle{empty}
+\begin{document}
+\noindent $\saved X+Y$ normal {\saved code}\par
+\begingroup
+\def\@fontswitch#1#2{\ifmmode Y\else T\fi}
+\noindent $\saved X$ and {\saved Z}\par
+\endgroup
+\noindent $\saved X$
+\end{document}

@@ -790,11 +790,14 @@ extension EngineJob {
             updateOutputColumnDimensions()
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
         case "DeclareOldFontCommand":
+            guard !document else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
             let target = TeXSymbol.control(try register(argument()))
             let text = try argument()
             let math = try argument()
-            let body = [controlToken("ifmmode")] + math + [controlToken("else")] + text + [controlToken("fi")]
-            assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil, isLong: false)), global: global)
+            let body = [controlToken("@fontswitch")] + braceKeyArgument(text) + braceKeyArgument(math)
+            var switcher = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil, isLong: true)
+            try switcher.validateDefinition(in: self)
+            installRobust(target, meaning: .macro(switcher), global: global)
         case "uccode", "lccode": try assignCaseCode(upper: name == "uccode", global: global)
         case "uppercase", "lowercase": try changeTokenCase(upper: name == "uppercase")
         case "DeclareMathDelimiter": try declareMathDelimiter()

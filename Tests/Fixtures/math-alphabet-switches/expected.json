@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/base/fontmath.ltx": "d7368515628e9e6e4ede13eb985e6ad3dccab6976c023a1bef45e60acf0dc4cc"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "array.tex": {
+      "sha256": "09bfc156e20d0e847d45f8d24413a56518b231574cb032a9c6adaa30d17f279b",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "binding.tex": {
+      "sha256": "83f1aa4025ce35ca35eb433f3eea61bb6624ed4402ae7c279e8b8087c264c667",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "custom.tex": {
+      "sha256": "1e278f09f07804eec1409a95a326d8760d81a54b11efc32de10262181b992f2c",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "group-hooks.tex": {
+      "sha256": "443173eea2b8a1108b279873cc13b0913649051b10dfd41450cae291b7073a5d",
+      "exit": 0,
+      "trace": [
+        "SYM=OPEN",
+        "SYM=CLOSE",
+        "SYM=OPEN",
+        "SYM=CLOSE"
+      ],
+      "errors": []
+    },
+    "live-switch.tex": {
+      "sha256": "8209d5fc338188198b7311c6ac0c5132db06de031dfc13129a8cb7768102771d",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "nested.tex": {
+      "sha256": "be57ded23c21e963c64acffc51dae309d01f15830f66b354f0ebbb2e64b7be27",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "scope.tex": {
+      "sha256": "bce91251cf5c767ef3b329616afeb751519429eda6942785b1e4cf63087edd9f",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "text.tex": {
+      "sha256": "f058487e81dc566694cbc207ad1051fed5afa73dde7202a580211ab1fe60085c",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

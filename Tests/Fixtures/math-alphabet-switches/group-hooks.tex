@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\pagestyle{empty}
+\begin{document}
+\def\math@bgroup{\bgroup\typeout{SYM=OPEN}}
+\def\math@egroup#1{\typeout{SYM=CLOSE}#1\egroup}
+\noindent $x\mathbf{BC}x\mathcal{A}$
+\end{document}
