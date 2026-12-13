@@ -255,6 +255,26 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
                                  fontProfile: .computerModern)
     }
 
+    func testNonpaintingAdjustmentsKeepPackingStateWithoutPerBreakRendererBoxes() throws {
+        func stores(_ fragment: String) throws -> Int {
+            let source = #"\documentclass{probe}\begin{document}\noindent A\setbox0=\hbox to30pt{X}\edef\before{\the\badness}"#
+                + fragment + #"\edef\after{\the\badness}\typeout{PACK=\before/\after}B\end{document}"#
+            let job = EngineJob(project: try ProjectInputs(files: [
+                "main.tex": source, "probe.cls": initial
+            ]), fontProfile: .computerModern)
+            let result = try job.run("main.tex")
+            let after = fragment.isEmpty ? "10000" : "0"
+            XCTAssertTrue(result.messages.contains("PACK=10000/\(after)"), "\(result.messages)")
+            return result.events.filter { if case .storeMeasuredBox = $0 { return true }; return false }.count
+        }
+        let baseline = try stores("")
+        for fragment in [#"\vadjust{}"#, #"\vadjust{\vskip3pt}"#, #"\vadjust{\penalty10000}"#,
+                         #"\\*"#, #"\\[2pt]"#, #"\\*[2pt]"#, String(repeating: #"\vadjust{\vskip0pt}"#, count: 256)] {
+            XCTAssertEqual(try stores(fragment), baseline)
+        }
+        XCTAssertThrowsError(try adjusted(#"A\vadjust{\vskip16000pt\vskip500pt}B"#))
+    }
+
     func testFinalAdjustmentGlueIsVisibleToLastskipAndAddvspace() throws {
         for (skip, amount, gap) in [(5, 8, 8), (5, 2, 5), (-2, 8, 8)] {
             let doc = try adjusted(#"A\vadjust{\vskip\#(skip)pt}B\par\edef\capture{\the\lastskip}\typeout{BAREN-LAST=\capture}\addvspace{\#(amount)pt}\noindent C\par\noindent D"#)
