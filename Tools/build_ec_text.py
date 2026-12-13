@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build T1/CMR display faces from the original EC METAFONT 600 dpi pixels.
+"""Build T1 Roman, sans and typewriter display faces from the original EC METAFONT 600 dpi pixels.
 
 No source TFM or METAFONT program is edited. Original TFM bytes are embedded
 separately; the display font retains exact pixel boundaries and is renamed.
@@ -22,7 +22,12 @@ from cork_encoding import CHARACTERS
 ROOT=Path(__file__).resolve().parents[1]
 RES=ROOT/'Sources/BarenCore/Resources'
 DESIGNS=('0500','0600','0700','0800','0900','1000','1095','1200','1440','1728','2074','2488','2986','3583')
-FAMILIES=('ecrm','ecti','ecsl','ecbx','eccc')
+FAMILIES=('ecrm','ecti','ecsl','ecbx','eccc','ecbi')
+# t1cmss.fd and t1cmtt.fd use the 8 pt source at all sizes up to 8 pt.
+# Keep the earlier 70 IDs stable, including their embedded WOFF2 names.
+SMALL_DESIGN_8=('ecss','ecsi','ecsx','ecso','ectt','ecst','ecit','ectc')
+NAMES=tuple(p+d for p in FAMILIES for d in DESIGNS) + tuple(
+    p+d for p in SMALL_DESIGN_8 for d in DESIGNS[3:])
 LIGATURES=('ff','fi','fl','ffi','ffl')
 INVENTORY=dict(CHARACTERS)
 # Slot 127 has the same logical character as 45, but a separate physical
@@ -90,7 +95,7 @@ def display(raw, name, metrics):
 def build(texmf,root,workers):
     env=mf_environment(texmf.resolve())
     run_mf(['-ini','plain; input modes; dump'],root,env)
-    names=[p+d for p in FAMILIES for d in DESIGNS]
+    names=NAMES
     def one(item):
         i,name=item;work=root/name;work.mkdir()
         (work/'plain.base').symlink_to(root/'plain.base')
@@ -120,4 +125,4 @@ if __name__=='__main__':
         if a.check:
             if path.read_bytes()!=data:raise SystemExit('Rebuilt input or data differs: '+str(path))
         else:path.write_bytes(data)
-    print('70 original EC metrics and 600 dpi display faces '+('matched' if a.check else 'built'))
+    print(f'{len(NAMES)} original EC metrics and 600 dpi display faces '+('matched' if a.check else 'built'))

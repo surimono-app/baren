@@ -1,6 +1,6 @@
 # Original EC distribution and Baren display fonts
 
-Baren uses 70 unchanged original EC TFM files for T1/CMR text. In accordance with the upstream redistribution terms, `ec-original.zip` contains the complete original distribution, including all 121 files listed in its `00files.txt`. The archive is unchanged.
+Baren uses 172 unchanged original EC TFM files for T1 text. The six Roman sets have 14 design sizes each, including bold italic. The four sans and four typewriter sets each use 11 designs. Their stock size declarations select the 8 pt source scaled to size for 5, 6, 7 and 8 pt text. In accordance with the upstream redistribution terms, `ec-original.zip` contains the complete original distribution, including all 121 files listed in its `00files.txt`. The archive is unchanged.
 
 - Upstream: <https://ctan.org/pkg/ec>
 - Download: <https://mirrors.ctan.org/fonts/ec.zip>

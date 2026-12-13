@@ -23,7 +23,7 @@ LPPL 1.3c terms, and bounded export behavior are documented in
 
 See the [upstream package](https://ctan.org/pkg/ec), [retained license](../Sources/BarenCore/Resources/EC-Fonts-License.txt), and [display generator](../Tools/build_companion_assets.py).
 
-The unchanged T1/CMR TFM files and `BarenECDisplay.json` are covered by the [EC notice](EC/README.md), which includes the complete original distribution. `BarenEC` display outlines follow black-pixel boundaries from the unchanged METAFONT sources at `ljfour`, 600 dpi. Original TFM measurements are not substituted with another font's metrics. The source hashes are listed in [EC-text-TFM.sha256](EC-text-TFM.sha256) and [EC-text-display-sources.sha256](EC-text-display-sources.sha256).
+The 172 unchanged EC TFM files for T1 Roman, sans and typewriter text and `BarenECDisplay.json` are covered by the [EC notice](EC/README.md), which includes the complete original distribution. `BarenEC` display outlines follow black-pixel boundaries from the unchanged METAFONT sources at `ljfour`, 600 dpi. Original TFM measurements are not substituted with another font's metrics. The source hashes are listed in [EC-text-TFM.sha256](EC-text-TFM.sha256) and [EC-text-display-sources.sha256](EC-text-display-sources.sha256).
 
 ## Other font families
 

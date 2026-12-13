@@ -92,13 +92,63 @@ final class ECAndEulerFontsTests: XCTestCase {
             "764400/451360/0", "829936/451360/0", "764400/451360/0", "TAIL=54600"])
     }
 
+    private let inlineShapes = #"""
+    \DeclareFontFamily{T1}{cmss}{}
+    \DeclareFontFamily{T1}{cmtt}{\hyphenchar\font-1}
+    \def\newshape#1#2#3#4{\DeclareFontShape{T1}{#1}{#2}{#3}{<5><6><7><8>#40800<9><10><10.95><12><14.4><17.28><20.74><24.88><29.86><35.83>genb*#4}{}}
+    \newshape{cmss}{m}{n}{ecss}\newshape{cmss}{m}{sl}{ecsi}
+    \newshape{cmss}{bx}{n}{ecsx}\newshape{cmss}{bx}{it}{ecso}
+    \newshape{cmtt}{m}{n}{ectt}\newshape{cmtt}{m}{it}{ecit}
+    \newshape{cmtt}{m}{sl}{ecst}\newshape{cmtt}{m}{sc}{ectc}
+    \ECfamily{bx}{it}{ecbi}
+    """#
+
+    func testT1FamilyWidthsAndShapeSelection() throws {
+        let doc = try compile(#"""
+        \usefont{T1}{cmr}{m}{n}
+        \def\probe#1{\setbox0=\hbox{#1}\typeout{\number\wd0/\number\ht0/\number\dp0}\box0\par}
+        \probe{\textsf{Big AV fi 012 -- iii}}
+        \probe{\texttt{Big AV fi 012 -- iii}}
+        \probe{\textbf{\textit{Big AV fi 012 -- iii}}}
+        \probe{\textsf{\slshape Big AV fi 012 -- iii}}
+        \probe{\texttt{\itshape Big AV fi 012 -- iii}}
+        \probe{\texttt{\scshape Big AV fi 012 -- iii}}
+        \probe{\texttt{\slshape Big AV fi 012 -- iii}}
+        \probe{\textsf{\bfseries Big AV fi 012 -- iii}}
+        \probe{\textsf{\bfseries\itshape Big AV fi 012 -- iii}}
+        """#, preamble: ecShapes + inlineShapes)
+        // latex, article with fontenc T1. The EC typewriter has no fi ligature.
+        XCTAssertEqual(doc.messages, [
+            "4944940/473200/127400", "6535620/400400/145600", "6296085/452270/127400",
+            "5008613/473200/127400", "6649370/400400/145600", "6535620/400400/0",
+            "6611456/400400/145600", "5418140/472485/127400", "5501431/472485/127400",
+        ])
+    }
+
+    func testT1SansAndMonospacedSmallDesignsAreScaledFromEightPoints() throws {
+        let doc = try compile(#"""
+        \usefont{T1}{cmr}{m}{n}
+        \def\probe#1#2{\setbox0=\hbox{\fontsize{#1}{12}\selectfont#2{AiB}}%
+        \typeout{\number\wd0/\number\ht0/\number\dp0}\box0\par}
+        \probe{5}{\texttt}\probe{7}{\textsf}\probe{8}{\texttt}
+        \probe{9}{\textsf}\probe{14.4}{\texttt}\probe{20.74}{\textsf}
+        """#, preamble: ecShapes + inlineShapes)
+        XCTAssertEqual(doc.messages, [
+            "522111/200200/0", "765992/318500/0", "835380/320320/0",
+            "954133/409500/0", "1436883/576575/0", "1972005/923728/0",
+        ])
+        XCTAssertEqual(ECTextFonts.names.count, 172)
+        XCTAssertNil(BarenFontFace(rawValue: "ectt0500"))
+        XCTAssertNil(BarenFontFace(rawValue: "ecss0700"))
+    }
+
     func testECUnsupportedSlotsAndFacesStillFailExplicitly() throws {
         for body in [#"\char256"#, #"\char-1"#, #"\c{x}"#, #"\k{x}"#, #"\'{qx}"#] {
             XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{m}{n}"# + body, preamble: ecShapes), body)
         }
         XCTAssertNil(BarenFontFace(rawValue: "ecrm1100"))
         XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{bx}{it}X"#, preamble: ecShapes +
-            #"\DeclareFontShape{T1}{cmr}{bx}{it}{<->ecbi1000}{}"#))
+            #"\DeclareFontShape{T1}{cmr}{bx}{it}{<->ecbi1100}{}"#))
     }
 
     func testECExpansionObservesOnlyTheAlreadyFinishedLastKern() throws {
