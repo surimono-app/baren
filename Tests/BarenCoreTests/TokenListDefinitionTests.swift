@@ -46,6 +46,29 @@ final class TokenListDefinitionTests: XCTestCase {
         XCTAssertEqual(fused.point, original.point)
     }
 
+    func testFusedDefinitionHasTheSameVerifiedNameAsAnOrdinaryEdef() throws {
+        for text in ["x", "xy", "abc", "longername", String(repeating: "p", count: 64),
+                     String(repeating: "q", count: 65)] {
+            let call = text + #"\Stop ignored\relax\result"#
+            let fused = try prepared(call), original = try prepared(call)
+            XCTAssertTrue(try fused.executeTokenListDefinition(fused.controlToken("transfer"), macro: macro(fused)))
+            try original.macroCall(macro(original))
+            try drainOrdinary(original)
+            for job in [fused, original] {
+                guard case .macro(let result)? = job.getMeaning(job.controlToken("result")) else {
+                    return XCTFail("Missing token list definition")
+                }
+                job.frames = [TeXFrame([job.controlToken("endcsname")])]
+                try job.macroCall(result)
+                let indexed = (2...64).contains(text.count)
+                XCTAssertEqual(job.frames.last?.literalName, indexed ? text : nil)
+                let before = job.steps
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(text))
+                XCTAssertEqual(job.steps - before, (indexed ? 1 : text.count) + 2)
+            }
+        }
+    }
+
     func testExpansionOnlyCallLeavesBothAssignmentsPending() throws {
         let job = try prepared()
         XCTAssertTrue(try job.expandOne(job.controlToken("transfer")))

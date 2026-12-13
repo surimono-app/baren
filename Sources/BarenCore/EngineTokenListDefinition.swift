@@ -70,8 +70,11 @@ extension EngineJob {
         textGroupBoundary()
         storeTokenList(register, value, global: false)
         textGroupBoundary()
-        assign(target.symbol, .macro(TeXMacro(prefix: [], delimiters: [], body: encoded,
-                                            optionalFirst: nil)), global: false)
+        // Use the same validation as a regular edef. Only bounded definitions
+        // can retain the literal index. Large values keep the transfer path.
+        var macro = TeXMacro(prefix: [], delimiters: [], body: encoded, optionalFirst: nil)
+        if encoded.count <= 8192 { try macro.validateDefinition(in: self) }
+        assign(target.symbol, .macro(macro), global: false)
         point = body[11].point
         return true
     }

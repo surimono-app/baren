@@ -78,10 +78,10 @@ final class ControlNameFragmentTests: XCTestCase {
     }
 
     func testNameReadsAreBoundedAndLeaveInputPositionAndPollDistanceUnchanged() throws {
-        for length in [4, 7, 8, 17, 64, 65, 4096] {
+        for length in [1, 2, 3, 4, 7, 8, 17, 64, 65, 4096] {
             let word = String(repeating: "a", count: length)
             let body = chars(word) + [stop, token(.control("after"))]
-            let indexed = body.count >= 8 && (4...64).contains(length)
+            let indexed = (2...64).contains(length)
             for distance in [1, 3, length, length + 1, 1024] {
                 let fast = try prepared(body)
                 let slow = try prepared(body, index: false)
