@@ -78,4 +78,25 @@ final class VerticalLeaderTests: XCTestCase {
             }
         }
     }
+
+    func testHorizontalLeaderOffsetsFollowThePackedOrigin() throws {
+        let cases: [(String, [Int64])] = [
+            ("leaders", [1_294_338, 1_982_467, 2_670_596]),
+            ("cleaders", [1_130_501, 1_818_630, 2_506_759, 3_194_888]),
+            ("xleaders", [1_110_839, 1_812_076, 2_513_313, 3_214_550])
+        ]
+        for (name, expected) in cases {
+            let doc = try typeset(#"\noindent L\hbox{A\\#(name)\hbox{\vrule width3pt height5pt depth2pt X}\hskip43pt B}R"#)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let left = try XCTUnwrap(runs.first).xSP
+            XCTAssertEqual(runs.filter { $0.text == "X" }.map { $0.xSP - left }, expected, name)
+        }
+    }
+
+    func testExpandedLeadersPreserveNestedVerticalBoxes() throws {
+        let doc = try typeset(#"\noindent L\hbox to64pt{X\xleaders\vtop{\hbox{P}\kern3pt\hbox{Z}}\hfill g}R"#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.text == "P" }.count, 7)
+        XCTAssertEqual(runs.filter { $0.text == "Z" }.count, 7)
+    }
 }

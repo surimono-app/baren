@@ -207,6 +207,8 @@ extension EngineJob {
              \leaders\hbox{\baren@tocmkern{\@dotsep}.\baren@tocmkern{\@dotsep}}\hfill
              \nobreak\hb@xt@\@pnumwidth{\hfil\normalfont\normalcolor#5\kern-1pt\kern1pt}\par}%
           \fi}
+        \protected\def\dotfill{\leavevmode\cleaders\hbox to.44em{\hss.\hss}\hfill\kern0pt}
+        \protected\def\hrulefill{\leavevmode\leaders\hrule\hfill\kern0pt}
         \protected\def\numberline#1{\hb@xt@\@tempdima{#1\hfil}}
         \def\@currentcounter{}
         \def\@stpelt#1{\setcounter{#1}{-1}\stepcounter{#1}}

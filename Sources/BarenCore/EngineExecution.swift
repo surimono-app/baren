@@ -432,8 +432,9 @@ extension EngineJob {
                 emit(.dimension(key,value))
             }
         }
-        if let leader = horizontalBoxGroups.removeValue(forKey: saved.count + 1) {
-            emit(.endHorizontalBox(leader ? try scanLeaderGlue() : nil))
+        if let box = horizontalBoxGroups.removeValue(forKey: saved.count + 1) {
+            if let alignment = box.leader { emit(.endHorizontalLeader(try scanLeaderGlue(), alignment)) }
+            else { emit(.endHorizontalBox(nil)) }
         }
         if let assignment = storedBoxGroups.removeValue(forKey: saved.count + 1) {
             try finishStoredBox(register: assignment.register, global: assignment.global)
@@ -658,11 +659,12 @@ extension EngineJob {
                 }
                 return
             }
-            guard name == "leaders" else { throw fail("Non-aligned horizontal leaders are unsupported", at: t.point) }
+            let alignment = LeaderAlignment(name)
             let box = try expandedOperand("leader box")
             switch primitiveName(box) {
-            case "hbox": try openHorizontalBox(leader: true, at: t.point)
-            case "box", "copy": try appendStoredLeader(remove: primitiveName(box) == "box", at: t.point)
+            case "hbox": try openHorizontalBox(leader: alignment, at: t.point)
+            case "box", "copy", "vbox", "vtop", "vsplit", "lastbox":
+                try appendStoredLeader(box, alignment: alignment, at: t.point)
             case "hrule", "vrule":
                 var height: Int64? = primitiveName(box) == "hrule" ? 26_214 : nil
                 var depth: Int64? = primitiveName(box) == "hrule" ? 0 : nil
@@ -675,7 +677,7 @@ extension EngineJob {
                     else { break }
                 }
                 emit(.horizontalRuleLeader(height: height, depth: depth, glue: try scanLeaderGlue(), t.point))
-            default: throw fail("Horizontal leaders require an hbox or rule")
+            default: throw fail("Horizontal leaders require a box or rule")
             }
         case "/": emit(.italicCorrection(t.point))
         case "lower", "raise": try appendShiftedBox(downward: name == "lower", at: t.point)

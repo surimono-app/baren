@@ -948,7 +948,7 @@ struct ParagraphLayout {
                  .verticalGlue, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
@@ -1773,6 +1773,8 @@ struct ParagraphLayout {
             for glue in skips { elasticity.add(glue) }
             horizontalBoxes[horizontalBoxes.count - 1].alignmentAdjustment = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
         case .endHorizontalBox(let glue): try closeHorizontalBox(leaderGlue: glue)
+        case let .endHorizontalLeader(glue, alignment):
+            try closeHorizontalBox(leaderGlue: glue, alignment: alignment)
         case let .coalescingVerticalGlue(glue):
             try flush()
             horizontalMode = false
@@ -4397,7 +4399,7 @@ struct ParagraphLayout {
         return box
     }
 
-    private mutating func closeHorizontalBox(leaderGlue: TeXGlue?) throws {
+    private mutating func closeHorizontalBox(leaderGlue: TeXGlue?, alignment: LeaderAlignment = .aligned) throws {
         nextTextStartsFragment = true
         guard let open = horizontalBoxes.popLast() else { throw BarenError("Closing an unopened horizontal box") }
         spaceFactor = 1000
@@ -4460,7 +4462,7 @@ struct ParagraphLayout {
             guard !content.fragments.contains(where: { $0.leader != nil }) else {
                 throw EngineDiagnostic(point: open.source, reason: "Nested leaders are unsupported")
             }
-            let leader = HorizontalLeader(alignment: .aligned, width: target, height: content.height, depth: content.depth, fragments: content.fragments)
+            let leader = HorizontalLeader(alignment: alignment, width: target, height: content.height, depth: content.depth, fragments: content.fragments)
             word.leaderPrefixExtents[word.fragments.count] = (word.height, word.depth)
             word.fragments.append(Fragment(leader: leader, flexGlue: glue, text: "", source: open.source, link: nil, size: size, width: glue.widthSP))
             word.width += glue.widthSP
