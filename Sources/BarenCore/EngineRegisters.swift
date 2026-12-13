@@ -231,6 +231,13 @@ extension EngineJob {
     func writeCount(_ index: Int, value: Int64, global: Bool) throws {
         guard value >= -2_147_483_647 && value <= 2_147_483_647 else { throw fail("Integer arithmetic overflow") }
         if pageProfileActive && index == 0 {
+            if let depth = localShipoutPageDepth {
+                guard !global, saved.count > depth else {
+                    throw fail("Persistent page counter change in hdvips shipout is unsupported")
+                }
+                state.counts[0] = value
+                return
+            }
             let localDepth = global || saved.isEmpty ? nil : saved.count
             if let localDepth { localPageUpdates.insert(localDepth) }
             emit(.pageNumber(value, localDepth: localDepth))

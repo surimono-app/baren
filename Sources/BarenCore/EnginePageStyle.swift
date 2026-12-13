@@ -217,6 +217,7 @@ extension EngineJob {
     }
 
     func currentPage() throws -> Int64 {
+        if localShipoutPageDepth != nil, let local = state.counts[0] { return local }
         if let shipped = io.shippingPage { return shipped }
         try advancePageProbe()
         return pageProbe!.pageNumber

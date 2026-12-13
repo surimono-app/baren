@@ -375,6 +375,7 @@ final class EngineJob {
     var standardOutputDimensions: StandardOutputDimensions?
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
+    var localShipoutPageDepth: Int?
     var counterChildren: [String: Set<String>] = [:]
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false

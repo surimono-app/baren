@@ -94,6 +94,31 @@ final class HyperrefPackageTests: XCTestCase {
         _ = try doc.classicDVI()
     }
 
+    func testShipoutCounterChangesStayWithinNestedGroups() throws {
+        let preamble = #"""
+        \AtBeginShipout{\begingroup\advance\c@page-1\relax
+          {\advance\count0 by 4\relax\xdef\nestedpage{\the\c@page}}%
+          \xdef\lastpage{\the\count0}\endgroup\xdef\restoredpage{\the\c@page}}
+        """#
+        let body = #"""
+        \noindent A\newpage\typeout{Pages=\nestedpage/\lastpage/\restoredpage/\thepage}
+        \noindent B\newpage\typeout{Pages=\nestedpage/\lastpage/\restoredpage/\thepage}
+        \noindent C
+        """#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let result = try compile(preamble, profile: profile, body: body)
+            XCTAssertEqual(result.pages.count, 3)
+            XCTAssertTrue(result.messages.contains("Pages=4/0/1/2"), "\(result.messages)")
+            XCTAssertTrue(result.messages.contains("Pages=5/1/2/3"), "\(result.messages)")
+        }
+        for code in [#"\AtBeginShipout{\advance\c@page-1\relax}"#,
+                     #"\AtBeginShipout{\begingroup\global\count0=5\relax\endgroup}"#] {
+            XCTAssertThrowsError(try compile(code)) {
+                XCTAssertTrue(String(describing: $0).contains("Persistent page counter"), "\($0)")
+            }
+        }
+    }
+
     func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(#"\hoffset7pt\voffset-3pt"#, scale: scale)
