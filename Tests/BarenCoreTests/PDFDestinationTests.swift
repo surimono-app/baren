@@ -199,6 +199,29 @@ final class PDFDestinationTests: XCTestCase {
         }
     }
 
+    func testTitleFieldsRespectLiveClassOptionsAndAssignmentOrder() throws {
+        let setup = #"""
+        \makeatletter
+        \let\ifdraft\iffalse\let\ifcover\iftrue
+        \def\ps@leaf{%
+          \def\@oddhead{\hbox{}\pdfdest name{H}xyz\relax}\relax
+          \let\@oddfoot\@empty
+          \ifdraft\ifcover\def\@oddfoot{DRAFT}\else\relax\fi
+          \else\ifdraft\def\@oddfoot{Unused}\fi\fi
+          \ifcover\let\@oddhead=\@empty\fi}
+        \makeatother\thispagestyle{leaf}
+        """#
+        let doc = try compile(setup + "X")
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertTrue(doc.pages.flatMap(\.anchors).isEmpty)
+        for change in [#"\let\ifcover\iffalse"#, #"\let\ifdraft\iftrue"#,
+                       #"\def\ps@leaf{\def\@oddhead{Y}}"#, #"\let\ifcover\ifnum"#] {
+            XCTAssertThrowsError(try compile(setup + #"\makeatletter"# + change + #"\makeatother X"#))
+        }
+        let partial = #"\makeatletter\def\ps@leaf{\let\@oddhead\@empty}\makeatother\thispagestyle{leaf}"#
+        XCTAssertThrowsError(try compile(partial + #"\makeatletter\def\@oddfoot{\pdfdest name{F}xyz\relax}\makeatother X"#))
+    }
+
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",
