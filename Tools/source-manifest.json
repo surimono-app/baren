@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 116536,
-      "sha256": "3a745ae6ebd8e4172fb58f1cb386b4352de019e7d65ac15da44a6842daf45851",
+      "bytes": 116585,
+      "sha256": "d1bebe7e3e5a853034f1eb257cf399ce69e7a98fb89d9c2d1d61a92d1b7fd190",
       "mode": "100644"
     },
     {
@@ -6438,6 +6438,12 @@
       "path": "Tests/BarenCoreTests/TrueUnitTests.swift",
       "bytes": 1612,
       "sha256": "8ea503fef0fc988a3711e14594583a8fccb7e586900d6f622f3116a711a961e4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/TwoTokenDelimiterTests.swift",
+      "bytes": 2594,
+      "sha256": "35c6c7716b3ddf8cc8e3e5cd67e72d1abd79c6242453fa8025a17fecb4f71908",
       "mode": "100644"
     },
     {

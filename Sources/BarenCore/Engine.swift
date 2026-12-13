@@ -1569,11 +1569,11 @@ final class EngineJob {
 
     private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool,
                                    literal: inout ArgumentSpelling) throws -> [TeXToken] {
-        // A single-token delimiter completes on its first match. No partial
-        // prefix survives to consult a fallback table in the shared reader.
+        // Only prefixes of two or more tokens can have a nonempty proper
+        // border. A one- or two-token delimiter needs no fallback table.
         var fallback: [Int] = []
         var matched = 0
-        if delimiter.count > 1 {
+        if delimiter.count > 2 {
             // A suffix of a failed partial match may already start the next
             // delimiter (e.g. aabab). Construct its prefix table only here.
             try spend(delimiter.count)
@@ -1630,7 +1630,9 @@ final class EngineJob {
             guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
             found.append(token)
             if depth == 0 {
-                while matched > 0 && token.symbol != delimiter[matched].symbol { matched = fallback[matched - 1] }
+                while matched > 0 && token.symbol != delimiter[matched].symbol {
+                    matched = matched == 1 ? 0 : fallback[matched - 1]
+                }
                 if token.symbol == delimiter[matched].symbol {
                     matched += 1
                     if matched == delimiter.count {
