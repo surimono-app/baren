@@ -99,6 +99,9 @@ struct PGFDriver {
         try JobDeadline.check()
     }
     private mutating func paint(_ page: inout BarenPage) throws {
+        // PDF q/Q save the physical ink independently of pdfTeX's logical
+        // colour stack. Changes to stack 0 can outlive the saved PDF state.
+        var savedPDFInk: [RGBComponents?] = []
         guard page.rules.contains(where: { $0.pgf != nil }), let order = page.paintOrder else { return }
         var rules: [PageRule] = [], paths: [PagePath] = [], painted: [PaintStep] = []
         // Ordinary rules retain their array order even if the paint sequence
@@ -150,6 +153,18 @@ struct PGFDriver {
             if let special = marker.pgf, case .pageTransform(let node) = special.body, section || picture {
                 let kind = node.body.isScale ? "scale" : "rotation"
                 throw EngineDiagnostic(point: special.source, reason: "Graphics \(kind) inside an active PGF section is unsupported")
+            }
+            if let special = marker.pgf, case .pageTransform(let node) = special.body {
+                switch node.body {
+                case .pdfSave:
+                    guard savedPDFInk.count < 64 else {
+                        throw EngineDiagnostic(point: node.source, reason: "Graphics rotation stack limit exceeded")
+                    }
+                    savedPDFInk.append(entryInk)
+                case .end where !savedPDFInk.isEmpty:
+                    entryInk = savedPDFInk.removeLast()
+                default: break // The transform pass validates pairing and origins.
+                }
             }
             guard let special = marker.pgf, !special.isPageTransform else {
                 guard picture || suspendedPictures.isEmpty else {

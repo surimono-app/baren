@@ -1312,8 +1312,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDriverColors.swift",
-      "bytes": 1056,
-      "sha256": "fb8f1eba97523fcce4d4f3ddfa1f6108937e54647d5e15640aa1f561e6b4df12",
+      "bytes": 4869,
+      "sha256": "8df2d59e0dfa30e61d29fa7d0010b064a6f41a914629b88ed098013bf734e566",
       "mode": "100644"
     },
     {
@@ -1330,14 +1330,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 109997,
-      "sha256": "54940eaae0ee0e5b4e4b66370473983dbd3d5b72767774d2789eebe5ec0d2306",
+      "bytes": 110272,
+      "sha256": "88f185a99bd595ec39bb9e6c165a8c3248ea88842ca5476ee8b1e924454941b3",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineExplBackend.swift",
-      "bytes": 6214,
-      "sha256": "1cd58d603bf1cebb11393649db9c7ac2aac4d6edc33e9171d3c303044fedc15a",
+      "bytes": 6231,
+      "sha256": "401983be9dcb3667d18e54beb4ace4a078168bdae419958df410010443423176",
       "mode": "100644"
     },
     {
@@ -1888,8 +1888,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePrimitiveIdentity.swift",
-      "bytes": 6018,
-      "sha256": "d309fc7e44fd6dd5a0b67728af2d5416b0e1df2e8651e8543f80aa731ffb359b",
+      "bytes": 6032,
+      "sha256": "928b228c36f0a321b510087178c954a5e4d08265f13fe69c6f8c4bf9fc371438",
       "mode": "100644"
     },
     {
@@ -2128,8 +2128,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 39960,
-      "sha256": "3b6849d8a3f30bb0e00abe6cb375a55587662d5acdab650d65c8074a409ed668",
+      "bytes": 40177,
+      "sha256": "2562e580cff04db4e8d6c26aa2c9e295e2144d1aa09d9d222107117d8845e9b5",
       "mode": "100644"
     },
     {
@@ -2470,8 +2470,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 21424,
-      "sha256": "46a385a7c577a8f86509a0aa4c7f7a490e98a14c54f6defdeeb59cbbc15a58b8",
+      "bytes": 22247,
+      "sha256": "4688de22119947cc20dc1565fc76be2079f39e71afc9424199173ad2d2a1aa80",
       "mode": "100644"
     },
     {
@@ -4750,8 +4750,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ColorSpecialTests.swift",
-      "bytes": 3649,
-      "sha256": "ec4e628c635590b6cf9d70822e362f5580bc83aa6626533e48a1b66412a40d85",
+      "bytes": 8126,
+      "sha256": "2bf0bdbfe6ed066a255aad274b9feedc127ed47beae586e421cadfe770286ca2",
       "mode": "100644"
     },
     {
