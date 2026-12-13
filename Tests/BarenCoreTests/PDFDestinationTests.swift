@@ -182,6 +182,23 @@ final class PDFDestinationTests: XCTestCase {
         _ = try compile(change + "X")
     }
 
+    func testCustomOnePageEmptyStyleKeepsItsCommand() throws {
+        let alias = #"\let\ps@quiet\ps@empty\def\ps@empty{\def\@oddfoot{Changed}}"#
+        let select = #"\makeatother\thispagestyle{quiet}"#
+        let change = #"\makeatletter\def\ps@quiet{\def\@oddfoot{\pdfdest name{F}xyz\relax}}\makeatother "#
+        for definition in [alias, #"\def\ps@quiet{\let\@oddhead\@empty\let\@oddfoot\@empty}"#,
+                           #"\def\ps@quiet{\def\@oddhead{}\def\@oddfoot{}}"#, #"\def\ps@quiet{\ps@empty}"#] {
+            let selected = #"\makeatletter"# + definition + select
+            XCTAssertEqual(try compile(selected + "X").pages.count, 1)
+            XCTAssertThrowsError(try compile(selected + change + "X")) { error in
+                XCTAssertTrue(String(describing: error).contains("Changed one-page empty style"), "\(error)")
+            }
+            if definition != alias {
+                _ = try compile(selected + #"\thispagestyle{empty}"# + change + "X")
+            }
+        }
+    }
+
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",

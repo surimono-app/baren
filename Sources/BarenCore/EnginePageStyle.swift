@@ -377,7 +377,10 @@ extension EngineJob {
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
             if once {
-                try push([controlToken("begingroup"), setup, controlToken("baren@checkonceempty"), controlToken("endgroup")])
+                // Keep the control itself for a late check. A class may
+                // redefine this style between selection and shipout.
+                try push([controlToken("begingroup"), setup, controlToken("baren@checkonceempty"),
+                          setup, controlToken("endgroup")])
             } else {
                 try push([setup, controlToken("baren@checkempty")])
             }
@@ -519,7 +522,8 @@ extension EngineJob {
         }
     }
 
-    func selectEmptyPageStyle(once: Bool) throws {
+    func selectEmptyPageStyle(onePageCommand command: String? = nil) throws {
+        let once = command != nil
         if !emptyRunningMaterial {
             if try selectClassRunningHead(once: once) { return }
             if selectLiveRunningPage(once: once) { return }
@@ -536,8 +540,9 @@ extension EngineJob {
             }
             return
         }
-        if once { emit(.thisPageStyle(.empty)) }
-        else {
+        if let command {
+            emit(.namedPageStyleOverride(.empty, command: command, resetsTopSkip: false))
+        } else {
             state.classHeadID = nil
             state.pageStyle = .empty
             emit(.pageStyle(.empty))
@@ -562,7 +567,7 @@ extension EngineJob {
 
     func checkRunningHeads() throws {
         if emptyRunningMaterial {
-            try selectEmptyPageStyle(once: false)
+            try selectEmptyPageStyle()
             return
         }
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))

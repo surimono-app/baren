@@ -30,11 +30,42 @@ extension EngineJob {
             try checkClassStyleOverride(transition)
             return
         }
-        guard try hasKernelMeaning(controlToken(request.command), named: "ps@empty"),
-              standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
-              isOriginalPrimitive(controlToken("let")) else {
+        guard standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
+              isOriginalPrimitive(controlToken("let")),
+              try hasKernelMeaning(controlToken(request.command), named: "ps@empty")
+                || clearsRunningFields(request.command) else {
             throw fail("Changed one-page empty style is unsupported")
         }
+    }
+
+    // Custom page styles can also clear just the active fields. Only
+    // literal local assignments are safe to omit. Re-read both the named
+    // style and every field it leaves untouched on the consuming page.
+    private func clearsRunningFields(_ command: String) throws -> Bool {
+        guard let symbols = standardOutputMacroSymbols(getMeaning(controlToken(command))) else { return false }
+        if symbols == [.control("ps@empty")] {
+            return try hasKernelMeaning(controlToken("ps@empty"), named: "ps@empty")
+        }
+        let fields = ["@oddhead", "@oddfoot", "@evenhead", "@evenfoot"]
+        var remaining = Set(fields)
+        var i = 0
+        while i < symbols.count {
+            guard i + 1 < symbols.count, let field = symbols[i + 1].name, fields.contains(field) else { return false }
+            switch symbols[i] {
+            case .control("let") where i + 2 < symbols.count && symbols[i + 2] == .control("@empty"):
+                i += 3
+            case .control("def") where i + 3 < symbols.count && symbols[i + 2].category == 1
+                && symbols[i + 3].category == 2 && isOriginalPrimitive(controlToken("def")):
+                i += 4
+            default: return false
+            }
+            remaining.remove(field)
+        }
+        if sameMeaning(controlToken("if@twoside"), controlToken("iffalse")) {
+            remaining.remove("@evenhead")
+            remaining.remove("@evenfoot")
+        }
+        return remaining.allSatisfy { standardOutputMacroSymbols(getMeaning(controlToken($0))) == [] }
     }
 
     func hasIndexedFirstPageStyle(_ command: String) throws -> Bool {

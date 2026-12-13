@@ -1140,7 +1140,12 @@ extension EngineJob {
             let once = name == "baren@onceplainfont"
             let size = state.dimensions["fontsize", default: 655360]
             recordPlainFolio(.selected(size, state.font.face), once: once, fromFontGroup: true)
-        case "baren@checkempty", "baren@checkonceempty": try selectEmptyPageStyle(once: name == "baren@checkonceempty")
+        case "baren@checkempty": try selectEmptyPageStyle()
+        case "baren@checkonceempty":
+            guard let command = try take("one-page style command").symbol.name, command.hasPrefix("ps@") else {
+                throw fail("Missing one-page style command")
+            }
+            try selectEmptyPageStyle(onePageCommand: command)
         case "baren@checkheads": try checkRunningHeads()
         case "baren@endchapter": emit(.chapterHeading(false))
         case "baren@beginrunintitle": emit(.runInHeading(true))
