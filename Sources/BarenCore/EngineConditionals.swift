@@ -207,8 +207,6 @@ extension EngineJob {
              \leaders\hbox{\baren@tocmkern{\@dotsep}.\baren@tocmkern{\@dotsep}}\hfill
              \nobreak\hb@xt@\@pnumwidth{\hfil\normalfont\normalcolor#5\kern-1pt\kern1pt}\par}%
           \fi}
-        \protected\def\dotfill{\leavevmode\cleaders\hbox to.44em{\hss.\hss}\hfill\kern0pt}
-        \protected\def\hrulefill{\leavevmode\leaders\hrule\hfill\kern0pt}
         \protected\def\numberline#1{\hb@xt@\@tempdima{#1\hfil}}
         \def\@currentcounter{}
         \def\@stpelt#1{\setcounter{#1}{-1}\stepcounter{#1}}
@@ -294,6 +292,12 @@ extension EngineJob {
         \newif\if@tempswa
         \newif\if@filesw \@fileswtrue
         """##
+        let leaderFills = #"""
+        \def\dotfill{\leavevmode\cleaders\hbox to.44em{\hss.\hss}\hfill\kern\z@}
+        \def\hrulefill{\leavevmode\leaders\hrule\hfill\kern\z@}
+        \MakeRobust\dotfill
+        \MakeRobust\hrulefill
+        """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
@@ -306,7 +310,8 @@ extension EngineJob {
             EngineJob.bodySeriesDefaultDefinitions, EngineJob.bodyFontExtractionDefinitions,
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
-            EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions].joined(separator: "\n")
+            EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
+            leaderFills].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {
