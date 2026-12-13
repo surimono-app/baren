@@ -36,6 +36,7 @@ enum LayoutMark {
     case write(Int)
     case savePosition(Int)
     case anchor(String)
+    case leadingDestination(String, afterTopSpace: Int64?)
 
     var deferredOperationID: Int? {
         switch self {

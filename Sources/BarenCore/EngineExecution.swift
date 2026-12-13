@@ -54,7 +54,7 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
-            name == "pdfcatalog" || name == "pdfliteral" || name == "pdfobj" ||
+            name == "pdfcatalog" || name == "pdfdest" || name == "pdfliteral" || name == "pdfobj" ||
             name == "pdflastobj" || name == "pdfpageresources" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
@@ -120,6 +120,9 @@ extension EngineJob {
                 }
             }
             emit(.paragraphParameters(state.paragraph))
+        }
+        if engineProfile == .pdfTeX, name == "pdfdestmargin", d != 0 {
+            try observePDFDestinationFeature(.margin, at: point)
         }
         if engineProfile.usesPDFTeXFormat, name == "pdfpagewidth" || name == "pdfpageheight" {
             let key = name == "pdfpagewidth" ? \PDFMediaRegisters.width : \PDFMediaRegisters.height
@@ -1240,6 +1243,7 @@ extension EngineJob {
                 }
                 let payload = try spellTokens(expandList(groupBody()))
                 operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
+                try observePDFDestinationFeature(.matrix, at: t.point)
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
@@ -1532,6 +1536,11 @@ extension EngineJob {
             let value = try integer()
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
+        case "pdfdest" where engineProfile == .pdfTeX:
+            let id = try scanPDFDestination(at: t.point)
+            if try !queueExplicitOutputNode(.destination(id, t.point), at: t.point) {
+                emit(.anchor(id, t.point))
+            }
         case "pdfcatalog" where engineProfile == .pdfTeX:
             try scanPDFCatalog(at: t.point)
         case "pdfobj" where engineProfile == .pdfTeX:

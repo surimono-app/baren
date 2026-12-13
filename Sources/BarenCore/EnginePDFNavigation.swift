@@ -1,6 +1,45 @@
+// A plain XYZ destination uses the current point. Under a PDF matrix,
+// pdfTeX also applies the destination margin at shipout. Until that
+// combination is representable, reject it in any order, even across boxes.
+struct PDFDestinationFeatures: OptionSet {
+    let rawValue: UInt8
+    static let target = Self(rawValue: 1)
+    static let margin = Self(rawValue: 2)
+    static let matrix = Self(rawValue: 4)
+}
+
 // Only typed navigation settings reach the output document. Other catalog
 // entries and arbitrary action dictionaries require their own validation.
 extension EngineJob {
+    func observePDFDestinationFeature(_ feature: PDFDestinationFeatures, at source: SourcePoint) throws {
+        pdfDestinationFeatures.insert(feature)
+        if pdfDestinationFeatures.contains([.target, .margin, .matrix]) {
+            throw fail("A nonzero PDF destination margin with a PDF matrix is unsupported", at: source)
+        }
+    }
+
+    // Each box keeps its own node. The enclosing list determines the final
+    // page and coordinates. An unused box contributes no destination.
+    func scanPDFDestination(at source: SourcePoint) throws -> String {
+        guard document, !isPackingStandardOutputLayer, !isPackingRunningHead, !inMathMode,
+              try glueKeyword("name") else {
+            throw fail("Unsupported PDF destination context", at: source)
+        }
+        let name = try expandedPDFText()
+        guard !name.isEmpty, name.utf8.count <= 256,
+              !["pages", "baren-paper-style", "baren-document"].contains(name),
+              name.utf8.allSatisfy({ byte in
+                  switch byte {
+                  case 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
+                  default: return false
+                  }
+              }), try glueKeyword("xyz"), try !glueKeyword("zoom") else {
+            throw fail("Unsupported PDF named destination", at: source)
+        }
+        try observePDFDestinationFeature(.target, at: source)
+        return name
+    }
+
     // Catalog extensions run immediately, even in an unshipped box. Keep
     // them on the job and validate the initial page against final output.
     func scanPDFCatalog(at source: SourcePoint) throws {

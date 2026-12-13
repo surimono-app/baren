@@ -550,7 +550,7 @@ struct ParagraphLayout {
                 if case .object = special.body { continue }
                 return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
             case .dviPaper: return "a paper special; pending nodes: " + emptyCustomOutputPendingKinds
-            case .anchor: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
+            case .anchor, .leadingDestination: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
             default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
             }
         }
@@ -568,7 +568,7 @@ struct ParagraphLayout {
             case .color: kind = "color"
             case .pgf: kind = "PGF"
             case .dviPaper: kind = "paper"
-            case .anchor: kind = "anchor"
+            case .anchor, .leadingDestination: kind = "anchor"
             default: kind = "layout mark"
             }
             if counts[kind] == nil { order.append(kind) }
@@ -1901,12 +1901,25 @@ struct ParagraphLayout {
     }
 
     private mutating func placeVerticalDestination(_ id: String, at source: SourcePoint) throws {
+        // A destination before the first box is a whatsit, not a reason to
+        // ship a blank sheet. Defer the physical mark until a page exists.
+        if needPage, classDocument {
+            if recordsNativeColumnNodes { nativeColumnNodes.append(.mark(.anchor(id), source)) }
+            pendingMarks.append(.leadingDestination(id, afterTopSpace: topSpacing))
+            lastVerticalGlue = nil
+            observeVerticalNode(9)
+            return
+        }
         try ensurePage()
         // A vertical PDF destination is laid down at the bottom of the
         // accumulated vertical list, before the next line's baseline glue.
         let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
         if recordsNativeColumnNodes { nativeColumnNodes.append(.mark(.anchor(id), source)) }
         placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
+        // Intervening stretch or shrink belongs to the vertical destination,
+        // even when the preceding line did not move.
+        pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex =
+            (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
         observeVerticalNode(9)
     }
 
@@ -2345,7 +2358,7 @@ struct ParagraphLayout {
             if case .savePosition = mark { savesPosition = true } else { savesPosition = false }
             pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0,
                                               deferredIO: id, savesPosition: savesPosition))
-        case .anchor(let id):
+        case .anchor(let id), .leadingDestination(let id, _):
             pages[page].anchors.append(PageAnchor(id: id, xSP: x, ySP: y))
             // Record chronology immediately: a later page break can return
             // to a cut saved before this anchor. Only the final exported
@@ -3729,6 +3742,11 @@ struct ParagraphLayout {
                     placeMark(mark, at: left, y: top - firstBaselineOffset)
                 } else if case .positionedSpecial = mark {
                     placeMark(mark, at: left, y: top - firstBaselineOffset)
+                    pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex = PageFlex()
+                } else if case .leadingDestination(_, let spacing) = mark {
+                    // A starred leading skip has already inserted a zero-height
+                    // rule and topskip before the destination.
+                    placeMark(mark, at: left, y: top + (spacing ?? -firstBaselineOffset))
                     pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex = PageFlex()
                 } else { placeMark(mark, at: left, y: top) }
             }

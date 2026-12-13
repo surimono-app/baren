@@ -1,0 +1,123 @@
+import XCTest
+@testable import BarenCore
+
+final class PDFDestinationTests: XCTestCase {
+    private func compile(_ body: String, profile: BarenEngineProfile = .pdfTeX) throws -> PageDocument {
+        let setup = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \topskip=10pt
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt\columnsep=10pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \onecolumn\pagestyle{empty}
+        """#
+        let text = "\\documentclass{probe}\n\\begin{document}\n" + body + "\n\\end{document}"
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": text, "probe.cls": setup],
+                                        fontProfile: .computerModern, engineProfile: profile).document
+    }
+
+    func testExpandedNameAndPositionOnTheShippedPage() throws {
+        let doc = try compile(#"""
+        \pdfdest name{document.1}xyz\relax
+        \noindent A\pdfdest name{Mid}xyz\relax B\par
+        \vskip 25pt\pdfdest name{Vert}xyz\relax
+        \noindent C\newpage
+        \ExplSyntaxOn
+        \ifpdfprimitive\pdfdest\else\bad\fi
+        \let\saved\tex_pdfdest:D
+        \ExplSyntaxOff
+        \def\name{P:two-2}\saved name{\name}XYZ\relax
+        \noindent D
+        """#)
+        guard doc.pages.count == 2 else { return XCTFail("Wrong page count") }
+        let first = doc.pages[0], second = doc.pages[1]
+        XCTAssertEqual(first.anchors.map(\.id), ["document.1", "Mid", "Vert"])
+        XCTAssertEqual(second.anchors.map(\.id), ["P:two-2"])
+        let start = try XCTUnwrap(first.anchors.first)
+        let mid = try XCTUnwrap(first.anchors.first { $0.id == "Mid" })
+        let after = try XCTUnwrap(first.anchors.last)
+        let run = try XCTUnwrap(first.runs.first)
+        XCTAssertEqual(start.xSP, run.xSP)
+        XCTAssertEqual(second.anchors.first?.ySP, start.ySP)
+        XCTAssertLessThan(start.ySP, mid.ySP)
+        XCTAssertEqual(mid.ySP, run.ySP)
+        XCTAssertEqual(mid.xSP, run.xSP + run.advanceSP)
+        XCTAssertEqual(after.ySP, mid.ySP + 25 * 65536)
+    }
+
+    func testDestinationAloneDoesNotForceAnotherPage() throws {
+        let first = try compile(#"\pdfdest name{First}xyz\relax\newpage\noindent X"#)
+        XCTAssertEqual(first.pages.count, 1)
+        XCTAssertEqual(first.pages.first?.anchors.map(\.id), ["First"])
+        let last = try compile(#"\noindent X\newpage\pdfdest name{Last}xyz\relax"#)
+        XCTAssertEqual(last.pages.count, 1)
+        XCTAssertTrue(last.pages.flatMap(\.anchors).isEmpty)
+        // A zero-sized box does start a page. A destination does not.
+        let withBox = try compile(#"\null\pdfdest name{Box}xyz\relax"#)
+        XCTAssertEqual(withBox.pages.first?.anchors.map(\.id), ["Box"])
+    }
+
+    func testUnusedBoxesAndVerticalList() throws {
+        let doc = try compile(#"""
+        \setbox1=\hbox{A\pdfdest name{Lost}xyz\relax}
+        \setbox2=\hbox{B\pdfdest name{Used}xyz\relax C}
+        \noindent X\box2 Y\par
+        \vbox{\pdfdest name{Vert}xyz\relax}
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.id), ["Used", "Vert"])
+        XCTAssertThrowsError(try compile(#"\setbox1=\hbox{A\pdfdest name{Dup}xyz\relax B}\noindent\copy1\box1"#))
+    }
+
+    func testMarginsAreInertForPlainXYZButCannotBeLostUnderAMatrix() throws {
+        let target = #"\pdfdest name{P}xyz\relax "#
+        let plain = #"\noindent A"# + target + "B"
+        let scaled = #"\noindent A\hbox to0pt{\pdfsave\pdfsetmatrix{2 0 0 2}\hbox to0pt{\kern12pt "#
+            + target + #"\hss}\pdfrestore\hss}B"#
+        let start = try XCTUnwrap(compile(plain).pages.first?.anchors.first)
+        let end = try XCTUnwrap(compile(scaled).pages.first?.anchors.first)
+        XCTAssertEqual(end.xSP - start.xSP, 24 * 65536)
+        XCTAssertEqual(end.ySP, start.ySP)
+        let margin = #"\pdfdestmargin=3pt\relax "#
+        let same = try XCTUnwrap(compile(margin + plain).pages.first?.anchors.first)
+        XCTAssertEqual(same.xSP, start.xSP)
+        XCTAssertEqual(same.ySP, start.ySP)
+        XCTAssertThrowsError(try compile(margin + scaled))
+        XCTAssertThrowsError(try compile(scaled + margin))
+        XCTAssertThrowsError(try compile(margin + plain + #"\hbox{\pdfsave\pdfsetmatrix{2 0 0 2}\pdfrestore}"#))
+    }
+
+    func testVerticalDestinationUsesItsOwnGluePrefix() throws {
+        for saved in ["", #"\pdfsavepos"#] {
+            let doc = try compile(#"\noindent A\par\vfill"# + saved + #"\pdfdest name{Last}xyz\relax\noindent B"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            let spot = try XCTUnwrap(page.anchors.first)
+            let last = try XCTUnwrap(page.runs.last)
+            XCTAssertEqual(spot.ySP, last.ySP - 12 * 65536)
+            XCTAssertTrue(page.rules.isEmpty)
+            XCTAssertNil(page.paintOrder)
+        }
+        let start = try compile(#"\pdfdest name{First}xyz\relax\vspace*{24pt}\pdfdest name{After}xyz\relax X"#)
+        let top = try XCTUnwrap(start.pages.first?.anchors.first)
+        let after = try XCTUnwrap(start.pages.first?.anchors.last)
+        XCTAssertEqual(after.ySP - top.ySP, 34 * 65536)
+    }
+
+    func testUnsupportedNamesContextsAndActionsStop() throws {
+        for item in [
+            "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",
+            "name{baren-document}xyz", "name{baren-paper-style}xyz",
+            "name{" + String(repeating: "x", count: 257) + "}xyz",
+            "name{A}fit", "name{A}xyz zoom 2000", "name{A}fitr width 5pt height 4pt",
+        ] {
+            XCTAssertThrowsError(try compile("A\\pdfdest " + item + "\\relax B"), item)
+        }
+        let target = #"\pdfdest name{P}xyz\relax "#
+        XCTAssertThrowsError(try compile("X" + target + "Y" + target))
+        XCTAssertThrowsError(try compile("X$" + target + "$Y"))
+        XCTAssertThrowsError(try compile(#"\noindent A\pdfliteral{q 1 0 0 1 10 12 cm}"# + target + #"\pdfliteral{Q}B"#))
+        for format in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
+            XCTAssertThrowsError(try compile("A" + target, profile: format))
+        }
+    }
+}
