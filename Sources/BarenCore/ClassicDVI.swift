@@ -40,7 +40,7 @@ private struct ClassicDVIWriter {
     var y: Int64 = 0
     var maxWidth: Int64 = 0
     var maxHeight: Int64 = 0
-    var stackUsed = false
+    var stackDepth = 0
     let oneInchSP = PageCoordinateOrigin.physicalOneInchSP
     let units: [UInt8] = [1, 131, 146, 192, 28, 59, 0, 0, 0, 0, 3, 232]
 
@@ -325,13 +325,19 @@ private struct ClassicDVIWriter {
         if let order = page.paintOrder {
             var runs = Set<Int>(), rules = Set<Int>(), paintedPaths = Set<Int>()
             let boxes = page.dviBoxRanges ?? []
+            if !boxes.isEmpty && (hyperref == nil || !page.rules.contains(where: { $0.dviHyperref != nil })) {
+                throw error("DVI box ranges without a positioned hdvips instruction")
+            }
             var nextBox = 0
-            var saved: (x: Int64, y: Int64, motion: Dvips600Motion)?
+            var stack: [(last: Int, x: Int64, y: Int64, motion: Dvips600Motion)] = []
             for (index, step) in order.enumerated() {
-                if nextBox < boxes.count, boxes[nextBox].first == index {
-                    guard let hyperref, boxes[nextBox].last >= index else { throw error("invalid DVI box range") }
-                    stackUsed = true
-                    saved = (x, y, hyperref.motion)
+                while nextBox < boxes.count, boxes[nextBox].first == index {
+                    let box = boxes[nextBox]
+                    guard let hyperref, index <= box.last, box.last <= (stack.last?.last ?? order.count - 1),
+                          stack.count < DVIBoxRange.maxDepth else { throw error("invalid DVI box range") }
+                    stack.append((box.last, x, y, hyperref.motion))
+                    nextBox += 1
+                    stackDepth = max(stackDepth, stack.count)
                     data.append(141)
                 }
                 switch step.kind {
@@ -346,16 +352,15 @@ private struct ClassicDVIWriter {
                     try special(DVIPathEncoding.payload(for: path, color: color))
                 default: throw error("unsupported or invalid paint operation: " + step.kind)
                 }
-                if let prior = saved, boxes[nextBox].last == index {
+                while let prior = stack.last, prior.last == index {
                     data.append(142)
                     x = prior.x
                     y = prior.y
                     hyperref?.motion.restorePosition(prior.motion)
-                    nextBox += 1
-                    saved = nil
+                    stack.removeLast()
                 }
             }
-            guard nextBox == boxes.count else { throw error("invalid DVI box order") }
+            guard stack.isEmpty, nextBox == boxes.count else { throw error("invalid DVI box order") }
             guard runs.count == page.runs.count, rules.count == page.rules.count,
                   paintedPaths.count == paths.count else { throw error("incomplete paint order") }
         } else {
@@ -405,7 +410,7 @@ private struct ClassicDVIWriter {
         data.append(contentsOf: units)
         try word(maxHeight)
         try word(maxWidth)
-        data.append(contentsOf: [0, stackUsed ? 1 : 0, UInt8(document.pages.count >> 8), UInt8(truncatingIfNeeded: document.pages.count)])
+        data.append(contentsOf: [UInt8(stackDepth >> 8), UInt8(stackDepth & 255), UInt8(document.pages.count >> 8), UInt8(truncatingIfNeeded: document.pages.count)])
         for (index, font) in fonts.enumerated().reversed() { try define(font, id: UInt8(index)) }
         data.append(249)
         try word(post)

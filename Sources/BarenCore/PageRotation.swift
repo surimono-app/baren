@@ -226,12 +226,15 @@ enum PageRotation {
                         page.anchors[index] = PageAnchor(id: id, xSP: p.x, ySP: p.y)
                     }
                 } else {
+                    if let position = rule.dviHyperref, !saved.isEmpty {
+                        throw EngineDiagnostic(point: position.source, reason: "A hyperref position inside a graphics transform is unsupported")
+                    }
                     if rule.dviEmptySpecial != nil, !saved.isEmpty {
                         let kind = saved.last?.scale == nil ? "rotation" : "scale"
                         throw BarenError("An empty special inside graphics \(kind) is unsupported")
                     }
                     // Document-level and I/O whatsits have no painted geometry.
-                    if rule.dviPaper == nil && rule.documentView == nil && rule.dviEmptySpecial == nil && rule.deferredIO == nil {
+                    if rule.dviPaper == nil && rule.documentView == nil && rule.positionedSpecial == nil && rule.deferredIO == nil {
                         // Map the corner that becomes top left. Round the two
                         // lengths independently, just like Reader page scaling.
                         let turn = transform.turn

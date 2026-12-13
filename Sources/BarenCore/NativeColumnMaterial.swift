@@ -205,7 +205,7 @@ struct NativeColumnMaterial {
                 case .write(let id): result.append(.deferredIO(id, savesPosition: false, source))
                 case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
                 case .anchor(let name): result.append(.destination(name, source))
-                case .emptySpecial: result.append(.emptySpecial(source))
+                case .positionedSpecial(let value): result.append(.positionedSpecial(value, source))
                 case .color(let value): result.append(.color(value, source))
                 case .pgf(let special):
                     guard case .object = special.body else {

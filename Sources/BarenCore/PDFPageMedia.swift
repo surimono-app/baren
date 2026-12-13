@@ -21,7 +21,11 @@ extension EngineJob {
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
         let dviPaper = engineProfile == .dvi ? resolved.paper : nil
-        let paper = usesPDFTeXFormatPaper ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
+        // Only the explicit hdvips route needs the driver's named default.
+        // Keep the logical class sheet separate from dvips' physical stock.
+        let namedA4 = engineProfile == .dvi && dviPaper == nil && readerPageFrame == nil
+            && document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } }
+        let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
         let pages = try document.pages.map { original in
             var page = original
             let width = readerPageFrame != nil ? page.widthSP : (dviPaper?.width ?? page.mediaWidthSP ?? paper.width ?? page.widthSP)
@@ -34,6 +38,7 @@ extension EngineJob {
             }
             page.mediaWidthSP = width == page.widthSP ? nil : width
             page.mediaHeightSP = height == page.heightSP ? nil : height
+            if page.rules.contains(where: { $0.dviHyperref != nil }) { page.retainDVIBoxRanges() }
             return page
         }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
@@ -42,6 +47,7 @@ extension EngineJob {
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
-                            dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
+                            dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
+                            dviHyperrefDefaultA4: namedA4 ? true : nil)
     }
 }

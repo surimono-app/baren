@@ -77,7 +77,7 @@ public struct PageRule: Codable, Sendable {
     // An outer vertical whatsit has its own glue prefix, separate from the
     // preceding box. This is layout state, never part of exported Page IR.
     var verticalSpecialGluePrefix: VerticalSpecialGluePrefix? = nil
-    var emptySpecialVerticalFlex: PageFlex? {
+    var positionedSpecialVerticalFlex: PageFlex? {
         get { verticalSpecialGluePrefix?.value }
         set { verticalSpecialGluePrefix = newValue.map(VerticalSpecialGluePrefix.init) }
     }
@@ -410,6 +410,7 @@ public enum Baren {
             }
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }
+            try document.resolveHyperrefDestinations()
             let auxiliary = AuxiliaryOutput(passes: pass, status: status, files: try retainedVirtualFiles(previous, merging: job.io.files), unresolved: job.refs.unresolved.sorted(),
                                             logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
                                             toolSteps: tools.steps.isEmpty ? nil : tools.steps, unstableFiles: unstableFiles, cycleLength: cycleLength)
@@ -460,7 +461,8 @@ public enum Baren {
             job.pageProbe = nil
             document = try layout.build(result, fromEvent: job.pageProbeIndex)
         } else {
-            var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true)
+            var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true,
+                                                   trackDVIBoxes: job.engineProfile == .dvi)
             document = try layout.build(result)
         }
         // A page probe can finish before the final auxiliary replay. Publish

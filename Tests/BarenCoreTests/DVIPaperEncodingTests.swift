@@ -135,12 +135,15 @@ final class DVIPaperEncodingTests: XCTestCase {
         XCTAssertThrowsError(try geometry.currentPoint(deviceX: 0, deviceY: 16_777_217))
     }
 
-    func testRawHSSpecialRemainsAnExplicitUnsupportedProtocol() throws {
+    func testHSSpecialWithoutAShippedPrologIsRejected() throws {
         let source = #"\documentclass{baren}\begin{document}A\special{ps:SDict begin H.S end}B\end{document}"#
         for profile in [BarenEngineProfile.dvi, .standard] {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
                 fontProfile: .computerModern, engineProfile: profile)) { error in
                 XCTAssertTrue(String(describing: error).contains("H.S"), "\(error)")
+                if profile == .dvi {
+                    XCTAssertTrue(String(describing: error).contains("requires a shipped hdvips prolog"), "\(error)")
+                }
             }
         }
     }

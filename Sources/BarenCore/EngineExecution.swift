@@ -1244,7 +1244,16 @@ extension EngineJob {
                 guard !isPackingRunningHead, !inMathMode else {
                     throw fail("An empty special in this mode is unsupported", at: t.point)
                 }
-                if try !queueExplicitOutputNode(.emptySpecial(t.point), at: t.point) { emit(.emptySpecial(t.point)) }
+                if try !queueExplicitOutputNode(.positionedSpecial(.empty, t.point), at: t.point) {
+                    emit(.positionedSpecial(.empty, t.point))
+                }
+            } else if engineProfile == .dvi, let value = try DVIHyperrefSpecial.parse(payload, at: t.point) {
+                guard !isPackingRunningHead, !inMathMode else {
+                    throw fail("A hyperref position in this mode is unsupported", at: t.point)
+                }
+                if try !queueExplicitOutputNode(.positionedSpecial(.hyperref(value), t.point), at: t.point) {
+                    emit(.positionedSpecial(.hyperref(value), t.point))
+                }
             } else if let paper = try dviPaperSpecial(payload, at: t.point) {
                 guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
                 guard engineProfile.usesPDFTeXPrimitives else {

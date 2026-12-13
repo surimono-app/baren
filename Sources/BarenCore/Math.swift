@@ -29,6 +29,7 @@ public struct MathRule: Sendable, Equatable {
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
     var dviEmptySpecial: DVIEmptySpecial? = nil
+    var dviHyperref: DVIHyperrefSpecial? = nil
     var deferredIO: Int? = nil
     var savesPosition = false
     var rotationAnchorID: String? = nil

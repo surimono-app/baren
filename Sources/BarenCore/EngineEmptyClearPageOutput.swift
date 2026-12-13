@@ -406,7 +406,7 @@ extension EngineJob {
         let returned = explicitOutput.page
         for node in returned {
             switch node {
-            case .mark, .deferredIO, .color, .emptySpecial, .pgfDeclaration: break
+            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
             default:
                 throw EngineDiagnostic(point: source, reason: "Page material returned by custom clearpage is unsupported")
             }
@@ -420,7 +420,7 @@ extension EngineJob {
             case let .deferredIO(id, savesPosition, point):
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: point)
             case let .color(instruction, point): emit(.colorSpecial(instruction, point))
-            case .emptySpecial(let source): emit(.emptySpecial(source))
+            case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             default: break
             }

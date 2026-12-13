@@ -15,6 +15,31 @@ final class Dvips600MotionTests: XCTestCase {
         }
     }
 
+    func testNegativePositionsAndPreFontRelativeMotions() throws {
+        // In the floating-conversion dvips build, PixRound uses floor even
+        // for negative DVI positions. The first font has not been selected
+        // yet when these paragraph-leading specials are emitted.
+        var negative = Dvips600Motion()
+        negative.right(-1_835_008)
+        negative.down(-1_769_472)
+        XCTAssertEqual(negative.deviceX, -232)
+        XCTAssertEqual(negative.deviceY, -224)
+        var leading = Dvips600Motion()
+        leading.right(4_063_232)
+        for _ in 0..<3 {
+            leading.right(3932)
+            XCTAssertEqual(leading.deviceX, 515)
+        }
+        var glyph = Dvips600Motion()
+        glyph.selectFont(sizeSP: 655_360)
+        glyph.right(4_063_232)
+        glyph.advanceGlyph(widthSP: 509_726)
+        for (delta, pixel) in [(Int64(-2425), Int64(580)), (-5243, 579), (-69_927, 570)] {
+            glyph.right(delta)
+            XCTAssertEqual(glyph.deviceX, pixel)
+        }
+    }
+
     func testBoundedGlyphDriftAndShortRelativeKerns() {
         var letters = Dvips600Motion(), gap = Dvips600Motion()
         letters.selectFont(sizeSP: 655_360)

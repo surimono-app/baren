@@ -28,7 +28,7 @@ enum LayoutMark {
     // ordinary text fragment, native column node and break candidate.
     indirect case float(TypesetFloat)
     case pageMark(ColumnMark)
-    case emptySpecial
+    case positionedSpecial(PositionedDVISpecial)
     case color(DVIColorSpecial)
     case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
@@ -246,6 +246,9 @@ struct HorizontalLeaderPacking {
                 }
                 if fragment.formula?.box.rules.contains(where: { $0.rotationAnchorID != nil }) == true {
                     throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
+                }
+                if fragment.formula?.box.rules.contains(where: { $0.dviHyperref != nil }) == true {
+                    throw EngineDiagnostic(point: point, reason: "A hyperref position inside horizontal leaders is unsupported")
                 }
                 if fragment.formula?.box.rules.contains(where: { $0.dviEmptySpecial != nil }) == true {
                     throw EngineDiagnostic(point: point, reason: "An empty special inside horizontal leaders is unsupported")

@@ -482,7 +482,7 @@ extension EngineJob {
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
             case .destination(_, let source): throw fail("A destination in a display alignment is unsupported", at: source)
-            case .emptySpecial(let source): emit(.emptySpecial(source))
+            case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case let .rule(ruleWidth, height, depth, source):
                 let id = allocateBoxID()

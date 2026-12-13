@@ -25,7 +25,7 @@ extension EngineJob {
                 result.append(.mark(savesPosition ? .savePosition(copy) : .write(copy), point))
             case let .color(instruction, point): result.append(.mark(.color(instruction), point))
             case let .destination(name, point): result.append(.mark(.anchor(name), point))
-            case .emptySpecial(let point): result.append(.mark(.emptySpecial, point))
+            case .positionedSpecial(let value, let point): result.append(.mark(.positionedSpecial(value), point))
             case .pgfDeclaration(let special): result.append(.mark(.pgf(special), special.source))
             case .previousDepth:
                 throw fail("A previous-depth control node returned by a custom native output routine is unsupported", at: source)
@@ -82,7 +82,7 @@ extension EngineJob {
                 result.append(.mark(.write(id), source))
             case let .mark(mark, point):
                 switch mark {
-                case .pageMark(.tex), .emptySpecial, .color, .anchor: break
+                case .pageMark(.tex), .positionedSpecial, .color, .anchor: break
                 case .write(let id), .savePosition(let id):
                     guard io.pending[id] != nil else {
                         throw fail("Missing pending operation in a native contribution suffix", at: point)

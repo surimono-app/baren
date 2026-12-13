@@ -13,11 +13,11 @@ final class DVIHyperrefShipout {
 
     init?(_ document: PageDocument) throws {
         var prologs = 0
-        var first: SourcePoint?
+        var first: DVIHyperrefSpecial?
         for page in document.pages {
             for rule in page.rules {
                 guard let special = rule.dviHyperref else { continue }
-                first = first ?? special.source
+                first = first ?? special
                 if special.kind == .prolog { prologs += 1 }
             }
         }
@@ -28,10 +28,19 @@ final class DVIHyperrefShipout {
             return nil
         }
         guard prologs > 0 else {
-            throw EngineDiagnostic(point: first, reason: "Hyperref position requires a shipped hdvips prolog")
+            let operation: String
+            switch first.kind {
+            case .start: operation = "H.S"
+            case .anchor: operation = "H.A"
+            case .rectangle: operation = "H.R"
+            case .border: operation = "HyperBorder"
+            case .destination: operation = "DEST"
+            case .prolog: operation = "hdvips"
+            }
+            throw EngineDiagnostic(point: first.source, reason: operation + " requires a shipped hdvips prolog")
         }
         guard prologs <= 1024 else {
-            throw EngineDiagnostic(point: first, reason: "Hyperref prolog limit exceeded")
+            throw EngineDiagnostic(point: first.source, reason: "Hyperref prolog limit exceeded")
         }
         namedA4 = document.dviHyperrefDefaultA4 == true
         anchors = Set(document.pages.flatMap { $0.anchors.map { Array($0.id.utf8) } })

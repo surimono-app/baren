@@ -157,7 +157,7 @@ struct PGFDriver {
                 }
                 if picture {
                     guard marker.rotationAnchorID == nil, marker.documentView == nil,
-                          marker.dviPaper == nil, marker.dviEmptySpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
+                          marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
                     }
                     let offset = try textBoxTranslation()

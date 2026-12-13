@@ -416,7 +416,7 @@ extension EngineJob {
         }
         for node in explicitOutput.page.prefix(firstIndex - 1) {
             switch node {
-            case .mark, .deferredIO, .color, .emptySpecial, .pgfDeclaration: break
+            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
             default: throw fail("Restoring standard output with an unsupported custom-page prefix")
             }
         }
@@ -424,7 +424,7 @@ extension EngineJob {
         // path. A still-unprocessed box list has different build_page timing.
         for node in explicitOutput.contributions {
             switch node {
-            case .glue, .kern, .mark, .deferredIO, .color, .emptySpecial, .pgfDeclaration: break
+            case .glue, .kern, .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
             default: throw fail("Restoring standard output with unprocessed custom page boxes is unsupported")
             }
         }
@@ -613,7 +613,7 @@ extension EngineJob {
                 }
             case .destination:
                 throw fail("A destination in a custom output page is unsupported")
-            case .mark, .deferredIO, .color, .emptySpecial, .pgfDeclaration:
+            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -649,7 +649,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?, .deferredIO?, .color?, .emptySpecial?, .pgfDeclaration?: return true
+        case .box?, .rule?, .mark?, .deferredIO?, .color?, .positionedSpecial?, .pgfDeclaration?: return true
         default: return false
         }
     }
@@ -740,7 +740,7 @@ extension EngineJob {
             switch node {
             case let .mark(mark, point): emit(.primitiveMark(mark, point))
             case let .color(instruction, point): emit(.colorSpecial(instruction, point))
-            case .emptySpecial(let source): emit(.emptySpecial(source))
+            case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             default: throw fail("Unprocessed custom output material")
             }

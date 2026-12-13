@@ -127,15 +127,16 @@ struct ReaderPageFrame {
                          role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
                          glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
                          japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
-                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns)
+                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox)
             }
             let rules = page.rules.map {
                 PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
-                         widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents, dviEmptySpecial: $0.dviEmptySpecial)
+                         widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, dviBox: $0.dviBox)
             }
             let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }
             return BarenPage(widthSP: width, heightSP: height, runs: runs, rules: rules, anchors: anchors,
-                             paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) })
+                             paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) },
+                             dviBoxRanges: page.dviBoxRanges)
         }
         return PageDocument(version: original.version, units: original.units, producer: original.producer,
                             pages: pages, inputs: original.inputs, messages: original.messages,
