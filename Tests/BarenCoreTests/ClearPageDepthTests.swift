@@ -38,6 +38,40 @@ final class ClearPageDepthTests: XCTestCase {
         XCTAssertEqual(expected.exit, 0)
         XCTAssertEqual(try compile(source(name)).messages.filter { $0.hasPrefix("CLEARDEPTH:") }, expected.trace, name)
     }
+    func testAnEjectedPageDoesNotResetTheOuterVerticalNest() throws {
+        // Traced before and after unboxing B on the new page. The distance
+        // from B to Z also distinguishes baselineskip, lineskip and no glue.
+        let cases: [(String, Int, Int64)] = [
+            (#"\noindent X\par"#, 0, 786_432),
+            (#"\noindent Ag\par"#, 127_431, 659_001),
+            (#"\hbox{\vrule height3pt depth9pt width4pt}"#, 589_824, 513_364),
+            (#"\hbox{\vrule height3pt depth0pt width1pt}"#, 0, 786_432),
+            (#"\noindent X\par\prevdepth=-3pt"#, -196_608, 983_040),
+            (#"\noindent X\par\prevdepth=-1000pt"#, -65_536_000, 447_828),
+            (#"\noindent X\par\prevdepth=2pt"#, 131_072, 655_360)
+        ]
+        for command in [#"\newpage"#, #"\penalty-10000 "#, #"\clearpage"#] {
+            for (material, before, distance) in cases {
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}
+                \def\depth#1{\dimen252=\prevdepth\typeout{CLEARDEPTH:#1=\number\dimen252}}
+                \begin{document}\setbox3=\vbox{\hbox{B}}
+                \#(material)\depth{before}\#(command)\depth{break}\unvbox3\depth{after}Z\par
+                \end{document}
+                """#
+                let doc = try compile(source)
+                let after = command == #"\clearpage"# ? 0 : before
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("CLEARDEPTH:") },
+                    ["CLEARDEPTH:before=\(before)", "CLEARDEPTH:break=\(after)", "CLEARDEPTH:after=\(after)"], source)
+                XCTAssertEqual(doc.pages.count, 2, source)
+                let last = try XCTUnwrap(doc.pages.last)
+                let b = try XCTUnwrap(last.runs.first { $0.text == "B" })
+                let z = try XCTUnwrap(last.runs.first { $0.text == "Z" })
+                XCTAssertEqual(z.ySP - b.ySP, command == #"\clearpage"# ? 786_432 : distance, source)
+            }
+        }
+    }
+
     func test01FormatEntryAndArticle10pt() throws { try compare("01-format-entry-and-article-10pt.tex") }
     func test02Article11pt() throws { try compare("02-article-11pt.tex") }
     func test03Article12pt() throws { try compare("03-article-12pt.tex") }

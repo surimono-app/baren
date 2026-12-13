@@ -3055,6 +3055,10 @@ struct ParagraphLayout {
             try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
                 nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
         }
+        // An empty contribution list discards the page-local baseline below.
+        // The surrounding vertical nest still owns its depth until another box,
+        // rule or explicit assignment changes it. Unvbox only splices nodes.
+        if remainingBoxes.isEmpty { previousDepthOverride = savedPreviousDepth }
         clearPageHistory()
         needPage = true
         if let customOutput, !customOutput.returnedMaterial.isEmpty {
