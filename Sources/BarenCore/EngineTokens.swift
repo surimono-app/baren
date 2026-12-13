@@ -824,7 +824,54 @@ struct ArgumentLiteralView {
     fileprivate let count: Int
 }
 
+// First outer-level occurrences within a balanced macro argument. A
+// delimiter cannot begin inside a brace group. Stop before the first
+// unobserved outer token and never retain the input frame or token array.
+struct ArgumentDelimiters {
+    private var first: [TeXSymbol: Int] = [:]
+    private(set) var limit = Int.max
+
+    mutating func observe(_ token: TeXToken, at offset: Int) {
+        guard limit == .max, token.symbol.category != 1, token.symbol.category != 2 else { return }
+        guard first[token.symbol] == nil else { return }
+        guard first.count < 48 else { limit = offset; return }
+        first[token.symbol] = offset
+    }
+
+    // A bulk copy observes no individual tokens. Only an initial copy
+    // from the very same parameter can inherit its proof without a scan.
+    mutating func bulk(_ frame: TeXFrame, count: Int, at offset: Int) {
+        guard limit == .max else { return }
+        if offset == 0, let proof = frame.argumentDelimiters {
+            first = proof.first
+            limit = min(proof.limit, count)
+        } else { limit = offset }
+    }
+
+    mutating func extendAfterFirst(_ source: ArgumentDelimiters, through count: Int) {
+        guard limit == .max else { return }
+        first = source.first
+        limit = min(source.limit, count)
+    }
+
+    func prefix(before delimiter: [TeXToken], in tokens: [TeXToken]) -> Int {
+        let stop = min(limit, tokens.count)
+        let a = delimiter[0].symbol
+        guard a.category != 1, a.category != 2 else { return 0 }
+        let beforeFirst = min(stop, first[a] ?? stop)
+        guard delimiter.count == 2 else { return beforeFirst }
+        let b = delimiter[1].symbol
+        guard b.category != 1, b.category != 2 else { return beforeFirst }
+        // If no second token was observed, leave a possible first token
+        // at the boundary for KMP, even at the very end of this frame.
+        var beforeSecond = min(stop, first[b] ?? stop)
+        if beforeSecond > 0, tokens[beforeSecond - 1].symbol == a { beforeSecond -= 1 }
+        return max(beforeFirst, beforeSecond)
+    }
+}
+
 struct CapturedArgumentLiterals {
+    var delimiters: [Int: ArgumentDelimiters] = [:]
     var names: [Int: String] = [:]
     var views: [Int: ArgumentLiteralView] = [:]
 }
@@ -864,6 +911,7 @@ final class TeXFrame {
             balancedArgumentStarts = balancedArguments.keys.sorted()
             argumentNames = [:]
             literalViews = [:]
+            delimiterViews = [:]
         }
     }
     private var balancedArgumentStarts: [Int] = []
@@ -913,8 +961,38 @@ final class TeXFrame {
     // One spelling or literal view per parameter, shared by its occurrences.
     private(set) var argumentNames: [Int: String] = [:]
     private var literalViews: [Int: ArgumentLiteralView] = [:]
+    private var delimiterViews: [Int: ArgumentDelimiters] = [:]
+    var argumentDelimiters: ArgumentDelimiters? {
+        guard !delimiterViews.isEmpty, let proof = balancedArguments[cursor] else { return nil }
+        return delimiterViews[Int(proof.parameter)]
+    }
+    // A reader may have backed up just the first token, leaving the cursor
+    // one token inside a substitution. In that case the remaining suffix
+    // is balanced only when its first consumed token was not a brace.
+    func delimiterPrefix(before delimiter: [TeXToken], after found: [TeXToken],
+                         allowParagraph: Bool, limit: Int,
+                         capture: inout ArgumentDelimiters?) -> Int {
+        guard !delimiterViews.isEmpty, found.first?.symbol.category != 1 else { return 0 }
+        let start = balancedArguments[cursor] != nil ? cursor : cursor - 1
+        guard start >= 0, let argument = balancedArguments[start],
+              allowParagraph || argument.paragraphFree,
+              let proof = delimiterViews[Int(argument.parameter)] else { return 0 }
+        let consumed = cursor - start, tokens = argument.tokens
+        guard tokens.count > consumed, tokens[0].symbol.category != 1,
+              !found.isEmpty || tokens[consumed].symbol.category != 1 else { return 0 }
+        let count = proof.prefix(before: delimiter, in: tokens) - consumed
+        guard count >= 5, count + found.count < limit else { return 0 }
+        // Inherit positions only if an already-read token contributed
+        // exactly the same symbol at offset zero. Otherwise stop the proof
+        // at the first bulk copy with a different source offset.
+        if consumed == 1, found.count == 1, found[0].symbol == tokens[0].symbol {
+            capture?.extendAfterFirst(proof, through: count + 1)
+        } else { capture?.bulk(self, count: count, at: found.count) }
+        return count
+    }
     func bindArgumentLiterals(_ capture: CapturedArgumentLiterals) {
         guard !balancedArguments.isEmpty else { return }
+        delimiterViews = capture.delimiters
         argumentNames = capture.names
         literalViews = capture.views
     }

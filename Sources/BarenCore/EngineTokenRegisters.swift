@@ -86,8 +86,77 @@ extension EngineJob {
         if global { for i in saved.indices { saved[i].tokenLists[index] = tokens } }
     }
 
+    // At an assignment value, the following two literal programs put an
+    // opening brace ahead of one or two unexpanded register values:
+    //   \expandafter{\the\A <tail>}
+    //   \expandafter\expandafter\expandafter{\expandafter\the\expandafter\A\the\B <tail>}
+    // The second expands B first, then A. Both are balanced general texts.
+    // Keep the physical cursor at the tail and scan it normally.
+    // Register assignment and copying preserve balanced general texts.
+    // A prefix therefore has no outer brace to find and rescan. It cannot
+    // contain an alignment terminator from an ordinary groupBody scan.
+    func expandedRegisterPrefix() throws -> [TeXToken]? {
+        guard nfssBodyAcquisition == nil, restrictedScanDepth == 0, state.globalDefinitions == 0, afterAssignmentToken == nil,
+              !hasDefinedOuterMacro, tabularCellDepth == nil, primitiveAlignmentEntry == nil,
+              !isPackingRunningHead, !isPackingStandardOutputLayer,
+              expansionDepth == 0, frames.count < 506,
+              let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+              frame.cursor <= frame.tokenCount - 5 else { return nil }
+        let start = frame.cursor
+        func plain(_ offset: Int) -> TeXToken? {
+            let token = frame.token(at: start + offset)
+            guard !token.protected, !token.frozenRelax, !token.alignmentEnd else { return nil }
+            return token
+        }
+        func command(_ offset: Int, _ name: String) -> Bool {
+            guard let token = plain(offset), token.symbol == .control(name) else { return false }
+            return isOriginalPrimitive(token)
+        }
+        func contents(_ offset: Int) -> [TeXToken]? {
+            guard let token = plain(offset), case .tokenRegister(let register)? = getMeaning(token),
+                  register >= 0 else { return nil }
+            return state.tokenLists[register] ?? []
+        }
+        guard command(0, "expandafter") else { return nil }
+        let count: Int, left: [TeXToken], right: [TeXToken]
+        if plain(1)?.symbol.category == 1 {
+            guard command(2, "the"), let a = contents(3) else { return nil }
+            count = 4
+            left = a
+            right = []
+        } else {
+            guard start <= frame.tokenCount - 11, command(1, "expandafter"), command(2, "expandafter"),
+                  plain(3)?.symbol.category == 1, command(4, "expandafter"), command(5, "the"),
+                  command(6, "expandafter"), let a = contents(7), command(8, "the"), let b = contents(9)
+            else { return nil }
+            count = 10
+            left = a
+            right = b
+        }
+        let size = left.count + right.count
+        // Charge the copied register text, plus the backed-up operands of
+        // every expandafter. Near a cancellation poll or the allocation limit retain the original scanner.
+        let cost = size + (count == 4 ? 1 : 5)
+        guard size <= Self.cancellationInterval, allocated + cost <= 5_000_000,
+              steps + count < cancellationCheckAt else { return nil }
+        try JobDeadline.check()
+        try spend(count)
+        allocated += cost
+        frame.cursor += count
+        point = right.last?.point ?? left.last?.point ?? frame.token(at: start + (count == 4 ? 1 : 3)).point
+        return left + right
+    }
+
     func assignTokenList(_ index: Int, global: Bool) throws {
         try scanOptionalEquals()
+        // A numeric \toks index may have pushed the equals sign back.
+        // As in raw(), charge its return before looking at the value.
+        try returnEmptyTokenFrames()
+        if index >= 0, !global, let prefix = try expandedRegisterPrefix() {
+            let result = try groupBody(startingWith: prefix)
+            storeTokenList(index, result, global: false)
+            return
+        }
         var token = try expandedOperand("token list or token register")
         while primitiveName(token) == "relax" { token = try expandedOperand("token list or token register") }
         let tokens: [TeXToken]

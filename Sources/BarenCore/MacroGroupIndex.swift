@@ -15,8 +15,9 @@ final class MacroGroupIndex {
         let substitutions: Int
     }
 
-    // Kept only while validating the body. Discard the entire index when
-    // encountering an unmatched delimiter or exceeding any metadata bound.
+    // Kept only while validating the body. An unmatched delimiter or
+    // exceeded grouping bound invalidates the whole index. Names are
+    // independent ranges, so their table can stop at its own bound.
     final class Builder {
         private let count: Int
         private var openings: [Position] = []
@@ -31,7 +32,9 @@ final class MacroGroupIndex {
         private var names: [(Position, String)]?
 
         init?(count: Int, indexNames: Bool = true) {
-            guard (8...8192).contains(count) else { return nil }
+            // Two verified bytes already replace more than one raw read.
+            // A two-token body can be followed by endcsname on the caller.
+            guard (2...8192).contains(count) else { return nil }
             self.count = count
             names = indexNames ? [] : nil
         }
@@ -42,15 +45,15 @@ final class MacroGroupIndex {
                 nameStart = nil
                 nameBytes.removeAll(keepingCapacity: true)
             }
-            guard (4...64).contains(nameBytes.count) else { return }
-            guard let n = names?.count, n < 64 else { names = nil; return }
+            guard (2...64).contains(nameBytes.count) else { return }
+            guard let n = names?.count, n < 64 else { return }
             names?.append((start, String(decoding: nameBytes, as: UTF8.self)))
         }
 
         func observe(_ token: TeXToken, at offset: Int) {
             guard !invalid else { return }
             if token.alignmentEnd || token.symbol == .loaderBoundary { invalid = true; return }
-            if names != nil, let byte = token.indexableASCII {
+            if let n = names?.count, n < 64, let byte = token.indexableASCII {
                 if nameStart == nil { nameStart = Position(original: offset, substitutions: parameters.count) }
                 if nameBytes.count <= 64 { nameBytes.append(byte) }
                 return

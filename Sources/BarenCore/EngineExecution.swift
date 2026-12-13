@@ -919,12 +919,24 @@ extension EngineJob {
         case "newcommand","renewcommand","providecommand","DeclareRobustCommand": try newcommand(name,global:global)
         case "futurelet":
             let target = try definitionTarget(nonspace("futurelet target"))
+            let source = frames.last
+            let savedStart = source?.cursor ?? 0
             let first = try singleInputToken(take("futurelet continuation"))
             guard !first.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             let lookahead = try singleInputToken(take("futurelet lookahead"))
             guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             assign(target, getMeaning(lookahead) ?? (isDefined(lookahead.symbol) ? .alias(lookahead.symbol) : .undefined), global: global)
-            try push([first, lookahead])
+            // Back up in the same immutable replacement when neither token
+            // was split and the frame remains live. Keeping its span lets a
+            // following argument reader see the original group boundaries.
+            // Real input, alignment reads and frame transitions still push.
+            if let source, source === frames.last, source.reader == nil,
+               frames.count < 512, allocated <= 5_000_000 - 2, source.optionExecution == nil,
+               primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+               source.cursor == savedStart + 2, source.cursor < source.tokenCount,
+               first.spelling != .utf8Scalar && lookahead.spelling != .utf8Scalar {
+                source.cursor = savedStart
+            } else { try push([first, lookahead]) }
         case "let":
             let target = try definitionTarget(nonspace("let target"))
             var next = try nonspace("let source")

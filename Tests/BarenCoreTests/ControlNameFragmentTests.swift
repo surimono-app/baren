@@ -77,11 +77,44 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testExhaustedFramesKeepTheReturnChargeBeforeTheNextLiteral() throws {
+        let word = "familyname"
+        for indexed in [true, false] {
+            let job = try prepared(chars(word) + [stop], index: indexed)
+            for _ in 0..<3 { job.frames.append(TeXFrame([])) }
+            let before = job.steps
+            job.cancellationCheckAt = before + 5
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : word.count) + 1)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval + 5 - 3 - word.count - 1)
+            XCTAssertEqual(job.point, stop.point)
+        }
+    }
+
+    func testExhaustionCannotDiscardOptionEndOrSkipTheStepLimit() throws {
+        let job = try prepared(chars("family") + [stop])
+        let original = try XCTUnwrap(job.frames.last)
+        let pending = TeXFrame([])
+        pending.endsOptionBody = true
+        job.frames.append(pending)
+        XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+            XCTAssertTrue(String(describing: $0).contains("loader boundary"))
+        }
+        XCTAssertEqual(original.cursor, 0)
+        XCTAssertFalse(pending.endsOptionBody)
+        job.steps = EngineJob.baseStepLimit - 1
+        XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertTrue(job.frames.last === pending)
+        XCTAssertEqual(original.cursor, 0)
+    }
+
     func testNameReadsAreBoundedAndLeaveInputPositionAndPollDistanceUnchanged() throws {
-        for length in [4, 7, 8, 17, 64, 65, 4096] {
+        for length in [1, 2, 3, 4, 7, 8, 17, 64, 65, 4096] {
             let word = String(repeating: "a", count: length)
             let body = chars(word) + [stop, token(.control("after"))]
-            let indexed = body.count >= 8 && (4...64).contains(length)
+            let indexed = (2...64).contains(length)
             for distance in [1, 3, length, length + 1, 1024] {
                 let fast = try prepared(body)
                 let slow = try prepared(body, index: false)
@@ -121,9 +154,9 @@ final class ControlNameFragmentTests: XCTestCase {
     }
 
     func testBracedArgumentsMatchFlatReadsAcrossSizeBoundsAndRepeatedParameters() throws {
-        for length in [3, 4, 16, 64, 65] {
+        for length in [2, 3, 4, 16, 64, 65] {
             let word = String(repeating: "z", count: length - 2) + " :"
-            let indexed = (4...64).contains(length)
+            let indexed = (2...64).contains(length)
             for copies in [1, 2, 5] {
                 let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
                 let job = try prepared(body, args: [chars(word)])
@@ -159,10 +192,9 @@ final class ControlNameFragmentTests: XCTestCase {
             let job = try prepared(body, args: [chars(word)])
             try job.macroCall(wrapper)
             let result = "north" + word + "south"
-            // The short substitution is balanced but not indexed. Its bulk
-            // copy must not borrow the adjacent literal as evidence.
-            let verified = word.count >= 4 && result.count <= 64
-            // Only the fixed prefix can be borrowed separately here.
+            // A verified two-byte argument can also contribute to a name.
+            // An oversize result still borrows only its fixed prefix.
+            let verified = result.count <= 64
             XCTAssertEqual(job.frames.last?.literalName, verified ? result : "north")
             XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(result))
         }
@@ -355,13 +387,13 @@ final class ControlNameFragmentTests: XCTestCase {
     }
 
     func testDelimitedNamesFollowBorrowedCopiedAndRepeatedArguments() throws {
-        for length in [3, 4, 7, 15, 16, 32, 64, 65] {
+        for length in [2, 3, 4, 7, 15, 16, 32, 64, 65] {
             let word = String(repeating: "a", count: length - 2) + ":@"
             for copies in [1, 2, 5] {
                 let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
                 let job = try delimited(body, chars(word))
                 let frame = try XCTUnwrap(job.frames.last)
-                let indexed = (4...64).contains(length)
+                let indexed = (2...64).contains(length)
                 let flat = EngineJob(project: .memory(["main.tex": .text("")]))
                 let tokens = (0..<frame.tokenCount).map { frame.token(at: $0) }
                 flat.frames = [TeXFrame(tokens)]
@@ -545,7 +577,11 @@ final class ControlNameFragmentTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("loader boundary"), String(describing: $0))
         }
         let many = try prepared(Array(repeating: chars("part") + [stop], count: 65).flatMap { $0 })
-        XCTAssertNil(many.frames.last?.verifiedGroups?.names[0])
+        let names = try XCTUnwrap(many.frames.last?.verifiedGroups?.names)
+        XCTAssertEqual(names.count, 64)
+        XCTAssertEqual(names[0], "part")
+        XCTAssertEqual(names[63 * 5], "part")
+        XCTAssertNil(names[64 * 5])
         XCTAssertEqual(try many.scanControlName(deferBranchAt: nil).symbol, .control("part"))
 
         var flag = token(.character("z", 11))

@@ -582,6 +582,16 @@ final class EngineJob {
         frames.append(frame)
     }
 
+    // A raw read normally pops exhausted frames before fetching its token.
+    // Let bounded readers see the next frame's metadata first. Charge each
+    // return as usual and leave every observable completion on raw().
+    func returnEmptyTokenFrames() throws {
+        while frames.last?.canFinishBeforeExpansion == true {
+            try spend()
+            frames.removeLast()
+        }
+    }
+
     func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
         while let top = frames.last {
             try spend()
@@ -705,6 +715,7 @@ final class EngineJob {
     private struct ArgumentSpelling {
         private var text: String?
         var view: ArgumentLiteralView?
+        var delimiters: ArgumentDelimiters?
         // True only when the entire argument has been observed and no
         // parameter character needs doubling inside an unexpanded edef.
         // Losing a proof disables the bulk copy, never token inspection.
@@ -741,7 +752,7 @@ final class EngineJob {
         }
 
         func complete(count: Int) -> String? {
-            guard count >= 4, text?.utf8.count == count else { return nil }
+            guard count >= 2, text?.utf8.count == count else { return nil }
             return text
         }
     }
@@ -768,6 +779,7 @@ final class EngineJob {
             verified = (frame, frame.cursor + length)
         }
         while true {
+            try returnEmptyTokenFrames()
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
             // meaning checks, input actions and boundary diagnostics continue
@@ -777,6 +789,7 @@ final class EngineJob {
                let segment = frame.balancedArguments[frame.cursor],
                allowParagraph || segment.paragraphFree,
                list.count + segment.tokens.count < 250_000 {
+                if depth == 1 { literal.delimiters?.bulk(frame, count: segment.tokens.count, at: list.count) }
                 literal.append(segment.tokens.count, from: frame)
                 var copied = 0
                 while copied < segment.tokens.count {
@@ -802,6 +815,11 @@ final class EngineJob {
                 let frame = verified.frame, start = frame.cursor
                 let limit = min(verified.end, start + Self.cancellationInterval,
                                 frame.nextBalancedArgumentStart(after: start))
+                // A verified group copy need not end at outer depth. The
+                // first bulk operation ends observation (or inherits just
+                // one balanced substitution). No later literal may extend
+                // that prefix on the strength of the unchanged depth here.
+                if depth == 1 { literal.delimiters?.bulk(frame, count: limit - start, at: list.count) }
                 literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
                 if frame.cursor != limit { literal = ArgumentSpelling() }
@@ -836,6 +854,7 @@ final class EngineJob {
                         point = token.point
                         return list
                     }
+                    if depth == 1 { literal.delimiters?.observe(token, at: list.count) }
                     literal.append(token)
                     list.append(token)
                 }
@@ -854,6 +873,7 @@ final class EngineJob {
             default: break
             }
             if depth == 0 { return list }
+            if depth == 1 { literal.delimiters?.observe(t, at: list.count) }
             literal.append(t)
             list.append(t)
             guard list.count < 250_000 else { throw fail("TeX group is too large") }
@@ -1401,15 +1421,19 @@ final class EngineJob {
                 }
                 args.append(value)
             } else {
-                // Groups and direct delimiter matches have no provisional
-                // delimiter prefix. Collect short ASCII names during the
-                // existing reads, or reuse validated ranges on bulk copies.
+                // Track delimiter candidates independently of ASCII names.
+                // Multi-token separators never certify a name, and a failed
+                // candidate invalidates all provisional positions below.
                 var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16,
                                                checkingMarkers: delim.isEmpty && i < 16 && m.groupIndex != nil)
+                if i < 16 { literal.delimiters = ArgumentDelimiters() }
                 let value = try delim.isEmpty
                     ? argument(allowParagraph: m.isLong, literal: &literal)
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
+                if value.count >= 5, let proof = literal.delimiters, proof.limit >= 5 {
+                    captured.delimiters[i + 1] = proof
+                }
                 if literal.markerFree { markerFree |= UInt16(1) << i }
                 if let name = literal.complete(count: value.count) {
                     captured.names[i + 1] = name
@@ -1569,11 +1593,11 @@ final class EngineJob {
 
     private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool,
                                    literal: inout ArgumentSpelling) throws -> [TeXToken] {
-        // A single-token delimiter completes on its first match. No partial
-        // prefix survives to consult a fallback table in the shared reader.
+        // Only prefixes of two or more tokens can have a nonempty proper
+        // border. A one- or two-token delimiter needs no fallback table.
         var fallback: [Int] = []
         var matched = 0
-        if delimiter.count > 1 {
+        if delimiter.count > 2 {
             // A suffix of a failed partial match may already start the next
             // delimiter (e.g. aabab). Construct its prefix table only here.
             try spend(delimiter.count)
@@ -1591,6 +1615,7 @@ final class EngineJob {
         var depth = 0
         var groups = 0
         while true {
+            try returnEmptyTokenFrames()
             if matched == 0, let frame = frames.last, frame.reader == nil,
                frame.optionExecution == nil, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
                 // A delimiter can only start at outer depth. The interior of a
@@ -1614,11 +1639,32 @@ final class EngineJob {
                         continue
                     }
                 }
+                // Do not hide the number of outer groups if TeX could
+                // strip a single enclosing pair from the result.
+                if depth == 0, !hasDefinedOuterMacro {
+                    let count = frame.delimiterPrefix(before: delimiter, after: found,
+                                                      allowParagraph: allowParagraph, limit: argumentLimit,
+                                                      capture: &literal.delimiters)
+                    if count > 0 {
+                        literal.append(count, from: frame)
+                        let end = frame.cursor + count
+                        while frame.cursor < end {
+                            try JobDeadline.check()
+                            try spend()
+                            let old = frame.cursor
+                            let stop = min(end, old + Self.cancellationInterval)
+                            point = frame.appendGroupSlice(until: stop, to: &found)
+                            preservePollDistance(afterReading: frame.cursor - old)
+                        }
+                        continue
+                    }
+                }
                 let count = frame.literalCount(before: delimiter[0].symbol, nested: depth > 0)
                 if count >= 4, count + found.count < argumentLimit, count <= Self.cancellationInterval {
                     try JobDeadline.check()
                     try spend()
                     let start = frame.cursor
+                    if depth == 0 { literal.delimiters?.bulk(frame, count: count, at: found.count) }
                     literal.append(count, from: frame)
                     point = frame.appendGroupSlice(until: start + count, to: &found)
                     if frame.cursor != start + count { literal = ArgumentSpelling() }
@@ -1630,7 +1676,12 @@ final class EngineJob {
             guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
             found.append(token)
             if depth == 0 {
-                while matched > 0 && token.symbol != delimiter[matched].symbol { matched = fallback[matched - 1] }
+                // A failed candidate makes its pending tokens part of
+                // the argument. They were never individually certified.
+                if matched > 0, token.symbol != delimiter[matched].symbol { literal = ArgumentSpelling() }
+                while matched > 0 && token.symbol != delimiter[matched].symbol {
+                    matched = matched == 1 ? 0 : fallback[matched - 1]
+                }
                 if token.symbol == delimiter[matched].symbol {
                     matched += 1
                     if matched == delimiter.count {
@@ -1641,6 +1692,7 @@ final class EngineJob {
                     continue
                 }
             }
+            if depth == 0 { literal.delimiters?.observe(token, at: found.count - 1) }
             literal.append(token)
             // TeX treats a paragraph token already matched against a delimiter
             // as ordinary argument material if a later token breaks that match.
@@ -1654,6 +1706,7 @@ final class EngineJob {
             }
         }
         if groups == 1 && found.first?.symbol.category == 1 && found.last?.symbol.category == 2 {
+            literal.delimiters = nil
             return Array(found.dropFirst().dropLast())
         }
         return found
@@ -2032,6 +2085,7 @@ final class EngineJob {
         var name = ""
         var multibyte = false
         while true {
+            try returnEmptyTokenFrames()
             // Use only bytes verified during definition or argument scanning.
             // Live controls, aliases of endcsname and frame returns still
             // belong to the ordinary reader.
@@ -2075,10 +2129,12 @@ final class EngineJob {
         defer { restrictedScanDepth -= 1 }
         let branchOrigin = point
         // A counted ifcase scan must still observe every top-level or.
+        try returnEmptyTokenFrames()
         let probe = try branchesToSkip == 0 ? startBranchProbe(stopAtElse: stopAtElse) : nil
         var remaining = branchesToSkip
         var nesting = 0
         while true {
+            try returnEmptyTokenFrames()
             // An indexed run contains no control, active token, brace, loader
             // marker or alignment action. Jump directly to its final token.
             // Keep all live meanings (including aliases of if/else/or/fi)
