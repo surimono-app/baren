@@ -9,7 +9,6 @@ final class LaTeXFileOptions {
     let name: String
     let ext: String
     var options: [LaTeXOption]
-    var rawOptions: [[TeXToken]] = []
     let minimum: String?
     var processing = false
     var baseClassLoaded = false
@@ -69,8 +68,6 @@ struct LaTeXLoader {
     // A request for a later release issues a warning, as in the kernel.
     static let referenceRelease = "2024-11-01"
     var stack: [LaTeXFileOptions] = []
-    var rawGlobalOptions: [[TeXToken]] = []
-    var rawPassed: [String: [[TeXToken]]] = [:]
     var keyProcessingDepth = 0
     var optionModules: [String: String] = [:]
     var globalOptions: [LaTeXOption] = []
@@ -181,6 +178,37 @@ extension EngineJob {
         setTokenMacro(name, tokens, global: true)
     }
 
+    // The kernel keeps opt@ (the legacy protected expansion) and @raw@opt@
+    // independently. A raw record preserves spaces, groups and empty fields.
+    // In both @pass@ptions and the key-handler reload path, expandafter
+    // expands just the first token of the newly supplied list once.
+    private func exposeRawOptions(_ input: [TeXToken], for key: String, appending: Bool) throws {
+        let name = "@raw@opt@" + key
+        var tokens = input
+        if let first = input.first, first.symbol.category == nil {
+            let expand = controlToken("expandafter")
+            guard isOriginalPrimitive(expand) else { throw fail("Changed expandafter in raw file options") }
+            let list = [expand] + bracket(input, .character("{", 1), .character("}", 2))
+            tokens = try scanArgument(list) { try generalText() }
+        }
+        guard tokens.count <= 250_000 else { throw fail("Raw file option list is too large") }
+        let record = controlToken(name)
+        if appending, isDefined(record.symbol), primitiveName(record) != "relax" {
+            guard case let .macro(previous)? = getMeaning(record),
+                  previous.prefix.isEmpty, previous.delimiters.isEmpty,
+                  previous.optionalFirst == nil, previous.documentArguments == nil else {
+                throw fail("Unsupported raw option record for " + key)
+            }
+            let size = previous.body.count + 1 + tokens.count
+            guard size <= 250_000 else { throw fail("Raw file option list is too large") }
+            allocated += size
+            guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
+            try JobDeadline.check()
+            tokens = try previous.body.tokens(in: self) + [TeXToken(symbol: .character(",", 12), point: point)] + tokens
+        }
+        setTokenMacro(name, tokens, global: true)
+    }
+
     private func switchFileMacros(to file: LaTeXFileOptions?) {
         setTokenMacro("@currname", literalTokens(file?.basename ?? ""))
         setTokenMacro("@currext", literalTokens(file?.ext ?? ""))
@@ -235,17 +263,17 @@ extension EngineJob {
             let key = input + "." + ext
             let copied = outer?.options ?? []
             try exposeOptions(copied, as: "opt@" + key)
+            let inherited = outer.flatMap { getMeaning(controlToken("@raw@opt@" + $0.identity)) }
+            assign(.control("@raw@opt@" + key), inherited ?? .alias(.control("relax")), global: false)
             if key == LaTeXFileOptions.identity(name: input, ext: ext) {
                 if loader.loaded[key] != nil { loader.loaded[key] = Set(copied.map(\.key)) }
                 else {
                     loader.passed[key] = copied
-                    loader.rawPassed[key] = outer?.rawOptions ?? []
                 }
             }
         }
         let dateTokens = try option()
         let minimum = try dateTokens.map { try textValue($0) }
-        let rawRequested = rawOptionList(rawOptions)
         if command == "documentclass" {
             loader.globalOptions = requested
             try exposeOptions(requested, as: "@classoptionslist")
@@ -253,7 +281,6 @@ extension EngineJob {
             // space removal and expansion used for option dispatch. Packages
             // such as Babel inspect its braces and live macro tokens directly.
             setTokenMacro("@raw@classoptionslist", rawOptions, global: true)
-            loader.rawGlobalOptions = rawRequested
         }
         if names.count > 1 {
             // Defer the remaining calls: the first file may itself load another
@@ -273,8 +300,8 @@ extension EngineJob {
         if let existing = loader.loaded[key] {
             if let module = loader.optionModules[key] {
                 let file = LaTeXFileOptions(name: actual, ext: ext, options: requested, minimum: minimum)
-                file.rawOptions = rawRequested
                 try exposeOptions(requested, as: "opt@" + key)
+                try exposeRawOptions(rawOptions, for: key, appending: false)
                 loader.loaded[key] = Set(requested.map(\.key))
                 try enterFileContext(file, reload: true)
                 try enqueueKeyOptions(file, module: module, reload: true)
@@ -304,16 +331,14 @@ extension EngineJob {
         if let alias {
             let passed = loader.passed.removeValue(forKey: alias) ?? []
             loader.passed[key, default: []] += passed
-            let rawAlias = loader.rawPassed.removeValue(forKey: alias) ?? []
-            loader.rawPassed[key, default: []] += rawAlias
             if !passed.isEmpty { try exposeOptions(passed, as: "opt@" + key, appending: true) }
         }
-        let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawRequested
         let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
         // Earlier PassOptions/WithOptions calls already populated the public
         // option record. Append only this call's explicit list, as the format
         // does, preserving empty fields and full-path aliases captured earlier.
         try exposeOptions(requested, as: "opt@" + key, appending: true)
+        try exposeRawOptions(rawOptions, for: key, appending: true)
         loader.loaded[key] = Set(options.map(\.key))
         if command == "documentclass" {
             usesBuiltinDocumentClass = key == "baren.cls"
@@ -341,7 +366,6 @@ extension EngineJob {
         }
         let file = LaTeXFileOptions(name: actual, ext: ext, options: options, minimum: minimum)
         file.requestedIdentity = alias
-        file.rawOptions = raw
         try enterFileContext(file, reload: false)
     }
 
@@ -368,12 +392,11 @@ extension EngineJob {
             return
         }
         let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
-        let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawOptionList(rawOptions)
         try exposeOptions(requested, as: "opt@" + key, appending: true)
+        try exposeRawOptions(rawOptions, for: key, appending: true)
         loader.loaded[key] = Set(options.map(\.key))
         setTokenMacro("ver@" + key, [], global: true)
         let file = LaTeXFileOptions(name: name, ext: ext, options: options, minimum: date)
-        file.rawOptions = raw
         try enterFileContext(file, reload: false)
     }
 
@@ -438,7 +461,7 @@ extension EngineJob {
             state.definitions[symbol] = file.previousCurrentFiles[symbol]
         }
         if let alias = file.requestedIdentity {
-            for field in ["opt@", "ver@"] {
+            for field in ["opt@", "@raw@opt@", "ver@"] {
                 let current = controlToken(field + file.identity)
                 if let value = getMeaning(current) { assign(.control(field + alias), value, global: true) }
             }
@@ -452,12 +475,13 @@ extension EngineJob {
     func passOptions(_ command: String) throws {
         guard canUsePreambleCommands else { throw fail("PassOptions requires the preamble") }
         let tokens = try argument()
-        let options = try optionList(tokens), raw = rawOptionList(tokens)
+        let options = try optionList(tokens)
         let name = try filenameArgument()
         let ext = command == "PassOptionsToClass" ? "cls" : "sty"
         let requestedKey = name + "." + ext
         let key = LaTeXFileOptions.identity(name: substitutedName(name, ext: ext), ext: ext)
         try exposeOptions(options, as: "opt@" + key, appending: true)
+        try exposeRawOptions(tokens, for: requestedKey, appending: true)
         if requestedKey != key {
             // The kernel lets the requested path to the current basename
             // record. Later additions to the basename do not update this copy.
@@ -468,13 +492,9 @@ extension EngineJob {
             loader.loaded[key]?.formUnion(options.map(\.key))
             if let active = loader.stack.last(where: { $0.identity == key }) {
                 active.options += options
-                if requestedKey == key { active.rawOptions += raw }
             }
         } else {
             loader.passed[key, default: []] += options
-            // Only this basename record can be consumed on a later load.
-            // The format's full-path raw record does not supply basename keys.
-            if requestedKey == key { loader.rawPassed[key, default: []] += raw }
         }
     }
 
@@ -530,11 +550,24 @@ extension EngineJob {
         try enqueueKeyOptions(file, module: module, reload: false)
     }
 
+    // The same public records feed ProcessKeyOptions. The kernel permits
+    // changes before dispatch, and a package reload replaces the local list.
+    private func rawOptionRecord(_ name: String) throws -> [[TeXToken]] {
+        let token = controlToken(name)
+        guard isDefined(token.symbol), primitiveName(token) != "relax" else { return [] }
+        guard case let .macro(macro)? = getMeaning(token), macro.prefix.isEmpty,
+              macro.delimiters.isEmpty, macro.optionalFirst == nil, macro.documentArguments == nil else {
+            throw fail("Unsupported raw option record for " + name)
+        }
+        return rawOptionList(try macro.body.tokens(in: self))
+    }
+
     private func enqueueKeyOptions(_ file: LaTeXFileOptions, module: String, reload: Bool) throws {
         guard !file.processing else { throw fail("Recursive ProcessKeyOptions in " + file.filename) }
         let isClass = file.ext == "cls"
         let hasUnknown = formatKey(module: module, name: "unknown")?.action != nil
-        let global = isClass ? file.rawOptions : loader.rawGlobalOptions
+        let local = try rawOptionRecord("@raw@opt@" + file.identity)
+        let global = try isClass ? local : rawOptionRecord("@raw@classoptionslist")
         var steps: [(LaTeXOption, LaTeXOptionExecution.Step)] = []
         for tokens in global {
             let (name, _) = try parseKeyField(tokens)
@@ -549,7 +582,7 @@ extension EngineJob {
             steps.append((LaTeXOption(key: name, tokens: tokens), .key))
         }
         if !isClass {
-            for tokens in file.rawOptions {
+            for tokens in local {
                 steps.append((LaTeXOption(key: "", tokens: tokens), .key))
             }
         }
