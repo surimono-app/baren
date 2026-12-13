@@ -352,6 +352,44 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testSuffixJumpInSkippedBranchStillReadsTheLiveTerminator() throws {
+        let end = token(.control("late"), 98)
+        for terminator in ["fi", "else"] {
+            let job = try prepared(chars("xrest") + [end, stop])
+            let frame = try XCTUnwrap(job.frames.last)
+            XCTAssertEqual(try job.take("first").symbol, .character("x", 11))
+            XCTAssertEqual(frame.literalName, "rest")
+            job.assign(end.symbol, .alias(.control(terminator)), global: false)
+            _ = try job.beginCondition(type: 0)
+            let before = job.steps
+            try job.skipBranch(stopAtElse: true)
+            XCTAssertEqual(job.steps - before, 2)
+            XCTAssertEqual(job.point, end.point)
+            XCTAssertEqual(job.conditions.isEmpty, terminator == "fi")
+            XCTAssertEqual(try job.take("tail").symbol, stop.symbol)
+        }
+    }
+
+    func testForwardedViewCanEndExactlyAtTheNameButCannotTruncateIt() throws {
+        let contents = [token(.control("head"))] + chars("xrest")
+        let original = try prepared(contents + [stop])
+        let source = try XCTUnwrap(original.frames.last)
+        for count in [contents.count, contents.count - 1] {
+            let value = Array(contents.prefix(count))
+            let frame = TeXFrame(value + [stop])
+            let view = try XCTUnwrap(source.literalView(start: 0, count: count))
+            frame.balancedArguments = [0: BalancedMacroArgument(tokens: value, parameter: 1, paragraphFree: true)]
+            frame.bindArgumentLiterals(CapturedArgumentLiterals(views: [1: view]))
+            frame.cursor = 2
+            XCTAssertEqual(frame.literalName, count == contents.count ? "rest" : nil)
+            let job = EngineJob(project: .memory(["main.tex": .text("")]))
+            job.frames = [frame]
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol,
+                           .control(count == contents.count ? "rest" : "res"))
+            XCTAssertEqual(job.point, stop.point)
+        }
+    }
+
     func testSuffixInForwardedGroupStopsBeforeDelimiterAndLiveControl() throws {
         let head = token(.control("relax"))
         let open = token(.character("{", 1)), close = token(.character("}", 2))
