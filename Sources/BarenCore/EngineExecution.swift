@@ -54,7 +54,8 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
-            name == "pdfliteral" || name == "pdfobj" || name == "pdflastobj" || name == "pdfpageresources" { return true }
+            name == "pdfcatalog" || name == "pdfliteral" || name == "pdfobj" ||
+            name == "pdflastobj" || name == "pdfpageresources" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -1531,6 +1532,8 @@ extension EngineJob {
             let value = try integer()
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
+        case "pdfcatalog" where engineProfile == .pdfTeX:
+            try scanPDFCatalog(at: t.point)
         case "pdfobj" where engineProfile == .pdfTeX:
             try scanPDFObject(immediate: false, at: t.point)
         case "immediate":

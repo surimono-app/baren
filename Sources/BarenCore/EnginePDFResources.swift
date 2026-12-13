@@ -74,7 +74,8 @@ extension EngineJob {
     func scanPDFObject(immediate: Bool, at source: SourcePoint) throws {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
-        if !immediate, preamble, pdfResources.references.isEmpty,
+        // An open action allocates writer objects while being scanned.
+        if !immediate, preamble, pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }
             pdfResources.reserved += 1

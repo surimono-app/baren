@@ -21,6 +21,10 @@ extension EngineJob {
         }
         let resolved = DVIPaperSpecial.resolve(document, initial: hdvipsPaper ?? firstPageDVIPaper)
         let document = try DocumentViewSpecial.resolve(resolved.document, applies: acceptsHDvipsPositions)
+        if let view = pdfCatalogView {
+            guard document.documentView == nil else { throw fail("Conflicting document view settings") }
+            try view.validate(pageCount: document.pages.count)
+        }
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
         let dviPaper = acceptsHDvipsPositions ? resolved.paper : nil
@@ -50,7 +54,7 @@ extension EngineJob {
                             dviHeaderFiles: document.dviHeaderFiles,
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
-                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
+                            pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: pdfCatalogView ?? document.documentView,
                             dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
                             dviHyperrefDefaultA4: namedA4 ? true : nil)
     }

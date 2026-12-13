@@ -267,6 +267,7 @@ final class EngineJob {
     var runningPageResetAssignment: String?
     var runningPageResetTargets: Set<String> = []
     var pdfResources = PDFPageResources()
+    var pdfCatalogView: DocumentView?
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
