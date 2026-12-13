@@ -55,6 +55,160 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    private var first: [TeXToken] { [marker, token(.character("1", 12))] }
+    private var separator: TeXToken { token(.character(";", 12), 88) }
+
+    private func delimited(_ body: [TeXToken], _ value: [TeXToken],
+                           delimiter: [TeXToken]? = nil) throws -> EngineJob {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let delimiter = delimiter ?? [separator]
+        var macro = TeXMacro(prefix: [], delimiters: [delimiter], body: body, optionalFirst: nil)
+        try macro.validateDefinition(in: job)
+        job.frames = [TeXFrame(value + delimiter + [stop, token(.control("tail"))])]
+        try job.macroCall(macro)
+        return job
+    }
+
+    func testDelimitedNamesFollowBorrowedCopiedAndRepeatedArguments() throws {
+        for length in [3, 4, 7, 15, 16, 32, 64, 65] {
+            let word = String(repeating: "a", count: length - 2) + ":@"
+            for copies in [1, 2, 5] {
+                let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
+                let job = try delimited(body, chars(word))
+                let frame = try XCTUnwrap(job.frames.last)
+                let indexed = (4...64).contains(length)
+                let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+                let tokens = (0..<frame.tokenCount).map { frame.token(at: $0) }
+                flat.frames = [TeXFrame(tokens)]
+                for i in 0..<copies {
+                    frame.cursor = i * length
+                    XCTAssertEqual(frame.literalName, indexed ? word : nil)
+                }
+                frame.cursor = 0
+                for e in [job, flat] { e.cancellationCheckAt = e.steps + 4 }
+                let before = job.steps
+                let name = try job.scanControlName(deferBranchAt: nil)
+                XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
+                XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, name.symbol)
+                XCTAssertEqual(job.point, flat.point)
+                XCTAssertEqual(job.steps - before + (indexed ? copies * (length - 1) : 0), flat.steps)
+                XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
+                frame.tokens = chars("stale") + [stop]
+                frame.cursor = 0
+                XCTAssertNil(frame.literalName)
+            }
+        }
+    }
+
+    func testDelimitedNameNeverOutlivesItsProof() throws {
+        let ordinary = chars("letter")
+        var flagged = ordinary
+        flagged[3].protected = true
+        var frozen = ordinary
+        frozen[1].frozenRelax = true
+        var marked = ordinary
+        marked[2].alignmentRead = 55
+        let group = [token(.character("{", 1))] + ordinary + [token(.character("}", 2))]
+        for arg in [flagged, frozen, marked, group, ordinary + [token(.control("relax"))],
+                    ordinary + chars("é"), ordinary + [token(.active("!"))]] {
+            let job = try delimited(first, arg)
+            XCTAssertNil(job.frames.last?.literalName)
+        }
+        let two = try delimited(first, ordinary, delimiter: [separator, separator])
+        XCTAssertNil(two.frames.last?.literalName)
+        let direct = try delimited(first, ordinary)
+        XCTAssertEqual(direct.frames.last?.literalName, "letter")
+        direct.frames.last?.balancedArguments = [:]
+        XCTAssertNil(direct.frames.last?.literalName)
+        let discarded = try delimited([], ordinary)
+        XCTAssertEqual(discarded.frames.count, 1)
+        XCTAssertTrue(discarded.frames[0].argumentNames.isEmpty)
+        XCTAssertEqual(try discarded.raw()?.symbol, stop.symbol)
+    }
+
+    func testCertifiedNameStillMatchesDelimitersByCategoryAndSkipsOnlyLetters() throws {
+        let name = chars("word") + [token(.character("a", 12))] + chars("tail")
+        let job = try delimited(first + [token(.character("a", 11)), stop], name)
+        XCTAssertEqual(job.frames.last?.literalName, "wordatail")
+        let found = try job.delimitedArgument([token(.character("a", 11))], allowParagraph: false)
+        XCTAssertEqual(found.map(\.symbol), Array(name.prefix(6)).map(\.symbol))
+        XCTAssertEqual(try job.raw()?.symbol, .character("i", 11))
+        let fast = try delimited(first + [token(.control("fi"), 77), stop], chars("word"))
+        _ = try fast.beginCondition(type: 0)
+        let before = fast.steps
+        try fast.skipBranch(stopAtElse: true)
+        XCTAssertEqual(fast.steps - before, 2)
+        XCTAssertEqual(fast.point.column, 77)
+        XCTAssertEqual(try fast.raw()?.symbol, stop.symbol)
+    }
+
+    func testSpellingsFollowParameterNumbersWithOptionalOrDelimitedFirstArgument() throws {
+        let second = [marker, token(.character("2", 12))]
+        let left = chars("west"), right = chars("east")
+        for fallback in [false, true] {
+            let job = EngineJob(project: .memory(["main.tex": .text("")]))
+            var macro = TeXMacro(prefix: [], delimiters: [fallback ? [] : [separator], [separator]],
+                                 body: second + first + second + [stop], optionalFirst: fallback ? left : nil)
+            try macro.validateDefinition(in: job)
+            let input = (fallback ? [] : left + [separator]) + right + [separator]
+            job.frames = [TeXFrame(input)]
+            try job.macroCall(macro)
+            let frame = try XCTUnwrap(job.frames.last)
+            XCTAssertEqual(frame.literalName, "east")
+            frame.cursor = right.count
+            XCTAssertEqual(frame.literalName, fallback ? nil : "west")
+            frame.cursor = 0
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("eastwesteast"))
+        }
+    }
+
+    func testNestedNameBoundAndDiscontinuousCopies() throws {
+        var macro = TeXMacro(prefix: [], delimiters: [[separator]], body: first + [stop], optionalFirst: nil)
+        for length in [63, 64] {
+            let word = String(repeating: "x", count: length)
+            let job = try delimited(chars("@") + first + [separator], chars(word))
+            try macro.validateDefinition(in: job)
+            let before = job.steps
+            try job.macroCall(macro)
+            XCTAssertEqual(job.steps - before, 3)
+            XCTAssertEqual(job.frames.last?.literalName, length == 63 ? "@" + word : nil)
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("@" + word))
+        }
+        let body = chars("northsuffix") + [separator]
+        let job = try prepared(body)
+        let split = TeXFrame(TeXTokenSegments([body[..<6], body[6...]]))
+        split.verifiedGroups = try XCTUnwrap(job.frames.last?.verifiedGroups)
+        job.frames = [split]
+        try job.macroCall(macro)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("northsuffix"))
+    }
+
+    func testNestedDelimiterCanCaptureTheVerifiedPrefixOnly() throws {
+        let colon = token(.character(":", 12))
+        let job = try delimited(first + [stop], chars("prefix:suffix"))
+        var macro = TeXMacro(prefix: [], delimiters: [[colon]], body: first + [stop], optionalFirst: nil)
+        try macro.validateDefinition(in: job)
+        try job.macroCall(macro)
+        XCTAssertEqual(job.frames.last?.literalName, "prefix")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("prefix"))
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("suffix"))
+    }
+
+    func testNestedNameCertificationUsesTheCompleteTokenSequence() throws {
+        let source = #"""
+        \def\outer#1;{\inner#1;\csname #1\endcsname}
+        \def\inner#1;{\csname #1\endcsname\discard othr;}
+        \def\discard#1;{}
+        \def\name{\typeout{NAME}}
+        \def\othr{\typeout{OTHER}}
+        \def\fixed{\outer name;}
+        \fixed\outer othr;
+        """#
+        let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(result.messages, ["NAME", "NAME", "OTHER", "OTHER"])
+    }
+
     func testLiteralOffsetsFollowRepeatedEmptyAndEscapedParameters() throws {
         let first = [marker, token(.character("1", 12))]
         let second = [marker, token(.character("2", 12))]

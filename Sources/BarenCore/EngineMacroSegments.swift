@@ -39,7 +39,7 @@ extension EngineJob {
                 if !argument.isEmpty { slices.append(argument[...]) }
                 if index <= 16, argument.count > 1,
                    balancedArguments & (UInt16(1) << (index - 1)) != 0 {
-                    proofs[count] = BalancedMacroArgument(tokens: argument,
+                    proofs[count] = BalancedMacroArgument(tokens: argument, parameter: UInt8(index),
                         paragraphFree: paragraphFreeArguments & (UInt16(1) << (index - 1)) != 0)
                 }
                 count += argument.count

@@ -1274,6 +1274,7 @@ final class EngineJob {
         }
         var args: [[TeXToken]] = []
         var balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0
+        var captured: [Int: String] = [:]
         for (i, delim) in m.delimiters.enumerated() {
             if i == 0, let fallback = m.optionalFirst {
                 let value = try option() ?? fallback
@@ -1284,7 +1285,15 @@ final class EngineJob {
             } else if delim.isEmpty {
                 args.append(try argument(allowParagraph: m.isLong))
             } else {
-                args.append(try delimitedArgument(delim, allowParagraph: m.isLong))
+                // A direct delimiter match cannot leave provisional bytes in
+                // a partial prefix. Collect at most 64 ASCII bytes while the
+                // reader is already visiting the tokens, never by rescanning.
+                var literal: String? = delim.count == 1 && i < 16 ? "" : nil
+                let value = try delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
+                args.append(value)
+                if let literal, value.count >= 4, literal.utf8.count == value.count {
+                    captured[i + 1] = literal
+                }
             }
             // Both readers establish balanced contents. A brace delimiter
             // can itself consume a grouping token, and optional fallbacks
@@ -1311,7 +1320,8 @@ final class EngineJob {
             try installTokenFrame(TeXFrame(segments), newlyAllocated: 0)
         } else {
             try installMacroReplacement(m.body.tokens(in: self), arguments: args,
-                balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
+                balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
+                argumentNames: captured)
         }
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
@@ -1321,7 +1331,20 @@ final class EngineJob {
 
     func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                  balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0) throws {
+        try installMacroReplacement(body, arguments: arguments, balancedArguments: balancedArguments,
+                                    paragraphFreeArguments: paragraphFreeArguments, argumentNames: [:])
+    }
+
+    private func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
+                                         balancedArguments: UInt16, paragraphFreeArguments: UInt16,
+                                         argumentNames: [Int: String]) throws {
         try JobDeadline.check()
+        func install(_ frame: TeXFrame, allocating count: Int = 0) throws {
+            // Empty replacements leave the caller on top of the stack. Bind
+            // only to this fresh frame, even if no tokens will be pushed.
+            frame.bindArgumentNames(argumentNames)
+            try installTokenFrame(frame, newlyAllocated: count)
+        }
         // Argument scanning has already retained token categories, source
         // points and protection flags. A body consisting only of #n returns
         // exactly that scanned array; rebuilding it allocates no new meaning.
@@ -1334,7 +1357,7 @@ final class EngineJob {
             let frame = TeXFrame(argument)
             frame.retainBalancedArgument(argument, index: index, offset: 0,
                 balanced: balancedArguments, paragraphFree: paragraphFreeArguments)
-            try installTokenFrame(frame, newlyAllocated: 0)
+            try install(frame)
             return
         }
         // Constant bodies may consume arguments without using them. Scanning
@@ -1357,12 +1380,12 @@ final class EngineJob {
             let frame = TeXFrame(splice)
             frame.retainBalancedArgument(argument, index: index, offset: marker,
                 balanced: balancedArguments, paragraphFree: paragraphFreeArguments)
-            try installTokenFrame(frame, newlyAllocated: 0)
+            try install(frame)
             return
         }
         if let frame = try segmentedMacroReplacement(body, arguments: arguments,
             balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments) {
-            try installTokenFrame(frame, newlyAllocated: 0)
+            try install(frame)
             return
         }
         // Small or highly fragmented replacements still allocate the entire
@@ -1375,10 +1398,15 @@ final class EngineJob {
             segments: &segments)
         let frame = TeXFrame(replacement)
         frame.balancedArguments = segments
-        try installTokenFrame(frame, newlyAllocated: replacement.count)
+        try install(frame, allocating: replacement.count)
     }
 
     func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
+        var literal: String?
+        return try delimitedArgument(delimiter, allowParagraph: allowParagraph, literal: &literal)
+    }
+
+    private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool, literal: inout String?) throws -> [TeXToken] {
         // A single-token delimiter completes on its first match. No partial
         // prefix survives to consult a fallback table in the shared reader.
         var fallback: [Int] = []
@@ -1430,7 +1458,16 @@ final class EngineJob {
                     try JobDeadline.check()
                     try spend()
                     let start = frame.cursor
+                    if literal != nil {
+                        if found.count + count <= 64, let name = frame.literalName {
+                            // The possible delimiter stays in the input, even
+                            // when it has a different category from this byte.
+                            if name.utf8.count == count { literal?.append(name) }
+                            else { literal?.append(String(decoding: name.utf8.prefix(count), as: UTF8.self)) }
+                        } else { literal = nil }
+                    }
                     point = frame.appendGroupSlice(until: start + count, to: &found)
+                    if frame.cursor != start + count { literal = nil }
                     preservePollDistance(afterReading: frame.cursor - start)
                     continue
                 }
@@ -1449,6 +1486,11 @@ final class EngineJob {
                     }
                     continue
                 }
+            }
+            if literal != nil {
+                if found.count <= 64, let byte = token.indexableASCII {
+                    literal?.unicodeScalars.append(Unicode.Scalar(byte))
+                } else { literal = nil }
             }
             // TeX treats a paragraph token already matched against a delimiter
             // as ordinary argument material if a later token breaks that match.
@@ -1488,7 +1530,7 @@ final class EngineJob {
                 }
                 guard result.count + args[n-1].count <= 250_000 else { throw fail("Macro invocation is too large") }
                 if n <= 16, balancedArguments & (UInt16(1) << (n - 1)) != 0, args[n - 1].count > 1 {
-                    segments[result.count] = BalancedMacroArgument(tokens: args[n - 1],
+                    segments[result.count] = BalancedMacroArgument(tokens: args[n - 1], parameter: UInt8(n),
                         paragraphFree: paragraphFreeArguments & (UInt16(1) << (n - 1)) != 0)
                 }
                 result.append(contentsOf: args[n-1])
@@ -1835,10 +1877,10 @@ final class EngineJob {
         var name = ""
         var multibyte = false
         while true {
-            // This exact ASCII slice was built once during body validation.
-            // Intervening controls, arguments, aliases of endcsname and frame
-            // returns are still consumed by the ordinary reader.
-            if let frame = frames.last, let literal = frame.verifiedGroups?.names[frame.cursor],
+            // Use only bytes verified during definition or argument scanning.
+            // Live controls, aliases of endcsname and frame returns still
+            // belong to the ordinary reader.
+            if let frame = frames.last, let literal = frame.literalName,
                literal.utf8.count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
@@ -1886,7 +1928,7 @@ final class EngineJob {
             // and all input-frame transitions on the ordinary reader.
             if let frame = frames.last,
                let count = frame.branchLiteralLengths?[frame.cursor]
-                   ?? frame.verifiedGroups?.names[frame.cursor]?.utf8.count,
+                   ?? frame.literalName?.utf8.count,
                count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
