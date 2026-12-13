@@ -125,14 +125,8 @@ extension EngineJob {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
-        // A stock empty page omits both running fields. A class may
-        // replace them after \pagestyle{empty}, introducing destinations
-        // or writes. Validate at output, without expanding hidden material
-        // when \thispagestyle has selected a different set of fields.
-        if pageProfileActive, !usesBuiltinDocumentClass,
-           context.transition.standardParagraphResetStyle == .empty,
-           context.transition.styleOverride == nil, !emptyRunningMaterial {
-            throw fail("Changed running material on an empty page style is unsupported")
+        if pageProfileActive, !usesBuiltinDocumentClass {
+            try checkEmptyRunningFields(context.transition)
         }
         // The bare engine and the built-in compact Baren profile have no
         // class NFSS stage. The class loader handles Baren directly without

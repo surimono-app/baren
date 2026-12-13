@@ -3684,6 +3684,7 @@ struct ParagraphLayout {
             pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
             standardFontLocalHookStyle: localFontHookStyle,
             standardParagraphResetStyle: paragraphResetStyle,
+            usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
             indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
             styleOverride: onceStyleCommand,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))

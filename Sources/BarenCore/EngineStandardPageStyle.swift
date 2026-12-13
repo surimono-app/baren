@@ -18,6 +18,25 @@ extension EngineJob {
             + #"\let\@evenfoot\@oddfoot\def\@oddhead{\@serieslogo\hss}\let\@evenhead\@oddhead"#)
     }
 
+    // A stock empty page omits both running fields. Recheck the
+    // selected program at output, when a late definition could add a
+    // destination or a write. Do not expand dormant fields or overrides.
+    func checkEmptyRunningFields(_ transition: StandardOutputTransition) throws {
+        if transition.usesLiveEmptyFields, !emptyRunningMaterial {
+            throw fail("Changed running material on an empty page style is unsupported")
+        }
+        guard let request = transition.styleOverride, request.style == .empty else { return }
+        if request.resetsTopSkip {
+            try checkClassStyleOverride(transition)
+            return
+        }
+        guard try hasKernelMeaning(controlToken(request.command), named: "ps@empty"),
+              standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
+              isOriginalPrimitive(controlToken("let")) else {
+            throw fail("Changed one-page empty style is unsupported")
+        }
+    }
+
     func hasIndexedFirstPageStyle(_ command: String) throws -> Bool {
         let pattern = try Self.indexedFirstPageStyle.get()
         guard case .macro(let macro)? = getMeaning(controlToken(command)), macro.body.count == pattern.count,

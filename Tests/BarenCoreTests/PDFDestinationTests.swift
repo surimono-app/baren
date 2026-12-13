@@ -163,6 +163,25 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertThrowsError(try compile(live + #"\pagestyle{custom} A"#))
     }
 
+    func testOnePageEmptyStyleChecksTheSelectedProgramAtShipout() throws {
+        let change = #"\makeatletter\def\ps@empty{\def\@oddfoot{\pdfdest name{F}xyz\relax}}\makeatother "#
+        let select = #"\thispagestyle{empty}"#
+        let alias = #"\makeatletter\let\ps@blank\ps@empty\makeatother "#
+        for body in [
+            change + select, select + change,
+            alias + #"\thispagestyle{blank}\makeatletter\def\ps@blank{\typeout{BAD}}\makeatother "#,
+            select + #"\makeatletter\def\@empty{\pdfdest name{F}xyz\relax}\makeatother "#
+        ] {
+            XCTAssertThrowsError(try compile(body + "X")) { error in
+                XCTAssertTrue(String(describing: error).contains("Changed one-page empty style"), "\(error)")
+            }
+        }
+        let selected = try compile(alias + change + #"\thispagestyle{blank}X"#)
+        XCTAssertEqual(selected.pages.count, 1)
+        XCTAssertTrue(selected.pages.flatMap(\.anchors).isEmpty)
+        _ = try compile(change + "X")
+    }
+
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",
