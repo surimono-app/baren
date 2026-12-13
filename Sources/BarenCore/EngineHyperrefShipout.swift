@@ -1,5 +1,10 @@
 // LaTeX-derived shipout handling for the finite hdvips profile.
 // See Notices/LaTeX-command-format.md and Notices/Hyperref-driver.md.
+struct HDvipsPagePatch {
+    let declaration: DVIHyperrefSpecial
+    let anchor: [PageRule]
+}
+
 extension EngineJob {
     var usesHDvipsPackage: Bool {
         (engineProfile == .dvi || engineProfile == .standard)
@@ -33,29 +38,83 @@ extension EngineJob {
         beginGroup(.vbox, semi: false)
         try scanArgument([body[0]]) { try drainStandardOutputActions(allowParagraphReset: true) }
         var patch: DVIHyperrefSpecial?
+        var anchor: [PageRule] = []
         try scanArgument([body[1]]) {
             try scanStandardOutputActions { token in
                 switch primitiveName(token) {
                 case "special":
+                    guard !globalNext, !longNext, !protectedNext, !outerNext,
+                          afterAssignmentToken == nil else { throw fail(failure, at: token.point) }
                     let text = try spellTokens(expandList(argument()))
                     guard patch == nil, text.utf8.elementsEqual(DVIHyperrefSpecial.distiller.utf8) else {
                         throw fail("Unsupported hdvips page declaration", at: token.point)
                     }
                     patch = DVIHyperrefSpecial(pagePrefix: false, offset: offset, at: token.point)
-                case "begingroup", "let", "relax": try execute(token)
+                case "vbox" where patch != nil && anchor.isEmpty:
+                    anchor = try packHDvipsPageAnchor(at: token.point)
+                case "advance", "begingroup", "def", "edef", "escapechar", "fontencoding",
+                     "futurelet", "global", "let", "relax", "xdef":
+                    try execute(token)
                 case "endgroup" where saved.count > depth + 1: try execute(token)
-                default: throw fail(failure, at: token.point)
+                default:
+                    guard token.symbol.category == 1 || (token.symbol.category == 2 && saved.count > depth + 1) else {
+                        throw fail(failure, at: token.point)
+                    }
+                    try execute(token)
                 }
             }
         }
         guard let patch, primitiveName(body[2]) == "box", try hasKernelMeaning(body[3], named: "ShipoutBox"),
               saved.count == depth + 1, groups.last?.kind == .vbox, conditions.count == conditionDepth,
               afterGroupTokens[saved.count]?.isEmpty != false, afterAssignmentToken == nil,
+              !globalNext, !longNext, !protectedNext, !outerNext, state.globalDefinitions == 0,
               hdvipsPagePatches.count < 4096 else { throw fail(failure, at: source) }
         try endGroup(semi: false)
         // The reset and its restoration are private to this wrapper.
         events.removeSubrange(mark...)
-        hdvipsPagePatches.append(patch)
+        hdvipsPagePatches.append(HDvipsPagePatch(declaration: patch, anchor: anchor))
+    }
+
+    // The package uses a vbox to 0pt with three vertical kerns, an
+    // empty-width hbox and vss. Let the ordinary packer evaluate the live
+    // offsets and odd/even margins. The only shipped content can be one
+    // ordered H.S / H.R / DEST triple at the same point.
+    private func packHDvipsPageAnchor(at source: SourcePoint) throws -> [PageRule] {
+        let error = "Unsupported hdvips page anchor"
+        guard state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
+              !globalNext, !longNext, !protectedNext, !outerNext,
+              afterAssignmentToken == nil else { throw fail(error, at: source) }
+        let page = try captureStandardOutputLayer(pageAnchor: true) {
+            let box = try packVerticalBox(.vbox)
+            guard box.width == 0, box.height == 0, box.depth == 0, box.horizontalShift == 0,
+                  let nodes = box.verticalList, nodes.count == 5,
+                  case .kern = nodes[0], case .kern = nodes[1], case .kern = nodes[2],
+                  case .box(let line) = nodes[3], line.width == 0, line.height == 0, line.depth == 0,
+                  line.horizontalShift == 0, line.verticalList == nil,
+                  case .glue(let skip, nil) = nodes[4], skip.widthSP == 0,
+                  skip.stretch.order == 1, skip.stretch.amountSP == 65_536, skip.shrink == skip.stretch
+            else { throw fail(error, at: source) }
+            return box
+        }
+        var order = page.paintOrder ?? []
+        // color.sty may wrap the nonpainting triple in a local color
+        // push/pop pair. No persistent color or other ink can escape.
+        if order.count == 5, order.first?.kind == "colorPush", order.last?.kind == "colorPop" {
+            order = Array(order.dropFirst().dropLast())
+        }
+        let expected: [DVIHyperrefSpecial.Kind] = [.start, .rectangle, .destination]
+        guard page.rules.count == 3, order.count == 3 else { throw fail(error, at: source) }
+        var result: [PageRule] = []
+        for (step, kind) in zip(order, expected) {
+            guard step.kind == "rule", page.rules.indices.contains(step.index) else { throw fail(error, at: source) }
+            let item = page.rules[step.index]
+            guard item.dviHyperref?.kind == kind, item.xSP == page.rules[0].xSP,
+                  item.ySP == page.rules[0].ySP, item.widthSP == 0, item.heightSP == 0 else {
+                throw fail(error, at: source)
+            }
+            result.append(item)
+        }
+        return result
     }
 
     // LaTeX builds the first-page special list inside an hbox. Run the
@@ -81,7 +140,7 @@ extension EngineJob {
                             step += 1
                             if step == required.count {
                                 hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
-                                    offset: hdvipsPagePatches[0].pageOffset, at: token.point)
+                                    offset: hdvipsPagePatches[0].declaration.pageOffset, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)
@@ -117,14 +176,23 @@ extension EngineJob {
         guard let first = hdvipsFirstPage, hdvipsPagePatches.count == count else {
             throw fail("Missing hdvips declarations at physical shipout")
         }
-        let offset = hdvipsPagePatches[index].pageOffset
+        let offset = hdvipsPagePatches[index].declaration.pageOffset
         let originX = PageCoordinateOrigin.physicalOneInchSP + (offset?.xSP ?? 0)
         let originY = PageCoordinateOrigin.physicalOneInchSP + (offset?.ySP ?? 0)
         page.trackPaintOrder()
         var prefix: [PaintStep] = []
-        for item in index == 0 ? [first, hdvipsPagePatches[index]] : [hdvipsPagePatches[index]] {
+        let patch = hdvipsPagePatches[index]
+        for item in index == 0 ? [first, patch.declaration] : [patch.declaration] {
             prefix.append(PaintStep(kind: "rule", index: page.rules.count))
             page.rules.append(PageRule(xSP: originX, ySP: originY, widthSP: 0, heightSP: 0, dviHyperref: item))
+        }
+        if !patch.anchor.isEmpty {
+            let box = DVIBoxIdentity()
+            for rule in patch.anchor {
+                prefix.append(PaintStep(kind: "rule", index: page.rules.count))
+                page.rules.append(PageRule(xSP: originX + rule.xSP, ySP: originY + rule.ySP,
+                    widthSP: 0, heightSP: 0, dviHyperref: rule.dviHyperref, dviBox: box))
+            }
         }
         page.paintOrder = prefix + (page.paintOrder ?? [])
     }

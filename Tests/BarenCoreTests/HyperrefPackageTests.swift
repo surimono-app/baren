@@ -119,6 +119,59 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    private let pageAnchor = #"""
+    \let\defaultpatch\Hy@EveryPageBoxHook
+    \def\Hy@EveryPageBoxHook{\defaultpatch
+      \vbox to0pt{\kern\voffset\kern\topmargin\kern-1bp\relax
+        \hbox to0pt{\kern\hoffset\kern\oddsidemargin\kern-1bp\relax
+          \special{ps:SDict begin H.S end}\special{ps:SDict begin H.R end}%
+          \special{ps:SDict begin [/View [/XYZ H.V]/Dest (page.\the\c@page) cvn /DEST pdfmark end}\hss}\vss}}
+    """#
+
+    func testShippedPageAnchorsUseLiveFolioAndReaderOffsets() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let doc = try compile(pageAnchor, scale: scale)
+            let standard = try compile(pageAnchor, scale: scale, profile: .standard)
+            XCTAssertEqual(try doc.classicDVI(), try standard.classicDVI())
+            let targets = try XCTUnwrap(doc.dviHyperrefDestinations)
+            XCTAssertEqual(targets.map(\.nameHex), ["61", "62", "706167652e31", "706167652e32"])
+            XCTAssertEqual(targets.map(\.page), [1, 2, 1, 2])
+            var x: Int64 = 8_733_738, y: Int64 = 5_719_082
+            if let scale {
+                let frame = try ReaderPageFrame(ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: scale))
+                x = frame.physical(frame.left - 65_781)
+                y = frame.physical(frame.top - 37 * 65_536 - 65_781)
+            }
+            for (i, page) in doc.pages.enumerated() {
+                let markers = try XCTUnwrap(page.paintOrder).filter { $0.kind == "rule" }.map { page.rules[$0.index] }
+                let ordered = markers.dropFirst(i == 0 ? 2 : 1)
+                XCTAssertEqual(ordered.compactMap(\.dviHyperref).map(\.kind),
+                               [.start, .rectangle, .destination, .start, .anchor, .destination])
+                for rule in ordered.prefix(3) {
+                    XCTAssertEqual(rule.xSP, x)
+                    XCTAssertEqual(rule.ySP, y)
+                }
+            }
+        }
+    }
+
+    func testAnchorWrapperRejectsMalformedOrObservableContent() throws {
+        for change in [#"\kern1pt"#, #"\kern0pt\special{ps:SDict begin H.S end}"#,
+                       #"\write16{later}"#, #"X"#, #"\special{ps:unknown}"#, #"\vrule width1pt"#] {
+            let code = pageAnchor.replacingOccurrences(of: #"\special{ps:SDict begin H.R end}"#,
+                with: change + #"\special{ps:SDict begin H.R end}"#)
+            XCTAssertThrowsError(try compile(code), change)
+        }
+        for (old, replacement) in [
+            (#"H.R"#, #"H.S"#), (#"\hbox to0pt"#, #"\hbox to1pt"#),
+            (#"\vbox to0pt"#, #"\vbox to1pt"#), (#"\vss"#, #"\vfil"#),
+            (#"\vbox"#, #"\global\vbox"#), (#"\vss}}"#, #"\vss}\global}"#)
+        ] {
+            XCTAssertThrowsError(try compile(pageAnchor.replacingOccurrences(of: old, with: replacement)), old)
+        }
+    }
+
     func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(#"\hoffset7pt\voffset-3pt"#, scale: scale)

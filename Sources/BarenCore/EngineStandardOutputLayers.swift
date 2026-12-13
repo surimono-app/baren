@@ -52,6 +52,62 @@ extension EngineJob {
         guard !["pdfhorigin", "pdfvorigin", "pdfvariable"].contains(where: { isDefined(.control($0)) }) else {
             throw fail("A nonstandard backend origin in a standard shipout layer is unsupported")
         }
+        let page = try captureStandardOutputLayer {
+            let fuzz = state.dimensions["vfuzz", default: 6554]
+            let badness = state.paragraph.verticalBadness
+            // The original outer vbox suppresses packing warnings; its first
+            // inner hbox restores the caller's values before evaluating the hook.
+            try scanArgument(standardOutputLayerTokens("\\vfuzz1073741823sp\\vbadness2147483647 ")) {
+                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+            }
+            let prefix = try standardOutputLayerTokens("{\\color_group_begin: \\setbox\\baren@shipoutlayerbox=\\hbox{\\color_group_begin: " +
+                "\\vfuzz\(fuzz)sp\\vbadness\(badness) " +
+                "\\kern-1in\\vbox to0pt{\\color_group_begin: \\kern-1in\\unitlength1pt\\relax" +
+                "\\setbox\\baren@shipoutlayerbox=\\hbox to0pt{\\color_group_begin: \\ignorespaces")
+            let suffix = try standardOutputLayerTokens("\\hss\\color_group_end: }\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
+                "\\box\\baren@shipoutlayerbox\\vss\\par\\color_group_end: }\\color_group_end: }" +
+                "\\wd\\baren@shipoutlayerbox0pt\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
+                "\\box\\baren@shipoutlayerbox\\par\\color_group_end: }")
+            let captured = try scanArgument((background ? [after] : []) + suffix) {
+                try useNamedHook(name)
+                if background { try push([before]) }
+                try push(prefix)
+                let box = try packVerticalBox(.vbox)
+                // Ordinary aftergroup actions at the outer vbox finish before
+                // restoring the output routine's packing-warning registers.
+                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+                return box
+            }
+            try scanArgument(standardOutputLayerTokens("\\vfuzz\(fuzz)sp\\vbadness\(badness) ")) {
+                while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+            }
+            return captured
+        }
+        var declarations: [Int] = []
+        var seen: Set<Int> = []
+        for step in page.paintOrder ?? [] {
+            guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
+                  let marker = page.rules[step.index].pgf, case .setup(let index) = marker.body else {
+                throw fail("Painted or observable material in a standard shipout layer is unsupported")
+            }
+            declarations.append(index)
+        }
+        guard declarations.count == page.rules.count else {
+            throw fail("Painted or observable material in a standard shipout layer is unsupported")
+        }
+        // Exact setup declarations have no native painted output. Preserve
+        // their shipped order (including duplicates) for classic DVI.
+        return declarations
+    }
+
+    // Both the standard picture overlay and the page-anchor box execute
+    // genuine groups. Suspend the outer builder until the list is sealed,
+    // and reject persistent changes to its geometry or stored boxes.
+    func captureStandardOutputLayer(pageAnchor: Bool = false,
+                                    pack: () throws -> StoredHorizontalBox) throws -> BarenPage {
+        guard !isPackingStandardOutputLayer, !inMathMode, pending.isEmpty else {
+            throw fail("Nested or pending text at a standard shipout layer is unsupported")
+        }
         let oldLayout = pageProbe
         let oldIndex = pageProbeIndex
         let firstEvent = events.count
@@ -63,42 +119,17 @@ extension EngineJob {
         attachBoxPackingObserver()
         pageProbeIndex = firstEvent
         isPackingStandardOutputLayer = true
+        isPackingHDvipsPageAnchor = pageAnchor
         defer {
             events.removeSubrange(firstEvent..<events.count)
             pageProbe = oldLayout
             pageProbeIndex = oldIndex
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
+            isPackingHDvipsPageAnchor = false
             isPackingStandardOutputLayer = false
         }
-        let fuzz = state.dimensions["vfuzz", default: 6554]
-        let badness = state.paragraph.verticalBadness
-        // The original outer vbox suppresses packing warnings; its first
-        // inner hbox restores the caller's values before evaluating the hook.
-        try scanArgument(standardOutputLayerTokens("\\vfuzz1073741823sp\\vbadness2147483647 ")) {
-            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
-        }
-        let prefix = try standardOutputLayerTokens("{\\color_group_begin: \\setbox\\baren@shipoutlayerbox=\\hbox{\\color_group_begin: " +
-            "\\vfuzz\(fuzz)sp\\vbadness\(badness) " +
-            "\\kern-1in\\vbox to0pt{\\color_group_begin: \\kern-1in\\unitlength1pt\\relax" +
-            "\\setbox\\baren@shipoutlayerbox=\\hbox to0pt{\\color_group_begin: \\ignorespaces")
-        let suffix = try standardOutputLayerTokens("\\hss\\color_group_end: }\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
-            "\\box\\baren@shipoutlayerbox\\vss\\par\\color_group_end: }\\color_group_end: }" +
-            "\\wd\\baren@shipoutlayerbox0pt\\ht\\baren@shipoutlayerbox0pt\\dp\\baren@shipoutlayerbox0pt" +
-            "\\box\\baren@shipoutlayerbox\\par\\color_group_end: }")
-        let captured = try scanArgument((background ? [after] : []) + suffix) {
-            try useNamedHook(name)
-            if background { try push([before]) }
-            try push(prefix)
-            let box = try packVerticalBox(.vbox)
-            // Ordinary aftergroup actions at the outer vbox finish before
-            // restoring the output routine's packing-warning registers.
-            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
-            return box
-        }
-        try scanArgument(standardOutputLayerTokens("\\vfuzz\(fuzz)sp\\vbadness\(badness) ")) {
-            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
-        }
+        let captured = try pack()
         try advanceStandardOutputLayerProbe()
         guard saved.count == oldGroupDepth, state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Unbalanced groups or pending assignment in a standard shipout layer")
@@ -137,21 +168,7 @@ extension EngineJob {
         guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
-        var declarations: [Int] = []
-        var seen: Set<Int> = []
-        for step in page.paintOrder ?? [] {
-            guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
-                  let marker = page.rules[step.index].pgf, case .setup(let index) = marker.body else {
-                throw fail("Painted or observable material in a standard shipout layer is unsupported")
-            }
-            declarations.append(index)
-        }
-        guard declarations.count == page.rules.count else {
-            throw fail("Painted or observable material in a standard shipout layer is unsupported")
-        }
-        // Exact setup declarations have no native painted output. Preserve
-        // their shipped order (including duplicates) for classic DVI.
-        return declarations
+        return page
     }
 
     func checkStandardOutputLayerToken(_ token: TeXToken) throws {
@@ -166,6 +183,10 @@ extension EngineJob {
         while pageProbeIndex < events.count {
             let event = events[pageProbeIndex]
             switch event {
+            case .hyperrefSpecial, .penalty(10_000, _), .colorSpecial:
+                guard isPackingHDvipsPageAnchor else {
+                    throw fail("Painted or observable material in a standard shipout layer is unsupported")
+                }
             case .pgfSpecial(let instruction, _):
                 guard case .setup = instruction.body else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")

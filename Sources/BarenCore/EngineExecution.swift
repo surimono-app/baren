@@ -1230,6 +1230,16 @@ extension EngineJob {
                 throw fail("DVI specials are unsupported in the pdftex profile", at: t.point)
             }
             let payload = try spellTokens(expandList(argument()))
+            if isPackingHDvipsPageAnchor {
+                if let ink = try driverColorSpecial(payload, at: t.point) {
+                    emit(.colorSpecial(ink, t.point))
+                } else if let marker = try DVIHyperrefSpecial.parse(payload, at: t.point) {
+                    emit(.hyperrefSpecial(marker))
+                } else {
+                    throw fail("Unsupported special in hdvips page anchor", at: t.point)
+                }
+                break
+            }
             if isPackingStandardOutputLayer {
                 guard let index = PGFStandardPrologs.index(of: payload) else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
