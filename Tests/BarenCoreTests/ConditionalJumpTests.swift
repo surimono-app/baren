@@ -67,6 +67,10 @@ final class ConditionalJumpTests: XCTestCase {
                     let expected = n >= 2 && no == 1 ? 2 : n + 1
                     XCTAssertEqual(try skip(engine), expected)
                     XCTAssertEqual(engine.branchJumps.count, n >= 2 ? 1 : 0)
+                    // A hit advances n interior tokens plus one live terminator.
+                    // The next cancellation poll stays at the original distance.
+                    let remaining = n == 0 ? 1 : EngineJob.cancellationInterval + 1 - n
+                    XCTAssertEqual(engine.cancellationCheckAt - engine.steps, remaining)
                     XCTAssertEqual(engine.point, boundary.point)
                     XCTAssertEqual(engine.frames.last?.cursor, n + 1)
                     XCTAssertEqual(engine.conditions.count, boundary.symbol == end.symbol ? 0 : 1)
