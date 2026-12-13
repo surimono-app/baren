@@ -8,6 +8,18 @@ import Foundation
 #endif
 
 extension EngineJob {
+    func specialPayload(at token: TeXToken) throws -> String {
+        guard engineProfile == .pdfTeX else {
+            return try spellTokens(expandList(argument()))
+        }
+        // pdfTeX still creates a whatsit (which affects box layout), but
+        // there is no driver operation to perform for a truly empty list.
+        guard try expandList(generalText()).isEmpty else {
+            throw fail("DVI specials are unsupported in the pdftex profile", at: token.point)
+        }
+        return ""
+    }
+
     static let builtins: Set<String> = Set(["RemoveFromHook", "baren@addhookcode", "baren@addhookargs", "baren@removehookcode", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "baren@usenexthook", "baren@unexposedfloatlist","mark","marks","topmark","firstmark","botmark","splitfirstmark","splitbotmark","topmarks","firstmarks","botmarks","splitfirstmarks","splitbotmarks","unpenalty", "insert", "pagegoal", "pagetotal", "pageshrink", "prevgraf", "IfBlankTF", "baren@atdocument", "baren@include", "baren@setpartlist", "baren@partcurrent", "NewHook", "NewReversedHook", "NewHookWithArguments", "NewReversedHookWithArguments", "DeclareHookRule", "DeclareDefaultHookRule", "ClearHookRule", "UseOneTimeHook", "UseOneTimeHookWithArguments", "AddToHookWithArguments", "UseHookWithArguments", "baren@declaredaccent", "baren@recordlabel", "baren@newsocket", "baren@newsocketplug", "baren@setsocketplug", "baren@checkcitation", "ifvoid", "sffamily", "year", "month", "day", "AddToHook", "UseHook", "time", "char", "fontname", "fontdimen", "font", "unskip", "baren@removeindent", "setbox", "box", "copy", "wd", "ht", "dp", "mag", "baren@onceplainfont", "baren@plainfont", "parshape", "parshapeindent", "parshapelength", "parshapedimen", "settowidth", "settoheight", "settodepth",
         "baren@fpparse", "baren@fpdecimal",
         "baren@executeunknownkey", "baren@checkkeyhook",
@@ -1228,10 +1240,7 @@ extension EngineJob {
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
         case "special":
-            guard engineProfile != .pdfTeX else {
-                throw fail("DVI specials are unsupported in the pdftex profile", at: t.point)
-            }
-            let payload = try spellTokens(expandList(argument()))
+            let payload = try specialPayload(at: t)
             if isPackingHDvipsPageAnchor {
                 if let ink = try driverColorSpecial(payload, at: t.point) {
                     emit(.colorSpecial(ink, t.point))
