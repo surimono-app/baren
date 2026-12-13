@@ -230,6 +230,14 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
     func testPlainAdjustmentGlueMovesOnlyTheFollowingLine() throws {
         let original = try compile("negative/nonpenalty-glue")
         XCTAssertEqual(texts(original), ["AB"])
+        let data = try Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
+        let expected = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try XCTUnwrap(expected["cases"] as? [String: [String: Any]])
+        let reference = try XCTUnwrap(cases["negative/nonpenalty-glue.tex"]?["referenceDocument"] as? [String: Any])
+        let pages = try XCTUnwrap(reference["pages"] as? [[String: Any]])
+        XCTAssertEqual(original.pages.count, pages.count)
+        let glyphs = try XCTUnwrap(pages.first?["runs"] as? [[String: Any]])
+        XCTAssertEqual(original.pages.first?.runs.map(\.ySP), glyphs.compactMap { $0["ySP"] as? Int64 })
         for (material, extra) in [(#"\vskip1pt"#, 1), (#"\penalty10000\vskip3pt plus2pt minus1pt"#, 3),
                                   (#"\vskip5pt\penalty10000\vskip-2pt"#, 3), (#"\vskip-1pt"#, -1)] {
             let input = #"\documentclass{probe}\begin{document}\noindent A\vadjust{"# + material
@@ -265,6 +273,13 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
             let result = try job.run("main.tex")
             let after = fragment.isEmpty ? "10000" : "0"
             XCTAssertTrue(result.messages.contains("PACK=10000/\(after)"), "\(result.messages)")
+            if fragment.hasPrefix(#"\\"#) {
+                // Lock the kernel body and resume positions used by the
+                // specialized break path, in addition to its visual result.
+                XCTAssertEqual(result.events.filter {
+                    if case .adjustedTextLineBreak = $0 { return true }; return false
+                }.count, 1)
+            }
             return result.events.filter { if case .storeMeasuredBox = $0 { return true }; return false }.count
         }
         let baseline = try stores("")
@@ -273,6 +288,23 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
             XCTAssertEqual(try stores(fragment), baseline)
         }
         XCTAssertThrowsError(try adjusted(#"A\vadjust{\vskip16000pt\vskip500pt}B"#))
+    }
+
+    func testInternalKernMigratesWithoutCreatingAnExtraRendererBox() throws {
+        func metrics(_ material: String) throws -> (stores: Int, positions: [Int64]) {
+            let source = #"\documentclass{probe}\begin{document}\setbox0=\vbox{\hsize=120pt\noindent A\vadjust{"#
+                + material + #"}\hfil\break B\par}\box0\end{document}"#
+            let files = ["main.tex": source, "probe.cls": initial]
+            let result = try EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern).run("main.tex")
+            let doc = try Baren.compile(entry: "main.tex", files: files, fontProfile: .computerModern)
+            XCTAssertEqual(texts(doc), ["AB"])
+            return (result.events.filter { if case .storeMeasuredBox = $0 { return true }; return false }.count,
+                    doc.pages[0].runs.map(\.ySP))
+        }
+        let empty = try metrics(""), kern = try metrics(#"\kern3pt"#)
+        XCTAssertEqual(kern.stores, empty.stores)
+        XCTAssertEqual(kern.positions.first, empty.positions.first)
+        XCTAssertEqual(kern.positions.last, try XCTUnwrap(empty.positions.last) + 3 * 65536)
     }
 
     func testFinalAdjustmentGlueIsVisibleToLastskipAndAddvspace() throws {

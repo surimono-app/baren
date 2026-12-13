@@ -5884,8 +5884,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OuterParagraphAdjustmentTests.swift",
-      "bytes": 17745,
-      "sha256": "a18458a2d85ab77ff675c205140cef883b4ca32b71a12d5ddd984c817ca1c9c5",
+      "bytes": 19976,
+      "sha256": "d505e31a9695defd2aa560ebe734469d9ac7beebab3326bf33aa9a2f6cfdf4ff",
       "mode": "100644"
     },
     {
@@ -25762,8 +25762,8 @@
     },
     {
       "path": "Tests/Fixtures/outer-paragraph-adjustments/expected.json",
-      "bytes": 52883,
-      "sha256": "8a76112e1bbf70edf1747ca683bbf58bd070bb4a18fa06298e7c63f0957059f0",
+      "bytes": 53821,
+      "sha256": "3ecc6116bddb2a80a389c3e9e4cc78e3c1b7f102fd8a2f9a251ea07de4cee8f4",
       "mode": "100644"
     },
     {
