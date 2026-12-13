@@ -1,0 +1,62 @@
+import XCTest
+@testable import BarenCore
+
+final class ParagraphUnskipTests: XCTestCase {
+    private func paragraph(_ body: String) throws -> PageDocument {
+        let text = #"\documentclass{baren}\pagestyle{empty}\begin{document}\hsize=51pt\mathsurround=3pt\noindent "#
+            + body + #"\par\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": text], fontProfile: .computerModern)
+    }
+
+    // Widths and break positions from reference LaTeX, article, 10 pt.
+    func testRepeatedUnskipKeepsTheExplicitKern() throws {
+        let observe = #"\edef\k{\the\lastkern}\typeout{K=\k}"#
+        for (left, right, width) in [(#"f\kern2pt"#, "i", Int64(331322)), (#"A\hskip2pt\kern2pt"#, "B", 753665)] {
+            let doc = try paragraph(left + #"\hskip3pt\unskip\unskip"# + observe + right)
+            XCTAssertEqual(doc.messages, ["K=2.0pt"])
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            XCTAssertEqual(runs.count, 2)
+            if runs.count == 2 { XCTAssertEqual(runs[1].xSP - runs[0].xSP, width) }
+        }
+    }
+
+    func testRemovingInterveningNodesDoesNotReshapeFinishedCharacters() throws {
+        for separator in [#"\hskip0pt\unskip "#, #"\ \unskip "#,
+                          #"\kern1pt\hskip1pt\unskip\unkern "#, #"\penalty42\hskip1pt\unskip\unpenalty "#] {
+            let runs = try XCTUnwrap(paragraph("f" + separator + "i").pages.first).runs
+            XCTAssertEqual(runs.map(\.texSlot), [102, 105], separator)
+            if runs.count == 2 { XCTAssertEqual(runs[1].xSP - runs[0].xSP, 200250, separator) }
+        }
+    }
+
+    func testRemovedMathBoundaryGlueLeavesBothSurroundsIntact() throws {
+        for separator in [#"\hskip2pt"#, " "] {
+            let runs = try XCTUnwrap(paragraph("$x$" + separator + #"\unskip\unskip X"#).pages.first).runs
+            XCTAssertEqual(runs.count, 2)
+            if runs.count == 2 { XCTAssertEqual(runs[1].xSP - runs[0].xSP, 571164) }
+        }
+    }
+
+    func testConsecutiveZeroSpacesAreRemovedOneAtATime() throws {
+        for prefix in [#"\nullfont"#, #"\fontdimen2\font=0pt\fontdimen3\font=0pt\fontdimen4\font=0pt"#] {
+            let start = #"\rightskip=0pt plus1fil ABCDE{"# + prefix + #"\ \ \ }\unskip\unskip"#
+            for (last, expected) in [("", "ABCDE"), (#"\unskip"#, "ABCDEFGHIJKL")] {
+                let doc = try paragraph(start + last + " FGHIJKL")
+                let runs = try XCTUnwrap(doc.pages.first).runs
+                let y = try XCTUnwrap(runs.first).ySP
+                XCTAssertEqual(runs.filter { $0.ySP == y }.map(\.text).joined(), expected, start + last)
+            }
+        }
+    }
+
+    func testOnlyTheGlueBreakIsRemoved() throws {
+        for (boundary, expected) in [(#"\discretionary{-}{}{}\hskip2pt"#, "ABCDE-"),
+                                     (#"\kern2pt\hskip2pt"#, "ABCDEF"), (" ", "ABCDEF")] {
+            let doc = try paragraph("A B C D E" + boundary +
+                #"\unskip\penalty10000\hskip2pt F G H I J K L M N O P Q R S T U V W X Y Z"#)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            let y = try XCTUnwrap(runs.first).ySP
+            XCTAssertEqual(runs.filter { $0.ySP == y }.map(\.text).joined(), expected, boundary)
+        }
+    }
+}

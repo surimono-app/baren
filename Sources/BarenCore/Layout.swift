@@ -93,7 +93,20 @@ private enum PendingMaterial<Value> {
     }
 }
 
+// A following glue node can introduce a paragraph breakpoint and move a
+// kern or mathoff width to the discardable side of that breakpoint. Keep
+// just the information needed to undo the split if \unskip removes the glue.
+private enum GlueBreakOrigin {
+    case word
+    indirect case explicitKern(Fragment)
+    case mathSurround(InlineFormula)
+    case afterDiscretionary
+    case leadingKern
+    case mathOff(hadWidth: Bool)
+}
+
 private struct Word {
+    var glueBreakOrigin: GlueBreakOrigin?
     var verticalAdjustments: [Int] = []
     // A nested box stays indivisible when the enclosing hbox is unpacked.
     // The fragment range also preserves dimensions explicitly assigned to it.
@@ -156,10 +169,11 @@ private struct Word {
     var leadingGlue: TeXGlue {
         TeXGlue(widthSP: gapBefore, stretch: .init(amountSP: gapStretch), shrink: .init(amountSP: gapShrink))
     }
+    var hasLeadingGap: Bool { hasLeadingInterwordGlue || leadingGlue != TeXGlue() }
     var trailingGlue: TeXGlue? {
         if let last = fragments.last { return last.flexGlue }
         if leadingEndsInKern { return nil }
-        return additionalLeading.last ?? (leadingGlue == TeXGlue() ? nil : leadingGlue)
+        return additionalLeading.last ?? (hasLeadingGap ? leadingGlue : nil)
     }
     var height: Int64 = 0
     var depth: Int64 = 0
@@ -694,7 +708,7 @@ struct ParagraphLayout {
     }
     private var hasTrailingParagraphPenalty: Bool {
         guard horizontalBoxes.isEmpty, word.fragments.isEmpty, lastHorizontalGlue == nil,
-              !word.leadingEndsInKern, word.additionalLeading.isEmpty, word.gapBefore == 0,
+              !word.leadingEndsInKern, word.additionalLeading.isEmpty, !word.hasLeadingGap,
               let last = words.last else { return false }
         return last.endsWithExplicitPenalty && last.discretionary == nil && last.hyphenAtBreak == nil
     }
@@ -1152,6 +1166,7 @@ struct ParagraphLayout {
                     word.gapBefore = 0; word.gapStretch = 0; word.gapShrink = 0
                     word.hasLeadingInterwordGlue = false
                 }
+                if horizontalBoxes.isEmpty { try undoRemovedGlueBreak() }
             }
             lastHorizontalGlue = word.trailingGlue
         case .controlSpace(let source):
@@ -3832,7 +3847,8 @@ struct ParagraphLayout {
                 suffixAfterLetters = original.fragments[boundary...]
                 original.fragments.removeSubrange(boundary...)
             }
-            guard (original.gapBefore > 0 || !original.additionalLeading.isEmpty), original.hyphenAtBreak == nil, original.discretionary == nil,
+            guard (original.hasLeadingInterwordGlue || original.gapBefore > 0 || !original.additionalLeading.isEmpty),
+                  original.hyphenAtBreak == nil, original.discretionary == nil,
                   original.breakPenalty == 0 || original.endsWithExplicitPenalty,
                   original.packedSpans.isEmpty,
                   let first = original.fragments.first, !first.text.isEmpty, !nonhyphenatingFonts.contains(first.font),
@@ -4719,6 +4735,47 @@ struct ParagraphLayout {
         try flush()
     }
 
+    // Undo only a breakpoint introduced for the glue just removed. Earlier
+    // explicit penalties and discretionary nodes are independent.
+    private mutating func undoRemovedGlueBreak() throws {
+        guard let origin = word.glueBreakOrigin, !word.hasLeadingInterwordGlue,
+              word.retainedJapaneseTail == nil else { return }
+        let prefixCount: Int
+        switch origin {
+        case .explicitKern, .mathSurround, .leadingKern, .mathOff(true): prefixCount = 1
+        default: prefixCount = 0
+        }
+        guard word.additionalLeading.count == prefixCount else { return }
+        guard var prior = words.popLast() else { throw BarenError("Missing paragraph node before removed glue") }
+        switch origin {
+        case .word: break
+        case .explicitKern(let kern):
+            prior.fragments.append(kern)
+            prior.width += kern.width
+        case .mathSurround(let formula):
+            let tail = prior.fragments.count - 1
+            guard tail >= 0, prior.fragments[tail].formula != nil else {
+                throw BarenError("Missing math boundary before removed glue")
+            }
+            prior.fragments[tail].formula = formula
+            prior.fragments[tail].width += formula.closingSurround
+            prior.width += formula.closingSurround
+        case .afterDiscretionary, .leadingKern:
+            // Remove only the zero-width marker inserted for this glue.
+            guard prior.emptyDiscardableSegment, !prior.fragments.isEmpty else {
+                throw BarenError("Missing discardable boundary before removed glue")
+            }
+            prior.fragments.removeLast()
+            prior.emptyDiscardableSegment = false
+            if case .leadingKern = origin { prior.additionalLeading += word.additionalLeading }
+        case .mathOff:
+            prior.additionalLeading += word.additionalLeading
+        }
+        word = prior
+        // TeX already finished shaping the preceding characters.
+        nextTextStartsFragment = true
+    }
+
     // TeX can break before glue following a box/character, or before an
     // explicit kern immediately followed by glue. The chosen breakpoint
     // discards the complete run of following glue. Glue after \nobreak stays
@@ -4728,6 +4785,7 @@ struct ParagraphLayout {
             appendGap(0, at: point)
             word.emptyDiscardableSegment = true
             try finishWord()
+            word.glueBreakOrigin = .leadingKern
             word.additionalLeading.append(kern)
             word.hasUnretainedLeadingMaterial = true
         } else if horizontalBoxes.isEmpty, word.isDiscardableAtLineStart, let closing = word.trailingMathOffAfterDiscretionary {
@@ -4736,12 +4794,14 @@ struct ParagraphLayout {
             if closing != 0 { word.additionalLeading.removeLast() }
             word.emptyDiscardableSegment = true
             try finishWord()
+            word.glueBreakOrigin = .mathOff(hadWidth: closing != 0)
             if closing != 0 { word.additionalLeading.append(TeXGlue(widthSP: closing)) }
         } else if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.additionalLeading.isEmpty,
-                  word.gapBefore == 0, words.last?.discretionary != nil {
+                  !word.hasLeadingGap, words.last?.discretionary != nil {
             appendGap(0, at: point)
             word.emptyDiscardableSegment = true
             try finishWord()
+            word.glueBreakOrigin = .afterDiscretionary
         }
     }
 
@@ -4759,8 +4819,13 @@ struct ParagraphLayout {
                 if let kern { word.width -= kern }
                 if !word.fragments.isEmpty {
                     try finishWord()
-                    if closing != 0 { word.additionalLeading.append(TeXGlue(widthSP: closing)) }
+                    word.glueBreakOrigin = .word
+                    if closing != 0, let formula = last.formula {
+                        word.glueBreakOrigin = .mathSurround(formula)
+                        word.additionalLeading.append(TeXGlue(widthSP: closing))
+                    }
                     if let kern {
+                        word.glueBreakOrigin = .explicitKern(last)
                         word.additionalLeading.append(TeXGlue(widthSP: kern))
                         word.hasUnretainedLeadingMaterial = true
                     }
@@ -4818,7 +4883,7 @@ struct ParagraphLayout {
         // one nonzero penalty. A primitive italic correction inspects the tail directly.
         if fontCommand, word.fragments.isEmpty, !words.isEmpty,
            (lastHorizontalGlue?.widthSP ?? 0) != 0 || words.last?.endsWithExplicitPenalty == true,
-           word.additionalLeading.count + (word.gapBefore != 0 ? 1 : 0) <= 1 {
+           word.additionalLeading.count + (word.hasLeadingGap ? 1 : 0) <= 1 {
             let index = words.count - 1
             if words[index].endsWithExplicitPenalty, words[index].breakPenalty == 0 { return }
             if words[index].packedSpans.contains(where: { $0.key + $0.value.count == words[index].fragments.count }) { return }
@@ -4961,8 +5026,13 @@ struct ParagraphLayout {
             word.fragments.append(Fragment(flexGlue: glue, text: "", source: source, link: nil, size: size, width: glue.widthSP))
             word.width += glue.widthSP
         } else {
+            let formula = word.fragments.last?.formula
             let closing = detachClosingMathSurround()
-            if !word.isDiscardableAtLineStart { try finishWord() }
+            if !word.isDiscardableAtLineStart, !word.fragments.isEmpty {
+                try finishWord()
+                if closing != 0, let formula { word.glueBreakOrigin = .mathSurround(formula) }
+                else { word.glueBreakOrigin = .word }
+            }
             if !words.isEmpty {
                 if closing != 0 { word.additionalLeading.append(TeXGlue(widthSP: closing)) }
                 // When the JFM glue and a space are adjacent, TeX breaks
@@ -4971,15 +5041,16 @@ struct ParagraphLayout {
                     word.additionalLeading.append(japaneseTail)
                     word.retainedJapaneseTail = JapaneseParagraphTail(japaneseTail, at: source)
                 }
-                if glue.stretch.order == 0 && glue.shrink.order == 0 && word.additionalLeading.isEmpty && word.leadingGlue == TeXGlue() {
-                    // Keep the existing paragraph segmentation. Its compact
-                    // representation cannot distinguish repeated zero glue.
-                    if word.hasLeadingInterwordGlue { word.hasUnretainedLeadingMaterial = true }
+                // Each zero glue is still a distinct node for \unskip.
+                if glue.stretch.order == 0 && glue.shrink.order == 0 && word.additionalLeading.isEmpty && !word.hasLeadingGap {
                     word.gapBefore = glue.widthSP
                     word.gapStretch += glue.stretch.amountSP
                     word.gapShrink += glue.shrink.amountSP
                     word.hasLeadingInterwordGlue = true
-                } else { word.additionalLeading.append(glue) }
+                } else {
+                    guard word.additionalLeading.count < 8192 else { throw BarenError("Too many adjacent horizontal glue nodes") }
+                    word.additionalLeading.append(glue)
+                }
             }
         }
     }
@@ -5387,7 +5458,7 @@ struct ParagraphLayout {
                   original.retainedJapaneseTail == nil, original.trailingMathOffAfterDiscretionary == nil,
                   original.verticalAdjustments.isEmpty, !original.endsWithMathPenalty else { return nil }
             if i > first {
-                if original.hasLeadingInterwordGlue || original.leadingGlue != TeXGlue() {
+                if original.hasLeadingGap {
                     appendGlue(original.leadingGlue)
                 }
                 for glue in original.additionalLeading { appendGlue(glue) }
@@ -5470,7 +5541,7 @@ struct ParagraphLayout {
         if word.fragments.isEmpty, word.retainedJapaneseTail == nil, lastHorizontalGlue != nil,
            !word.additionalLeading.isEmpty, let source = words.last?.fragments.last?.source {
             word.additionalLeading.removeLast()
-            if word.leadingGlue != TeXGlue() || !word.additionalLeading.isEmpty {
+            if word.hasLeadingGap || !word.additionalLeading.isEmpty {
                 appendGap(0, at: source)
             }
         }
