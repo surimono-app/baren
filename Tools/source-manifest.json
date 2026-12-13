@@ -1000,8 +1000,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 43235,
-      "sha256": "25dc17dfe29fd46f2fa9ba4ed4e8a5aaf42f9449880be498dbd7968a954ed7c4",
+      "bytes": 43900,
+      "sha256": "8069a954b8c65d18ef657bfa972790f1e870cfd422445d59ab3f7d419400196d",
       "mode": "100755"
     },
     {
@@ -1084,8 +1084,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 20746,
-      "sha256": "286f9eeff1f85d9d863f2e4e89b1e0916e15a515a3d80bda7c7e607d2733a33e",
+      "bytes": 22431,
+      "sha256": "80e42521eb98989f10c756bb70f0cc30b25f7167cf6e474159b8a200d8ddac99",
       "mode": "100644"
     },
     {
@@ -1120,14 +1120,14 @@
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefShipout.swift",
-      "bytes": 4147,
-      "sha256": "a851c818b9add11f25d714386fe337138f48c52ada4438c4d1739c669c46fb50",
+      "bytes": 4719,
+      "sha256": "1f28919ae3a0f8312a2f20cd232bf2ae7018a21a33473af4e1392bd52ec0a4ce",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefSpecial.swift",
-      "bytes": 6557,
-      "sha256": "f424b9ce39b75e6dff4602aef01229166a9ba5298df2573e5be5b1359fdd6f40",
+      "bytes": 7801,
+      "sha256": "977be1295ff1fb099f1c4a31667e8c1a6eae16e4dc7889b5ec75635c22d09703",
       "mode": "100644"
     },
     {
@@ -2554,8 +2554,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 12850,
-      "sha256": "d3e79fd9bdd132872dfbddd859b9a2e48fee5310056fcca4257ec84d3792da51",
+      "bytes": 13001,
+      "sha256": "8e6de1400cfb59e85bfad613217b79fd0c8b7a8cf3dd85f5b537f1818bc4e9d5",
       "mode": "100644"
     },
     {
@@ -3820,8 +3820,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 25592,
-      "sha256": "7dacfc7b62614b6e5ec41ea02a837f4a3097865da7fb9134c07e95645820de00",
+      "bytes": 26496,
+      "sha256": "34a5417f92d50bd57137578f511d5010ec2020848f660080643ac181f8c325ac",
       "mode": "100644"
     },
     {
@@ -4204,8 +4204,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DVIHyperrefShipoutTests.swift",
-      "bytes": 7653,
-      "sha256": "79210989268ac4082f015808961fa34601e1142b4cc9dfcfc0b3c3dbe3d5190b",
+      "bytes": 9492,
+      "sha256": "4c6226d08e88b307ac818f286a7c42359bbf95804560dcdd06601e80605d0894",
       "mode": "100644"
     },
     {
@@ -34288,8 +34288,8 @@
     },
     {
       "path": "Tools/test_hdvips_pdf.py",
-      "bytes": 4129,
-      "sha256": "ca4755ac6d7cc016c582fbda3d877bca8c086d69bf55b09948cee99207bd0b73",
+      "bytes": 4437,
+      "sha256": "b484356869208f555c2ecb22505c21dfd89d6cd448c9c57303a1991a2fd9c0f6",
       "mode": "100644"
     },
     {
@@ -34336,8 +34336,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 30919,
-      "sha256": "3bb8f1783b52c3ef867507e8941c9c7c8834e23b2fb4fddf4b1c610a6422c65a",
+      "bytes": 31757,
+      "sha256": "3c6189ccf088b08a13d848ca332dbbceb2e453aeca548b777f7a56c16855fc85",
       "mode": "100644"
     },
     {

@@ -24,7 +24,7 @@ class HDvipsBridgeTests(unittest.TestCase):
                 writer.write(stream)
             frame = dict(width=280, height=160, links=[], mediaHeightBP=120, mediaWidthBP=210)
             report = dict(pages=[
-                dict(frame, namedDestinations=['B'], anchors=[dict(id='B', x=4, y=4)],
+                dict(frame, namedDestinations=['B'], anchors=[dict(id='B', x=4, y=4)], hdvipsDocInfo='default',
                      driverDestinations=[dict(nameHex='ff0028', xBP=136.802094, yBP=-5.75)]),
                 dict(frame, anchors=[dict(id='baren-hdvips-1', x=17, y=14)],
                      driverDestinations=[dict(nameHex='c3a9', xBP=0, yBP=12.3),
@@ -32,6 +32,10 @@ class HDvipsBridgeTests(unittest.TestCase):
             bridge.finalize_logical_pdf(raw, target, report)
             self.assertEqual(report['pdf_named_destinations'], 4)
             result = PdfReader(target)
+            self.assertEqual(report['pdf_hdvips_document_info'], 'default')
+            self.assertEqual(result.metadata.creator, 'LaTeX with hyperref')
+            for key in ['/Title', '/Subject', '/Author', '/Keywords']:
+                self.assertEqual(result.metadata[key], '')
             tree = result.trailer['/Root']['/Names']['/Dests']['/Names']
             names = [bytes(item) if isinstance(item, bytes) else item.original_bytes for item in tree[::2]]
             self.assertEqual(names, [b'', b'B', bytes.fromhex('c3a9'), bytes.fromhex('ff0028')])

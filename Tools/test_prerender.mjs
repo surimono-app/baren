@@ -33,6 +33,17 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   assert.match(html, /id="baren-hdvips-2" data-baren-dest-hex="" data-baren-dest-x-bp="12.03124"/);
   assert.match(html, /data-baren-dest-hex="ff0028"[^>]+transform="translate\(72\.27 150\)"/);
   assert.doesNotMatch(html, /<rect\b|<text\b|ps:SDict/);
+  const prefix = kind => ({...carrier({kind}), xSP:4736287, ySP:4736287});
+  const headerPage = (...kinds) => ({...sample.pages[0], rules:kinds.map(prefix),
+    paintOrder:kinds.map((_, index) => ({kind:'rule', index}))});
+  const first = headerPage('packageProlog', 'distiller'), next = headerPage('distiller');
+  const wrapped = pages => wrap({...sample, pages, dviHyperrefDestinations:[]});
+  const withHeader = await prerenderHTML(wrapped([first, next]));
+  assert.equal((withHeader.match(/data-baren-hdvips-docinfo="default"/g) || []).length, 1);
+  for (const pages of [[next], [first, first], [headerPage('packageProlog')], [first, headerPage()],
+                        [headerPage('distiller', 'packageProlog')], [first, headerPage('distiller', 'distiller')]]) {
+    await assert.rejects(() => prerenderHTML(wrapped(pages)));
+  }
   const discarded = {...sample, pages:[{...sample.pages[0], rules:[carrier({kind:'prolog'})]}],
     dviHyperrefDestinations:[]};
   assert.doesNotMatch(await prerenderHTML(wrap(discarded)), /data-baren-dest-hex=/);

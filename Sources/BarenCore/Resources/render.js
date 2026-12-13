@@ -53,6 +53,22 @@
         if (Object.hasOwn(r, "dviHyperref")) unpainted.add(r);
       }
     }
+    const prefix = new Set();
+    const packageUsed = [...unpainted].some(r => r.dviHyperref?.kind === "packageProlog");
+    if (packageUsed) {
+      doc.pages.forEach((page, index) => {
+        const expected = index === 0 ? ["packageProlog", "distiller"] : ["distiller"];
+        expected.forEach((kind, i) => {
+          const item = page.paintOrder?.[i];
+          const r = item?.kind === "rule" ? page.rules?.[item.index] : null;
+          if (r?.dviHyperref?.kind !== kind || r.xSP !== 4736287 || r.ySP !== 4736287 ||
+              (page.dviBoxRanges?.[0]?.first ?? expected.length) < expected.length) {
+            throw new Error("Invalid hdvips page prefix");
+          }
+          prefix.add(r);
+        });
+      });
+    }
     let serial = 0, prologs = 0;
     const instructions = unpainted.size;
     if (rows !== undefined) {
@@ -88,9 +104,9 @@
         // The last shipped occurrence of a name wins, including across pages.
         pending.get(item.nameHex).seen = page;
       } else {
-        if (!["prolog", "start", "rectangle"].includes(item.kind) ||
+        if ((!prefix.has(r) && !["prolog", "start", "rectangle"].includes(item.kind)) ||
             item.operand !== undefined || item.nameHex !== undefined) throw new Error("Invalid hdvips instruction");
-        if (item.kind === "prolog") ++prologs;
+        if (item.kind === "prolog" || item.kind === "packageProlog") ++prologs;
       }
     }
     function finish() {
@@ -99,7 +115,7 @@
         throw new Error("Inconsistent hdvips destinations");
       }
     }
-    return {targets, consume, finish};
+    return {targets, consume, finish, packageUsed};
   }
   function draw(doc, container, options = {}) {
     const bitmapOrigin = options.bitmapOrigin ?? "metafont";
@@ -133,6 +149,7 @@
       const sheet = document.createElement("section");
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
+      if (driver.packageUsed && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", "default");
       sheet.setAttribute("aria-label", "Page " + (idx + 1));
       sheet.style.cssText = "width:" + w/PT_PER_IN + "in;height:" + h/PT_PER_IN + "in;page:" + pageName;
       const svg = make("svg", {viewBox: "0 0 " + w + " " + h, role: "group", "aria-label":"Page " + (idx+1)});

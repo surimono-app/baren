@@ -3,6 +3,7 @@
 /// reconstructed from rounded anchor coordinates after the fact.
 final class DVIHyperrefShipout {
     var motion = Dvips600Motion()
+    let hasPackagePrefix: Bool
     private let namedA4: Bool
     private var geometry: Dvips600PageGeometry?
     private var page = 0
@@ -12,13 +13,18 @@ final class DVIHyperrefShipout {
     private var byteCount = 0
 
     init?(_ document: PageDocument) throws {
-        var prologs = 0
+        var prologs = 0, packageCount = 0, distillers = 0
         var first: DVIHyperrefSpecial?
         for page in document.pages {
             for rule in page.rules {
                 guard let special = rule.dviHyperref else { continue }
                 first = first ?? special
-                if special.kind == .prolog { prologs += 1 }
+                switch special.kind {
+                case .prolog: prologs += 1
+                case .packageProlog: prologs += 1; packageCount += 1
+                case .distiller: distillers += 1
+                default: break
+                }
             }
         }
         guard let first else {
@@ -26,6 +32,10 @@ final class DVIHyperrefShipout {
                 throw BarenError("Hyperref metadata without shipped position instructions")
             }
             return nil
+        }
+        hasPackagePrefix = packageCount != 0
+        guard packageCount <= 1, distillers == (hasPackagePrefix ? document.pages.count : 0) else {
+            throw BarenError("Incomplete hdvips package shipout declarations")
         }
         guard prologs > 0 else {
             let operation: String
@@ -35,7 +45,7 @@ final class DVIHyperrefShipout {
             case .rectangle: operation = "H.R"
             case .border: operation = "HyperBorder"
             case .destination: operation = "DEST"
-            case .prolog: operation = "hdvips"
+            case .prolog, .packageProlog, .distiller: operation = "hdvips"
             }
             throw EngineDiagnostic(point: first.source, reason: operation + " requires a shipped hdvips prolog")
         }
@@ -74,7 +84,7 @@ final class DVIHyperrefShipout {
                     try table.record(name, destination: dest)
                 }
             }
-            let encoded = DVIHyperrefSpecial.payload(command)
+            let encoded = node.kind == .distiller ? DVIHyperrefSpecial.distiller : DVIHyperrefSpecial.payload(command)
             byteCount += encoded.utf8.count
             guard byteCount <= 16 * 1024 * 1024 else { throw BarenError("Hyperref position byte limit exceeded") }
             return encoded

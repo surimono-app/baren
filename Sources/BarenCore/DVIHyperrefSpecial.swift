@@ -68,6 +68,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     public enum Kind: String, Codable, Sendable {
         case prolog, start, anchor, rectangle, border, destination
+        case packageProlog, distiller
     }
 
     public let kind: Kind
@@ -75,7 +76,23 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public let nameHex: String?
     public let source: SourcePoint
 
-    // Exact fixed declaration emitted by hdvips.def. See THIRD_PARTY_NOTICES.md.
+    var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
+
+    // This fixed group consists of pdfmark setup, the default document
+    // information and the position procedures, in that exact order. Only
+    // the checked shipout path can construct it from TeX input.
+    init(pagePrefix first: Bool, at source: SourcePoint) {
+        self.source = source
+        kind = first ? .packageProlog : .distiller
+        operand = nil
+        nameHex = nil
+    }
+
+    // Exact fixed declarations emitted by hdvips.def and pdfmark.def.
+    // See THIRD_PARTY_NOTICES.md.
+    static let setup = "! systemdict /pdfmark known{userdict /?pdfmark systemdict /exec get put}{userdict /?pdfmark systemdict /pop get put userdict /pdfmark systemdict /cleartomark get put}ifelse"
+    static let defaultInfo = "ps:SDict begin [/Producer (dvips + Distiller)/Title ()/Subject ()/Creator (LaTeX with hyperref)/Author ()/Keywords () /DOCINFO pdfmark end"
+    static let distiller = "ps:SDict begin /product where{pop product(Distiller)search{pop pop pop version(.)search{exch pop exch pop(3011)eq{gsave newpath 0 0 moveto closepath clip/Courier findfont 10 scalefont setfont 72 72 moveto(.)show grestore}if}{pop}ifelse}{pop}ifelse}if end"
     static let prolog = "! /DvipsToPDF{72.27 mul Resolution div} def/PDFToDvips{72.27 div Resolution mul} def/BPToDvips{72 div Resolution mul}def product (Ghostscript) search {pop pop pop revision 927 gt}{pop false} ifelse{/BorderArrayPatch{} def}{/BorderArrayPatch{[exch{dup dup type/integertype eq exch type/realtype eq or{BPToDvips}if}forall]}def} ifelse /HyperBorder {1 PDFToDvips} def/H.V {pdf@hoff pdf@voff null} def/H.B {/Rect[pdf@llx pdf@lly pdf@urx pdf@ury]} def/H.S {currentpoint HyperBorder add /pdf@lly exch def dup DvipsToPDF 72 add /pdf@hoff exch def HyperBorder sub /pdf@llx exch def} def/H.L {2 sub dup/HyperBasePt exch def PDFToDvips /HyperBaseDvips exch def currentpoint HyperBaseDvips sub /pdf@ury exch def/pdf@urx exch def} def/H.A {H.L currentpoint exch pop vsize 72 sub exch DvipsToPDF HyperBasePt sub sub /pdf@voff exch def} def/H.R {currentpoint HyperBorder sub /pdf@ury exch def HyperBorder add /pdf@urx exch def currentpoint exch pop vsize 72 sub exch DvipsToPDF sub /pdf@voff exch def} def"
 
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
@@ -104,7 +121,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // below can reach the driver, including on a JSON round trip.
     func command() throws -> HyperrefPositionCommand? {
         switch (kind, operand, nameHex) {
-        case (.prolog, nil, nil): return nil
+        case (.prolog, nil, nil), (.packageProlog, nil, nil), (.distiller, nil, nil): return nil
         case (.start, nil, nil): return .start
         case (.rectangle, nil, nil): return .rectangle
         case (.anchor, let value?, nil) where value.isFinite && abs(value) <= 16_384:

@@ -314,23 +314,54 @@ private struct ClassicDVIWriter {
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
         let paper = try DVIPaperEncoding(widthSP: width, heightSP: height)
-        try special(hyperref?.begin(number, paper: paper) ?? paper.payload)
-        if let documentView { try special(documentView) }
-        for header in headers { try special("header=" + header) }
+        let stock = try hyperref?.begin(number, paper: paper) ?? paper.payload
+        var rules = Set<Int>(), prefixCount = 0
+        if hyperref?.hasPackagePrefix == true {
+            // The driver's first-page box precedes the stock and backend
+            // declarations. Its per-page patch follows those declarations.
+            let expected: [DVIHyperrefSpecial.Kind] = number == 1 ? [.packageProlog, .distiller] : [.distiller]
+            guard let order = page.paintOrder, order.count >= expected.count,
+                  (page.dviBoxRanges?.first?.first ?? expected.count) >= expected.count else {
+                throw error("missing hdvips page prefix")
+            }
+            for (index, kind) in expected.enumerated() {
+                let step = order[index]
+                guard step.kind == "rule", page.rules.indices.contains(step.index),
+                      rules.insert(step.index).inserted else { throw error("invalid hdvips page prefix") }
+                let marker = page.rules[step.index]
+                guard marker.dviHyperref?.kind == kind, marker.xSP == oneInchSP, marker.ySP == oneInchSP else {
+                    throw error("misplaced hdvips page prefix")
+                }
+                if kind == .packageProlog {
+                    try special(DVIHyperrefSpecial.setup)
+                    try special(DVIHyperrefSpecial.defaultInfo)
+                } else {
+                    try special(stock)
+                    for header in headers { try special("header=" + header) }
+                }
+                try rule(marker)
+            }
+            prefixCount = expected.count
+            if let documentView { try special(documentView) }
+        } else {
+            try special(stock)
+            if let documentView { try special(documentView) }
+            for header in headers { try special("header=" + header) }
+        }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
         // Empty updates preserve the Catalog and can be emitted at the start
         // of their shipped page. Only the fixed trusted payload is reconstructed.
         for _ in 0..<emptyCatalogPutCount { try special(EmptyCatalogPut.payload) }
         try navigation(page, height: height)
         if let order = page.paintOrder {
-            var runs = Set<Int>(), rules = Set<Int>(), paintedPaths = Set<Int>()
+            var runs = Set<Int>(), paintedPaths = Set<Int>()
             let boxes = page.dviBoxRanges ?? []
             if !boxes.isEmpty && (hyperref == nil || !page.rules.contains(where: { $0.dviHyperref != nil })) {
                 throw error("DVI box ranges without a positioned hdvips instruction")
             }
             var nextBox = 0
             var stack: [(last: Int, x: Int64, y: Int64, motion: Dvips600Motion)] = []
-            for (index, step) in order.enumerated() {
+            for (index, step) in order.enumerated().dropFirst(prefixCount) {
                 while nextBox < boxes.count, boxes[nextBox].first == index {
                     let box = boxes[nextBox]
                     guard let hyperref, index <= box.last, box.last <= (stack.last?.last ?? order.count - 1),

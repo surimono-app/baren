@@ -68,6 +68,7 @@ const result = pages.map((page,index) => {
     const metrics = ir?.units === 'sp' ? ir.pages?.[index] : null;
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
+        hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         namedDestinations: (metrics?.anchors || []).map(anchor => anchor.id),
         logicalWidthBP:metrics ? toBP(metrics.widthSP) : box.width*.75,
         logicalHeightBP:metrics ? toBP(metrics.heightSP) : box.height*.75,
@@ -783,6 +784,17 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             dest = Destination(title, writer.pages[index].indirect_reference, Fit.xyz(left=x, top=y))
             writer.add_named_destination_array(title, dest.dest_array)
     report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
+    for index, page in enumerate(pages):
+        info = page.get('hdvipsDocInfo')
+        if info is None:
+            continue
+        if index or info != 'default':
+            raise ValueError('Invalid hdvips document information')
+        # Like Ghostscript, retain the actual PDF producer. The driver names
+        # Distiller in its default pdfmark even when another writer is used.
+        writer.add_metadata({'/Creator': 'LaTeX with hyperref', '/Title': '', '/Subject': '',
+                             '/Author': '', '/Keywords': ''})
+        report['pdf_hdvips_document_info'] = info
     # Rebuild link annotations from the same document as the painted pages.
     # Old ones may be absent on GTK, or present on future print backends.
     for page in writer.pages:

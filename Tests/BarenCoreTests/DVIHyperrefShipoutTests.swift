@@ -44,6 +44,40 @@ final class DVIHyperrefShipoutTests: XCTestCase {
         XCTAssertThrowsError(try doc.classicDVI())
     }
 
+    func testPackageDeclarationsKeepTheirOrderAndCannotBeReplayedInTheBody() throws {
+        let origin = PageCoordinateOrigin.physicalOneInchSP
+        func prefix(_ first: Bool) -> PageRule {
+            PageRule(xSP: origin, ySP: origin, widthSP: 0, heightSP: 0,
+                     dviHyperref: DVIHyperrefSpecial(pagePrefix: first, at: source))
+        }
+        func sheet(_ rules: [PageRule]) -> BarenPage {
+            var value = page([])
+            value.rules = rules
+            value.paintOrder = rules.indices.map { PaintStep(kind: "rule", index: $0) }
+            return value
+        }
+        let start = prefix(true), patch = prefix(false)
+        let first = sheet([start, patch]), second = sheet([patch])
+        var good = document([first, second])
+        good.dviHeaderFiles = ["l3backend-dvips.pro"]
+        try good.resolveHyperrefDestinations()
+        let data = try good.classicDVI()
+        var offset = 0
+        for token in [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog,
+                      "papersize=", "header=l3backend-dvips.pro", DVIHyperrefSpecial.distiller,
+                      "papersize=", DVIHyperrefSpecial.distiller] {
+            offset = try XCTUnwrap(data.range(of: Data(token.utf8), in: offset..<data.count)).upperBound
+        }
+        for sheets in [[sheet([patch, start])], [sheet([start])], [first, first], [first, page([])],
+                       [first, sheet([patch, patch])], [second], [second, first]] {
+            var invalid = document(sheets)
+            XCTAssertThrowsError(try invalid.resolveHyperrefDestinations())
+        }
+        for text in [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.distiller] {
+            XCTAssertNil(try DVIHyperrefSpecial.parse(text, at: source))
+        }
+    }
+
     func testPrologPageStateAndInvalidCarriers() throws {
         let name = try HyperrefDestinationName([65])
         var missing = document([page([.start, .rectangle, .destination(name)])])
