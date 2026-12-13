@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{A $\hbox{B\label{nested}C}$ D}
+\noindent X\copy0 Y\par
+\setbox2=\hbox{E\label{saved}F}
+\noindent $x+\box2=y$\par
+\setbox4=\hbox{G $\hbox{H\label{unused}I}$ J}
+\noindent K
+\end{document}

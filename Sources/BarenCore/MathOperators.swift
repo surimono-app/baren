@@ -43,9 +43,13 @@ extension MathLayout {
             else { code = slot }
             let glyph = try face.glyph(code, text: base.runs.first?.text ?? "")
             correction = glyph.widthSP - glyph.runs[0].advanceSP
-            let shift = half(glyph.ascentSP - glyph.descentSP) - symbolParameter(.axis, style)
+            // make_op centers the clean (hpacked) nucleus. A raw glyph
+            // can have a negative depth, e.g. cmsy10's centered dot.
+            var packed = MathBox()
+            packed.place(glyph, x: 0, y: 0)
+            let shift = half(packed.ascentSP - packed.descentSP) - symbolParameter(.axis, style)
             base = MathBox()
-            base.place(glyph, x: 0, y: shift)
+            base.place(packed, x: 0, y: shift)
         }
         return try operatorScripts(base, italicCorrection: correction, placement: placement, upper: upper, lower: lower,
                                    style: style, cramped: cramped)

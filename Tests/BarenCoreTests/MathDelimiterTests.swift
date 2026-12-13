@@ -134,4 +134,51 @@ final class MathDelimiterTests: XCTestCase {
         XCTAssertEqual(named.rules, literal.rules)
         XCTAssertEqual(named.widthSP, literal.widthSP)
     }
+
+    func testOperatorCenteringDistinguishesAnOrdinaryNucleusFromABracedBinaryList() throws {
+        // Reference DVI, math-operator-nuclei/nucleus.tex. The raw dot has
+        // negative depth. Only the unbraced character is centered on the axis.
+        let list = try math(#"\textstyle\mathop{\cdot}\limits^2"#)
+        let bare = try math(#"\textstyle\mathop\cdot\limits^2"#)
+        XCTAssertEqual(list.runs.map(\.texSlot), [50, 1])
+        XCTAssertEqual(list.runs.map(\.ySP), [-422342, 0])
+        XCTAssertEqual(bare.runs.map(\.ySP), [-440546, -18204])
+        XCTAssertEqual(list.widthSP, bare.widthSP)
+        let grouped = try math(#"\mathop{{a}}\limits^3"#)
+        let simple = try math(#"\mathop a\limits^3"#)
+        XCTAssertEqual(grouped.runs, simple.runs)
+    }
+
+    func testOnlyAnOrdinaryUnscriptedSingletonCanCollapseToAMathCharacter() {
+        let plus = MathItem.glyph(43)
+        let digit = MathItem.glyph(48)
+        let ordinary = MathItem.group([.group([digit])])
+        XCTAssertTrue(ordinary.singleGlyph)
+        XCTAssertNotNil(ordinary.mathCharacter(includingScripts: false))
+        for item in [MathItem.group([plus]), .group([.group([plus])]), .group([plus, digit]),
+                     .group([.scripts(digit, upper: digit, lower: nil)])] {
+            XCTAssertFalse(item.singleGlyph)
+            XCTAssertNil(item.mathCharacter(includingScripts: true))
+        }
+    }
+
+    func testSetDifferenceKeepsItsBinaryClassAndExtractionText() throws {
+        let difference = try math(#"A\setminus B"#)
+        let slot = try math(#"A\mathchar"226E B"#)
+        XCTAssertEqual(difference.runs, slot.runs)
+        XCTAssertEqual(difference.widthSP, slot.widthSP)
+        XCTAssertEqual(difference.runs.map(\.text), ["A", "∖", "B"])
+        XCTAssertEqual(difference.runs[1].texFont, "cmsy10")
+        XCTAssertEqual(difference.runs[1].texSlot, 110)
+        XCTAssertGreaterThan(difference.widthSP, try math(#"A{\setminus}B"#).widthSP)
+    }
+
+    func testSharedBinaryAndRelationSlotsHaveStableText() throws {
+        let symbols = try math(#"\land\wedge\lor\vee\ni\owns\bigtriangleup\varbigtriangleup"#)
+        XCTAssertEqual(symbols.runs.map(\.text).joined(), "∧∧∨∨∋∋△△")
+        let harpoons = try math(#"\leftharpoonup\leftharpoondown\rightharpoonup\rightharpoondown"#)
+        XCTAssertEqual(harpoons.runs.map(\.text).joined(), "↼↽⇀⇁")
+        XCTAssertEqual(harpoons.runs.map(\.texSlot), [40, 41, 42, 43])
+        XCTAssertTrue(harpoons.runs.allSatisfy { $0.texFont == "cmmi10" })
+    }
 }

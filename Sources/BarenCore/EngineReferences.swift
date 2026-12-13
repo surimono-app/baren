@@ -17,6 +17,10 @@ struct ReferenceState {
     }
     var loaded: [String: Fields] = [:]
     var emitted: Set<String> = []
+    // Only completed boxes can have been discarded. Keep two labels in
+    // one open list under the ordinary first-destination rule.
+    var labelsInOpenBoxes: [Int: [String]] = [:]
+    var boxedLabels: Set<String> = []
     // An occurrence withheld from physical output may still live in a
     // saved box. Reusing it restores the ordinary duplicate-label rule.
     var withheld: Set<String> = []
@@ -78,8 +82,27 @@ extension EngineJob {
 
     func defineLabel(at source: SourcePoint) throws {
         let key = try referenceKey()
-        // The raw TeX profile exposes only the earlier named destination.
-        guard document else { emit(.anchor(key, source)); return }
+        let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
+            ? verticalBoxLevels.indices.last : nil
+        func placeLabel() {
+            // Reclaiming a withheld name is provisional too. Its new box
+            // may itself never appear on a page.
+            if document {
+                let vbox = verticalBoxLevels.last.flatMap { $0.packingNodes ? $0.group : nil }
+                let math = innerMathList != nil ? horizontalBoxGroups.keys.max() : nil
+                if let depth = [vbox, math, storedBoxGroups.keys.max(), measuredGroups.keys.max()]
+                    .compactMap({ $0 }).max() {
+                    refs.labelsInOpenBoxes[depth, default: []].append(key)
+                }
+            }
+            if let level {
+                verticalBoxLevels[level].nodes.append(.destination(key, source))
+            } else {
+                emit(document ? .inlineAnchor(key, source) : .anchor(key, source))
+            }
+        }
+        // Raw TeX has a named destination without an auxiliary record.
+        guard document else { placeLabel(); return }
         // A saved output box may have been reinserted by ordinary TeX
         // between the original discard and this label. Let the builder
         // see those nodes before offering their name to another anchor.
@@ -87,9 +110,19 @@ extension EngineJob {
             try advanceLayoutProbe()
             if pageProbe?.ownsDestination(key) == true { refs.withheld.remove(key) }
         }
+        // A discarded box (including an unselected mathchoice branch)
+        // cannot own a later physical destination.
+        if refs.boxedLabels.contains(key), !isRunningNativeCustomOutput, !isMeasuringNativeColumn {
+            try advanceLayoutProbe()
+            if pageProbe?.ownsDestination(key) == false, !refs.writtenLabels.contains(key),
+               !refs.withheld.contains(key) {
+                refs.emitted.remove(key)
+            }
+            refs.boxedLabels.remove(key)
+        }
         var occurrence = ReferenceState.PendingLabel.Occurrence.original
         if refs.emitted.insert(key).inserted {
-            emit(.inlineAnchor(key, source))
+            placeLabel()
         } else if refs.writeEnabled, try needsLiveNativeColumnOutput()
                     || (currentFloat != nil && !refs.withheld.contains(key)) {
             // A natural cut or a float queue can read several definitions ahead. Keep all
@@ -97,7 +130,7 @@ extension EngineJob {
             // actual write in the returned column owns the destination.
             occurrence = .pendingDuplicate
         } else if refs.withheld.remove(key) != nil {
-            emit(.inlineAnchor(key, source))
+            placeLabel()
         } else {
             occurrence = .alreadyReported
             if !refs.writeEnabled { refs.repeatedWithoutWrite.insert(key) }
@@ -120,7 +153,10 @@ extension EngineJob {
         let record = try ReferenceState.PendingLabel(value: capture("@currentlabel"), title: capture("@currentlabelname"),
                                                      target: capture("@currentHref"), extra: capture("@kernel@reserved@label@data"),
                                                      occurrence: occurrence)
-        try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source)
+        if let id = try fileOperation(.label(auxiliaryStream(), key, record), immediate: false, at: source,
+                                      emitNode: level == nil), let level {
+            verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: false, source))
+        }
     }
 
     func readLabel() throws {

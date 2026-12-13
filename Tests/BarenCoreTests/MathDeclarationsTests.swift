@@ -57,4 +57,13 @@ final class MathDeclarationsTests: XCTestCase {
             XCTAssertThrowsError(try compile(preamble: source, "A"), source)
         }
     }
+
+    func testStockSymbolTablesDoNotOverrideEachOther() {
+        let base = Set(MathSymbol.baseSymbols.keys)
+        let circled = Set(MathSymbol.circledOperators.keys)
+        let additional = Set(MathSymbol.binaryAndRelationSymbols.keys)
+        XCTAssertTrue(base.isDisjoint(with: circled))
+        XCTAssertTrue(base.isDisjoint(with: additional))
+        XCTAssertTrue(circled.isDisjoint(with: additional))
+    }
 }

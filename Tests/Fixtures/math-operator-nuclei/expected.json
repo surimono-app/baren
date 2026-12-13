@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/base/fontmath.ltx": "d7368515628e9e6e4ede13eb985e6ad3dccab6976c023a1bef45e60acf0dc4cc"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "kern.tex": {
+      "sha256": "7ea58e1ff517031bdc4400851abf7a2e827c71cae61147afd748a0530b5186c2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "limits.tex": {
+      "sha256": "156f2d3b02179c1a53890bcdd5dd491e6d4988f118bafc9d5e86cab71156d5ca",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "nucleus.tex": {
+      "sha256": "1d1a0ed3c87ba00ddda7c0e5bb958c01320130f9feaf29d6cc553040450840d0",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "scripts.tex": {
+      "sha256": "8c601e0b0ec240fc597866bd228763525ad0fcfd6d789e9fed6926e3059d37a0",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

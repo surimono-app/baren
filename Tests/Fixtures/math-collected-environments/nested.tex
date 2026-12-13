@@ -1,0 +1,21 @@
+\documentclass{article}
+\makeatletter
+\def\state{outer}
+\def\trace#1{\typeout{SYM=#1/\@currenvir/\state}}
+\def\AfterGrab{\trace{aftergroup}}
+\long\def\Grab#1\end#2{#1\@checkend{#2}\trace{collected}\endgroup}
+\newenvironment{captured}
+  {\def\state{inside}\aftergroup\AfterGrab\Grab}
+  {\errmessage{unexpected closing macro}}
+\newenvironment{wrapper}{\def\state{wrapper}}{\trace{wrap-end}}
+\makeatother
+\AddToHook{env/captured/before}{\trace{before}}
+\AddToHook{env/captured/begin}{\trace{begin}}
+\AddToHook{env/captured/after}{\trace{after}}
+\AddToHook{env/wrapper/after}{\trace{after-wrap}}
+\pagestyle{empty}
+\begin{document}
+\begin{wrapper}
+\noindent M\begin{captured}\trace{in}\begingroup\def\state{sub}\trace{sub}N\endgroup O\end{captured}P\trace{parent}
+\end{wrapper}\trace{done}
+\end{document}

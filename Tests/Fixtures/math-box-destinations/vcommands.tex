@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\word{S}
+\noindent A\vbox{\hsize=87pt%
+\renewcommand*\word{A}
+\providecommand{\word}{B}
+\newcommand{\nextword}[1]{[#1]}
+\DeclareRobustCommand{\finalword}{Q}
+\hbox{\word\nextword{Y}\finalword}
+\label{middle}}B\word
+\end{document}

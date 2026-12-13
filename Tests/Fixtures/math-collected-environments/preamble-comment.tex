@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{comment}
+\AddToHook{env/comment/after}{\typeout{SYM=after}}
+\begin{comment}
+\errmessage{excluded}
+\end{comment}
+\newcommand{\content}{Visible}
+\pagestyle{empty}
+\begin{document}
+\noindent\content
+\begin{comment}
+\errmessage{excluded again}
+\end{comment}
+\typeout{SYM=finished}
+\end{document}

@@ -634,8 +634,8 @@
     },
     {
       "path": "Notices/LaTeX-kernel-math.md",
-      "bytes": 1931,
-      "sha256": "572bf91327c0533ad9959d837b331652a641cc46526635928def53b2ca690c5a",
+      "bytes": 2198,
+      "sha256": "7fd54013c8f76c24af9008105251aea2bff0830e0defc1abf2bcea9fb27e3436",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 101009,
-      "sha256": "a135310cc349167f27a458d315826bc81a6a07a8511b51b38ac45b7a2d9e3a47",
+      "bytes": 101474,
+      "sha256": "2074b65a4b0ed42050d661d5864c887d47603c1aaa6c7fd7ae277d401291d44d",
       "mode": "100644"
     },
     {
@@ -1294,14 +1294,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineEnvironments.swift",
-      "bytes": 3290,
-      "sha256": "85284c3c0ea168e5dfa8043da27af9bf316d8cc2bfeadb12d8d60824efdb9759",
+      "bytes": 4343,
+      "sha256": "518761848d6814178d7d05ca7369dd3ec533dd95d81949264bf0713386d5e24b",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 107401,
-      "sha256": "e52279a0827a099fb6ef18f46aa27364a2c5ea6bd72d076330692263834e16bc",
+      "bytes": 107936,
+      "sha256": "6d51c5563682f3ddacdd99aa581ccce8b0fda5a7f9c9f763f65de7e4642956f2",
       "mode": "100644"
     },
     {
@@ -1732,8 +1732,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 13497,
-      "sha256": "f65d47fe420dae3d4ac29c8dcd545f73fca469751a1e88ea5fe0680366a69905",
+      "bytes": 13793,
+      "sha256": "0d54c80fc40fedbca2a04450c985f5544694ec56a3bf9298ba5045531172cf36",
       "mode": "100644"
     },
     {
@@ -1858,8 +1858,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineReferences.swift",
-      "bytes": 7782,
-      "sha256": "cd957bdb4f65bd7ccca8f226a49989ee9cf4720aee0e6e81cdae4bc585a24de5",
+      "bytes": 9644,
+      "sha256": "f34e32f21bde1e2d6191223906bba186fe5edcfb9dc845a301f546158b1a353a",
       "mode": "100644"
     },
     {
@@ -1900,8 +1900,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSavePositions.swift",
-      "bytes": 6436,
-      "sha256": "8119b1866b0bfe98017fcc6a8789917fd7ef1cdee4022795c5637aac7c48d010",
+      "bytes": 7699,
+      "sha256": "9cf7551dee0711ef46b722aaedd8f31706d22a1f0b497409a80dda36143c7b76",
       "mode": "100644"
     },
     {
@@ -2086,8 +2086,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 32901,
-      "sha256": "5880a8762dbfd90be58fb3d9385d22f11604fc94ca88b8386c60e6d6bb020ea9",
+      "bytes": 33063,
+      "sha256": "704073e1bd8be7cd4533888bb24122804fff710946fde56a986e811ea05bd9e7",
       "mode": "100644"
     },
     {
@@ -2140,8 +2140,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 9497,
-      "sha256": "4a1011c6dc46c466cb9515c50553af888bbb2d0c20d9746833104de36284d84d",
+      "bytes": 9746,
+      "sha256": "4467385017486581e7be1a6d592b5830ae198598356e7ff84284c7284ef6d1f3",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 389511,
-      "sha256": "ef14a03c50edf9e53d28c2195fb79549df4489c7f68397fb5868e62d8d352c42",
+      "bytes": 391378,
+      "sha256": "59aa10f5a80b6264fa830cd3d613b3f12894dff5e6c010c56080896d364fc4b8",
       "mode": "100644"
     },
     {
@@ -2338,8 +2338,8 @@
     },
     {
       "path": "Sources/BarenCore/Math.swift",
-      "bytes": 11856,
-      "sha256": "c860b832419c27efeca56070628be6adbd5b4880c5b89b26d425e78bdb5935fb",
+      "bytes": 12527,
+      "sha256": "e4d9a7e2e43be8dac73eabaaf627846ef121b74c6cc95cb09b37f9364a1f1d03",
       "mode": "100644"
     },
     {
@@ -2374,20 +2374,20 @@
     },
     {
       "path": "Sources/BarenCore/MathList.swift",
-      "bytes": 21258,
-      "sha256": "97ed5f168c29357839f04efb246b2edae03144164d94a3f7cadf1d2a415a3c4b",
+      "bytes": 21573,
+      "sha256": "603f99676f97258ccf19cf41178607f706797399b194a295dd9f52908bbccbe4",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathOperators.swift",
-      "bytes": 4880,
-      "sha256": "4aa3db1dcef826cabac66a42804950f05baa7ef9f09936aa6caba67254ab2952",
+      "bytes": 5104,
+      "sha256": "18a91762edf5a1a8ebbcee6e3a67237a4aaad527005c8930bc4e3386f7788520",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathSymbols.swift",
-      "bytes": 5492,
-      "sha256": "ed28a8825a990f60486c45df6c46ffea70f37fa1ef8724f0bfc969ab3491b58b",
+      "bytes": 7478,
+      "sha256": "01e1ba6daa647be96b80d6bacd3fee2d1a8f82414f1aac327ad629ef48700676",
       "mode": "100644"
     },
     {
@@ -4732,8 +4732,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HookOrderingTests.swift",
-      "bytes": 1591,
-      "sha256": "1128799f96a6965ca85289f1c66ddadfa5ed414fd692f0dbf2b2cb1c551eaca7",
+      "bytes": 4184,
+      "sha256": "b770b490d04b05d1648556bb682230da382f31c8fa2ea1ead3f286a66b6cc0fa",
       "mode": "100644"
     },
     {
@@ -5002,14 +5002,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathDeclarationsTests.swift",
-      "bytes": 3576,
-      "sha256": "4b59fdfa780ea50dfc91f690f4fa61275aaa44a60392b841250c792dd5e390f4",
+      "bytes": 3994,
+      "sha256": "55ab4f3b8e9efdf84d0c7441f6a12c7c5cdd41e9404cca7c7fcbb6727743731e",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/MathDelimiterTests.swift",
-      "bytes": 7828,
-      "sha256": "8017051a855833ca7d311f3f0e086453e3d562a214f222a2bfaa924daa49381a",
+      "bytes": 10382,
+      "sha256": "3a9fe73365a08dd8d92a37a36a5a4a5eed3ee0589381a5b4c02f7be210784251",
       "mode": "100644"
     },
     {
@@ -5104,8 +5104,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 69781,
-      "sha256": "c9dff9f5ac8a566be78de326578587f0139a64fd3e790f3aa0edac8be728a964",
+      "bytes": 81460,
+      "sha256": "64bc0db4c0d1d31262211bf03337adf841a8a36c54b6d3c72b3e8f40fdc0687d",
       "mode": "100644"
     },
     {
@@ -18819,6 +18819,468 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-binary-relations/README.md",
+      "bytes": 613,
+      "sha256": "fad6e438374721e0d0c0f06156a7801d663e6f84622f5809f872bfdd51ee357b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/ams.tex",
+      "bytes": 308,
+      "sha256": "1d801c61548be4e92294b7d5de517367bf59c8aa92c1be2d7dacdf763d648801",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/binary.tex",
+      "bytes": 1118,
+      "sha256": "042477b365727f768a6353f81ced531b31e3301af6e52b7668d049b4c17bc1e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/expected.json",
+      "bytes": 4584,
+      "sha256": "327dfafb63f8e0dea95413aacbd6b9b7f518f497faa7cc17d766492700ab96d0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/harpoons.tex",
+      "bytes": 578,
+      "sha256": "9665431f858b33115576d42f1d27c27df22c629bf329b19c92f12ba4247e458b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/meaning.tex",
+      "bytes": 505,
+      "sha256": "7ba45f2b5c6a4b8d701273551321278488896ec7511e42a2fa03dadab5b0d132",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/notation.tex",
+      "bytes": 251,
+      "sha256": "99eb1b0bb3987f56133d4ba42ee3a3c87008be394718b08cfbf88fb14252e9c3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/orders.tex",
+      "bytes": 598,
+      "sha256": "15aa94d8331cedb9dd55cd0152900f52efe062a96fbe8e1d48b173fb1ba31303",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/relations.tex",
+      "bytes": 536,
+      "sha256": "754b944e51a4c2545342f800128f1a3689a4df1d4ee30d1d75ef119319000f3e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/script.tex",
+      "bytes": 257,
+      "sha256": "b4c7985166ec0230afc5528cd27c283aeea3dffc77979e5ddab3b4ac25e92ae2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/stack-types.tex",
+      "bytes": 256,
+      "sha256": "b3ff6992cd0ed7e5b9465e3e3fa9be84dce9caef2219822afbf29f2598baaec1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/stack.tex",
+      "bytes": 252,
+      "sha256": "a1b0fc597a434eeb95375b40956f98573e590c1f759011ea145b1120d3655878",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/README.md",
+      "bytes": 1937,
+      "sha256": "7366f9e90324d172a114391d441b9605496d8ff840d0690a9fcc9f707c7fde6c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/align.tex",
+      "bytes": 198,
+      "sha256": "ef05a677b47e2fca49e9fab678c43dff5ad78bae00eeea10f4cac68d24336f24",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/alternate.tex",
+      "bytes": 152,
+      "sha256": "72dfc2f15632fa816052e86a100bc54b6f779850bd3839041569c67d3c87bb2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption0.tex",
+      "bytes": 179,
+      "sha256": "b5b758bad529e6dfb663574cae74227c6353ea28df9a07498becbf2e6bc9c901",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption1.tex",
+      "bytes": 187,
+      "sha256": "35fcd3ba08f7466f3aa33a7aa4a2d6684637c8dba42c57e28252477c8bb2ad2d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/caption2.tex",
+      "bytes": 168,
+      "sha256": "370726ac8600ebeb4a23049bbc3328729c7cabb55c5eca768738926cdc369e8f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/capture.tex",
+      "bytes": 140,
+      "sha256": "f8cab11aeeec67f0b80c0bd0f540ad0d386a24d405cc8d7ccc2b31d0d53fa30e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/choice.tex",
+      "bytes": 186,
+      "sha256": "ef9960e51eaef7a9bba0238422db87d13db5ad8214d0e5f4bfab18f58802c8da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/direct.tex",
+      "bytes": 131,
+      "sha256": "0040b914788075b5aeb675c675a462b45ee9f99b6684ca5aec1374c6118f5b1a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/display.tex",
+      "bytes": 161,
+      "sha256": "74d1195209ce16ed0268ee94bda7629fed1f730f99bb9bf526329f4592261c5c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/duplicate.tex",
+      "bytes": 142,
+      "sha256": "f9991423f099b49774b87719ca947d4e543549759195d23c562b96293200eb28",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/eqno.tex",
+      "bytes": 143,
+      "sha256": "a1ff5b3731daae0dfd06ba989b4c977c59a5cc0a5a566c13af509084c0962cbc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/expected.json",
+      "bytes": 31264,
+      "sha256": "75573be5ab366d9ed99f0ffb00893bf571420eb103f30d864bd5e7d5c03b8755",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/foot.tex",
+      "bytes": 139,
+      "sha256": "77dd964c954edff09427146f2a48cc1071cf76d71b0f192c0540e5ecf3d88f7e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/grouped.tex",
+      "bytes": 194,
+      "sha256": "0fe364e19043c51034e69de44a84f6e2a8c2123b5c175fc74697895dc3325e63",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/inline.tex",
+      "bytes": 237,
+      "sha256": "30cab5134a86b753e2e6ab7269ad059b7a25e2255bfaa26adf8ec0aa6d82accc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/landscape.tex",
+      "bytes": 178,
+      "sha256": "1b458d09a358eb3cc6e2d08648d8255fc836a57a73ebba1a796a99043fe8e49c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/late.tex",
+      "bytes": 157,
+      "sha256": "2b74b218bef6e2821b20221c9aac74165eadf570ac3c291208b137e47de00dbd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/leaders.tex",
+      "bytes": 136,
+      "sha256": "701c27c68ca25258613461991603205acfb7a53b35600979d2824edff435d14e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/leqno.tex",
+      "bytes": 143,
+      "sha256": "217ab748690c75e63e4b670a997ed043b1750a4730f69afc3f032bb56c26517e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/math-nested.tex",
+      "bytes": 122,
+      "sha256": "0f5084f2d19ef5f6a0b2849d0c54fc0ea7cc0c5d713ab5e25a270f94f9c360d8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/multiline.tex",
+      "bytes": 155,
+      "sha256": "695e5bb5b8b69421d44d4bfcf0cb74d96df6013b24268e971a00967468fb832a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/nested.tex",
+      "bytes": 204,
+      "sha256": "63a9c075603cf148f8dcec376f777048dec3a367943ad03affaa60ac700a2882",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/null.tex",
+      "bytes": 158,
+      "sha256": "c60a6ea6ecdb72136416bc1c43c9e28bc1269c554180a67c62990524e2ebea35",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/pages.tex",
+      "bytes": 241,
+      "sha256": "5e28987b5cb57fa26e3b69a5f9818e53817ecf248cd4c8afaf92d42844af1fbd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/pair.tex",
+      "bytes": 134,
+      "sha256": "b089d34ce8384e03328fd8559ca50f65d4fccea32e21e7d1fec337c5f479146e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-held.tex",
+      "bytes": 338,
+      "sha256": "abe4570ecccf555b122e80efa4b0fd1e6a34adc5b0bf6c03e3a21f2dd9225ad7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-math.tex",
+      "bytes": 349,
+      "sha256": "c3dd8e3c369e3f298e08b7ec9b6b6845dda4335f2bd96916622fa7da8ab1b8de",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/recover-vbox.tex",
+      "bytes": 344,
+      "sha256": "4d07c3324e54c8280bd5bc4a744a42ecd225c6c5206e249851549fa31a0e1231",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/repeat.tex",
+      "bytes": 126,
+      "sha256": "48528f26879dc89874b338358767e230bd7ce6d090f6e54af7b7172ab03dcf84",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/reuse.tex",
+      "bytes": 139,
+      "sha256": "7da5e2bc0b745bebd351f82ff0e903f1a9c6317ac478847742f023998c3bfa77",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/rotate.tex",
+      "bytes": 147,
+      "sha256": "2f0a1db6a4ea1fd8e7ccd7ecad81dc6f955cad1fd732d4be7602e52c7cfdcb32",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/rotbox.tex",
+      "bytes": 150,
+      "sha256": "9c622279aaf8b71a306c7f2c2ced5b37dd72686f2a2d81f7514d23cdc76b1eb2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/same-choice.tex",
+      "bytes": 198,
+      "sha256": "9bbf8e6c4601e51c51b01da98a1177d5d4538654dab29bd853a45aeb11cfb362",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/saved.tex",
+      "bytes": 260,
+      "sha256": "d77538ac07cab72f87487912efff980bbf2ac2028835d6b414fe908aed5758dc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/shift.tex",
+      "bytes": 226,
+      "sha256": "75bd2c7bb3cb1c472762cb637ca1c7bf0602411cfde010652a765e17593084f9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/shifted.tex",
+      "bytes": 128,
+      "sha256": "8f11bdcb65e5614384620e0f076daf35fcec5f59fe3f0943b1e58ec3bb6e01c5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/splitpos.tex",
+      "bytes": 183,
+      "sha256": "f079a5c45f5ca1c6894269c1e27918368fc2e440077c890de042c7f30cfba2cc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/suppressed.tex",
+      "bytes": 122,
+      "sha256": "330b87aba3774f050dbbe31cdb78bf50eda1064273c95a8a3b4588418e10f3b4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vcommands.tex",
+      "bytes": 292,
+      "sha256": "6158baf03d592dde644c9a56b10a3b63da175fda84e64282bc51ff528d149f00",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-app.tex",
+      "bytes": 165,
+      "sha256": "19549271e1094fc9287d52898e026e6612c42a10b713c2657a1aa5ce74e23d9d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-caption.tex",
+      "bytes": 459,
+      "sha256": "31c914ad3b35185502e2dbd5f19d76dd56d269ead2f1ba10c9c92cedaa393919",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-copy.tex",
+      "bytes": 199,
+      "sha256": "949b8d0401330639cbfab42f4dd38682ab6c4c3ba175923374372c62461edd2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-drop.tex",
+      "bytes": 138,
+      "sha256": "c2478da3f5501bb0462ed442146beeddbf7a4a49748f814a90338d914ec5b06b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-duplicate.tex",
+      "bytes": 143,
+      "sha256": "f34bc6b4edd235cd67057ac3547ef11222f88eda9d99121f7ba5fe7bff7b4a2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-hook.tex",
+      "bytes": 186,
+      "sha256": "ce55d4f191803ec9817840c31d5ef5a288b95377f154c6768ed31df65dea8dd7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-label.tex",
+      "bytes": 144,
+      "sha256": "d52dde626d43b61757823c0cddde6ab7f53a66be4ded9a038a2226e024e96078",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-measure.tex",
+      "bytes": 226,
+      "sha256": "3c6a69a0344768f6bc7cf61d4a259d1b1a0f0f6c44527213a94842f16c2a0de9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-nested.tex",
+      "bytes": 134,
+      "sha256": "4953f8a4ed6a547077c2788763982d0bc28f704f24816fb742382c576db44917",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-nowrite.tex",
+      "bytes": 133,
+      "sha256": "73b3390b8f2276fa5bdea85c20af6682b8b2046bcc8370069a4fd6428f3354be",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-repeat.tex",
+      "bytes": 140,
+      "sha256": "5dda4e5a4af4588a73fe809cc41427f40a0a49aecd8c8086cb0d732b3f909c28",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical-unpack.tex",
+      "bytes": 129,
+      "sha256": "4b155dd517d56fb6353408bf1f58b9a03e99e845cbab519bed707cb2bbd1c6dc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vertical.tex",
+      "bytes": 138,
+      "sha256": "b0a534795dde7accee96c8aa26fe291d62973441a1a24b8754c998dda93df1d9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vrule-alias.tex",
+      "bytes": 180,
+      "sha256": "78aa16e9cc3dfc142eeacb15fb3bc0edc6360bbfd52fe410bd38ed2a3225e0f9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-box-destinations/vrule-entry.tex",
+      "bytes": 164,
+      "sha256": "b984d99231ebf57201ae8692667bff45c5ae09f6e4476c24966569e383ae2969",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/README.md",
+      "bytes": 795,
+      "sha256": "c195cbbe4c360dbdd278f5ff4423c94f609d6af4b52d3581295d51c604d6d215",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/again.tex",
+      "bytes": 807,
+      "sha256": "843c731642bf9ec94c21fac7b20e91cc36c344147bdee97b481ed7185465435b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/control.tex",
+      "bytes": 758,
+      "sha256": "c9681cb0e619b29daffb5e122612493f5e01664ed3f743461f3d01c9ade56129",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/direct.tex",
+      "bytes": 532,
+      "sha256": "f9bad616ad79cd86ac3144cd32b617f07541b22e6380225bef61c8f22d64b5fb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/expected.json",
+      "bytes": 3929,
+      "sha256": "dbef2f3ecd6382a391fa6d8e1e1c5e13f3cba101e51b855cde08e103e3a7605d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/nested.tex",
+      "bytes": 800,
+      "sha256": "ba010c7159838ffbc3ce2d0a39e3b2632dc8cc4fa755f9c7bebc41a698c9790c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/preamble-comment.tex",
+      "bytes": 328,
+      "sha256": "a4dc742ebec58069bbd56983e6f8ba25010806fbf5308c0e3ee21d4b38ec54d3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/rebuilt-nested.tex",
+      "bytes": 525,
+      "sha256": "f3593f234d3242d8617fc8645e91c9e6d0e336a7199babde86de901d3b26778f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/rebuilt.tex",
+      "bytes": 495,
+      "sha256": "a468c12c0647e45bd0ee73ac36ce4fce742b13b1c238bbb8cdd74d10f541a5bb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-collected-environments/split.tex",
+      "bytes": 188,
+      "sha256": "6dc9f3ce02b76dc95d3f6c2727024f55d26e9fb4a5e9d37437e0e7df0e5ff3e7",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-delimiters/README.md",
       "bytes": 1407,
       "sha256": "9dca209ae2fdfeeffeae9ef084546baec014f6c825a946aa3fb100672d280f5f",
@@ -18954,6 +19416,42 @@
       "path": "Tests/Fixtures/math-negation/top-bottom.tex",
       "bytes": 394,
       "sha256": "8ec0a22e24c2903680dab66c244d51d7eee77891295031c7b6894d26d19de239",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/README.md",
+      "bytes": 637,
+      "sha256": "6300c7d8039bdef0234bea2a7ebd78a107dfdc201d0eddb9911eed8c4d5a8888",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/expected.json",
+      "bytes": 1415,
+      "sha256": "fc9f3a51f431c9be81ce0c7d57534fc5a3c102b18f3ecd99e731bac37ff31bb4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/kern.tex",
+      "bytes": 248,
+      "sha256": "7ea58e1ff517031bdc4400851abf7a2e827c71cae61147afd748a0530b5186c2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/limits.tex",
+      "bytes": 259,
+      "sha256": "156f2d3b02179c1a53890bcdd5dd491e6d4988f118bafc9d5e86cab71156d5ca",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/nucleus.tex",
+      "bytes": 352,
+      "sha256": "1d1a0ed3c87ba00ddda7c0e5bb958c01320130f9feaf29d6cc553040450840d0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/scripts.tex",
+      "bytes": 237,
+      "sha256": "8c601e0b0ec240fc597866bd228763525ad0fcfd6d789e9fed6926e3059d37a0",
       "mode": "100644"
     },
     {
@@ -31822,8 +32320,8 @@
     },
     {
       "path": "Tools/deferred_destinations.py",
-      "bytes": 2322,
-      "sha256": "ebf7415eb389f108d93239dc4aa01f24636ba76a6f49aa870444a5fbfcd23f5a",
+      "bytes": 2331,
+      "sha256": "f20327e726d76084b586fdc261e60eb990bce95422da21f8c11a2bb5428d31a4",
       "mode": "100644"
     },
     {
@@ -32451,9 +32949,33 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_math_binary_relations.py",
+      "bytes": 1574,
+      "sha256": "34b9a63882c6eaa03440400891bc111226746194be6429126ae3abcf1bbb7f4b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_box_destinations.py",
+      "bytes": 7073,
+      "sha256": "884d74350d4dff5e527f8203a7b9dfc37cb255098596dbd31cf7c12b448ad5a5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_collected_environments.py",
+      "bytes": 1569,
+      "sha256": "dbae75a19dd23d3621c83d287f111f9580066f471d02d2eacfbd0dabbdf865ed",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_math_font_identifiers.py",
       "bytes": 1551,
       "sha256": "a49ef985e7915a33bbf4530edd0e8cf1f6308ab7b08e75abec1bd61fb1e11598",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_operator_nuclei.py",
+      "bytes": 1582,
+      "sha256": "6ef606ca402be4a8f08c3de6a04a20b3471724a740473eb649fce815d81d52d0",
       "mode": "100644"
     },
     {

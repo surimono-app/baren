@@ -29,6 +29,10 @@ extension EngineJob {
                 lines.append(#"\DeclareRobustCommand\\#(size)\#(suffix){\\#(atom)\\#(size)}"#)
             }
         }
+        for (name, symbol) in MathSymbol.binaryAndRelationSymbols.sorted(by: { $0.key < $1.key }) {
+            lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
+        }
+        lines.append(#"\DeclareRobustCommand\stackrel[2]{\mathrel{\mathop{#2}\limits^{#1}}}"#)
         return lines.joined(separator: "\n")
     }()
 

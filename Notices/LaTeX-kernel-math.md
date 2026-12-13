@@ -2,6 +2,8 @@
 
 The mathematical symbol codes, selected standard macros, and font assignments in `EngineMathFormat.swift` follow LaTeX base's `fontmath.ltx` and `latex.ltx`. The original definitions are by The LaTeX Project, Frank Mittelbach, Rainer Schöpf, and other original contributors. Baren reorganizes these definitions as Swift format initialization that creates token lists AMS packages can save, inspect, and redefine. It does not distribute replacement files under the original LaTeX filenames.
 
+The supplementary binary and relation slots in `MathSymbols.swift` adapt the `fontmath.ltx` declarations from `fontdef.dtx`. The robust `\stackrel` macro is adapted from `ltmath.dtx`. Baren stores it as TeX tokens so later definitions and aliases remain observable.
+
 The `eqnarray`, `displaylines`, `displ@y`, line-ending, and equation-number macros derive from `ltmath.dtx`; font-substitution declarations and encoding-specific lists derive from `ltfssbas.dtx`; composite-character declarations derive from `ltoutenc.dtx`. These ported definitions retain the same license.
 
 The old-style font switch and math alphabet grouping controls adapt `ltfntcmd.dtx` and `ltfssdcl.dtx` (`\@fontswitch`, `\math@bgroup`, `\math@egroup`, and initial group selection). The controls remain redefinable and the family selection is stored in Swift.

@@ -141,6 +141,29 @@ extension Fragment {
         }
     }
 
+    // A later definition can become the first physical label when an
+    // output routine drops a column. Reattach it at the matching write
+    // inside this copy of the formula. A saved box can still be reused.
+    mutating func recoverMathDestinations(_ replacements: [Int: String]) {
+        guard !replacements.isEmpty, let formula,
+              formula.box.deferredOperationIDs.contains(where: { replacements[$0] != nil }) else { return }
+        var box = formula.box
+        box.paintOrder = []
+        for step in formula.box.paintOrder {
+            if step.kind == "rule" {
+                let rule = formula.box.rules[step.index]
+                if let id = rule.deferredIO, let name = replacements[id] {
+                    box.paintOrder.append(PaintStep(kind: "rule", index: box.rules.count))
+                    box.rules.append(MathRule(xSP: rule.xSP, ySP: rule.ySP, widthSP: 0, heightSP: 0,
+                                              rotationAnchorID: name))
+                }
+            }
+            box.paintOrder.append(step)
+        }
+        self.formula = InlineFormula(box, surround: formula.surround, closingSurround: formula.closingSurround,
+                                     discardableTail: formula.discardableTail)
+    }
+
     mutating func suppressDeferredMathWrites() {
         if let formula, !formula.box.deferredOperationIDs.isEmpty {
             var box = formula.box

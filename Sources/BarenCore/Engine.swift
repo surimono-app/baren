@@ -209,11 +209,11 @@ final class EngineJob {
         case simple = 1, hbox = 2, adjustedHBox = 3, vbox = 4, vtop = 5, alignment = 6, noAlign = 7
         case output = 8, math = 9, discretionary = 10, insertion = 11, vcenter = 12, mathChoice = 13, semiSimple = 14, mathShift = 15, mathLeft = 16
     }
-    var groups: [(kind: GroupKind, semi: Bool)] = []
+    var groups: [(kind: GroupKind, semi: Bool, localEnvironmentName: Bool)] = []
 
     func beginGroup(_ kind: GroupKind, semi: Bool) {
         saved.append(state)
-        groups.append((kind, semi))
+        groups.append((kind, semi, false))
     }
     var didFinishContents = false
     var beginningDocument = false
@@ -1055,6 +1055,15 @@ final class EngineJob {
         }
         if target == .control("@texttop"), case .macro = value { tracksColumnTopGlue = true }
         if case .macro(let macro) = value, macro.isOuter { hasDefinedOuterMacro = true }
+        if target == .control("@currenvir"), !groups.isEmpty {
+            // A collector may reopen its own group even when a parent
+            // has the same name. Track assignment, not a change in value.
+            if global {
+                for i in groups.indices { groups[i].localEnvironmentName = false }
+            } else {
+                groups[groups.count - 1].localEnvironmentName = true
+            }
+        }
         state.definitions[target] = value
         if state.implicitlyCreatedControls.contains(target) { state.implicitlyCreatedControls.remove(target) }
         if state.nativeNFSSFontCaches.contains(target) { state.nativeNFSSFontCaches.remove(target) }

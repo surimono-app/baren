@@ -194,6 +194,9 @@ struct HorizontalLeaderPacking {
                         throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
                     }
                 }
+                if fragment.formula?.box.rules.contains(where: { $0.rotationAnchorID != nil }) == true {
+                    throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
+                }
                 if fragment.formula?.box.rules.contains(where: { $0.dviEmptySpecial != nil }) == true {
                     throw EngineDiagnostic(point: point, reason: "An empty special inside horizontal leaders is unsupported")
                 }

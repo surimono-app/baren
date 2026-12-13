@@ -1,0 +1,17 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\typeout{SYM=\meaning\stackrel}
+\typeout{SYM=\meaning\setminus/\meaning\ll}
+\let\Difference\setminus
+\let\Above\stackrel
+\begingroup
+  \let\setminus\cup
+  \def\stackrel#1#2{#1\land #2}
+  \noindent $X\setminus Y\Difference Z\Above{!}{=}\stackrel{I}{J}$
+\endgroup
+\par\noindent $X\setminus Y\stackrel{ab}{\sim}Z$
+\ifx\Difference\setminus\typeout{SYM=restored}\fi
+\ifx\ni\owns\typeout{SYM=owns}\fi
+\ifx\land\wedge\typeout{SYM=and}\fi
+\end{document}

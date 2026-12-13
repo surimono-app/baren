@@ -346,6 +346,13 @@ extension EngineJob {
         guard let previous = saved.popLast() else { throw fail("Unexpected end of group") }
         let group = groups.popLast()
         guard group?.semi == semi else { throw fail("Mismatched group terminator") }
+        // The environment lives as long as the group that installed
+        // @currenvir. A body collector may consume its end tokens and close
+        // the group directly, without running the ordinary environment tail.
+        if environmentStack.last?.depth == saved.count + 1 { environmentStack.removeLast() }
+        if !refs.labelsInOpenBoxes.isEmpty, let labels = refs.labelsInOpenBoxes.removeValue(forKey: saved.count + 1) {
+            refs.boxedLabels.formUnion(labels)
+        }
         let deferred = afterGroupTokens.removeValue(forKey: saved.count + 1) ?? []
         // TeX discards tokens saved on the outer output group when fire_up
         // returns. Inner simple/vbox groups still insert theirs normally.
@@ -1395,7 +1402,7 @@ extension EngineJob {
             emit(.normalRunningFont(try runningFont(at: size)))
             if state.pageStyle == .headings { emit(.slantedRunningFont(try runningFont(at: size, slanted: true))) }
         case "end":
-            if document || !environmentStack.isEmpty {
+            if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()
                 let environment = try textValue(environmentTokens)
                 if environment != "document" { try endEnvironment(environment, nameTokens: environmentTokens); return }

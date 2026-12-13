@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/amsmath/amsmath.sty": "bcb034eb1b9ba90d62b9c33bb3d20ce3c906d00ae74a9f9baef81ddf14168458",
+      "tex/latex/comment/comment.sty": "27b76432648ff0c428cc0f435d9caa015880fb7d7fc02fbce45f284451a7e7ab"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "again.tex": {
+      "sha256": "843c731642bf9ec94c21fac7b20e91cc36c344147bdee97b481ed7185465435b",
+      "exit": 0,
+      "trace": [
+        "SYM=before/document/outer",
+        "SYM=begin/captured/outer",
+        "SYM=collected/captured/inside",
+        "SYM=aftergroup/document/outer",
+        "SYM=before/document/outer",
+        "SYM=begin/captured/outer",
+        "SYM=collected/captured/inside",
+        "SYM=aftergroup/document/outer",
+        "SYM=inner/wrapper/wrapper",
+        "SYM=normal/wrapper/wrapper",
+        "SYM=wrap-end/wrapper/wrapper",
+        "SYM=after-wrap/document/outer",
+        "SYM=done/document/outer"
+      ],
+      "errors": []
+    },
+    "control.tex": {
+      "sha256": "c9681cb0e619b29daffb5e122612493f5e01664ed3f743461f3d01c9ade56129",
+      "exit": 0,
+      "trace": [
+        "SYM=wrap-end/wrapper/wrapper",
+        "SYM=after-wrap/wrapper/wrapper",
+        "SYM=wrap-end/wrapper/wrapper",
+        "SYM=after-wrap/document/outer",
+        "SYM=done/document/outer"
+      ],
+      "errors": []
+    },
+    "direct.tex": {
+      "sha256": "f9bad616ad79cd86ac3144cd32b617f07541b22e6380225bef61c8f22d64b5fb",
+      "exit": 0,
+      "trace": [
+        "SYM=start/document/outer",
+        "SYM=in/captured/inside",
+        "SYM=collected/captured/inside",
+        "SYM=aftergroup/document/outer",
+        "SYM=done/document/outer"
+      ],
+      "errors": []
+    },
+    "nested.tex": {
+      "sha256": "ba010c7159838ffbc3ce2d0a39e3b2632dc8cc4fa755f9c7bebc41a698c9790c",
+      "exit": 0,
+      "trace": [
+        "SYM=before/wrapper/wrapper",
+        "SYM=begin/captured/wrapper",
+        "SYM=in/captured/inside",
+        "SYM=sub/captured/sub",
+        "SYM=collected/captured/inside",
+        "SYM=aftergroup/wrapper/wrapper",
+        "SYM=parent/wrapper/wrapper",
+        "SYM=wrap-end/wrapper/wrapper",
+        "SYM=after-wrap/document/outer",
+        "SYM=done/document/outer"
+      ],
+      "errors": []
+    },
+    "preamble-comment.tex": {
+      "sha256": "a4dc742ebec58069bbd56983e6f8ba25010806fbf5308c0e3ee21d4b38ec54d3",
+      "exit": 0,
+      "trace": [
+        "SYM=after",
+        "SYM=after",
+        "SYM=finished"
+      ],
+      "errors": []
+    },
+    "rebuilt-nested.tex": {
+      "sha256": "f3593f234d3242d8617fc8645e91c9e6d0e336a7199babde86de901d3b26778f",
+      "exit": 0,
+      "trace": [
+        "SYM=begin restart",
+        "SYM=begin restart",
+        "SYM=end restart/new",
+        "SYM=restored restart/new",
+        "SYM=end restart/new",
+        "SYM=restored shell/inside",
+        "SYM=closing inside"
+      ],
+      "errors": []
+    },
+    "rebuilt.tex": {
+      "sha256": "a468c12c0647e45bd0ee73ac36ce4fce742b13b1c238bbb8cdd74d10f541a5bb",
+      "exit": 0,
+      "trace": [
+        "SYM=begin restart",
+        "SYM=end restart/new",
+        "SYM=restored shell/inside",
+        "SYM=closing inside"
+      ],
+      "errors": []
+    },
+    "split.tex": {
+      "sha256": "6dc9f3ce02b76dc95d3f6c2727024f55d26e9fb4a5e9d37437e0e7df0e5ff3e7",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

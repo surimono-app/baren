@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\newenvironment{shell}{\def\word{inside}}{\typeout{SYM=closing \word}}
+\newenvironment{restart}{%
+  \endgroup
+  \begingroup\def\@currenvir{restart}%
+  \def\word{new}}{\typeout{SYM=end \@currenvir/\word}}
+\AddToHook{env/restart/begin}{\typeout{SYM=begin \@currenvir}}
+\AddToHook{env/restart/after}{\typeout{SYM=restored \@currenvir/\word}}
+\makeatother
+\begin{document}
+\begin{shell}\begin{restart}A\begin{restart}B\end{restart}C\end{restart}D\end{shell}
+\end{document}

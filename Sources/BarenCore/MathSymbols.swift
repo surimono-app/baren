@@ -12,7 +12,29 @@ struct MathSymbol {
         "otimes": Self(code: 0x220A, text: "⊗"), "oslash": Self(code: 0x220B, text: "⊘"),
         "odot": Self(code: 0x220C, text: "⊙")
     ]
+    static let binaryAndRelationSymbols: [String: Self] = [
+        "triangleleft": Self(code: 0x212F, text: "◁"), "triangleright": Self(code: 0x212E, text: "▷"),
+        "bigtriangleup": Self(code: 0x2234, text: "△"), "bigtriangledown": Self(code: 0x2235, text: "▽"),
+        "varbigtriangleup": Self(code: 0x2234, text: "△"), "varbigtriangledown": Self(code: 0x2235, text: "▽"),
+        "land": Self(code: 0x225E, text: "∧"), "lor": Self(code: 0x225F, text: "∨"),
+        "sqcap": Self(code: 0x2275, text: "⊓"), "sqcup": Self(code: 0x2274, text: "⊔"),
+        "uplus": Self(code: 0x225D, text: "⊎"), "amalg": Self(code: 0x2271, text: "⨿"),
+        "wr": Self(code: 0x226F, text: "≀"), "bigcirc": Self(code: 0x220D, text: "◯"),
+        "setminus": Self(code: 0x226E, text: "∖"), "sqsubseteq": Self(code: 0x3276, text: "⊑"),
+        "sqsupseteq": Self(code: 0x3277, text: "⊒"), "dashv": Self(code: 0x3261, text: "⊣"),
+        "vdash": Self(code: 0x3260, text: "⊢"), "nearrow": Self(code: 0x3225, text: "↗"),
+        "searrow": Self(code: 0x3226, text: "↘"), "nwarrow": Self(code: 0x322D, text: "↖"),
+        "swarrow": Self(code: 0x322E, text: "↙"), "succ": Self(code: 0x321F, text: "≻"),
+        "prec": Self(code: 0x321E, text: "≺"), "succeq": Self(code: 0x3217, text: "⪰"),
+        "preceq": Self(code: 0x3216, text: "⪯"), "ni": Self(code: 0x3233, text: "∋"),
+        "owns": Self(code: 0x3233, text: "∋"), "gg": Self(code: 0x321D, text: "≫"),
+        "ll": Self(code: 0x321C, text: "≪"), "asymp": Self(code: 0x3210, text: "≍"),
+        "smile": Self(code: 0x315E, text: "⌣"), "frown": Self(code: 0x315F, text: "⌢"),
+        "leftharpoonup": Self(code: 0x3128, text: "↼"), "leftharpoondown": Self(code: 0x3129, text: "↽"),
+        "rightharpoonup": Self(code: 0x312A, text: "⇀"), "rightharpoondown": Self(code: 0x312B, text: "⇁")
+    ]
     static let named = baseSymbols.merging(circledOperators) { original, _ in original }
+        .merging(binaryAndRelationSymbols) { original, _ in original }
 
     static let baseSymbols: [String: Self] = {
         var result: [String: Self] = [:]
