@@ -99,4 +99,14 @@ final class VerticalLeaderTests: XCTestCase {
         XCTAssertEqual(runs.filter { $0.text == "P" }.count, 7)
         XCTAssertEqual(runs.filter { $0.text == "Z" }.count, 7)
     }
+
+    func testStreamWritesAreSuppressedOnlyInsideTheRepeatedTiles() throws {
+        let doc = try typeset(#"""
+        \setbox0=\hbox{X\write16{PROBE:normal}}
+        \noindent A\vbox{\xleaders\copy0\vskip30pt}\copy0
+        \vbox{\cleaders\hbox{$X\write16{PROBE:math}$}\vskip25pt}B
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE:") }, ["PROBE:normal"])
+        XCTAssertGreaterThan(doc.pages.flatMap(\.runs).filter { $0.text == "X" }.count, 3)
+    }
 }

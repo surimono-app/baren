@@ -8,6 +8,7 @@ public struct PositionedRegisterBox: Sendable {
     let material: Int
     let width, height, depth, shift: Int64
     let writes: [Int: Int]
+    var suppressLeaderWrites = false
     var boxNode = false
     var lastboxShift: Int64 = 0
     var snapshot: StoredBoxSnapshot? = nil
@@ -256,9 +257,24 @@ extension EngineJob {
                 throw fail("Vertical leader replication limit exceeded", at: leader.source)
             }
             remainingVerticalLeaderCost -= Int(count) * weight
+            // A stream write in a tile never executes. A saved position
+            // does, at each copy, retaining the original operation identity.
+            let positions = try box.writes.filter { id in
+                guard let operation = io.storedWrites[id]?.operation else {
+                    throw fail("Missing operation in vertical leader box", at: leader.source)
+                }
+                if case .savePosition = operation { return true }
+                return false
+            }
+            let writes = try copyStoredOperations(positions, stored: true)
             for _ in 0..<count {
                 try spend()
-                parts.append(try positioned(box, shift: next + box.height, stored: true))
+                var tile = PositionedRegisterBox(material: box.material, width: box.width,
+                    height: box.height, depth: box.depth,
+                    shift: next + box.height + box.contentOffset, writes: writes)
+                tile.horizontalShift = box.horizontalShift
+                tile.suppressLeaderWrites = !box.writes.isEmpty
+                parts.append(tile)
                 next += plan.stride
             }
         }

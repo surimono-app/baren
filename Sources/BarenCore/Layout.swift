@@ -1647,7 +1647,15 @@ struct ParagraphLayout {
                 let start = word.fragments.count
                 try consume(.appendStoredBox(id: part.material, width: part.width, height: part.height,
                                              depth: part.depth, writes: part.writes, point))
-                for i in start..<word.fragments.count { word.fragments[i].shiftedBaselineSP += part.shift }
+                for i in start..<word.fragments.count {
+                    if part.suppressLeaderWrites {
+                        // The carrier is zero-width. Keep the packed span,
+                        // but remove this copy's write, including math writes.
+                        if case .write = word.fragments[i].mark { word.fragments[i].mark = nil }
+                        word.fragments[i].suppressDeferredMathWrites()
+                    }
+                    word.fragments[i].shiftedBaselineSP += part.shift
+                }
                 appendGap(-part.width - part.horizontalShift, at: point)
             }
             appendGap(width, at: point)
@@ -4309,14 +4317,20 @@ struct ParagraphLayout {
             ?? (StoredHorizontalBox.isCompactStrutMaterial(box.material) ? Word() : nil) else {
             throw EngineDiagnostic(point: source, reason: "Missing vertical leader box")
         }
-        guard box.writes.isEmpty, box.trailingAdjustments.isEmpty else {
-            throw EngineDiagnostic(point: source, reason: "A write or adjustment in vertical leaders is unsupported")
+        guard box.trailingAdjustments.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "An adjustment in vertical leaders is unsupported")
         }
         var weight = 1
         for fragment in word.fragments {
-            guard fragment.mark == nil, fragment.link == nil,
-                  fragment.formula?.box.destinations.isEmpty != false else {
-                throw EngineDiagnostic(point: source, reason: "A mark, link or destination in vertical leaders is unsupported")
+            switch fragment.mark {
+            case nil, .write, .savePosition: break
+            default: throw EngineDiagnostic(point: source, reason: "A mark or anchor in vertical leaders is unsupported")
+            }
+            guard fragment.link == nil, fragment.formula?.box.destinations.isEmpty != false,
+                  fragment.formula?.box.rules.contains(where: {
+                      $0.rotationAnchorID != nil || $0.dviEmptySpecial != nil
+                  }) != true else {
+                throw EngineDiagnostic(point: source, reason: "A link, special or destination in vertical leaders is unsupported")
             }
             if let formula = fragment.formula {
                 weight += max(1, formula.box.runs.count + formula.box.rules.count)
