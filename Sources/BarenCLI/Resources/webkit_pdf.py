@@ -56,9 +56,19 @@ const result = pages.map((page,index) => {
         }
         return {id:el.id, x:x-box.left, y:y-box.top};
     });
+    const driverDestinations = Array.from(page.querySelectorAll('[data-baren-dest-hex]'), el => {
+        const bp = name => {
+            const raw = el.getAttribute(name);
+            if (!raw || String(Number(raw)) !== raw) throw Error('Invalid hdvips destination coordinate');
+            return Number(raw);
+        };
+        return {nameHex:el.getAttribute('data-baren-dest-hex'),
+                xBP:bp('data-baren-dest-x-bp'), yBP:bp('data-baren-dest-y-bp')};
+    });
     const metrics = ir?.units === 'sp' ? ir.pages?.[index] : null;
     const toBP = sp => sp / 65536 * 72 / 72.27;
-    return {width:box.width, height:box.height, text, links, anchors,
+    return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
+        hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
         namedDestinations: (metrics?.anchors || []).map(anchor => anchor.id),
         logicalWidthBP:metrics ? toBP(metrics.widthSP) : box.width*.75,
         logicalHeightBP:metrics ? toBP(metrics.heightSP) : box.height*.75,
@@ -660,12 +670,60 @@ def restore_ligatures(writer, unicode_plan=None):
     return summary
 
 
+def install_driver_destinations(writer, pages):
+    """Merge the driver's byte-string targets without a DOM-coordinate conversion."""
+    from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject, NullObject
+    targets = {}
+    for index, page in enumerate(pages):
+        rows = page.get('driverDestinations', [])
+        if not isinstance(rows, list):
+            raise ValueError('Invalid hdvips destination list')
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'nameHex', 'xBP', 'yBP'}:
+                raise ValueError('Invalid hdvips destination')
+            name = row['nameHex']
+            if not isinstance(name, str) or len(name) > 2048 or not re.fullmatch(r'(?:[0-9a-f]{2})*', name):
+                raise ValueError('Invalid hdvips byte name')
+            key = bytes.fromhex(name)
+            coords = (row['xBP'], row['yBP'])
+            if not all(type(v) in (int, float) and abs(v) <= 4_000_000 for v in coords):
+                raise ValueError('Invalid hdvips coordinates')
+            if key in targets or len(targets) >= 65535:
+                raise ValueError('Duplicate or excessive hdvips destinations')
+            dest = ArrayObject([writer.pages[index].indirect_reference, NameObject('/XYZ'),
+                                FloatObject(coords[0]), FloatObject(coords[1]), NullObject()])
+            targets[key] = (ByteStringObject(key), dest)
+    count = len(targets)
+    if count:
+        # A PDF name tree is sorted by the actual encoded bytes, not by
+        # Unicode code point. Even an empty byte string is a valid key.
+        existing = writer.get_named_dest_root()
+        for index in range(0, len(existing), 2):
+            title = existing[index]
+            if isinstance(title, bytes):
+                raw = bytes(title)
+            else:
+                # pypdf 3.17 can return an unhashable bytearray and can
+                # shorten a BOM-prefixed key on write. A matching GoTo in
+                # another object must never be stranded by that conversion.
+                raw = bytes(title.get_encoded_bytes())
+                if title.autodetect_utf16 and bytes(title.original_bytes) != raw:
+                    raise ValueError('PDF writer would change a UTF-16 destination name')
+            if raw in targets:
+                raise ValueError('Conflicting PDF destination names')
+            targets[raw] = (title, existing[index + 1])
+        del existing[:]
+        for key in sorted(targets):
+            existing.extend(targets[key])
+    return count
+
+
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     """Keep WebKit's page streams; restore page boundaries and navigable links."""
     try:
         from pypdf import PdfReader, PdfWriter, Transformation
         from pypdf.annotations import Link
-        from pypdf.generic import ArrayObject, Destination, Fit, NameObject, RectangleObject, TextStringObject
+        from pypdf.generic import ArrayObject, ByteStringObject, Destination, Fit, NameObject, RectangleObject, TextStringObject
     except ImportError as exc:
         raise RuntimeError("Install python3-pypdf (pypdf 3.17 or later) for logical PDF export") from exc
     pages = report['pages']
@@ -720,6 +778,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     # Only compiler-declared targets become public PDF destinations. Other DOM
     # ids (including SVG clip paths) are still available for local HTML links.
     if names:
+        mixed_names = any(page.get('driverDestinations') for page in pages)
         existing = writer.get_named_dest_root()
         for i in range(len(existing) - 2, -1, -2):
             if str(existing[i]) in names:
@@ -730,8 +789,25 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             index, x, y = destinations[name]
             title = TextStringObject(name)
             dest = Destination(title, writer.pages[index].indirect_reference, Fit.xyz(left=x, top=y))
-            writer.add_named_destination_array(title, dest.dest_array)
-    report['pdf_named_destinations'] = len(names)
+            if mixed_names:
+                # Match the DVI writer at creation time. Existing name-tree
+                # keys keep their own serialization. The links rebuilt below
+                # use explicit page destinations, independent of string decoding.
+                existing.extend([ByteStringObject(name.encode('utf-8')), dest.dest_array])
+            else:
+                writer.add_named_destination_array(title, dest.dest_array)
+    report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
+    for index, page in enumerate(pages):
+        info = page.get('hdvipsDocInfo')
+        if info is None:
+            continue
+        if index or info != 'default':
+            raise ValueError('Invalid hdvips document information')
+        # Like Ghostscript, retain the actual PDF producer. The driver names
+        # Distiller in its default pdfmark even when another writer is used.
+        writer.add_metadata({'/Creator': 'LaTeX with hyperref', '/Title': '', '/Subject': '',
+                             '/Author': '', '/Keywords': ''})
+        report['pdf_hdvips_document_info'] = info
     # Rebuild link annotations from the same document as the painted pages.
     # Old ones may be absent on GTK, or present on future print backends.
     for page in writer.pages:
@@ -758,7 +834,11 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
                 annotation = Link(rect=rect,url=href)
             else:
                 continue
-            writer.add_annotation(page_number=index,annotation=annotation)
+            written = writer.add_annotation(page_number=index,annotation=annotation)
+            if href.startswith('#'):
+                # Older pypdf versions leave an integer page index in local
+                # GoTo arrays. PDF requires an indirect reference here.
+                written['/Dest'][0] = writer.pages[target].indirect_reference
             links += 1
     if 'pdf_document_view' in report:
         report['pdf_document_view_applied'] = apply_document_view(writer, report['pdf_document_view'])

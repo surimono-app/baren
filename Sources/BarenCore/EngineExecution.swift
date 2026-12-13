@@ -708,7 +708,7 @@ extension EngineJob {
         case "insert": try insertColumnFootnote(at: t.point)
         case "setbox": try startStoredBox(global: global, at: t.point)
         case "box", "copy":
-            let index = try countIndex()
+            let index = try boxIndex()
             if let box = state.boxes[index] {
                 if name == "box" { takeBox(index) }
                 try appendStoredBox(box, at: t.point)
@@ -718,7 +718,7 @@ extension EngineJob {
         case "moveright", "moveleft":
             throw fail("Horizontal box movement outside a packed vertical list is unsupported", at: t.point)
         case "wd", "ht", "dp":
-            let register = try countIndex()
+            let register = try boxIndex()
             try setDimension(.box(register, BoxDimension(rawValue: name)!), scanDimension(), global: global)
             try finishAssignment()
         case "hbox":
@@ -1244,7 +1244,16 @@ extension EngineJob {
                 guard !isPackingRunningHead, !inMathMode else {
                     throw fail("An empty special in this mode is unsupported", at: t.point)
                 }
-                if try !queueExplicitOutputNode(.emptySpecial(t.point), at: t.point) { emit(.emptySpecial(t.point)) }
+                if try !queueExplicitOutputNode(.positionedSpecial(.empty, t.point), at: t.point) {
+                    emit(.positionedSpecial(.empty, t.point))
+                }
+            } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: t.point) {
+                guard !isPackingRunningHead, !inMathMode else {
+                    throw fail("A hyperref position in this mode is unsupported", at: t.point)
+                }
+                if try !queueExplicitOutputNode(.positionedSpecial(.hyperref(value), t.point), at: t.point) {
+                    emit(.positionedSpecial(.hyperref(value), t.point))
+                }
             } else if let paper = try dviPaperSpecial(payload, at: t.point) {
                 guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
                 guard engineProfile.usesPDFTeXPrimitives else {

@@ -74,7 +74,7 @@ extension EngineJob {
         let consumedRegister: Int?
         switch primitiveName(operand) {
         case "box", "copy":
-            let register = try countIndex()
+            let register = try boxIndex()
             guard let stored = state.boxes[register] else { return }
             box = stored
             consumedRegister = primitiveName(operand) == "box" ? register : nil

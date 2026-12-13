@@ -75,7 +75,7 @@ enum PackedVerticalNode: Sendable {
     case mark(TeXPageMark, SourcePoint)
     case deferredIO(Int, savesPosition: Bool, SourcePoint)
     case color(DVIColorSpecial, SourcePoint)
-    case emptySpecial(SourcePoint)
+    case positionedSpecial(PositionedDVISpecial, SourcePoint)
     case destination(String, SourcePoint)
     case pgfDeclaration(PGFSpecial)
 }
@@ -118,7 +118,7 @@ extension EngineJob {
         try checkRunningHeadToken(token)
         switch primitiveName(token) {
         case "box", "copy":
-            let index = try countIndex()
+            let index = try boxIndex()
             let box = state.boxes[index]
             if primitiveName(token) == "box" { takeBox(index) }
             return box
@@ -334,7 +334,7 @@ extension EngineJob {
     }
 
     private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
-        let index = try countIndex()
+        let index = try boxIndex()
         guard let box = state.boxes[index] else { return [] }
         guard let contents = box.verticalList else { throw fail("Cannot unbox a horizontal box in a vertical list") }
         if remove { takeBox(index) }
@@ -379,7 +379,7 @@ extension EngineJob {
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: source)
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
             case .destination(_, let source): throw fail("Unboxing a packed destination onto the outer vertical list is unsupported", at: source)
-            case .emptySpecial(let source): emit(.emptySpecial(source))
+            case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
@@ -472,7 +472,12 @@ extension EngineJob {
                     guard !isPackingRunningHead else {
                         throw fail("An empty special in a running head is unsupported", at: token.point)
                     }
-                    verticalBoxLevels[level].nodes.append(.emptySpecial(token.point))
+                    verticalBoxLevels[level].nodes.append(.positionedSpecial(.empty, token.point))
+                } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
+                    guard !isPackingRunningHead else {
+                        throw fail("A hyperref position in a running head is unsupported", at: token.point)
+                    }
+                    verticalBoxLevels[level].nodes.append(.positionedSpecial(.hyperref(value), token.point))
                 } else if let instruction = try driverColorSpecial(payload, at: token.point) {
                     verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
                 } else if let special = try PGFSpecial.parse(payload, at: token.point),
@@ -609,7 +614,7 @@ extension EngineJob {
                 depth = 0
                 elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -669,8 +674,8 @@ extension EngineJob {
             case let .destination(name, point):
                 let carrier = verticalDestinationMaterial(name, at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
-            case .emptySpecial(let point):
-                let carrier = verticalEmptySpecialMaterial(at: point)
+            case .positionedSpecial(let value, let point):
+                let carrier = verticalSpecialMaterial(value, at: point)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .pgfDeclaration(let special):
                 let carrier = verticalPGFDeclarationMaterial(special)

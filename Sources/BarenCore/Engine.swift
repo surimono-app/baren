@@ -280,6 +280,9 @@ final class EngineJob {
     var firstPageDVIMaterial: [TeXToken] = []
     var firstPageDVIPaper: PDFMediaRegisters?
     var dviHeaderFiles: [String] = []
+    var hdvipsPaper: PDFMediaRegisters?
+    var hdvipsFirstPage: DVIHyperrefSpecial?
+    var hdvipsPagePatches: [DVIHyperrefSpecial] = []
     var dviPGFPrologs: [Int] = []
     var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]

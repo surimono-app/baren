@@ -80,6 +80,14 @@ public indirect enum EngineEvent: Sendable {
     case flushFloats
     case pageBreak
     case emptySpecial(SourcePoint)
+    case hyperrefSpecial(DVIHyperrefSpecial)
+
+    static func positionedSpecial(_ value: PositionedDVISpecial, _ source: SourcePoint) -> Self {
+        switch value {
+        case .empty: return .emptySpecial(source)
+        case .hyperref(let special): return .hyperrefSpecial(special)
+        }
+    }
     case colorSpecial(DVIColorSpecial, SourcePoint)
     case pgfSpecial(PGFSpecial, SourcePoint)
     case dviPaperSpecial(DVIPaperSpecial, SourcePoint)

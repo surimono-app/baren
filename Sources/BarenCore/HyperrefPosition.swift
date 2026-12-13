@@ -1,7 +1,7 @@
-// Finite hdvips position instructions. These types are intentionally not wired
-// into the manuscript dispatcher until shipped-prolog validation, physical
-// DVI movement, Reader transforms and every exporter can preserve the protocol.
-// The current compiler continues to reject these specials explicitly.
+// Finite hdvips position instructions for the latex / DVI route and the
+// standard profile when the document selects this hyperref driver.
+// Parse into data when packing material. Prolog lifetime and driver coordinates
+// are resolved only for the shipped document after the final Reader transform.
 
 struct HyperrefDestinationName: Hashable, Sendable {
     let bytes: [UInt8]

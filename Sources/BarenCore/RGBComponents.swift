@@ -55,6 +55,8 @@ extension GlyphRun {
 
 extension PageRule {
     mutating func setInk(_ components: RGBComponents?) {
+        // A position marker moves with the colored box but paints no ink.
+        guard dviHyperref == nil else { return }
         fillRGB = components?.packed
         fillRGBComponents = components?.unquantized
     }

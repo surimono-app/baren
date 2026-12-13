@@ -47,9 +47,8 @@ struct DVIPaperEncoding: Equatable, Sendable {
 
 /// The finite, unrotated tex.pro numerical path used by dvips at 600 dpi and
 /// the pinned Ghostscript pdfwrite device at 720 dpi, with magnification 1000.
-/// This is a coordinate prerequisite, not an implementation of H.S specials.
-/// It deliberately takes emitted DVI paper data, never a PDF MediaBox, and does
-/// not select a named paper, change the physical Reader frame, or interpret PS.
+/// The writer selects either its explicit dimension payload or the driver's
+/// named A4 paper. Neither path uses the rounded PDF MediaBox as input.
 struct Dvips600PageGeometry: Equatable, Sendable {
     struct Point: Equatable, Sendable {
         let x: Float
@@ -62,7 +61,7 @@ struct Dvips600PageGeometry: Equatable, Sendable {
     let scale: Point
     let translation: Point
 
-    init(paper: DVIPaperEncoding) throws {
+    init(paper: DVIPaperEncoding, namedA4: Bool = false) throws {
         // papersiz.c rejects parameters beyond this range. Preserve the
         // writer's own wider integer bound; the driver model is more limited.
         guard paper.width.dvipsSP > 0, paper.height.dvipsSP > 0,
@@ -73,8 +72,10 @@ struct Dvips600PageGeometry: Equatable, Sendable {
         // PostScript retains each integer until div. Converting the numerator
         // to Float first changes A5 and other observed sheets by one ULP.
         let divisor = Double(Float(65_781.76))
-        paperWidthBP = Float(Double(paper.width.dvipsSP) / divisor)
-        paperHeightBP = Float(Double(paper.height.dvipsSP) / divisor)
+        // dvips reads its named 210mm x 297mm default from config-paper.ps.
+        // These are the driver integers emitted at @start, not TeX's sp pair.
+        paperWidthBP = Float(Double(namedA4 ? 39_158_280 : paper.width.dvipsSP) / divisor)
+        paperHeightBP = Float(Double(namedA4 ? 55_380_996 : paper.height.dvipsSP) / divisor)
         let xScale = Float(10) * (Float(72) / 600)
         let yScale = Float(10) * (Float(-72) / 600)
         scale = Point(x: xScale, y: yScale)

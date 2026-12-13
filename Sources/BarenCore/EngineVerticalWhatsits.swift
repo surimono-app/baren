@@ -10,10 +10,10 @@ extension EngineJob {
                                    material: id, writes: [], width: 0, height: 0, depth: 0)
     }
 
-    func verticalEmptySpecialMaterial(at source: SourcePoint) -> StoredHorizontalBox {
+    func verticalSpecialMaterial(_ value: PositionedDVISpecial, at source: SourcePoint) -> StoredHorizontalBox {
         let id = allocateBoxID()
         emit(.beginBoxMeasurement(source))
-        emit(.emptySpecial(source))
+        emit(.positionedSpecial(value, source))
         emit(.storeMeasuredBox(id))
         return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
                                    material: id, writes: [], width: 0, height: 0, depth: 0)

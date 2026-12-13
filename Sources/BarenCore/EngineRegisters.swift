@@ -32,6 +32,16 @@ extension EngineJob {
         return index
     }
 
+    // The native output adapter owns the already packed physical box.
+    // It cannot be inspected as if it were an empty user register.
+    func boxIndex(deferBranchAt depth: Int? = nil) throws -> Int {
+        let index = try countIndex(deferBranchAt: depth)
+        if index == 44, standardOutputPageContext?.phase == .shipping {
+            throw fail("Direct access to the physical shipout box is unsupported")
+        }
+        return index
+    }
+
     func primitiveName(_ token: TeXToken) -> String? {
         switch getMeaning(token) {
         case .alias(let original)?: return original.name
@@ -44,7 +54,7 @@ extension EngineJob {
         if case .dimensionRegister(let index)? = getMeaning(token) { return .dimension(.numbered(index)) }
         if case .countRegister(let index)? = getMeaning(token) { return .count(index) }
         guard let name = primitiveName(token) else { return nil }
-        if let part = BoxDimension(rawValue: name) { return try .dimension(.box(countIndex(deferBranchAt: depth), part)) }
+        if let part = BoxDimension(rawValue: name) { return try .dimension(.box(boxIndex(deferBranchAt: depth), part)) }
         if name == "mag" { return .magnification }
         if isIntegerParameter(name) { return .parameter(name) }
         if name == "count" { return .count(try countIndex(deferBranchAt: depth)) }

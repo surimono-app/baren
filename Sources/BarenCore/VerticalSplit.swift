@@ -2,7 +2,7 @@
 // held over from the last box is capped by splitmaxdepth, just as in vpack.
 extension EngineJob {
     func splitVerticalRegister(at point: SourcePoint) throws -> StoredHorizontalBox? {
-        let index = try countIndex()
+        let index = try boxIndex()
         guard try glueKeyword("to") else { throw fail("Expected to after a vertical split register") }
         let target = try readDimension()
         splitMarks = TeXMarkSnapshot()
@@ -69,7 +69,7 @@ extension EngineJob {
             case .kern(let width):
                 height += depth + width
                 depth = 0
-            case .mark, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: followsBox = true
+            case .mark, .deferredIO, .color, .positionedSpecial, .destination, .pgfDeclaration: followsBox = true
             case .penalty, .previousDepth, nil: break
             }
             if depth > maxDepth {
@@ -87,7 +87,7 @@ extension EngineJob {
             switch nodes[i] {
             case .box(let box): height = box.height
             case .rule(_, let up, _, _): height = up
-            case .mark, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: retained.append(nodes[i]); continue
+            case .mark, .deferredIO, .color, .positionedSpecial, .destination, .pgfDeclaration: retained.append(nodes[i]); continue
             case .glue, .kern, .penalty:
                 if state.savingVDiscards > 0 { splitDiscardList.append(nodes[i]) }
                 continue

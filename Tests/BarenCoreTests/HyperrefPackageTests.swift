@@ -1,0 +1,140 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class HyperrefPackageTests: XCTestCase {
+    // A small self-contained macro driver exercises the normal loader, output
+    // routine and first-page hook, without requiring a host TeX installation.
+    private func compile(_ preamble: String = "", scale: Int? = nil,
+                         profile: BarenEngineProfile = .dvi,
+                         body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
+        let source = #"""
+        \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
+        \makeatletter\#(preamble)\makeatother
+        \begin{document}
+        \#(body)
+        \end{document}
+        """#
+        let format = #"""
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \paperwidth=8.5in\paperheight=11in
+        \textwidth=345pt\textheight=550pt\oddsidemargin=62pt\evensidemargin=62pt
+        \topmargin=16pt\headheight=12pt\headsep=25pt\footskip=30pt
+        \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
+        \onecolumn
+        """#
+        let shim = #"""
+        \ProvidesPackage{atbegshi-ltx}\let\AtBeginShipoutBox\ShipoutBox
+        \def\AtBeginShipout#1{\AddToHook{shipout/before}{#1}}
+        \def\AtBeginShipoutFirst{\@expl@@@shipout@add@firstpage@material@@Nn\AtBeginShipoutFirst}
+        """#
+        let style = #"""
+        \ProvidesPackage{hyperref}\RequirePackage{atbegshi}
+        \AtBeginShipout{\setbox\AtBeginShipoutBox=\vbox{\offinterlineskip\Hy@EveryPageBoxHook\box\AtBeginShipoutBox}}
+        \AtBeginShipoutFirst{\Hy@FirstPageHook}\input{hdvips.def}
+        """#
+        let driver = #"""
+        \def\Hy@FirstPageHook{\begingroup\def\local{inside}\special{\#(DVIHyperrefSpecial.setup)}%
+          \special{\#(DVIHyperrefSpecial.defaultInfo)}\special{\#(DVIHyperrefSpecial.prolog)}%
+          \special{papersize=614.295pt,794.96999pt}\endgroup}
+        \def\Hy@EveryPageBoxHook{\begingroup\let\misc\@empty\special{\#(DVIHyperrefSpecial.distiller)}\endgroup}
+        \def\point#1{\special{ps:SDict begin H.S end}\special{ps:SDict begin 12 H.A end}%
+          \special{ps:SDict begin [/View [/XYZ H.V]/Dest (#1) cvn /DEST pdfmark end}}
+        """#
+        let files = ["main.tex": source, "proof.cls": format, "hyperref.sty": style, "atbegshi-ltx.sty": shim,
+                     "hdvips.def": driver, "l3backend-dvips.def": #"\AddToHook{shipout/firstpage}{\special{header=l3backend-dvips.pro}}"#]
+        let layout = scale.map { ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: $0) }
+        return try Baren.compileProject(entry: "main.tex", files: files, fontProfile: .computerModern,
+                                        engineProfile: profile, readerLayout: layout).document
+    }
+
+    func testDriverRunsAtPhysicalShipoutWithOneFirstPageAndTwoPatches() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let result = try compile(scale: scale)
+            XCTAssertEqual(result.pages.count, 2)
+            XCTAssertEqual(result.dviHeaderFiles, ["l3backend-dvips.pro"])
+            XCTAssertEqual(result.dviHyperrefDestinations?.map(\.nameHex), ["61", "62"])
+            XCTAssertEqual(result.dviHyperrefDestinations?.map(\.page), [1, 2])
+            let origin = (PageCoordinateOrigin.physicalOneInchSP * Int64(scale ?? 100) + 50) / 100
+            for (index, page) in result.pages.enumerated() {
+                let markers = try XCTUnwrap(page.paintOrder).filter { $0.kind == "rule" }.map { page.rules[$0.index] }
+                let expected: [DVIHyperrefSpecial.Kind] = index == 0 ? [.packageProlog, .distiller] : [.distiller]
+                XCTAssertEqual(markers.compactMap(\.dviHyperref).map(\.kind), expected + [.start, .anchor, .destination])
+                for marker in markers.prefix(expected.count) {
+                    XCTAssertEqual(marker.xSP, origin)
+                    XCTAssertEqual(marker.ySP, origin)
+                }
+            }
+            let copy = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(result))
+            XCTAssertEqual(try result.classicDVI(), try copy.classicDVI())
+        }
+    }
+
+    func testPrefixDoesNotMoveNestedBoxRangesOrLeakLocalDefinitions() throws {
+        let code = #"""
+        \AtBeginShipoutFirst{\xdef\savedvalue{\local}\global\let\savedpoint\point}
+        """#
+        // Set the local before the package closes its temporary group.
+        let prefix = #"""
+        \def\local{outer}\let\original\Hy@FirstPageHook
+        \def\Hy@FirstPageHook{\original\def\local{first}}
+        """#
+        let body = #"""
+        \noindent F\hbox{ii\hbox{iiiiii\point{x}iiiiii}\point{a}iiii}X\newpage
+        \typeout{STATE=\savedvalue/\local}
+        \noindent F\hbox{ii\hbox{iiiiii\savedpoint{y}iiiiii}\savedpoint{b}iiii}X
+        """#
+        let doc = try compile(prefix + code, body: body)
+        XCTAssertTrue(doc.messages.contains("STATE=first/outer"))
+        XCTAssertEqual(doc.pages.map { $0.dviBoxRanges?.count }, [2, 2])
+        let values = try XCTUnwrap(doc.dviHyperrefDestinations)
+        XCTAssertEqual(values.prefix(2).map(\.xBP), [179.441391, 179.441391])
+        XCTAssertEqual(values.prefix(2).map(\.page), [1, 2])
+        _ = try doc.classicDVI()
+    }
+
+    func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let result = try compile(#"\hoffset7pt\voffset-3pt"#, scale: scale)
+            let percent = Int64(scale ?? 100)
+            for page in result.pages {
+                for rule in page.rules where rule.dviHyperref?.isPagePrefix == true {
+                    XCTAssertEqual(rule.xSP, (5_195_039 * percent + 50) / 100)
+                    XCTAssertEqual(rule.ySP, (4_539_679 * percent + 50) / 100)
+                }
+            }
+            let data = try JSONEncoder().encode(result)
+            let restored = try JSONDecoder().decode(PageDocument.self, from: data)
+            XCTAssertEqual(try result.classicDVI(), try restored.classicDVI())
+            let bad = String(decoding: data, as: UTF8.self).replacingOccurrences(of: #""xSP":458752"#, with: #""xSP":458751"#)
+            XCTAssertNotEqual(Data(bad.utf8), data)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(bad.utf8)).classicDVI())
+        }
+    }
+
+    func testStandardProfileUsesOnlyTheLoadedPackageDriver() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let classic = try compile(scale: scale)
+            let standard = try compile(scale: scale, profile: .standard)
+            XCTAssertEqual(standard.dviHyperrefDestinations, classic.dviHyperrefDestinations)
+            XCTAssertEqual(try standard.classicDVI(), try classic.classicDVI())
+        }
+    }
+
+    func testChangedDeclarationsOpaqueWrappersAndUnsupportedProfilesFail() throws {
+        for code in [
+            #"\let\Hy@FirstPageHook\@empty"#,
+            #"\AtBeginShipout{\AtBeginShipoutDiscard}"#,
+            #"\def\Hy@EveryPageBoxHook{\special{ps: bogus}}"#,
+            #"\def\Hy@EveryPageBoxHook{\kern1pt}"#,
+            #"\let\oldpatch\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook{\oldpatch\let\box\copy}"#,
+            #"\def\Hy@FirstPageHook{\special{header=l 3backend-dvips.pro}}"#,
+            #"\AddToHook{shipout/firstpage}{\special{ps: arbitrary}}"#,
+            #"\AddToHook{shipout/before}{\setbox\AtBeginShipoutBox=\vbox{X}}"#
+        ] {
+            XCTAssertThrowsError(try compile(code), code)
+        }
+        XCTAssertThrowsError(try compile(profile: .pdfTeX))
+    }
+}

@@ -15,6 +15,79 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('hdvips uses final byte names, sheet coordinates and separate fragment ids', async () => {
+  const carrier = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
+  const target = nameHex => carrier({kind:'destination', nameHex});
+  const sample = {version:1, units:'sp', pages:[
+    {widthSP:100*pt, heightSP:120*pt, runs:[], anchors:[{id:'baren-hdvips-1', xSP:pt, ySP:pt}],
+      rules:[carrier({kind:'start'}), carrier({kind:'anchor',operand:12}), target(''), target('ff0028')]},
+    {widthSP:100*pt, heightSP:120*pt, mediaHeightSP:150*pt, runs:[],
+      rules:[carrier({kind:'prolog'}), carrier({kind:'start'}), carrier({kind:'rectangle'}), target('ff0028')]}
+  ], dviHyperrefDestinations:[
+    {page:1, nameHex:'', xBP:12.03124, yBP:-3.25},
+    {page:2, nameHex:'ff0028', xBP:72, yBP:0}
+  ]};
+  const html = await prerenderHTML(wrap(sample));
+  assert.equal((html.match(/data-baren-dest-hex=/g) || []).length, 2);
+  assert.equal((html.match(/id="baren-hdvips-1"/g) || []).length, 1);
+  assert.match(html, /id="baren-hdvips-2" data-baren-dest-hex="" data-baren-dest-x-bp="12.03124"/);
+  assert.match(html, /data-baren-dest-hex="ff0028"[^>]+transform="translate\(72\.27 150\)"/);
+  assert.doesNotMatch(html, /<rect\b|<text\b|ps:SDict/);
+  const prefix = kind => ({...carrier({kind}), xSP:4736287, ySP:4736287});
+  const headerPage = (...kinds) => ({...sample.pages[0], rules:kinds.map(prefix),
+    paintOrder:kinds.map((_, index) => ({kind:'rule', index}))});
+  const first = headerPage('packageProlog', 'distiller'), next = headerPage('distiller');
+  const wrapped = pages => wrap({...sample, pages, dviHyperrefDestinations:[]});
+  const withHeader = await prerenderHTML(wrapped([first, next]));
+  assert.equal((withHeader.match(/data-baren-hdvips-docinfo="default"/g) || []).length, 1);
+  const scaled = structuredClone(first);
+  for (const r of scaled.rules) r.xSP = r.ySP = 3789030;
+  assert.match(await prerenderHTML(wrapped([scaled])), /data-baren-hdvips-docinfo="default"/);
+  const shifted = structuredClone(first);
+  for (const r of shifted.rules) {
+    r.xSP = 5195039; r.ySP = 4539679;
+    r.dviHyperref.pageOffset = {xSP:458752, ySP:-196608, percent:100};
+  }
+  assert.match(await prerenderHTML(wrapped([shifted, next])), /data-baren-hdvips-docinfo="default"/);
+  for (const invalid of [
+    page => { page.rules[0].dviHyperref.pageOffset.xSP -= 1; },
+    page => { page.rules[0].dviHyperref.pageOffset.percent = 200; },
+    page => { page.rules[0].dviHyperref.pageOffset = null; },
+    page => { page.rules[1].xSP += 1; page.rules[1].dviHyperref.pageOffset.xSP += 1; },
+  ]) {
+    const bad = structuredClone(shifted);
+    invalid(bad);
+    await assert.rejects(() => prerenderHTML(wrapped([bad])));
+  }
+  const duplicatePrefix = structuredClone(first);
+  duplicatePrefix.paintOrder.push({kind:'rule', index:0});
+  for (const pages of [[duplicatePrefix], [scaled, next], [next], [first, first], [headerPage('packageProlog')], [first, headerPage()],
+                        [headerPage('distiller', 'packageProlog')], [first, headerPage('distiller', 'distiller')]]) {
+    await assert.rejects(() => prerenderHTML(wrapped(pages)));
+  }
+  const discarded = {...sample, pages:[{...sample.pages[0], rules:[carrier({kind:'prolog'})]}],
+    dviHyperrefDestinations:[]};
+  assert.doesNotMatch(await prerenderHTML(wrap(discarded)), /data-baren-dest-hex=/);
+  for (const breakDocument of [
+    d => delete d.dviHyperrefDestinations,
+    d => { d.dviHyperrefDestinations[1].page = 1; },
+    d => { d.dviHyperrefDestinations[1].nameHex = 'FF0028'; },
+    d => { d.dviHyperrefDestinations[1].xBP = '72'; },
+    d => { d.dviHyperrefDestinations.push(d.dviHyperrefDestinations[0]); },
+    d => { d.pages[1].rules.shift(); },
+    d => { d.pages[0].rules[0].widthSP = 1; },
+    d => { d.pages[0].rules[0].dviEmptySpecial = 'empty'; },
+    d => { d.pages[0].rules[1].dviHyperref.operand = 32768; },
+    d => { d.pages[1].rules[1].dviHyperref.kind = 'script'; },
+    d => { d.pages[0].paintOrder = [1,2,3].map(index => ({kind:'rule',index})); },
+    d => { d.pages[0].paintOrder = [0,0,1,2,3].map(index => ({kind:'rule',index})); }
+  ]) {
+    const bad = structuredClone(sample);
+    breakDocument(bad);
+    await assert.rejects(prerenderHTML(wrap(bad)), /hdvips/);
+  }
+});
+
 test('empty DVI specials preserve the page without painting or splitting selectable text', async () => {
   const plain = {version:1, units:'sp', producer:'reference-dvi', pages:[{
     widthSP:100*pt, heightSP:120*pt,

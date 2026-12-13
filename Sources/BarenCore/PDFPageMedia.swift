@@ -16,14 +16,22 @@ extension EngineJob {
     /// Explicit driver dimensions are captured at each shipout. They override
     /// the dimensions in the pinned pdfLaTeX format without reflowing the page.
     func resolveOutputMedia(_ document: PageDocument) throws -> PageDocument {
-        let resolved = DVIPaperSpecial.resolve(document, initial: firstPageDVIPaper)
-        let document = try DocumentViewSpecial.resolve(resolved.document, applies: engineProfile == .dvi)
+        if let initial = firstPageDVIPaper, let stock = hdvipsPaper, initial != stock {
+            throw fail("Conflicting physical first-page paper declarations")
+        }
+        let resolved = DVIPaperSpecial.resolve(document, initial: hdvipsPaper ?? firstPageDVIPaper)
+        let document = try DocumentViewSpecial.resolve(resolved.document, applies: acceptsHDvipsPositions)
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
-        let dviPaper = engineProfile == .dvi ? resolved.paper : nil
-        let paper = usesPDFTeXFormatPaper ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
-        let pages = try document.pages.map { original in
+        let dviPaper = acceptsHDvipsPositions ? resolved.paper : nil
+        // Only an active hdvips route needs the driver's named default.
+        // Keep the logical class sheet separate from dvips' physical stock.
+        let namedA4 = acceptsHDvipsPositions && dviPaper == nil && readerPageFrame == nil
+            && (hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
+        let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
+        let pages = try document.pages.enumerated().map { index, original in
             var page = original
+            try attachHDvipsPrefix(to: &page, at: index, count: document.pages.count)
             let width = readerPageFrame != nil ? page.widthSP : (dviPaper?.width ?? page.mediaWidthSP ?? paper.width ?? page.widthSP)
             let height = readerPageFrame != nil ? page.heightSP : (dviPaper?.height ?? page.mediaHeightSP ?? paper.height ?? page.heightSP)
             guard width > 0, height > 0 else {
@@ -34,6 +42,7 @@ extension EngineJob {
             }
             page.mediaWidthSP = width == page.widthSP ? nil : width
             page.mediaHeightSP = height == page.heightSP ? nil : height
+            if page.rules.contains(where: { $0.dviHyperref != nil }) { try page.retainDVIBoxRanges() }
             return page
         }
         return PageDocument(version: document.version, units: document.units, producer: document.producer,
@@ -42,6 +51,7 @@ extension EngineJob {
                             dviPGFPrologs: document.dviPGFPrologs,
                             pdfGlyphToUnicodeMappings: document.pdfGlyphToUnicodeMappings,
                             pdfGenerateUnicode: document.pdfGenerateUnicode, documentView: document.documentView,
-                            dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
+                            dviEmptyCatalogPuts: document.dviEmptyCatalogPuts,
+                            dviHyperrefDefaultA4: namedA4 ? true : nil)
     }
 }

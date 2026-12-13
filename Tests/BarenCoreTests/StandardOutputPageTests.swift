@@ -43,6 +43,17 @@ final class StandardOutputPageTests: XCTestCase {
         try check("current-alias", pages: 3)
     }
 
+    func testPhysicalShipoutBoxIsNotAnEmptyScratchRegister() throws {
+        for action in [#"\ifvoid\ShipoutBox\fi"#, #"\typeout{\the\wd\ShipoutBox}"#,
+                       #"\copy44"#, #"\setbox\ShipoutBox=\hbox{}"#, #"\unvbox\ShipoutBox"#] {
+            XCTAssertThrowsError(try compile("hook-next-use") { _ in
+                #"\documentclass{article}\AddToHook{shipout/before}{"# + action + #"}\begin{document}A\end{document}"#
+            }) { error in
+                XCTAssertTrue(String(describing: error).contains("physical shipout box"), String(describing: error))
+            }
+        }
+    }
+
     func testNextUseHooksWaitForPhysicalShipoutAndRunOnce() throws {
         try check("hook-next-use", pages: 2)
     }

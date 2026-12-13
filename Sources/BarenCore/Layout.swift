@@ -210,10 +210,44 @@ private struct OpenHorizontalBox {
     let source: SourcePoint
 }
 
+// Fragment offsets in packed boxes refer to their original child list.
+// Walk it iteratively so a nested box gets its own DVI push and pop. A
+// flattened interval would let its last character change the next H.S.
+private struct DVIBoxCursor {
+    private struct Level {
+        let tag: DVIBoxIdentity
+        let start: Int
+        let end: Int
+        let children: [Int: PackedSpan]
+    }
+    private var active: [Level] = []
+
+    mutating func box(at index: Int, in word: Word) throws -> DVIBoxIdentity? {
+        while let top = active.last, index >= top.end { active.removeLast() }
+        while true {
+            let parent = active.last
+            let spans = parent?.children ?? word.packedSpans
+            guard let span = spans[index - (parent?.start ?? 0)], !span.isDiscretionaryReplacement else {
+                return parent?.tag
+            }
+            guard span.count > 0,
+                  index + span.count <= (parent?.end ?? word.fragments.count) else {
+                throw BarenError("Unsupported nested DVI box structure")
+            }
+            active.append(Level(tag: DVIBoxIdentity(parent: parent?.tag), start: index, end: index + span.count,
+                                children: span.raw?.packedSpans ?? [:]))
+        }
+    }
+}
+
 struct ParagraphLayout {
     var observeBoxPacking: ((BoxPackingObservation) -> Void)?
     let metrics: TeXFontMetrics
     var fontProfile: BarenFontProfile = .bundled
+    private var trackDVIBoxes = false
+
+    // A preamble may start the builder before package selection is final.
+    mutating func startDVIBoxTracking() { trackDVIBoxes = true }
     private var nextTextStartsFragment = false
     private var pendingLiteralHyphen = false
     private var pendingDisplacement = false
@@ -497,7 +531,7 @@ struct ParagraphLayout {
         if firstColumn != nil || columnHeading != nil || capturingColumnHeading != nil { return "column material" }
         for mark in pendingMarks {
             switch mark {
-            case .pageMark(.tex), .write, .savePosition, .color, .emptySpecial: continue
+            case .pageMark(.tex), .write, .savePosition, .color, .positionedSpecial: continue
             case .pgf(let special):
                 if case .object = special.body { continue }
                 return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
@@ -536,7 +570,7 @@ struct ParagraphLayout {
             case .pageMark(.tex(let value)): nodes.append(.mark(value, source))
             case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
             case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
-            case .emptySpecial: nodes.append(.emptySpecial(source))
+            case .positionedSpecial(let value): nodes.append(.positionedSpecial(value, source))
             case .color(let instruction): nodes.append(.color(instruction, source))
             case .pgf(let special):
                 guard case .object = special.body else { throw BarenError("Unsupported PGF node in an empty custom-output prefix") }
@@ -796,11 +830,12 @@ struct ParagraphLayout {
 
     static func bundled() throws -> ParagraphLayout { try bundledStart.get() }
 
-    static func start(profile: BarenFontProfile, compactHandout: Bool = false) throws -> ParagraphLayout {
+    static func start(profile: BarenFontProfile, compactHandout: Bool = false, trackDVIBoxes: Bool = false) throws -> ParagraphLayout {
         var layout = try profile == .bundled
             ? bundled()
             : ParagraphLayout(metrics: StockTextFace.select(.regular, at: 10 * sp).metrics)
         layout.fontProfile = profile
+        layout.trackDVIBoxes = trackDVIBoxes
         layout.compactHandout = compactHandout
         return layout
     }
@@ -895,7 +930,7 @@ struct ParagraphLayout {
                 let delta = (run.quarterTurns ?? .zero).vector(offset, 0)
                 result.runs.append(GlyphRun(text: glyph.logicalText(in: face.name), xSP: run.xSP + delta.x, ySP: run.ySP + delta.y, sizeSP: run.sizeSP,
                     advanceSP: glyph.width, role: run.role, link: run.link, source: run.source,
-                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns))
+                    fontFace: run.fontFace, texFont: face.name, texSlot: glyph.slot, fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox))
                 offset += glyph.width + glyph.kernAfter
             }
         }
@@ -932,7 +967,7 @@ struct ParagraphLayout {
         if let open = horizontalBoxes.last {
             if open.isDiscretionaryList {
                 switch event {
-                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
+                case .penalty, .discretionaryHyphen, .discretionary, .inlineMath, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .anchor, .inlineAnchor:
                     throw EngineDiagnostic(point: open.source, reason: "Improper discretionary list")
                 default: break
                 }
@@ -948,7 +983,7 @@ struct ParagraphLayout {
         if measuredBoxDepth > 0 {
             switch event {
             case .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
-                 .verticalGlue, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
+                 .verticalGlue, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
@@ -961,7 +996,7 @@ struct ParagraphLayout {
         if !horizontalMode, !drainingNativeSourceContributions, pendingNativeSourceTail != nil {
             switch event {
             case .verticalKern, .primitiveMark, .runningMark, .formattedRunningMark,
-                 .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
+                 .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
                  .deferredIO, .inlineAnchor, .anchor:
                 try appendPendingNativeSource(event)
                 return
@@ -1193,7 +1228,9 @@ struct ParagraphLayout {
         case .pageStyleInk(let ink): pageStyleInk = RGBComponents(packed: ink)
         case .pageStyleRGBInk(let ink): pageStyleInk = ink
         case .emptySpecial(let source):
-            addMark(.emptySpecial, source: source)
+            addMark(.positionedSpecial(.empty), source: source)
+        case .hyperrefSpecial(let value):
+            addMark(.positionedSpecial(.hyperref(value)), source: value.source)
         case let .colorSpecial(instruction, source):
             addMark(.color(instruction), source: source)
         case let .pgfSpecial(instruction, source):
@@ -1962,7 +1999,7 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, rotationAnchorID: part.rotationAnchorID,
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, dviHyperref: part.dviHyperref, rotationAnchorID: part.rotationAnchorID,
                 deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
         }
@@ -2234,10 +2271,10 @@ struct ParagraphLayout {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
                 verticalIOFlex[id] = (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
                 placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
-            } else if case .emptySpecial = mark {
+            } else if case .positionedSpecial = mark {
                 let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
                 placeMark(mark, at: left, y: bottom + pendingVerticalWidth)
-                pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].emptySpecialVerticalFlex =
+                pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex =
                     (boxes.last?.cumulativeFlex ?? PageFlex()) + pendingVerticalFlex
             } else if openFloat != nil, case .anchor = mark {
                 // A float packs a natural vertical list. A label following
@@ -2254,11 +2291,11 @@ struct ParagraphLayout {
     private mutating func placeMark(_ mark: LayoutMark, at x: Int64, y: Int64) {
         let page = pages.count - 1
         switch mark {
-        case .emptySpecial:
+        case .positionedSpecial(let value):
             pages[page].trackPaintOrder()
             let index = pages[page].rules.count
             pages[page].paintOrder?.append(PaintStep(kind: "rule", index: index))
-            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, dviEmptySpecial: .empty))
+            pages[page].rules.append(PageRule(xSP: x, ySP: y, widthSP: 0, heightSP: 0, dviEmptySpecial: value.emptyMarker, dviHyperref: value.hyperrefMarker))
         case .color(let instruction):
             pages[page].appendColor(instruction)
         case .pgf(let special):
@@ -2732,7 +2769,7 @@ struct ParagraphLayout {
             let end = i + 1 < boxCount ? boxes[i + 1].start : cut
             for k in start.runs..<end.runs { pages[page].runs[k] = pages[page].runs[k].offset(byX: 0, y: dy) }
             for k in start.rules..<end.rules {
-                if pages[page].rules[k].emptySpecialVerticalFlex != nil { continue }
+                if pages[page].rules[k].positionedSpecialVerticalFlex != nil { continue }
                 if let id = pages[page].rules[k].deferredIO, verticalIOFlex[id] != nil { continue }
                 pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
             }
@@ -2740,7 +2777,7 @@ struct ParagraphLayout {
         }
         for k in 0..<cut.rules {
             let rule = pages[page].rules[k]
-            guard let prefix = rule.emptySpecialVerticalFlex ?? rule.deferredIO.flatMap({ verticalIOFlex[$0] }) else { continue }
+            guard let prefix = rule.positionedSpecialVerticalFlex ?? rule.deferredIO.flatMap({ verticalIOFlex[$0] }) else { continue }
             let dy = try columnTopGlue.widthSP + adjustment.offset(beforeBody + prefix)
             pages[page].rules[k] = pages[page].rules[k].offset(byX: 0, y: dy)
         }
@@ -3055,6 +3092,10 @@ struct ParagraphLayout {
             try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
                 nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
         }
+        // An empty contribution list discards the page-local baseline below.
+        // The surrounding vertical nest still owns its depth until another box,
+        // rule or explicit assignment changes it. Unvbox only splices nodes.
+        if remainingBoxes.isEmpty { previousDepthOverride = savedPreviousDepth }
         clearPageHistory()
         needPage = true
         if let customOutput, !customOutput.returnedMaterial.isEmpty {
@@ -3086,7 +3127,7 @@ struct ParagraphLayout {
         // the contribution list until an actual box arrives; a later glue,
         // clearpage, or end of input must not manufacture an empty sheet.
         if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-           remainingRules.allSatisfy({ $0.dviEmptySpecial != nil || $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
+           remainingRules.allSatisfy({ $0.positionedSpecial != nil || $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
             let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
             var prefix: [LayoutMark] = []
             for step in order {
@@ -3096,7 +3137,7 @@ struct ParagraphLayout {
                     if let id = rule.deferredIO {
                         prefix.append(rule.savesPosition ? .savePosition(id) : .write(id))
                         verticalIOFlex.removeValue(forKey: id)
-                    } else if rule.dviEmptySpecial != nil { prefix.append(.emptySpecial) }
+                    } else if let value = rule.positionedSpecial { prefix.append(.positionedSpecial(value)) }
                     else if let special = rule.pgf { prefix.append(.pgf(special)) }
                     else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
                     else if let special = rule.documentView { prefix.append(.documentView(special)) }
@@ -3174,9 +3215,9 @@ struct ParagraphLayout {
         let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainingRules.count
         var leadingVerticalIDs: Set<Int> = []
         for (position, rule) in remainingRules.enumerated() {
-            if position < leadingRules, rule.emptySpecialVerticalFlex != nil {
+            if position < leadingRules, rule.positionedSpecialVerticalFlex != nil {
                 var placed = rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP)
-                placed.emptySpecialVerticalFlex = PageFlex()
+                placed.positionedSpecialVerticalFlex = PageFlex()
                 pages[next].rules.append(placed)
             } else if position < leadingRules, let id = rule.deferredIO, verticalIOFlex[id] != nil {
                 pages[next].rules.append(rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP))
@@ -3189,8 +3230,8 @@ struct ParagraphLayout {
             let firstCarriedRule = pages[next].rules.count - remainingRules.count
             for position in min(leadingRules, remainingRules.count)..<remainingRules.count {
                 let index = firstCarriedRule + position
-                if let prefix = pages[next].rules[index].emptySpecialVerticalFlex {
-                    pages[next].rules[index].emptySpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
+                if let prefix = pages[next].rules[index].positionedSpecialVerticalFlex {
+                    pages[next].rules[index].positionedSpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
                 }
             }
             for rule in remainingRules {
@@ -3653,9 +3694,9 @@ struct ParagraphLayout {
                 if let id = mark.deferredOperationID {
                     verticalIOFlex[id] = PageFlex()
                     placeMark(mark, at: left, y: top - firstBaselineOffset)
-                } else if case .emptySpecial = mark {
+                } else if case .positionedSpecial = mark {
                     placeMark(mark, at: left, y: top - firstBaselineOffset)
-                    pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].emptySpecialVerticalFlex = PageFlex()
+                    pages[pages.count - 1].rules[pages[pages.count - 1].rules.count - 1].positionedSpecialVerticalFlex = PageFlex()
                 } else { placeMark(mark, at: left, y: top) }
             }
             pendingMarks.removeAll(keepingCapacity: true)
@@ -4340,7 +4381,7 @@ struct ParagraphLayout {
             }
             guard fragment.link == nil, fragment.formula?.box.destinations.isEmpty != false,
                   fragment.formula?.box.rules.contains(where: {
-                      $0.rotationAnchorID != nil || $0.dviEmptySpecial != nil
+                      $0.rotationAnchorID != nil || $0.dviEmptySpecial != nil || $0.dviHyperref != nil
                   }) != true else {
                 throw EngineDiagnostic(point: source, reason: "A link, special or destination in vertical leaders is unsupported")
             }
@@ -4386,7 +4427,7 @@ struct ParagraphLayout {
                 output.placeMark(.anchor(name), at: x, y: output.cursor + fragment.shiftedBaselineSP)
             }
             switch fragment.mark {
-            case .emptySpecial, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
+            case .positionedSpecial, .color, .pgf, .dviPaper, .documentView, .write, .savePosition:
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             default: break
@@ -4419,7 +4460,7 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
         guard box.destinationIDs == page.anchors.map(\.id), page.runs.allSatisfy({ $0.link == nil }) else {
             throw BarenError("Unrepresentable navigation in a packed math box")
@@ -5627,7 +5668,13 @@ struct ParagraphLayout {
                     } else { x += try adjustment?.width(of: words[i].leadingGlue) ?? words[i].gapBefore }
                     for glue in words[i].additionalLeading { x += try adjustment?.width(of: glue) ?? glue.widthSP }
                 }
-                for var fragment in words[i].fragments {
+                var cursor = DVIBoxCursor()
+                let track = trackDVIBoxes && packingLine == nil && !words[i].packedSpans.isEmpty
+                for (index, original) in words[i].fragments.enumerated() {
+                    let tag = track ? try cursor.box(at: index, in: words[i]) : nil
+                    let runStart = tag == nil ? 0 : (pages.last?.runs.count ?? 0)
+                    let ruleStart = tag == nil ? 0 : (pages.last?.rules.count ?? 0)
+                    var fragment = original
                     fragment.resolveRule(height: height, depth: depth)
                     if fragment.formula != nil, var live = adjustment {
                         try fragment.packInlineMath(using: &live)
@@ -5636,6 +5683,10 @@ struct ParagraphLayout {
                     let width = try fragment.flexGlue.flatMap { try adjustment?.width(of: $0) } ?? fragment.width
                     if let leader = fragment.leader { try drawLeader(leader, from: x, width: width, role: role, point: fragment.source) }
                     else { try drawFragment(fragment, at: x, role: role) }
+                    if let tag, let page = pages.indices.last {
+                        for r in runStart..<pages[page].runs.count { pages[page].runs[r].dviBox = tag }
+                        for r in ruleStart..<pages[page].rules.count { pages[page].rules[r].dviBox = tag }
+                    }
                     x += width
                 }
             }

@@ -298,6 +298,10 @@ extension EngineJob {
         \MakeRobust\dotfill
         \MakeRobust\hrulefill
         """#
+        let shipout = #"""
+        \chardef\ShipoutBox=44
+        \def\@expl@@@shipout@add@firstpage@material@@Nn#1#2{\AddToHook{shipout/firstpage}{#2}}
+        """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
@@ -311,7 +315,7 @@ extension EngineJob {
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
-            leaderFills].joined(separator: "\n")
+            leaderFills, shipout].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {

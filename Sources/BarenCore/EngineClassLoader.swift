@@ -13,6 +13,7 @@ final class LaTeXFileOptions {
     let minimum: String?
     var processing = false
     var baseClassLoaded = false
+    var requestedIdentity: String?
     var rollbackCandidate: String?
     var rollbackSelected = false
     var callerUsesExplSyntax = false
@@ -192,6 +193,13 @@ extension EngineJob {
         !document || documentHooks[.begin]?.phase == .running
     }
 
+    private func substitutedName(_ name: String, ext: String) -> String {
+        if ext == "sty", name == "atbegshi", engineProfile == .dvi || engineProfile == .standard {
+            return "atbegshi-ltx"
+        }
+        return name
+    }
+
     func classOrPackage(_ command: String) throws {
         guard canUsePreambleCommands, saved.isEmpty else { throw fail("Class and package loading requires the top-level preamble") }
         let outer = loader.stack.last
@@ -256,10 +264,15 @@ extension EngineJob {
             if let dateTokens { later += bracket(dateTokens, .character("[",12), .character("]",12)) }
             try push(later)
         }
-        let key = LaTeXFileOptions.identity(name: names[0], ext: ext)
+        // The pinned kernel substitutes the package before it opens a file.
+        // Only a load initiated via the old name publishes the extra version
+        // record. A later request for that name must not load a second copy.
+        let actual = substitutedName(names[0], ext: ext)
+        let substitute = actual != names[0]
+        let key = LaTeXFileOptions.identity(name: actual, ext: ext)
         if let existing = loader.loaded[key] {
             if let module = loader.optionModules[key] {
-                let file = LaTeXFileOptions(name: names[0], ext: ext, options: requested, minimum: minimum)
+                let file = LaTeXFileOptions(name: actual, ext: ext, options: requested, minimum: minimum)
                 file.rawOptions = rawRequested
                 try exposeOptions(requested, as: "opt@" + key)
                 loader.loaded[key] = Set(requested.map(\.key))
@@ -267,7 +280,10 @@ extension EngineJob {
                 try enqueueKeyOptions(file, module: module, reload: true)
                 return
             }
-            guard requested.allSatisfy({ existing.contains($0.key) }) else { throw fail("Option clash for " + key) }
+            // The old option record is a snapshot, just like a full-path
+            // alias. A later update under the real filename does not change it.
+            let prior = substitute ? try recordedFileOptions(names[0] + "." + ext) : existing
+            guard requested.allSatisfy({ prior.contains($0.key) }) else { throw fail("Option clash for " + key) }
             try checkVersion(key, minimum: minimum)
             return
         }
@@ -283,6 +299,14 @@ extension EngineJob {
                 try checkVersion(key, minimum: minimum, declared: textValue([registeredVersion]))
             }
             return
+        }
+        let alias = substitute ? names[0] + "." + ext : nil
+        if let alias {
+            let passed = loader.passed.removeValue(forKey: alias) ?? []
+            loader.passed[key, default: []] += passed
+            let rawAlias = loader.rawPassed.removeValue(forKey: alias) ?? []
+            loader.rawPassed[key, default: []] += rawAlias
+            if !passed.isEmpty { try exposeOptions(passed, as: "opt@" + key, appending: true) }
         }
         let raw = (loader.rawPassed.removeValue(forKey: key) ?? []) + rawRequested
         let options = (loader.passed.removeValue(forKey: key) ?? []) + requested
@@ -315,7 +339,8 @@ extension EngineJob {
             try push([controlToken("enc@update")])
             return
         }
-        let file = LaTeXFileOptions(name: names[0], ext: ext, options: options, minimum: minimum)
+        let file = LaTeXFileOptions(name: actual, ext: ext, options: options, minimum: minimum)
+        file.requestedIdentity = alias
         file.rawOptions = raw
         try enterFileContext(file, reload: false)
     }
@@ -412,6 +437,12 @@ extension EngineJob {
             let symbol = TeXSymbol.control(name)
             state.definitions[symbol] = file.previousCurrentFiles[symbol]
         }
+        if let alias = file.requestedIdentity {
+            for field in ["opt@", "ver@"] {
+                let current = controlToken(field + file.identity)
+                if let value = getMeaning(current) { assign(.control(field + alias), value, global: true) }
+            }
+        }
         try checkVersion(file.identity, minimum: file.minimum)
         if file.identity == "graphics.sty" { captureGraphicsTransforms() }
         setTokenMacro("@currnamestack", file.previousFilenameStack)
@@ -425,7 +456,7 @@ extension EngineJob {
         let name = try filenameArgument()
         let ext = command == "PassOptionsToClass" ? "cls" : "sty"
         let requestedKey = name + "." + ext
-        let key = LaTeXFileOptions.identity(name: name, ext: ext)
+        let key = LaTeXFileOptions.identity(name: substitutedName(name, ext: ext), ext: ext)
         try exposeOptions(options, as: "opt@" + key, appending: true)
         if requestedKey != key {
             // The kernel lets the requested path to the current basename

@@ -7,6 +7,7 @@ The files below preserve upstream copyright statements, license texts, source id
 | Component | License and notice |
 | --- | --- |
 | Ported LaTeX2e and LaTeX3 definitions | LPPL 1.3c or later. See [command and format definitions](Notices/LaTeX-command-format.md), [math](Notices/LaTeX-kernel-math.md), [floats and footnotes](Notices/LaTeX-float-format.md), [UTF-8 input](Notices/LaTeX-UTF8-input.md), [format initialization](Notices/LaTeX-format-initialization.md), and [color initialization](Notices/LaTeX-color-initialization.md). |
+| Hyperref driver declarations | LPPL 1.3c or later. See [source, credits and changes](Notices/Hyperref-driver.md). |
 | Original LaTeX3 backend test fixture | LPPL 1.3c or later. The [backend source notice](Notices/LaTeX3/README.md) identifies the unchanged fixture and complete original source snapshot. |
 | Original LaTeX base font definition example | LPPL 1.3c or later, with the original LaTeX base distribution condition. See [LaTeX base sources](Notices/LaTeX-base/README.md). |
 | Original PSNFSS font definition example | The original PSNFSS terms and complete distribution are retained. See [PSNFSS source notice](Notices/PSNFSS-Times/Original-PSNFSS.md). |
