@@ -163,6 +163,55 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(engine.branchJumps.count, 2)
     }
 
+    func testActiveAndControlAliasesCannotUseAWarmEntryOfTheSameWidth() throws {
+        let engine = job()
+        let active = TeXSymbol.active("!")
+        let alias = TeXSymbol.control("Finish")
+        for s in [active, alias] { engine.assign(s, .alias(.control("fi")), global: false) }
+        let macro = try definition(other + first + [split, end], in: engine, parameter: true)
+        for size in 2...3 {
+            for _ in 0...1 {
+                try start(macro, in: engine, argument: letters(size))
+                try skip(engine)
+                XCTAssertEqual(engine.point, split.point)
+            }
+            for s in [active, alias] {
+                let inserted = token(s, 201)
+                let frame = try invoke(macro, in: engine, values: [letters(size - 1) + [inserted]])
+                XCTAssertEqual(frame.conditionalArgumentWidths, 0)
+                XCTAssertGreaterThan(try skip(engine), 2)
+                XCTAssertEqual(engine.point, inserted.point)
+                XCTAssertTrue(engine.conditions.isEmpty)
+                XCTAssertEqual(try engine.raw()?.point, split.point)
+            }
+        }
+    }
+
+    func testSourceActiveElseAfterRepeatedLiteralCallsHasTheSameOutputAndErrorSite() throws {
+        func program(warm: Bool, failing: Bool) -> EngineJob {
+            let setup = #"\catcode126=13 \let~=\else\let\switch=\else"#
+            let body = #"\def\pick#1{\iffalse\relax\relax\relax\relax#1"#
+            let action = failing ? #"\UndefinedAfterElse"# : #"\message{kept}"#
+            let prefix = warm ? #"\pick{aa}\pick{bb}\pick{cc}"# : ""
+            let source = setup + "\n" + body + action + #"\fi}"# + "\n" + prefix + "\n"
+                + #"\pick{a~}\pick{b\switch}\message{done}\bye"#
+            return EngineJob(project: .memory(["sample.tex": .text(source)]))
+        }
+        var failurePoints: [SourcePoint] = []
+        for warm in [false, true] {
+            let good = program(warm: warm, failing: false)
+            _ = try good.run("sample.tex")
+            XCTAssertEqual(good.messages, ["kept", "kept", "done"])
+            let bad = program(warm: warm, failing: true)
+            XCTAssertThrowsError(try bad.run("sample.tex")) { error in
+                XCTAssertTrue(String(describing: error).contains(#"Unsupported control sequence \UndefinedAfterElse"#))
+            }
+            failurePoints.append(bad.point)
+        }
+        XCTAssertEqual(failurePoints[0], failurePoints[1])
+        XCTAssertEqual(failurePoints[0], SourcePoint(file: "sample.tex", line: 2, column: 47))
+    }
+
     func testNinthParameterWidthFitsExactlyAndChangedTokensClearIt() throws {
         let engine = job()
         let ninth = [marker, token(.character("9", 12))]
