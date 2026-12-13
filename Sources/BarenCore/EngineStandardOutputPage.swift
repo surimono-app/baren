@@ -302,8 +302,8 @@ extension EngineJob {
     // used by a live header. Execute the prefix with the actual output box
     // still present, then synchronously let the builder pack the physical
     // frame at the saved action. Do not replay the wrapper at shipout.
-    func runLivePageWrapper<Result>(deliver: () throws -> Result) throws -> Result {
-        guard (state.classHeadID ?? 0) < 0 else { return try deliver() }
+    func runLivePageWrapper<Result>(liveOverride: Bool, deliver: () throws -> Result) throws -> Result {
+        guard liveOverride || (state.classHeadID ?? 0) < 0 else { return try deliver() }
         let column = try !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
         guard try column || !hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage") else {
             return try deliver()

@@ -39,6 +39,38 @@ final class EmptyClearPageOutputTests: XCTestCase {
         }
     }
 
+    func testDocumentEndResetsDeadCyclesBeforeCheckingReturnedWrites() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\begin{document}X\newpage
+        \output{\typeout{FINAL=\the\outputpenalty/\the\deadcycles}\setbox0\box255}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FINAL=") }, ["FINAL=-10001/1"])
+    }
+
+    func testSavedOutputReceivesOneFinalNullBoxForAnUnshippedWrite() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\newtoks\original\original=\output\begin{document}X\newpage
+        \hsize=22pt\everyhbox{\typeout{FINAL=everyhbox}}
+        \output{\typeout{FINAL=\the\outputpenalty/\the\deadcycles/\number\wd255}\the\original}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FINAL=") },
+                       ["FINAL=-10001/1/0", "FINAL=-1073741824/1/1441792"])
+    }
+
+    func testUnconsumedCustomEndOutputFailsExplicitly() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\newtoks\original\original=\output\begin{document}X\newpage
+        \output{\ifnum\outputpenalty<-20000 \setbox0\box255\else\the\original\fi}
+        \end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Repeated custom output"), "\(error)")
+        }
+    }
+
     func testOutputEntryStateAndOuterDepth() throws { try compare("01-state.tex") }
     func testVBoxAndAssignmentHooksRunBeforeOutput() throws { try compare("02-everyvbox-and-assignment.tex") }
     func testLocalStateRestoresAcrossRepeatedOutput() throws { try compare("03-group-and-repetition.tex") }

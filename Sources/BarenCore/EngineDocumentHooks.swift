@@ -507,7 +507,7 @@ extension EngineJob {
         // final native flush cannot replace this ordinary macro invocation.
         if kind == .end { tokens.append(controlToken("baren@endcheck")) }
         if tokens.isEmpty {
-            if kind == .end { finishDocumentHook(kind); return }
+            if kind == .end { try finishDocumentHook(kind); return }
             guard frames.count < 512 else { throw fail("Document hook nesting limit exceeded") }
             frames.append(TeXFrame([]))
         } else {
@@ -517,7 +517,8 @@ extension EngineJob {
         frames.last?.completesDocumentHook = kind
     }
 
-    func finishDocumentHook(_ kind: DocumentHookKind) {
+    func finishDocumentHook(_ kind: DocumentHookKind) throws {
+        if kind == .end { try finishCustomOutput(at: point) }
         documentHooks[kind, default: DocumentHook()].phase = .completed
         if kind == .begin {
             for symbol in preambleOnly { assign(symbol, .alias(.control("baren@notpreamble")), global: true) }

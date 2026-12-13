@@ -245,6 +245,40 @@ extension EngineJob {
         }
     }
 
+    // After the end hooks, a saved kernel output may have returned the
+    // clearpage write without shipping it. TeX's its_all_over contributes
+    // a null box, fill glue and the terminal penalty in this situation.
+    // This is not an hbox command: everyhbox must not run on the null box.
+    func finishCustomOutput(at source: SourcePoint) throws {
+        guard state.customOutputAt != nil else { return }
+        try advanceLayoutProbe()
+        guard !explicitOutput.hasPending, pageProbe?.canCaptureEmptyCustomClearPage == true else {
+            throw EngineDiagnostic(point: source, reason: "Pending page material at custom document end is unsupported")
+        }
+        let prefix = try detachEmptyOutputPrefix(at: source)
+        // LaTeX sets \deadcycles\z@ immediately before its final \@@end.
+        // Discarding box 255 and its write must not cause another callback.
+        guard isOriginalPrimitive(controlToken("deadcycles")),
+              case .dimensionRegister(12)? = getMeaning(controlToken("z@")),
+              state.dimensions["z@"] == 0, afterAssignmentToken == nil else {
+            throw fail("Changed final dead cycle reset is unsupported")
+        }
+        explicitOutput.deadCycles = 0
+        guard !prefix.isEmpty else { return }
+        let empty = StoredHorizontalBox(id: allocateBoxID(), material: -1, writes: [],
+                                        width: state.dimensions["hsize", default: 0], height: 0, depth: 0)
+        let fill = TeXGlue(stretch: TeXGluePart(amountSP: 65_536, order: 2))
+        guard try captureExplicitOutput(prefix + [.box(empty), .glue(fill)], at: source) else {
+            throw EngineDiagnostic(point: source, reason: "Cannot capture final custom output")
+        }
+        guard try buildExplicitOutput(at: source, adding: .penalty(-1_073_741_824)) else {
+            throw EngineDiagnostic(point: source, reason: "Could not start the final custom output")
+        }
+        guard !explicitOutput.hasPending, explicitOutput.deadCycles == 0 else {
+            throw EngineDiagnostic(point: source, reason: "Repeated custom output at document end is unsupported")
+        }
+    }
+
     func flushCurrentOutput(at source: SourcePoint) throws {
         var transferFloats = false
         guard !explicitOutput.clearingEmptyPage else {
@@ -258,7 +292,8 @@ extension EngineJob {
             }
             // A class running head needs the same live output group as a
             // wrapped @opcol, including on a final float-only page.
-            let needsLiveSelection = customSelection || (state.classHeadID ?? 0) < 0
+            let needsLiveSelection = customSelection || pageProbe?.hasLivePageOverride == true
+                || (state.classHeadID ?? 0) < 0
             let liveFloatHelper = try needsLiveSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
             // The initial empty vbox runs before output. Its hook can install
             // the first live helper, even when the helpers still have their
@@ -379,6 +414,11 @@ extension EngineJob {
             lastFloatQueues = layout.floatQueueOccupancy
             return
         }
+        let prefix = try detachEmptyOutputPrefix(at: source)
+        try deliverEmptyClearPage(prefix: prefix, write: write, box: box, at: source)
+    }
+
+    private func detachEmptyOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
         let prefix = try pageProbe?.takeEmptyCustomOutputPrefix(at: source) ?? []
         if !prefix.isEmpty {
             // These operations previously belonged to the outer contribution
@@ -392,6 +432,11 @@ extension EngineJob {
             }
             emit(.outputParameter(.detachedPendingMarks, global: false))
         }
+        return prefix
+    }
+
+    private func deliverEmptyClearPage(prefix: [PackedVerticalNode], write: Int,
+                                       box: StoredHorizontalBox, at source: SourcePoint) throws {
         guard try captureExplicitOutput(prefix + [.deferredIO(write, savesPosition: false, source), .box(box)], at: source) else {
             throw EngineDiagnostic(point: source, reason: "Custom clearpage cannot capture its empty output box")
         }

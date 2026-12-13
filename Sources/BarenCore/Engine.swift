@@ -198,6 +198,8 @@ final class EngineJob {
     var alphabetCommands: Set<String> = []
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
     var liveRunningPageStyleCount = 0
+    var livePlainStyleIDs: Set<Int> = []
+    var livePlainOverrides: [Int: String] = [:]
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
@@ -631,7 +633,7 @@ final class EngineJob {
                 entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
             }
             if let kind = top.completesDocumentHook {
-                finishDocumentHook(kind)
+                try finishDocumentHook(kind)
                 if done { return nil }
             }
         }

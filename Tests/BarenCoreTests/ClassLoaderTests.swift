@@ -9,6 +9,88 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testRawOptionsRetainSpacingAndExpandJustTheLeadingTokenOfEachList() throws {
+        let source = #"""
+        \def\outervalue{outer}\def\pick{\outervalue}\def\arg#1{choice-#1}
+        \PassOptionsToClass{before}{trial}
+        \documentclass[\pick, a = {b, c},,d]{trial}
+        \PassOptionsToPackage{\arg{Y}, \pick}{details}
+        \PassOptionsToPackage{}{details}
+        \usepackage[ \pick,k = {x,y}]{details}
+        \begin{document}X\end{document}
+        """#
+        let doc = try evaluate(source, [
+            "trial.cls": #"""
+            \expandafter\let\expandafter\record\csname @raw@opt@trial.cls\endcsname
+            \typeout{RAW-CLASS=[\meaning\record]}
+            \typeout{RAW-GLOBAL=[\meaning\@raw@classoptionslist]}
+            \DeclareOption*{}\ProcessOptions\relax
+            """#,
+            "details.sty": #"""
+            \expandafter\let\expandafter\record\csname @raw@opt@details.sty\endcsname
+            \typeout{RAW-PACKAGE=[\meaning\record]}
+            \DeclareOption*{}\ProcessOptions\relax
+            """#
+        ])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("RAW-") }, [
+            #"RAW-CLASS=[macro:->before,\outervalue , a = {b, c},,d]"#,
+            #"RAW-GLOBAL=[macro:->\pick , a = {b, c},,d]"#,
+            #"RAW-PACKAGE=[macro:->choice-Y, \pick ,, \pick ,k = {x,y}]"#
+        ])
+    }
+
+    func testRawRecordsPreserveActiveTokensAndInheritanceAndPathSnapshots() throws {
+        let source = #"""
+        \documentclass{trial}
+        \catcode33=13\relax
+        \def!{active}
+        \PassOptionsToPackage{!A,!B}{outerpkg}
+        \PassOptionsToPackage{path}{folder/pending}
+        \PassOptionsToPackage{base}{pending}
+        \usepackage[local]{outerpkg}
+        \makeatletter
+        \typeout{RAW-PATH=[\csname @raw@opt@folder/pending.sty\endcsname]}
+        \typeout{RAW-BASE=[\csname @raw@opt@pending.sty\endcsname]}
+        \begin{document}X\end{document}
+        """#
+        let doc = try evaluate(source, [
+            "trial.cls": #"\ProvidesClass{trial}"#,
+            "outerpkg.sty": #"""
+            \DeclareOption*{}\ProcessOptions\relax
+            \RequirePackageWithOptions{nested}
+            """#,
+            "nested.sty": #"""
+            \expandafter\let\expandafter\record\csname @raw@opt@nested.sty\endcsname
+            \typeout{RAW-INHERITED=[\meaning\record]}
+            \DeclareOption*{}\ProcessOptions\relax
+            """#
+        ])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("RAW-") }, [
+            "RAW-INHERITED=[macro:->activeA,!B,local,]", "RAW-PATH=[path]", "RAW-BASE=[base]"
+        ])
+    }
+
+    func testKeyOptionProcessingAndReloadUseTheSamePublicRawList() throws {
+        let doc = try evaluate(#"""
+        \def\currentchoice{a=12}
+        \documentclass{trial}
+        \usepackage[\currentchoice]{keys}
+        \usepackage[a=51]{keys}
+        \makeatletter\typeout{RAW-AFTER=[\csname @raw@opt@keys.sty\endcsname]}
+        \begin{document}X\end{document}
+        """#, [
+            "trial.cls": #"\ProvidesClass{trial}"#,
+            "keys.sty": #"""
+            \def\currentchoice{a=21}
+            \DeclareKeys[m]{a.code={\typeout{RAW-VALUE=#1}}}
+            \ProcessKeyOptions[m]
+            """#
+        ])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("RAW-") }, [
+            "RAW-VALUE=12", "RAW-VALUE=51", "RAW-AFTER=[a=51]"
+        ])
+    }
+
     func testLegacyShipoutPackageIsSubstitutedOnceAtTheRealFilename() throws {
         let files = [
             "atbegshi.sty": #"\theMissingSubstitution"#,

@@ -45,7 +45,8 @@ extension EngineJob {
         }
         // A live class style expands the fields from the current output
         // group at the physical action. A detached stock frame cannot do so.
-        let liveFields = (output.acceptsFloatPages || output.enteredColumn) && (state.classHeadID ?? 0) < 0
+        let liveFields = (output.acceptsFloatPages || output.enteredColumn)
+            && (output.frame.hasLivePageOverride || (state.classHeadID ?? 0) < 0)
         let fixedFields = liveFields ? [] : ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"]
         let frameControls = frameNames + fixedFields + ["ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
             "normalsfcodes", "normalcolor", "default@color", "hbox", "vbox", "box",

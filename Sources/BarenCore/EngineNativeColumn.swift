@@ -424,7 +424,7 @@ extension EngineJob {
             lastFloatQueues.top = false
             lastFloatQueues.bottom = false
         }
-        let value = try runLivePageWrapper {
+        let value = try runLivePageWrapper(liveOverride: column.hasLivePageOverride) {
             if livePageActionPending {
                 guard let box = state.boxes[outputRegister], box.id == result.id,
                       box.width == result.width, box.height == result.height, box.depth == result.depth,
