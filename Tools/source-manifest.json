@@ -1126,8 +1126,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefSpecial.swift",
-      "bytes": 9238,
-      "sha256": "dd3af2e34789b30e049228a3ce7f0b78b03d56645b139f9e0df541296e5b99df",
+      "bytes": 10020,
+      "sha256": "69ddf85fb978dad479c09b0d00bfcf2fea193f9c47e6d7c17471b1fe84a1092d",
       "mode": "100644"
     },
     {
@@ -4810,8 +4810,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HyperrefPackageTests.swift",
-      "bytes": 14695,
-      "sha256": "71b0b0e4d48636c7962606c1957f4726460677f24e295d6b243ad1cf8b3ddbe1",
+      "bytes": 17842,
+      "sha256": "970f89cc67ca5ea41487aa4dfdab2ca6266b6a89e466ac5a5529f1f13f30aed2",
       "mode": "100644"
     },
     {

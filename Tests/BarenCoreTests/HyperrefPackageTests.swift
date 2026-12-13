@@ -213,6 +213,59 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testAnchorUsesBothKernsWithAlternatingAndReaderMargins() throws {
+        let patch = pageAnchor.replacingOccurrences(of: #"\kern\oddsidemargin"#,
+            with: #"\ifodd\c@page\kern\oddsidemargin\else\kern\evensidemargin\fi"#)
+        let prefix = #"\hoffset7pt\voffset-3pt\evensidemargin42pt"#
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let result = try compile(prefix + patch, scale: scale)
+            for (index, page) in result.pages.enumerated() {
+                let box = try XCTUnwrap(page.rules.first { $0.dviHyperref?.kind == .rectangle })
+                var x: Int64 = 8_733_738 + (index == 0 ? 14 : -6) * 65_536
+                var y: Int64 = 5_719_082 - 6 * 65_536
+                // TeX adds the shipout displacement, and the anchor box
+                // explicitly inserts the same two kerns inside the page.
+                if let scale {
+                    let frame = try ReaderPageFrame(ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                        marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: scale))
+                    // Reader subtracts one displacement in the margin
+                    // registers to keep the text area fixed on both sides.
+                    x = frame.physical(frame.left - 65_781 + 7 * 65_536)
+                    y = frame.physical(frame.top - 65_781 - 40 * 65_536)
+                }
+                XCTAssertEqual(box.xSP, x)
+                XCTAssertEqual(box.ySP, y)
+            }
+        }
+    }
+
+    func testNonpaintingLocalColorCannotAffectThePage() throws {
+        let start = #"\special{ps:SDict begin H.S end}"#
+        let push = #"\special{color push gray 0}"#
+        let local = pageAnchor.replacingOccurrences(of: start, with: push + start)
+        let balanced = local.replacingOccurrences(of: #"\hss"#, with: #"\special{color pop}\hss"#)
+        let original = try compile(pageAnchor)
+        let result = try compile(balanced)
+        XCTAssertEqual(result.dviHyperrefDestinations, original.dviHyperrefDestinations)
+        XCTAssertEqual(try result.classicDVI(), try original.classicDVI())
+        for invalid in [local, local.replacingOccurrences(of: push, with: #"\special{color gray 0}"#),
+                        local.replacingOccurrences(of: push, with: #"\special{color pop}"#)] {
+            XCTAssertThrowsError(try compile(invalid))
+        }
+    }
+
+    func testDocumentInformationMustBelongToTheProlog() throws {
+        let doc = try compile(pageAnchor)
+        let text = String(decoding: try JSONEncoder().encode(doc), as: UTF8.self)
+        let fields = #""documentInfo":{"titleHex":"61","subjectHex":"","authorHex":"","keywordsHex":""},"#
+        for (kind, extra) in [("distiller", fields), ("start", fields), ("packageProlog", #""documentInfo":null,"#)] {
+            let needle = #""kind":"\#(kind)""#
+            let bad = text.replacingOccurrences(of: needle, with: extra + needle)
+            XCTAssertNotEqual(text, bad)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(bad.utf8)).classicDVI(), kind)
+        }
+    }
+
     func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(#"\hoffset7pt\voffset-3pt"#, scale: scale)

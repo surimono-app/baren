@@ -103,6 +103,19 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     let documentInfo: HDvipsDocumentInfo?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
+    // The DOM bridge distinguishes absence (the default record) from
+    // malformed input. Do not silently turn an explicit null into absence.
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try fields.decode(Kind.self, forKey: .kind)
+        operand = try fields.decodeIfPresent(Float.self, forKey: .operand)
+        nameHex = try fields.decodeIfPresent(String.self, forKey: .nameHex)
+        source = try fields.decode(SourcePoint.self, forKey: .source)
+        pageOffset = try fields.decodeIfPresent(HDvipsPageOffset.self, forKey: .pageOffset)
+        documentInfo = fields.contains(.documentInfo)
+            ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
+    }
+
     // This fixed group consists of pdfmark setup, the finite document
     // information and the position procedures, in that exact order. Only
     // the checked shipout path can construct it from TeX input.
