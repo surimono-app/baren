@@ -829,6 +829,15 @@ struct ArgumentLiteralView {
 // unobserved outer token and never retain the input frame or token array.
 struct ArgumentDelimiters {
     private var first: [TeXSymbol: Int] = [:]
+    // Bounded offsets of later occurrences let a reader resume after an
+    // earlier field. Keep the original first-occurrence lookup beyond the
+    // window for scans starting at zero. No token storage is retained.
+    private var repeats: [TeXSymbol: [Int]] = [:]
+    private var origin = 0
+    private static let window = 2048
+    // Last complete top-level token in the window, never a raw size cap.
+    // The window can end inside a group that contains a separator.
+    private var boundary = 0
     // Completed top-level groups inside this particular argument.
     // Unlike the prefix table, these intervals need not cover the whole
     // argument. Record only pairs seen by the scanner itself. Inheriting
@@ -844,7 +853,11 @@ struct ArgumentDelimiters {
 
     mutating func observe(_ token: TeXToken, at offset: Int) {
         guard limit == .max, token.symbol.category != 1, token.symbol.category != 2 else { return }
-        guard first[token.symbol] == nil else { return }
+        if offset < Self.window { boundary = offset + 1 }
+        if first[token.symbol] != nil {
+            if offset < Self.window { repeats[token.symbol, default: []].append(offset) }
+            return
+        }
         guard first.count < 48 else { limit = offset; return }
         first[token.symbol] = offset
     }
@@ -854,29 +867,60 @@ struct ArgumentDelimiters {
     mutating func bulk(_ frame: TeXFrame, count: Int, at offset: Int) {
         guard limit == .max else { return }
         if offset == 0, let proof = frame.argumentDelimiters {
-            first = proof.first
-            limit = min(proof.limit, count)
+            inherit(proof, from: 0, count: count)
         } else { limit = offset }
     }
 
-    mutating func extendAfterFirst(_ source: ArgumentDelimiters, through count: Int) {
+    // Narrow an existing index in its original coordinate system. The
+    // limit remains local and excludes any subsequently appended tokens.
+    mutating func inherit(_ source: ArgumentDelimiters, from offset: Int, count: Int) {
         guard limit == .max else { return }
+        origin = source.origin + offset
         first = source.first
-        limit = min(source.limit, count)
+        repeats = source.repeats
+        boundary = source.boundary
+        limit = min(source.limit - offset, count)
     }
 
-    func prefix(before delimiter: [TeXToken], in tokens: [TeXToken]) -> Int {
+    private func next(_ symbol: TeXSymbol, from offset: Int) -> Int? {
+        guard let initial = first[symbol] else { return nil }
+        if initial >= offset { return initial }
+        guard let list = repeats[symbol] else { return nil }
+        var lo = 0, hi = list.count
+        while lo < hi {
+            let middle = lo + (hi - lo) / 2
+            if list[middle] < offset { lo = middle + 1 } else { hi = middle }
+        }
+        return lo == list.count ? nil : list[lo]
+    }
+
+    func observedOutsideGroup(_ symbol: TeXSymbol, at offset: Int) -> Bool {
+        let absolute = origin + offset
+        return offset < limit && absolute < Self.window && next(symbol, from: absolute) == absolute
+    }
+
+    func prefix(before delimiter: [TeXToken], in tokens: [TeXToken], from offset: Int = 0) -> Int {
+        let start = origin + offset
         let stop = min(limit, tokens.count)
+        guard offset < stop else { return 0 }
+        func before(_ symbol: TeXSymbol) -> Int {
+            // A first occurrence (including absence) is exact throughout
+            // the observed prefix, even after backing up the initial token.
+            // Only a search for a later occurrence needs the window.
+            guard let initial = first[symbol] else { return stop }
+            if initial >= start { return min(stop, initial - origin) }
+            let end = max(offset, min(stop, boundary - origin))
+            guard let occurrence = next(symbol, from: start) else { return end }
+            return min(end, occurrence - origin)
+        }
         let a = delimiter[0].symbol
         guard a.category != 1, a.category != 2 else { return 0 }
-        let beforeFirst = min(stop, first[a] ?? stop)
+        let beforeFirst = before(a)
         guard delimiter.count == 2 else { return beforeFirst }
         let b = delimiter[1].symbol
         guard b.category != 1, b.category != 2 else { return beforeFirst }
-        // If no second token was observed, leave a possible first token
-        // at the boundary for KMP, even at the very end of this frame.
-        var beforeSecond = min(stop, first[b] ?? stop)
-        if beforeSecond > 0, tokens[beforeSecond - 1].symbol == a { beforeSecond -= 1 }
+        var beforeSecond = before(b)
+        if beforeSecond > offset, tokens[beforeSecond - 1].symbol == a { beforeSecond -= 1 }
         return max(beforeFirst, beforeSecond)
     }
 }
@@ -997,27 +1041,30 @@ final class TeXFrame {
         guard !delimiterViews.isEmpty, let proof = balancedArguments[cursor] else { return nil }
         return delimiterViews[Int(proof.parameter)]
     }
-    // A reader may have backed up just the first token, leaving the cursor
-    // one token inside a substitution. In that case the remaining suffix
-    // is balanced only when its first consumed token was not a brace.
     func delimiterPrefix(before delimiter: [TeXToken], after found: [TeXToken],
                          allowParagraph: Bool, limit: Int,
                          capture: inout ArgumentDelimiters?) -> Int {
         guard !delimiterViews.isEmpty, found.first?.symbol.category != 1 else { return 0 }
-        let start = balancedArguments[cursor] != nil ? cursor : cursor - 1
-        guard start >= 0, let argument = balancedArguments[start],
-              allowParagraph || argument.paragraphFree,
+        let index = insertionIndex(after: cursor)
+        guard index > 0 else { return 0 }
+        let start = balancedArgumentStarts[index - 1]
+        guard let argument = balancedArguments[start], allowParagraph || argument.paragraphFree,
               let proof = delimiterViews[Int(argument.parameter)] else { return 0 }
         let consumed = cursor - start, tokens = argument.tokens
-        guard tokens.count > consumed, tokens[0].symbol.category != 1,
-              !found.isEmpty || tokens[consumed].symbol.category != 1 else { return 0 }
-        let count = proof.prefix(before: delimiter, in: tokens) - consumed
+        guard tokens.count > consumed, !found.isEmpty || tokens[consumed].symbol.category != 1 else { return 0 }
+        // The scanner is at depth zero, but its input can start inside a
+        // substituted group. Either adjacent token must prove this cursor
+        // actually corresponds to the outer level of the recorded argument.
+        let followsOuter = consumed > 0 && proof.observedOutsideGroup(tokens[consumed - 1].symbol, at: consumed - 1)
+        guard consumed == 0 || followsOuter || proof.observedOutsideGroup(tokens[consumed].symbol, at: consumed) else { return 0 }
+        let count = proof.prefix(before: delimiter, in: tokens, from: consumed) - consumed
         guard count >= 5, count + found.count < limit else { return 0 }
-        // Inherit positions only if an already-read token contributed
-        // exactly the same symbol at offset zero. Otherwise stop the proof
-        // at the first bulk copy with a different source offset.
-        if consumed == 1, found.count == 1, found[0].symbol == tokens[0].symbol {
-            capture?.extendAfterFirst(proof, through: count + 1)
+        // Retain the exact subrange only at a fresh start or after one
+        // matching backed-up symbol. Otherwise the prior proof ends here.
+        if found.isEmpty {
+            capture?.inherit(proof, from: consumed, count: count)
+        } else if followsOuter, found.count == 1, found[0].symbol == tokens[consumed - 1].symbol {
+            capture?.inherit(proof, from: consumed - 1, count: count + 1)
         } else { capture?.bulk(self, count: count, at: found.count) }
         return count
     }
