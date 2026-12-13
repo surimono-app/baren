@@ -54,6 +54,45 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
+    func testOnlyRepeatedRunsWithTwoOrMoreInteriorTokensCanJump() throws {
+        for n in 0...4 {
+            for boundary in [split, end] {
+                let engine = job()
+                let body = Array(other.prefix(n)) + [boundary] + other + [end]
+                let macro = try definition(body, in: engine)
+                for no in 0...1 {
+                    try start(macro, in: engine)
+                    let before = engine.steps
+                    engine.cancellationCheckAt = before + 2
+                    let expected = n >= 2 && no == 1 ? 2 : n + 1
+                    XCTAssertEqual(try skip(engine), expected)
+                    XCTAssertEqual(engine.branchJumps.count, n >= 2 ? 1 : 0)
+                    XCTAssertEqual(engine.point, boundary.point)
+                    XCTAssertEqual(engine.frames.last?.cursor, n + 1)
+                    XCTAssertEqual(engine.conditions.count, boundary.symbol == end.symbol ? 0 : 1)
+                    XCTAssertEqual(try engine.raw()?.symbol, .control("relax"))
+                }
+            }
+        }
+    }
+
+    func testShortSkipRejectsAChangedFirstMeaningAndKeepsTheTail() throws {
+        let engine = job()
+        let target = token(.control("change"), 18)
+        let macro = try definition([target, other[0], end] + other, in: engine)
+        for cost in [3, 2] {
+            try start(macro, in: engine)
+            XCTAssertEqual(try skip(engine), cost)
+            XCTAssertEqual(engine.point, end.point)
+        }
+        engine.assign(target.symbol, .alias(.control("fi")), global: false)
+        try start(macro, in: engine)
+        XCTAssertEqual(try skip(engine), 1)
+        XCTAssertEqual(engine.point, target.point)
+        XCTAssertEqual(try engine.raw()?.symbol, .control("relax"))
+        XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
+    }
+
     func testChangingAliasRoleInvalidatesSkipsEvenInSavedGroups() throws {
         let engine = job()
         let active = TeXSymbol.active("~")

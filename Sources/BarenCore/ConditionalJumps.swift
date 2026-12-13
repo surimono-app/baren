@@ -113,13 +113,16 @@ extension EngineJob {
         } else {
             return nil
         }
-        guard start + 4 < limit else { return nil }
+        // Inside an already indexed definition two interior tokens are
+        // enough to replace repeated raw reads by a single cursor move.
+        // The terminator must be present and is always read separately.
+        guard start + 2 < limit else { return nil }
         let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset,
                                 stopAtElse: stopAtElse, argumentWidths: widths)
         // A terminator before the first marker is independent of every
         // argument. A fully certified call can reuse that entry too.
         var cached = branchJumps[key]
-        if widths != 0, start + 4 < source.prefix, cached?.meanings !== state.branchMeanings {
+        if widths != 0, start + 2 < source.prefix, cached?.meanings !== state.branchMeanings {
             var prefixKey = key
             prefixKey.argumentWidths = 0
             if let prefix = branchJumps[prefixKey], prefix.meanings === state.branchMeanings,
@@ -145,7 +148,7 @@ extension EngineJob {
         guard let probe, probe.frame === frames.last, probe.frame.cursor <= probe.limit,
               probe.meanings === state.branchMeanings, probe.source === probe.frame.conditionalEdges else { return }
         let count = probe.frame.cursor - probe.start - 1
-        guard count >= 4, count <= Self.cancellationInterval else { return }
+        guard count >= 2, count <= Self.cancellationInterval else { return }
         var key = probe.key
         if probe.frame.cursor <= probe.source.prefix { key.argumentWidths = 0 }
         guard branchJumps.count < 8192 || branchJumps[key] != nil else { return }
