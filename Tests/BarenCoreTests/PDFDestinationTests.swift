@@ -125,6 +125,27 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertEqual(after.ySP - top.ySP, 34 * 65536)
     }
 
+    func testStarredSpaceKeepsEachDestinationAtItsGluePrefix() throws {
+        let title = #"\pdfdest name{T}xyz\relax\noindent Title\vfill"#
+        for (setup, shift) in [
+            (#"\vspace*{0pt}"#, 0), (#"\vspace*{\fill}"#, 264),
+            (#"\topskip=10pt plus 1fill\vspace*{2pt}"#, 265)
+        ] {
+            let page = try XCTUnwrap(compile(#"\pdfdest name{U}xyz\relax "# + setup + title).pages.first)
+            let start = try XCTUnwrap(page.anchors.first)
+            let target = try XCTUnwrap(page.anchors.last)
+            let line = try XCTUnwrap(page.runs.first)
+            XCTAssertEqual(target.ySP - start.ySP, Int64(10 + shift) * 65536, setup)
+            XCTAssertEqual(line.ySP - target.ySP, 12 * 65536, setup)
+        }
+        let page = try XCTUnwrap(compile(#"""
+        \pdfdest name{U}xyz\relax\vspace*{11pt plus 1fill}\pdfdest name{V}xyz\relax
+        \vspace*{23pt plus 2fill}\pdfdest name{W}xyz\relax\noindent Title\vfill
+        """#).pages.first)
+        let y = try XCTUnwrap(page.anchors.first).ySP
+        XCTAssertEqual(page.anchors.map { $0.ySP - y }, [0, 289 * 32768, 829 * 32768])
+    }
+
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",

@@ -1386,8 +1386,24 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             if recordsNativeColumnNodes { nativeColumnNodes.append(.unsupported("Starred vertical space has no native column rule handoff")) }
-            if boxes.isEmpty { topSpacing = (topSpacing ?? 0) + glue.widthSP }
-            else {
+            if boxes.isEmpty, classDocument, openFloat == nil, capturingColumnHeading == nil {
+                // \@vspacer starts the main vertical list with a rule of height
+                // zero. Its topskip and the following skip are distinct glue
+                // nodes. Keep both prefixes, even if no text precedes a
+                // destination or the skip itself has zero natural width.
+                try ensurePage()
+                let start = currentCut()
+                cursor = firstBaseline(height: 0)
+                boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0,
+                                     cumulativeFlex: try topFlex()))
+                previousLine = (cursor, 0, 0)
+                hasBody = true
+                glueBreakAllowed = false
+                try insertVerticalGlue(glue)
+                try insertVerticalGlue(TeXGlue(widthSP: 0))
+            } else if boxes.isEmpty {
+                topSpacing = (topSpacing ?? 0) + glue.widthSP
+            } else {
                 // In vertical mode the starred kernel form inserts a zero-height
                 // rule followed by a no-break penalty before the requested skip.
                 glueBreakAllowed = false
