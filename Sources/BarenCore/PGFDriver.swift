@@ -223,6 +223,9 @@ struct PGFDriver {
                    let parentOrigin = origin, let depth = textBoxSavedDepth {
                     guard suspendedPictures.count < 64 else { throw error("PGF picture nesting limit exceeded") }
                     guard state.path.isEmpty else { throw error("Nested PGF pictures require an empty suspended path") }
+                    guard state.transform.quarterTurn == .zero else {
+                        throw error("Nested PGF pictures in rotated text boxes are unsupported")
+                    }
                     // pgfo is legal here only because pgfs has returned to
                     // ordinary DVI coordinates. A nested @beginspecial keeps
                     // the inherited line style and cumulative translation,
@@ -392,15 +395,13 @@ struct PGFDriver {
                 guard pendingCallback == nil, state.clips.isEmpty else {
                     throw error("Clipped or pending PGF text boxes are unsupported")
                 }
-                guard state.transform.a == 1, state.transform.b == 0,
-                      state.transform.c == 0, state.transform.d == 1 else {
-                    throw error("PGF text boxes currently require a translation-only transform")
+                guard state.transform.quarterTurn != nil else {
+                    throw error("PGF text boxes require a translation or an exact quarter turn")
                 }
                 let depth = saved.count
-                // pgfs switches back to DVI coordinates while preserving the
-                // picture transform. For a pure translation this is exactly
-                // a displacement of ordinary glyphs and rules. pgfr restores
-                // this graphics state after the suspended text has painted.
+                // pgfs switches back to DVI coordinates and subtracts the
+                // origin saved by pgfo. Rotate glyphs and rules relative to
+                // that origin. pgfr restores the original drawing state.
                 try execute([.save(false)], paths: &paths)
                 textBoxSavedDepth = depth
                 textBoxStage = .needsSectionEnd

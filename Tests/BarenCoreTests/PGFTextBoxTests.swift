@@ -171,10 +171,69 @@ final class PGFTextBoxTests: XCTestCase {
         }
     }
 
-    func testNontranslationAndClippedTextRemainExplicitBoundaries() throws {
-        for transform in ["[2 0 0 2 0 0] concat", "[0 1 -1 0 0 0] concat", "[1 0 1 1 0 0] concat"] {
+    func testQuarterTurnsUsePictureOriginAndRestoreFollowingText() throws {
+        let label = #"B\kern2pt C\vrule width2pt height4pt depth1pt"#
+        let base = try compile("A" + picture(label) + "D").pages[0]
+        let pivot = base.runs[1]
+        let rule = try XCTUnwrap(base.rules.first)
+        for (matrix, turn) in [("0 1 -1 0", QuarterTurn.left), ("-1 0 0 -1", .half), ("0 -1 1 0", .right)] {
+            let doc = try compile("A" + picture(label, transform: "[\(matrix) 5 8] concat") + "D")
+            let page = doc.pages[0]
+            XCTAssertEqual(page.runs.map(\.text), ["A", "B", "C", "D"])
+            XCTAssertEqual(page.runs.map(\.quarterTurns), [nil, turn, turn, nil])
+            XCTAssertEqual(page.runs.map(\.fillRGB), [nil, 0xff0000, 0xff0000, nil])
+            let x = pivot.xSP + sp(5), y = pivot.ySP - sp(8)
+            XCTAssertEqual(page.paths?.first?.segments.first?.pointsSP, [x, y])
+            func point(_ a: Int64, _ b: Int64) -> (x: Int64, y: Int64) {
+                let dx = a - pivot.xSP, dy = b - pivot.ySP
+                switch turn {
+                case .left: return (x + dy, y - dx)
+                case .half: return (x - dx, y - dy)
+                case .right: return (x - dy, y + dx)
+                case .zero: return (a, b)
+                }
+            }
+            for i in [1, 2] {
+                let p = point(base.runs[i].xSP, base.runs[i].ySP)
+                XCTAssertEqual(page.runs[i].xSP, p.x)
+                XCTAssertEqual(page.runs[i].ySP, p.y)
+                XCTAssertEqual(page.runs[i].advanceSP, base.runs[i].advanceSP)
+            }
+            let actual = try XCTUnwrap(page.rules.first)
+            let p = point(rule.xSP, rule.ySP)
+            let q = point(rule.xSP + rule.widthSP, rule.ySP + rule.heightSP)
+            XCTAssertEqual(actual.xSP, min(p.x, q.x))
+            XCTAssertEqual(actual.ySP, min(p.y, q.y))
+            XCTAssertEqual(actual.widthSP, abs(p.x - q.x))
+            XCTAssertEqual(actual.heightSP, abs(p.y - q.y))
+            for i in [0, 3] {
+                XCTAssertEqual(page.runs[i].xSP, base.runs[i].xSP)
+                XCTAssertEqual(page.runs[i].ySP, base.runs[i].ySP)
+            }
+            XCTAssertEqual(page.paintOrder?.map(\.kind), base.paintOrder?.map(\.kind))
+            let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            XCTAssertTrue(dvi.contains("\(turn.rawValue * 90) neg rotate"))
+        }
+    }
+
+    func testReaderScalesRotatedTextAfterDVIResolution() throws {
+        let body = "A" + picture("BC", transform: "[0 1 -1 0 5 8] concat") + "D"
+        let normal = ReaderPageLayout(paperWidthMM: 90, paperHeightMM: 120,
+            marginsMM: .init(top: 10.125, right: 10.25, bottom: 10.375, left: 10.5))
+        let large = ReaderPageLayout(paperWidthMM: 180, paperHeightMM: 240,
+            marginsMM: .init(top: 20.25, right: 20.5, bottom: 20.75, left: 21), textScalePercent: 200)
+        let first = try compile(body, reader: normal).pages[0]
+        let second = try compile(body, reader: large).pages[0]
+        XCTAssertEqual(second.runs.map(\.quarterTurns), [nil, .left, .left, nil])
+        XCTAssertEqual(second.runs.map(\.xSP), first.runs.map { $0.xSP * 2 })
+        XCTAssertEqual(second.runs.map(\.ySP), first.runs.map { $0.ySP * 2 })
+        XCTAssertEqual(second.paths, first.paths?.map { $0.mapDimensions { $0 * 2 } })
+    }
+
+    func testOtherMatricesAndClippedTextRemainExplicitBoundaries() throws {
+        for transform in ["[2 0 0 2 0 0] concat", "[0 1 -.99999 0 0 0] concat", "[-1 0 0 1 0 0] concat", "[1 0 1 1 0 0] concat"] {
             XCTAssertThrowsError(try compile(start + draw(transform) + suspend + "A" + resume + end)) {
-                XCTAssertTrue(String(describing: $0).contains("translation-only transform"))
+                XCTAssertTrue(String(describing: $0).contains("translation or an exact quarter turn"))
             }
         }
         XCTAssertThrowsError(try compile(start + draw("4 8 0 0 pgfe clip newpath") + suspend + "A" + resume + end)) {
