@@ -42,6 +42,22 @@ final class ClassLoaderTests: XCTestCase {
         }
     }
 
+    func testPassingOptionsAfterShipoutPackageUsesTheRequestedRecord() throws {
+        let files = ["atbegshi-ltx.sty": #"\ProvidesPackage{atbegshi-ltx}"#]
+        let before = #"\documentclass{baren}\usepackage{atbegshi}\PassOptionsToPackage{foo}"#
+        let after = #"""
+        \usepackage[foo]{atbegshi}\makeatletter
+        \typeout{OPTIONS=\csname opt@atbegshi.sty\endcsname/\csname opt@atbegshi-ltx.sty\endcsname}
+        \newbox\probe\typeout{BOX=\number\probe}
+        \makeatother\begin{document}X\end{document}
+        """#
+        let result = try evaluate(before + "{atbegshi}" + after, files)
+        XCTAssertEqual(result.messages, ["OPTIONS=,foo/,foo", "BOX=52"])
+        XCTAssertThrowsError(try evaluate(before + "{atbegshi-ltx}" + after, files)) {
+            XCTAssertTrue(String(describing: $0).contains("Option clash"), String(describing: $0))
+        }
+    }
+
     func testClassAndPackageCodeCanCallReplaceAndRetireOptionHandlers() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/option-handlers")
