@@ -692,7 +692,7 @@ final class EngineJob {
     // input or rescan a copied group to fill a gap in this proof.
     private struct ArgumentSpelling {
         private var text: String?
-        var view: ArgumentNameView?
+        var view: ArgumentLiteralView?
         // True only when the entire argument has been observed and no
         // parameter character needs doubling inside an unexpanded edef.
         // Losing a proof disables the bulk copy, never token inspection.
@@ -715,7 +715,7 @@ final class EngineJob {
         }
 
         mutating func append(_ count: Int, from frame: TeXFrame) {
-            if markerFree, frame.verifiedGroups?.markerFree != true { markerFree = false }
+            if markerFree, !frame.markerFreeRange(count: count) { markerFree = false }
             guard let length = text?.utf8.count else { return }
             guard count <= 64 - length, let name = frame.literalName,
                   name.utf8.count >= count else {
@@ -751,8 +751,8 @@ final class EngineJob {
         var verified: (frame: TeXFrame, end: Int)?
         if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
            let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
-           let groups = frame.verifiedGroups, allowParagraph || groups.paragraphFree,
-           let length = groups.lengths[frame.cursor], length + prefix.count < 250_000 {
+           let length = frame.verifiedGroupLength(allowParagraph: allowParagraph),
+           length + prefix.count < 250_000 {
             verified = (frame, frame.cursor + length)
         }
         while true {
@@ -897,7 +897,7 @@ final class EngineJob {
         }
         try checkArgumentParagraph(first, allowed: allowParagraph)
         if first.symbol.category == 1 {
-            // A mixed group can retain individual literal runs only if it
+            // A mixed group can retain literal runs and nested group bounds only if it
             // was read unchanged from one token frame, through its closing
             // brace. Readers, template actions and frame changes opt out.
             // If outer macros exist, groupBody still checks them via take.
@@ -910,7 +910,7 @@ final class EngineJob {
             let value = try groupBody(allowParagraph: allowParagraph, startingWith: [], literal: &literal)
             if value.count >= 5, literal.complete(count: value.count) == nil,
                source === frames.last, source.cursor == start + value.count + 1 {
-                literal.view = source.nameView(start: start, count: value.count)
+                literal.view = source.literalView(start: start, count: value.count)
             }
             return value
         }
@@ -1379,7 +1379,7 @@ final class EngineJob {
         }
         var args: [[TeXToken]] = []
         var balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0
-        var captured = CapturedArgumentNames()
+        var captured = CapturedArgumentLiterals()
         var markerFree: UInt16 = 0
         for (i, delim) in m.delimiters.enumerated() {
             if i == 0, let fallback = m.optionalFirst {
@@ -1391,7 +1391,7 @@ final class EngineJob {
             } else {
                 // Groups and direct delimiter matches have no provisional
                 // delimiter prefix. Collect short ASCII names during the
-                // existing reads, or reuse validated substrings on bulk copies.
+                // existing reads, or reuse validated ranges on bulk copies.
                 var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16,
                                                checkingMarkers: delim.isEmpty && i < 16 && m.groupIndex != nil)
                 let value = try delim.isEmpty
@@ -1468,7 +1468,7 @@ final class EngineJob {
         } else {
             try installMacroReplacement(m.body.tokens(in: self), arguments: args,
                 balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
-                argumentNames: captured)
+                argumentLiterals: captured)
         }
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
@@ -1480,17 +1480,17 @@ final class EngineJob {
     func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                  balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0) throws {
         try installMacroReplacement(body, arguments: arguments, balancedArguments: balancedArguments,
-                                    paragraphFreeArguments: paragraphFreeArguments, argumentNames: CapturedArgumentNames())
+                                    paragraphFreeArguments: paragraphFreeArguments, argumentLiterals: CapturedArgumentLiterals())
     }
 
     private func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                          balancedArguments: UInt16, paragraphFreeArguments: UInt16,
-                                         argumentNames: CapturedArgumentNames) throws {
+                                         argumentLiterals: CapturedArgumentLiterals) throws {
         try JobDeadline.check()
         func install(_ frame: TeXFrame, allocating count: Int = 0) throws {
             // Empty replacements leave the caller on top of the stack. Bind
             // only to this fresh frame, even if no tokens will be pushed.
-            frame.bindArgumentNames(argumentNames)
+            frame.bindArgumentLiterals(argumentLiterals)
             try installTokenFrame(frame, newlyAllocated: count)
         }
         // Argument scanning has already retained token categories, source
@@ -1586,10 +1586,9 @@ final class EngineJob {
                 if depth > 0, !hasDefinedOuterMacro {
                     let start = frame.cursor
                     let segment = frame.balancedArguments[start]
-                    let bound = frame.verifiedGroups
-                    if let count = segment?.tokens.count ?? bound?.lengths[start],
+                    if let count = segment?.tokens.count ?? frame.verifiedGroupLength(allowParagraph: allowParagraph),
                        count >= 4, count + found.count < argumentLimit,
-                       allowParagraph || (segment?.paragraphFree ?? bound?.paragraphFree) == true {
+                       allowParagraph || segment?.paragraphFree != false {
                         let end = start + count
                         while frame.cursor < end {
                             try JobDeadline.check()
