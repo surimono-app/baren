@@ -17,6 +17,26 @@ public enum DVIColorSpecial: Equatable, Sendable {
     /// into the document's eight-bit color representation.
     case postScriptRGB(Int)
     case ignoredPostScriptRGB(Int)
+    case postScriptComponents(RGBComponents)
+    case ignoredPostScriptComponents(RGBComponents)
+
+    // dvips writes plain, unsigned decimal components. Keep this grammar
+    // separate from general PostScript numbers. Check the decimal range
+    // before conversion, including values just above 1 that round to 1.
+    private static func postScriptChannel(_ word: String) -> Double? {
+        if word == "0" { return 0 }
+        if word == "1" { return 1 }
+        let bytes = word.utf8
+        guard let point = bytes.firstIndex(of: UInt8(ascii: ".")) else { return nil }
+        let whole = bytes[..<point]
+        let fraction = bytes[bytes.index(after: point)...]
+        let zero = UInt8(ascii: "0"), one = UInt8(ascii: "1")
+        guard whole.isEmpty || whole.elementsEqual([zero]) || whole.elementsEqual([one]),
+              (1...16).contains(fraction.count), fraction.allSatisfy({ (zero...UInt8(ascii: "9")).contains($0) }),
+              whole.first != one || fraction.allSatisfy({ $0 == zero }),
+              let value = Float(word) else { return nil }
+        return Double(value)
+    }
 
     static func parse(_ text: String) -> Self? {
         func psSpace(_ byte: UInt8) -> Bool { [9, 10, 12, 13, 32].contains(byte) }
@@ -24,8 +44,10 @@ public enum DVIColorSpecial: Equatable, Sendable {
             let ps = text.utf8.split(whereSeparator: psSpace).map { String(decoding: $0, as: UTF8.self) }
             if ps == ["ps:", "0", "setgray"] { return .postScriptBlack }
             if ps.count == 5, ps.first == "ps:", ps.last == "setrgbcolor",
-               ps[1...3].allSatisfy({ $0 == "0" || $0 == "1" }) {
-                return .postScriptRGB(ps[1...3].reduce(0) { ($0 << 8) | ($1 == "1" ? 255 : 0) })
+               let red = postScriptChannel(ps[1]), let green = postScriptChannel(ps[2]),
+               let blue = postScriptChannel(ps[3]),
+               let ink = try? RGBComponents(red: red, green: green, blue: blue) {
+                return ink.unquantized.map(Self.postScriptComponents) ?? .postScriptRGB(ink.packed)
             }
         }
         let words = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
@@ -81,6 +103,8 @@ public enum DVIColorSpecial: Equatable, Sendable {
         case .ignoredPostScriptBlack: return PaintStep(kind: "ignoredPostScriptBlack", index: 0)
         case .postScriptRGB(let rgb): return PaintStep(kind: "postScriptRGB", index: rgb)
         case .ignoredPostScriptRGB(let rgb): return PaintStep(kind: "ignoredPostScriptRGB", index: rgb)
+        case .postScriptComponents(let rgb): return PaintStep(kind: "postScriptRGB", index: rgb.packed, ink: rgb)
+        case .ignoredPostScriptComponents(let rgb): return PaintStep(kind: "ignoredPostScriptRGB", index: rgb.packed, ink: rgb)
         }
     }
 }
@@ -157,7 +181,7 @@ struct DVIColorStack {
                 physicalInk = RGBComponents(packed: 0)
                 hasSpecials = true
             case "postScriptRGB":
-                physicalInk = RGBComponents(packed: step.index)
+                physicalInk = step.ink ?? RGBComponents(packed: step.index)
                 hasSpecials = true
             case "ignoredPostScriptBlack", "ignoredPostScriptRGB":
                 hasSpecials = true
@@ -174,7 +198,7 @@ struct DVIColorStack {
                 if step.kind == "postScriptBlack" {
                     pgfInks.append(PaintStep(kind: "pgfRawBlack", index: 0))
                 } else if step.kind == "postScriptRGB" {
-                    pgfInks.append(PaintStep(kind: "pgfRawRGB", index: step.index))
+                    pgfInks.append(PaintStep(kind: "pgfRawRGB", index: step.index, ink: step.ink))
                 } else {
                     pgfInks.append(step.isColor ? PaintStep(kind: "pgfInk", index: physicalInk?.packed ?? -1, ink: physicalInk) : step)
                 }

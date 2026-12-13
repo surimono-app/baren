@@ -1120,8 +1120,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIColor.swift",
-      "bytes": 9525,
-      "sha256": "0f3367e25d94d9acdfea5c59122b9b1d617dbd8e05c89a18b669d070cb4a4951",
+      "bytes": 11059,
+      "sha256": "20fdfca62591100d40a5c894dae38c5671e5582281956187875297b892b1c6d5",
       "mode": "100644"
     },
     {
@@ -1318,8 +1318,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDriverColors.swift",
-      "bytes": 5126,
-      "sha256": "b1221608317246df02b4a2add224516175a76df2029e8bf768f5e503957fd6e4",
+      "bytes": 5259,
+      "sha256": "3b6888538de0827ea426c7664b1445320538f412e1ed23e4955b9516ae1fb155",
       "mode": "100644"
     },
     {
@@ -2374,8 +2374,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 408642,
-      "sha256": "3a37be22580a0398170736dc2d0fa5669727740bc2dcf94e751fbc2bcf72a96a",
+      "bytes": 408797,
+      "sha256": "acd7b68618276d5deb06f9f25ddd93a5f29697049e2a953d8fd66a5e0aaca934",
       "mode": "100644"
     },
     {
@@ -2500,8 +2500,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 28437,
-      "sha256": "eec4731b085ae50a52007300e8d0046e98812382b209221edf2250684307191a",
+      "bytes": 28449,
+      "sha256": "b6e9fab03249499de5e4582dc4ae4fbf9bb79060bd59e8e738320e93e555f5e3",
       "mode": "100644"
     },
     {
@@ -4858,8 +4858,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DVIColorComponentsTests.swift",
-      "bytes": 10710,
-      "sha256": "6f8a751ce02247c0688a1d822d6920261da5878c753d99dace5695fc878884aa",
+      "bytes": 11786,
+      "sha256": "7619d91a839cc99061a1d703e7d9661980750e9eae74d26899d7302a2a7eb8d4",
       "mode": "100644"
     },
     {
@@ -6034,8 +6034,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFRGBComponentsTests.swift",
-      "bytes": 8514,
-      "sha256": "73c63b81d3f8393cd1af45dc251d5406da5fc1f44cc4977911280e8838f70193",
+      "bytes": 8712,
+      "sha256": "d0bd7ca5e91db9f4b2965cbdaa15be68339f151315876e82bec8b5bff1f0346e",
       "mode": "100644"
     },
     {
@@ -6178,8 +6178,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PostScriptRGBTests.swift",
-      "bytes": 9607,
-      "sha256": "d15ca0a85e021b7cae778b4c8e46f7a65a4d10ab5ac752bbe701fe030c1cbe59",
+      "bytes": 13614,
+      "sha256": "d907524b448a09f2ed60e9409f8117f27d1714a8f72fa25ca33776ec89a10653",
       "mode": "100644"
     },
     {
@@ -28444,8 +28444,8 @@
     },
     {
       "path": "Tests/Fixtures/postscript-rgb/README.md",
-      "bytes": 3031,
-      "sha256": "898d60cdc38c5bac87e7ac2866244003ff1f6e898041e83d87729faba4e9ee3b",
+      "bytes": 3081,
+      "sha256": "85d77d762b41172453a147e136f3aee413c7c6e2370e91c674feae8b2393fca5",
       "mode": "100644"
     },
     {
@@ -35734,8 +35734,8 @@
     },
     {
       "path": "Tools/verify_postscript_rgb.py",
-      "bytes": 4332,
-      "sha256": "b6fd9abdc0a15277e3d4bd5e9c43d9624f046604c85b285d8424b8882024dd41",
+      "bytes": 4357,
+      "sha256": "08f7885460ea7c341a35b817eabd6839bbc1b0a61d330940a89b9b57320e9560",
       "mode": "100644"
     },
     {

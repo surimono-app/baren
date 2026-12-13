@@ -48,7 +48,7 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
     with TemporaryDirectory(prefix='baren-raw-rgb-') as temporary:
         work = keep or Path(temporary)
         result = verify_raw_color(cli, dist, driver_dist, wasm, work, fixtures=FIXTURES, dvi_type=RGBDVI,
-                                  scope='Exact binary RGB channels; logical stack, saved boxes, page reset, original DVI geometry and PDF ink, direct-PDF no-effect, normalized DVI, exact SVG/IR paint and optional Native/Wasm. Fractional RGB and arbitrary PostScript remain explicit boundaries. PGF text has a separate original comparison.')
+                                  scope='Exact binary RGB channels; logical stack, saved boxes, page reset, original DVI geometry and PDF ink, direct-PDF no-effect, normalized DVI, exact SVG/IR paint and optional Native/Wasm. This binary palette does not cover fractional RGB. Arbitrary PostScript remains unsupported. PGF text has a separate original comparison.')
         for row in result['cases']:
             if row['nativeExit']:
                 continue

@@ -146,8 +146,21 @@ final class DVIColorComponentsTests: XCTestCase {
         XCTAssertEqual(DVIColorSpecial.parse("color push cmyk 0 0 .25 0"), .push(0xffffbf))
         XCTAssertEqual(DVIColorSpecial.parse("color push hsb .5 1 1"), .push(0x00ffff))
         for payload in ["color rgb -0.1 0 0", "color rgb 0 1.1 0", "color gray nan", "color gray inf",
-                        "color rgb 0 0", "color rgb 0 0 0 0", "color pop red", "ps: .5 0 .5 setrgbcolor"] {
+                        "color rgb 0 0", "color rgb 0 0 0 0", "color pop red", "ps: .5 0 .5 setrgbcolor 1"] {
             XCTAssertNil(DVIColorSpecial.parse(payload), payload)
+        }
+    }
+
+    func testDecimalPostScriptInCarriedPrefixKeepsItsPhysicalInk() throws {
+        let source = #"\documentclass{baren}\pagestyle{empty}\textheight=20pt\begin{document}\noindent A\par\vskip0pt plus1fil\penalty-300\special{ps: 0.2 0.4 0.6 setrgbcolor}\write16{BAREN-RAW:retained}\vskip100pt\penalty0\noindent B\special{color rgb 0 0 0}C\end{document}"#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                            fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(document.pages.map { $0.runs.map(\.text).joined() }, ["A", "BC"])
+            let second = try XCTUnwrap(document.pages.dropFirst().first)
+            let raw = try color(Double(Float(0.2)), Double(Float(0.4)), Double(Float(0.6)))
+            XCTAssertEqual(second.runs.map(\.fillRGBComponents), [profile == .dvi ? raw : nil, nil])
+            XCTAssertEqual(document.messages.filter { $0 == "BAREN-RAW:retained" }.count, 1)
         }
     }
 

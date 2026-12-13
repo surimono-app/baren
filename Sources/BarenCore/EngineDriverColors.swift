@@ -94,6 +94,9 @@ extension EngineJob {
         case .postScriptRGB(let rgb):
             ignored = .ignoredPostScriptRGB(rgb)
             description = "RGB"
+        case .postScriptComponents(let ink):
+            ignored = .ignoredPostScriptComponents(ink)
+            description = "RGB"
         default: return instruction
         }
         switch engineProfile {

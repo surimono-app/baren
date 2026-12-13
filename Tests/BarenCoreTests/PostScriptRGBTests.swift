@@ -117,10 +117,72 @@ final class PostScriptRGBTests: XCTestCase {
         }
     }
 
-    func testNoFractionalSpellingOrAdditionalPostScriptIsSilentlyAccepted() throws {
+    func testDecimalComponentsStayDistinctFromTheLogicalStackAndPackedProjection() throws {
+        let raw = #"\special{ps: 0 0.5 0 setrgbcolor}"#
+        let green = try RGBComponents(red: 0, green: 0.5, blue: 0)
+        let result = try compile(#"\special{color rgb 1 0 0}A\special{color push Blue}B"# + raw
+            + #"C\vrule width1pt height1pt\special{color pop}D"# + raw + #"E\newpage F"#)
+        let page = result.pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0x0000ff, 0x008000, 0xff0000, 0x008000])
+        XCTAssertEqual(page.runs.map(\.fillRGBComponents), [nil, nil, green, nil, green])
+        XCTAssertEqual(page.rules.map(\.fillRGBComponents), [green])
+        XCTAssertEqual(result.pages[1].runs.map(\.fillRGB), [0xff0000])
+        let encoded = try JSONEncoder().encode(result)
+        let decoded = try JSONDecoder().decode(PageDocument.self, from: encoded)
+        let dvi = String(decoding: try decoded.classicDVI(), as: UTF8.self)
+        XCTAssertTrue(dvi.contains("color rgb 0.0 0.5 0.0"))
+        XCTAssertFalse(dvi.contains("0.50196078"))
+        XCTAssertFalse(dvi.contains("setrgbcolor"))
+    }
+
+    func testRawDecimalInPGFTextRestoresOnResumeAndPictureEnd() throws {
+        let raw = #"\special{ps: .25 .5 .75 setrgbcolor}"#
+        let outer = try RGBComponents(red: 0.25, green: 0.5, blue: 0.75)
+        let inner = try RGBComponents(red: Double(Float(0.2)), green: Double(Float(0.4)), blue: Double(Float(0.6)))
+        let picture = start + draw(".25 .5 .75 setrgbcolor 0 0 moveto 8 0 lineto pgfstr")
+            + suspend + "B" + #"\special{ps: 0.2 0.4 0.6 setrgbcolor}C\vrule width2pt height4pt depth0pt"#
+            + resume + draw("0 2 moveto 8 2 lineto pgfstr") + end
+        let body = raw + "A" + picture + "D"
+        let page = try compile(body).pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGBComponents), [outer, outer, inner, outer])
+        XCTAssertEqual(page.rules.map(\.fillRGBComponents), [inner])
+        XCTAssertEqual(page.paths?.map(\.rgbComponents), [outer, outer])
+    }
+
+    func testRawDecimalCopiedBoxesKeepBinary32ValuesAndProfileBehavior() throws {
+        let raw = #"\special{ps: 0.2 0.4 0.6 setrgbcolor}"#
+        let rgb = try RGBComponents(red: Double(Float(0.2)), green: Double(Float(0.4)), blue: Double(Float(0.6)))
+        let body = #"\setbox0=\vbox{"# + raw + #"\hbox{B}}A\copy0 C"#
+        let page = try compile(body).pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGBComponents), [nil, rgb, rgb])
+        let direct = try compile(body, profile: .standard).pages[0]
+        XCTAssertEqual(direct.runs.map(\.text), ["A", "B", "C"])
+        XCTAssertTrue(direct.runs.allSatisfy { $0.fillRGBComponents == nil && $0.fillRGB == nil })
+        XCTAssertThrowsError(try compile(body, profile: .pdfTeX)) {
+            XCTAssertTrue(String(describing: $0).contains("DVI specials are unsupported in the pdftex profile"))
+        }
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            XCTAssertThrowsError(try compile(body, profile: profile)) {
+                XCTAssertTrue(String(describing: $0).contains("requires the latex or pdflatex profile"))
+            }
+        }
+    }
+
+    func testMalformedNumbersOrAdditionalPostScriptAreRejected() throws {
         XCTAssertEqual(DVIColorSpecial.parse("\tps:\r0\n1\t0\u{c}setrgbcolor"), .postScriptRGB(0x00ff00))
-        for payload in ["ps: 0.0 0 1 setrgbcolor", "ps: 0 0 1.0 setrgbcolor", "ps: +0 0 1 setrgbcolor",
-                        "ps: 0 .5 1 setrgbcolor", "ps: 0.2 0.4 0.6 setrgbcolor", "ps: -1 2 .5 setrgbcolor",
+        for payload in ["ps: 0.0 0 1 setrgbcolor", "ps: 0 0 1.0 setrgbcolor"] {
+            XCTAssertEqual(DVIColorSpecial.parse(payload), .postScriptRGB(0x0000ff))
+        }
+        XCTAssertEqual(DVIColorSpecial.parse("ps: 0 .5 1 setrgbcolor"),
+                       .postScriptComponents(try RGBComponents(red: 0, green: 0.5, blue: 1)))
+        XCTAssertEqual(DVIColorSpecial.parse("ps: 0 .99999999 1 setrgbcolor"), .postScriptRGB(0x00ffff))
+        XCTAssertNil(DVIColorSpecial.parse("ps: .5 setgray"))
+        XCTAssertNil(DVIColorSpecial.parse("ps: 0.0 setgray"))
+        for word in ["+0", "-.1", ".5e0", "5E-1", "0x1", "0.", ".", "00.5", ".2.5", "1.0000000000000001",
+                     "0.12345678901234567", "nan", "inf", "1.1", "2", ".５"] {
+            XCTAssertNil(DVIColorSpecial.parse("ps: 0 " + word + " 1 setrgbcolor"), word)
+        }
+        for payload in ["ps: -1 2 .5 setrgbcolor", "ps: 0 .5 1 setrgbcolor pop",
                         "ps: 0 1 setrgbcolor", "ps: 0 0 0 1 setrgbcolor", "ps: 0 0 1 setrgbcolor pop",
                         "ps: 0 0 1 setrgbcolor%comment", "ps:: 0 0 1 setrgbcolor", "ps:0 0 1 setrgbcolor",
                         "ps:\u{a0}0 0 1 setrgbcolor", "ps: 0 NaN 1 setrgbcolor",
@@ -128,7 +190,7 @@ final class PostScriptRGBTests: XCTestCase {
             XCTAssertNil(DVIColorSpecial.parse(payload), payload)
         }
         for profile in [BarenEngineProfile.dvi, .standard] {
-            XCTAssertThrowsError(try compile(#"A\special{ps: 0 .5 1 setrgbcolor}B"#, profile: profile)) {
+            XCTAssertThrowsError(try compile(#"A\special{ps: 0 .5 1 setrgbcolor pop}B"#, profile: profile)) {
                 XCTAssertTrue(String(describing: $0).contains("Unsupported DVI special"))
             }
         }
@@ -138,7 +200,8 @@ final class PostScriptRGBTests: XCTestCase {
         let rotation = #"\special{ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate}"#
         let restore = #"\special{ps: currentpoint grestore moveto}"#
         for body in [blue + rotation + "A" + restore, rotation + blue + "A" + restore,
-                     rotation + "A" + restore + blue] {
+                     rotation + "A" + restore + blue,
+                     #"\special{ps: 0 .5 0 setrgbcolor}"# + rotation + "A" + restore] {
             XCTAssertThrowsError(try compile(body)) {
                 XCTAssertTrue(String(describing: $0).contains("combined with graphics rotation"))
             }
