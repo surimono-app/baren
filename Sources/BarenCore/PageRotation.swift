@@ -244,17 +244,7 @@ enum PageRotation {
                     }
                     // Document-level and I/O whatsits have no painted geometry.
                     if rule.dviPaper == nil && rule.documentView == nil && rule.positionedSpecial == nil && rule.deferredIO == nil {
-                        // Map the corner that becomes top left. Round the two
-                        // lengths independently, just like Reader page scaling.
-                        let turn = transform.turn
-                        let x = rule.xSP + (turn == .left || turn == .half ? rule.widthSP : 0)
-                        let y = rule.ySP + (turn == .right || turn == .half ? rule.heightSP : 0)
-                        let p = try transform.point(x, y)
-                        let swap = turn == .left || turn == .right
-                        rules[ruleIndices[step.index]] = try PageRule(xSP: p.x, ySP: p.y,
-                            widthSP: transform.length(swap ? rule.heightSP : rule.widthSP),
-                            heightSP: transform.length(swap ? rule.widthSP : rule.heightSP),
-                            fillRGB: rule.fillRGB, fillRGBComponents: rule.fillRGBComponents)
+                        rules[ruleIndices[step.index]] = try transform.rule(rule)
                     }
                     painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 }

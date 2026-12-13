@@ -105,6 +105,24 @@ struct PageGraphicsTransform {
         return Self(turn: turn, n: num / divisor, d: den / divisor, x: tx / divisor, y: ty / divisor)
     }
 
+    // The origin of a set-origin PDF literal is a page point. Rotate
+    // about that point, then add the page-space part of the composed CTM.
+    func translated(byX dx: Int64, y dy: Int64) throws -> Self {
+        try Self(turn: turn, n: n, d: d, x: sum(x, product(d, dx)), y: sum(y, product(d, dy)))
+    }
+
+    func rule(_ rule: PageRule) throws -> PageRule {
+        // Map the corner that becomes top left. Round the two lengths
+        // independently, just like Reader page scaling.
+        let x = try sum(rule.xSP, turn == .left || turn == .half ? rule.widthSP : 0)
+        let y = try sum(rule.ySP, turn == .right || turn == .half ? rule.heightSP : 0)
+        let p = try point(x, y)
+        let swap = turn == .left || turn == .right
+        return try PageRule(xSP: p.x, ySP: p.y, widthSP: length(swap ? rule.heightSP : rule.widthSP),
+                            heightSP: length(swap ? rule.widthSP : rule.heightSP),
+                            fillRGB: rule.fillRGB, fillRGBComponents: rule.fillRGBComponents)
+    }
+
     func glyph(_ run: GlyphRun) throws -> GlyphRun {
         let p = try point(run.xSP, run.ySP)
         let orientation = run.quarterTurns ?? .zero

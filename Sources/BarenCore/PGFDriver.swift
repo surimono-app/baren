@@ -37,6 +37,18 @@ public struct PagePath: Codable, Sendable, Equatable {
 struct PGFDriver {
     private struct Transform {
         var a = 1.0, b = 0.0, c = 0.0, d = 1.0, x = 0.0, y = 0.0
+        var quarterTurn: QuarterTurn? {
+            // PDF and PostScript use an upward y axis. PageGraphicsTransform
+            // applies the matching rotation on the page's downward y axis.
+            // Never approximate a near-turn, scale, reflection or shear.
+            switch (a, b, c, d) {
+            case (1, 0, 0, 1): return .zero
+            case (0, 1, -1, 0): return .left
+            case (-1, 0, 0, -1): return .half
+            case (0, -1, 1, 0): return .right
+            default: return nil
+            }
+        }
         func concat(_ m: [Double]) -> Self {
             Self(a: a*m[0]+c*m[1], b: b*m[0]+d*m[1],
                  c: a*m[2]+c*m[3], d: b*m[2]+d*m[3],
@@ -147,8 +159,7 @@ struct PGFDriver {
                     guard page.runs[step.index].link == nil else {
                         throw error("Links inside a PGF text box are unsupported")
                     }
-                    let offset = try textBoxTranslation()
-                    page.runs[step.index] = page.runs[step.index].offset(byX: offset.x, y: offset.y)
+                    page.runs[step.index] = try textBoxTransform().glyph(page.runs[step.index])
                     page.runs[step.index].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
                 } else { page.runs[step.index].setInk(entryInk) }
                 painted.append(step)
@@ -186,8 +197,7 @@ struct PGFDriver {
                           marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
                     }
-                    let offset = try textBoxTranslation()
-                    rules[ruleIndices[step.index]] = marker.offset(byX: offset.x, y: offset.y)
+                    rules[ruleIndices[step.index]] = try textBoxTransform().rule(marker)
                     rules[ruleIndices[step.index]].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
                 } else { rules[ruleIndices[step.index]].setInk(entryInk) }
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
@@ -467,18 +477,22 @@ struct PGFDriver {
         }
     }
 
-    private func textBoxTranslation() throws -> (x: Int64, y: Int64) {
+    private func textBoxTransform() throws -> PageGraphicsTransform {
+        let t = state.transform
         if !pdfStack.isEmpty {
-            let t = state.transform
-            guard t.a == 1, t.b == 0, t.c == 0, t.d == 1, state.clips.isEmpty, state.path.isEmpty else {
-                throw error("PDF text or rule requires an unclipped translation and an empty path")
+            guard state.clips.isEmpty, state.path.isEmpty else {
+                throw error("PDF text or rule requires an unclipped origin and an empty path")
             }
-            return (try scaled(t.x), -(try scaled(t.y)))
+        } else {
+            guard textBoxStage == .text, !section else {
+                throw error("DVI text or rules inside an active PGF section are unsupported")
+            }
         }
-        guard textBoxStage == .text, !section else {
-            throw error("DVI text or rules inside an active PGF section are unsupported")
+        guard let origin, let turn = t.quarterTurn else {
+            throw error("PDF text or rule requires a translation or an exact quarter turn")
         }
-        return (try scaled(state.transform.x), -(try scaled(state.transform.y)))
+        return try PageGraphicsTransform().followed(by: turn, about: origin.x, origin.y)
+            .translated(byX: scaled(t.x), y: -scaled(t.y))
     }
 
     private func scaled(_ bp: Double) throws -> Int64 {

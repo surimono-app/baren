@@ -56,6 +56,61 @@ final class PDFDrawingTests: XCTestCase {
         XCTAssertEqual(page.runs[0].ySP - page.runs[1].ySP, -scaled(3))
     }
 
+    func testQuarterTurnsApplyToGlyphsAndWholeRuleRectanglesAtTheLiteralOrigin() throws {
+        let label = #"\rlap{\kern3pt X\vrule width2pt height4pt depth1pt Y}"#
+        let flat = try compile(label + "Z").pages[0]
+        let origin = try XCTUnwrap(flat.runs.last)
+        let rule = try XCTUnwrap(flat.rules.first)
+        XCTAssertEqual(flat.runs.map(\.text), ["X", "Y", "Z"])
+        for (matrix, turn) in [("0 1 -1 0", QuarterTurn.left), ("-1 0 0 -1", .half), ("0 -1 1 0", .right)] {
+            let source = #"\pdfliteral{q "# + matrix + #" 2 5 cm 1 0 0 rg}"# + label + #"\pdfliteral{Q}Z"#
+            let doc = try compile(source)
+            let page = doc.pages[0]
+            XCTAssertEqual(page.runs.map(\.text), ["X", "Y", "Z"])
+            XCTAssertEqual(page.runs.map(\.quarterTurns), [turn, turn, nil])
+            XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000, 0xff0000, nil])
+            func projected(_ x: Int64, _ y: Int64) -> (x: Int64, y: Int64) {
+                let dx = x - origin.xSP, dy = y - origin.ySP
+                let tx = origin.xSP + scaled(2), ty = origin.ySP - scaled(5)
+                switch turn {
+                case .left: return (tx + dy, ty - dx)
+                case .half: return (tx - dx, ty - dy)
+                case .right: return (tx - dy, ty + dx)
+                case .zero: return (x, y)
+                }
+            }
+            for i in 0..<2 {
+                let expected = projected(flat.runs[i].xSP, flat.runs[i].ySP)
+                XCTAssertEqual(page.runs[i].xSP, expected.x)
+                XCTAssertEqual(page.runs[i].ySP, expected.y)
+                XCTAssertEqual(page.runs[i].advanceSP, flat.runs[i].advanceSP)
+            }
+            XCTAssertEqual(page.runs[2].xSP, origin.xSP)
+            XCTAssertEqual(page.runs[2].ySP, origin.ySP)
+            let actual = try XCTUnwrap(page.rules.first)
+            let a = projected(rule.xSP, rule.ySP)
+            let b = projected(rule.xSP + rule.widthSP, rule.ySP + rule.heightSP)
+            XCTAssertEqual(actual.xSP, min(a.x, b.x))
+            XCTAssertEqual(actual.ySP, min(a.y, b.y))
+            XCTAssertEqual(actual.widthSP, abs(a.x - b.x))
+            XCTAssertEqual(actual.heightSP, abs(a.y - b.y))
+            XCTAssertEqual(actual.fillRGB, 0xff0000)
+            let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+            XCTAssertTrue(dvi.contains("\(turn.rawValue * 90) neg rotate"))
+        }
+    }
+
+    func testNestedPDFTextMatricesComposeBeforeTranslationAndRestoreIndependently() throws {
+        let page = try compile(#"""
+        \pdfliteral{q 0 1 -1 0 2 5 cm q 0 -1 1 0 3 4 cm}\rlap{X}%
+        \pdfliteral{Q}\rlap{Y}\pdfliteral{Q}Z
+        """#).pages[0]
+        XCTAssertEqual(page.runs.map(\.quarterTurns), [nil, .left, nil])
+        let last = try XCTUnwrap(page.runs.last)
+        XCTAssertEqual(page.runs.map { $0.xSP - last.xSP }, [-scaled(2), scaled(2), 0])
+        XCTAssertEqual(page.runs.map { $0.ySP - last.ySP }, [-scaled(8), -scaled(5), 0])
+    }
+
     func testGraphicsInkIsRestoredForRulesAndTheLogicalColorStackSurvives() throws {
         let page = try compile(#"""
         \setbox0=\hbox{\vrule width1pt height3pt}\wd0=0pt
@@ -96,7 +151,10 @@ final class PDFDrawingTests: XCTestCase {
         }
         for body in [#"\pdfliteral{q}\kern1pt\pdfliteral{Q}"#,
                      #"\pdfliteral{q}\pdfsave\pdfrestore\pdfliteral{Q}"#,
-                     #"\pdfliteral{q 0 1 -1 0 0 0 cm}\rlap{X}\pdfliteral{Q}"#,
+                     #"\pdfliteral{q 0 .99999 -.99999 0 0 0 cm}\rlap{X}\pdfliteral{Q}"#,
+                     #"\pdfliteral{q -1 0 0 1 0 0 cm}\rlap{X}\pdfliteral{Q}"#,
+                     #"\pdfliteral{q 1 0 .2 1 0 0 cm}\rlap{X}\pdfliteral{Q}"#,
+                     #"\pdfliteral{q 0 1 -1 0 0 0 cm 1 2 m}\rlap{X}\pdfliteral{n Q}"#,
                      #"\pdfliteral{q 0 0 1 1 re W n}\rlap{X}\pdfliteral{Q}"#,
                      #"\pdfliteral direct{q Q}"#, #"\pdfliteral page{q Q}"#] {
             XCTAssertThrowsError(try compile(body), body)
