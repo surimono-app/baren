@@ -56,9 +56,18 @@ const result = pages.map((page,index) => {
         }
         return {id:el.id, x:x-box.left, y:y-box.top};
     });
+    const driverDestinations = Array.from(page.querySelectorAll('[data-baren-dest-hex]'), el => {
+        const bp = name => {
+            const raw = el.getAttribute(name);
+            if (!raw || String(Number(raw)) !== raw) throw Error('Invalid hdvips destination coordinate');
+            return Number(raw);
+        };
+        return {nameHex:el.getAttribute('data-baren-dest-hex'),
+                xBP:bp('data-baren-dest-x-bp'), yBP:bp('data-baren-dest-y-bp')};
+    });
     const metrics = ir?.units === 'sp' ? ir.pages?.[index] : null;
     const toBP = sp => sp / 65536 * 72 / 72.27;
-    return {width:box.width, height:box.height, text, links, anchors,
+    return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         namedDestinations: (metrics?.anchors || []).map(anchor => anchor.id),
         logicalWidthBP:metrics ? toBP(metrics.widthSP) : box.width*.75,
         logicalHeightBP:metrics ? toBP(metrics.heightSP) : box.height*.75,
@@ -660,6 +669,46 @@ def restore_ligatures(writer, unicode_plan=None):
     return summary
 
 
+def install_driver_destinations(writer, pages):
+    """Merge the driver's byte-string targets without a DOM-coordinate conversion."""
+    from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject, NullObject
+    targets = {}
+    for index, page in enumerate(pages):
+        rows = page.get('driverDestinations', [])
+        if not isinstance(rows, list):
+            raise ValueError('Invalid hdvips destination list')
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'nameHex', 'xBP', 'yBP'}:
+                raise ValueError('Invalid hdvips destination')
+            name = row['nameHex']
+            if not isinstance(name, str) or len(name) > 2048 or not re.fullmatch(r'(?:[0-9a-f]{2})*', name):
+                raise ValueError('Invalid hdvips byte name')
+            key = bytes.fromhex(name)
+            coords = (row['xBP'], row['yBP'])
+            if not all(type(v) in (int, float) and abs(v) <= 4_000_000 for v in coords):
+                raise ValueError('Invalid hdvips coordinates')
+            if key in targets or len(targets) >= 65535:
+                raise ValueError('Duplicate or excessive hdvips destinations')
+            dest = ArrayObject([writer.pages[index].indirect_reference, NameObject('/XYZ'),
+                                FloatObject(coords[0]), FloatObject(coords[1]), NullObject()])
+            targets[key] = (ByteStringObject(key), dest)
+    count = len(targets)
+    if count:
+        # A PDF name tree is sorted by the actual encoded bytes, not by
+        # Unicode code point. Even an empty byte string is a valid key.
+        existing = writer.get_named_dest_root()
+        for index in range(0, len(existing), 2):
+            title = existing[index]
+            raw = bytes(title) if isinstance(title, bytes) else title.get_encoded_bytes()
+            if raw in targets:
+                raise ValueError('Conflicting PDF destination names')
+            targets[raw] = (title, existing[index + 1])
+        del existing[:]
+        for key in sorted(targets):
+            existing.extend(targets[key])
+    return count
+
+
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     """Keep WebKit's page streams; restore page boundaries and navigable links."""
     try:
@@ -731,7 +780,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             title = TextStringObject(name)
             dest = Destination(title, writer.pages[index].indirect_reference, Fit.xyz(left=x, top=y))
             writer.add_named_destination_array(title, dest.dest_array)
-    report['pdf_named_destinations'] = len(names)
+    report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
     # Rebuild link annotations from the same document as the painted pages.
     # Old ones may be absent on GTK, or present on future print backends.
     for page in writer.pages:

@@ -40,6 +40,67 @@
     if (s.startsWith("#")) return s.length > 1 ? "#" + encodeURIComponent(s.slice(1)) : null;
     return /^(https?:\/\/|mailto:)/i.test(s) ? s : null;
   };
+  // Named destinations from the 600 dpi driver use PDF coordinates and
+  // arbitrary byte names. Reserve separate, safe fragment ids. Keep a map
+  // back to the exact bytes (including the empty name) on each SVG target.
+  const rawName = value => typeof value === "string" && value.length <= 2048 &&
+    value.length % 2 === 0 && !/[^0-9a-f]/.test(value);
+  function driverTargets(doc, occupiedIDs) {
+    const targets = new Map(), pending = new Map();
+    const rows = doc.dviHyperrefDestinations, unpainted = new Set();
+    for (const page of doc.pages) {
+      for (const r of page.rules || []) {
+        if (Object.hasOwn(r, "dviHyperref")) unpainted.add(r);
+      }
+    }
+    let serial = 0, prologs = 0;
+    const instructions = unpainted.size;
+    if (rows !== undefined) {
+      if (!Array.isArray(rows) || rows.length > 65535) throw new Error("Invalid hdvips destination table");
+      for (const row of rows) {
+        if (!row || !rawName(row.nameHex) || pending.has(row.nameHex) ||
+            !Number.isInteger(row.page) || row.page < 1 || row.page > doc.pages.length ||
+            ![row.xBP, row.yBP].every(value => Number.isFinite(value) && Math.abs(value) <= 4000000)) {
+          throw new Error("Invalid hdvips destination");
+        }
+        let id;
+        do { id = "baren-hdvips-" + (++serial); } while (occupiedIDs.has(id));
+        occupiedIDs.add(id);
+        if (!targets.has(row.page)) targets.set(row.page, []);
+        targets.get(row.page).push({id, row});
+        pending.set(row.nameHex, {expected: row.page, seen: 0});
+      }
+    }
+    function consume(r, page) {
+      const item = r.dviHyperref;
+      if (!item || Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
+          r.fillRGB != null || r.fillRGBComponents != null) throw new Error("Invalid hdvips carrier");
+      unit(r.xSP, "hdvips x"); unit(r.ySP, "hdvips y");
+      if (!unpainted.delete(r)) throw new Error("Repeated hdvips paint operation");
+      if (item.kind === "anchor" || item.kind === "border") {
+        if (!Number.isFinite(item.operand) || Math.abs(item.operand) > 16384 || item.nameHex !== undefined) {
+          throw new Error("Invalid hdvips operand");
+        }
+      } else if (item.kind === "destination") {
+        if (!rawName(item.nameHex) || !pending.has(item.nameHex) || item.operand !== undefined) {
+          throw new Error("Invalid hdvips name");
+        }
+        // The last shipped occurrence of a name wins, including across pages.
+        pending.get(item.nameHex).seen = page;
+      } else {
+        if (!["prolog", "start", "rectangle"].includes(item.kind) ||
+            item.operand !== undefined || item.nameHex !== undefined) throw new Error("Invalid hdvips instruction");
+        if (item.kind === "prolog") ++prologs;
+      }
+    }
+    function finish() {
+      if (unpainted.size || (instructions ? (!prologs || prologs > 1024 || !rows) : rows !== undefined) ||
+          [...pending.values()].some(item => item.expected !== item.seen)) {
+        throw new Error("Inconsistent hdvips destinations");
+      }
+    }
+    return {targets, consume, finish};
+  }
   function draw(doc, container, options = {}) {
     const bitmapOrigin = options.bitmapOrigin ?? "metafont";
     if (!["metafont", "dvipdfmx"].includes(bitmapOrigin)) throw new Error("Unsupported bitmap origin");
@@ -59,6 +120,7 @@
       return family;
     }
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
+    const driver = driverTargets(doc, occupiedIDs);
     let clipSerial = 0;
     doc.pages.forEach((page, idx) => {
       const layoutWidth = paperExtent(page.widthSP, "paper width"), layoutHeight = paperExtent(page.heightSP, "paper height");
@@ -79,7 +141,16 @@
         const anchor = make("g", {id: String(a.id), transform:"translate(" + unit(a.xSP,"x") + " " + unit(a.ySP,"y") + ")"});
         svg.append(anchor);
       }
+      for (const {id, row} of driver.targets.get(idx + 1) || []) {
+        const x = row.xBP * PT_PER_IN / 72, y = h - row.yBP * PT_PER_IN / 72;
+        svg.append(make("g", {id, "data-baren-dest-hex":row.nameHex, "data-baren-dest-x-bp":row.xBP,
+          "data-baren-dest-y-bp":row.yBP, transform:"translate(" + x + " " + y + ")"}));
+      }
       function addRule(r) {
+        if (Object.hasOwn(r, "dviHyperref")) {
+          driver.consume(r, idx + 1);
+          return;
+        }
         if (Object.hasOwn(r, "dviEmptySpecial")) {
           if (r.dviEmptySpecial !== "empty" || r.widthSP !== 0 || r.heightSP !== 0) {
             throw new Error("Invalid empty DVI special carrier");
@@ -347,6 +418,7 @@
       retainEmptyPrintLines();
       output.append(sheet);
     });
+    driver.finish();
     let style = document.getElementById("baren-paper-style");
     if (!style) { style = document.createElement("style"); style.id = "baren-paper-style"; document.head.append(style); }
     const css = s => "size:" + s.w/PT_PER_IN + "in " + s.h/PT_PER_IN + "in;margin:0";
