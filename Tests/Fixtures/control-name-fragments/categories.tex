@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\leftfield#1:#2;{[#1] (#2)}
+\begingroup
+\catcode58=11
+\gdef\firstportion{\leftfield morning:reading}
+\endgroup
+\def\mixed{\firstportion:evening;}
+\def\delimit#1\sentinel{[#1]}
+\def\cc{\delimit north pier south\sentinel}
+\noindent\mixed\par
+\typeout{SYM=\cc}\noindent\cc.
+\end{document}

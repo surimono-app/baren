@@ -7383,6 +7383,90 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/control-name-fragments/README.md",
+      "bytes": 1151,
+      "sha256": "b795be4aa634343a8e9c9e0eec82e16e9925f6933b29ef517bbdbe2d45249840",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/active.tex",
+      "bytes": 379,
+      "sha256": "719552c682174550bed139a07fc6a272f19f44b203fe3e887f0740fbeeee3826",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/aliases.tex",
+      "bytes": 336,
+      "sha256": "24ae494adb81bd30ddd653ead10f0925a007209e29a37efb87554562ef83ba70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/categories.tex",
+      "bytes": 349,
+      "sha256": "4c5a95b8878a53809310298b4f967d8808d932b3b97b82495285e8d898cca403",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/empty.tex",
+      "bytes": 330,
+      "sha256": "aa1c3f047b66b250bf9a82e9b70e8e7a2a6185c59d38da7559c7282564d7d478",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/expected.json",
+      "bytes": 4370,
+      "sha256": "82ed22d8d26576571fb694ddb01b38d04c430af4ad2a5ed9eda5f9ba2504c5ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/frames.tex",
+      "bytes": 304,
+      "sha256": "5f1d8f7d572d5a2d474725db84daf7389f54265faa30d4367204a59178650e17",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/outer.tex",
+      "bytes": 210,
+      "sha256": "0c97f1f35366b9cf86e2806b8d6d0ebce38ba9ead897078a215f97a7bea0aacc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/paragraph.tex",
+      "bytes": 178,
+      "sha256": "6925b01f849c995c42e8ea0ab7e2fce01440ee59e90eb964520dad6b90ec9287",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/relax.tex",
+      "bytes": 137,
+      "sha256": "f0d2c4c45cc2c01d23a08b1610f6e4c2ca95baed273fefdfc7931447cf2187c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/unmatched.tex",
+      "bytes": 156,
+      "sha256": "801128801bd6faa2cdd0f573febf86bc5cc46e258d4858803b3614b73b7f3da2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/overlap.tex",
+      "bytes": 315,
+      "sha256": "ddce6b88ea5e8364803bd794b17ca5057eada97d7472d9468154b64a6a0b044c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/probe.tex",
+      "bytes": 292,
+      "sha256": "6c780231e6b2938644916a3753cc52eaa4b2a77af105d3eab5d7b8b7353e6b40",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/spaces.tex",
+      "bytes": 321,
+      "sha256": "45ad80845223063315c3a350b5404d53e0c51e79735178b4889db220a6980a9a",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/counter-reset/expected.json",
       "bytes": 1950,
       "sha256": "fe30f82951db6e94ff8b0f01f81e20f1ba48c411cc3d6ff655475b67d8fc7fff",
@@ -32574,6 +32658,12 @@
       "path": "Tools/verify_column_trailing_depth.py",
       "bytes": 1535,
       "sha256": "a62988b0638fe64e691890624d3c1ec7bc678c68fde07c6f7c4938e655a030e3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_control_name_fragments.py",
+      "bytes": 3578,
+      "sha256": "e593a444d23464b85bd47b156ba8224307308fd1bda4d3d9640a59fd9cab46b6",
       "mode": "100644"
     },
     {

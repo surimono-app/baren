@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\shortfield#1\sentinel{#1}
+\def\testword{\shortfield firstcolumn\restricted nextcolumn\sentinel}
+\outer\def\restricted{X}
+\testword
+\end{document}

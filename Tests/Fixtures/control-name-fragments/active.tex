@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\catcode33=13
+\def!{old}
+\def\stateword{\csname prefix!tail\endcsname}
+\expandafter\def\csname prefixoldtail\endcsname{Old}
+\expandafter\def\csname prefixnewtail\endcsname{New}
+\typeout{SYM=\stateword}
+\noindent\stateword
+{\def!{new}\typeout{SYM=\stateword}\stateword}
+\typeout{SYM=\stateword}\stateword.
+\end{document}

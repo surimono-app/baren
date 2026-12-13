@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\callkey#1{\csname field note #1 entry\endcsname}
+\expandafter\def\csname field note A entry\endcsname{Blue}
+\expandafter\def\csname field note B entry\endcsname{Red}
+\typeout{SYM=\callkey{A}/\callkey{B}}
+\noindent\callkey{B} and \callkey{A}.
+\end{document}

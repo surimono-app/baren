@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\word#1#2{\csname name:#1::#2:#1:done\endcsname}
+\expandafter\def\csname name:::mid::done\endcsname{Empty}
+\expandafter\def\csname name:high:::high:done\endcsname{Repeated}
+\typeout{SYM=\word{}{mid}/\word{high}{}}
+\noindent\word{}{mid}, \word{high}{}.
+\end{document}

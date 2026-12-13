@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\let\closekey\endcsname
+\def\key#1{\csname pier:#1:height\closekey}
+\expandafter\def\csname pier:north:height\endcsname{North}
+\expandafter\def\csname pier:south:height\endcsname{South}
+\typeout{SYM=\key{north}/\key{south}}
+\noindent\key{north} and \key{south}.
+\end{document}
