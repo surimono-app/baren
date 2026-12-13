@@ -302,6 +302,13 @@ extension EngineJob {
         \chardef\ShipoutBox=44
         \def\@expl@@@shipout@add@firstpage@material@@Nn#1#2{\AddToHook{shipout/firstpage}{#2}}
         """#
+        let textFamilies = #"""
+        \DeclareRobustCommand\textrm[1]{\baren@textfont{\rmfamily}{#1}}
+        \DeclareRobustCommand\textsf[1]{\baren@textfont{\sffamily}{#1}}
+        \DeclareRobustCommand\texttt[1]{\baren@textfont{\ttfamily}{#1}}
+        \DeclareRobustCommand\dag{\ifmmode{\dagger}\else\textdagger\fi}
+        \DeclareRobustCommand\ddag{\ifmmode{\ddagger}\else\textdaggerdbl\fi}
+        """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
@@ -315,7 +322,7 @@ extension EngineJob {
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
-            leaderFills, shipout].joined(separator: "\n")
+            leaderFills, shipout, textFamilies].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {
