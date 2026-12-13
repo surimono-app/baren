@@ -14,6 +14,7 @@ struct PDFPageResources {
     }
 
     var reserved = 0
+    var lastObject = 0
     var references: [Kind: Int] = [:]
     var objects: [Int: Object] = [:]
 
@@ -51,6 +52,25 @@ struct PDFPageResources {
 }
 
 extension EngineJob {
+    // pdfTeX uses scan_toks(false, true) for ordinary PDF extensions.
+    // Resolve the closing brace during expansion, preserving protected
+    // commands and token-register contents as in an expanded token list.
+    func expandedPDFText() throws -> String {
+        var opening = try expandedOperand("opening brace of PDF content")
+        while primitiveName(opening) == "relax" {
+            opening = try expandedOperand("opening brace of PDF content")
+        }
+        let isLeftBrace: Bool
+        if case .alias(let original)? = getMeaning(opening) { isLeftBrace = original.category == 1 }
+        else { isLeftBrace = opening.symbol.category == 1 || primitiveName(opening) == "bgroup" }
+        guard isLeftBrace else {
+            throw fail("Expected braced PDF content")
+        }
+        restrictedScanDepth += 1
+        defer { restrictedScanDepth -= 1 }
+        return try spellTokens(expandedListBody(use: .expandedText, balanced: true))
+    }
+
     func scanPDFObject(immediate: Bool, at source: SourcePoint) throws {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
@@ -58,14 +78,18 @@ extension EngineJob {
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }
             pdfResources.reserved += 1
+            pdfResources.lastObject = pdfResources.reserved
             return
         }
         if immediate, try glueKeyword("useobjnum") {
             let id = try integer()
-            let text = try spellTokens(expandList(generalText()))
+            let text = try expandedPDFText()
             guard pdfResources.resolve(id, text) else {
                 throw fail("Unsupported PDF page resource object \(id)", at: source)
             }
+            // useobjnum updates the last number after scanning the body,
+            // without allocating an object or changing the high-water mark.
+            pdfResources.lastObject = id
             return
         }
         throw fail("Unsupported PDF object operation", at: source)

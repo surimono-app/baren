@@ -36,6 +36,33 @@ final class PDFPageResourceTests: XCTestCase {
         XCTAssertEqual(result.pages.count, 1)
     }
 
+    func testLastObjectFollowsImmediateWriteOrder() throws {
+        let doc = try compile(#"""
+        \pdfobj reserveobjnum \pdfobj reserveobjnum
+        \pdfpageresources{/Pattern 1 0 R /ExtGState 2 0 R}
+        """#, #"""
+        X
+        \immediate\pdfobj useobjnum 2 {<<>>}
+        \typeout{SECOND=\the\pdflastobj}
+        {\immediate\pdfobj useobjnum 1 {<<\ifnum\pdflastobj=2 \else\bad\fi>>}}
+        \typeout{FIRST=\the\pdflastobj}
+        """#)
+        XCTAssertTrue(doc.messages.contains("SECOND=2"))
+        XCTAssertTrue(doc.messages.contains("FIRST=1"))
+    }
+
+    func testResourceAppendAndProtectedPayloadCannotBypassValidation() {
+        let reserve = #"\pdfobj reserveobjnum "#
+        let list = #"\pdfpageresources{/Pattern 1 0 R}"#
+        let append = #"\pdfpageresources\expandafter{\the\pdfpageresources /Font 5 0 R}"#
+        let define = #"\immediate\pdfobj useobjnum 1 {<<>>}"#
+        for prefix in ["", list] {
+            XCTAssertThrowsError(try compile(reserve + prefix + append, define))
+        }
+        XCTAssertThrowsError(try compile(reserve + list, #"\protected\def\blank{}\immediate\pdfobj useobjnum 1 {<<\blank>>}"#))
+        XCTAssertThrowsError(try compile(reserve + list, #"\def\blank{}\toks3={\blank}\immediate\pdfobj useobjnum 1 {<<\the\toks3>>}"#))
+    }
+
     func testExpansionBeforeNumberingAndRegisterCopy() throws {
         let result = try compile(#"""
         \def\key{reserveobjnum}\def\spaceToken{\ifnum\pdflastobj=0 \space\else\bad\fi}
