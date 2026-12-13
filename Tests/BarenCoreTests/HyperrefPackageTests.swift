@@ -6,7 +6,7 @@ final class HyperrefPackageTests: XCTestCase {
     // A small self-contained macro driver exercises the normal loader, output
     // routine and first-page hook, without requiring a host TeX installation.
     private func compile(_ preamble: String = "", scale: Int? = nil,
-                         profile: BarenEngineProfile = .dvi,
+                         profile: BarenEngineProfile = .dvi, info: String = DVIHyperrefSpecial.defaultInfo,
                          body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
@@ -35,7 +35,7 @@ final class HyperrefPackageTests: XCTestCase {
         """#
         let driver = #"""
         \def\Hy@FirstPageHook{\begingroup\def\local{inside}\special{\#(DVIHyperrefSpecial.setup)}%
-          \special{\#(DVIHyperrefSpecial.defaultInfo)}\special{\#(DVIHyperrefSpecial.prolog)}%
+          \special{\#(info)}\special{\#(DVIHyperrefSpecial.prolog)}%
           \special{papersize=614.295pt,794.96999pt}\endgroup}
         \def\Hy@EveryPageBoxHook{\begingroup\let\misc\@empty\special{\#(DVIHyperrefSpecial.distiller)}\endgroup}
         \def\point#1{\special{ps:SDict begin H.S end}\special{ps:SDict begin 12 H.A end}%
@@ -169,6 +169,47 @@ final class HyperrefPackageTests: XCTestCase {
             (#"\vbox"#, #"\global\vbox"#), (#"\vss}}"#, #"\vss}\global}"#)
         ] {
             XCTAssertThrowsError(try compile(pageAnchor.replacingOccurrences(of: old, with: replacement)), old)
+        }
+    }
+
+    func testDocumentInfoRoundTripsByFieldAndNeverAsCode() throws {
+        let payload = DVIHyperrefSpecial.defaultInfo
+            .replacingOccurrences(of: "/Title ()", with: #"/Title (\376\377\156\057)"#)
+            .replacingOccurrences(of: "/Subject ()", with: "/Subject (Reader Test)")
+            .replacingOccurrences(of: "/Author ()", with: #"/Author (A\(B\))"#)
+            .replacingOccurrences(of: "/Keywords ()", with: #"/Keywords (\376\377\330\075\336\200)"#)
+        let info = try HDvipsDocumentInfo.parse(payload)
+        XCTAssertEqual([info.titleHex, info.subjectHex, info.authorHex, info.keywordsHex],
+                       ["feff6e2f", "5265616465722054657374", "41284229", "feffd83dde80"])
+        XCTAssertEqual(try HDvipsDocumentInfo.parse(info.payload()), info)
+        let plain = payload.replacingOccurrences(of: #"\376\377\156\057"#, with: "Writing")
+            .replacingOccurrences(of: #"A\(B\)"#, with: "Reader")
+            .replacingOccurrences(of: #"\376\377\330\075\336\200"#, with: "alpha")
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(pageAnchor, profile: profile, info: plain)
+            let records = doc.pages.flatMap(\.rules).compactMap { $0.dviHyperref?.documentInfo }
+            let record = try HDvipsDocumentInfo.parse(plain)
+            XCTAssertEqual(records, [record])
+            let exported = try doc.classicDVI()
+            XCTAssertNotNil(exported.range(of: Data(try record.payload().utf8)))
+            let bytes = try JSONEncoder().encode(doc)
+            let copy = try JSONDecoder().decode(PageDocument.self, from: bytes)
+            XCTAssertEqual(try copy.classicDVI(), exported)
+            for bad in ["feff", "feff002", "feffd800", "feff0000", "ff", "0d", "3A", String(repeating: "42", count: 1025)] {
+                let forged = String(decoding: bytes, as: UTF8.self)
+                    .replacingOccurrences(of: record.titleHex, with: bad)
+                XCTAssertNotEqual(Data(forged.utf8), bytes)
+                XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(forged.utf8)).classicDVI(), bad)
+            }
+        }
+        for invalid in [
+            plain + " other", plain.replacingOccurrences(of: "/Keywords", with: "/More"),
+            plain.replacingOccurrences(of: "Writing", with: "Title) run ("),
+            plain.replacingOccurrences(of: "dvips + Distiller", with: "Alternate"),
+            plain.replacingOccurrences(of: "Writing", with: String(repeating: "x", count: 1025))
+        ] {
+            XCTAssertThrowsError(try HDvipsDocumentInfo.parse(invalid))
+            XCTAssertThrowsError(try compile(info: invalid))
         }
     }
 

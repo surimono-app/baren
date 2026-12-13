@@ -125,6 +125,7 @@ extension EngineJob {
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
               hdvipsPagePatches.count == 1, hdvipsFirstPage == nil else { throw fail(failure) }
         let required = [DVIHyperrefSpecial.setup, DVIHyperrefSpecial.defaultInfo, DVIHyperrefSpecial.prolog]
+        var info: HDvipsDocumentInfo?
         var step = 0, headers: [String] = []
         let depth = saved.count, conditionDepth = conditions.count
         beginGroup(.hbox, semi: false)
@@ -136,11 +137,15 @@ extension EngineJob {
                     case "special":
                         guard !globalNext, !longNext, !outerNext, !protectedNext else { throw fail(failure) }
                         let text = try spellTokens(expandList(argument()))
-                        if step < required.count, text.utf8.elementsEqual(required[step].utf8) {
+                        if step == 1 && !text.utf8.elementsEqual(DVIHyperrefSpecial.defaultInfo.utf8) {
+                            do { info = try HDvipsDocumentInfo.parse(text) }
+                            catch { throw fail("Unsupported hdvips first-page declaration", at: token.point) }
+                            step += 1
+                        } else if step < required.count, text.utf8.elementsEqual(required[step].utf8) {
                             step += 1
                             if step == required.count {
                                 hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
-                                    offset: hdvipsPagePatches[0].declaration.pageOffset, at: token.point)
+                                    offset: hdvipsPagePatches[0].declaration.pageOffset, info: info, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)

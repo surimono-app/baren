@@ -3,7 +3,9 @@
 // Parse into data when packing material. Prolog lifetime and driver coordinates
 // are resolved only for the shipped document after the final Reader transform.
 
-struct HyperrefDestinationName: Hashable, Sendable {
+typealias HyperrefDestinationName = HyperrefStringBytes
+
+struct HyperrefStringBytes: Hashable, Sendable {
     let bytes: [UInt8]
 
     init(_ bytes: [UInt8]) throws {
@@ -83,6 +85,72 @@ enum HyperrefPositionCommand: Equatable, Sendable {
         }
         guard sawView, let name else { throw fail() }
         return .destination(name)
+    }
+}
+
+// Only the fixed pdfmark.def document-information record is supported.
+// Data is kept as bytes, never an executable PostScript tail. Producer and
+// Creator are driver constants; only the other four fields are variable.
+struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
+    let titleHex, subjectHex, authorHex, keywordsHex: String
+
+    static func parse(_ payload: String) throws -> Self {
+        let error = BarenError("Unsupported hdvips document information")
+        guard payload.utf8.count <= 17_408 else { throw error }
+        var scanner = HyperrefPositionTokens(bytes: Array(payload.utf8))
+        func expect(_ token: HyperrefPositionTokens.Token) throws {
+            guard try scanner.next() == token else { throw error }
+        }
+        func field(_ name: String) throws -> [UInt8] {
+            try expect(.name(Array(name.utf8)))
+            guard case .string(let bytes) = try scanner.next() else { throw error }
+            return bytes
+        }
+        try expect(.atom(Array("ps:SDict".utf8)))
+        try expect(.atom(Array("begin".utf8)))
+        try expect(.delimiter(91))
+        guard try field("Producer") == Array("dvips + Distiller".utf8) else { throw error }
+        let title = try field("Title"), subject = try field("Subject")
+        guard try field("Creator") == Array("LaTeX with hyperref".utf8) else { throw error }
+        let author = try field("Author"), keywords = try field("Keywords")
+        try expect(.name(Array("DOCINFO".utf8)))
+        try expect(.atom(Array("pdfmark".utf8)))
+        try expect(.atom(Array("end".utf8)))
+        guard try scanner.next() == nil else { throw error }
+        let info = try Self(titleHex: HyperrefStringBytes(title).hex, subjectHex: HyperrefStringBytes(subject).hex,
+                            authorHex: HyperrefStringBytes(author).hex, keywordsHex: HyperrefStringBytes(keywords).hex)
+        _ = try info.checkedFields()
+        return info
+    }
+
+    // Printable ASCII is the common subset of PDFDocEncoding and UTF-8.
+    // Preserve non-ASCII text only when the package emitted a UTF-16BE BOM.
+    private func checkedFields() throws -> [HyperrefStringBytes] {
+        let error = BarenError("Invalid hdvips document text")
+        let values = [titleHex, subjectHex, authorHex, keywordsHex]
+        guard values.contains(where: { !$0.isEmpty }) else { throw error }
+        return try values.map { hex in
+            let value = try HyperrefStringBytes(hex: hex)
+            let bytes = value.bytes
+            if bytes.starts(with: [0xfe, 0xff]) {
+                guard bytes.count > 2, bytes.count.isMultiple(of: 2) else { throw error }
+                let units = stride(from: 2, to: bytes.count, by: 2).map {
+                    UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1])
+                }
+                guard units.allSatisfy({ $0 >= 32 && $0 != 127 }),
+                      String(decoding: units, as: UTF16.self).utf16.elementsEqual(units) else { throw error }
+            } else if !bytes.allSatisfy({ (32...126).contains($0) }) {
+                throw error
+            }
+            return value
+        }
+    }
+
+    func payload() throws -> String {
+        let fields = try checkedFields().map(\.octal)
+        return "ps:SDict begin [/Producer (dvips + Distiller)/Title (" + fields[0] +
+            ")/Subject (" + fields[1] + ")/Creator (LaTeX with hyperref)/Author (" +
+            fields[2] + ")/Keywords (" + fields[3] + ") /DOCINFO pdfmark end"
     }
 }
 

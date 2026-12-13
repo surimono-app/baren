@@ -335,7 +335,7 @@ private struct ClassicDVIWriter {
                 try move(marker.xSP, marker.ySP)
                 if kind == .packageProlog {
                     try special(DVIHyperrefSpecial.setup)
-                    try special(DVIHyperrefSpecial.defaultInfo)
+                    try special(marker.dviHyperref?.documentInfo?.payload() ?? DVIHyperrefSpecial.defaultInfo)
                 } else {
                     try special(stock)
                     for header in headers { try special("header=" + header) }

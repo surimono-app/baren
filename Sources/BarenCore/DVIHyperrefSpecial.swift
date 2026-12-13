@@ -22,7 +22,7 @@ extension PageRule {
     }
 }
 
-extension HyperrefDestinationName {
+extension HyperrefStringBytes {
     var hex: String {
         let table = Array("0123456789abcdef".utf8)
         return String(decoding: bytes.flatMap { [table[Int($0 >> 4)], table[Int($0 & 15)]] }, as: UTF8.self)
@@ -86,7 +86,7 @@ struct HDvipsPageOffset: Codable, Equatable, Sendable {
 public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
-            && lhs.pageOffset == rhs.pageOffset
+            && lhs.pageOffset == rhs.pageOffset && lhs.documentInfo == rhs.documentInfo
     }
 
     public enum Kind: String, Codable, Sendable {
@@ -100,12 +100,15 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public let source: SourcePoint
 
     let pageOffset: HDvipsPageOffset?
+    let documentInfo: HDvipsDocumentInfo?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
-    // This fixed group consists of pdfmark setup, the default document
+    // This fixed group consists of pdfmark setup, the finite document
     // information and the position procedures, in that exact order. Only
     // the checked shipout path can construct it from TeX input.
-    init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil, at source: SourcePoint) {
+    init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil,
+         info: HDvipsDocumentInfo? = nil, at source: SourcePoint) {
+        documentInfo = info
         pageOffset = offset
         self.source = source
         kind = first ? .packageProlog : .distiller
@@ -122,6 +125,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
         pageOffset = nil
+        documentInfo = nil
         self.source = source
         switch command {
         case nil: kind = .prolog; operand = nil; nameHex = nil
@@ -146,6 +150,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // Revalidate decoded operands before use. Only the fixed vocabulary
     // below can reach the driver, including on a JSON round trip.
     func command() throws -> HyperrefPositionCommand? {
+        if kind != .packageProlog && documentInfo != nil {
+            throw BarenError("Unexpected hdvips document information")
+        }
         switch (kind, operand, nameHex) {
         case (.prolog, nil, nil), (.packageProlog, nil, nil), (.distiller, nil, nil): return nil
         case (.start, nil, nil): return .start
