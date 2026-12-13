@@ -217,10 +217,14 @@ final class BranchLiteralTests: XCTestCase {
         }
         let body = (0..<65).flatMap { _ in run }
         let engine = try prepared(body + [end])
-        XCTAssertNil(try XCTUnwrap(engine.frames.last).branchLiteralLengths)
+        let frame = try XCTUnwrap(engine.frames.last)
+        XCTAssertNil(frame.branchLiteralLengths)
+        XCTAssertEqual(frame.verifiedGroups?.names.count, 64)
         let start = engine.steps
         try engine.skipBranch(stopAtElse: true)
-        XCTAssertEqual(engine.steps - start, body.count + 1)
+        // The separate name table retains the first 64 four-token runs.
+        // The last run and all 65 separators still use ordinary reads.
+        XCTAssertEqual(engine.steps - start, body.count + 1 - 64 * 3)
     }
 
     func testBoundedJumpsKeepStepAndAllocationLimitsAndLastSourcePosition() throws {

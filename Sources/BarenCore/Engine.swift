@@ -752,7 +752,7 @@ final class EngineJob {
         }
 
         func complete(count: Int) -> String? {
-            guard count >= 4, text?.utf8.count == count else { return nil }
+            guard count >= 2, text?.utf8.count == count else { return nil }
             return text
         }
     }
