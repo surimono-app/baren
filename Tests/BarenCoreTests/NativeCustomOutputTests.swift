@@ -20,6 +20,75 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testDirectAndStandardOutputUseThePhysicalBoxForDestinations() throws {
+        let body = #"\noindent Ag\label{a} Bg\par\label{b}\noindent Cg"#
+        for (routine, x, y) in [
+            (#"\shipout\box255"#, Int64(4_736_287), Int64(5_391_647)),
+            (#"\shipout\vbox{\kern7pt\moveright5pt\box255}"#, 5_063_967, 5_850_399),
+            (#"\@makecol\@outputpage"#, 8_799_519, 8_865_055)
+        ] {
+            let output = try compile(body, routine: routine)
+            let page = try XCTUnwrap(output.pages.first)
+            XCTAssertEqual(output.pages.count, 1)
+            XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+            XCTAssertEqual(page.anchors.map(\.xSP), [x + 819_202, x])
+            XCTAssertEqual(page.anchors.map(\.ySP), [y, y + 127_431])
+        }
+    }
+
+    func testCopiedOrDiscardedNativePageDoesNotReserveAPhantomLabel() throws {
+        let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}"#,
+            routine: #"\ifnum\count9=0 \setbox0\box255\global\count9=1 \else\shipout\copy255\setbox0\box255\fi"#,
+            setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "B")
+        XCTAssertEqual(page.anchors.map(\.id), ["a"])
+        XCTAssertEqual(page.anchors.first?.xSP, 5_200_502)
+        XCTAssertEqual(page.anchors.first?.ySP, 5_391_647)
+        XCTAssertFalse(doc.messages.contains { $0.contains("multiply defined") })
+    }
+
+    func testCustomOutputRetainsOnlyTheSurvivingPartOfASplit() throws {
+        let page = try XCTUnwrap(compile(
+            #"\noindent Ag\label{first}\par\noindent Bg\label{mid}\par\noindent Cg\label{last}"#,
+            routine: #"\setbox0\vsplit255 to12pt\shipout\box255"#).pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["mid", "last"])
+        XCTAssertEqual(page.runs.map(\.text).joined(), "BgCg")
+    }
+
+    func testCustomOutputCannotReorderOrDuplicatePhysicalDestinations() throws {
+        XCTAssertThrowsError(try compile(#"\noindent A\label{dest}"#,
+            routine: #"\shipout\copy255\shipout\box255"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{a}"#,
+            routine: #"\ifvoid\held\global\setbox\held\box255\else\shipout\vbox{\box255\box\held}\fi"#,
+            setup: #"\newbox\held"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Reordering a repeated label"), String(describing: $0))
+        }
+    }
+
+    func testReaderPlacesCustomOutputDestinationsAtTheRequestedOrigin() throws {
+        for percent in [80, 137, 200] {
+            for (width, height) in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: width, paperHeightMM: height,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: percent)
+                let frame = try ReaderPageFrame(reader)
+                let doc = try compile(#"\noindent Ag\label{a} Bg\par\label{b}\noindent Cg"#,
+                    routine: #"\shipout\vbox{\kern7pt\moveright5pt\box255}"#, reader: reader)
+                let page = try XCTUnwrap(doc.pages.first)
+                let x = frame.left + 5 * 65_536
+                let y = frame.top + 17 * 65_536
+                XCTAssertEqual(page.widthSP, frame.width)
+                XCTAssertEqual(page.heightSP, frame.height)
+                XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+                XCTAssertEqual(page.anchors.map(\.xSP), [frame.physical(x + 819_202), frame.physical(x)])
+                XCTAssertEqual(page.anchors.map(\.ySP), [frame.physical(y), frame.physical(y + 127_431)])
+            }
+        }
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

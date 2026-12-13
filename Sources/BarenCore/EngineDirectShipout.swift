@@ -9,6 +9,7 @@ public struct DirectShipoutBox: Sendable {
     let packedHeight: Int64?
     let writes: [Int: Int]
     let writeOrder: [Int]
+    let destinationsAtWrites: [Int: String]?
     let marks: TeXMarkSnapshot
     let x: Int64
     let y: Int64
@@ -111,6 +112,10 @@ extension EngineJob {
                 }
             }
         }
+        var destinations: [Int: String]?
+        if isRunningNativeCustomOutput, let layout = pageProbe {
+            destinations = try replacementDestinations([], box: box, layout: layout)
+        }
         let replacements = try copyStoredOperations(box.writes, stored: false)
         if let register = consumedRegister { takeBox(register) }
         let origin: (x: Int64, y: Int64)
@@ -125,6 +130,7 @@ extension EngineJob {
         emit(.directShipout(DirectShipoutBox(material: box.material, width: box.width,
             height: box.height, depth: box.depth, packedHeight: box.packedHeight,
             writes: replacements, writeOrder: box.writes.map { replacements[$0]! },
+            destinationsAtWrites: destinations,
             marks: activeOutputMarks ?? explicitOutput.marks,
             x: origin.x + state.dimensions["hoffset", default: 0],
             y: origin.y + state.dimensions["voffset", default: 0] + box.height, source: source)))

@@ -2775,11 +2775,11 @@ struct ParagraphLayout {
            NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
             originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
-        // Only the live single-column path can currently reconcile a
-        // provisional destination with the final physical occurrence.
+        // Transfer only the selected source destinations to the output
+        // routine. Material after the cut is still pending.
         let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
-        if useCustomOutput, cut.anchors > 0 {
-            originalNodes.append(.unsupported("A destination in a custom native output routine is unsupported"))
+        if useCustomOutput, (nativeFramePrefix?.anchors ?? 0) != 0 {
+            originalNodes.append(.unsupported("A destination in the custom page frame is unsupported"))
         }
         var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
         if point.hasNativePenaltyNode, !point.atGlue,
@@ -2964,6 +2964,14 @@ struct ParagraphLayout {
         if let customOutput {
             guard index == shippedPages, pages.count == shippedPages + 1 else {
                 throw BarenError("A custom native output handoff has an unexpected pending physical page")
+            }
+            for anchor in pages[index].anchors { anchorNames.remove(anchor.id) }
+            for page in customOutput.pages {
+                for anchor in page.anchors {
+                    guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                        throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
+                    }
+                }
             }
             // The routine owns box255 and its writes. Never ship the painted
             // source page as well, even when the routine deliberately ships none.
@@ -4721,7 +4729,8 @@ struct ParagraphLayout {
         let box = StoredHorizontalBox(id: shipped.material, material: shipped.material,
             writes: [], packedHeight: shipped.packedHeight,
             width: shipped.width, height: shipped.height, depth: shipped.depth)
-        var content = try storedBoxPage(box, role: "body")
+        var content = try storedBoxPage(box, role: "body", allowNavigation: shipped.destinationsAtWrites != nil,
+                                        destinationsAtWrites: shipped.destinationsAtWrites ?? [:])
         for index in content.rules.indices {
             if let id = content.rules[index].deferredIO {
                 guard let replacement = shipped.writes[id] else {

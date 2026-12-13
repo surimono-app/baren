@@ -123,7 +123,7 @@ extension EngineJob {
         var occurrence = ReferenceState.PendingLabel.Occurrence.original
         if refs.emitted.insert(key).inserted {
             placeLabel()
-        } else if refs.writeEnabled, try needsLiveNativeColumnOutput()
+        } else if refs.writeEnabled, try state.customOutputAt != nil || needsLiveNativeColumnOutput()
                     || (currentFloat != nil && !refs.withheld.contains(key)) {
             // A natural cut or a float queue can read several definitions ahead. Keep all
             // later occurrences pending, even after a discard, so the first

@@ -7,10 +7,6 @@ extension EngineJob {
         if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
             throw fail("In-text floats with a custom output routine are unsupported")
         }
-        if (column.floatQueues == nil && !column.destinations.isEmpty)
-            || column.nodes.contains(where: { if case .mark(.anchor, _) = $0 { return true }; return false }) {
-            throw fail("A destination in a custom native output routine is unsupported")
-        }
         let source = state.customOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
@@ -92,6 +88,12 @@ extension EngineJob {
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+        if column.floatQueues == nil {
+            guard let probe = pageProbe, try probe.nativeColumnDestinations(in: original) == column.destinations else {
+                throw fail("The selected column's destinations do not match the packed box", at: source)
+            }
+            withholdColumnDestinations(column.destinations)
+        }
         storeBox(original, in: 255, global: true)
         explicitOutput.activeDimensions = column.entry.dimensions
         explicitOutput.marks = column.entry.marks
@@ -110,8 +112,8 @@ extension EngineJob {
                   nativeCustomStandardOutput?.used == true else {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
-            try validateWithheldColumnDestinations()
         }
+        try validateWithheldColumnDestinations()
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
             throw fail("Unbalanced groups or pending assignment in a custom native output routine", at: source)
@@ -216,6 +218,9 @@ extension EngineJob {
             do { try builder.consume(event) }
             catch { pageProbe = builder; throw error }
             pageProbe = builder
+            if case .directShipout = event, let page = try builder.nativeCustomOutputPages().last {
+                releaseColumnDestinations(on: page)
+            }
             pageProbeIndex += 1
             // A write in the first copy must observe the output group's
             // current state before a second shipout or subsequent assignment.
