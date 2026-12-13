@@ -37,6 +37,34 @@ final class ParagraphUnskipTests: XCTestCase {
         }
     }
 
+    func testUndoAfterMathDiscretionaryPreservesTheFormulaAndLaterCharacters() throws {
+        for pt in [0, 3] {
+            for disc in [#"\discretionary{-}{}{}"#, #"\-"#] {
+                let start = #"\mathsurround=\#(pt)pt $x"# + disc + #"$\hskip2pt\unskip"#
+                for (tail, slots, width) in [(#"\penalty5\unpenalty\unskip "#, [120, 88], 374556),
+                                              (#" Y\penalty5\unpenalty "#, [120, 89, 88], 866077),
+                                              (#" Y\penalty5\unpenalty\hskip1pt\unskip "#, [120, 89, 88], 866077)] {
+                    let text = start + tail + "X"
+                    let runs = try XCTUnwrap(paragraph(text).pages.first).runs
+                    XCTAssertEqual(runs.compactMap(\.texSlot).map(Int.init), slots, text)
+                    let advance = try XCTUnwrap(runs.last).xSP - XCTUnwrap(runs.first).xSP
+                    XCTAssertEqual(advance, Int64(width + pt * 65536), text)
+                }
+            }
+        }
+    }
+
+    func testAdjacentSpaceLimitCountsAdditionalNodesAfterTheFirst() throws {
+        let repeated = String(repeating: #"\ "#, count: 8192)
+        for font in [#"\spaceskip=1sp\relax"#, #"\nullfont"#] {
+            let start = "A{" + font + #"\ "# + repeated
+            XCTAssertNoThrow(try paragraph(start + "}B"))
+            XCTAssertThrowsError(try paragraph(start + #"\ }B"#)) {
+                XCTAssertTrue(String(describing: $0).contains("Too many adjacent horizontal glue nodes"), "\($0)")
+            }
+        }
+    }
+
     func testConsecutiveZeroSpacesAreRemovedOneAtATime() throws {
         for prefix in [#"\nullfont"#, #"\fontdimen2\font=0pt\fontdimen3\font=0pt\fontdimen4\font=0pt"#] {
             let start = #"\rightskip=0pt plus1fil ABCDE{"# + prefix + #"\ \ \ }\unskip\unskip"#

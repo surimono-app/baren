@@ -102,7 +102,7 @@ private enum GlueBreakOrigin {
     case mathSurround(InlineFormula)
     case afterDiscretionary
     case leadingKern
-    case mathOff(hadWidth: Bool)
+    case mathOff(hadWidth: Bool, wasEmpty: Bool)
 }
 
 private struct Word {
@@ -4742,7 +4742,7 @@ struct ParagraphLayout {
               word.retainedJapaneseTail == nil else { return }
         let prefixCount: Int
         switch origin {
-        case .explicitKern, .mathSurround, .leadingKern, .mathOff(true): prefixCount = 1
+        case .explicitKern, .mathSurround, .leadingKern, .mathOff(true, _): prefixCount = 1
         default: prefixCount = 0
         }
         guard word.additionalLeading.count == prefixCount else { return }
@@ -4768,7 +4768,10 @@ struct ParagraphLayout {
             prior.fragments.removeLast()
             prior.emptyDiscardableSegment = false
             if case .leadingKern = origin { prior.additionalLeading += word.additionalLeading }
-        case .mathOff:
+        case .mathOff(_, let wasEmpty):
+            // A real mathoff fragment may be discardable at a break. It is
+            // not the empty segment synthesized for a following penalty.
+            prior.emptyDiscardableSegment = wasEmpty
             prior.additionalLeading += word.additionalLeading
         }
         word = prior
@@ -4792,9 +4795,10 @@ struct ParagraphLayout {
             // mathoff permits a second break before following glue. Its width
             // disappears at that break and is otherwise kept between nodes.
             if closing != 0 { word.additionalLeading.removeLast() }
+            let wasEmpty = word.emptyDiscardableSegment
             word.emptyDiscardableSegment = true
             try finishWord()
-            word.glueBreakOrigin = .mathOff(hadWidth: closing != 0)
+            word.glueBreakOrigin = .mathOff(hadWidth: closing != 0, wasEmpty: wasEmpty)
             if closing != 0 { word.additionalLeading.append(TeXGlue(widthSP: closing)) }
         } else if horizontalBoxes.isEmpty, word.fragments.isEmpty, word.additionalLeading.isEmpty,
                   !word.hasLeadingGap, words.last?.discretionary != nil {
