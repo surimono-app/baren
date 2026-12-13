@@ -585,7 +585,7 @@ final class EngineJob {
     // A raw read normally pops exhausted frames before fetching its token.
     // Let bounded readers see the next frame's metadata first. Charge each
     // return as usual and leave every observable completion on raw().
-    private func returnEmptyTokenFrames() throws {
+    func returnEmptyTokenFrames() throws {
         while frames.last?.canFinishBeforeExpansion == true {
             try spend()
             frames.removeLast()

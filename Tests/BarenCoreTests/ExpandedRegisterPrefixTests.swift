@@ -25,6 +25,19 @@ final class ExpandedRegisterPrefixTests: XCTestCase {
         }
     }
 
+    func testNumberedTargetAndSelfAssignmentThroughExecution() throws {
+        let source = #"""
+        \toksdef\A=231 \toksdef\B=232
+        \A={A}\B={B}
+        \def\join{\toks233=\expandafter\expandafter\expandafter{\expandafter\the\expandafter\A\the\B C}}
+        \def\append{\A=\expandafter{\the\A D}}
+        \join\append\typeout{lists:\the\toks233/\the\A/\the\B}
+        \bye
+        """#
+        let engine = EngineJob(project: .memory(["main.tex": .text(source)]))
+        XCTAssertEqual(try engine.run("main.tex").messages, ["lists:ABC/AD/B"])
+    }
+
     func testSameOrderAndFlagsAsOrdinaryExpansionForAliasedRegisters() throws {
         for program in [one, two] {
             for target in [231, 232, 233] {

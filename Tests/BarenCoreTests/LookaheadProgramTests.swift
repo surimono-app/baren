@@ -48,6 +48,18 @@ final class LookaheadProgramTests: XCTestCase {
         }
     }
 
+    func testFutureletInsideAConditionalReplaysTheSameTokensAsFileInput() throws {
+        let setup = #"""
+        \def\mark{\typeout{marker}}
+        \def\check{\ifx\next\mark\typeout{matched}\else\typeout{missed}\fi}
+        """#
+        let body = #"\iftrue\futurelet\next\check\mark\else\typeout{wrong}\fi"#
+        let direct = try run(setup + body + body).1
+        let wrapped = try run(setup + #"\def\probe{"# + body + #"}\probe\probe"#).1
+        XCTAssertEqual(direct, ["matched", "marker", "matched", "marker"])
+        XCTAssertEqual(wrapped, direct)
+    }
+
     func testFutureletKeepsEndOfReplacementAndStackGuards() throws {
         let (job, _) = try run("")
         let head = ["probe", "next", "source"].map { job.controlToken($0) }

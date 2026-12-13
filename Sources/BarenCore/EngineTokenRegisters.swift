@@ -149,6 +149,9 @@ extension EngineJob {
 
     func assignTokenList(_ index: Int, global: Bool) throws {
         try scanOptionalEquals()
+        // A numeric \toks index may have pushed the equals sign back.
+        // As in raw(), charge its return before looking at the value.
+        try returnEmptyTokenFrames()
         if index >= 0, !global, let prefix = try expandedRegisterPrefix() {
             let result = try groupBody(startingWith: prefix)
             storeTokenList(index, result, global: false)
