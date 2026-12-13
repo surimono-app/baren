@@ -161,7 +161,11 @@ final class ControlNameFragmentTests: XCTestCase {
             for distance in [1, 4, 16, 512] {
                 let body = prefix + [token(.control("tail"))]
                 let fast = try prepared(body, args: args)
-                let slow = try prepared(body, args: args, index: false)
+                // A definition with literal indexing disabled can still have
+                // a verified group. Use a truly flat reference frame here.
+                let slow = EngineJob(project: .memory(["main.tex": .text("")]))
+                let frame = try XCTUnwrap(fast.frames.last)
+                slow.frames = [TeXFrame((0..<frame.tokenCount).map { frame.token(at: $0) })]
                 let before = fast.steps, ordinary = slow.steps
                 fast.cancellationCheckAt = before + distance
                 slow.cancellationCheckAt = ordinary + distance

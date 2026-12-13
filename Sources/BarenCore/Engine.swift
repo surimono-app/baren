@@ -1403,6 +1403,28 @@ final class EngineJob {
         while true {
             if matched == 0, let frame = frames.last, frame.reader == nil,
                frame.optionExecution == nil, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+                // A delimiter can only start at outer depth. The interior of a
+                // verified literal group or a balanced substitution is opaque
+                // here, including delimiters and nested parameter material.
+                if depth > 0, !hasDefinedOuterMacro {
+                    let start = frame.cursor
+                    let segment = frame.balancedArguments[start]
+                    let bound = frame.verifiedGroups
+                    if let count = segment?.tokens.count ?? bound?.lengths[start],
+                       count >= 4, count + found.count < argumentLimit,
+                       allowParagraph || (segment?.paragraphFree ?? bound?.paragraphFree) == true {
+                        let end = start + count
+                        while frame.cursor < end {
+                            try JobDeadline.check()
+                            try spend()
+                            let old = frame.cursor
+                            let stop = min(end, old + Self.cancellationInterval)
+                            point = frame.appendGroupSlice(until: stop, to: &found)
+                            preservePollDistance(afterReading: frame.cursor - old)
+                        }
+                        continue
+                    }
+                }
                 let count = frame.literalCount(before: delimiter[0].symbol, nested: depth > 0)
                 if count >= 4, count + found.count < argumentLimit, count <= Self.cancellationInterval {
                     try JobDeadline.check()

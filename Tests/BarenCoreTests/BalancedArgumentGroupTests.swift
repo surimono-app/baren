@@ -397,6 +397,122 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testDelimitedGroupMayStartInAnotherFrameWithoutConsumingTheOuterDelimiter() throws {
+        let stop = token(.control("stop"), column: 41)
+        let next = token(.control("next"), column: 42)
+        var group = braces([stop, next])
+        group[0].alignmentRead = 14
+        group[3].alignmentRead = 14
+        let contents = group + [stop, stop]
+        // Popping a spent frame and taking the next token is a single
+        // call to raw(). The first lower token is therefore a separator.
+        let close = character("}", category: 2, column: 19)
+        let fast = try indexed([next] + parameter(1) + [close, stop, next], arguments: [contents])
+        XCTAssertEqual(fast.frames.last?.balancedArguments[1]?.tokens.count, contents.count)
+        let ordinary = try flattenedCopy(of: fast)
+        for engine in [fast, ordinary] {
+            engine.frames.append(TeXFrame([character("{", category: 1, column: 11)]))
+            engine.cancellationCheckAt = engine.steps + 4
+        }
+        let before = fast.steps
+        same(try fast.delimitedArgument([stop], allowParagraph: false), [next] + contents)
+        same(try ordinary.delimitedArgument([stop], allowParagraph: false), [next] + contents)
+        XCTAssertLessThan(fast.steps - before, ordinary.steps)
+        XCTAssertEqual(fast.point, stop.point)
+        XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
+        XCTAssertEqual(try fast.raw()?.point, next.point)
+    }
+
+    func testDelimitedGroupDefersAtExactArgumentLimit() throws {
+        let stop = token(.control("stop"), column: 51)
+        let close = character("}", category: 2, column: 66)
+        let tokens = Array(repeating: token(.control("relax")), count: 249_999)
+        let engine = try indexed(parameter(1) + [close, stop], arguments: [tokens])
+        engine.frames.append(TeXFrame([character("{", category: 1)]))
+        let before = engine.steps
+        XCTAssertThrowsError(try engine.delimitedArgument([stop], allowParagraph: true)) {
+            XCTAssertTrue(String(describing: $0).contains("Runaway delimited macro argument"))
+        }
+        XCTAssertEqual(engine.point, close.point)
+        XCTAssertGreaterThanOrEqual(engine.steps - before, tokens.count)
+        XCTAssertEqual(try engine.raw()?.point, stop.point)
+    }
+
+    func testDelimitedInteriorCopiesOnlyVerifiedBalancedSpans() throws {
+        let stop = token(.control("stop"), column: 217)
+        let tail = token(.control("tail"), column: 218)
+        var marked = token(.active("!"), column: 27, file: "argument.tex")
+        marked.protected = true
+        marked.frozenRelax = true
+        marked.spelling = .utf8Scalar
+        marked.alignmentRead = 44
+        let large = Array(repeating: marked, count: 1024 + 5)
+        let arg = large + braces([stop]) + [stop, marked]
+        let nested = braces([marked, stop] + parameter(1) + [stop, marked, stop])
+        let cases: [([TeXToken], [[TeXToken]])] = [
+            (braces(parameter(1)) + [stop, tail], [arg]),
+            (nested + [stop, tail], [arg]),
+            (braces([stop, marked] + braces([marked, stop, marked, stop]) + [stop]) + [stop, tail], []),
+            (braces(nested + parameter(2) + nested) + [stop, tail], [arg, [marked, stop]])
+        ]
+        for (body, arguments) in cases {
+            for distance in [1, 5, 1024] {
+                let fast = try indexed(body, arguments: arguments)
+                let slow = try flattenedCopy(of: fast)
+                let start = fast.steps, allocation = fast.allocated
+                fast.cancellationCheckAt = start + distance
+                slow.cancellationCheckAt = distance
+                let result = try fast.delimitedArgument([stop], allowParagraph: false)
+                same(result, try slow.delimitedArgument([stop], allowParagraph: false))
+                XCTAssertEqual(fast.point, stop.point)
+                XCTAssertEqual(fast.frames.last?.cursor, slow.frames.last?.cursor)
+                XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
+                XCTAssertLessThan(fast.steps - start, slow.steps)
+                XCTAssertEqual(fast.allocated, allocation)
+                XCTAssertEqual(try fast.raw()?.symbol, tail.symbol)
+            }
+        }
+    }
+
+    func testDelimitedGroupHonorsLiveRestrictionsAndOuterDelimiters() throws {
+        let stop = token(.control("stop"))
+        let later = token(.control("later"), column: 107)
+        let par = token(.control("par"), column: 109)
+        let prefix = Array(repeating: token(.control("relax")), count: 8)
+        let body = braces(prefix + parameter(1) + prefix) + [stop]
+        for special in [later, par] {
+            let engine = try indexed(body, arguments: [prefix + [special]], isLong: true)
+            engine.restrictedScanDepth += 1
+            if special.symbol == later.symbol {
+                let outer = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                engine.assign(later.symbol, .macro(outer), global: false)
+            }
+            XCTAssertThrowsError(try engine.delimitedArgument([stop], allowParagraph: false)) {
+                let reason = special.symbol == later.symbol ? "Forbidden outer" : "Paragraph ended"
+                XCTAssertTrue(String(describing: $0).contains(reason))
+            }
+            XCTAssertEqual(engine.point, special.point)
+        }
+        let ordinary = try indexed(parameter(1) + [stop], arguments: [prefix + [stop, later]])
+        same(try ordinary.delimitedArgument([stop], allowParagraph: false), prefix)
+        XCTAssertEqual(try ordinary.raw()?.symbol, later.symbol)
+    }
+
+    func testDelimitedGroupChargesEveryBoundedCopyBeforeAdvancing() throws {
+        let stop = token(.control("stop"))
+        let length = 1024
+        let source = (1...(length + 1)).map { token(.control("relax"), column: $0) }
+        let job = try indexed(braces(source) + [stop])
+        job.steps = EngineJob.baseStepLimit - 3
+        job.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try job.delimitedArgument([stop], allowParagraph: true)) {
+            XCTAssertTrue(String(describing: $0).contains("execution limit exceeded"))
+        }
+        XCTAssertEqual(job.steps, EngineJob.baseStepLimit)
+        XCTAssertEqual(job.frames.last?.cursor, 1 + length)
+        XCTAssertEqual(job.point, source[length - 1].point)
+    }
+
     func testIndexedGroupsRecheckLongParagraphsOuterDefinitionsAndAlignment() throws {
         let letters = Array(repeating: character("a"), count: 14)
         let par = token(.control("par"), column: 111)
