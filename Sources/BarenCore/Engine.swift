@@ -810,6 +810,17 @@ final class EngineJob {
         }
         while true {
             try returnEmptyTokenFrames()
+            // A group opened on a caller (often via expandafter) may
+            // encounter an untouched replacement after returning an empty
+            // frame. Its validated body and every substitution are balanced,
+            // so copying it preserves the current depth. A partially consumed
+            // frame has no such guarantee. The caller owns the closing token.
+            if let frame = frames.last, frame.cursor == 0, let whole = frame.verifiedGroups,
+               frame.reader == nil, frame.optionExecution == nil,
+               nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+               allowParagraph || whole.paragraphFree, frame.tokenCount + list.count < 250_000 {
+                verified = (frame, frame.tokenCount)
+            }
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
             // meaning checks, input actions and boundary diagnostics continue
@@ -839,7 +850,7 @@ final class EngineJob {
                verified.frame.balancedArguments[verified.frame.cursor] == nil {
                 // The argument path above keeps its existing copy charge.
                 // Copy only the literal material between arguments. Leave
-                // the closing token and all return actions to the ordinary scanner.
+                // the enclosing close and all return actions to the ordinary scanner.
                 try JobDeadline.check()
                 try spend()
                 let frame = verified.frame, start = frame.cursor

@@ -978,6 +978,10 @@ final class TeXFrame {
         conditionalArgumentWidths = widths
     }
 
+    // A nonnil proof certifies the entire immutable frame is balanced
+    // and has no loader or alignment boundary. Both flags are conservative
+    // over the full frame, including all parameter occurrences. Short
+    // register expansions satisfy the same contract via indexableASCII.
     var verifiedGroups: BoundMacroGroups?
     var kernelTextBreak = false
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
