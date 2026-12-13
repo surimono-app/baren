@@ -1846,8 +1846,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFNavigation.swift",
-      "bytes": 4429,
-      "sha256": "8e860df527d3903b00d75bdaf33f0ef61d928234867533b1f40df701c3335fc4",
+      "bytes": 4520,
+      "sha256": "c8114db6bf8456a1cea213ade5bad8128a0abda25c6a6c1729afab2f785d9fc1",
       "mode": "100644"
     },
     {
@@ -1924,8 +1924,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineRegisters.swift",
-      "bytes": 23064,
-      "sha256": "207b4fc11423aacc4ec423e4151888347960ab1885b180a2969c404d1883aa49",
+      "bytes": 23228,
+      "sha256": "80f4a86c87ed61b03ad452478519c9d0ab59ec79bbb0fbb9aa3f48aefae155e9",
       "mode": "100644"
     },
     {
@@ -2374,8 +2374,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 408797,
-      "sha256": "acd7b68618276d5deb06f9f25ddd93a5f29697049e2a953d8fd66a5e0aaca934",
+      "bytes": 413321,
+      "sha256": "124e3e6b26697da5cdcc5234767fa402cb52ae7279947a60f1e6e5d6b892e175",
       "mode": "100644"
     },
     {
@@ -2560,8 +2560,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 6238,
-      "sha256": "bf891f8c0738dba46a0929068f1fbffc5c57526b1963a3a872ee7a7803f482ce",
+      "bytes": 6455,
+      "sha256": "5cd929720d227c497549c758b7b66698259e24bd3280fddb006c9abc489377f2",
       "mode": "100644"
     },
     {
@@ -5980,8 +5980,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDestinationTests.swift",
-      "bytes": 12810,
-      "sha256": "bd53b181b78801b1730ef9f00c263754d5c3f51623266b82433cef3ac425993a",
+      "bytes": 14719,
+      "sha256": "b9e6c4562408358f10779d9a221938a5e280d4fcb85be36a4802d3c8e9aafeea",
       "mode": "100644"
     },
     {
@@ -6513,6 +6513,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/VerticalPenaltyTests.swift",
+      "bytes": 3809,
+      "sha256": "501f2f62a779946e05641bb8d65ad9063b49a72d33b60a1e33c2f0107c95aad2",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/VerticalSpacingStateTests.swift",
       "bytes": 4505,
       "sha256": "138d162c951d76aa1d6dd91f7be7c22e438aed1a3bd0646d4c3cf80f8c51338f",
@@ -6520,8 +6526,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/VerticalUnskipTests.swift",
-      "bytes": 6019,
-      "sha256": "690697c9b419c06ddd6a089147d593b0dcdc7a800cb79d699f4e3233394bc2d4",
+      "bytes": 9775,
+      "sha256": "dbfc4cbee83465b046fcba607312a7faaf5c8a5e7e7d5de3edf27f8423933744",
       "mode": "100644"
     },
     {
@@ -34624,8 +34630,8 @@
     },
     {
       "path": "Tests/Fixtures/vertical-unskip/README.md",
-      "bytes": 2119,
-      "sha256": "e2b2d94928b705c116b93a3218d78ab78838d0cf1edb2fdf852cf30738bdfad5",
+      "bytes": 1748,
+      "sha256": "5ba9ac4205d4c5ab14d563d4c7a4b51bfffffc73e839ea87cdd3745d74c4f809",
       "mode": "100644"
     },
     {
@@ -35848,8 +35854,8 @@
     },
     {
       "path": "Tools/verify_vertical_unskip.py",
-      "bytes": 2151,
-      "sha256": "db1081fbc9f9f8501c6d049a22489e3777bb3384b0064bc467ff6b3209cc2079",
+      "bytes": 1959,
+      "sha256": "aa6fc5f36e71c7e151e6496cbae5b9c6fec67bbe511b8254608b92b693c1b19d",
       "mode": "100644"
     },
     {

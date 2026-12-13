@@ -84,6 +84,11 @@ struct PageBreakPoint {
     // Only a real penalty node is rewritten when fire_up selects it.
     // Synthetic layout opportunities can have the same numeric penalty.
     var hasNativePenaltyNode = false
+
+    // Only an overflowing break with an earlier winner needs identity.
+    // The cut is rebased on the new page and penalty values can repeat.
+    final class PenaltyOrigin {}
+    var penaltyOrigin: PenaltyOrigin?
 }
 
 enum PageBreakCost {
