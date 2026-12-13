@@ -73,7 +73,7 @@ struct TeXMacro {
 
     mutating func validateDefinition(in job: EngineJob, indexLiterals: Bool = true) throws {
         let tokens = try body.tokens(in: job)
-        let groups = MacroGroupIndex.Builder(count: tokens.count)
+        let groups = MacroGroupIndex.Builder(count: tokens.count, indexNames: indexLiterals)
         branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
                                               indexLiterals: indexLiterals, groups: groups)
         groupIndex = groups?.finish()
@@ -501,6 +501,15 @@ final class EngineJob {
             cancellationCheckAt = steps + Self.cancellationInterval
         }
     }
+    // A bounded literal operation checks cancellation and spends one step
+    // before advancing. Keep the next poll at its original token distance.
+    // The interval also determines source positions for later text batches.
+    private func preservePollDistance(afterReading count: Int) {
+        assert(count > 0 && count <= Self.cancellationInterval)
+        cancellationCheckAt -= count - 1
+        if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
+    }
+
     func push(_ tokens: [TeXToken]) throws {
         try installTokenFrame(tokens, newlyAllocated: tokens.count)
         // Backing up a token also backs up its contribution to align_state.
@@ -713,10 +722,7 @@ final class EngineJob {
                 let limit = min(verified.end, start + Self.cancellationInterval,
                                 frame.nextBalancedArgumentStart(after: start))
                 point = frame.appendGroupSlice(until: limit, to: &list)
-                // Literal output batches also end at this checkpoint.
-                // Keep later source columns at the same token boundaries.
-                cancellationCheckAt -= frame.cursor - start - 1
-                if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
+                preservePollDistance(afterReading: frame.cursor - start)
                 continue
             }
             // A plain token frame has no read actions before its end. Keep the
@@ -1368,12 +1374,25 @@ final class EngineJob {
             }
         }
         matched = 0
+        let argumentLimit = 250_000
         var found: [TeXToken] = []
         var depth = 0
         var groups = 0
         while true {
+            if matched == 0, let frame = frames.last, frame.reader == nil,
+               frame.optionExecution == nil, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+                let count = frame.literalCount(before: delimiter[0].symbol, nested: depth > 0)
+                if count >= 4, count + found.count < argumentLimit, count <= Self.cancellationInterval {
+                    try JobDeadline.check()
+                    try spend()
+                    let start = frame.cursor
+                    point = frame.appendGroupSlice(until: start + count, to: &found)
+                    preservePollDistance(afterReading: frame.cursor - start)
+                    continue
+                }
+            }
             let token = try take("delimited macro argument")
-            guard found.count < 250_000 else { throw fail("Runaway delimited macro argument") }
+            guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
             found.append(token)
             if depth == 0 {
                 while matched > 0 && token.symbol != delimiter[matched].symbol { matched = fallback[matched - 1] }
@@ -1772,6 +1791,22 @@ final class EngineJob {
         var name = ""
         var multibyte = false
         while true {
+            // This exact ASCII slice was built once during body validation.
+            // Intervening controls, arguments, aliases of endcsname and frame
+            // returns are still consumed by the ordinary reader.
+            if let frame = frames.last, let literal = frame.verifiedGroups?.names[frame.cursor],
+               literal.utf8.count <= Self.cancellationInterval,
+               frame.reader == nil, frame.optionExecution == nil,
+               primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
+                try JobDeadline.check()
+                try spend()
+                let count = literal.utf8.count
+                name.append(literal)
+                frame.cursor += count
+                point = frame.token(at: frame.cursor - 1).point
+                preservePollDistance(afterReading: count)
+                continue
+            }
             let token = try take("endcsname")
             if primitiveName(token) == "endcsname" {
                 return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
@@ -1806,18 +1841,14 @@ final class EngineJob {
             // Keep all live meanings (including aliases of if/else/or/fi)
             // and all input-frame transitions on the ordinary reader.
             if let frame = frames.last, let count = frame.branchLiteralLengths?[frame.cursor],
+               count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
                 try JobDeadline.check()
                 // One bounded cursor jump replaces count calls to raw().
                 // No per-token scan or copy occurs during the jump.
                 try spend()
-                // The checkpoint also ends literal batches in runDocument.
-                // Preserve its distance from the next input token so later
-                // text keeps the same source columns. A jump spans at most
-                // one checkpoint, and we already checked the deadline above.
-                cancellationCheckAt -= count - 1
-                if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
+                preservePollDistance(afterReading: count)
                 frame.cursor += count
                 point = frame.token(at: frame.cursor - 1).point
                 continue
