@@ -685,6 +685,8 @@ final class EngineJob {
     // input or rescan a copied group to fill a gap in this proof.
     private struct ArgumentSpelling {
         private var text: String?
+        var view: ArgumentNameView?
+        var canCapture: Bool { text != nil }
 
         init(capturing: Bool = false) {
             text = capturing ? "" : nil
@@ -874,7 +876,21 @@ final class EngineJob {
         }
         try checkArgumentParagraph(first, allowed: allowParagraph)
         if first.symbol.category == 1 {
-            return try groupBody(allowParagraph: allowParagraph, startingWith: [], literal: &literal)
+            // A mixed group can retain individual literal runs only if it
+            // was read unchanged from one token frame, through its closing
+            // brace. Readers, template actions and frame changes opt out.
+            guard literal.canCapture, let source = frames.last, source.reader == nil,
+                  source.optionExecution == nil, primitiveAlignmentEntry == nil,
+                  nfssBodyAcquisition == nil else {
+                return try groupBody(allowParagraph: allowParagraph, startingWith: [], literal: &literal)
+            }
+            let start = source.cursor
+            let value = try groupBody(allowParagraph: allowParagraph, startingWith: [], literal: &literal)
+            if value.count >= 5, literal.complete(count: value.count) == nil,
+               source === frames.last, source.cursor == start + value.count + 1 {
+                literal.view = source.nameView(start: start, count: value.count)
+            }
+            return value
         }
         if first.symbol.category == 2 { throw fail("Unexpected end of group while scanning argument") }
         return [try singleInputToken(first)]
@@ -1330,7 +1346,7 @@ final class EngineJob {
         }
         var args: [[TeXToken]] = []
         var balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0
-        var captured: [Int: String] = [:]
+        var captured = CapturedArgumentNames()
         for (i, delim) in m.delimiters.enumerated() {
             if i == 0, let fallback = m.optionalFirst {
                 let value = try option() ?? fallback
@@ -1348,7 +1364,9 @@ final class EngineJob {
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
                 if let name = literal.complete(count: value.count) {
-                    captured[i + 1] = name
+                    captured.names[i + 1] = name
+                } else if i < 16, let view = literal.view {
+                    captured.views[i + 1] = view
                 }
             }
             // Both readers establish balanced contents. A brace delimiter
@@ -1388,12 +1406,12 @@ final class EngineJob {
     func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                  balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0) throws {
         try installMacroReplacement(body, arguments: arguments, balancedArguments: balancedArguments,
-                                    paragraphFreeArguments: paragraphFreeArguments, argumentNames: [:])
+                                    paragraphFreeArguments: paragraphFreeArguments, argumentNames: CapturedArgumentNames())
     }
 
     private func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],
                                          balancedArguments: UInt16, paragraphFreeArguments: UInt16,
-                                         argumentNames: [Int: String]) throws {
+                                         argumentNames: CapturedArgumentNames) throws {
         try JobDeadline.check()
         func install(_ frame: TeXFrame, allocating count: Int = 0) throws {
             // Empty replacements leave the caller on top of the stack. Bind

@@ -161,7 +161,8 @@ final class ControlNameFragmentTests: XCTestCase {
             // The short substitution is balanced but not indexed. Its bulk
             // copy must not borrow the adjacent literal as evidence.
             let verified = word.count >= 4 && result.count <= 64
-            XCTAssertEqual(job.frames.last?.literalName, verified ? result : nil)
+            // Only the fixed prefix can be borrowed separately here.
+            XCTAssertEqual(job.frames.last?.literalName, verified ? result : "north")
             XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(result))
         }
         let split = EngineJob(project: .memory(["main.tex": .text("")]))
@@ -202,6 +203,79 @@ final class ControlNameFragmentTests: XCTestCase {
         let tail = try job.take("tail")
         XCTAssertEqual(tail.symbol, .control("tail"))
         XCTAssertEqual(tail.point.file, "main.tex")
+    }
+
+    func testMixedBracesForwardOnlyTheLiteralRangesOfEachOccurrence() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let split = token(.control("late"), 72)
+        let value = chars("power") + [split] + chars("level")
+        var source = chars("before") + [open] + value
+        source += [close] + chars("outside")
+        for copies in [1, 2, 9] {
+            let job = try prepared(source)
+            let sourceFrame = try XCTUnwrap(job.frames.last)
+            sourceFrame.cursor = 6
+            let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
+            let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil)
+            try job.macroCall(wrapper)
+            let frame = try XCTUnwrap(job.frames.last)
+            // A view retains no reference to the input stack. Replacing
+            // the source must not affect this already consumed argument.
+            sourceFrame.tokens = chars("other")
+            for i in (0..<copies).reversed() {
+                frame.cursor = i * value.count + 6
+                XCTAssertEqual(frame.literalName, "level")
+                frame.cursor = i * value.count + 5
+                XCTAssertNil(frame.literalName)
+                frame.cursor = i * value.count
+                XCTAssertEqual(frame.literalName, "power")
+            }
+            frame.cursor = value.count * copies
+            XCTAssertNil(frame.literalName)
+            frame.cursor = 0
+            job.assign(split.symbol, .alias(.control("endcsname")), global: false)
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("power"))
+            XCTAssertEqual(job.point, split.point)
+            frame.balancedArguments = [:]
+            XCTAssertNil(frame.literalName)
+        }
+    }
+
+    func testNestedMixedGroupRebasesTheViewAfterTheCallingFrameEnds() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let inner = chars("north") + [stop] + chars("south")
+        let value = [open, open] + inner + [close, close] + chars("outside")
+        let job = try prepared(value)
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        // The opening brace comes from the caller below an exhausted frame.
+        job.frames.append(TeXFrame([]))
+        try job.macroCall(identity)
+        try job.macroCall(identity)
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertEqual(frame.literalName, "north")
+        let before = job.steps
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("north"))
+        XCTAssertEqual(job.steps - before, 2)
+        XCTAssertEqual(frame.literalName, "south")
+        frame.tokens = chars("east")
+        frame.cursor = 0
+        XCTAssertNil(frame.literalName)
+    }
+
+    func testMixedGroupCannotImportRangesFromOtherFrames() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let source = [open] + chars("prefix") + [stop, close] + chars("outside")
+        let job = try prepared(source)
+        let proof = try XCTUnwrap(job.frames.last?.verifiedGroups)
+        // Consume the close from a different frame. A mixed argument
+        // cannot use the first frame as a certificate for the whole range.
+        let partial = TeXFrame(Array(source.prefix(8)))
+        partial.verifiedGroups = BoundMacroGroups(lengths: [:], names: proof.names, paragraphFree: true)
+        job.frames = [TeXFrame([close]), partial]
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        try job.macroCall(identity)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("prefix"))
     }
 
     func testSplitGroupOnlyCertifiesTheMaterialActuallyCopied() throws {
