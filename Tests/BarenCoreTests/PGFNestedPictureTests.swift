@@ -94,7 +94,8 @@ final class PGFNestedPictureTests: XCTestCase {
             (start + suspend + start + draw("pgfc") + "A", "incomplete nested"),
             (start + suspend + start + draw("pgfc pgfo") + end + "A" + resume + end, "before reopening"),
             (start + suspend + picture("A") + #"\newpage B"# + resume + end, "Unclosed PGF picture"),
-            (start + draw("[2 0 0 2 0 0] concat") + suspend + picture("A") + resume + end, "translation-only transform"),
+            (start + draw("[2 0 0 2 0 0] concat") + suspend + picture("A") + resume + end, "translation or an exact quarter turn"),
+            (start + draw("[0 1 -1 0 0 0] concat") + suspend + picture("A") + resume + end, "Nested PGF pictures in rotated"),
             (start + draw("0 0 moveto 1 1 lineto") + suspend + picture("A") + resume + end, "empty suspended path")
         ] {
             XCTAssertThrowsError(try compile(body), body) {

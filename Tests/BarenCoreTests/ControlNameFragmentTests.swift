@@ -324,6 +324,109 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("northsouth"))
     }
 
+    func testOneReadNameSuffixMatchesFlatInputForDefinitionsAndEachOccurrence() throws {
+        for length in [2, 3, 7, 64, 65] {
+            let word = "x" + String(repeating: "a", count: length - 1)
+            let name = chars(word)
+            let expected: String? = (3...64).contains(length) ? String(word.dropFirst()) : nil
+            let plain = try prepared(name + [stop])
+            let braced = try prepared(first + [stop] + first + [stop], args: [name])
+            let separated = try delimited(first + [stop] + first + [stop], name)
+            for job in [plain, braced, separated] {
+                let frame = try XCTUnwrap(job.frames.last)
+                for index in (0..<(job === plain ? 1 : 2)).reversed() {
+                    let offset = index * (length + 1)
+                    frame.cursor = offset
+                    XCTAssertEqual(try job.take("prefix").symbol, name[0].symbol)
+                    XCTAssertEqual(frame.literalName, expected)
+                    let before = job.steps
+                    XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(String(word.dropFirst())))
+                    XCTAssertEqual(job.steps - before, expected == nil ? length : 2)
+                    XCTAssertEqual(job.point, stop.point)
+                    XCTAssertEqual(frame.cursor, offset + length + 1)
+                }
+                frame.tokens = [separator] + name + [stop]
+                frame.cursor = 1
+                XCTAssertNil(frame.literalName)
+            }
+        }
+    }
+
+    func testSuffixJumpInSkippedBranchStillReadsTheLiveTerminator() throws {
+        let end = token(.control("late"), 98)
+        for terminator in ["fi", "else"] {
+            let job = try prepared(chars("xrest") + [end, stop])
+            let frame = try XCTUnwrap(job.frames.last)
+            XCTAssertEqual(try job.take("first").symbol, .character("x", 11))
+            XCTAssertEqual(frame.literalName, "rest")
+            job.assign(end.symbol, .alias(.control(terminator)), global: false)
+            _ = try job.beginCondition(type: 0)
+            let before = job.steps
+            try job.skipBranch(stopAtElse: true)
+            XCTAssertEqual(job.steps - before, 2)
+            XCTAssertEqual(job.point, end.point)
+            XCTAssertEqual(job.conditions.isEmpty, terminator == "fi")
+            XCTAssertEqual(try job.take("tail").symbol, stop.symbol)
+        }
+    }
+
+    func testForwardedViewCanEndExactlyAtTheNameButCannotTruncateIt() throws {
+        let contents = [token(.control("head"))] + chars("xrest")
+        let original = try prepared(contents + [stop])
+        let source = try XCTUnwrap(original.frames.last)
+        for count in [contents.count, contents.count - 1] {
+            let value = Array(contents.prefix(count))
+            let frame = TeXFrame(value + [stop])
+            let view = try XCTUnwrap(source.literalView(start: 0, count: count))
+            frame.balancedArguments = [0: BalancedMacroArgument(tokens: value, parameter: 1, paragraphFree: true)]
+            frame.bindArgumentLiterals(CapturedArgumentLiterals(views: [1: view]))
+            frame.cursor = 2
+            XCTAssertEqual(frame.literalName, count == contents.count ? "rest" : nil)
+            let job = EngineJob(project: .memory(["main.tex": .text("")]))
+            job.frames = [frame]
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol,
+                           .control(count == contents.count ? "rest" : "res"))
+            XCTAssertEqual(job.point, stop.point)
+        }
+    }
+
+    func testSuffixInForwardedGroupStopsBeforeDelimiterAndLiveControl() throws {
+        let head = token(.control("relax"))
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let body = [open, head] + chars("xab:cd") + [stop, close]
+        let job = try prepared(body)
+        let copy = TeXMacro(prefix: [], delimiters: [[]], body: first + first, optionalFirst: nil)
+        try job.macroCall(copy)
+        let frame = try XCTUnwrap(job.frames.last)
+        for position in [8, 0] {
+            frame.cursor = position
+            XCTAssertEqual(try job.take("head").symbol, head.symbol)
+            XCTAssertEqual(try job.take("prefix").symbol, .character("x", 11))
+            XCTAssertEqual(frame.literalName, "ab:cd")
+            let before = job.steps
+            let arg = try job.delimitedArgument([token(.character(":", 12))], allowParagraph: false)
+            XCTAssertEqual(arg.map(\.symbol), chars("ab").map(\.symbol))
+            XCTAssertEqual(job.steps - before, 2)
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("cd"))
+            XCTAssertEqual(job.point, stop.point)
+        }
+    }
+
+    func testTwoBytePrefixDoesNotConsumePotentialDelimiterAcrossFrames() throws {
+        let colon = token(.character(":", 12)), other = token(.character(":", 11))
+        for maybe in [colon, other] {
+            let head = chars("xab") + [maybe]
+            let job = try prepared(head)
+            let frame = try XCTUnwrap(job.frames.last)
+            frame.cursor = 1
+            job.frames = [TeXFrame([separator, colon, separator, stop]), frame]
+            let value = try job.delimitedArgument([colon, separator], allowParagraph: false)
+            let expected = chars("ab") + (maybe.symbol == colon.symbol ? [] : [other, separator])
+            XCTAssertEqual(value.map(\.symbol), expected.map(\.symbol))
+            XCTAssertEqual(try job.take("next").symbol, maybe.symbol == colon.symbol ? colon.symbol : stop.symbol)
+        }
+    }
+
     func testForwardedInteriorLiteralStopsAtTheActualDelimiter() throws {
         let open = token(.character("{", 1)), close = token(.character("}", 2))
         let head = token(.control("relax"))
