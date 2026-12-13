@@ -266,6 +266,7 @@ final class EngineJob {
     var runningPageFieldDepth: Int?
     var runningPageResetAssignment: String?
     var runningPageResetTargets: Set<String> = []
+    var pdfResources = PDFPageResources()
     var preamble = false
     var preambleOnly: [TeXSymbol] = []
     var hookRules: [String: [HookLabelPair: HookOrderRule]] = [:]
@@ -1028,6 +1029,9 @@ final class EngineJob {
             if try executeTokenRegisterAppend(token) { continue }
             if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
+        }
+        guard pdfResources.objects.count == pdfResources.reserved else {
+            throw fail("Unresolved PDF page resource object")
         }
         guard !explicitOutput.hasPending else { throw fail("Unprocessed custom output material at end of document") }
         guard nfssBodyAcquisition == nil else { throw fail("Unfinished NFSS body acquisition") }

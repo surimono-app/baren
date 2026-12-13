@@ -27,6 +27,7 @@ extension EngineJob {
     static let everyCRRegister = -4
 
     static let outputRegister = -5
+    static let pdfPageResourcesRegister = -6
 
     func namedTokenRegister(_ name: String?) -> Int? {
         switch name {
@@ -35,6 +36,7 @@ extension EngineJob {
         case "everyvbox": return Self.everyVBoxRegister
         case "everycr": return Self.everyCRRegister
         case "output": return Self.outputRegister
+        case "pdfpageresources" where engineProfile == .pdfTeX: return Self.pdfPageResourcesRegister
         default: return nil
         }
     }
@@ -103,6 +105,11 @@ extension EngineJob {
                     + body + [TeXToken(symbol: .character("}", 2), point: point)]
             } else {
                 tokens = body
+            }
+        }
+        if index == Self.pdfPageResourcesRegister {
+            guard preamble, global || saved.isEmpty, pdfResources.install(try spellTokens(tokens)) else {
+                throw fail("Unsupported PDF page resource list", at: token.point)
             }
         }
         if index == Self.outputRegister {
