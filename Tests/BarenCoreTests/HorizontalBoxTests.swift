@@ -28,6 +28,32 @@ final class HorizontalBoxTests: XCTestCase {
         XCTAssertTrue(String(glyphs(doc).map(\.0)).hasSuffix("GOOD"))
     }
 
+    func testEnskipUsesTheCurrentEmAndIsRemovableGlue() throws {
+        for size in ["", #"\fontsize{12}{14}\selectfont"#, #"\fontsize{9}{11}\selectfont"#] {
+            let prefix = #"\noindent "# + size + #"\hbox{A"#
+            let suffix = "B}C"
+            let named = glyphs(try compile(prefix + #"\enskip "# + suffix))
+            let explicit = glyphs(try compile(prefix + #"\hskip.5em\relax "# + suffix))
+            let removed = glyphs(try compile(prefix + #"\enskip\unskip "# + suffix))
+            let tight = glyphs(try compile(prefix + suffix))
+            XCTAssertEqual(named.map(\.0), Array("ABC"))
+            XCTAssertEqual(named.map(\.1), explicit.map(\.1))
+            XCTAssertEqual(removed.map(\.1), tight.map(\.1))
+            XCTAssertGreaterThan(try XCTUnwrap(named.last?.1), try XCTUnwrap(tight.last?.1))
+        }
+    }
+
+    func testEnskipExpandsInHeadingDefinitionsAndObservesLocalChanges() throws {
+        let doc = try compile(#"""
+            \edef\heading{A\enskip B}
+            \def\expected{A\hskip.5em\relax B}
+            \ifx\heading\expected\typeout{expanded}\fi
+            \noindent{\def\enskip{X}A\enskip B}\heading
+            """#)
+        XCTAssertEqual(doc.messages, ["expanded"])
+        XCTAssertEqual(glyphs(doc).map(\.0), Array("AXBAB"))
+    }
+
     func testUnskipRemovesAdjacentControlSpacesOneAtATime() throws {
         let doc = try compile(#"\noindent A\ \ \unskip\ifdim\lastskip>0pt \typeout{ONE}\fi\unskip\ifdim\lastskip=0pt \typeout{ZERO}\fi B\par"#)
         XCTAssertTrue(doc.messages.contains("ONE"))
