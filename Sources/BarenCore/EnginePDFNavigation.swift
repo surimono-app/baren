@@ -39,7 +39,8 @@ extension EngineJob {
               !["pages", "baren-paper-style", "baren-document", "baren-document-view"].contains(name),
               name.utf8.allSatisfy({ byte in
                   switch byte {
-                  case 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
+                  // hyperref uses a literal '*' for unnumbered headings (section*.1).
+                  case 42, 45, 46, 48...57, 58, 65...90, 95, 97...122: return true
                   default: return false
                   }
               }), try glueKeyword("xyz"), try !glueKeyword("zoom") else {

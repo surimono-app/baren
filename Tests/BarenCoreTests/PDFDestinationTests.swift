@@ -46,6 +46,43 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertEqual(after.ySP, mid.ySP + 25 * 65536)
     }
 
+    func testHyperrefStarredNamesRemainLiteralInAnchorsAndLinks() throws {
+        let doc = try compile(#"""
+        \def\starname{section*.1}\def\view{XYZ}
+        \pdfdest name{\starname}\view\relax
+        \noindent First\pdfdest name{section.1}xyz\relax\par
+        \newpage\noindent\hyperlink{section*.1}{Back}
+        """#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["section*.1", "section.1"])
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages.last?.runs.compactMap(\.link).first, "#section*.1")
+        let bytes = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(bytes.components(separatedBy: "/Dest <73656374696f6e2a2e31>").count - 1, 2)
+        XCTAssertTrue(bytes.contains("/Dest <73656374696f6e2e31>"))
+    }
+
+    func testStarDoesNotMatchAnotherNameOrBypassDestinationChecks() throws {
+        let dest = #"\pdfdest name{section*.1}xyz\relax "#
+        XCTAssertThrowsError(try compile(dest + #"\noindent\hyperlink{section.1}{Back}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unresolved link: #section.1"))
+        }
+        XCTAssertThrowsError(try compile(dest + "X" + dest + "Y")) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"))
+        }
+    }
+
+    func testStarredDestinationAlphabetAndLengthLimit() throws {
+        let limit = "a" + String(repeating: "*", count: 255)
+        let doc = try compile("X\\pdfdest name{" + limit + "}xyz\\relax Y")
+        XCTAssertEqual(doc.pages.first?.anchors.first?.id, limit)
+        for suffix in [" ", "/", "(", ")", "!", String(repeating: "*", count: 255)] {
+            XCTAssertThrowsError(try compile("X\\pdfdest name{a*" + suffix + "}xyz\\relax Y")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported PDF named destination"))
+            }
+        }
+    }
+
     func testDestinationAloneDoesNotForceAnotherPage() throws {
         let first = try compile(#"\pdfdest name{First}xyz\relax\newpage\noindent X"#)
         XCTAssertEqual(first.pages.count, 1)
