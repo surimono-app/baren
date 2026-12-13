@@ -212,6 +212,54 @@ final class ConditionalJumpTests: XCTestCase {
         XCTAssertEqual(failurePoints[0], SourcePoint(file: "sample.tex", line: 2, column: 47))
     }
 
+    func testRepeatedParametersBeyondPositionTableKeepOnlyConditionalEdges() throws {
+        let engine = job()
+        let repeated = (0..<81).flatMap { _ in first }
+        let macro = try definition(other + repeated + [split, end], in: engine, parameter: true)
+        XCTAssertNil(macro.groupIndex)
+        XCTAssertEqual(macro.conditionalEdges?.prefix, other.count)
+        XCTAssertEqual(macro.conditionalEdges?.suffix, 2)
+        for width in [1, 2, 8] {
+            for pass in 0...1 {
+                let before = engine.allocated
+                let frame = try invoke(macro, in: engine, values: [letters(width, pass == 0 ? "a" : "z")])
+                XCTAssertNil(frame.verifiedGroups)
+                XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
+                XCTAssertEqual(engine.allocated - before, frame.tokenCount)
+                let charge = try skip(engine)
+                if pass == 0 { XCTAssertGreaterThan(charge, 2) } else { XCTAssertEqual(charge, 2) }
+                XCTAssertEqual(engine.point, split.point)
+                XCTAssertEqual(frame.cursor, 7 + 81 * width)
+                XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
+            }
+        }
+        let changed = try invoke(macro, in: engine, values: [[end]])
+        XCTAssertEqual(changed.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 7)
+        XCTAssertTrue(engine.conditions.isEmpty)
+    }
+
+    func testPositionLimitStillChecksLateMarkersAndUnsafeBodyTokens() throws {
+        let engine = job()
+        let base = other + (0..<65).flatMap { _ in first }
+        let escaped = try definition(base + [marker, marker, split, end], in: engine, parameter: true)
+        XCTAssertEqual(escaped.conditionalEdges?.acceptsLiteralArguments, false)
+        XCTAssertEqual(escaped.conditionalEdges?.suffix, 2)
+        for _ in 0...1 {
+            let frame = try invoke(escaped, in: engine, values: [letters(1)])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 0)
+            XCTAssertGreaterThan(try skip(engine), 2)
+            XCTAssertEqual(engine.point, split.point)
+        }
+        var aligned = token(.control("cr"))
+        aligned.alignmentEnd = true
+        for extra in [token(.loaderBoundary), aligned, token(.character("{", 1)), token(.character("}", 2))] {
+            let bad = try definition(base + [extra, split, end], in: engine, parameter: true)
+            XCTAssertNil(bad.conditionalEdges)
+            XCTAssertNil(bad.groupIndex)
+        }
+    }
+
     func testNinthParameterWidthFitsExactlyAndChangedTokensClearIt() throws {
         let engine = job()
         let ninth = [marker, token(.character("9", 12))]

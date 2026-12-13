@@ -2380,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 8556,
-      "sha256": "70cc446fea24cdfd46a5d4cf2176f6908c7e614d0800c91cfe40f6a4a9b23c45",
+      "bytes": 9080,
+      "sha256": "34a641d8a22baf74d9f28273e831b3bd8c23def172be50e52411e32edd59395b",
       "mode": "100644"
     },
     {
@@ -4810,8 +4810,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ConditionalJumpTests.swift",
-      "bytes": 24263,
-      "sha256": "d7b8574406370d071e36b53c41a940f9cdac0fb58bd7cab56aef8df99df01fe4",
+      "bytes": 26788,
+      "sha256": "2be59aa08c9b138766e9eaf828f523e8f7da8e9982024444d69d9e21a9b332eb",
       "mode": "100644"
     },
     {

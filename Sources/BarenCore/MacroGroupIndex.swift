@@ -37,9 +37,9 @@ final class MacroGroupIndex {
         let substitutions: Int
     }
 
-    // Kept only while validating the body. An unmatched delimiter or
-    // exceeded grouping bound invalidates the whole index. Names are
-    // independent ranges, so their table can stop at its own bound.
+    // Kept only while validating the body. Invalid grouping or an input
+    // boundary disables both indexes. The position and name tables have
+    // independent bounds and are not required for conditional edges.
     final class Builder {
         private let count: Int
         private var openings: [Position] = []
@@ -47,6 +47,8 @@ final class MacroGroupIndex {
         private var firstMarker: Int?
         private var suffix = 0
         private var parameters: [Int] = []
+        private var positionLimitExceeded = false
+        private var hasDoubledMarker = false
         private var hasParagraph = false
         private var invalid = false
         private var nameStart: Position?
@@ -99,19 +101,25 @@ final class MacroGroupIndex {
         // Zero is an encoded literal parameter marker. The others are
         // one-based parameter numbers in the order they occur in the body.
         func observeParameter(_ number: Int, marker: TeXToken, operand: TeXToken, offset: Int) {
-            guard !invalid, parameters.count < 64, !marker.alignmentEnd, !operand.alignmentEnd else {
+            guard !invalid, !marker.alignmentEnd, !operand.alignmentEnd else {
                 invalid = true
                 return
             }
             endName()
             if firstMarker == nil { firstMarker = offset }
             suffix = count - offset - 2
-            parameters.append(number)
+            // Group and name offsets require a position per occurrence.
+            // Conditional edges need only the endpoints and whether every
+            // marker substitutes a parameter. Keep observing late markers
+            // and input boundaries without growing the offset table.
+            if number == 0 { hasDoubledMarker = true }
+            if parameters.count < 64 { parameters.append(number) }
+            else { positionLimitExceeded = true }
         }
 
         func conditionalEdges() -> ConditionalEdges? {
             let prefix = firstMarker ?? count
-            let canBind = firstMarker != nil && !parameters.contains(0)
+            let canBind = firstMarker != nil && !hasDoubledMarker
             // A literal edge also guarantees a nonempty expansion even
             // when every argument is empty. Doubled markers are excluded.
             guard !invalid, openings.isEmpty, prefix >= 5 || suffix >= 5 ||
@@ -122,7 +130,7 @@ final class MacroGroupIndex {
         func finish() -> MacroGroupIndex? {
             endName()
             let names = names ?? []
-            guard !invalid, openings.isEmpty, !groups.isEmpty || !names.isEmpty else { return nil }
+            guard !invalid, !positionLimitExceeded, openings.isEmpty, !groups.isEmpty || !names.isEmpty else { return nil }
             return MacroGroupIndex(count: count, groups: groups, names: names,
                                    parameters: parameters, hasParagraph: hasParagraph)
         }
