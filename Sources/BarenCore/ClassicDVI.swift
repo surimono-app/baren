@@ -329,9 +329,10 @@ private struct ClassicDVIWriter {
                 guard step.kind == "rule", page.rules.indices.contains(step.index),
                       rules.insert(step.index).inserted else { throw error("invalid hdvips page prefix") }
                 let marker = page.rules[step.index]
-                guard marker.dviHyperref?.kind == kind, marker.xSP == oneInchSP, marker.ySP == oneInchSP else {
+                guard marker.dviHyperref?.kind == kind else {
                     throw error("misplaced hdvips page prefix")
                 }
+                try move(marker.xSP, marker.ySP)
                 if kind == .packageProlog {
                     try special(DVIHyperrefSpecial.setup)
                     try special(DVIHyperrefSpecial.defaultInfo)

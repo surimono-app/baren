@@ -56,12 +56,16 @@
     const prefix = new Set();
     const packageUsed = [...unpainted].some(r => r.dviHyperref?.kind === "packageProlog");
     if (packageUsed) {
+      let origin;
       doc.pages.forEach((page, index) => {
         const expected = index === 0 ? ["packageProlog", "distiller"] : ["distiller"];
         expected.forEach((kind, i) => {
           const item = page.paintOrder?.[i];
           const r = item?.kind === "rule" ? page.rules?.[item.index] : null;
-          if (r?.dviHyperref?.kind !== kind || r.xSP !== 4736287 || r.ySP !== 4736287 ||
+          origin ??= r?.xSP;
+          const scale = Math.round(origin * 100 / 4736287);
+          if (r?.dviHyperref?.kind !== kind || r.xSP !== origin || r.ySP !== origin ||
+              !(scale >= 80 && scale <= 200 && origin === Math.round(4736287 * scale / 100)) ||
               (page.dviBoxRanges?.[0]?.first ?? expected.length) < expected.length) {
             throw new Error("Invalid hdvips page prefix");
           }

@@ -1084,8 +1084,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 22431,
-      "sha256": "80e42521eb98989f10c756bb70f0cc30b25f7167cf6e474159b8a200d8ddac99",
+      "bytes": 22430,
+      "sha256": "5bd8c35ccff0ba3daf61fbdb10a8a9c6223aa980637045c2962942af1e145bc2",
       "mode": "100644"
     },
     {
@@ -1120,8 +1120,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefShipout.swift",
-      "bytes": 4719,
-      "sha256": "1f28919ae3a0f8312a2f20cd232bf2ae7018a21a33473af4e1392bd52ec0a4ce",
+      "bytes": 5533,
+      "sha256": "5b0b0ea954fbaed0e6132799888eb834e0f3e50ba67492658848580afee63551",
       "mode": "100644"
     },
     {
@@ -1186,8 +1186,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 103183,
-      "sha256": "cd5f9aabd5963156f0dc1a846c71b8975a674bb92ae01bf639c0272fbf9e71db",
+      "bytes": 103321,
+      "sha256": "1140cc1bd4f275c0303cb30de0cc041c10c0d083b8c1458735871c3cbc668fbb",
       "mode": "100644"
     },
     {
@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentLifecycle.swift",
-      "bytes": 2675,
-      "sha256": "3883d470db32015097bd0c78ce1bdfa69b6492a2f403fa759f4c4b2d3809e9dd",
+      "bytes": 2959,
+      "sha256": "617c533a00e91cf74a47bf6960b32836afdc277b7c7730bfdd348599b234bb19",
       "mode": "100644"
     },
     {
@@ -1647,6 +1647,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EngineHyperrefShipout.swift",
+      "bytes": 7362,
+      "sha256": "3ef3d29c25e1063939f4d5ed8f707d5a3d9467f7792a83030cda44e671545617",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EngineHyphenation.swift",
       "bytes": 1731,
       "sha256": "e049c32d05da87a8c1f45fcd0dfc27615d890b691cd5aea56725e21189e30df2",
@@ -1816,8 +1822,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineOutputRoutine.swift",
-      "bytes": 38832,
-      "sha256": "27872e26f826e2765ece062ab1921244c25354ee8d0b6bf423f6f97ff285b1b0",
+      "bytes": 39114,
+      "sha256": "f31896f2f92bf7944dece78f3f670b7763ec37022ee371d26d8b2e0039a53e89",
       "mode": "100644"
     },
     {
@@ -1978,8 +1984,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 18884,
-      "sha256": "3f4d3c6e757279a850411560c865e4ca1149ad444631a0b357a234fd300824c7",
+      "bytes": 19718,
+      "sha256": "2c95d3baebf6da6258a596b3dcaab0b3d824fb40f5f9380e5931b55f88bb41cd",
       "mode": "100644"
     },
     {
@@ -2452,8 +2458,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFPageMedia.swift",
-      "bytes": 3277,
-      "sha256": "685abaf35ff45cbd9ae9fc762969ed172b27fdd7826892e22b2c0bffc1b8dc17",
+      "bytes": 3601,
+      "sha256": "ff2dc8baed921045fe18c42767206a95c26423b4b6bd3b512c03076349183fbc",
       "mode": "100644"
     },
     {
@@ -2554,8 +2560,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 13001,
-      "sha256": "8e6de1400cfb59e85bfad613217b79fd0c8b7a8cf3dd85f5b537f1818bc4e9d5",
+      "bytes": 12850,
+      "sha256": "d3e79fd9bdd132872dfbddd859b9a2e48fee5310056fcca4257ec84d3792da51",
       "mode": "100644"
     },
     {
@@ -3820,8 +3826,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 26496,
-      "sha256": "34a5417f92d50bd57137578f511d5010ec2020848f660080643ac181f8c325ac",
+      "bytes": 26697,
+      "sha256": "19c0bbd5c4112b66201688c9b32a1dd037d9eb1361f858c9dd5df1e81959d629",
       "mode": "100644"
     },
     {
@@ -4800,6 +4806,12 @@
       "path": "Tests/BarenCoreTests/HyperrefMaterialTests.swift",
       "bytes": 7396,
       "sha256": "be8119839e3c08157ff6863dc14a168ac5af1a2a3784a918b4cc880337773530",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/HyperrefPackageTests.swift",
+      "bytes": 4998,
+      "sha256": "18389b315792b67aa583c6dfa5c3d61ac43200be533b34360a7db7287b2bd742",
       "mode": "100644"
     },
     {
@@ -34336,8 +34348,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 31757,
-      "sha256": "3c6189ccf088b08a13d848ca332dbbceb2e453aeca548b777f7a56c16855fc85",
+      "bytes": 31966,
+      "sha256": "f297ac50c54a93252a50dab01189271e6b8f808204a21f1478e658e60139d0ab",
       "mode": "100644"
     },
     {

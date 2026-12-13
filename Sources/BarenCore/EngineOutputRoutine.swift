@@ -224,6 +224,25 @@ extension EngineJob {
         let reversed = registered.declaredReversed ?? false
         let labels = try orderedLabels(registered.names, for: name, reversed: reversed)
         let contributions = registered.contributions(labels: labels, reversed: reversed) + registered.nextContributions
+        dviHeaderFiles = usesHDvipsPackage
+            ? try runHDvipsFirstPage(contributions)
+            : try standardDVIHeaders(contributions)
+        // A normal hook remains available for later manual invocations, but
+        // its next-use contributions have been consumed by this invocation.
+        namedHooks[name]?.nextContributions.removeAll()
+        firstPhysicalShipoutHookChecked = true
+        // The shipout code calls this ordinary hook only on its first page.
+        // It does not mark a generic one-time hook complete: registrations
+        // made after that page remain dormant, as in the original kernel.
+    }
+
+    func isStandardDVIHeader(_ payload: String) -> Bool {
+        let fields = payload.split(separator: "=", omittingEmptySubsequences: false)
+        return fields.count == 2 && fields[0].split(separator: " ") == ["header"]
+            && fields[1].split(separator: " ") == ["l3backend-dvips.pro"]
+    }
+
+    private func standardDVIHeaders(_ contributions: [DocumentHook.Contribution]) throws -> [String] {
         var headers: [String] = []
         for contribution in contributions where !contribution.tokens.isEmpty {
             guard !contribution.usesArguments else {
@@ -237,11 +256,7 @@ extension EngineJob {
                         throw fail("Unsupported shipout/firstpage hook at first physical shipout")
                     }
                     let payload = try textArg()
-                    let fields = payload.split(separator: "=", omittingEmptySubsequences: false)
-                    guard fields.count == 2,
-                          fields[0].split(separator: " ") == ["header"],
-                          fields[1].split(separator: " ") == ["l3backend-dvips.pro"],
-                          headers.count < 1024 else {
+                    guard isStandardDVIHeader(payload), headers.count < 1024 else {
                         throw fail("Unsupported shipout/firstpage hook at first physical shipout")
                     }
                     headers.append("l3backend-dvips.pro")
@@ -251,14 +266,7 @@ extension EngineJob {
                 }
             }
         }
-        dviHeaderFiles = headers
-        // A normal hook remains available for later manual invocations, but
-        // its next-use contributions have been consumed by this invocation.
-        namedHooks[name]?.nextContributions.removeAll()
-        firstPhysicalShipoutHookChecked = true
-        // The shipout code calls this ordinary hook only on its first page.
-        // It does not mark a generic one-time hook complete: registrations
-        // made after that page remain dormant, as in the original kernel.
+        return headers
     }
 
     func beginStandardOutputEntry(_ entry: StandardOutputEntry) throws -> StandardOutputEntryScope? {

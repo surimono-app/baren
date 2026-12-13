@@ -130,9 +130,7 @@ struct ReaderPageFrame {
                          japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox)
             }
             let rules = page.rules.map {
-                // Driver declarations remain at the physical DVI origin.
-                if $0.dviHyperref?.isPagePrefix == true { return $0 }
-                return PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
+                PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),
                          widthSP: physical($0.widthSP), heightSP: physical($0.heightSP), fillRGB: $0.fillRGB, fillRGBComponents: $0.fillRGBComponents, dviEmptySpecial: $0.dviEmptySpecial, dviHyperref: $0.dviHyperref, dviBox: $0.dviBox)
             }
             let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }

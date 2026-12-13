@@ -257,7 +257,26 @@ extension EngineJob {
         // The public UseHook macro is not the kernel's compiled call site.
         try scanArgument([]) {
             try useNamedHook(hook)
-            try drainStandardOutputActions()
+            guard hook == "shipout/before", usesHDvipsPackage else {
+                try drainStandardOutputActions()
+                return
+            }
+            let count = hdvipsPagePatches.count
+            try scanStandardOutputActions { token in
+                if primitiveName(token) == "setbox" {
+                    let target = try nonspace("shipout box")
+                    if target.symbol == .control("AtBeginShipoutBox"),
+                       try hasKernelMeaning(target, named: "ShipoutBox") {
+                        try runHDvipsBoxPrefix(at: token.point)
+                        return
+                    }
+                    try push([target])
+                }
+                try execute(token)
+            }
+            guard hdvipsPagePatches.count == count + 1 else {
+                throw fail("Expected one hdvips wrapper per physical shipout")
+            }
         }
     }
 
@@ -320,8 +339,8 @@ extension EngineJob {
         try scanStandardOutputActions(allowParagraphReset: allowParagraphReset) { try execute($0) }
     }
 
-    private func scanStandardOutputActions(allowParagraphReset: Bool = false,
-                                           action: (TeXToken) throws -> Void) throws {
+    func scanStandardOutputActions(allowParagraphReset: Bool = false,
+                                   action: (TeXToken) throws -> Void) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded(ordinaryExecution: true) {
             if token.symbol.category == 10 { continue }
