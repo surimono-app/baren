@@ -91,6 +91,28 @@ final class ExplBackendTests: XCTestCase {
         }
     }
 
+    func testShellEscapeDisabledForEveryFormat() throws {
+        let input = #"""
+        \ExplSyntaxOn
+        \typeout{SHELL=\the\c_sys_shell_escape_int}
+        \sys_if_shell:T{\bad}
+        \sys_if_shell_restricted:T{\bad}
+        \sys_if_shell_unrestricted:T{\bad}
+        \typeout{STATE=\sys_if_shell:TF{\bad}{off}/\sys_if_shell_restricted:F{off}/\sys_if_shell_unrestricted:F{off}}
+        \ifx\sys_if_shell_p:\c_false_bool\else\bad\fi
+        \ifx\sys_if_shell_restricted_p:\c_false_bool\else\bad\fi
+        \ifx\sys_if_shell_unrestricted_p:\c_false_bool\else\bad\fi
+        \ExplSyntaxOff
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX, .pTeX, .upTeX] {
+            let result = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": input], engineProfile: profile)
+            XCTAssertEqual(result.messages, ["SHELL=0", "STATE=off/off/off"])
+            let invalid = input + #"\immediate\write18{disabled}"#
+            XCTAssertThrowsError(try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": invalid],
+                                                         engineProfile: profile))
+        }
+    }
+
     func testEngineIdentityIsJobSpecific() throws {
         for profile in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
             let engine = profile.isJapanese ? profile.rawValue : "pdftex"
