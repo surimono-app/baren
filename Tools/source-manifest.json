@@ -4810,8 +4810,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HyperrefPackageTests.swift",
-      "bytes": 5437,
-      "sha256": "d4c3a430eb09ea9a2d52b693014034a32d6f0caa00612aef6c42a0410db587f8",
+      "bytes": 6651,
+      "sha256": "3b7f2997178985f435ad179cbe5f0a606c17e4d6621477ce08f48590e807c685",
       "mode": "100644"
     },
     {
@@ -34300,8 +34300,8 @@
     },
     {
       "path": "Tools/test_hdvips_pdf.py",
-      "bytes": 7300,
-      "sha256": "840a0397ba45d7a8f9069ed913299fc6d002a0b273dbc3d957d0b2f4fdab9156",
+      "bytes": 7800,
+      "sha256": "800a4023378bd9b44a62c6981726e7890bfb6da7d56aa7048c7656f2ed4c6792",
       "mode": "100644"
     },
     {
@@ -34348,8 +34348,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 31966,
-      "sha256": "f297ac50c54a93252a50dab01189271e6b8f808204a21f1478e658e60139d0ab",
+      "bytes": 32094,
+      "sha256": "2e18227ddf1b3116ea057784f793b03746f5364cab1cef15b64e1dff6dbe555f",
       "mode": "100644"
     },
     {

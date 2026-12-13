@@ -29,11 +29,18 @@ class HDvipsBridgeTests(unittest.TestCase):
                 dict(frame, anchors=[dict(id='baren-hdvips-1', x=17, y=14)],
                      driverDestinations=[dict(nameHex='c3a9', xBP=0, yBP=12.3),
                                          dict(nameHex='', xBP=-4.125, yBP=716.894531)])])
-            bridge.finalize_logical_pdf(raw, target, report)
+            for page, value in [(0, 'custom'), (1, 'default')]:
+                broken = dict(pages=[dict(row) for row in report['pages']])
+                broken['pages'][page]['hdvipsDocInfo'] = value
+                with self.assertRaisesRegex(ValueError, 'Invalid hdvips document information'):
+                    bridge.finalize_logical_pdf(raw, target, broken)
+            stamp = "D:20250101000000Z00'00'"
+            bridge.finalize_logical_pdf(raw, target, report, pdf_date=stamp)
             self.assertEqual(report['pdf_named_destinations'], 4)
             result = PdfReader(target)
             self.assertEqual(report['pdf_hdvips_document_info'], 'default')
             self.assertEqual(result.metadata.creator, 'LaTeX with hyperref')
+            self.assertEqual(result.metadata['/CreationDate'], stamp)
             for key in ['/Title', '/Subject', '/Author', '/Keywords']:
                 self.assertEqual(result.metadata[key], '')
             tree = result.trailer['/Root']['/Names']['/Dests']['/Names']

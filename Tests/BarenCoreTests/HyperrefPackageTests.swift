@@ -6,12 +6,13 @@ final class HyperrefPackageTests: XCTestCase {
     // A small self-contained macro driver exercises the normal loader, output
     // routine and first-page hook, without requiring a host TeX installation.
     private func compile(_ preamble: String = "", scale: Int? = nil,
-                         profile: BarenEngineProfile = .dvi) throws -> PageDocument {
+                         profile: BarenEngineProfile = .dvi,
+                         body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
         \makeatletter\#(preamble)\makeatother
         \begin{document}
-        \noindent A\point{a}B\newpage\noindent X\point{b}Y
+        \#(body)
         \end{document}
         """#
         let format = #"""
@@ -70,6 +71,29 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testPrefixDoesNotMoveNestedBoxRangesOrLeakLocalDefinitions() throws {
+        let code = #"""
+        \AtBeginShipoutFirst{\xdef\savedvalue{\local}\global\let\savedpoint\point}
+        """#
+        // Set the local before the package closes its temporary group.
+        let prefix = #"""
+        \def\local{outer}\let\original\Hy@FirstPageHook
+        \def\Hy@FirstPageHook{\original\def\local{first}}
+        """#
+        let body = #"""
+        \noindent F\hbox{ii\hbox{iiiiii\point{x}iiiiii}\point{a}iiii}X\newpage
+        \typeout{STATE=\savedvalue/\local}
+        \noindent F\hbox{ii\hbox{iiiiii\savedpoint{y}iiiiii}\savedpoint{b}iiii}X
+        """#
+        let doc = try compile(prefix + code, body: body)
+        XCTAssertTrue(doc.messages.contains("STATE=first/outer"))
+        XCTAssertEqual(doc.pages.map { $0.dviBoxRanges?.count }, [2, 2])
+        let values = try XCTUnwrap(doc.dviHyperrefDestinations)
+        XCTAssertEqual(values.prefix(2).map(\.xBP), [179.441391, 179.441391])
+        XCTAssertEqual(values.prefix(2).map(\.page), [1, 2])
+        _ = try doc.classicDVI()
+    }
+
     func testStandardProfileUsesOnlyTheLoadedPackageDriver() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let classic = try compile(scale: scale)
@@ -82,6 +106,7 @@ final class HyperrefPackageTests: XCTestCase {
     func testChangedDeclarationsOpaqueWrappersAndUnsupportedProfilesFail() throws {
         for code in [
             #"\let\Hy@FirstPageHook\@empty"#,
+            #"\AtBeginShipout{\AtBeginShipoutDiscard}"#,
             #"\def\Hy@EveryPageBoxHook{\special{ps: bogus}}"#,
             #"\def\Hy@EveryPageBoxHook{\kern1pt}"#,
             #"\let\oldpatch\Hy@EveryPageBoxHook\def\Hy@EveryPageBoxHook{\oldpatch\let\box\copy}"#,
