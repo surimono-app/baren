@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\B{\let\@nomath\@gobble\mathversion{bold}}
+\every@math@size{\typeout{SYM=H:\f@size/\fontname\textfont0}}
+\pagestyle{empty}
+\begin{document}
+\noindent $a\B b$ \typeout{SYM=AFTER} {x\typeout{SYM=GROUP}} \typeout{SYM=CLOSED} $c$\par
+\noindent $a\begingroup\B\hbox{$q$}\endgroup c$ \typeout{SYM=CLOSED2} $d$
+\end{document}

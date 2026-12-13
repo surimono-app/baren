@@ -22,6 +22,19 @@
       ],
       "errors": []
     },
+    "frozen-cat.tex": {
+      "sha256": "af1f9fbb571ec314b98266617dc82688d0f38d67a3c37198b68d1e49a932f3db",
+      "exit": 0,
+      "trace": [
+        "SYM=CAT1",
+        "SYM=CHAR1",
+        "SYM=CAT1",
+        "SYM=CHAR1",
+        "SYM=CAT0",
+        "SYM=CHAR0"
+      ],
+      "errors": []
+    },
     "frozen.tex": {
       "sha256": "13df90b52b67bdefb060053955f964012841e847019880418414304b2b03cbdc",
       "exit": 0,
@@ -58,7 +71,7 @@
       "errors": []
     },
     "write.tex": {
-      "sha256": "6a82169a20ee275fd1b128ad35f27b4b2333f2518f97a56cf3c81a353887dbb2",
+      "sha256": "ce20059e7e3887b26dc0c6107c0cf9428fb9f0f7e3a0d8a7c3ec6fc9a76de598",
       "exit": 0,
       "trace": [
         "SYM=NAME:\\OT1/cmr/m/n/10",

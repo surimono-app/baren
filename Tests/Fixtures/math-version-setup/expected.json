@@ -18,6 +18,21 @@
     "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
   },
   "cases": {
+    "aftergroup.tex": {
+      "sha256": "c92c700639f85f7e87c14b321553a0288f6505e994792b5e39c841bf238db135",
+      "exit": 0,
+      "trace": [
+        "SYM=H:10/cmr10",
+        "SYM=H:10/cmr10",
+        "SYM=AFTER",
+        "SYM=GROUP",
+        "SYM=CLOSED",
+        "SYM=H:10/cmbx10",
+        "SYM=H:10/cmr10",
+        "SYM=CLOSED2"
+      ],
+      "errors": []
+    },
     "boldsymbol.tex": {
       "sha256": "1499344fcfe03f0ed12094cdae41ed99c027ba1ff579db6abe38017033af4f26",
       "exit": 0,
