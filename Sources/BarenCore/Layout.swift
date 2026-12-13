@@ -1001,7 +1001,7 @@ struct ParagraphLayout {
             // applies while measuring an hbox as during ordinary execution.
             case .pageNumber, .restorePageCounter, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
                  .verticalGlue, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
-                 .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
+                 .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
                  .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .outerParagraphMaterial, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
@@ -1443,12 +1443,12 @@ struct ParagraphLayout {
             guard let glyph = face.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
             word.hyphenAtBreak = Fragment(font: face.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
             try horizontalPenalty(0, point: point)
-        case let .textLineBreak(starred, extra, point):
+        case let .textLineBreak(starred, extra, point), let .adjustedTextLineBreak(starred, extra, point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "There's no line here to end") }
             if (starred || extra != nil) && (!horizontalBoxes.isEmpty || packedParagraphLines != nil) {
                 throw EngineDiagnostic(point: point, reason: "A vertical adjustment inside a packed box is unsupported")
             }
-            try consume(.removeLastGlue(point))
+            if case .textLineBreak = event { try consume(.removeLastGlue(point)) }
             try consume(.penalty(10_000, point))
             try consume(.horizontalGlue(TeXGlue(stretch: .init(amountSP: 65_536, order: 1)), point))
             try consume(.penalty(-10_000, point))

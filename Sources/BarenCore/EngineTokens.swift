@@ -37,6 +37,8 @@ public indirect enum EngineEvent: Sendable {
     case encodedText(StockTextEncoding, slot: UInt8, text: String, SourcePoint)
     case paragraph
     case textLineBreak(starred: Bool, extra: TeXGlue?, SourcePoint)
+    // As above, after the kernel has already performed its own \unskip.
+    case adjustedTextLineBreak(starred: Bool, extra: TeXGlue?, SourcePoint)
     case indent(Bool, SourcePoint)
     case classDocument
     case raggedBottom(Bool)
@@ -836,6 +838,7 @@ final class TeXFrame {
             balancedArguments = [:]
             branchLiteralLengths = nil
             verifiedGroups = nil
+            kernelTextBreak = false
             tokenCount = tokens.count
         }
     }
@@ -843,6 +846,7 @@ final class TeXFrame {
     private(set) var segmentedTokens: TeXTokenSegments?
     private(set) var branchLiteralLengths: [Int: Int]?
     var verifiedGroups: BoundMacroGroups?
+    var kernelTextBreak = false
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet {
             verifiedGroups = nil

@@ -17,8 +17,11 @@ extension EngineJob {
                 throw fail("Vertical adjustments outside a packed paragraph are unsupported", at: point)
             }
         }
+        let lineFrame = !packed && frames.last?.kernelTextBreak == true && frames.last?.cursor == 5
+            ? frames.last : nil
         let box = try packVerticalBox(.insertion, adjustment: true)
         guard let nodes = box.verticalList else { throw fail("Missing vertical adjustment list", at: point) }
+        if let lineFrame, try finishAdjustedTextBreak(lineFrame, nodes, at: point) { return }
         if packed {
             packedVerticalAdjustments[box.id] = nodes
             emit(.packedVerticalAdjustment(box.id, point))
@@ -40,5 +43,45 @@ extension EngineJob {
             if let material { emit(.outerParagraphMaterial(box.id, material, point)) }
             else { emit(.outerParagraphAdjustment(box.id, penalties: penalties, point)) }
         }
+    }
+
+    // A literal kernel \@gnewline ends with \nobreak\hfil\break\fi.
+    // Let TeX execute \unskip and build the actual adjustment first. Only
+    // fold the three stock commands when the same frame resumes there:
+    // a changed helper, aftergroup tokens or nonstandard material must
+    // continue through normal execution. Leave the closing \fi to TeX.
+    private func finishAdjustedTextBreak(_ frame: TeXFrame, _ nodes: [PackedVerticalNode],
+                                         at point: SourcePoint) throws -> Bool {
+        guard frames.last === frame, frame.kernelTextBreak, frame.cursor == frame.tokenCount - 4,
+              !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
+              primitiveAlignmentEntry == nil, tabularCellDepth == nil else { return false }
+        let tail = frame.cursor
+        for (offset, name) in ["nobreak", "hfil", "break", "fi"].enumerated() {
+            let token = frame.token(at: tail + offset)
+            guard token.symbol == .control(name), !token.protected, !token.frozenRelax,
+                  !token.alignmentEnd, token.alignmentRead == 0 else { return false }
+        }
+        guard try hasKernelMeaning(frame.token(at: tail), named: "nobreak"),
+              try hasKernelMeaning(frame.token(at: tail + 2), named: "break"),
+              try hasKernelMeaning(TeXToken(symbol: .control("@M"), point: point), named: "@M"),
+              isOriginalPrimitive(frame.token(at: tail + 1)),
+              isOriginalPrimitive(TeXToken(symbol: .control("penalty"), point: point)) else { return false }
+        var rest = nodes[...]
+        let starred: Bool
+        if case .penalty(10_000)? = rest.first {
+            starred = true
+            rest = rest.dropFirst()
+        } else { starred = false }
+        let extra: TeXGlue?
+        if case let .glue(value, nil)? = rest.first {
+            extra = value
+            rest = rest.dropFirst()
+        } else { extra = nil }
+        guard rest.isEmpty, starred || extra != nil else { return false }
+        try JobDeadline.check()
+        try spend(3)
+        frame.cursor += 3
+        emit(.adjustedTextLineBreak(starred: starred, extra: extra, point))
+        return true
     }
 }

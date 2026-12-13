@@ -1702,6 +1702,11 @@ final class EngineJob {
                     try recover(error.diagnostic)
                     return true
                 }
+                if ordinaryExecution, t.symbol == .control("@gnewline"), verticalBoxLevels.isEmpty,
+                   !inRestrictedHorizontalBox, primitiveAlignmentEntry == nil, tabularCellDepth == nil,
+                   try hasKernelMeaning(t, named: "@gnewline") {
+                    frames.last?.kernelTextBreak = true
+                }
                 if t.symbol == .control("["), !m.body.isEmpty { frames.last?.displayDelimiterSite = t.point }
                 return true
             case .undefined:

@@ -79,6 +79,54 @@ final class StandardSectionTests: XCTestCase {
         XCTAssertThrowsError(try compile("", #"\\X"#))
     }
 
+    func testClassCanPatchTheLiveOptionalAndStarredBreakHelpers() throws {
+        let doc = try compile("", #"""
+        \makeatletter
+        \def\marker{\typeout{patched}}
+        \edef\@xnewline{\noexpand\marker\unexpanded\expandafter{\@xnewline}}
+        \let\savedoption\@newline
+        \def\@newline[#1]{\typeout{option=#1}\savedoption[4pt]}
+        \let\savedspace\@vspace@calcify
+        \def\@vspace@calcify#1{\typeout{space=#1}\savedspace{2pt}}
+        \noindent A\\*[7pt]B\\C
+        """#)
+        XCTAssertEqual(doc.messages, ["patched", "option=7pt", "space=4pt", "patched"])
+        let runs = doc.pages[0].runs
+        XCTAssertEqual(runs.map(\.text), ["A", "B", "C"])
+        guard runs.count == 3 else { return }
+        XCTAssertEqual(runs[1].ySP - runs[0].ySP, runs[2].ySP - runs[1].ySP + 2 * 65_536)
+    }
+
+    func testRedefinedBreakCommandsAndAftergroupMaterialAreNotFoldedAway() throws {
+        let doc = try compile("", #"""
+        \makeatletter
+        \let\savedbreak\break
+        \def\break{\typeout{end}\savedbreak}
+        \let\savedno\nobreak
+        \def\nobreak{\typeout{no}\savedno}
+        \noindent A\\*B
+        \let\break\savedbreak\let\nobreak\savedno
+        \def\marker{\typeout{after}}
+        \def\@vspace@calcify#1{\aftergroup\marker\vskip#1\relax}
+        \\[1pt]C
+        \def\@gnewline#1{\typeout{live}}
+        \\D
+        """#)
+        XCTAssertEqual(doc.messages, ["no", "no", "end", "after", "live"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABCD")
+    }
+
+    func testAdjustedLineBreakInInternalVerticalLists() throws {
+        for kind in [#"\vbox"#, #"\vtop"#] {
+            let doc = try compile("", #"\setbox0=\#(kind){\hsize=100pt\noindent A\\*[3pt]B\\C\par}\box0"#)
+            let runs = doc.pages[0].runs
+            XCTAssertEqual(runs.map(\.text), ["A", "B", "C"])
+            guard runs.count == 3 else { continue }
+            XCTAssertEqual(runs[1].ySP - runs[0].ySP, runs[2].ySP - runs[1].ySP + 3 * 65_536)
+        }
+        XCTAssertThrowsError(try compile("", #"\hbox{A\\[2pt]B}"#))
+    }
+
     func testRenewEnvironmentAndUnusedOptionalClosingDefinitions() throws {
         let doc = try compile(#"\newenvironment{note}{A}{B}\renewenvironment*{note}[1]{[#1]}{!}"#,
                               #"\begin{note}{Z}\end{note}"#)
