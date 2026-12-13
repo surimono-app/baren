@@ -108,7 +108,6 @@ extension EngineJob {
         \protected\def\textsc#1{{\scshape#1}}
         \DeclareRobustCommand\textup[1]{\baren@textfont{\upshape}{#1}}
         \protected\def\enspace{\ifvmode\indent\fi\kern.5em }
-        \def\enskip{\hskip.5em\relax}
         \def\removelastskip{\ifdim\lastskip=\z@\else\vskip-\lastskip\fi}
         \def\@input#1{\InputIfFileExists{#1}{}{\typeout{No file #1.}}}
         \chardef\@tempboxa=30

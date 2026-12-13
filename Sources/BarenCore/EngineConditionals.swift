@@ -322,6 +322,7 @@ extension EngineJob {
           \fi}
         \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}
         \def\@nolnerr{\@latex@error{There's no line here to end}\@eha}
+        \def\enskip{\hskip.5em\relax}
         """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
