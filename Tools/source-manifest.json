@@ -10660,8 +10660,8 @@
     },
     {
       "path": "Tests/Fixtures/dvi-color-components/README.md",
-      "bytes": 5128,
-      "sha256": "a9b3daad3c40706de1b042e1c755ad7bc751217dee2ef8ca653dffbaca73e353",
+      "bytes": 5521,
+      "sha256": "3ded8db8c90ac553fd064558a60318051ce974367eea608ce363745af652c01e",
       "mode": "100644"
     },
     {
@@ -10672,8 +10672,8 @@
     },
     {
       "path": "Tests/Fixtures/dvi-color-components/expected.json",
-      "bytes": 179687,
-      "sha256": "1daf4664b3e29051e16fca1ae6726d04bbbf52ff0d6313a6fac848dbda2305a1",
+      "bytes": 202000,
+      "sha256": "992938c015be3fd3364cec96936dedc0ed9777d5100282cfc4866c716161ab74",
       "mode": "100644"
     },
     {
@@ -10734,6 +10734,12 @@
       "path": "Tests/Fixtures/dvi-color-components/raw-blue-pgf-entry.tex",
       "bytes": 3367,
       "sha256": "8f786a86dde3901efcda67a4ffc24abc098e718da9587e9e39327d4b7bbc6670",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/dvi-color-components/raw-decimal.tex",
+      "bytes": 369,
+      "sha256": "11ecc380557191658866a3179fce9b1abab04e414b52f71ff87e4f100ade40f7",
       "mode": "100644"
     },
     {
@@ -35158,8 +35164,8 @@
     },
     {
       "path": "Tools/verify_dvi_color_components.py",
-      "bytes": 29564,
-      "sha256": "d65e508697840e0f96d6031c6f8b8b95a904f3a72165fe306558ef64ce4d5e6d",
+      "bytes": 29837,
+      "sha256": "786b3e83fcc604bd818fa74f42bf2984851d1fd2480c49d4c0969df6aec633b9",
       "mode": "100644"
     },
     {

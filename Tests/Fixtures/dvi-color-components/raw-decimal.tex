@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{\special{ps: 0.2 0.4 0.6 setrgbcolor}D\vrule width2pt height4pt depth0pt}
+\noindent A\special{color push Blue}B\special{ps: 0 0.5 0 setrgbcolor}C\copy0 E\special{color pop}F\box0 G\special{ps: .25 .5 .75 setrgbcolor}H\newpage
+\noindent I\special{ps: 0 .99999999 1.0 setrgbcolor}J
+\end{document}
