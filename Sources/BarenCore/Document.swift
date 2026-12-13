@@ -41,6 +41,13 @@ public struct GlyphRun: Codable, Sendable {
     /// Counterclockwise quarter turns of the physical glyph about its baseline
     /// origin. Advances and glyph offsets remain in the glyph's local axes.
     public internal(set) var quarterTurns: QuarterTurn? = nil
+    var dviBox: DVIBoxIdentity? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case text, xSP, ySP, sizeSP, advanceSP, role, link, source
+        case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
+        case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns
+    }
 }
 
 /// A zero-length DVI extension. It retains shipout order and position without
@@ -65,6 +72,8 @@ public struct PageRule: Codable, Sendable {
     var dviPaper: DVIPaperSpecial? = nil
     var documentView: DocumentViewSpecial? = nil
     public internal(set) var dviEmptySpecial: DVIEmptySpecial? = nil
+    public internal(set) var dviHyperref: DVIHyperrefSpecial? = nil
+    var dviBox: DVIBoxIdentity? = nil
     // An outer vertical whatsit has its own glue prefix, separate from the
     // preceding box. This is layout state, never part of exported Page IR.
     var verticalSpecialGluePrefix: VerticalSpecialGluePrefix? = nil
@@ -77,7 +86,7 @@ public struct PageRule: Codable, Sendable {
     // They are removed before a page is exported and are never JSON metadata.
     var deferredIO: Int? = nil
     var savesPosition = false
-    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents, dviEmptySpecial }
+    enum CodingKeys: String, CodingKey { case xSP, ySP, widthSP, heightSP, fillRGB, fillRGBComponents, dviEmptySpecial, dviHyperref }
 }
 
 public struct PageAnchor: Codable, Sendable {
@@ -132,13 +141,14 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var anchors: [PageAnchor] = []
     public internal(set) var paintOrder: [PaintStep]? = nil
     public internal(set) var paths: [PagePath]? = nil
+    public internal(set) var dviBoxRanges: [DVIBoxRange]? = nil
     // Anchors need a chronological order while page cuts and enclosing boxes
     // can still move them. This records why tracking began, not page contents.
     // An order needed only for anchors is omitted from the final public IR.
     var anchorOnlyPaintOrder = false
 
     enum CodingKeys: String, CodingKey {
-        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths
+        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, dviBoxRanges
     }
 }
 
@@ -194,6 +204,9 @@ public struct PageDocument: Codable, Sendable {
     /// One-based physical page numbers of shipped empty Catalog PUT declarations.
     /// Duplicates retain box-copy effects; no manuscript PostScript is stored.
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
+    /// Only present for the pinned dvips protocol on a shipped DVI page.
+    public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
+    public internal(set) var dviHyperrefDefaultA4: Bool? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {

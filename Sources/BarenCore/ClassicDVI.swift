@@ -9,7 +9,18 @@ extension PageDocument {
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
         var writer = ClassicDVIWriter()
-        return try writer.encode(self)
+        let result = try writer.encode(self)
+        guard writer.hyperref?.destinations == dviHyperrefDestinations else {
+            throw BarenError("Classic DVI: hyperref destinations do not match shipped instructions")
+        }
+        return result
+    }
+
+    mutating func resolveHyperrefDestinations() throws {
+        guard pages.contains(where: { $0.rules.contains { $0.dviHyperref != nil } }) else { return }
+        var writer = ClassicDVIWriter()
+        _ = try writer.encode(self)
+        dviHyperrefDestinations = writer.hyperref?.destinations
     }
 }
 
@@ -24,10 +35,12 @@ private struct ClassicDVIWriter {
     var fontIDs: [Font: UInt8] = [:]
     var ink = RGBComponents(packed: 0)
     var selected: UInt8?
+    var hyperref: DVIHyperrefShipout?
     var x: Int64 = 0
     var y: Int64 = 0
     var maxWidth: Int64 = 0
     var maxHeight: Int64 = 0
+    var stackUsed = false
     let oneInchSP = PageCoordinateOrigin.physicalOneInchSP
     let units: [UInt8] = [1, 131, 146, 192, 28, 59, 0, 0, 0, 0, 3, 232]
 
@@ -80,13 +93,22 @@ private struct ClassicDVIWriter {
         if selected != id {
             data.append(contentsOf: [235, id])
             selected = id
+            hyperref?.motion.selectFont(sizeSP: font.size)
         }
     }
 
     mutating func move(_ newX: Int64, _ newY: Int64) throws {
         guard Int32(exactly: newX) != nil, Int32(exactly: newY) != nil else { throw error("coordinate out of range") }
-        if newX != x { data.append(146); try word(newX - x); x = newX }
-        if newY != y { data.append(160); try word(newY - y); y = newY }
+        if newX != x {
+            data.append(146); try word(newX - x)
+            hyperref?.motion.right(newX - x)
+            x = newX
+        }
+        if newY != y {
+            data.append(160); try word(newY - y)
+            hyperref?.motion.down(newY - y)
+            y = newY
+        }
     }
 
     func checkedInk(_ rgb: Int?, components: RGBComponents?) throws -> RGBComponents {
@@ -130,12 +152,22 @@ private struct ClassicDVIWriter {
         if slot < 128 { data.append(slot) }
         else { data.append(contentsOf: [128, slot]) }
         x += width
+        hyperref?.motion.advanceGlyph(widthSP: width)
         if let turn = glyph.quarterTurns, turn != .zero {
             try special("ps: currentpoint grestore moveto")
         }
     }
 
     mutating func rule(_ rule: PageRule) throws {
+        if let marker = rule.dviHyperref {
+            guard let hyperref, rule.dviEmptySpecial == nil, rule.widthSP == 0, rule.heightSP == 0,
+                  rule.fillRGB == nil, rule.fillRGBComponents == nil else {
+                throw error("invalid hyperref position carrier")
+            }
+            try move(rule.xSP, rule.ySP)
+            try special(hyperref.emit(marker))
+            return
+        }
         if rule.dviEmptySpecial != nil {
             guard rule.widthSP == 0, rule.heightSP == 0 else { throw error("invalid empty special carrier") }
             try move(rule.xSP, rule.ySP)
@@ -281,7 +313,8 @@ private struct ClassicDVIWriter {
         y = oneInchSP
         selected = nil
         // Convert sp to ordinary TeX points for dvips' papersize parser.
-        try special(DVIPaperEncoding(widthSP: width, heightSP: height).payload)
+        let paper = try DVIPaperEncoding(widthSP: width, heightSP: height)
+        try special(hyperref?.begin(number, paper: paper) ?? paper.payload)
         if let documentView { try special(documentView) }
         for header in headers { try special("header=" + header) }
         for index in pgfPrologs { try special(PGFStandardPrologs.payloads[index]) }
@@ -291,7 +324,16 @@ private struct ClassicDVIWriter {
         try navigation(page, height: height)
         if let order = page.paintOrder {
             var runs = Set<Int>(), rules = Set<Int>(), paintedPaths = Set<Int>()
-            for step in order {
+            let boxes = page.dviBoxRanges ?? []
+            var nextBox = 0
+            var saved: (x: Int64, y: Int64, motion: Dvips600Motion)?
+            for (index, step) in order.enumerated() {
+                if nextBox < boxes.count, boxes[nextBox].first == index {
+                    guard let hyperref, boxes[nextBox].last >= index else { throw error("invalid DVI box range") }
+                    stackUsed = true
+                    saved = (x, y, hyperref.motion)
+                    data.append(141)
+                }
                 switch step.kind {
                 case "run" where page.runs.indices.contains(step.index) && runs.insert(step.index).inserted:
                     try run(page.runs[step.index])
@@ -304,10 +346,20 @@ private struct ClassicDVIWriter {
                     try special(DVIPathEncoding.payload(for: path, color: color))
                 default: throw error("unsupported or invalid paint operation: " + step.kind)
                 }
+                if let prior = saved, boxes[nextBox].last == index {
+                    data.append(142)
+                    x = prior.x
+                    y = prior.y
+                    hyperref?.motion.restorePosition(prior.motion)
+                    nextBox += 1
+                    saved = nil
+                }
             }
+            guard nextBox == boxes.count else { throw error("invalid DVI box order") }
             guard runs.count == page.runs.count, rules.count == page.rules.count,
                   paintedPaths.count == paths.count else { throw error("incomplete paint order") }
         } else {
+            guard page.dviBoxRanges == nil else { throw error("DVI boxes require explicit paint order") }
             for item in page.rules { try rule(item) }
             for item in page.runs { try run(item) }
         }
@@ -317,6 +369,7 @@ private struct ClassicDVIWriter {
 
     mutating func encode(_ document: PageDocument) throws -> Data {
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
+        hyperref = try DVIHyperrefShipout(document)
         let headers = document.dviHeaderFiles ?? []
         let pgfPrologs = document.dviPGFPrologs ?? []
         let documentView = try document.documentView?.dviPayload(pageCount: document.pages.count)
@@ -352,7 +405,7 @@ private struct ClassicDVIWriter {
         data.append(contentsOf: units)
         try word(maxHeight)
         try word(maxWidth)
-        data.append(contentsOf: [0, 0, UInt8(document.pages.count >> 8), UInt8(truncatingIfNeeded: document.pages.count)])
+        data.append(contentsOf: [0, stackUsed ? 1 : 0, UInt8(document.pages.count >> 8), UInt8(truncatingIfNeeded: document.pages.count)])
         for (index, font) in fonts.enumerated().reversed() { try define(font, id: UInt8(index)) }
         data.append(249)
         try word(post)
