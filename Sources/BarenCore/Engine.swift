@@ -680,7 +680,51 @@ final class EngineJob {
         }
     }
 
+    // An argument can supply a name only if every token was already
+    // inspected as inert ASCII, one byte per token. Never look ahead in the
+    // input or rescan a copied group to fill a gap in this proof.
+    private struct ArgumentSpelling {
+        private var text: String?
+
+        init(capturing: Bool = false) {
+            text = capturing ? "" : nil
+        }
+
+        mutating func append(_ token: TeXToken) {
+            guard let length = text?.utf8.count else { return }
+            guard length < 64, let byte = token.indexableASCII else {
+                text = nil
+                return
+            }
+            text?.unicodeScalars.append(Unicode.Scalar(byte))
+        }
+
+        mutating func append(_ count: Int, from frame: TeXFrame) {
+            guard let length = text?.utf8.count else { return }
+            guard count <= 64 - length, let name = frame.literalName,
+                  name.utf8.count >= count else {
+                text = nil
+                return
+            }
+            // A possible delimiter remains unread. Even when its category
+            // differs, certify only the prefix actually copied by the reader.
+            if count == name.utf8.count { text?.append(name) }
+            else { text?.append(String(decoding: name.utf8.prefix(count), as: UTF8.self)) }
+        }
+
+        func complete(count: Int) -> String? {
+            guard count >= 4, text?.utf8.count == count else { return nil }
+            return text
+        }
+    }
+
     func groupBody(allowParagraph: Bool = true, startingWith prefix: [TeXToken] = []) throws -> [TeXToken] {
+        var literal = ArgumentSpelling()
+        return try groupBody(allowParagraph: allowParagraph, startingWith: prefix, literal: &literal)
+    }
+
+    private func groupBody(allowParagraph: Bool, startingWith prefix: [TeXToken],
+                           literal: inout ArgumentSpelling) throws -> [TeXToken] {
         let oldDepth = restrictedScanDepth
         restrictedScanDepth = oldDepth + 1
         defer { restrictedScanDepth = oldDepth }
@@ -704,6 +748,7 @@ final class EngineJob {
                let segment = frame.balancedArguments[frame.cursor],
                allowParagraph || segment.paragraphFree,
                list.count + segment.tokens.count < 250_000 {
+                literal.append(segment.tokens.count, from: frame)
                 var copied = 0
                 while copied < segment.tokens.count {
                     try JobDeadline.check()
@@ -728,7 +773,9 @@ final class EngineJob {
                 let frame = verified.frame, start = frame.cursor
                 let limit = min(verified.end, start + Self.cancellationInterval,
                                 frame.nextBalancedArgumentStart(after: start))
+                literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
+                if frame.cursor != limit { literal = ArgumentSpelling() }
                 preservePollDistance(afterReading: frame.cursor - start)
                 continue
             }
@@ -746,7 +793,8 @@ final class EngineJob {
                 var cursor = start
                 while cursor < start + count {
                     let token = frame.token(at: cursor)
-                    if token.symbol == .loaderBoundary || (!allowParagraph && token.symbol == .control("par")) { break }
+                    if token.alignmentEnd || token.symbol == .loaderBoundary ||
+                       (!allowParagraph && token.symbol == .control("par")) { break }
                     switch token.symbol.category {
                     case 1: depth += 1
                     case 2: depth -= 1
@@ -759,6 +807,7 @@ final class EngineJob {
                         point = token.point
                         return list
                     }
+                    literal.append(token)
                     list.append(token)
                 }
                 if cursor > start {
@@ -776,6 +825,7 @@ final class EngineJob {
             default: break
             }
             if depth == 0 { return list }
+            literal.append(t)
             list.append(t)
             guard list.count < 250_000 else { throw fail("TeX group is too large") }
         }
@@ -811,6 +861,10 @@ final class EngineJob {
     }
 
     func argument(allowParagraph: Bool = true) throws -> [TeXToken] {
+        var literal = ArgumentSpelling()
+        return try argument(allowParagraph: allowParagraph, literal: &literal)
+    }
+    private func argument(allowParagraph: Bool, literal: inout ArgumentSpelling) throws -> [TeXToken] {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         var first = try nonspace("argument")
@@ -819,7 +873,9 @@ final class EngineJob {
             first = try nonspace("argument")
         }
         try checkArgumentParagraph(first, allowed: allowParagraph)
-        if first.symbol.category == 1 { return try groupBody(allowParagraph: allowParagraph) }
+        if first.symbol.category == 1 {
+            return try groupBody(allowParagraph: allowParagraph, startingWith: [], literal: &literal)
+        }
         if first.symbol.category == 2 { throw fail("Unexpected end of group while scanning argument") }
         return [try singleInputToken(first)]
     }
@@ -1282,17 +1338,17 @@ final class EngineJob {
                     for token in value { try checkArgumentParagraph(token, allowed: false) }
                 }
                 args.append(value)
-            } else if delim.isEmpty {
-                args.append(try argument(allowParagraph: m.isLong))
             } else {
-                // A direct delimiter match cannot leave provisional bytes in
-                // a partial prefix. Collect at most 64 ASCII bytes while the
-                // reader is already visiting the tokens, never by rescanning.
-                var literal: String? = delim.count == 1 && i < 16 ? "" : nil
-                let value = try delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
+                // Groups and direct delimiter matches have no provisional
+                // delimiter prefix. Collect short ASCII names during the
+                // existing reads, or reuse validated substrings on bulk copies.
+                var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16)
+                let value = try delim.isEmpty
+                    ? argument(allowParagraph: m.isLong, literal: &literal)
+                    : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
-                if let literal, value.count >= 4, literal.utf8.count == value.count {
-                    captured[i + 1] = literal
+                if let name = literal.complete(count: value.count) {
+                    captured[i + 1] = name
                 }
             }
             // Both readers establish balanced contents. A brace delimiter
@@ -1402,11 +1458,12 @@ final class EngineJob {
     }
 
     func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool) throws -> [TeXToken] {
-        var literal: String?
+        var literal = ArgumentSpelling()
         return try delimitedArgument(delimiter, allowParagraph: allowParagraph, literal: &literal)
     }
 
-    private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool, literal: inout String?) throws -> [TeXToken] {
+    private func delimitedArgument(_ delimiter: [TeXToken], allowParagraph: Bool,
+                                   literal: inout ArgumentSpelling) throws -> [TeXToken] {
         // A single-token delimiter completes on its first match. No partial
         // prefix survives to consult a fallback table in the shared reader.
         var fallback: [Int] = []
@@ -1458,16 +1515,9 @@ final class EngineJob {
                     try JobDeadline.check()
                     try spend()
                     let start = frame.cursor
-                    if literal != nil {
-                        if found.count + count <= 64, let name = frame.literalName {
-                            // The possible delimiter stays in the input, even
-                            // when it has a different category from this byte.
-                            if name.utf8.count == count { literal?.append(name) }
-                            else { literal?.append(String(decoding: name.utf8.prefix(count), as: UTF8.self)) }
-                        } else { literal = nil }
-                    }
+                    literal.append(count, from: frame)
                     point = frame.appendGroupSlice(until: start + count, to: &found)
-                    if frame.cursor != start + count { literal = nil }
+                    if frame.cursor != start + count { literal = ArgumentSpelling() }
                     preservePollDistance(afterReading: frame.cursor - start)
                     continue
                 }
@@ -1487,11 +1537,7 @@ final class EngineJob {
                     continue
                 }
             }
-            if literal != nil {
-                if found.count <= 64, let byte = token.indexableASCII {
-                    literal?.unicodeScalars.append(Unicode.Scalar(byte))
-                } else { literal = nil }
-            }
+            literal.append(token)
             // TeX treats a paragraph token already matched against a delimiter
             // as ordinary argument material if a later token breaks that match.
             try checkArgumentParagraph(token, allowed: allowParagraph)

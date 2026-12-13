@@ -116,6 +116,86 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    func testBracedArgumentsMatchFlatReadsAcrossSizeBoundsAndRepeatedParameters() throws {
+        for length in [3, 4, 16, 64, 65] {
+            let word = String(repeating: "z", count: length - 2) + " :"
+            let indexed = (4...64).contains(length)
+            for copies in [1, 2, 5] {
+                let body = Array(repeating: first, count: copies).flatMap { $0 } + [stop]
+                let job = try prepared(body, args: [chars(word)])
+                let frame = try XCTUnwrap(job.frames.last)
+                let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+                flat.frames = [TeXFrame((0..<frame.tokenCount).map { frame.token(at: $0) })]
+                for i in 0..<copies {
+                    frame.cursor = i * length
+                    XCTAssertEqual(frame.literalName, indexed ? word : nil)
+                }
+                frame.cursor = 0
+                let before = job.steps
+                for e in [job, flat] {
+                    e.cancellationCheckAt = e.steps + 3
+                    let name = try e.scanControlName(deferBranchAt: nil)
+                    XCTAssertEqual(name.symbol, .control(String(repeating: word, count: copies)))
+                    XCTAssertEqual(e.point, stop.point)
+                }
+                XCTAssertEqual(job.steps - before + (indexed ? (length - 1) * copies : 0), flat.steps)
+                XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
+                frame.balancedArguments = [:]
+                frame.cursor = 0
+                XCTAssertNil(frame.literalName)
+            }
+        }
+    }
+
+    func testBracedReadsComposeCheckedCopiesAndRejectUnknownPieces() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        for word in ["east", "nw", String(repeating: "q", count: 54), String(repeating: "r", count: 55)] {
+            let body = [open] + chars("north") + first + chars("south") + [close]
+            let job = try prepared(body, args: [chars(word)])
+            try job.macroCall(wrapper)
+            let result = "north" + word + "south"
+            // The short substitution is balanced but not indexed. Its bulk
+            // copy must not borrow the adjacent literal as evidence.
+            let verified = word.count >= 4 && result.count <= 64
+            XCTAssertEqual(job.frames.last?.literalName, verified ? result : nil)
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(result))
+        }
+        let split = EngineJob(project: .memory(["main.tex": .text("")]))
+        split.frames = [TeXFrame(chars("line") + [close]), TeXFrame([open] + chars("base"))]
+        try split.macroCall(wrapper)
+        XCTAssertEqual(split.frames.last?.literalName, "baseline")
+        XCTAssertEqual(try split.scanControlName(deferBranchAt: nil).symbol, .control("baseline"))
+    }
+
+    func testBracedArgumentsNeverCertifyLiveOrDecoratedTokens() throws {
+        let raw = chars("letter")
+        var protected = raw, frozen = raw, marked = raw
+        protected[3].protected = true
+        frozen[0].frozenRelax = true
+        marked[2].alignmentRead = 4
+        let nested = [token(.character("{", 1))] + raw + [token(.character("}", 2))]
+        for input in [protected, frozen, marked, nested, raw + chars("é"), raw + [token(.active("!"))]] {
+            let job = try prepared(first, args: [input])
+            XCTAssertNil(job.frames.last?.literalName)
+        }
+        let alias = token(.control("late"), 71)
+        let job = try prepared(first, args: [raw + [alias] + chars("next")])
+        XCTAssertNil(job.frames.last?.literalName)
+        job.assign(alias.symbol, .alias(.control("endcsname")), global: false)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("letter"))
+        XCTAssertEqual(job.point, alias.point)
+        XCTAssertEqual(try job.raw()?.symbol, .character("n", 11))
+    }
+
+    func testBracedArgumentCannotCaptureAnAlignmentTerminator() throws {
+        var end = token(.control("cr"), 88)
+        end.alignmentEnd = true
+        XCTAssertThrowsError(try prepared(first, args: [chars("prefix") + [end]])) {
+            XCTAssertTrue(String(describing: $0).contains("Forbidden alignment template end while scanning"))
+        }
+    }
+
     func testDelimitedNamesFollowBorrowedCopiedAndRepeatedArguments() throws {
         for length in [3, 4, 7, 15, 16, 32, 64, 65] {
             let word = String(repeating: "a", count: length - 2) + ":@"
