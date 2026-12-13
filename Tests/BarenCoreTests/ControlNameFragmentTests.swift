@@ -77,6 +77,39 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testExhaustedFramesKeepTheReturnChargeBeforeTheNextLiteral() throws {
+        let word = "familyname"
+        for indexed in [true, false] {
+            let job = try prepared(chars(word) + [stop], index: indexed)
+            for _ in 0..<3 { job.frames.append(TeXFrame([])) }
+            let before = job.steps
+            job.cancellationCheckAt = before + 5
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+            XCTAssertEqual(job.steps - before, 3 + (indexed ? 1 : word.count) + 1)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, EngineJob.cancellationInterval + 5 - 3 - word.count - 1)
+            XCTAssertEqual(job.point, stop.point)
+        }
+    }
+
+    func testExhaustionCannotDiscardOptionEndOrSkipTheStepLimit() throws {
+        let job = try prepared(chars("family") + [stop])
+        let original = try XCTUnwrap(job.frames.last)
+        let pending = TeXFrame([])
+        pending.endsOptionBody = true
+        job.frames.append(pending)
+        XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+            XCTAssertTrue(String(describing: $0).contains("loader boundary"))
+        }
+        XCTAssertEqual(original.cursor, 0)
+        XCTAssertFalse(pending.endsOptionBody)
+        job.steps = EngineJob.baseStepLimit - 1
+        XCTAssertThrowsError(try job.scanControlName(deferBranchAt: nil)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertTrue(job.frames.last === pending)
+        XCTAssertEqual(original.cursor, 0)
+    }
+
     func testNameReadsAreBoundedAndLeaveInputPositionAndPollDistanceUnchanged() throws {
         for length in [1, 2, 3, 4, 7, 8, 17, 64, 65, 4096] {
             let word = String(repeating: "a", count: length)

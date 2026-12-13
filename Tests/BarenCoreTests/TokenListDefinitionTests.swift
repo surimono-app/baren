@@ -128,6 +128,8 @@ final class TokenListDefinitionTests: XCTestCase {
         XCTAssertTrue(try fused.executeTokenListDefinition(fused.controlToken("transfer"), macro: macro(fused)))
         try original.macroCall(macro(original)); try drainOrdinary(original)
         XCTAssertEqual(try fused.meaning(of: fused.controlToken("result")), try original.meaning(of: original.controlToken("result")))
-        XCTAssertGreaterThan((original.steps - initialOriginal) - (fused.steps - initialFused), 8_000)
+        // The ordinary path now also sees the scanned argument after
+        // returning from its prefix. Only fixed definition overhead remains.
+        XCTAssertEqual((original.steps - initialOriginal) - (fused.steps - initialFused), 19)
     }
 }

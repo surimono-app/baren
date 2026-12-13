@@ -131,6 +131,19 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
+    func testCompletedInputFramesExposeTheSameSkipWithAndWithoutAJump() throws {
+        let engine = job()
+        let macro = try definition(other + [split, end], in: engine)
+        for cost in [9, 4] {
+            try start(macro, in: engine)
+            engine.frames.append(TeXFrame([]))
+            engine.frames.append(TeXFrame([]))
+            XCTAssertEqual(try skip(engine), cost)
+            XCTAssertEqual(engine.point, split.point)
+            XCTAssertEqual(engine.conditions.count, 1)
+        }
+    }
+
     func testOrCountAndInputBoundaryRemainLive() throws {
         let engine = job()
         let separator = token(.control("or"), 32)

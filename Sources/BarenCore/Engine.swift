@@ -582,6 +582,16 @@ final class EngineJob {
         frames.append(frame)
     }
 
+    // A raw read normally pops exhausted frames before fetching its token.
+    // Let bounded readers see the next frame's metadata first. Charge each
+    // return as usual and leave every observable completion on raw().
+    private func returnEmptyTokenFrames() throws {
+        while frames.last?.canFinishBeforeExpansion == true {
+            try spend()
+            frames.removeLast()
+        }
+    }
+
     func raw(stopAtLoaderEnd: Bool = false, ordinaryExecution: Bool = false) throws -> TeXToken? {
         while let top = frames.last {
             try spend()
@@ -768,6 +778,7 @@ final class EngineJob {
             verified = (frame, frame.cursor + length)
         }
         while true {
+            try returnEmptyTokenFrames()
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
             // meaning checks, input actions and boundary diagnostics continue
@@ -1591,6 +1602,7 @@ final class EngineJob {
         var depth = 0
         var groups = 0
         while true {
+            try returnEmptyTokenFrames()
             if matched == 0, let frame = frames.last, frame.reader == nil,
                frame.optionExecution == nil, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil {
                 // A delimiter can only start at outer depth. The interior of a
@@ -2034,6 +2046,7 @@ final class EngineJob {
         var name = ""
         var multibyte = false
         while true {
+            try returnEmptyTokenFrames()
             // Use only bytes verified during definition or argument scanning.
             // Live controls, aliases of endcsname and frame returns still
             // belong to the ordinary reader.
@@ -2077,10 +2090,12 @@ final class EngineJob {
         defer { restrictedScanDepth -= 1 }
         let branchOrigin = point
         // A counted ifcase scan must still observe every top-level or.
+        try returnEmptyTokenFrames()
         let probe = try branchesToSkip == 0 ? startBranchProbe(stopAtElse: stopAtElse) : nil
         var remaining = branchesToSkip
         var nesting = 0
         while true {
+            try returnEmptyTokenFrames()
             // An indexed run contains no control, active token, brace, loader
             // marker or alignment action. Jump directly to its final token.
             // Keep all live meanings (including aliases of if/else/or/fi)
