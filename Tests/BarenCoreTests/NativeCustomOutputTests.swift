@@ -202,6 +202,39 @@ final class NativeCustomOutputTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 2)
     }
 
+    func testBuiltinOutputCannotMoveAnEarlierPendingLabelToALaterLine() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \count9=0
+        \output{\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput\unvbox255\fi}
+        \begin{document}
+        \noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}
+        \newpage\output\SavedOutput
+        \end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+            maxPasses: 1, fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("requires live single-column output"),
+                          String(describing: $0))
+        }
+    }
+
+    func testHeldOrDiscardedPendingLabelCannotClaimTheNextOrdinaryLabel() throws {
+        for action in [#"\setbox0\box255"#, #"\global\setbox\held\box255"#] {
+            let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#,
+                routine: #"\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput"# + action + #"\fi"#,
+                setup: #"\newbox\held\count9=0"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(doc.pages.count, 1)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "C")
+            XCTAssertEqual(page.anchors.map(\.id), ["a"])
+            XCTAssertEqual(page.anchors.first?.xSP, 9_272_835)
+            XCTAssertEqual(page.anchors.first?.ySP, 8_865_055)
+            XCTAssertFalse(doc.messages.contains { $0.contains("multiply defined") })
+        }
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

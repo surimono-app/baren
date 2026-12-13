@@ -129,7 +129,14 @@ extension EngineJob {
             // later occurrences pending, even after a discard, so the first
             // actual write in the returned column owns the destination.
             occurrence = .pendingDuplicate
-        } else if refs.withheld.remove(key) != nil {
+        } else if refs.withheld.contains(key) {
+            // A returned write can already precede us in the contribution
+            // list. Built-in and two-column output cannot recover it from
+            // a live column. Never silently attach its name to this label.
+            guard !io.needsDestinationRecovery([key]) else {
+                throw fail("Recovering an earlier label write requires live single-column output", at: source)
+            }
+            refs.withheld.remove(key)
             placeLabel()
         } else {
             occurrence = .alreadyReported
