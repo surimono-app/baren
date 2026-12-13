@@ -1,7 +1,7 @@
-// A body index describes literal groups and ASCII name fragments, never
-// the meaning of a control sequence or the contents of a substitution.
-// Offsets in the validated definition become offsets in a single expansion
-// only after argument scanning has proved the substitutions balanced.
+// A definition records literal groups and ASCII stems independently of
+// any control meaning or argument. At binding, after checking balance,
+// a stem can include one verified byte from an adjacent substitution.
+// The resulting offsets and spelling belong to this expansion alone.
 struct BoundMacroGroups {
     let lengths: [Int: Int]
     let names: [Int: String]
@@ -37,6 +37,12 @@ final class MacroGroupIndex {
         let substitutions: Int
     }
 
+    private struct Name {
+        let start: Position
+        let text: String
+        let followingParameter: Int?
+    }
+
     // Kept only while validating the body. Invalid grouping or an input
     // boundary disables both indexes. The position and name tables have
     // independent bounds and are not required for conditional edges.
@@ -53,7 +59,7 @@ final class MacroGroupIndex {
         private var invalid = false
         private var nameStart: Position?
         private var nameBytes: [UInt8] = []
-        private var names: [(Position, String)]?
+        private var names: [Name]?
 
         init?(count: Int, indexNames: Bool = true) {
             // Two verified bytes already replace more than one raw read.
@@ -63,7 +69,7 @@ final class MacroGroupIndex {
             names = indexNames ? [] : nil
         }
 
-        private func endName() {
+        private func endName(before parameter: Int? = nil) {
             guard let start = nameStart else { return }
             defer {
                 nameStart = nil
@@ -71,7 +77,8 @@ final class MacroGroupIndex {
             }
             guard (2...64).contains(nameBytes.count) else { return }
             guard let n = names?.count, n < 64 else { return }
-            names?.append((start, String(decoding: nameBytes, as: UTF8.self)))
+            names?.append(Name(start: start, text: String(decoding: nameBytes, as: UTF8.self),
+                               followingParameter: parameter))
         }
 
         func observe(_ token: TeXToken, at offset: Int) {
@@ -105,7 +112,7 @@ final class MacroGroupIndex {
                 invalid = true
                 return
             }
-            endName()
+            endName(before: number == 0 ? nil : number)
             if firstMarker == nil { firstMarker = offset }
             suffix = count - offset - 2
             // Group and name offsets require a position per occurrence.
@@ -138,12 +145,12 @@ final class MacroGroupIndex {
 
     private let count: Int
     private let groups: [(Position, Position)]
-    private let names: [(Position, String)]
+    private let names: [Name]
     private let parameters: [Int]
     private let hasParagraph: Bool
     private let fixed: BoundMacroGroups?
 
-    private init(count: Int, groups: [(Position, Position)], names: [(Position, String)],
+    private init(count: Int, groups: [(Position, Position)], names: [Name],
                  parameters: [Int], hasParagraph: Bool) {
         self.count = count
         self.parameters = parameters
@@ -152,7 +159,7 @@ final class MacroGroupIndex {
             self.groups = []
             self.names = []
             let lengths = Dictionary(uniqueKeysWithValues: groups.map { ($0.0.original, $0.1.original - $0.0.original) })
-            let literals = Dictionary(uniqueKeysWithValues: names.map { ($0.0.original, $0.1) })
+            let literals = Dictionary(uniqueKeysWithValues: names.map { ($0.start.original, $0.text) })
             fixed = BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: !hasParagraph, markerFree: true)
         } else {
             self.groups = groups
@@ -186,8 +193,17 @@ final class MacroGroupIndex {
             if length >= 5 { lengths[start] = length }
         }
         var literals: [Int: String] = [:]
-        for (start, name) in names {
-            literals[start.original + shift[start.substitutions]] = name
+        for name in names {
+            let position = name.start.original + shift[name.start.substitutions]
+            var text = name.text
+            // A one-byte substitution immediately following a literal stem
+            // needs no separate reader operation. Test the actual token,
+            // never its printed spelling. Keep longer arguments independent.
+            if let number = name.followingParameter, text.utf8.count < 64,
+               arguments[number - 1].count == 1, let byte = arguments[number - 1][0].indexableASCII {
+                text.unicodeScalars.append(Unicode.Scalar(byte))
+            }
+            literals[position] = text
         }
         guard !lengths.isEmpty || !literals.isEmpty else { return nil }
         return BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: free, markerFree: noMarkers)

@@ -275,6 +275,123 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("xeyfamily"))
     }
 
+    func testIndexedStemCanIncludeOneVerifiedCharacterFromThisSubstitution() throws {
+        let body = chars("family@") + first + [stop, token(.control("tail"))]
+        let digit = token(.character("7", 12), 701)
+        for byte in [digit, token(.character("X", 11), 702), token(.character(" ", 10), 703)] {
+            let fast = try prepared(body, args: [[byte]])
+            let slow = try prepared(body, args: [[byte]], index: false)
+            let frame = try XCTUnwrap(fast.frames.last)
+            XCTAssertEqual(frame.literalName, "family@" + (byte.symbol.literal ?? ""))
+            XCTAssertEqual(frame.token(at: 7).point, byte.point)
+            fast.cancellationCheckAt = fast.steps + 3
+            slow.cancellationCheckAt = slow.steps + 3
+            let start = fast.steps
+            let name = try fast.scanControlName(deferBranchAt: nil)
+            XCTAssertEqual(name.symbol, try slow.scanControlName(deferBranchAt: nil).symbol)
+            XCTAssertEqual(fast.steps - start, 2)
+            XCTAssertEqual(fast.point, stop.point)
+            XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
+            XCTAssertEqual(try fast.raw()?.symbol, .control("tail"))
+        }
+    }
+
+    func testIndexedStemStopsAtAliasesMarkersAndTheFirstNonliteral() throws {
+        let alias = token(.control("finish"), 73)
+        let body = chars("value") + first + [stop]
+        let job = try prepared(body, args: [[alias]])
+        job.assign(alias.symbol, .alias(.control("endcsname")), global: false)
+        XCTAssertEqual(job.frames.last?.literalName, "value")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("value"))
+        XCTAssertEqual(job.point, alias.point)
+        XCTAssertEqual(try job.raw()?.point, stop.point)
+        var protected = token(.character("c", 11))
+        protected.protected = true
+        for value in [[], [protected], [token(.active("!"))], chars("é"), chars("xy")] {
+            let reader = try prepared(body, args: [value])
+            XCTAssertEqual(reader.frames.last?.literalName, "value")
+        }
+        for (separator, expected) in [(first, "valueq"), ([marker, marker], "value"), ([token(.control("relax"))], "value")] {
+            let program = chars("value") + separator + first + [stop]
+            let reader = try prepared(program, args: [chars("q")])
+            XCTAssertEqual(reader.frames.last?.literalName, expected)
+        }
+    }
+
+    func testJoinedStemCannotEscapeAnArgumentOrAStorageSlice() throws {
+        let word = chars("alphabet")
+        let boundary = token(.control("cut"), 37)
+        for copies in [1, 6] {
+            let unit = word + first + chars("de") + [boundary]
+            let body = Array(repeating: unit, count: copies).flatMap { $0 }
+            let job = try prepared(body, args: [chars("X")])
+            let source = try XCTUnwrap(job.frames.last)
+            XCTAssertEqual(source.segmentedTokens != nil, copies > 1)
+            XCTAssertEqual(source.literalName, "alphabetX")
+            source.cursor = word.count + 1
+            XCTAssertEqual(source.literalName, "de")
+            source.cursor = 0
+            let inner = TeXMacro(prefix: [], delimiters: [[boundary]], body: first + [stop], optionalFirst: nil)
+            for _ in 0..<copies {
+                try job.macroCall(inner)
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("alphabetXde"))
+                XCTAssertEqual(job.point, stop.point)
+            }
+            XCTAssertNil(try job.raw())
+
+            let cut = try prepared(body, args: [chars("X")])
+            let earlier = TeXMacro(prefix: [], delimiters: [chars("X")], body: first + [stop], optionalFirst: nil)
+            try cut.macroCall(earlier)
+            XCTAssertEqual(try cut.scanControlName(deferBranchAt: nil).symbol, .control("alphabet"))
+            XCTAssertEqual(try cut.raw()?.symbol, chars("d")[0].symbol)
+        }
+    }
+
+    func testStemInExpandedListAndConditionalUsesLivePositions() throws {
+        let body = Array(repeating: chars("prefix") + first + chars("rest"), count: 5).flatMap { $0 }
+        let job = try prepared(body, args: [chars("X")])
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertNotNil(frame.segmentedTokens)
+        let expected = (0..<frame.tokenCount).map { frame.token(at: $0) }
+        job.cancellationCheckAt = job.steps + 1
+        let expanded = try job.expandedListBody(use: .ordinary, balanced: false)
+        XCTAssertEqual(expanded.map(\.point), expected.map(\.point))
+        XCTAssertEqual(expanded.map(\.symbol), expected.map(\.symbol))
+
+        let end = token(.control("fi"), 105)
+        let condition = chars("prefix") + first + [end]
+        let fast = try prepared(condition, args: [chars("X")])
+        let flat = try prepared(condition, args: [chars("X")], index: false)
+        for reader in [fast, flat] {
+            _ = try reader.beginCondition(type: 0)
+            reader.cancellationCheckAt = reader.steps + 1
+            try reader.skipBranch(stopAtElse: true)
+            XCTAssertTrue(reader.conditions.isEmpty)
+            XCTAssertEqual(reader.point, end.point)
+        }
+        XCTAssertEqual(fast.cancellationCheckAt - fast.steps, flat.cancellationCheckAt - flat.steps)
+        let short = try prepared(chars("a") + first + [stop], args: [chars("X")])
+        XCTAssertNil(short.frames.last?.literalName)
+        XCTAssertEqual(try short.scanControlName(deferBranchAt: nil).symbol, .control("aX"))
+    }
+
+    func testBoundedStemUsesTheRightParameterAndActualFrameOffset() throws {
+        let second = [marker, token(.character("2", 12))]
+        for length in [63, 64] {
+            let name = String(repeating: "a", count: length)
+            let lead = chars("other")
+            var body = first + chars(name) + second + [stop]
+            body += chars("two") + second + [stop]
+            let job = try prepared(body, args: [lead, chars("Z")])
+            let frame = try XCTUnwrap(job.frames.last)
+            frame.cursor = lead.count
+            XCTAssertEqual(frame.literalName, name + (length == 63 ? "Z" : ""))
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(name + "Z"))
+            XCTAssertEqual(frame.literalName, "twoZ")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("twoZ"))
+        }
+    }
+
     func testOptionalCommandWrapperLeavesLiteralOffsetsOnTheInnerBody() throws {
         let job = EngineJob(project: .memory(["main.tex": .text("")]))
         let open = token(.character("[", 12)), close = token(.character("]", 12))
@@ -910,7 +1027,8 @@ final class ControlNameFragmentTests: XCTestCase {
             let arguments = [chars(str), chars("suffix")]
             let job = try prepared(body, args: arguments)
             let names = try XCTUnwrap(job.frames.last?.verifiedGroups?.names)
-            XCTAssertEqual(names, [str.count: "name:", str.count + 12: " with space", 2 * str.count + 23: "Tail"])
+            let middle = " with space" + (str.utf8.count == 1 ? str : "")
+            XCTAssertEqual(names, [str.count: "name:", str.count + 12: middle, 2 * str.count + 23: "Tail"])
             let value = try job.scanControlName(deferBranchAt: nil)
             XCTAssertEqual(value.symbol, .control(str + "name:suffix# with space" + str + "Tail"))
             let slow = try prepared(body, args: arguments, index: false)
