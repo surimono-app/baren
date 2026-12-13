@@ -45,6 +45,33 @@
   // back to the exact bytes (including the empty name) on each SVG target.
   const rawName = value => typeof value === "string" && value.length <= 2048 &&
     value.length % 2 === 0 && !/[^0-9a-f]/.test(value);
+  function driverInfo(info) {
+    if (info === undefined) return "default";
+    if (!info || typeof info !== "object") throw new Error("Invalid hdvips document information");
+    const fields = [info.titleHex, info.subjectHex, info.authorHex, info.keywordsHex];
+    // Carry only checked hex strings through the DOM, never interpolated TeX
+    // or PostScript. Preserve BOM and literal bytes for the PDF writer.
+    const valid = hex => {
+      if (!rawName(hex)) return false;
+      if (!hex.startsWith("feff")) {
+        for (let i = 0; i < hex.length; i += 2) {
+          const c = Number.parseInt(hex.slice(i, i + 2), 16);
+          if (c < 32 || c > 126) return false;
+        }
+        return true;
+      }
+      if (hex.length <= 4 || hex.length % 4) return false;
+      let low = false;
+      for (let i = 4; i < hex.length; i += 4) {
+        const c = Number.parseInt(hex.slice(i, i + 4), 16);
+        if (c < 32 || c === 127 || low !== (c >= 0xdc00 && c <= 0xdfff)) return false;
+        low = c >= 0xd800 && c <= 0xdbff;
+      }
+      return !low;
+    };
+    if (!fields.every(valid) || !fields.some(Boolean)) throw new Error("Invalid hdvips document information");
+    return "hex:" + fields.join("/");
+  }
   function driverTargets(doc, occupiedIDs) {
     const targets = new Map(), pending = new Map();
     const rows = doc.dviHyperrefDestinations, unpainted = new Set();
@@ -55,6 +82,7 @@
     }
     const prefix = new Set();
     const packageUsed = [...unpainted].some(r => r.dviHyperref?.kind === "packageProlog");
+    let documentInfo;
     if (packageUsed) {
       let documentScale;
       doc.pages.forEach((page, index) => {
@@ -81,6 +109,7 @@
               (page.dviBoxRanges?.[0]?.first ?? expected.length) < expected.length) {
             throw new Error("Invalid hdvips page prefix");
           }
+          if (kind === "packageProlog") documentInfo = driverInfo(r.dviHyperref.documentInfo);
           prefix.add(r);
         });
       });
@@ -105,7 +134,9 @@
     }
     function consume(r, page) {
       const item = r.dviHyperref;
-      if (!item || (item.pageOffset !== undefined && !prefix.has(r)) || Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
+      if (!item || (item.pageOffset !== undefined && !prefix.has(r)) ||
+          (item.documentInfo !== undefined && item.kind !== "packageProlog") ||
+          Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
           r.fillRGB != null || r.fillRGBComponents != null) throw new Error("Invalid hdvips carrier");
       unit(r.xSP, "hdvips x"); unit(r.ySP, "hdvips y");
       if (!unpainted.delete(r)) throw new Error("Repeated hdvips paint operation");
@@ -131,7 +162,7 @@
         throw new Error("Inconsistent hdvips destinations");
       }
     }
-    return {targets, consume, finish, packageUsed};
+    return {targets, consume, finish, documentInfo};
   }
   function draw(doc, container, options = {}) {
     const bitmapOrigin = options.bitmapOrigin ?? "metafont";
@@ -165,7 +196,7 @@
       const sheet = document.createElement("section");
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
-      if (driver.packageUsed && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", "default");
+      if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);
       sheet.setAttribute("aria-label", "Page " + (idx + 1));
       sheet.style.cssText = "width:" + w/PT_PER_IN + "in;height:" + h/PT_PER_IN + "in;page:" + pageName;
       const svg = make("svg", {viewBox: "0 0 " + w + " " + h, role: "group", "aria-label":"Page " + (idx+1)});

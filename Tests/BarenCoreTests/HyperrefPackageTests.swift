@@ -6,7 +6,7 @@ final class HyperrefPackageTests: XCTestCase {
     // A small self-contained macro driver exercises the normal loader, output
     // routine and first-page hook, without requiring a host TeX installation.
     private func compile(_ preamble: String = "", scale: Int? = nil,
-                         profile: BarenEngineProfile = .dvi,
+                         profile: BarenEngineProfile = .dvi, info: String = DVIHyperrefSpecial.defaultInfo,
                          body: String = #"\noindent A\point{a}B\newpage\noindent X\point{b}Y"#) throws -> PageDocument {
         let source = #"""
         \documentclass{proof}\usepackage{hyperref}\pagestyle{empty}
@@ -35,7 +35,7 @@ final class HyperrefPackageTests: XCTestCase {
         """#
         let driver = #"""
         \def\Hy@FirstPageHook{\begingroup\def\local{inside}\special{\#(DVIHyperrefSpecial.setup)}%
-          \special{\#(DVIHyperrefSpecial.defaultInfo)}\special{\#(DVIHyperrefSpecial.prolog)}%
+          \special{\#(info)}\special{\#(DVIHyperrefSpecial.prolog)}%
           \special{papersize=614.295pt,794.96999pt}\endgroup}
         \def\Hy@EveryPageBoxHook{\begingroup\let\misc\@empty\special{\#(DVIHyperrefSpecial.distiller)}\endgroup}
         \def\point#1{\special{ps:SDict begin H.S end}\special{ps:SDict begin 12 H.A end}%
@@ -92,6 +92,186 @@ final class HyperrefPackageTests: XCTestCase {
         XCTAssertEqual(values.prefix(2).map(\.xBP), [179.441391, 179.441391])
         XCTAssertEqual(values.prefix(2).map(\.page), [1, 2])
         _ = try doc.classicDVI()
+    }
+
+    func testShipoutCounterChangesStayWithinNestedGroups() throws {
+        let preamble = #"""
+        \AtBeginShipout{\begingroup\advance\c@page-1\relax
+          {\advance\count0 by 4\relax\xdef\nestedpage{\the\c@page}}%
+          \xdef\lastpage{\the\count0}\endgroup\xdef\restoredpage{\the\c@page}}
+        """#
+        let body = #"""
+        \noindent A\newpage\typeout{Pages=\nestedpage/\lastpage/\restoredpage/\thepage}
+        \noindent B\newpage\typeout{Pages=\nestedpage/\lastpage/\restoredpage/\thepage}
+        \noindent C
+        """#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let result = try compile(preamble, profile: profile, body: body)
+            XCTAssertEqual(result.pages.count, 3)
+            XCTAssertTrue(result.messages.contains("Pages=4/0/1/2"), "\(result.messages)")
+            XCTAssertTrue(result.messages.contains("Pages=5/1/2/3"), "\(result.messages)")
+        }
+        for code in [#"\AtBeginShipout{\advance\c@page-1\relax}"#,
+                     #"\AtBeginShipout{\begingroup\global\count0=5\relax\endgroup}"#] {
+            XCTAssertThrowsError(try compile(code)) {
+                XCTAssertTrue(String(describing: $0).contains("Persistent page counter"), "\($0)")
+            }
+        }
+    }
+
+    private let pageAnchor = #"""
+    \let\defaultpatch\Hy@EveryPageBoxHook
+    \def\Hy@EveryPageBoxHook{\defaultpatch
+      \vbox to0pt{\kern\voffset\kern\topmargin\kern-1bp\relax
+        \hbox to0pt{\kern\hoffset\kern\oddsidemargin\kern-1bp\relax
+          \special{ps:SDict begin H.S end}\special{ps:SDict begin H.R end}%
+          \special{ps:SDict begin [/View [/XYZ H.V]/Dest (page.\the\c@page) cvn /DEST pdfmark end}\hss}\vss}}
+    """#
+
+    func testShippedPageAnchorsUseLiveFolioAndReaderOffsets() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let doc = try compile(pageAnchor, scale: scale)
+            let standard = try compile(pageAnchor, scale: scale, profile: .standard)
+            XCTAssertEqual(try doc.classicDVI(), try standard.classicDVI())
+            let targets = try XCTUnwrap(doc.dviHyperrefDestinations)
+            XCTAssertEqual(targets.map(\.nameHex), ["61", "62", "706167652e31", "706167652e32"])
+            XCTAssertEqual(targets.map(\.page), [1, 2, 1, 2])
+            var x: Int64 = 8_733_738, y: Int64 = 5_719_082
+            if let scale {
+                let frame = try ReaderPageFrame(ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: scale))
+                x = frame.physical(frame.left - 65_781)
+                y = frame.physical(frame.top - 37 * 65_536 - 65_781)
+            }
+            for (i, page) in doc.pages.enumerated() {
+                let markers = try XCTUnwrap(page.paintOrder).filter { $0.kind == "rule" }.map { page.rules[$0.index] }
+                let ordered = markers.dropFirst(i == 0 ? 2 : 1)
+                XCTAssertEqual(ordered.compactMap(\.dviHyperref).map(\.kind),
+                               [.start, .rectangle, .destination, .start, .anchor, .destination])
+                for rule in ordered.prefix(3) {
+                    XCTAssertEqual(rule.xSP, x)
+                    XCTAssertEqual(rule.ySP, y)
+                }
+            }
+        }
+    }
+
+    func testAnchorWrapperRejectsMalformedOrObservableContent() throws {
+        for change in [#"\kern1pt"#, #"\kern0pt\special{ps:SDict begin H.S end}"#,
+                       #"\write16{later}"#, #"X"#, #"\special{ps:unknown}"#, #"\vrule width1pt"#] {
+            let code = pageAnchor.replacingOccurrences(of: #"\special{ps:SDict begin H.R end}"#,
+                with: change + #"\special{ps:SDict begin H.R end}"#)
+            XCTAssertThrowsError(try compile(code), change)
+        }
+        for (old, replacement) in [
+            (#"H.R"#, #"H.S"#), (#"\hbox to0pt"#, #"\hbox to1pt"#),
+            (#"\vbox to0pt"#, #"\vbox to1pt"#), (#"\vss"#, #"\vfil"#),
+            (#"\vbox"#, #"\global\vbox"#), (#"\vss}}"#, #"\vss}\global}"#)
+        ] {
+            XCTAssertThrowsError(try compile(pageAnchor.replacingOccurrences(of: old, with: replacement)), old)
+        }
+    }
+
+    func testDocumentInfoRoundTripsByFieldAndNeverAsCode() throws {
+        let payload = DVIHyperrefSpecial.defaultInfo
+            .replacingOccurrences(of: "/Title ()", with: #"/Title (\376\377\156\057)"#)
+            .replacingOccurrences(of: "/Subject ()", with: "/Subject (Reader Test)")
+            .replacingOccurrences(of: "/Author ()", with: #"/Author (A\(B\))"#)
+            .replacingOccurrences(of: "/Keywords ()", with: #"/Keywords (\376\377\330\075\336\200)"#)
+        let info = try HDvipsDocumentInfo.parse(payload)
+        XCTAssertEqual([info.titleHex, info.subjectHex, info.authorHex, info.keywordsHex],
+                       ["feff6e2f", "5265616465722054657374", "41284229", "feffd83dde80"])
+        XCTAssertEqual(try HDvipsDocumentInfo.parse(info.payload()), info)
+        let plain = payload.replacingOccurrences(of: #"\376\377\156\057"#, with: "Writing")
+            .replacingOccurrences(of: #"A\(B\)"#, with: "Reader")
+            .replacingOccurrences(of: #"\376\377\330\075\336\200"#, with: "alpha")
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(pageAnchor, profile: profile, info: plain)
+            let records = doc.pages.flatMap(\.rules).compactMap { $0.dviHyperref?.documentInfo }
+            let record = try HDvipsDocumentInfo.parse(plain)
+            XCTAssertEqual(records, [record])
+            let exported = try doc.classicDVI()
+            XCTAssertNotNil(exported.range(of: Data(try record.payload().utf8)))
+            let bytes = try JSONEncoder().encode(doc)
+            let copy = try JSONDecoder().decode(PageDocument.self, from: bytes)
+            XCTAssertEqual(try copy.classicDVI(), exported)
+            for bad in ["feff", "feff002", "feffd800", "feff0000", "ff", "0d", "3A", String(repeating: "42", count: 1025)] {
+                let forged = String(decoding: bytes, as: UTF8.self)
+                    .replacingOccurrences(of: record.titleHex, with: bad)
+                XCTAssertNotEqual(Data(forged.utf8), bytes)
+                XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(forged.utf8)).classicDVI(), bad)
+            }
+        }
+        for invalid in [
+            plain + " other", plain.replacingOccurrences(of: "/Keywords", with: "/More"),
+            plain.replacingOccurrences(of: "Writing", with: "Title) run ("),
+            plain.replacingOccurrences(of: "dvips + Distiller", with: "Alternate"),
+            plain.replacingOccurrences(of: "Writing", with: String(repeating: "x", count: 1025))
+        ] {
+            XCTAssertThrowsError(try HDvipsDocumentInfo.parse(invalid))
+            XCTAssertThrowsError(try compile(info: invalid))
+        }
+    }
+
+    func testAnchorUsesBothKernsWithAlternatingAndReaderMargins() throws {
+        let patch = pageAnchor.replacingOccurrences(of: #"\kern\oddsidemargin"#,
+            with: #"\ifodd\c@page\kern\oddsidemargin\else\kern\evensidemargin\fi"#)
+        let prefix = #"\hoffset7pt\voffset-3pt\evensidemargin42pt"#
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let result = try compile(prefix + patch, scale: scale)
+            XCTAssertEqual(result.pages.count, 2)
+            for (index, page) in result.pages.enumerated() {
+                let box = try XCTUnwrap(page.rules.first { $0.dviHyperref?.kind == .rectangle })
+                var x: Int64 = 8_733_738 + (index.isMultiple(of: 2) ? 14 : -6) * 65_536
+                var y: Int64 = 5_719_082 - 6 * 65_536
+                // TeX adds the shipout displacement, and the anchor box
+                // explicitly inserts the same two kerns inside the page.
+                if let scale {
+                    let frame = try ReaderPageFrame(ReaderPageLayout(paperWidthMM: 105, paperHeightMM: 148,
+                        marginsMM: .init(top: 6.25, right: 8.5, bottom: 9.75, left: 7.125), textScalePercent: scale))
+                    // Reader subtracts one displacement in the margin
+                    // registers to keep the text area fixed on both sides.
+                    x = frame.physical(frame.left - 65_781 + 7 * 65_536)
+                    y = frame.physical(frame.top - 65_781 - 40 * 65_536)
+                }
+                XCTAssertEqual(box.xSP, x)
+                XCTAssertEqual(box.ySP, y)
+            }
+        }
+    }
+
+    func testNonpaintingLocalColorCannotAffectThePage() throws {
+        let start = #"\special{ps:SDict begin H.S end}"#
+        let push = #"\special{color push gray 0}"#
+        let local = pageAnchor.replacingOccurrences(of: start, with: push + start)
+        let balanced = local.replacingOccurrences(of: #"\hss"#, with: #"\special{color pop}\hss"#)
+        let original = try compile(pageAnchor)
+        let result = try compile(balanced)
+        XCTAssertEqual(result.dviHyperrefDestinations, original.dviHyperrefDestinations)
+        XCTAssertEqual(try result.classicDVI(), try original.classicDVI())
+        _ = try compile(body: #"\noindent A\special{color gray 0}B"#).classicDVI()
+        for invalid in [local, local.replacingOccurrences(of: push, with: #"\special{color gray 0}"#),
+                        local.replacingOccurrences(of: push, with: #"\special{color pop}"#)] {
+            XCTAssertThrowsError(try compile(invalid))
+        }
+    }
+
+    func testDocumentInformationMustBelongToTheProlog() throws {
+        let doc = try compile(pageAnchor)
+        let text = String(decoding: try JSONEncoder().encode(doc), as: UTF8.self)
+        let fields = #""documentInfo":{"titleHex":"61","subjectHex":"","authorHex":"","keywordsHex":""},"#
+        XCTAssertFalse(text.contains(#""documentInfo":"#))
+        XCTAssertFalse(text.contains(#""pageOffset":"#))
+        for (kind, extra) in [
+            ("distiller", fields), ("start", fields), ("packageProlog", #""documentInfo":null,"#),
+            ("distiller", #""pageOffset":null,"#),
+            ("rectangle", #""pageOffset":{"xSP":1,"ySP":0,"percent":100},"#)
+        ] {
+            let needle = #""kind":"\#(kind)""#
+            let bad = text.replacingOccurrences(of: needle, with: extra + needle)
+            XCTAssertNotEqual(text, bad)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(bad.utf8)).classicDVI(), kind)
+        }
     }
 
     func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {

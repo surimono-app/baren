@@ -43,6 +43,21 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   const scaled = structuredClone(first);
   for (const r of scaled.rules) r.xSP = r.ySP = 3789030;
   assert.match(await prerenderHTML(wrapped([scaled])), /data-baren-hdvips-docinfo="default"/);
+  const attributed = structuredClone(first);
+  const meta = {titleHex:'feff6e2f', subjectHex:'', authorHex:'41284229', keywordsHex:'feffd83dde80'};
+  attributed.rules[0].dviHyperref.documentInfo = meta;
+  assert.match(await prerenderHTML(wrapped([attributed])), /data-baren-hdvips-docinfo="hex:feff6e2f\/\/41284229\/feffd83dde80"/);
+  for (const bad of [null, {}, {...meta, authorHex:'ff'}, {...meta, titleHex:'feffd8000062'},
+                     {...meta, titleHex:'feffdc00'}, {...meta, keywordsHex:'feff0010'},
+                     {...meta, titleHex:'61'.repeat(1025)}, {...meta, titleHex:'feff'},
+                     {...meta, titleHex:'5c"/Title'}]) {
+    const record = structuredClone(first);
+    record.rules[0].dviHyperref.documentInfo = bad;
+    await assert.rejects(() => prerenderHTML(wrapped([record])));
+  }
+  const misplaced = structuredClone(first);
+  misplaced.rules[1].dviHyperref.documentInfo = meta;
+  await assert.rejects(() => prerenderHTML(wrapped([misplaced])));
   const shifted = structuredClone(first);
   for (const r of shifted.rules) {
     r.xSP = 5195039; r.ySP = 4539679;

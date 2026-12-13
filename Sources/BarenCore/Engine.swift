@@ -282,7 +282,7 @@ final class EngineJob {
     var dviHeaderFiles: [String] = []
     var hdvipsPaper: PDFMediaRegisters?
     var hdvipsFirstPage: DVIHyperrefSpecial?
-    var hdvipsPagePatches: [DVIHyperrefSpecial] = []
+    var hdvipsPagePatches: [HDvipsPagePatch] = []
     var dviPGFPrologs: [Int] = []
     var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
@@ -375,6 +375,7 @@ final class EngineJob {
     var standardOutputDimensions: StandardOutputDimensions?
     var pageProbeIndex = 0
     var localPageUpdates: Set<Int> = []
+    var localShipoutPageDepth: Int?
     var counterChildren: [String: Set<String>] = [:]
     var pageChildRegisters: Set<Int> = []
     var isApplyingPageCounterActions = false
@@ -383,6 +384,7 @@ final class EngineJob {
     // A nonpainting shipout layer has its own box-measurement layout. It
     // must never advance the suspended document page builder.
     var isPackingStandardOutputLayer = false
+    var isPackingHDvipsPageAnchor = false
     // The outer page is detached while a captured native column is packed
     // and its live helper executes in a separate measurement layout.
     var isMeasuringNativeColumn = false

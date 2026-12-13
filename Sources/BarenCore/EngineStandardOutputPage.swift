@@ -261,6 +261,19 @@ extension EngineJob {
                 try drainStandardOutputActions()
                 return
             }
+            // Hyperref temporarily decrements the folio inside a group to
+            // decide whether another PageLabels entry is needed. Keep these
+            // assignments on TeX's save stack, off the suspended builder.
+            guard localShipoutPageDepth == nil, let page = io.shippingPage else {
+                throw fail("Missing physical page for hdvips shipout")
+            }
+            let oldPage = state.counts[0]
+            localShipoutPageDepth = saved.count
+            state.counts[0] = page
+            defer {
+                localShipoutPageDepth = nil
+                state.counts[0] = oldPage
+            }
             let count = hdvipsPagePatches.count
             try scanStandardOutputActions { token in
                 if primitiveName(token) == "setbox" {
@@ -274,7 +287,8 @@ extension EngineJob {
                 }
                 try execute(token)
             }
-            guard hdvipsPagePatches.count == count + 1 else {
+            guard hdvipsPagePatches.count == count + 1, localShipoutPageDepth == saved.count,
+                  state.counts[0] == page else {
                 throw fail("Expected one hdvips wrapper per physical shipout")
             }
         }
