@@ -403,7 +403,8 @@ extension EngineJob {
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
-        let textTables = kernel.state.definitions.filter { base.definitions[$0.key] == nil }
+        let additions = kernel.state.definitions.entries.lazy.filter { base.definitions[$0.key] == nil }
+        let textTables = Dictionary(uniqueKeysWithValues: additions.map { ($0.key, $0.value) })
         let names = ["baren@endformattabular", "baren@formattabular", "endtabular*", "tabular*",
                      "extracolsep", "@tabular", "@tabarray", "@array", "cline", "@cline"]
         guard Set(textTables.keys) == Set(names.map(TeXSymbol.control)) else {
@@ -420,7 +421,7 @@ extension EngineJob {
     private static let initialFormat: Result<TeXState, Error> = Result {
         var state = EngineJob.initialState
         let kernel = try EngineJob.kernelConditionals.get().state
-        state.definitions.merge(kernel.definitions) { current, _ in current }
+        state.definitions.fillMissing(from: kernel.definitions)
         state.tokenLists[outputRegister] = try formatOutputRoutine.get()
         state.counts.merge(kernel.counts) { current, _ in current }
         state.numberedDimensions.merge(kernel.numberedDimensions) { current, _ in current }
@@ -450,7 +451,7 @@ extension EngineJob {
     }
 
     static let kernelCountRegisters: Result<Set<Int>, Error> = Result {
-        Set(try kernelConditionals.get().state.definitions.values.compactMap { meaning -> Int? in
+        Set(try kernelConditionals.get().state.definitions.entries.compactMap { _, meaning -> Int? in
             if case .countRegister(let index) = meaning { return index }
             return nil
         }).union([0])

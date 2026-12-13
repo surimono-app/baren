@@ -106,11 +106,11 @@ extension EngineJob {
     // Parse only our fixed declarations in a separate, primitive-only job.
     // This preserves macro flags, argument delimiters and source newlines;
     // no document macro is expanded to decide whether it can be omitted.
-    private static let japaneseOutputFontPatterns: Result<[TeXSymbol: TeXMeaning], Error> = Result {
+    private static let japaneseOutputFontPatterns: Result<TeXDefinitions, Error> = Result {
         try JobDeadline.initializeShared(makeJapaneseOutputFontPatterns)
     }
 
-    private static func makeJapaneseOutputFontPatterns() throws -> [TeXSymbol: TeXMeaning] {
+    private static func makeJapaneseOutputFontPatterns() throws -> TeXDefinitions {
         let parser = EngineJob(project: try ProjectInputs(files: [:]))
         parser.state.categories["@"] = 11
         let declarations = #"""
@@ -304,11 +304,11 @@ extension EngineJob {
     // Recognize the indexed size selector and local spacing assignments
     // separately from the live size table. Never execute class code to
     // decide whether those temporary assignments can be elided.
-    private static let indexedOutputPatterns: Result<[TeXSymbol: TeXMeaning], Error> = Result {
+    private static let indexedOutputPatterns: Result<TeXDefinitions, Error> = Result {
         try JobDeadline.initializeShared(makeIndexedOutputPatterns)
     }
 
-    private static func makeIndexedOutputPatterns() throws -> [TeXSymbol: TeXMeaning] {
+    private static func makeIndexedOutputPatterns() throws -> TeXDefinitions {
         let parser = EngineJob(project: try ProjectInputs(files: [:]))
         parser.state.categories["@"] = 11
         let patterns = #"""

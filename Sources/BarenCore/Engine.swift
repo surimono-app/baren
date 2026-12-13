@@ -109,7 +109,8 @@ struct TeXState {
     // Any direct edit invalidates learned boundaries. Only defineSymbol
     // may preserve the stamp after comparing the old and new branch roles.
     var branchMeanings: BranchMeanings?
-    var definitions: [TeXSymbol: TeXMeaning] = [:] {
+    // Keep the observer independent of oldValue so a unique table can mutate in place.
+    var definitions = TeXDefinitions() {
         didSet { branchMeanings = nil }
     }
     // A lookup of an absent csname creates relax without an explicit TeX

@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 125376,
-      "sha256": "b684051b37dfcfb273a5298a98492e3a23cd1481e17d072940ed2c69a6d4eaa7",
+      "bytes": 125452,
+      "sha256": "6820a447706eec3bb8a339a93087ef4382c7a4622f635efdbc7a73c2d26b1bd7",
       "mode": "100644"
     },
     {
@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 31139,
-      "sha256": "5a8586c3f570c6966b565992b430342da90b911a1c9f64d8da175aceedb03aaa",
+      "bytes": 31237,
+      "sha256": "72f6ffe3891748bdfdee460d450dea4d90d932d6e4219506209fccdf3a1191c6",
       "mode": "100644"
     },
     {
@@ -1990,14 +1990,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 46365,
-      "sha256": "fd4f9b564ae03e2de2f91a5c7243af73db3b9bfb5badca02a12d97dce4136c14",
+      "bytes": 46329,
+      "sha256": "c83fd95cb11473f63140c3956c8c2b252fff97cc521fb3fea0f0308ef80bbcc4",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputLayers.swift",
-      "bytes": 12388,
-      "sha256": "dbddd97b9700cf0f113f29c9337577e836c1e88f49de961120bc6bb104ea941b",
+      "bytes": 12396,
+      "sha256": "eb9a4a6d09cff3b0db9f228133ce8c888b8137d178e712dbf33a073075b796a2",
       "mode": "100644"
     },
     {
@@ -4491,6 +4491,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/TeXDefinitions.swift",
+      "bytes": 1450,
+      "sha256": "88f8c7b54578ec9b0e8c1027adb757ec8c3d4bd8544743f28949edfcf83a9983",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/TeXDimensionFormat.swift",
       "bytes": 753,
       "sha256": "6b13e596b324fbfe420a9912de6b9b9a1ed0cf3a729e514e741d9e788dea1ebf",
@@ -4890,6 +4896,12 @@
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
       "bytes": 6169,
       "sha256": "2295c4627dd961597649362f74be3586c1a127b9e7c3c5d03d344d567b26c46a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/DefinitionTableTests.swift",
+      "bytes": 5175,
+      "sha256": "25e66a0121d4c9424289a3c974d2d3aa9244c9c958122541310750dcef60d90b",
       "mode": "100644"
     },
     {
