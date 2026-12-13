@@ -128,6 +128,10 @@ extension EngineJob {
         for (name, symbol) in MathSymbol.named.sorted(by: { $0.key < $1.key }) {
             lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
         }
+        for arrow in MathDelimiterCode.verticalArrows {
+            let code = String(arrow.value, radix: 16, uppercase: true)
+            lines.append("\\protected\\def\\" + arrow.name + "{\\delimiter\"3" + code + " }")
+        }
         for (name, op) in LargeMathOperator.named.sorted(by: { $0.key < $1.key }) where name != "int" && name != "oint" {
             lines.append("\\mathchardef\\" + name + "=" + String(0x1300 + Int(op.slot)) + "\\relax")
         }

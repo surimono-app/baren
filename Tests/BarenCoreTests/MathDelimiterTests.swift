@@ -109,4 +109,29 @@ final class MathDelimiterTests: XCTestCase {
             XCTAssertEqual(doc.messages, ["D=901,327680","D=300,458752","D=901,327680"])
         }
     }
+
+    func testVerticalArrowsUseRelationSpacingAndExtensibleRecipes() throws {
+        let fixed = try math(#"a\uparrow b\downarrow c\updownarrow d"#)
+        XCTAssertEqual(fixed.runs.map(\.texSlot), [97, 34, 98, 35, 99, 108, 100])
+        XCTAssertEqual(fixed.runs.map(\.xSP), [0, 528456, 1038177, 1501475, 2011196, 2476847, 2986568])
+        let pairs = [("uparrow", "downarrow", "↑x↓", [120, 121]),
+                     ("Uparrow", "Downarrow", "⇑x⇓", [126, 127]),
+                     ("updownarrow", "Updownarrow", "↕x⇕", [120, 127])]
+        for (left, right, text, ends) in pairs {
+            let tall = try math(#"\left\\#(left) x\vrule width0pt height47pt depth23pt\right\\#(right)"#)
+            XCTAssertEqual(tall.runs.map(\.text).joined(), text)
+            let pieces = tall.runs.filter { $0.texFont == "cmex10" }.compactMap(\.texSlot)
+            XCTAssertGreaterThan(pieces.count, 4)
+            XCTAssertEqual(pieces.first.map(Int.init), ends.first)
+            XCTAssertEqual(pieces.last.map(Int.init), ends.last)
+        }
+    }
+
+    func testBracketNamesMatchLiteralDelimitersWithoutTheFormat() throws {
+        let named = try math(#"\left\lbrack\frac{a}{b}\right\rbrack"#)
+        let literal = try math(#"\left[\frac{a}{b}\right]"#)
+        XCTAssertEqual(named.runs, literal.runs)
+        XCTAssertEqual(named.rules, literal.rules)
+        XCTAssertEqual(named.widthSP, literal.widthSP)
+    }
 }

@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\let\savedarrow\downarrow
+\def\downarrow{=}
+\noindent $a\savedarrow b\downarrow c$\par
+\noindent $\left\savedarrow {a\over b}\right.$\par
+\begingroup\def\odot{+}\noindent $x\odot y$\par\endgroup
+\noindent $x\odot y$\par
+\end{document}

@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "arrows.tex": {
+      "sha256": "9baa606d590076e37975bc12f9e1084882f91ab0e96f88323db9727bef6bad09",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "bindings.tex": {
+      "sha256": "784e4c81edbbb568b49494569508d5b6c58cb43a2921eb61af04bed68cbeb224",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "brackets.tex": {
+      "sha256": "7d5d36a0b163674d77fe0b9b1ecb47544c62fa63e60b68d58d3cd56c213467f8",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "endline-meaning.tex": {
+      "sha256": "b268c55721763912e95d07276cf0b379c83cdb15b418f7f27c3187f25ea97286",
+      "exit": 0,
+      "trace": [
+        "SYM=macro:->\\ /macro:->\\ /macro:->[/macro:->]"
+      ],
+      "errors": []
+    },
+    "endline.tex": {
+      "sha256": "3f758dff4b562845d948b4dfd62509341a40dbe0941d448a0dc4dd1dc33cc38a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "extensible.tex": {
+      "sha256": "af35cc167b49d01ae2e0cf31bd736cca92dcddf2967e359376169a01d3831628",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "meaning.tex": {
+      "sha256": "37b39c8d53d2751fec120f5530402fab756a2d296aca7fa2915dca8ce85db3c9",
+      "exit": 0,
+      "trace": [
+        "SYM=\\mathchar\"2208/\\mathchar\"220C",
+        "SYM=\\protected macro:->\\delimiter \"3223379 /\\protected macro:->\\delimiter \"326D377 "
+      ],
+      "errors": []
+    },
+    "nested.tex": {
+      "sha256": "ad6ef72337746a7a31cbec51ae7b4803c10a0641014177cc38996f2d9bf40813",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "operators.tex": {
+      "sha256": "a0aa85d817cf94b4a34c8358db0d95205a4affd5aa1ff03d69e42cc7d47aef92",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "token-tests.tex": {
+      "sha256": "ccba10d5b677965130507a9b32c5ef3131bcbe607a24d66835d40ef7889e9446",
+      "exit": 0,
+      "trace": [
+        "SYM=macro:->\\downarrow \\Uparrow ",
+        "SYM=same"
+      ],
+      "errors": []
+    }
+  }
+}

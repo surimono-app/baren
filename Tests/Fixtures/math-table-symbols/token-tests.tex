@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\edef\saved{\downarrow\Uparrow}
+\typeout{SYM=\meaning\saved}
+\ifx\^^M\^^I\typeout{SYM=same}\else\typeout{SYM=different}\fi
+\noindent $p\saved q\quad {\oplus}^{2}_{z}$\par
+\noindent $\displaystyle\left\downarrow\frac{y^3}{x}\right\uparrow$\par
+\end{document}

@@ -616,8 +616,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 43621,
-      "sha256": "dec4c2fca30f62691ccc170c5143b0f9274f5a030c8654dc2aa07e913bbaa0f3",
+      "bytes": 43880,
+      "sha256": "9e354a775e47ed7b9eeab45898d36af00ad621234777b1d745c020e204302825",
       "mode": "100644"
     },
     {
@@ -1732,8 +1732,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 11734,
-      "sha256": "a0f58f69124ee716016cbe669a670fb4d90851ec14b8173472ac88c8239980c8",
+      "bytes": 11965,
+      "sha256": "ad6a6049494e51f5c9638c66412bac9aa3daba4254442c2ca37ab09eac59379c",
       "mode": "100644"
     },
     {
@@ -2350,8 +2350,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 11719,
-      "sha256": "22f6344eadb16558bfb90eb97a76d9578a616e50056992610a9dd1d56aafc549",
+      "bytes": 12438,
+      "sha256": "8b037e0d19b49f9035e487e875b8e686116b4e8c2c5999f3f5122d351e9a846a",
       "mode": "100644"
     },
     {
@@ -2380,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/MathSymbols.swift",
-      "bytes": 5103,
-      "sha256": "39bd987b740808e63766c670288ae62e0e84ffc76f8474411303e7dc432f1f74",
+      "bytes": 5259,
+      "sha256": "d1220abb0e5301d87a94a784f68dec98a435872e56f0629cdb066ede78915c3f",
       "mode": "100644"
     },
     {
@@ -4972,8 +4972,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathCharacterCommandTests.swift",
-      "bytes": 2430,
-      "sha256": "0d90425fe999313715767df406880e3f8fed1044b019d2aff25922daac7bbcfb",
+      "bytes": 3615,
+      "sha256": "866b54a80c3d71405d4d560fd10872e3de28a45dcf489847989f2131a9c02c23",
       "mode": "100644"
     },
     {
@@ -4990,8 +4990,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathDelimiterTests.swift",
-      "bytes": 6398,
-      "sha256": "8cbcfaafaf0969e57e9de9ad4e8d90063b2bfae05f269a963335e6961c9b2ca9",
+      "bytes": 7828,
+      "sha256": "8017051a855833ca7d311f3f0e086453e3d562a214f222a2bfaa924daa49381a",
       "mode": "100644"
     },
     {
@@ -18825,6 +18825,78 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-table-symbols/README.md",
+      "bytes": 784,
+      "sha256": "e01d49a7247de038d703eba3104a1d0a7c9576e349da1222fc88476f0e002f27",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/arrows.tex",
+      "bytes": 289,
+      "sha256": "9baa606d590076e37975bc12f9e1084882f91ab0e96f88323db9727bef6bad09",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/bindings.tex",
+      "bytes": 294,
+      "sha256": "784e4c81edbbb568b49494569508d5b6c58cb43a2921eb61af04bed68cbeb224",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/brackets.tex",
+      "bytes": 278,
+      "sha256": "7d5d36a0b163674d77fe0b9b1ecb47544c62fa63e60b68d58d3cd56c213467f8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/endline-meaning.tex",
+      "bytes": 182,
+      "sha256": "b268c55721763912e95d07276cf0b379c83cdb15b418f7f27c3187f25ea97286",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/endline.tex",
+      "bytes": 137,
+      "sha256": "3f758dff4b562845d948b4dfd62509341a40dbe0941d448a0dc4dd1dc33cc38a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/expected.json",
+      "bytes": 2626,
+      "sha256": "8093252472e3f17538d58043fc551c9248a0c649770e6b0cbf3dc57d1a94e5da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/extensible.tex",
+      "bytes": 245,
+      "sha256": "af35cc167b49d01ae2e0cf31bd736cca92dcddf2967e359376169a01d3831628",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/meaning.tex",
+      "bytes": 236,
+      "sha256": "37b39c8d53d2751fec120f5530402fab756a2d296aca7fa2915dca8ce85db3c9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/nested.tex",
+      "bytes": 283,
+      "sha256": "ad6ef72337746a7a31cbec51ae7b4803c10a0641014177cc38996f2d9bf40813",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/operators.tex",
+      "bytes": 265,
+      "sha256": "a0aa85d817cf94b4a34c8358db0d95205a4affd5aa1ff03d69e42cc7d47aef92",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-table-symbols/token-tests.tex",
+      "bytes": 317,
+      "sha256": "ccba10d5b677965130507a9b32c5ef3131bcbe607a24d66835d40ef7889e9446",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/message-catalog/declarations.tex",
       "bytes": 543,
       "sha256": "3940e4c8e0a78e4c57c18a662a034c760f78fb6e21c7a27ae5c344384b43b342",
@@ -32112,6 +32184,12 @@
       "path": "Tools/verify_math_alphabet_bindings.py",
       "bytes": 1931,
       "sha256": "c184e938c1f5c5a98ae79fd15af848a5235b9825c05afe7cf7628047fa3660a5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_table_symbols.py",
+      "bytes": 1567,
+      "sha256": "2a882d07ef4ad1cd2b0d891e05d1cf5f709493b72447d88a5af46b908a561f42",
       "mode": "100644"
     },
     {

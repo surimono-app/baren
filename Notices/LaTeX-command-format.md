@@ -29,6 +29,7 @@ The following mappings identify the source and scope of the ported definitions. 
 | `EngineConditionals.swift` | `ltpage.dtx` standard page styles; `ltsect.dtx` author separation; `ltlist.dtx` list state; `ltthm.dtx` theorem counters; `lterror.dtx` and `ltfiles.dtx` warnings, notices, and `typeout`; `ltplain.dtx` slash, escaped endline and tab, and bracket commands; `ltdefns.dtx` protected command conversion. |
 | `EngineConditionals.swift` document metadata | `ltmeta.dtx` pre-activation `IfDocumentMetadataTF`. Original copyright for this portion is Copyright (C) 2021–2025 Frank Mittelbach, The LaTeX Project. |
 | `EngineCenter.swift`, `TextTabular.swift` | `lttab.dtx` standard column templates, boxes, and rules, connected to Swift layout; `ltmiscen.dtx` centered line breaking. |
+| `MathCM.swift`, `MathSymbols.swift`, `EngineMathFormat.swift` | `fontdef.dtx` and the generated `fontmath.ltx` supply circled operators and the small and extensible vertical arrows. Baren shares the delimiter codes between the format and the math parser. |
 | `MathLayout.swift`, `MathCM.swift` | `fontmath.ltx` standard mathematical sizes and the corresponding `ltfssbas.dtx`, `ltfsstrc.dtx`, and font-definition declarations. |
 | `EngineIndex.swift` | `ltidxglo.dtx` and `ltspace.dtx` index input and margin behavior. |
 | `EngineBibliography.swift` | `ltbibl.dtx` citation and bibliography commands. |
