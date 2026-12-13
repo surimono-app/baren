@@ -70,6 +70,8 @@ struct PGFDriver {
     }
     private var suspendedPictures: [SuspendedPicture] = []
     private var nestedInitialState: Graphics?
+    private var pdfStack: [(x: Int64, y: Int64, state: Graphics)] = []
+    private var pdfClipPending = false
     private var entryInk: RGBComponents?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
@@ -132,24 +134,33 @@ struct PGFDriver {
             }
             if step.kind == "pgfInk" {
                 let color = step.ink ?? (step.index >= 0 ? RGBComponents(packed: step.index) : nil)
-                if picture { state.rgb = color }
+                if !pdfStack.isEmpty {
+                    guard state.path.isEmpty else { throw error("PDF ink inside a path is unsupported") }
+                    state.strokeColor = color
+                    state.fillColor = color
+                } else if picture { state.rgb = color }
                 else { entryInk = color }
                 continue
             }
             if step.kind == "run" {
-                if picture {
+                if picture || !pdfStack.isEmpty {
                     guard page.runs[step.index].link == nil else {
                         throw error("Links inside a PGF text box are unsupported")
                     }
                     let offset = try textBoxTranslation()
                     page.runs[step.index] = page.runs[step.index].offset(byX: offset.x, y: offset.y)
-                    page.runs[step.index].setInk(state.rgb)
+                    page.runs[step.index].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
                 } else { page.runs[step.index].setInk(entryInk) }
                 painted.append(step)
                 continue
             }
             guard step.kind == "rule" else { painted.append(step); continue }
             let marker = page.rules[step.index]
+            if !pdfStack.isEmpty, let special = marker.pgf {
+                guard case .pdfLiteral = special.body else {
+                    throw EngineDiagnostic(point: special.source, reason: "Mixed graphics inside a PDF drawing")
+                }
+            }
             if let special = marker.pgf, case .pageTransform(let node) = special.body, section || picture {
                 let kind = node.body.isScale ? "scale" : "rotation"
                 throw EngineDiagnostic(point: special.source, reason: "Graphics \(kind) inside an active PGF section is unsupported")
@@ -170,14 +181,14 @@ struct PGFDriver {
                 guard picture || suspendedPictures.isEmpty else {
                     throw error("DVI metadata during an incomplete nested PGF picture")
                 }
-                if picture {
+                if picture || !pdfStack.isEmpty {
                     guard marker.rotationAnchorID == nil, marker.documentView == nil,
                           marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
                     }
                     let offset = try textBoxTranslation()
                     rules[ruleIndices[step.index]] = marker.offset(byX: offset.x, y: offset.y)
-                    rules[ruleIndices[step.index]].setInk(state.rgb)
+                    rules[ruleIndices[step.index]].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
                 } else { rules[ruleIndices[step.index]].setInk(entryInk) }
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 continue
@@ -248,6 +259,10 @@ struct PGFDriver {
                         picture = true
                     }
                 }
+            case .pdfLiteral(let commands):
+                let count = paths.count
+                try drawPDF(commands, at: marker, paths: &paths)
+                for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             case .draw(let commands):
                 guard section else { throw error("PGF drawing outside a picture section") }
                 let count = paths.count
@@ -255,12 +270,85 @@ struct PGFDriver {
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             }
         }
+        guard pdfStack.isEmpty else { throw error("Unclosed PDF drawing state") }
         guard !picture, !section, saved.isEmpty, pendingCallback == nil, textBoxStage == nil,
               suspendedPictures.isEmpty, nestedInitialState == nil else { throw error("Unclosed PGF picture or graphics state") }
         origin = nil
         page.rules = rules
         page.paths = paths.isEmpty ? nil : paths
         page.paintOrder = painted
+    }
+
+    // In the supported set-origin form of pdfliteral, the outer q and Q
+    // use the same TeX point. PDF q/Q do not save a path. Keep them outside
+    // path construction, with separate stroke and nonstroking color.
+    private mutating func drawPDF(_ commands: [PDFDrawing], at marker: PageRule,
+                                  paths: inout [PagePath]) throws {
+        guard !picture, !section, suspendedPictures.isEmpty else {
+            throw error("PDF content inside a PostScript picture is unsupported")
+        }
+        try charge(commands.count)
+        for command in commands {
+            if pdfStack.isEmpty {
+                guard command == .save else { throw error("PDF drawing requires an initial q") }
+                origin = (marker.xSP, marker.ySP)
+                state = Graphics()
+                state.fillColor = entryInk
+                state.strokeColor = entryInk
+            } else if origin?.x != marker.xSP || origin?.y != marker.ySP {
+                // pdfTeX shifts its origin to the current position. For a
+                // translated CTM this commutes with the local translation.
+                // Q discards the CTM and must return to the matching q.
+                let t = state.transform
+                guard state.path.isEmpty, command == .restore ||
+                        (t.a == 1 && t.b == 0 && t.c == 0 && t.d == 1) else {
+                    throw error("Moving a transformed or unfinished PDF path is unsupported")
+                }
+                origin = (marker.xSP, marker.ySP)
+            }
+            if pdfClipPending, command != .geometry(.newPath) {
+                throw error("Expected n after a PDF clipping path")
+            }
+            switch command {
+            case .geometry(.move), .geometry(.line), .geometry(.curve), .geometry(.closePath),
+                 .geometry(.rectangle), .geometry(.newPath), .paint, .clip: break
+            default:
+                guard state.path.isEmpty else { throw error("Unexpected operator inside a PDF path") }
+            }
+            switch command {
+            case .save:
+                guard pdfStack.count < 64 else { throw error("PDF drawing state limit exceeded") }
+                pdfStack.append((marker.xSP, marker.ySP, state))
+            case .restore:
+                guard let prior = pdfStack.popLast(), prior.x == marker.xSP, prior.y == marker.ySP else {
+                    throw error("PDF drawing must return to its saved origin")
+                }
+                state = prior.state
+                if pdfStack.isEmpty { origin = nil }
+            case .clip(let evenOdd):
+                guard !state.path.isEmpty else { throw error("Empty PDF clipping path") }
+                try execute([.clip(evenOdd)], paths: &paths)
+                pdfClipPending = true
+            case let .color(ink, stroke):
+                if stroke { state.strokeColor = ink } else { state.fillColor = ink }
+            case .geometry(let op):
+                try execute([op], paths: &paths)
+                pdfClipPending = false
+            case let .paint(style, thenStroke):
+                guard !state.path.isEmpty else { throw error("Empty PDF drawing path") }
+                if style != .stroke {
+                    state.rgb = state.fillColor
+                    paths.append(try paintedPath(style))
+                }
+                if style == .stroke || thenStroke {
+                    state.rgb = state.strokeColor
+                    let path = try paintedPath(.stroke)
+                    guard path.widthSP > 0 else { throw error("PDF stroke width outside supported range") }
+                    paths.append(path)
+                }
+                state.path.removeAll(keepingCapacity: false)
+            }
+        }
     }
 
     private mutating func execute(_ commands: [PGFCommand], paths: inout [PagePath]) throws {
@@ -287,7 +375,7 @@ struct PGFDriver {
                 }
                 continue
             }
-            guard picture else { throw error("PGF command outside active picture") }
+            guard picture || !pdfStack.isEmpty else { throw error("PGF command outside active picture") }
             switch op {
             case .open: break
             case .beginTextBox:
@@ -380,6 +468,13 @@ struct PGFDriver {
     }
 
     private func textBoxTranslation() throws -> (x: Int64, y: Int64) {
+        if !pdfStack.isEmpty {
+            let t = state.transform
+            guard t.a == 1, t.b == 0, t.c == 0, t.d == 1, state.clips.isEmpty, state.path.isEmpty else {
+                throw error("PDF text or rule requires an unclipped translation and an empty path")
+            }
+            return (try scaled(t.x), -(try scaled(t.y)))
+        }
         guard textBoxStage == .text, !section else {
             throw error("DVI text or rules inside an active PGF section are unsupported")
         }

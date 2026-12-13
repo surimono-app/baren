@@ -8,6 +8,7 @@ public struct PGFSpecial: Sendable, Equatable {
         case begin, end
         case object(Int, [PGFCommand])
         case draw([PGFCommand])
+        case pdfLiteral([PDFDrawing])
         case pageTransform(GraphicsTransformSpecial)
     }
     let body: Body
