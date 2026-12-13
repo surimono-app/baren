@@ -6946,8 +6946,8 @@
     },
     {
       "path": "Tests/Fixtures/box-leaders/expected.json",
-      "bytes": 78663,
-      "sha256": "57de98b4677879213a1d7d743642a7c11a9d9c20cf43da000973950ae42bc981",
+      "bytes": 78893,
+      "sha256": "6f8d6bf3f88985a39662d9a00a1837549c8b0e81b46bbd846fbed10ff99dce1c",
       "mode": "100644"
     },
     {
@@ -34744,8 +34744,8 @@
     },
     {
       "path": "Tools/verify_math_box_destinations.py",
-      "bytes": 7869,
-      "sha256": "2caba0253def28b0073e46900c44090602f46fb176a6d8b8551328eb82b5dbd8",
+      "bytes": 8629,
+      "sha256": "9752aafb3c75f431c99ac08766280b51ed34e2c62284624d012dc5c713cea5c5",
       "mode": "100644"
     },
     {

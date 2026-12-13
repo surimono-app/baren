@@ -414,6 +414,7 @@
       "glyphs": 9,
       "rules": 0,
       "rejection": "A mark or anchor in vertical leaders is unsupported",
+      "pdftexRejection": "<Baren kernel>:5357:15: Unsupported default page-style ink: 0 g 0 G\n  while reading color-tile.tex:4:16",
       "probes": []
     },
     "column-inbox.tex": {
@@ -2052,6 +2053,7 @@
       "glyphs": 12,
       "rules": 5,
       "rejection": "A mark or anchor in vertical leaders is unsupported",
+      "pdftexRejection": "special.tex:4:35: DVI specials are unsupported in the pdftex profile",
       "probes": []
     },
     "split-discards.tex": {

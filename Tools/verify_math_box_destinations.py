@@ -75,9 +75,21 @@ def compare(cli, wasm, dist, folder, source, expected, pages, profile):
     out = folder / 'native'
     native = execute([cli, 'build', *args, '--emit', 'json,dvi' if profile == 'dvi' else 'json', '-o', out])
     failure = expected['rejection']
+    # The direct profile can reject an input before the leader is built.
+    # This override is permitted only on an existing negative fixture. Pin
+    # the complete diagnostic, including the source location and call stack.
+    direct_stop = expected.get('pdftexRejection')
+    if direct_stop is not None:
+        check(failure and isinstance(direct_stop, str) and direct_stop.strip(),
+              'A direct profile stop requires a negative fixture and a diagnostic')
+        if profile == 'pdftex':
+            failure = direct_stop
     outputs = None
     row = dict(case=source.name, profile=profile, expectedStop=failure)
     if failure:
+        if profile == 'pdftex' and direct_stop is not None:
+            check(native.stderr == b'baren: ' + direct_stop.encode() + b'\n',
+                  'Direct profile diagnostic changed: ' + repr(native.stderr[:300]))
         check(native.returncode == 1 and native.stderr.startswith(b'baren: ')
               and failure.encode() in native.stderr and not (out / 'pages.json').exists(),
               'Expected explicit stop: ' + repr(native.stderr[:300]))
