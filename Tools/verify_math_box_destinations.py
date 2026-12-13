@@ -35,6 +35,15 @@ def geometry_hash(pages):
     return hashlib.sha256(data).hexdigest()
 
 
+def check_probes(lines, expected, folder=None):
+    if 'probes' in expected:
+        check([line for line in lines if line.startswith('PROBE:')] == expected['probes'],
+              'Saved positions or write order differ')
+    if folder is not None:
+        for name in expected.get('absentOutputs', []):
+            check(not (folder / name).exists(), 'Leader opened a suppressed output file')
+
+
 def original(source, expected, folder, runtime, dist):
     folder.mkdir(parents=True)
     shutil.copyfile(source, folder / source.name)
@@ -45,6 +54,7 @@ def original(source, expected, folder, runtime, dist):
         for _ in range(expected.get('passes', 1)):
             process = execute([*flags, '-jobname=' + job, entry], cwd=folder, env=env)
             check(process.returncode == 0, repr(process.stdout[-500:]))
+        check_probes(process.stdout.decode('utf-8', errors='replace').splitlines(), expected, folder)
         check(labels(folder / (job + '.aux')) == expected['labels'], 'Reference label writes changed')
     pages = geometry(RotationDVI(folder / 'plain.dvi', dist).run())
     check(geometry_hash(pages) == expected['geometrySHA256'], 'Reference DVI geometry changed')
@@ -75,6 +85,9 @@ def compare(cli, wasm, dist, folder, source, expected, pages, profile):
         check(native.returncode == 0, repr(native.stderr[:300]))
         doc = json.loads((out / 'pages.json').read_bytes())
         aux = json.loads((out / 'current/auxiliary.json').read_bytes())
+        check_probes(doc.get('messages', []), expected)
+        for name in expected.get('absentOutputs', []):
+            check(name not in aux['files'], 'Leader executed a deferred stream operation')
         check(aux['status'] in ('stable', 'singlePass') and not aux['unresolved'], 'Auxiliary not settled')
         check(geometry(doc['pages']) == pages, 'Geometry or paint order differs')
         anchors = [[n, a['id'], a['xSP'], a['ySP']]

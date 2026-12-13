@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\def\report{\typeout{PROBE:position=\the\pdflastxpos,\the\pdflastypos}}\def\hidden{\pdfsavepos\write16{PROBE:BAD}}
+\begin{document}
+\setbox0\hbox{Xg\hidden}\noindent A\vbox{\cleaders\copy0\vskip44pt}\label{end}B
+\clearpage\report\noindent Y
+\end{document}

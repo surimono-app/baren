@@ -1,0 +1,5 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\begin{document}
+\newwrite\probe\noindent A\vbox{\cleaders\hbox{X\openout\probe=ghost.tmp\write\probe{PROBE:BAD}\closeout\probe}\vskip45pt}B
+\end{document}

@@ -6687,6 +6687,960 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/box-leaders/adjusted-depth.tex",
+      "bytes": 171,
+      "sha256": "aaf2b5fb70c28ed5fd6e6023a0af87af00bfd9119c9d06c55a6d495808b87476",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/align-width.tex",
+      "bytes": 209,
+      "sha256": "c65267763a254a35e4e5387a8732c7ad571fcf656919ff0872bc2cee4c06b9f6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/answer.tex",
+      "bytes": 284,
+      "sha256": "e48d28e10908c1a83ceca43972d29793328eed68e32ca7f63ca915f65f053dc9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hbox.tex",
+      "bytes": 183,
+      "sha256": "99fd0d090eea6e0c77f27ae7a66932c9c0c8e0993b47f7a03e08de6f91d139e8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hcopy.tex",
+      "bytes": 165,
+      "sha256": "2216f07d5613500cb9998351b7e15727d56914df7a7fa553c3b229cbcc48d83f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hfill.tex",
+      "bytes": 186,
+      "sha256": "a53171225219b62f92911a08546d0839b9d2c43a5a079586f6d23002fac4d1a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hnegative.tex",
+      "bytes": 191,
+      "sha256": "7b8051b31b7efc31e353d3b13ce498bf086f39f833ac95c84b8c5c025f24692b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hrepack.tex",
+      "bytes": 233,
+      "sha256": "42dabf9c4cfd565f495cda4c536866be8f75be8f5d341787f67d64ab224e15fe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hrule.tex",
+      "bytes": 178,
+      "sha256": "aa6d1d3d04139425175a0ae2b0e7976a0bc37aa856ddfba7bcad9940c38ca34b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hrulefill.tex",
+      "bytes": 161,
+      "sha256": "491d25241e81cebd6754a43db08c1cd7d5e59243b735de0b63608cab21769044",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-hstretch.tex",
+      "bytes": 199,
+      "sha256": "2fc84150e4b4577c03c068a2c9918366b4fa210cd913cca1880fef0cae75e082",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-inner.tex",
+      "bytes": 205,
+      "sha256": "1d85bb5f2504acd44ea2a2a29c618eb28c765514a76e0733f100d75b3fc6a436",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-modified.tex",
+      "bytes": 182,
+      "sha256": "1f77c552481eb1e50b9d10ae96962a6d1de1f2180b58ed37267d407c0d1b66d1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-negative-depth.tex",
+      "bytes": 174,
+      "sha256": "36c3f217a583aaced49b744e1980f024950a825d6a162488a8ade610b33b9dba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-negative.tex",
+      "bytes": 195,
+      "sha256": "b84c0a5681688735ea38de3b8d4b11d994caed250e6e0501e77215cc17fce454",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-outer.tex",
+      "bytes": 193,
+      "sha256": "a9945cfffe75c7693231eeebd028fec0d38d51ecb7a7c28a45216ea96e8e97dd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-par.tex",
+      "bytes": 135,
+      "sha256": "86cdfa073e054ac6ff98ae31a0a3e2e36566e7e10a58adb12875642f07a05293",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-shrink.tex",
+      "bytes": 200,
+      "sha256": "7dd6cd260800409a08db673ad1d15d3f912d6c29792066ba0ceb0b6c24a32315",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-stretch.tex",
+      "bytes": 193,
+      "sha256": "95e127e6124fff6c10314b11b005d9f1b22e33c4d748312c4aeefab6c87dd992",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/c-vtop.tex",
+      "bytes": 202,
+      "sha256": "6a797a31ee33a9339042e413b8db47197988414cde85e1dba4316ad45400e647",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/coincident-tile.tex",
+      "bytes": 181,
+      "sha256": "215ad83af11263f1a959ea1883f6473638fa30aa9029e599b8e755a6cfd8710c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/color-tile.tex",
+      "bytes": 178,
+      "sha256": "dcbc05769284196c396e06f47a485b89a58e91303f7b396ab3b0d6bfe23290b7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/column-inbox.tex",
+      "bytes": 198,
+      "sha256": "8a7e8454e569848a5e8b8820631db60211cecf312c31135c6ea7f087961769d2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/column-outer.tex",
+      "bytes": 192,
+      "sha256": "3378d1d368e2f482ed5a369250e7d71cc33d9aef52f2fbfb52aaea88c598ad43",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/copy.tex",
+      "bytes": 155,
+      "sha256": "0a3ff8b656245d5d1c821c740ee26f2985cb34fb2b2f1f5e5c1a72c842011364",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/custom-return.tex",
+      "bytes": 242,
+      "sha256": "262e0a7da1ccc9c9e4631cbc826c7a7331ea6215e58f68b0237841a7a8ddc010",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/custom-shift.tex",
+      "bytes": 261,
+      "sha256": "ea27b650fe1a18f6a38e8cfe5c9666b1c54c56cb29229ad8124a283335217550",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/custom.tex",
+      "bytes": 230,
+      "sha256": "4f2445f5ed5f77c04ed2ba0ec91fa168cb104e5cb4f7b08998348c5df76f8203",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/cut-discards.tex",
+      "bytes": 168,
+      "sha256": "72b5ec5afac638d688c3fc85cd2e69f285865378f7db246c3d82d2703b2354ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/cut-filled.tex",
+      "bytes": 176,
+      "sha256": "6e4471e4022af71175ca1491023ff5f7df09b80dac84548387982f14fd92a32f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/defaults-horizontal.tex",
+      "bytes": 152,
+      "sha256": "307d6f0a69667b8690f725fec161c8a1305372ff865fd14e3c2d724195b0e7fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/defaults-paragraph.tex",
+      "bytes": 159,
+      "sha256": "46c1e479d46633391da0663b1811d3eb4db5226567e95823a8836fb0fabdba52",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/deferred-file.tex",
+      "bytes": 211,
+      "sha256": "d07b0e0acd3dd2f4cf0c5675bf8d694ea836803459144ff0eef4dbc4ab81cee4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/depth-origin.tex",
+      "bytes": 163,
+      "sha256": "f12a911f3692b0da3c180367edbe9d03dbb836bfc6d356ad300a845cb12f77ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/dimension-adjust.tex",
+      "bytes": 192,
+      "sha256": "add50430108308f89029fd277b606b26b87c07405d1f0dc9df45e5accc58bf1e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/discard-copy.tex",
+      "bytes": 249,
+      "sha256": "136f648fc5fbf631c6539fc67285fa3c38d4d91e72de2cc2dffe7cd5894d9e3e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/doc-hrulefill.tex",
+      "bytes": 149,
+      "sha256": "31840f4545dd068b6a5e0a5af7468f70d1e9a4428d9ecfdf8a8b13d18227b462",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/document-end.tex",
+      "bytes": 139,
+      "sha256": "3bc5edccd85445b17eb3b8e9f1cc50e8a31b3c05e8e4b5dd9b8cf749be4fd906",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/dot-label.tex",
+      "bytes": 136,
+      "sha256": "2035e9a93ee0bbcf14fc46337f030dcdf714768a10c0739f99c3384e1218a922",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/elastic-flush.tex",
+      "bytes": 203,
+      "sha256": "19ec181eda2a837c1f8eb5060b519747aff520dab20649e42dde16e984a5c142",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/elastic-ragged.tex",
+      "bytes": 204,
+      "sha256": "37bfd022571e08649f610a08bb0588df7e8982b1bddfb6fba35d205f54b2163c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/exact-ten.tex",
+      "bytes": 169,
+      "sha256": "f19dbf42aa5c33f66f4bed9cb679fa6b605312d8a38cce16fa0e9a83ccbc2372",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/expected.json",
+      "bytes": 71216,
+      "sha256": "da619913d9ec8c51695534d34d2e561759a91eb7ae5a8cfe0cb7c1e3bb0110d7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/fil-after-vskip.tex",
+      "bytes": 157,
+      "sha256": "7244fcc1dd1c28b61bf9f4fd3dda926f63ae58390ada24a8f11a78f1cd4f6cb8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/first-on-page.tex",
+      "bytes": 138,
+      "sha256": "b80339606f2d29560a479a0f64e0d609f05bb0bf6c81e11dc7e82f3b2518c5c2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/fixed-outer.tex",
+      "bytes": 163,
+      "sha256": "c2010c886f42929454f98ad198ef4a093a20aaed024fa1042666b8c3a9a9c526",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/framed.tex",
+      "bytes": 161,
+      "sha256": "3a090a9be8dec763736aaa7499ac6158a8bcca09a6d321aad00a8f75fa57e344",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/from-rule.tex",
+      "bytes": 167,
+      "sha256": "b2976d84e07a0ae5eabd9bd65fb437ab8293fc5737fe75268db3bf7d083d74b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/from-vbox.tex",
+      "bytes": 164,
+      "sha256": "51f75b64d744dfa2951ad8d042bbd8b95dd1ecefb5cc1ca351acd137ad0e3018",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/heading-row.tex",
+      "bytes": 217,
+      "sha256": "7986b9fd0aa9e4e6f3e1350fb43156c575d77bb9d08f289bff10d6a0fdc7e645",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-lastbox.tex",
+      "bytes": 158,
+      "sha256": "d0ed50b547b05a59b59f17d345d65c3a455595ee928c5910404af909cda84dc4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-negfil.tex",
+      "bytes": 163,
+      "sha256": "0dc007a86f74cbc73f65a1df349326b94f0b61e43568743700c09ec86a854d94",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-ss.tex",
+      "bytes": 151,
+      "sha256": "ec740a1ded3cee765eab1babb7c0ac58cc154926f05a74eae065157d4248591a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-vbox.tex",
+      "bytes": 176,
+      "sha256": "48c51ea7310c057a7b854c1c60dcf0e42decb6c2a10805927f3a4be2e16ad993",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-vsplit.tex",
+      "bytes": 197,
+      "sha256": "2a60fd95557127784ec75988c6cd164a385ef150c95122d404b17799d0776ce2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/horizontal-vtop.tex",
+      "bytes": 174,
+      "sha256": "29637d063d8034ec85c6dd7c9163e586691457e16c2cb469b01727ad9221a4c6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/hvoid.tex",
+      "bytes": 135,
+      "sha256": "4c4f716b5661de9ce96c4efa4012eae4baaad69e0033374d89a874b78856c46d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/kern.tex",
+      "bytes": 158,
+      "sha256": "d99606afa75a7ae5853a5ca3d1a7bc8cb7ba34f5c98c8e5001cfe163ad0b4f38",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hbox.tex",
+      "bytes": 182,
+      "sha256": "d468576d0d8fc624a92d1044fb7d82673c65b8352d1c2de0c6510fa49ab847db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hcopy.tex",
+      "bytes": 164,
+      "sha256": "1515940e5e613609a772fff59c3611617ec9ec41e9650793faa435eab6c25f31",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hfill.tex",
+      "bytes": 185,
+      "sha256": "1ec66d0fad7ff97cfc83259bbbf9ad87108f715e40008289eb04918473fcaba2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hnegative.tex",
+      "bytes": 190,
+      "sha256": "fdc986fb90ab7bc2caf3a200566dcabf4cc27d20c5a21f13c00efb4f3090760b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hrepack.tex",
+      "bytes": 232,
+      "sha256": "67e3b0af7a21edc0a1f9dcaac88a6c2ae29d1bb822806921c3bcdaff374e496d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hrule.tex",
+      "bytes": 177,
+      "sha256": "c614e6dfecf9b5fed930cc34fdb12d4a28c00f82d0e4038555a9a29b2c78237c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hrulefill.tex",
+      "bytes": 160,
+      "sha256": "e8ecbee72f4e7ae0493b4113d75bdb82f98439f33729df54e76d4415a978b8ba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-hstretch.tex",
+      "bytes": 198,
+      "sha256": "b1e768ab202032b4883805209f77c2a67b6289d66f03b20754e132a731c47885",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-inner.tex",
+      "bytes": 204,
+      "sha256": "913522669d07b6c3b2f841d14b96cf5343775eb8daa26f39eb64b8ac863e5867",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-negative.tex",
+      "bytes": 194,
+      "sha256": "72aade6cfc1df983a91bcde68cbf6b84d1178cd18f1c1e247e0349336df607a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-outer.tex",
+      "bytes": 192,
+      "sha256": "5ef91d01781508d163d15d89f8994a18356c5f1f67fb7697a70e5bc4090f385e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-shrink.tex",
+      "bytes": 199,
+      "sha256": "b0d8e4f6dec2b26ec8d525c726c3054882abaaa898f59e5f5ee3ec4971854fb1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-stretch.tex",
+      "bytes": 192,
+      "sha256": "16d5fab2bbb7d7daffdc8773c4b3711c75348156c13d5bf916ed2ec5f2ff65e2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/l-vtop.tex",
+      "bytes": 201,
+      "sha256": "97c45e8a134b49df097c2744808987ca08a93eec2b9cb0d9b5c685fe2dfbd6ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/label.tex",
+      "bytes": 151,
+      "sha256": "2cabfd5de29fd60171f8dc4541076ceb15e3d28d6290b6ba28b03f0d2c62c84c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/lastskip-pending.tex",
+      "bytes": 192,
+      "sha256": "dd953fe161cb99f04c576d6246ad3b7b0f4d25dfb2201997b63f87ced32412b7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/lastskip.tex",
+      "bytes": 186,
+      "sha256": "47859c11da98f2ce04a3c481a36365a64fd1ee1fcd5940c3e62113771b9321b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/leader-box-math.tex",
+      "bytes": 146,
+      "sha256": "e5a9a610b8c72df4f4ad77da64b7d53344fec074f783680730670f3ba2814473",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/leaders-dont-merge.tex",
+      "bytes": 207,
+      "sha256": "f7172e4ae0ff37a7010689f4dcc4ea881bfef8b2949881752ea64d9fad4ecc8e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/less-than-ten.tex",
+      "bytes": 169,
+      "sha256": "505a303b9c104015962e1f1897c734f108257ae1950d10367de92af1ee390f93",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/limit.tex",
+      "bytes": 158,
+      "sha256": "5c8a03d345e283045bcd410b786256e9574c07f8fb22fb21724bc1d255de3aa7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/middle-with-mark.tex",
+      "bytes": 177,
+      "sha256": "0a9e4cbd28a6a394f1d5ba7a42e4e94de8cde04d7777531630908847fef9ec9d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/negative-extent.tex",
+      "bytes": 183,
+      "sha256": "71aec25f557d9672f84fa1073dbb5eb17808820b9fa330d293a2a5a25ed648b5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/negative-height.tex",
+      "bytes": 164,
+      "sha256": "cb5745a0aa3f869b50119232431124f1dc0c22b32233c6e745918fdc989bba74",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/negative-scale.tex",
+      "bytes": 149,
+      "sha256": "b16797d21b77d7ccb522a61e64f928f650a7ec41939d45e18b8784f564516fde",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/negative-skip.tex",
+      "bytes": 143,
+      "sha256": "bf2cf1c27ca56f3412e2adb4e29fe994e6da51130b093c113f22c8503e554054",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/negative-span.tex",
+      "bytes": 161,
+      "sha256": "34f6d761526777c13b5582b26598ee77707d5481ac0e521f6cfbcb532ce3b84f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/nested-position.tex",
+      "bytes": 317,
+      "sha256": "169464ba5c99ca5cccdeb2e6682ccda181e9092eb46ba2f62a21058c26a85d4d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/outer-skip.tex",
+      "bytes": 139,
+      "sha256": "38b122e09d540787ac1734cbdbe4acdc2b57ef3322400888baa3cac6d6f5129a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/output-hfill.tex",
+      "bytes": 125,
+      "sha256": "94c6f6b2ad63a05c35295de0844474b9b55edcb509a280b3ad6ea10aa4e297aa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pack-edit-depth.tex",
+      "bytes": 181,
+      "sha256": "b9aa249b5c32f022bd62a56dd5483f06c016d88849420fcd304e7938c8c91950",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pack-edit-height.tex",
+      "bytes": 182,
+      "sha256": "737e315e6479503835d163ab2a1c7999c5204f9e3f77eb62a21e9aca78d133f9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pack-edit-width.tex",
+      "bytes": 180,
+      "sha256": "1946ed60b83790d3914da72d6383d70ba5d61f9e0cd917c4a352a7f2d8939754",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pack-rule-negative.tex",
+      "bytes": 190,
+      "sha256": "6deafbc520d11d813d85616c25c263ad28c825dc022c169dc1285b01240006d1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pack-rule-zero.tex",
+      "bytes": 189,
+      "sha256": "256698c98786e1b427130899a56ea6c44866fa9a8e0deb3857e619c8225709fd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/packed-origin.tex",
+      "bytes": 190,
+      "sha256": "8548ce10e92bfcaf55cd4001109ea339192d46f10942264b96382ba42f5b7570",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/paragraph-rule.tex",
+      "bytes": 121,
+      "sha256": "91e049f7cdb2688b5c187f9068d312e5031aa0588eaf0b1439ccdd38b1423552",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/past-ten.tex",
+      "bytes": 169,
+      "sha256": "a8e4e386f7e206c71bf5a6fba852ea03237ebaf717c072765fb1747243f06dca",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pending-coalesce-rule.tex",
+      "bytes": 243,
+      "sha256": "e95a25ca6e88be9e1a3930ad8c2004e0b825c7cfc0531b031b3bc8d716407046",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pending-coalesce.tex",
+      "bytes": 246,
+      "sha256": "8e8ef821a69be674cfdc4d761a607a362e6773e7846caad187c83c3ea58ac5ae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pending-penalty.tex",
+      "bytes": 247,
+      "sha256": "d175f84ef7fe0bdcf576c7b36c1444e022d07a6de47b97999545db141430feb9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/pending-unskip.tex",
+      "bytes": 238,
+      "sha256": "376cf304db1ebe5a8771ed23ad48156dfead4c5ac553da446ed08fa54f7fd244",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/repeat.tex",
+      "bytes": 233,
+      "sha256": "4caf8d498201f854db3b7a9c21b0585b303402ca85ac8b0f6dc2a24cc4ca2f87",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-copy.tex",
+      "bytes": 311,
+      "sha256": "1ab983acc84ace7a3a06c64d47c4d55fabb8996f765a9cc6a8b68461ff28a1ce",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-math.tex",
+      "bytes": 287,
+      "sha256": "b39883c510e6c60b9e2864388c89941246579905a149bc16bcdbe7fcd06e2371",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-outer.tex",
+      "bytes": 290,
+      "sha256": "25025e81ee1d6164f291b7920f4cfc0b4a2feea7ea9918513f5cb41ac8f0556c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-position.tex",
+      "bytes": 286,
+      "sha256": "a55468704c6d0fdc3ccf145ef29cd85aeaeedbab1e13c1f909c031b1df519f5c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-repack.tex",
+      "bytes": 327,
+      "sha256": "5aacb9c5c8f06ce079b386a40b3a3d9bd698d87bb77b480b6234b0d1cd1b1710",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/saved-reuse.tex",
+      "bytes": 306,
+      "sha256": "009aba4477d85df0d0a742130c7cd9d347e4ba42ef815ae33865b05b94745628",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/short.tex",
+      "bytes": 142,
+      "sha256": "f7c5f50b3c8846d1b185ef5f9dc1a9aee42785a0bcacf1f420fd69142a56c0e1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/small-dots.tex",
+      "bytes": 132,
+      "sha256": "3e6bc5669742b2e3711c80d6ac3936fe67d027854689c4708a53773d8135505a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/special.tex",
+      "bytes": 145,
+      "sha256": "f033c5f13e8e607e9a9652ae2309cc6faac82093c6600a45f5148637a182a879",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/split-discards.tex",
+      "bytes": 256,
+      "sha256": "102803167ae712bb497ce8f96221ff88decaec157b44db2ad34479d4ae6270ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/split-position.tex",
+      "bytes": 358,
+      "sha256": "1bbb4500a911adcf23795a75a26170e942c6e6f92498c70c6d85e7f5ba892865",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/split.tex",
+      "bytes": 212,
+      "sha256": "d08d34d0de18747c73a787c3b7760bb11aa9bc22e2e4b8a7463879fe625e882f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/stored-later.tex",
+      "bytes": 189,
+      "sha256": "c06b1b0a0b406eb19e373682b443cb7e3fe4a5fec5056599c7dd4079172a4a87",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/stretch-outer.tex",
+      "bytes": 188,
+      "sha256": "2c921d5454c04aedcc4f32c1e0b9d747a035ec094f2a7898993ea41f46461bba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/stretch-rule.tex",
+      "bytes": 171,
+      "sha256": "9020dca072978ce43345cc744e0eb6b0c937dedce1e09e6710a408d2321848dc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/take.tex",
+      "bytes": 169,
+      "sha256": "904934144a1c857df73780c43f16a98a469be4e942c238a904dc526b24f1d948",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/tiny-outer.tex",
+      "bytes": 143,
+      "sha256": "271e6a443c44697bc1f386ab0d0d046d48832fa1ac523a087824f83f9752e4ac",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/unpack.tex",
+      "bytes": 189,
+      "sha256": "2df98f38cbc40c6e099db5a3e59aabc5860275e44eb8ffdfd1456b8e653f2a05",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-lastbox.tex",
+      "bytes": 162,
+      "sha256": "db66afd7d5617677acbd12f44a9cf153bc786cacf3d5ea175dc1a034801c5c6d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-negfil.tex",
+      "bytes": 157,
+      "sha256": "9553018ee982f4a51bbc6c51b81a0e76d6bdeec5f6062be2deb900fcb4e0d01d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-par-kern.tex",
+      "bytes": 163,
+      "sha256": "6afc771d0d4bd4a3539e51e19c7ddd168249c62cb4c967091fe796b92b533018",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-ss.tex",
+      "bytes": 153,
+      "sha256": "432d66ee41450405bfc2ed04ce1de5ea6cd609e5c0c38142fb35a4352fa53360",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-vbox.tex",
+      "bytes": 179,
+      "sha256": "f65ae47340dbb194e0fef7a6355a32437630e0369672147655915504e25d4e53",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-vsplit.tex",
+      "bytes": 201,
+      "sha256": "26fa592bc3b7af8261758843f6a9d608ddf2a5201d1d870a33bb7adff391a6d5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/vertical-vtop.tex",
+      "bytes": 179,
+      "sha256": "bfb2974523ea317229926785759cf75b3e574ed594c80bc5a8166ede6634ea45",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/void.tex",
+      "bytes": 148,
+      "sha256": "443947aac2b9fb08510aca4a406bc048a36d62eb537707d2dc7d35653cd1f648",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/wide-rule.tex",
+      "bytes": 142,
+      "sha256": "d296bba1bcc76e04f20a5310d482659fcd88be425a6cf274b645455e563690a0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-absolute.tex",
+      "bytes": 175,
+      "sha256": "3f0a13dd801a5a056679b6001a173e9e3db0c61a60ccb864cbb08a7a4f6a1122",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-collect.tex",
+      "bytes": 183,
+      "sha256": "79871ae1e88d268af8af169f595956cf5b1c477d0205e445b1657ca899cd21a1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-nested.tex",
+      "bytes": 245,
+      "sha256": "dc86a70491cce670db948262ebab2a4ee0912a25e8be60c2f3bbafbd1074d684",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-reshrink.tex",
+      "bytes": 185,
+      "sha256": "569b1aa33d41259ef3d08b4177e1ecef2377e25094c9c20a89093b0423e3b58a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-shift.tex",
+      "bytes": 197,
+      "sha256": "1553168653ef1f4f521aecc711eed843206686caf05d2122fe761843dc8af774",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/width-stacked.tex",
+      "bytes": 212,
+      "sha256": "ad04a648a54ac98cdba32e58c93d7a56a3c1ac55d9c83cd7a1c1b4834fae07fd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/with-penalty.tex",
+      "bytes": 166,
+      "sha256": "c52d84f826e4acda17600f0bbce5f33cef1cc719c42be04e03aa828acf737023",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/with-vspace.tex",
+      "bytes": 166,
+      "sha256": "05d20212fd8e663dc872936cce8ca95d8b0d21fec14c90a30baf387f666a6c5a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/write-math-position.tex",
+      "bytes": 310,
+      "sha256": "ba3103c9d229eacebdbe2e9c915c834ba1cb504ed36e745dde1404eb7588035a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/write-vbox-position.tex",
+      "bytes": 303,
+      "sha256": "e863f345e1340941784a65ef38efaeb41af24012d4c6b99cd9851e4da2f92361",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/write.tex",
+      "bytes": 165,
+      "sha256": "1c519e8d9b85954da456211b6d545ddeb9a8e11f88125278a3d8112502626577",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-c-cascade.tex",
+      "bytes": 174,
+      "sha256": "d34c4c47ece5b1d8c0e05079b57dee2458b01e1ebdcc85f0b4dda3f6b846379b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hbox.tex",
+      "bytes": 183,
+      "sha256": "c091dc432fd7ebce0ba58fc7ea5acb08de252e7c337be0193227898ecbd4ad2e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hcopy.tex",
+      "bytes": 165,
+      "sha256": "fd7b57c571440ca5c5c2bd041eb8cdadf54b22c3bef7f45795fd4dd6465a341c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hfill.tex",
+      "bytes": 186,
+      "sha256": "3cf6866f1480e567ae43b15bc2f83549006581cf8893479d628a83489f9a8265",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hnegative.tex",
+      "bytes": 191,
+      "sha256": "69e3aa9370c8b79758ac2505f68a35421eb85e8522ee0177cae85c5cd58abf2d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hrepack.tex",
+      "bytes": 233,
+      "sha256": "a4f5cfc7aed145525e2d11344b99e36e5fc5460d59c468be7dddffe83c589824",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hrule.tex",
+      "bytes": 178,
+      "sha256": "d9e430334c437ac05b3c4de10628a73b23db2b209a421d423fbb9780a59dc87c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hrulefill.tex",
+      "bytes": 161,
+      "sha256": "dd6a81e494a08a9445e098d101ad0dc6face853b22d324a3b929001f3c20ac9e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-hstretch.tex",
+      "bytes": 199,
+      "sha256": "5ee7cb3184dc2aee3029b75599ff443e60eb12b2cf4230db591404780da23a42",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-inner.tex",
+      "bytes": 205,
+      "sha256": "5fc217bb64d123d023a8c6f1b684229761dcf936256c5a34b5bbe234061b03ba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-negative.tex",
+      "bytes": 195,
+      "sha256": "b5599ab14ecdf0ed2c61faa49e58e69f95dce8a80fcfd5dd17d07f913534369d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-outer.tex",
+      "bytes": 193,
+      "sha256": "efe98e0121b4236534840c77e815f4f33eaac92eb19ddb23c87e0b4fb84d3fea",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-par.tex",
+      "bytes": 135,
+      "sha256": "3859e584044e26cb5b57e6925940bc86f29a26ea4df7137f29321f20f95e5c88",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-shrink.tex",
+      "bytes": 200,
+      "sha256": "3745a2b306f68421c1487a906e95b8fdd3e5004795db0ec3698728585f106a16",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-stretch.tex",
+      "bytes": 193,
+      "sha256": "a3cf607069a196a608bf8b1baec0f0a4dde7cef4a1bc8d96809291cb7fa9f30a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-vtop.tex",
+      "bytes": 202,
+      "sha256": "add66c3a79bab4c0fb5c29b0cf73a24d6b46ccf6417286865ab57cda77193b89",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/x-width.tex",
+      "bytes": 158,
+      "sha256": "322b92e55f6ae5597904ad7c11a63434378b072b4b97f09e2848f54d31f04af9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/zero-extent.tex",
+      "bytes": 183,
+      "sha256": "782cf0469e659609a289acffe823a6cc814e5fba69e603d9afa46f32c4949af5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/zero-width-origin.tex",
+      "bytes": 155,
+      "sha256": "37811d92d192f8e9f8befd34f46114fe0aad9034ad58c2a85098d0ff4c31013f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/box-leaders/zero.tex",
+      "bytes": 164,
+      "sha256": "5011167310c5fc1cd3b4236d98ee507a0e3d8bc70c2951f68419342906115984",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/box-packing-badness/README.md",
       "bytes": 6977,
       "sha256": "a5275ea47bcabfb679d3909b5ea80ea1d4e54a9989ffe2820f2cf5e62c4857ed",
@@ -33243,6 +34197,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_box_leaders.py",
+      "bytes": 269,
+      "sha256": "bf3b8ea395d6f9b5d3058a88e1d1267d2c7f24e017414b8530a51c715c1c2a81",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_box_packing_badness.py",
       "bytes": 13477,
       "sha256": "c292ac76ae92cfeae907f2a0cd01a430a22a65285f7116c647ea21225d56895e",
@@ -33664,8 +34624,8 @@
     },
     {
       "path": "Tools/verify_math_box_destinations.py",
-      "bytes": 7168,
-      "sha256": "6681e9c470a27ec51983861b8e14d70322ae2ef97fd389bc4683ce9e97f54217",
+      "bytes": 7869,
+      "sha256": "2caba0253def28b0073e46900c44090602f46fb176a6d8b8551328eb82b5dbd8",
       "mode": "100644"
     },
     {

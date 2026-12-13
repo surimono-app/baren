@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\saved\saved=\output\output{\shipout\box255}
+\begin{document}
+\noindent A\par\nobreak\cleaders\hbox{Yg}\vskip1cm\addvspace{2cm}\hbox{B}\label{end}\newpage\output\saved
+\end{document}

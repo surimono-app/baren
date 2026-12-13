@@ -1,0 +1,6 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\saved\saved=\output\output{\shipout\vbox{\kern4pt\moveright3pt\box255}}
+\begin{document}
+\noindent A\par\nobreak\xleaders\hbox{Y}\vskip34pt\noindent Bg\label{b}\newpage\output\saved
+\end{document}
