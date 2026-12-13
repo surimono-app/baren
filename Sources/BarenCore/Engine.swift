@@ -1660,7 +1660,7 @@ final class EngineJob {
                     }
                 }
                 let count = frame.literalCount(before: delimiter[0].symbol, nested: depth > 0)
-                if count >= 4, count + found.count < argumentLimit, count <= Self.cancellationInterval {
+                if count >= 2, count + found.count < argumentLimit, count <= Self.cancellationInterval {
                     try JobDeadline.check()
                     try spend()
                     let start = frame.cursor

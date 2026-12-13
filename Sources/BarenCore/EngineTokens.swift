@@ -1053,10 +1053,24 @@ final class TeXFrame {
         if let name = verifiedGroups?.names[cursor] { return name }
         if !argumentNames.isEmpty, let proof = balancedArguments[cursor],
            let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count { return name }
+        // The first token may have been read separately (a slash, an
+        // optional lookahead, or the beginning of a delimiter). A name
+        // contains only single-byte tokens. Reuse at least two remaining
+        // bytes, and never let either end escape the same argument view.
+        if cursor > 0 {
+            if let previous = verifiedGroups?.names[cursor - 1], previous.utf8.count > 2 {
+                return String(decoding: previous.utf8.dropFirst(), as: UTF8.self)
+            }
+            if !argumentNames.isEmpty, let proof = balancedArguments[cursor - 1],
+               let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count,
+               name.utf8.count > 2 { return String(decoding: name.utf8.dropFirst(), as: UTF8.self) }
+        }
         // A run outside this substitution belongs to its original caller.
-        guard let (view, delta) = view(containing: cursor),
-              let name = view.groups.names[view.start + delta], name.utf8.count <= view.count - delta else { return nil }
-        return name
+        guard let (view, delta) = view(containing: cursor) else { return nil }
+        if let name = view.groups.names[view.start + delta], name.utf8.count <= view.count - delta { return name }
+        guard delta > 0, let name = view.groups.names[view.start + delta - 1], name.utf8.count > 2,
+              name.utf8.count - 1 <= view.count - delta else { return nil }
+        return String(decoding: name.utf8.dropFirst(), as: UTF8.self)
     }
 
     // Delimiters are tested by token identity. When even the character
