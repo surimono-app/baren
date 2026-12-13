@@ -142,6 +142,20 @@ final class ECAndEulerFontsTests: XCTestCase {
         XCTAssertNil(BarenFontFace(rawValue: "ecss0700"))
     }
 
+    func testTypewriterCharactersRemainSeparateAndDisableHyphenation() throws {
+        let doc = try compile(#"""
+        \usefont{T1}{cmr}{m}{n}
+        \noindent\texttt{\typeout{TT=\the\hyphenchar\font}fi}\textsf{fi}\textrm{f{}i}
+        """#, preamble: ecShapes + inlineShapes)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(doc.messages, ["TT=-1"])
+        XCTAssertEqual(runs.map(\.texFont), ["ectt1000", "ectt1000", "ecss1000", "ecrm1000", "ecrm1000"])
+        XCTAssertEqual(runs.map(\.texSlot), [102, 105, 28, 102, 105])
+        guard runs.count == 5 else { return }
+        XCTAssertEqual(runs[0].advanceSP, 343980)
+        XCTAssertEqual(runs[1].xSP - runs[0].xSP, 343980)
+    }
+
     func testECUnsupportedSlotsAndFacesStillFailExplicitly() throws {
         for body in [#"\char256"#, #"\char-1"#, #"\c{x}"#, #"\k{x}"#, #"\'{qx}"#] {
             XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{m}{n}"# + body, preamble: ecShapes), body)

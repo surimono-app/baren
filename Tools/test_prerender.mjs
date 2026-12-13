@@ -346,6 +346,20 @@ test('raw CM variants keep fixed glyphs, ligatures and accents selectable while 
   assert.doesNotMatch(html, /window\.BarenCM|__BAREN_CM_DISPLAY__/);
 });
 
+test('T1 shaping respects individual EC typewriter cells and explicit sans ligatures', async () => {
+  const run = (texFont, texSlot, text, xSP, advanceSP) => ({...wordRun, texFont, texSlot, text, xSP, advanceSP});
+  const html = await prerenderHTML(wrap(glyphDocument([
+    run('ectt1000', 102, 'f', pt, 343980),
+    run('ectt1000', 105, 'i', pt + 343980, 343980),
+    run('ecss1000', 28, 'fi', pt + 687960, 351260),
+  ])));
+  const glyphs = html.match(/<tspan [^>]*data-tex-font="ec[^>]+>[^<]+<\/tspan>/g);
+  assert.equal(glyphs.length, 3);
+  assert.match(glyphs[0], /'liga' 0;[^>]*data-x-sp="65536"[^>]*data-tex-slot="102">f</);
+  assert.match(glyphs[1], /'liga' 0;[^>]*data-x-sp="409516"[^>]*data-tex-slot="105">i</);
+  assert.match(glyphs[2], /'liga' 1;[^>]*data-x-sp="753496"[^>]*data-tex-slot="28">fi</);
+});
+
 test('T1 dotless accent bases retain logical i and j while bare dotless characters stay unchanged', async () => {
   const raw = (slot, text, x) => ({...wordRun, xSP:x*pt, text, texFont:'ecrm1000', texSlot:slot});
   const html = await prerenderHTML(wrap(glyphDocument([
