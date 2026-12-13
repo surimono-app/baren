@@ -816,17 +816,17 @@ struct BalancedMacroArgument {
     let paragraphFree: Bool
 }
 
-// Each view holds immutable offsets into a validated literal table, not an
-// input frame or its tokens. The visible interval must fit in the argument.
-struct ArgumentNameView {
-    fileprivate let names: [Int: String]
+// Views share immutable expansion metadata. A forwarded argument
+// narrows its interval. Neither input frames nor argument tokens are retained.
+struct ArgumentLiteralView {
+    fileprivate let groups: BoundMacroGroups
     fileprivate let start: Int
     fileprivate let count: Int
 }
 
-struct CapturedArgumentNames {
+struct CapturedArgumentLiterals {
     var names: [Int: String] = [:]
-    var views: [Int: ArgumentNameView] = [:]
+    var views: [Int: ArgumentLiteralView] = [:]
 }
 
 final class TeXFrame {
@@ -852,7 +852,7 @@ final class TeXFrame {
             verifiedGroups = nil
             balancedArgumentStarts = balancedArguments.keys.sorted()
             argumentNames = [:]
-            nameViews = [:]
+            literalViews = [:]
         }
     }
     private var balancedArgumentStarts: [Int] = []
@@ -899,43 +899,65 @@ final class TeXFrame {
         return lower < balancedArgumentStarts.count ? balancedArgumentStarts[lower] : tokenCount
     }
 
-    // One spelling or table view per parameter, shared by its occurrences.
+    // One spelling or literal view per parameter, shared by its occurrences.
     private(set) var argumentNames: [Int: String] = [:]
-    private var nameViews: [Int: ArgumentNameView] = [:]
-    func bindArgumentNames(_ capture: CapturedArgumentNames) {
+    private var literalViews: [Int: ArgumentLiteralView] = [:]
+    func bindArgumentLiterals(_ capture: CapturedArgumentLiterals) {
         guard !balancedArguments.isEmpty else { return }
         argumentNames = capture.names
-        nameViews = capture.views
+        literalViews = capture.views
     }
 
     // An argument may occur repeatedly or on either side of a rewind.
     // Identify the occurrence at this cursor, never a previous lookup.
-    private func view(containing offset: Int) -> (ArgumentNameView, Int)? {
-        guard !nameViews.isEmpty else { return nil }
+    private func view(containing offset: Int) -> (ArgumentLiteralView, Int)? {
+        guard !literalViews.isEmpty else { return nil }
         let index = insertionIndex(after: offset)
         guard index > 0 else { return nil }
         let start = balancedArgumentStarts[index - 1]
-        guard let proof = balancedArguments[start], let view = nameViews[Int(proof.parameter)],
+        guard let proof = balancedArguments[start], let view = literalViews[Int(proof.parameter)],
               proof.tokens.count == view.count, offset - start < view.count else { return nil }
         return (view, offset - start)
     }
 
-    func nameView(start: Int, count: Int) -> ArgumentNameView? {
-        let origin: Int, names: [Int: String]
+    func literalView(start: Int, count: Int) -> ArgumentLiteralView? {
+        let origin: Int, groups: BoundMacroGroups
         if let (parent, delta) = view(containing: start), count <= parent.count - delta {
             // Narrow an inherited view directly. Do not build a chain of
             // parent frames or scan the complete table on each handoff.
-            names = parent.names
+            groups = parent.groups
             origin = parent.start + delta
         } else {
-            guard let local = verifiedGroups?.names, !local.isEmpty else { return nil }
-            names = local
+            guard let local = verifiedGroups else { return nil }
+            groups = local
             origin = start
         }
         // The single-name path owns complete names, including its fallback
         // when a contiguous copy ended early at a storage boundary.
-        if let name = names[origin], name.utf8.count >= count { return nil }
-        return ArgumentNameView(names: names, start: origin, count: count)
+        if let name = groups.names[origin], name.utf8.count >= count { return nil }
+        return ArgumentLiteralView(groups: groups, start: origin, count: count)
+    }
+
+    // A marker-free source expansion also certifies any subrange inside
+    // its view, even if this replacement adds an escaped # in the suffix.
+    func markerFreeRange(count: Int) -> Bool {
+        if verifiedGroups?.markerFree == true { return true }
+        guard let (view, delta) = view(containing: cursor),
+              count <= view.count - delta else { return false }
+        return view.groups.markerFree
+    }
+
+    // A complete literal group can survive an argument scan and one or
+    // more substitutions. Require both braces inside this occurrence,
+    // including the close still owned by the caller's ordinary scanner.
+    func verifiedGroupLength(allowParagraph: Bool) -> Int? {
+        if let local = verifiedGroups, allowParagraph || local.paragraphFree,
+           let count = local.lengths[cursor] { return count }
+        guard let (view, delta) = view(containing: cursor), delta > 0,
+              allowParagraph || view.groups.paragraphFree,
+              let count = view.groups.lengths[view.start + delta],
+              count < view.count - delta else { return nil }
+        return count
     }
 
     var literalName: String? {
@@ -944,7 +966,7 @@ final class TeXFrame {
            let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count { return name }
         // A run outside this substitution belongs to its original caller.
         guard let (view, delta) = view(containing: cursor),
-              let name = view.names[view.start + delta], name.utf8.count <= view.count - delta else { return nil }
+              let name = view.groups.names[view.start + delta], name.utf8.count <= view.count - delta else { return nil }
         return name
     }
 

@@ -332,6 +332,159 @@ final class BalancedArgumentGroupTests: XCTestCase {
         return engine
     }
 
+    // Two ordinary braced substitutions. The second one has to narrow the
+    // first interval and has no body index of its own.
+    private func forwarded(_ contents: [TeXToken], tail: [TeXToken] = []) throws -> EngineJob {
+        let job = try indexed(braces(braces(braces(contents))))
+        for body in [parameter(1), parameter(1) + tail] {
+            try job.macroCall(TeXMacro(prefix: [], delimiters: [[]], body: body,
+                                      optionalFirst: nil, isLong: true))
+        }
+        return job
+    }
+
+    func testForwardedGroupsNeedNoNameAndRespectRepeatedOccurrences() throws {
+        let tokens = (1...2051).map { token(.control("relax"), column: $0) }
+        let job = try forwarded(tokens, tail: parameter(1) + [character("!")])
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertNil(frame.verifiedGroups)
+        let flat = try flattenedCopy(of: job)
+        let allocated = job.allocated
+        job.cancellationCheckAt = job.steps + 5
+        flat.cancellationCheckAt = 5
+        for _ in 0..<2 {
+            let start = frame.cursor
+            XCTAssertNil(frame.verifiedGroupLength(allowParagraph: true))
+            XCTAssertEqual(try job.raw()?.symbol.category, 1)
+            XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: false), tokens.count)
+            let before = job.steps
+            same(try job.groupBody(allowParagraph: false), try readGroup(flat, allowParagraph: false))
+            XCTAssertEqual(job.steps - before, 4) // Three bounded copies and the close.
+            XCTAssertEqual(job.point, flat.point)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, flat.cancellationCheckAt - flat.steps)
+            XCTAssertEqual(frame.cursor, start + tokens.count + 2)
+            XCTAssertEqual(job.allocated, allocated)
+        }
+        XCTAssertEqual(try job.raw()?.symbol, character("!").symbol)
+        frame.cursor = 1
+        XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: true), tokens.count)
+        frame.balancedArguments = [:]
+        XCTAssertNil(frame.verifiedGroupLength(allowParagraph: true))
+    }
+
+    func testForwardedBoundsRequireBothBracesInsideOneOccurrence() throws {
+        let tokens = Array(repeating: token(.control("relax")), count: 10)
+        let original = try indexed(braces(tokens))
+        let source = try XCTUnwrap(original.frames.last)
+        for start in [0, 1] {
+            for end in [11, 12] {
+                let slice = Array(braces(tokens)[start..<end])
+                let frame = TeXFrame(slice)
+                frame.balancedArguments = [0: BalancedMacroArgument(tokens: slice, parameter: 1, paragraphFree: true)]
+                let view = try XCTUnwrap(source.literalView(start: start, count: slice.count))
+                frame.bindArgumentLiterals(CapturedArgumentLiterals(views: [1: view]))
+                frame.cursor = 1 - start
+                XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: true),
+                               start == 0 && end == 12 ? tokens.count : nil)
+            }
+        }
+    }
+
+    func testForwardedGroupsStillCheckLiveOuterAndParagraphRestrictions() throws {
+        let outer = token(.control("later"), column: 301)
+        let par = token(.control("par"), column: 302)
+        let prefix = Array(repeating: character("x"), count: 25)
+        for restricted in [outer, par] {
+            let job = try forwarded(prefix + [restricted])
+            if restricted.symbol == outer.symbol {
+                let meaning = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                job.assign(outer.symbol, .macro(meaning), global: false)
+            }
+            XCTAssertThrowsError(try readGroup(job, allowParagraph: false)) { error in
+                let message = restricted.symbol == outer.symbol ? "Forbidden outer" : "Paragraph ended"
+                XCTAssertTrue(String(describing: error).contains(message))
+            }
+            XCTAssertEqual(job.point, restricted.point)
+        }
+    }
+
+    func testForwardedGroupsChargeWorkBeforeEachChunk() throws {
+        let tokens = (1...1025).map { token(.control("relax"), column: $0) }
+        for remaining in [1, 2] {
+            let job = try forwarded(tokens)
+            let open = try XCTUnwrap(job.raw())
+            job.steps = EngineJob.baseStepLimit - remaining
+            job.cancellationCheckAt = Int.max
+            XCTAssertThrowsError(try job.groupBody()) {
+                XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+            }
+            XCTAssertEqual(job.steps, EngineJob.baseStepLimit)
+            XCTAssertEqual(job.frames.last?.cursor, remaining == 1 ? 1 : 1025)
+            XCTAssertEqual(job.point, remaining == 1 ? open.point : tokens[1023].point)
+        }
+    }
+
+    func testForwardedDelimitedArgumentKeepsItsInnerDelimiterAndPollDistance() throws {
+        let stop = token(.control("stop"), column: 200)
+        let contents = Array(repeating: stop, count: 1027) + braces([stop])
+        let fast = try forwarded(contents, tail: [stop, character("!")])
+        let slow = try flattenedCopy(of: fast)
+        let before = fast.steps
+        fast.cancellationCheckAt = before + 5
+        slow.cancellationCheckAt = 5
+        same(try fast.delimitedArgument([stop], allowParagraph: false),
+             try slow.delimitedArgument([stop], allowParagraph: false))
+        XCTAssertLessThan(fast.steps - before, slow.steps)
+        XCTAssertEqual(fast.cancellationCheckAt - fast.steps, slow.cancellationCheckAt - slow.steps)
+        XCTAssertEqual(try fast.raw()?.symbol, character("!").symbol)
+    }
+
+    func testForwardedProofsStayLocalToEachCopyWhenTheSuffixHasAMarker() throws {
+        let text = Array(repeating: token(.control("relax")), count: 20)
+        let marker = character("#", category: 6)
+        let job = try forwarded(braces(text))
+        let suffix = braces(text + [marker, marker])
+        var macro = TeXMacro(prefix: [], delimiters: [[]], body: parameter(1) + suffix, optionalFirst: nil)
+        try macro.validateDefinition(in: job)
+        try job.macroCall(macro)
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertEqual(frame.verifiedGroups?.markerFree, false)
+        let first = braces(text).count
+        XCTAssertTrue(frame.markerFreeRange(count: first))
+        XCTAssertFalse(frame.markerFreeRange(count: first + 1))
+        // Capturing both groups has to use the frame's own index. A view
+        // of the first argument cannot certify a token past its close.
+        let whole = try XCTUnwrap(frame.literalView(start: 0, count: frame.tokenCount))
+        let all = (0..<frame.tokenCount).map { frame.token(at: $0) }
+        let copy = TeXFrame(all)
+        copy.balancedArguments = [0: BalancedMacroArgument(tokens: all, parameter: 1, paragraphFree: true)]
+        copy.bindArgumentLiterals(CapturedArgumentLiterals(views: [1: whole]))
+        copy.cursor = 1
+        XCTAssertNil(copy.verifiedGroupLength(allowParagraph: false))
+        copy.cursor = first + 1
+        XCTAssertEqual(copy.verifiedGroupLength(allowParagraph: false), text.count + 1)
+        let payload = try job.unexpandedPayload(allowParagraph: false)
+        XCTAssertTrue(payload.markerFree)
+        same(payload.tokens, text)
+        let next = try job.unexpandedPayload(allowParagraph: false)
+        XCTAssertFalse(next.markerFree)
+        same(next.tokens, text + [marker])
+        frame.cursor = 1
+        XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: false), text.count)
+        frame.tokens = all
+        XCTAssertNil(frame.verifiedGroupLength(allowParagraph: false))
+        XCTAssertFalse(frame.markerFreeRange(count: text.count))
+    }
+
+    func testForwardedGroupDoesNotHideAnEscapedParameter() throws {
+        let marker = character("#", category: 6)
+        let tokens = Array(repeating: token(.control("relax")), count: 1100)
+        let job = try forwarded(tokens + [marker, marker])
+        let payload = try job.unexpandedPayload(allowParagraph: true)
+        XCTAssertFalse(payload.markerFree)
+        same(payload.tokens, tokens + [marker])
+    }
+
     func testBodyGroupCopiesRespectSourceColumnsAcrossArgumentAndSliceBoundaries() throws {
         var special = token(.active("!"), column: 22, file: "argument.tex")
         special.protected = true
