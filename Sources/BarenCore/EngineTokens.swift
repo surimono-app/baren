@@ -753,7 +753,7 @@ final class TeXTokenSegments {
         return token(at: index, hint: &hint)
     }
 
-    @inline(__always) func token(at index: Int, hint currentSlice: inout Int) -> TeXToken {
+    @inline(__always) func sliceIndex(at index: Int, hint currentSlice: inout Int) -> Int {
         precondition(index >= 0 && index < count)
         var selected = currentSlice
         if index < starts[selected] || index >= starts[selected] + slices[selected].count {
@@ -771,6 +771,11 @@ final class TeXTokenSegments {
             }
             currentSlice = selected
         }
+        return selected
+    }
+
+    @inline(__always) func token(at index: Int, hint currentSlice: inout Int) -> TeXToken {
+        let selected = sliceIndex(at: index, hint: &currentSlice)
         let slice = slices[selected]
         return slice[slice.startIndex + index - starts[selected]]
     }
@@ -791,16 +796,42 @@ final class TeXFrame {
             segmentedTokens = nil
             balancedArguments = [:]
             branchLiteralLengths = nil
+            verifiedGroups = nil
             tokenCount = tokens.count
         }
     }
     private(set) var borrowedTokens: TeXTokenSplice?
     private(set) var segmentedTokens: TeXTokenSegments?
     private(set) var branchLiteralLengths: [Int: Int]?
+    var verifiedGroups: BoundMacroGroups?
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet { balancedArgumentStarts = balancedArguments.keys.sorted() }
     }
     private var balancedArgumentStarts: [Int] = []
+
+    // Copy one contiguous piece only. The caller bounds this by the group,
+    // the next argument and the cancellation interval. One copy is one
+    // interpreter operation even on a highly fragmented replacement.
+    func appendGroupSlice(until limit: Int, to result: inout [TeXToken]) -> SourcePoint {
+        func append(_ slice: ArraySlice<TeXToken>, at offset: Int) -> SourcePoint {
+            let start = slice.startIndex + cursor - offset
+            let stop = min(slice.endIndex, start + limit - cursor)
+            result.append(contentsOf: slice[start..<stop])
+            cursor += stop - start
+            return slice[stop - 1].point
+        }
+        if let splice = borrowedTokens {
+            if cursor < splice.prefix.count { return append(splice.prefix, at: 0) }
+            let suffix = splice.prefix.count + splice.argument.count
+            if cursor < suffix { return append(splice.argument, at: splice.prefix.count) }
+            return append(splice.suffix, at: suffix)
+        }
+        if let table = segmentedTokens {
+            let i = table.sliceIndex(at: cursor, hint: &currentSlice)
+            return append(table.slices[i], at: table.starts[i])
+        }
+        return append(tokens[...], at: 0)
+    }
 
     func nextBalancedArgumentStart(after cursor: Int) -> Int {
         // Literal separators between many argument occurrences must not
