@@ -292,6 +292,12 @@ extension EngineJob {
         \newif\if@tempswa
         \newif\if@filesw \@fileswtrue
         """##
+        let leaderFills = #"""
+        \def\dotfill{\leavevmode\cleaders\hbox to.44em{\hss.\hss}\hfill\kern\z@}
+        \def\hrulefill{\leavevmode\leaders\hrule\hfill\kern\z@}
+        \MakeRobust\dotfill
+        \MakeRobust\hrulefill
+        """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
@@ -304,7 +310,8 @@ extension EngineJob {
             EngineJob.bodySeriesDefaultDefinitions, EngineJob.bodyFontExtractionDefinitions,
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
-            EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions].joined(separator: "\n")
+            EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
+            leaderFills].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {

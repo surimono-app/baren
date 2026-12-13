@@ -473,7 +473,7 @@ extension EngineJob {
         for node in nodes {
             switch node {
             case .box(let row): try appendStoredBox(row, at: point)
-            case .glue(let glue): emit(.addVerticalGlue(glue))
+            case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))
             case .kern(let amount): emit(.verticalKern(amount))
             case .penalty(let value): emit(.penalty(value, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))

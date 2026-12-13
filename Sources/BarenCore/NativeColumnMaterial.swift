@@ -5,7 +5,7 @@ enum NativeColumnNode {
     case line(NativeParagraphLineMaterial)
     case box(NativeStoredBoxMaterial)
     case inTextFloat(NativeFloatBox)
-    case glue(TeXGlue)
+    case glue(TeXGlue, leader: VerticalLeader? = nil)
     case kern(Int64)
     case penalty(Int64)
     case mark(LayoutMark, SourcePoint)
@@ -194,7 +194,7 @@ struct NativeColumnMaterial {
                 } else {
                     result.append(.box(box))
                 }
-            case .glue(let glue): result.append(.glue(glue))
+            case .glue(let glue, let leader): result.append(.glue(glue, leader: leader))
             case .kern(let amount): result.append(.kern(amount))
             case .penalty(let penalty): result.append(.penalty(penalty))
             case .emptyWrite: result.append(try emptyWrite())
@@ -253,7 +253,7 @@ struct NativeCustomOutput {
 // second baselineskip or run stored writes before an actual physical shipout.
 enum NativeOutputContribution {
     case box(StoredHorizontalBox, writes: [Int: Int], SourcePoint)
-    case glue(TeXGlue)
+    case glue(TeXGlue, leader: VerticalLeader? = nil)
     case kern(Int64)
     case penalty(Int64)
     case mark(LayoutMark, SourcePoint)

@@ -65,7 +65,7 @@ struct ExplicitOutputListTail {
 
     init(_ node: PackedVerticalNode? = nil) {
         switch node {
-        case .glue(let value)?: glue = value
+        case .glue(let value, _)?: glue = value
         case .kern(let value)?: kern = value
         case .penalty(let value)?: penalty = value
         default: break
@@ -410,7 +410,7 @@ extension EngineJob {
               let previousDepth = pageProbe?.currentPreviousDepth,
               let firstIndex = explicitOutput.page.firstIndex(where: { if case .box = $0 { return true }; return false }),
               firstIndex > 0,
-              case .glue(let top) = explicitOutput.page[firstIndex - 1],
+              case .glue(let top, nil) = explicitOutput.page[firstIndex - 1],
               case .box(let first) = explicitOutput.page[firstIndex] else {
             throw fail("Restoring standard output with a pending custom page is unsupported")
         }
@@ -578,7 +578,7 @@ extension EngineJob {
                 explicitOutput.depth = depth
                 clampExplicitOutputDepth()
                 explicitOutput.page.append(item)
-            case .glue(let glue):
+            case .glue(let glue, _):
                 if explicitOutput.hasBox {
                     if explicitOutputPrecedesBreak {
                         returned = try considerExplicitOutputBreak(penalty: 0, current: item, at: source)

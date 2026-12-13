@@ -45,7 +45,7 @@ final class NativeColumnMaterialTests: XCTestCase {
         // Original CM10 metrics and the article's 10pt topskip/12pt baseline.
         XCTAssertEqual(lines.map(\.height), [447828, 447828])
         XCTAssertEqual(lines.map(\.depth), [127431, 127431])
-        let glues = nodes.compactMap { if case .glue(let glue) = $0 { return glue }; return nil }
+        let glues = nodes.compactMap { if case .glue(let glue, _) = $0 { return glue }; return nil }
         XCTAssertEqual(glues.map(\.widthSP), [655360 - 447828, 786432 - 127431 - 447828])
         XCTAssertEqual(columns[0].entry.dimensions.total, 2228224)
     }
@@ -76,7 +76,7 @@ final class NativeColumnMaterialTests: XCTestCase {
         let (columns, _) = try capture(#"\noindent Ag\par\vskip3pt plus2pt minus1pt\noindent Bg\par\penalty-10000"#)
         let column = try XCTUnwrap(columns.first)
         let glue = try XCTUnwrap(column.nodes.compactMap { node -> TeXGlue? in
-            if case .glue(let glue) = node, glue.widthSP == 3 * 65536 { return glue }; return nil
+            if case .glue(let glue, _) = node, glue.widthSP == 3 * 65536 { return glue }; return nil
         }.first)
         XCTAssertEqual(glue.stretch.amountSP, 2 * 65536)
         XCTAssertEqual(glue.shrink.amountSP, 65536)

@@ -7,7 +7,7 @@ extension EngineJob {
         return .natural
     }
 
-    func openHorizontalBox(leader: Bool = false, kind: GroupKind = .hbox, at source: SourcePoint) throws {
+    func openHorizontalBox(leader: LeaderAlignment? = nil, kind: GroupKind = .hbox, at source: SourcePoint) throws {
         let width = try scanBoxExtent()
         var first = try expandedOperand("opening brace for hbox")
         while primitiveName(first) == "relax" { first = try expandedOperand("opening brace for hbox") }
@@ -16,15 +16,24 @@ extension EngineJob {
         }
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
         beginGroup(kind, semi: false)
-        horizontalBoxGroups[saved.count] = leader
-        emit(.beginHorizontalBox(width, leader: leader, source))
+        horizontalBoxGroups[saved.count] = HorizontalBoxContext(leader: leader)
+        emit(.beginHorizontalBox(width, leader: leader != nil, source))
         if let hook = state.tokenLists[Self.everyHBoxRegister] { try push(hook) }
     }
+    // TeX scans past both spaces and relax tokens before a leader's
+    // box operand and again before the glue following a nonvoid tile.
+    func leaderOperand(_ description: String) throws -> TeXToken {
+        var token = try expandedOperand(description)
+        while primitiveName(token) == "relax" { token = try expandedOperand(description) }
+        return token
+    }
+
     func scanLeaderGlue() throws -> TeXGlue {
-        let token = try expandedOperand("horizontal leader glue")
+        let token = try leaderOperand("horizontal leader glue")
         switch primitiveName(token) {
         case "hskip": return try readGlue()
-        case "hfil": return .init(stretch: .init(amountSP: 65_536, order: 1))
+        case "hfil", "hfilneg":
+            return .init(stretch: .init(amountSP: primitiveName(token) == "hfil" ? 65_536 : -65_536, order: 1))
         case "hfill": return .init(stretch: .init(amountSP: 65_536, order: 2))
         case "hss":
             let fil = TeXGluePart(amountSP: 65_536, order: 1)
@@ -33,17 +42,13 @@ extension EngineJob {
         }
     }
 
-    func appendStoredLeader(remove: Bool, at source: SourcePoint) throws {
-        let index = try countIndex()
-        let box = state.boxes[index]
-        if remove { takeBox(index) }
+    func appendStoredLeader(_ operand: TeXToken, alignment: LeaderAlignment, at source: SourcePoint) throws {
+        // A void box leaves the following glue for ordinary processing.
+        guard let box = try boxOperand(operand) else { return }
         let glue = try scanLeaderGlue()
-        // A void box contributes no leader node. A nonvoid box keeps its
-        // packed dimensions and is replicated by the existing leader packer.
-        guard let box else { return }
         emit(.beginHorizontalBox(.to(box.width), leader: true, source))
         try appendStoredBox(box, at: source)
-        emit(.endHorizontalBox(glue))
+        emit(.endHorizontalLeader(glue, alignment))
     }
 
     // The standard dotted contents macro takes its spacing from the math

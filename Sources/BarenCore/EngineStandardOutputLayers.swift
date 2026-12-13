@@ -171,7 +171,7 @@ extension EngineJob {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
-                 .beginHorizontalBox, .endHorizontalBox, .positionedRegisterBoxes, .appendStoredBox,
+                 .beginHorizontalBox, .endHorizontalBox, .endHorizontalLeader, .positionedRegisterBoxes, .appendStoredBox,
                  .unpackHorizontalBox, .horizontalKern, .horizontalGlue, .horizontalGap,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .paragraphParameters, .dimension, .verticalGlue,
                  .emptyBox, .indent, .leaveVerticalMode:

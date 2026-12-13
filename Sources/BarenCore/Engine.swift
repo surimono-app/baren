@@ -306,6 +306,7 @@ final class EngineJob {
     var innerMathList: Bool?
     var storedBoxGroups: [Int: (register: Int, global: Bool)] = [:]
     var verticalBoxLevels: [InternalVerticalMode] = []
+    var remainingVerticalLeaderCost = 65_536
     var packedVerticalAdjustments: [Int: [PackedVerticalNode]] = [:]
     var inRestrictedHorizontalBox: Bool {
         let vertical = verticalBoxLevels.last?.group ?? 0
@@ -331,7 +332,8 @@ final class EngineJob {
     var nextAlignmentIdentifier: UInt32 = 1
     var tabularCellDepth: Int?
     var tabularCellHasMaterial = false
-    var horizontalBoxGroups: [Int: Bool] = [:]
+    struct HorizontalBoxContext { let leader: LeaderAlignment? }
+    var horizontalBoxGroups: [Int: HorizontalBoxContext] = [:]
     var readerPageFrame: ReaderPageFrame?
     var appliedReaderPageFrame = false
     var readerDirectShipoutOrigin: (x: Int64, y: Int64)?

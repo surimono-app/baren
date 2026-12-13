@@ -32,7 +32,7 @@ extension EngineJob {
         if try captureExplicitOutput(nodes, at: point) { return }
         for node in nodes {
             switch node {
-            case .glue(let value): emit(.addVerticalGlue(value))
+            case .glue(let value, let leader): emit(.verticalSkip(value, leader: leader))
             case .kern(let value): emit(.verticalKern(value))
             case .penalty(let value): emit(.penalty(value, point))
             default: throw fail("Invalid node in a saved vertical discard list")

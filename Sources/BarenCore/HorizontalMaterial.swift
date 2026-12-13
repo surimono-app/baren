@@ -45,7 +45,52 @@ enum LayoutMark {
     }
 }
 
+// TeX's hlist_out and vlist_out share the same integer leader arithmetic.
+// Positions are relative to the enclosing box, after its glue adjustment.
+public enum LeaderAlignment: Sendable {
+    case aligned, centered, expanded
+
+    init(_ primitive: String) {
+        switch primitive {
+        case "cleaders": self = .centered
+        case "xleaders": self = .expanded
+        default: self = .aligned
+        }
+    }
+}
+
+struct LeaderPlacement {
+    let first, stride, count: Int64
+
+    init?(_ alignment: LeaderAlignment, origin: Int64, start: Int64, span: Int64, extent: Int64) {
+        guard span > 0, extent > 0 else { return nil }
+        // The ten-sp tolerance participates in the remainder, but never
+        // increases the amount by which the actual glue advances.
+        let length = span + 10
+        var next = start
+        var gap: Int64 = 0
+        switch alignment {
+        case .aligned:
+            next = origin + (start - origin) / extent * extent
+            if next < start { next += extent }
+        case .centered:
+            next += length % extent / 2
+        case .expanded:
+            let tiles = length / extent
+            let remainder = length % extent
+            gap = remainder / (tiles + 1)
+            next += (remainder - (tiles - 1) * gap) / 2
+        }
+        let edge = start + length
+        guard next + extent <= edge else { return nil }
+        first = next
+        stride = extent + gap
+        count = 1 + (edge - next - extent) / stride
+    }
+}
+
 struct HorizontalLeader {
+    let alignment: LeaderAlignment
     let width: Int64
     let height: Int64
     let depth: Int64
@@ -95,6 +140,15 @@ struct Fragment {
         }
         formula = InlineFormula(box, surround: 0)
         verticalRule = nil
+    }
+
+    mutating func resolveRunningWidth(_ enclosing: Int64, _ spec: (height: Int64, depth: Int64)) {
+        guard width != enclosing else { return }
+        var box = MathBox(widthSP: width, ascentSP: max(0, spec.height), descentSP: max(0, spec.depth))
+        if enclosing > 0 && spec.height + spec.depth > 0 {
+            box.addRule(MathRule(xSP: 0, ySP: -spec.height, widthSP: enclosing, heightSP: spec.height + spec.depth))
+        }
+        formula = InlineFormula(box, surround: 0)
     }
 
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
@@ -155,16 +209,12 @@ struct Fragment {
 struct HorizontalLeaderPacking {
     private var remaining = 65_536
 
-    // Aligned leaders repeat relative to the enclosing horizontal list's
-    // origin. TeX adds a 10 sp rounding tolerance at the far edge.
     mutating func expand(_ leader: HorizontalLeader, from start: Int64, width: Int64, origin: Int64,
                                 point: SourcePoint, size: Int64) throws -> [Fragment] {
-        guard width > 0, leader.width > 0 else { return [] }
-        var next = origin + (start - origin) / leader.width * leader.width
-        if next < start { next += leader.width }
-        let edge = start + width + 10
-        guard next + leader.width <= edge else { return [] }
-        let count = (edge - next) / leader.width
+        guard let plan = LeaderPlacement(leader.alignment, origin: origin, start: start,
+                                         span: width, extent: leader.width) else { return [] }
+        let count = plan.count
+        var next = plan.first
         // Bound the cumulative output of a whole job, including formula glyphs
         // and rules inside the tile, before allocating its repeated fragments.
         var weight = 1
@@ -204,7 +254,7 @@ struct HorizontalLeaderPacking {
                 result.append(fragment)
             }
             cursor = next + contentWidth
-            next += leader.width
+            next += plan.stride
         }
         if cursor != start + width { result.append(Fragment(text: "", source: point, link: nil, size: size, width: start + width - cursor)) }
         return result

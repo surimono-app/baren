@@ -8,10 +8,50 @@ public struct PositionedRegisterBox: Sendable {
     let material: Int
     let width, height, depth, shift: Int64
     let writes: [Int: Int]
+    var takesEnclosingWidth = false
+    var suppressLeaderWrites = false
     var boxNode = false
     var lastboxShift: Int64 = 0
     var snapshot: StoredBoxSnapshot? = nil
     var horizontalShift: Int64 = 0
+}
+
+// Vertical leaders stay attached to their glue until the surrounding
+// vbox is packed. Splitting, unboxing and repacking can all change the
+// actual span or its distance from the top of that box.
+public final class VerticalLeader: Sendable {
+    enum Tile: Sendable {
+        case box(StoredHorizontalBox, LeaderAlignment, weight: Int)
+        case rule(width: Int64?)
+    }
+    let tile: Tile
+    let source: SourcePoint
+
+    init(_ tile: Tile, at source: SourcePoint) {
+        self.tile = tile
+        self.source = source
+    }
+
+    var width: Int64 {
+        switch tile {
+        case .box(let box, _, _): return box.width
+        case .rule(let width): return width ?? 0
+        }
+    }
+}
+
+extension EngineEvent {
+    static func verticalSkip(_ glue: TeXGlue, leader: VerticalLeader?) -> EngineEvent {
+        if let leader { return .verticalLeaders(glue, leader) }
+        return .addVerticalGlue(glue)
+    }
+
+    var verticalSkipGlue: TeXGlue? {
+        switch self {
+        case .addVerticalGlue(let glue), .verticalLeaders(let glue, _): return glue
+        default: return nil
+        }
+    }
 }
 
 // A vbox retains its original list, independently of later wd/ht/dp edits.
@@ -28,7 +68,7 @@ struct InternalVerticalMode {
 enum PackedVerticalNode: Sendable {
     case box(StoredHorizontalBox)
     case rule(width: Int64?, height: Int64, depth: Int64, point: SourcePoint)
-    case glue(TeXGlue)
+    case glue(TeXGlue, leader: VerticalLeader? = nil)
     case kern(Int64)
     case penalty(Int64)
     case previousDepth(Int64)
@@ -166,6 +206,83 @@ extension EngineJob {
         }
     }
 
+    func readVerticalLeader(_ name: String, at source: SourcePoint) throws -> (TeXGlue, VerticalLeader)? {
+        let operand = try leaderOperand("vertical leader box or rule")
+        let tile: VerticalLeader.Tile
+        switch primitiveName(operand) {
+        case "hrule", "vrule":
+            // Only width survives: TeX replaces both vertical dimensions
+            // of a rule leader when it sees the adjusted glue at shipout.
+            var width: Int64? = primitiveName(operand) == "vrule" ? 26_214 : nil
+            while true {
+                if try glueKeyword("width") { width = try readDimension() }
+                else if try glueKeyword("height") || glueKeyword("depth") { _ = try readDimension() }
+                else { break }
+            }
+            tile = .rule(width: width)
+        default:
+            // A void \box is not followed by a leader scan. In particular
+            // the next skip will be processed as an ordinary glue node.
+            guard let box = try boxOperand(operand) else { return nil }
+            try advanceLayoutProbe()
+            guard let layout = pageProbe else { throw fail("Missing vertical leader material", at: source) }
+            tile = .box(box, LeaderAlignment(name), weight: try layout.verticalLeaderWeight(box, at: source))
+        }
+        let token = try leaderOperand("vertical leader glue")
+        let skip: TeXGlue
+        switch primitiveName(token) {
+        case "vskip": skip = try readGlue()
+        case "vfil", "vfill", "vfilneg", "vss":
+            let keyword = primitiveName(token)
+            let part = TeXGluePart(amountSP: keyword == "vfilneg" ? -65_536 : 65_536,
+                                   order: keyword == "vfill" ? 2 : 1)
+            skip = TeXGlue(stretch: part, shrink: keyword == "vss" ? part : .init())
+        default: throw fail("Vertical leaders require vertical glue", at: token.point)
+        }
+        return (skip, VerticalLeader(tile, at: source))
+    }
+
+    private func appendVerticalLeader(_ leader: VerticalLeader, start: Int64, span: Int64,
+                                      top: Int64, width: Int64, to parts: inout [PositionedRegisterBox]) throws {
+        guard span > 0 else { return }
+        switch leader.tile {
+        case .rule(let requested):
+            let rule = horizontalRuleBox(width: requested ?? width, height: span, depth: 0, at: leader.source)
+            var part = try positioned(rule, shift: start + span, stored: true)
+            part.takesEnclosingWidth = requested == nil
+            parts.append(part)
+        case .box(let box, let alignment, let weight):
+            guard let plan = LeaderPlacement(alignment, origin: top, start: start, span: span,
+                                             extent: box.height + box.depth) else { return }
+            let count = plan.count
+            var next = plan.first
+            guard count <= 32_768, count <= remainingVerticalLeaderCost / weight else {
+                throw fail("Vertical leader replication limit exceeded", at: leader.source)
+            }
+            remainingVerticalLeaderCost -= Int(count) * weight
+            // A stream write in a tile never executes. A saved position
+            // does, at each copy, retaining the original operation identity.
+            let positions = try box.writes.filter { id in
+                guard let operation = io.storedWrites[id]?.operation else {
+                    throw fail("Missing operation in vertical leader box", at: leader.source)
+                }
+                if case .savePosition = operation { return true }
+                return false
+            }
+            let writes = try copyStoredOperations(positions, stored: true)
+            for _ in 0..<count {
+                try spend()
+                var tile = PositionedRegisterBox(material: box.material, width: box.width,
+                    height: box.height, depth: box.depth,
+                    shift: next + box.height + box.contentOffset, writes: writes)
+                tile.horizontalShift = box.horizontalShift
+                tile.suppressLeaderWrites = !box.writes.isEmpty
+                parts.append(tile)
+                next += plan.stride
+            }
+        }
+    }
+
     func readHorizontalRule(at point: SourcePoint) throws -> PackedVerticalNode {
         var width: Int64?, height: Int64 = 26_214, depth: Int64 = 0
         while true {
@@ -255,7 +372,7 @@ extension EngineJob {
                 }
                 emit(.setPreviousDepth(-1000 * 65536, point))
                 try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source), at: point)
-            case .glue(let glue): emit(.addVerticalGlue(glue))
+            case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))
             case .kern(let amount): emit(.verticalKern(amount))
             case let .mark(mark, source): emit(.primitiveMark(mark, source))
             case let .deferredIO(id, savesPosition, source):
@@ -298,7 +415,7 @@ extension EngineJob {
             verticalBoxLevels[level].previousDepth = child.depth
         }
         while true {
-            if case .glue(let last) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
+            if case .glue(let last, _) = verticalBoxLevels[level].nodes.last { verticalBoxLevels[level].lastSkip = last }
             else { verticalBoxLevels[level].lastSkip = TeXGlue() }
             let token = try expandedOperand("end of vbox", ordinaryExecution: true)
             try checkStandardOutputLayerToken(token)
@@ -403,6 +520,10 @@ extension EngineJob {
                 try push([controlToken("baren@inneraddpenalty")] + braceKeyArgument(try argument()))
             case "baren@coalescevspace":
                 try push([controlToken("baren@inneraddvskip")] + braceKeyArgument(try argument()))
+            case "leaders", "cleaders", "xleaders":
+                if let (glue, leader) = try readVerticalLeader(name, at: token.point) {
+                    verticalBoxLevels[level].nodes.append(.glue(glue, leader: leader))
+                }
             case "vskip": verticalBoxLevels[level].nodes.append(.glue(try readGlue()))
             case "vfil", "vfill", "vss", "vfilneg":
                 let part = TeXGluePart(amountSP: name == "vfilneg" ? -65536 : 65536, order: name == "vfill" ? 2 : 1)
@@ -482,7 +603,11 @@ extension EngineJob {
                 total += height + ruleDepth
                 width = max(width, ruleWidth ?? 0)
                 depth = ruleDepth
-            case .glue(let glue): total += glue.widthSP; depth = 0; elasticity.add(glue)
+            case .glue(let glue, let leader):
+                total += glue.widthSP
+                if let leader { width = max(width, leader.width) }
+                depth = 0
+                elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
             case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: break
             }
@@ -524,9 +649,16 @@ extension EngineJob {
             case let .rule(ruleWidth, height, depth, point):
                 y += height
                 let rule = horizontalRuleBox(width: ruleWidth ?? width, height: height, depth: depth, at: point)
-                parts.append(try positioned(rule, shift: y, stored: true))
+                var part = try positioned(rule, shift: y, stored: true)
+                part.takesEnclosingWidth = ruleWidth == nil
+                parts.append(part)
                 y += depth
-            case .glue(let glue): y += try adjustment.width(of: glue)
+            case .glue(let glue, let leader):
+                let span = try adjustment.width(of: glue)
+                if let leader {
+                    try appendVerticalLeader(leader, start: y, span: span, top: -height, width: width, to: &parts)
+                }
+                y += span
             case .kern(let amount): y += amount
             case let .deferredIO(operation, savesPosition, point):
                 let carrier = verticalOperationMaterial(operation, savesPosition: savesPosition, at: point)

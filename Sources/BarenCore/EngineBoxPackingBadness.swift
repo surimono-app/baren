@@ -48,7 +48,7 @@ extension EngineJob {
             switch node {
             case .box(let child): natural += child.height + child.depth
             case .rule(_, let height, let depth, _): natural += height + depth
-            case .glue(let glue): natural += glue.widthSP; elasticity.add(glue)
+            case .glue(let glue, _): natural += glue.widthSP; elasticity.add(glue)
             case .kern(let width): natural += width
             case .penalty, .mark, .previousDepth, .deferredIO, .color, .emptySpecial, .destination, .pgfDeclaration: break
             }

@@ -15,7 +15,7 @@ extension EngineJob {
                     to: .natural, maxDepth: 1_073_741_823, at: point, observesPacking: false)
                 box.representedVerticalNodeType = 3
                 result.append(.box(box, writes: [:], point))
-            case .glue(let glue): result.append(.glue(glue))
+            case .glue(let glue, let leader): result.append(.glue(glue, leader: leader))
             case .kern(let amount): result.append(.kern(amount))
             case .penalty(let value): result.append(.penalty(value))
             case let .mark(mark, point): result.append(.mark(.pageMark(.tex(mark)), point))
@@ -71,7 +71,7 @@ extension EngineJob {
                 }
                 result.append(.box(material.box, writes: material.writeMapping, material.source))
                 boxes += 1
-            case .glue(let value): result.append(.glue(value))
+            case .glue(let value, let leader): result.append(.glue(value, leader: leader))
             case .kern(let value): result.append(.kern(value))
             case .penalty(let value): result.append(.penalty(value))
             case .emptyVBox:

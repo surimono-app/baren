@@ -98,6 +98,9 @@ private struct Word {
     // A nested box stays indivisible when the enclosing hbox is unpacked.
     // The fragment range also preserves dimensions explicitly assigned to it.
     var packedSpans: [Int: PackedSpan] = [:]
+    // Only the vbox that owns a running rule can change its painted
+    // width. Its balancing kern and stored advance remain as packed.
+    var runningWidths: [Int: (height: Int64, depth: Int64)] = [:]
     // Prefix extents belong to this list, never to a copied/unboxed fragment.
     // A directly appended leader can then be removed without rescanning it.
     var leaderPrefixExtents: [Int: (height: Int64, depth: Int64)] = [:]
@@ -296,7 +299,7 @@ struct ParagraphLayout {
         guard !horizontalMode else { return nil }
         if let tail = pendingNativeSourceTail {
             switch tail {
-            case .addVerticalGlue: return 11
+            case .addVerticalGlue, .verticalLeaders: return 11
             case .verticalKern: return 12
             case .primitiveMark, .runningMark, .formattedRunningMark: return 5
             default: return 9
@@ -641,7 +644,7 @@ struct ParagraphLayout {
     private var lastHorizontalGlue: TeXGlue?
     var currentLastSkip: TeXGlue {
         if !horizontalMode, let tail = pendingNativeSourceTail {
-            if case .addVerticalGlue(let glue) = tail { return glue }
+            if let glue = tail.verticalSkipGlue { return glue }
             return TeXGlue()
         }
         return (horizontalMode ? lastHorizontalGlue : observedVerticalGlue) ?? TeXGlue()
@@ -935,7 +938,7 @@ struct ParagraphLayout {
                 }
             }
             switch event {
-            case .pageBreak, .clearToOddPage, .clearToOddPageWithEmptyVerso, .addVerticalGlue, .coalescingVerticalGlue, .addParagraphPenalty,
+            case .pageBreak, .clearToOddPage, .clearToOddPageWithEmptyVerso, .addVerticalGlue, .verticalLeaders, .coalescingVerticalGlue, .addParagraphPenalty,
                  .nonDiscardableSpace, .beginSection, .beginCenter, .endCenter, .heading, .header,
                  .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath, .beginDisplayAlignment, .startDisplayAlignmentRows, .endDisplayAlignment:
                 throw EngineDiagnostic(point: open.source, reason: "Vertical material inside a horizontal box is unsupported")
@@ -948,7 +951,7 @@ struct ParagraphLayout {
                  .verticalGlue, .emptySpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
@@ -966,7 +969,7 @@ struct ParagraphLayout {
                 try appendPendingNativeSource(.verticalKern(amount))
                 return
             case .removeLastGlue:
-                if case .addVerticalGlue? = pendingNativeSourceTail {
+                if pendingNativeSourceTail?.verticalSkipGlue != nil {
                     pendingNativeSourceContributions.removeLast()
                     if pendingNativeSourceContributions.isEmpty { pendingNativeSourceIndex = 0 }
                 }
@@ -1333,13 +1336,9 @@ struct ParagraphLayout {
                 try insertVerticalGlue(glue)
             }
         case let .addVerticalGlue(requested):
-            let glue = chapterSpace(requested)
-            try flush()
-            horizontalMode = false
-            if !drainingNativeSourceContributions, !replayingReturnedOutput,
-               recordsNativeColumnNodes, customOutputAt != nil || pendingNativeSourceTail != nil {
-                try appendPendingNativeSource(.addVerticalGlue(glue))
-            } else { try insertVerticalGlue(glue) }
+            try contributeVerticalGlue(chapterSpace(requested), leader: nil)
+        case let .verticalLeaders(glue, leader):
+            try contributeVerticalGlue(glue, leader: leader)
         case let .verticalGlue(name, glue):
             pageGlues[name] = glue
             try setDimension(name, glue.widthSP)
@@ -1651,7 +1650,21 @@ struct ParagraphLayout {
                 let start = word.fragments.count
                 try consume(.appendStoredBox(id: part.material, width: part.width, height: part.height,
                                              depth: part.depth, writes: part.writes, point))
-                for i in start..<word.fragments.count { word.fragments[i].shiftedBaselineSP += part.shift }
+                if part.takesEnclosingWidth {
+                    guard word.fragments.count == start + 1, word.fragments[start].formula != nil else {
+                        throw EngineDiagnostic(point: point, reason: "Invalid running rule in a vertical box")
+                    }
+                    word.runningWidths[start] = (part.height, part.depth)
+                }
+                for i in start..<word.fragments.count {
+                    if part.suppressLeaderWrites {
+                        // The carrier is zero-width. Keep the packed span,
+                        // but remove this copy's write, including math writes.
+                        if case .write = word.fragments[i].mark { word.fragments[i].mark = nil }
+                        word.fragments[i].suppressDeferredMathWrites()
+                    }
+                    word.fragments[i].shiftedBaselineSP += part.shift
+                }
                 appendGap(-part.width - part.horizontalShift, at: point)
             }
             appendGap(width, at: point)
@@ -1719,6 +1732,9 @@ struct ParagraphLayout {
             for i in firstFragment..<word.fragments.count where word.fragments[i].verticalRule != nil {
                 word.fragments[i].resolveRule(height: height, depth: depth)
             }
+            for (index, spec) in content.runningWidths {
+                word.fragments[firstFragment + index].resolveRunningWidth(width, spec)
+            }
             let runningRules = content.packedSpans[0].flatMap { $0.count == content.fragments.count ? $0.runningRules : nil } ?? [:]
             recordPackedSpan(from: firstFragment, height: height, depth: depth, raw: rawStoredBoxes[id]?.remappingWrites(writes),
                              material: id, runningRules: runningRules)
@@ -1777,6 +1793,8 @@ struct ParagraphLayout {
             for glue in skips { elasticity.add(glue) }
             horizontalBoxes[horizontalBoxes.count - 1].alignmentAdjustment = LineGlueAdjustment(shortfallSP: target - natural, elasticity: elasticity)
         case .endHorizontalBox(let glue): try closeHorizontalBox(leaderGlue: glue)
+        case let .endHorizontalLeader(glue, alignment):
+            try closeHorizontalBox(leaderGlue: glue, alignment: alignment)
         case let .coalescingVerticalGlue(glue):
             try flush()
             horizontalMode = false
@@ -2358,7 +2376,7 @@ struct ParagraphLayout {
     }
 
     private mutating func coalescePendingNativeSourceGlue(_ glue: TeXGlue) throws {
-        guard case .addVerticalGlue(let last)? = pendingNativeSourceTail, last.widthSP != 0 else {
+        guard let last = pendingNativeSourceTail?.verticalSkipGlue, last.widthSP != 0 else {
             try appendPendingNativeSource(.addVerticalGlue(glue))
             return
         }
@@ -2389,7 +2407,7 @@ struct ParagraphLayout {
             pendingNativeSourceIndex += 1
             try consume(event)
             switch event {
-            case .addVerticalGlue, .verticalKern: processedNativeSourceSpacing = true
+            case .addVerticalGlue, .verticalLeaders, .verticalKern: processedNativeSourceSpacing = true
             default: break
             }
         }
@@ -2397,7 +2415,20 @@ struct ParagraphLayout {
         pendingNativeSourceIndex = 0
     }
 
-    mutating func insertVerticalGlue(_ glue: TeXGlue) throws {
+    private mutating func contributeVerticalGlue(_ glue: TeXGlue, leader: VerticalLeader?) throws {
+        try flush()
+        horizontalMode = false
+        if !drainingNativeSourceContributions, !replayingReturnedOutput,
+           recordsNativeColumnNodes, customOutputAt != nil || pendingNativeSourceTail != nil {
+            try appendPendingNativeSource(.verticalSkip(glue, leader: leader))
+        } else { try insertVerticalGlue(glue, leader: leader) }
+    }
+
+    mutating func insertVerticalGlue(_ glue: TeXGlue, leader: VerticalLeader? = nil) throws {
+        if let leader, !recordsNativeColumnNodes || columnWidth != nil || openFloat != nil
+            || capturingColumnHeading != nil || applyNativeColumnOutput == nil {
+            throw EngineDiagnostic(point: leader.source, reason: "Vertical leaders require a packed box or a live single column")
+        }
         if glueBreakAllowed { try considerBreak(0, atGlue: true) }
         glueBreakAllowed = false
         observeVerticalNode(11)
@@ -2407,7 +2438,7 @@ struct ParagraphLayout {
             return
         }
         lastVerticalGlue = glue
-        if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(glue)) }
+        if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(glue, leader: leader)) }
         pendingVerticalWidth += glue.widthSP
         pendingOutputDepth = min(boxes.last?.depth ?? 0, activeMaxDepth)
         try pendingVerticalFlex.add(glue)
@@ -2429,7 +2460,10 @@ struct ParagraphLayout {
                 pendingVerticalFlex = pendingVerticalFlex - oldFlex
                 pendingVerticalWidth -= retained.widthSP
                 if recordsNativeColumnNodes {
-                    if case .glue? = nativeColumnNodes.last { nativeColumnNodes.removeLast() }
+                    if case .glue(_, .some)? = nativeColumnNodes.last {
+                        // Keep the leader and cancel its glue separately.
+                        nativeColumnNodes.append(.glue(negatedVerticalGlue(retained)))
+                    } else if case .glue? = nativeColumnNodes.last { nativeColumnNodes.removeLast() }
                     else { nativeColumnNodes.append(.unsupported("Coalesced vertical glue has no original tail node")) }
                 }
             }
@@ -2854,7 +2888,13 @@ struct ParagraphLayout {
                 outputPenalty: point.atGlue ? PageBreakCost.forbidden : point.penalty,
                 hasFloatingMaterial: hasFloatingMaterial || !columnFootnotes.isEmpty))
         }
-        let useLiveColumn = try needsNativeColumnOutput?(floatQueueOccupancy) ?? false
+        // Leaders require the final box glue ratio and the enclosing
+        // origin. No tiles are painted on the provisional source page.
+        let mustPackLeaders = nativeColumnNodes.prefix(cut.nativeNodes).contains {
+            if case .glue(_, .some) = $0 { return true }
+            return false
+        }
+        let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false) || mustPackLeaders
         let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -4284,6 +4324,33 @@ struct ParagraphLayout {
         return count
     }
 
+    func verticalLeaderWeight(_ box: StoredHorizontalBox, at source: SourcePoint) throws -> Int {
+        guard let word = storedBoxes[box.material]
+            ?? (StoredHorizontalBox.isCompactStrutMaterial(box.material) ? Word() : nil) else {
+            throw EngineDiagnostic(point: source, reason: "Missing vertical leader box")
+        }
+        guard box.trailingAdjustments.isEmpty else {
+            throw EngineDiagnostic(point: source, reason: "An adjustment in vertical leaders is unsupported")
+        }
+        var weight = 1
+        for fragment in word.fragments {
+            switch fragment.mark {
+            case nil, .write, .savePosition: break
+            default: throw EngineDiagnostic(point: source, reason: "A mark or anchor in vertical leaders is unsupported")
+            }
+            guard fragment.link == nil, fragment.formula?.box.destinations.isEmpty != false,
+                  fragment.formula?.box.rules.contains(where: {
+                      $0.rotationAnchorID != nil || $0.dviEmptySpecial != nil
+                  }) != true else {
+                throw EngineDiagnostic(point: source, reason: "A link, special or destination in vertical leaders is unsupported")
+            }
+            if let formula = fragment.formula {
+                weight += max(1, formula.box.runs.count + formula.box.rules.count)
+            } else { weight += max(1, fragment.text.utf8.count) }
+        }
+        return weight
+    }
+
     func nativeColumnDestinations(in box: StoredHorizontalBox) throws -> [String] {
         guard let word = storedBoxes[box.material] else {
             if StoredHorizontalBox.isCompactStrutMaterial(box.material) { return [] }
@@ -4307,7 +4374,9 @@ struct ParagraphLayout {
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
         let allowAnchors = role == "footnote" || allowNavigation || mathCapture
-        for var fragment in word.fragments {
+        for (index, element) in word.fragments.enumerated() {
+            var fragment = element
+            if let spec = word.runningWidths[index] { fragment.resolveRunningWidth(stored.width, spec) }
             fragment.recoverMathDestinations(destinationsAtWrites)
             if !allowAnchors, fragment.formula?.box.destinations.isEmpty == false {
                 throw BarenError("A math destination in this packed output field is unsupported")
@@ -4358,7 +4427,7 @@ struct ParagraphLayout {
         return box
     }
 
-    private mutating func closeHorizontalBox(leaderGlue: TeXGlue?) throws {
+    private mutating func closeHorizontalBox(leaderGlue: TeXGlue?, alignment: LeaderAlignment = .aligned) throws {
         nextTextStartsFragment = true
         guard let open = horizontalBoxes.popLast() else { throw BarenError("Closing an unopened horizontal box") }
         spaceFactor = 1000
@@ -4421,7 +4490,7 @@ struct ParagraphLayout {
             guard !content.fragments.contains(where: { $0.leader != nil }) else {
                 throw EngineDiagnostic(point: open.source, reason: "Nested leaders are unsupported")
             }
-            let leader = HorizontalLeader(width: target, height: content.height, depth: content.depth, fragments: content.fragments)
+            let leader = HorizontalLeader(alignment: alignment, width: target, height: content.height, depth: content.depth, fragments: content.fragments)
             word.leaderPrefixExtents[word.fragments.count] = (word.height, word.depth)
             word.fragments.append(Fragment(leader: leader, flexGlue: glue, text: "", source: open.source, link: nil, size: size, width: glue.widthSP))
             word.width += glue.widthSP
@@ -5876,7 +5945,7 @@ extension ParagraphLayout {
             switch node {
             case let .box(box, writes, source):
                 try appendReturnedOutputBox(box, writes: writes, at: source)
-            case .glue(let glue): try insertVerticalGlue(glue)
+            case .glue(let glue, let leader): try insertVerticalGlue(glue, leader: leader)
             case .kern(let amount):
                 lastVerticalGlue = nil
                 observeVerticalNode(12)
@@ -6610,7 +6679,7 @@ extension ParagraphLayout {
     // The held list was unboxed in a fresh output group. Its prevdepth
     // is ignored, so addpenalty cancels just the last nonzero skip.
     private mutating func appendFloatPenalty(noBreak: Bool) {
-        if !noBreak, case .glue(let skip)? = nativeColumnNodes.last, skip.widthSP != 0 {
+        if !noBreak, case .glue(let skip, _)? = nativeColumnNodes.last, skip.widthSP != 0 {
             nativeColumnNodes.append(.glue(negatedVerticalGlue(skip)))
             nativeColumnNodes.append(.penalty(penalties.interline))
             nativeColumnNodes.append(.glue(skip))

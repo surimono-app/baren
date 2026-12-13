@@ -128,7 +128,7 @@ extension Fragment {
         if let leader {
             var fragments = leader.fragments
             for index in fragments.indices { fragments[index].remapDeferredOperations(replacements) }
-            self.leader = HorizontalLeader(width: leader.width, height: leader.height, depth: leader.depth, fragments: fragments)
+            self.leader = HorizontalLeader(alignment: leader.alignment, width: leader.width, height: leader.height, depth: leader.depth, fragments: fragments)
         }
         if let id = mark?.deferredOperationID, let replacement = replacements[id] {
             if case .savePosition = mark { mark = .savePosition(replacement) } else { mark = .write(replacement) }
