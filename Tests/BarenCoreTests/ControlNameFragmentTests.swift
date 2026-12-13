@@ -352,6 +352,54 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testInteriorSuffixAfterRepeatedDelimitersRespectsOffsetsAndRewinds() throws {
+        let name = chars("ab:middle:end")
+        let sep = [token(.character(":", 12))]
+        let body = first + [stop] + first + [stop]
+        for job in [try prepared(name + [stop]), try prepared(body, args: [name]), try delimited(body, name)] {
+            let frame = try XCTUnwrap(job.frames.last)
+            let count = frame.tokenCount / (name.count + 1)
+            for i in (0..<count).reversed() {
+                let start = i * (name.count + 1)
+                frame.cursor = start
+                XCTAssertEqual(try job.delimitedArgument(sep, allowParagraph: false).map(\.symbol), chars("ab").map(\.symbol))
+                XCTAssertEqual(frame.literalName, "middle:end")
+                let before = job.steps
+                let middle = try job.delimitedArgument(sep, allowParagraph: false)
+                XCTAssertEqual(middle.map(\.point), name[3..<9].map(\.point))
+                XCTAssertEqual(job.steps - before, 2)
+                XCTAssertEqual(frame.literalName, "end")
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("end"))
+                XCTAssertEqual(job.point, stop.point)
+                frame.cursor = start + name.count - 1
+                XCTAssertNil(frame.literalName)
+                frame.cursor = start + 5
+                XCTAssertEqual(frame.literalName, "ddle:end")
+            }
+        }
+    }
+
+    func testInteriorOffsetNeverCrossesAnUnverifiedArgumentOrActiveToken() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let marker = token(.active("~"), 94)
+        let value = chars("skip:") + [marker] + chars("tail")
+        let job = try prepared(first + [stop], args: [value])
+        let frame = try XCTUnwrap(job.frames.last)
+        frame.cursor = 5
+        job.assign(marker.symbol, .alias(.control("endcsname")), global: false)
+        XCTAssertNil(frame.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(""))
+        XCTAssertEqual(job.point, marker.point)
+        let full = [open] + chars("abcdefg") + [close]
+        let origin = try prepared(full)
+        let outer = try XCTUnwrap(origin.frames.last)
+        let groups = try XCTUnwrap(outer.verifiedGroups)
+        XCTAssertEqual(groups.nameFragment(at: 4, from: 1, to: 8), "defg")
+        XCTAssertNil(groups.nameFragment(at: 4, from: 1, to: 7))
+        XCTAssertNil(groups.nameFragment(at: 4, from: 2, to: 8))
+        XCTAssertNil(groups.nameFragment(at: 7, from: 1, to: 8))
+    }
+
     func testSuffixJumpInSkippedBranchStillReadsTheLiveTerminator() throws {
         let end = token(.control("late"), 98)
         for terminator in ["fi", "else"] {

@@ -7,6 +7,28 @@ struct BoundMacroGroups {
     let names: [Int: String]
     let paragraphFree: Bool
     let markerFree: Bool
+
+    // A delimiter or lookahead can leave the cursor partway through a
+    // verified ASCII spelling. A single name admits any starting offset.
+    // For multiple names retain the bounded exact and one-byte lookups.
+    // Neither end may escape the current occurrence of a substitution.
+    func nameFragment(at position: Int, from lower: Int, to end: Int) -> String? {
+        guard lower <= position, end - position >= 2, !names.isEmpty else { return nil }
+        if let word = names[position], word.utf8.count <= end - position { return word }
+        guard position > lower else { return nil }
+        let start: Int, word: String
+        if names.count == 1, let only = names.first {
+            start = only.key
+            word = only.value
+        } else {
+            start = position - 1
+            guard let previous = names[start] else { return nil }
+            word = previous
+        }
+        guard lower <= start, start < position, word.utf8.count <= end - start,
+              word.utf8.count >= position - start + 2 else { return nil }
+        return String(decoding: word.utf8.dropFirst(position - start), as: UTF8.self)
+    }
 }
 
 final class MacroGroupIndex {
