@@ -17,6 +17,10 @@ struct ReferenceState {
     }
     var loaded: [String: Fields] = [:]
     var emitted: Set<String> = []
+    // A measured box may belong to an unselected mathchoice branch
+    // or remain in a register. It owns no page destination until laid out.
+    enum BoxLabelOrigin { case math, text }
+    var unplacedBoxLabels: [String: BoxLabelOrigin] = [:]
     // An occurrence withheld from physical output may still live in a
     // saved box. Reusing it restores the ordinary duplicate-label rule.
     var withheld: Set<String> = []
@@ -87,8 +91,22 @@ extension EngineJob {
             try advanceLayoutProbe()
             if pageProbe?.ownsDestination(key) == true { refs.withheld.remove(key) }
         }
+        // A text-only repeat in an open box must keep its first physical
+        // target. Reconsider ownership only when crossing a math boundary.
+        if let origin = refs.unplacedBoxLabels[key], origin == .math || innerMathList != nil,
+           !isRunningNativeCustomOutput, !isMeasuringNativeColumn {
+            try advanceLayoutProbe()
+            if pageProbe?.ownsDestination(key) == false, !refs.writtenLabels.contains(key),
+               !refs.withheld.contains(key) {
+                refs.emitted.remove(key)
+            }
+            refs.unplacedBoxLabels.removeValue(forKey: key)
+        }
         var occurrence = ReferenceState.PendingLabel.Occurrence.original
         if refs.emitted.insert(key).inserted {
+            if innerMathList != nil || !storedBoxGroups.isEmpty || !measuredGroups.isEmpty {
+                refs.unplacedBoxLabels[key] = innerMathList == nil ? .text : .math
+            }
             emit(.inlineAnchor(key, source))
         } else if refs.writeEnabled, try needsLiveNativeColumnOutput()
                     || (currentFloat != nil && !refs.withheld.contains(key)) {

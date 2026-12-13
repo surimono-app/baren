@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\setbox0=\hbox{$\hbox{L\label{later}R}$}
+\noindent A\newpage
+\noindent B\box0 C\par
+\begin{figure}[p]\noindent H $x+\hbox{Q\label{queue}Z}$ J\end{figure}
+\clearpage D
+\end{document}

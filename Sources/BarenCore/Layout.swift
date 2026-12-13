@@ -1696,6 +1696,7 @@ struct ParagraphLayout {
             lastHorizontalGlue = nil
             if measuredBoxDepth == 0 {
                 for fragment in content.fragments {
+                    if let formula = fragment.formula { try registerMathDestinations(formula.box, at: point) }
                     if case .anchor(let id) = fragment.mark, id.isEmpty || !anchorNames.insert(id).inserted {
                         throw EngineDiagnostic(point: point, reason: "Empty or duplicate anchor in a stored box")
                     }
@@ -1836,6 +1837,15 @@ struct ParagraphLayout {
         }
     }
 
+    private mutating func registerMathDestinations(_ box: MathBox, at point: SourcePoint) throws {
+        guard measuredBoxDepth == 0 else { return }
+        for id in box.destinationIDs {
+            guard !id.isEmpty, anchorNames.insert(id).inserted else {
+                throw EngineDiagnostic(point: point, reason: "Empty or duplicate anchor in a math box")
+            }
+        }
+    }
+
     private mutating func appendInlineMath(_ source: String, at point: SourcePoint, parameters: MathParameters) throws {
         if horizontalBoxes.isEmpty { pendingDisplacement = false }
         lastHorizontalGlue = nil
@@ -1878,6 +1888,7 @@ struct ParagraphLayout {
                     word.width += glue.widthSP
                 }
             }
+            try registerMathDestinations(segment.box, at: point)
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
                              discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph)
             if segment.penalty != nil || segment.discretionary != nil {
@@ -1929,8 +1940,12 @@ struct ParagraphLayout {
         for part in math.rules {
             pages[page].rules.append(PageRule(
                 xSP: origin + part.xSP, ySP: baseline + part.ySP,
-                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, deferredIO: part.deferredIO, savesPosition: part.savesPosition
+                widthSP: part.widthSP, heightSP: part.heightSP, pgf: part.pgf, dviPaper: part.dviPaper, documentView: part.documentView, dviEmptySpecial: part.dviEmptySpecial, rotationAnchorID: part.rotationAnchorID,
+                deferredIO: part.deferredIO, savesPosition: part.savesPosition
             ))
+        }
+        for destination in math.destinations {
+            pages[page].anchors.append(destination.offset(byX: origin, y: baseline))
         }
         pendingIO[page, default: []].append(contentsOf: math.deferredOperationIDs)
     }
@@ -2091,6 +2106,7 @@ struct ParagraphLayout {
 
     private mutating func appendDisplayMathBox(_ math: MathBox, x: Int64, baseline: Int64,
                                                precedingPenalty: Int64, at point: SourcePoint) throws {
+        try registerMathDestinations(math, at: point)
         let boxStart = currentCut()
         let flex = try nextFlex(height: math.ascentSP, paragraph: false)
         pendingVerticalWidth = 0
@@ -4240,14 +4256,14 @@ struct ParagraphLayout {
             if StoredHorizontalBox.isCompactStrutMaterial(box.material) { return [] }
             throw BarenError("Missing packed material for native column destinations")
         }
-        return word.fragments.compactMap { fragment in
-            if case .anchor(let name) = fragment.mark { return name }
-            return nil
+        return word.fragments.flatMap { fragment -> [String] in
+            if case .anchor(let name) = fragment.mark { return [name] }
+            return fragment.formula?.box.destinationIDs ?? []
         }
     }
 
     func storedBoxPage(_ stored: StoredHorizontalBox, role: String, allowNavigation: Bool = false,
-                       destinationsAtWrites: [Int: String] = [:]) throws -> BarenPage {
+                       destinationsAtWrites: [Int: String] = [:], mathCapture: Bool = false) throws -> BarenPage {
         guard let word = storedBoxes[stored.material]
             ?? (StoredHorizontalBox.isCompactStrutMaterial(stored.material) ? Word() : nil) else {
             throw BarenError("Missing packed math material")
@@ -4257,7 +4273,12 @@ struct ParagraphLayout {
         output.packingLine = nil
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
+        let allowAnchors = role == "footnote" || allowNavigation || mathCapture
         for var fragment in word.fragments {
+            fragment.recoverMathDestinations(destinationsAtWrites)
+            if !allowAnchors, fragment.formula?.box.destinations.isEmpty == false {
+                throw BarenError("A math destination in this packed output field is unsupported")
+            }
             fragment.resolveRule(height: stored.height, depth: stored.depth)
             if case .write(let id) = fragment.mark, let name = destinationsAtWrites[id] {
                 output.placeMark(.anchor(name), at: x, y: output.cursor + fragment.shiftedBaselineSP)
@@ -4269,7 +4290,7 @@ struct ParagraphLayout {
             default: break
             }
             if role == "footnote", fragment.mark?.deferredOperationID != nil { continue }
-            if role == "footnote" || allowNavigation, case .anchor = fragment.mark {
+            if allowAnchors, case .anchor = fragment.mark {
                 try output.drawFragment(fragment, at: x, role: role)
                 continue
             }
@@ -4288,7 +4309,7 @@ struct ParagraphLayout {
     }
 
     func mathBox(_ stored: StoredHorizontalBox) throws -> MathBox {
-        let page = try storedBoxPage(stored, role: "body")
+        let page = try storedBoxPage(stored, role: "body", mathCapture: true)
         var box = MathBox(widthSP: stored.width, ascentSP: stored.height, descentSP: stored.depth)
         box.runs = page.runs.map {
             MathRun(text: $0.text, xSP: $0.xSP, ySP: $0.ySP, sizeSP: $0.sizeSP,
@@ -4296,8 +4317,11 @@ struct ParagraphLayout {
                     japaneseFont: $0.japaneseFont, inkOffsetSP: $0.inkOffsetSP,
                     japaneseDVICharacter: $0.japaneseDVICharacter, outlineSizeSP: $0.outlineSizeSP)
         }
-        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition) }
+        box.rules = page.rules.map { MathRule(xSP: $0.xSP, ySP: $0.ySP, widthSP: $0.widthSP, heightSP: $0.heightSP, pgf: $0.pgf, dviPaper: $0.dviPaper, documentView: $0.documentView, dviEmptySpecial: $0.dviEmptySpecial, deferredIO: $0.deferredIO, savesPosition: $0.savesPosition, rotationAnchorID: $0.rotationAnchorID) }
         box.paintOrder = page.paintOrder ?? box.runs.indices.map { PaintStep(kind: "run", index: $0) }
+        guard box.destinationIDs == page.anchors.map(\.id), page.runs.allSatisfy({ $0.link == nil }) else {
+            throw BarenError("Unrepresentable navigation in a packed math box")
+        }
         return box
     }
 

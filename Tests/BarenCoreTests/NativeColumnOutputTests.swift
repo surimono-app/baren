@@ -1246,4 +1246,90 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertEqual(page.runs.map(\.ySP), expected, key)
         }
     }
+
+    func testMathDestinationsFollowARepackedColumnAndItsSelectedChoice() throws {
+        let body = #"""
+        \noindent $x+\mathchoice{\hbox{D\label{unused}}}{\hbox{B\label{mid}C}}{\hbox{S}}{\hbox{T}}+y$
+        \par\noindent A\label{unused}\hyperlink{mid}{See}
+        """#
+        let base = try inTextProject(body)
+        let moved = try inTextProject(body, action: #"\setbox255\vbox{\kern3pt\unvbox255}"#)
+        for result in [base, moved] {
+            let page = try XCTUnwrap(result.document.pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["mid", "unused"])
+            let letter = try XCTUnwrap(page.runs.first { $0.text == "C" })
+            XCTAssertEqual(page.anchors.first?.xSP, letter.xSP)
+            XCTAssertEqual(page.anchors.first?.ySP, letter.ySP)
+            XCTAssertEqual(page.runs.first { $0.text == "S" }?.link, "#mid")
+            XCTAssertTrue(page.rules.isEmpty)
+            XCTAssertEqual(result.auxiliary.files["main.aux"],
+                           "\\newlabel{mid}{{}{1}{}{}{}}\n\\newlabel{unused}{{}{1}{}{}{}}\n")
+            XCTAssertFalse(result.document.messages.contains { $0.contains("multiply defined") })
+        }
+        let before = try XCTUnwrap(base.document.pages.first?.anchors.first)
+        let after = try XCTUnwrap(moved.document.pages.first?.anchors.first)
+        XCTAssertEqual(after.ySP - before.ySP, 196608)
+    }
+
+    func testUnusedBoxDoesNotStealTheOnlyMathLabelWrite() throws {
+        for stored in [#"\hbox{A\label{spot}}"#, #"\hbox{$a+\hbox{B\label{spot}}$}"#] {
+            let output = try inTextProject(#"\setbox0="# + stored + #"\noindent $x+\hbox{X\label{spot}Y}$"#)
+            let page = try XCTUnwrap(output.document.pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["spot"])
+            XCTAssertEqual(page.anchors.first?.xSP, page.runs.first { $0.text == "Y" }?.xSP)
+            XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{spot}{{}{1}{}{}{}}\n")
+            XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+        }
+    }
+
+    func testMathWriteRecoversAReadAheadLabelAfterColumnDiscard() throws {
+        let body = #"\vsize=24pt\noindent Ag\par\label{dest}\noindent Bg\par\noindent $x+\hbox{C\label{dest}D}$"#
+        let action = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        let output = try inTextProject(body, action: action)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        let page = try XCTUnwrap(pages.last)
+        let tag = try XCTUnwrap(page.runs.first { $0.text == "D" })
+        XCTAssertEqual(page.anchors.first?.xSP, tag.xSP)
+        XCTAssertEqual(page.anchors.first?.ySP, tag.ySP)
+        XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{dest}{{}{2}{}{}{}}\n")
+        let kept = try inTextColumn(body)
+        XCTAssertEqual(kept.pages.map { $0.anchors.map(\.id) }, [["dest"], []])
+        XCTAssertEqual(kept.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testMathBoxCopyAndDiscardKeepDestinationsAndWritesTogether() throws {
+        let saved = #"\setbox0=\hbox{A $x+\hbox{B\label{spot}C}$ D}"#
+        let drop = try inTextProject(saved + #"\noindent Z"#)
+        XCTAssertTrue(drop.document.pages.flatMap(\.anchors).isEmpty)
+        XCTAssertNil(drop.auxiliary.files["main.aux"])
+        let copy = try inTextProject(saved + #"\noindent Z\clearpage\noindent Y\copy0"#)
+        XCTAssertEqual(copy.document.pages.map { $0.anchors.map(\.id) }, [[], ["spot"]])
+        XCTAssertEqual(copy.auxiliary.files["main.aux"], "\\newlabel{spot}{{}{2}{}{}{}}\n")
+        XCTAssertThrowsError(try inTextColumn(saved + #"\noindent\copy0\box0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), String(describing: $0))
+        }
+    }
+
+    func testNoFilesKeepsTheMathDestinationAndUnrepresentableLinksStillStop() throws {
+        let output = try inTextProject(#"\noindent $a+\hbox{B\label{spot}C}$"#, before: #"\nofiles"#)
+        XCTAssertEqual(output.document.pages.flatMap(\.anchors).map(\.id), ["spot"])
+        XCTAssertNil(output.auxiliary.files["main.aux"])
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\label{x}$\hbox{\hyperlink{x}{See}}$"#)) {
+            XCTAssertTrue(String(describing: $0).contains("math box"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\leaders\hbox{$\hbox{B\label{loop}}$}\hskip32pt C"#)) {
+            XCTAssertTrue(String(describing: $0).contains("leaders"), String(describing: $0))
+        }
+    }
+
+    func testRepeatedLabelsInsideOneTextBoxStillUseTheFirstPosition() throws {
+        let output = try inTextProject(#"\setbox0=\hbox{A\label{inbox}B\label{inbox}C}\noindent X\box0"#)
+        let page = try XCTUnwrap(output.document.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["inbox"])
+        XCTAssertEqual(page.anchors.first?.xSP, page.runs.first { $0.text == "B" }?.xSP)
+        XCTAssertEqual(output.auxiliary.files["main.aux"], String(repeating: "\\newlabel{inbox}{{}{1}{}{}{}}\n", count: 2))
+        XCTAssertEqual(output.document.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
 }

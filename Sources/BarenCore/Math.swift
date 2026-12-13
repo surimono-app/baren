@@ -31,6 +31,7 @@ public struct MathRule: Sendable, Equatable {
     var dviEmptySpecial: DVIEmptySpecial? = nil
     var deferredIO: Int? = nil
     var savesPosition = false
+    var rotationAnchorID: String? = nil
 }
 
 /// In an inline formula, TeX exposes the glue between outer math atoms to
@@ -60,6 +61,20 @@ public struct MathBox: Sendable, Equatable {
         self.runs = runs
         paintOrder = runs.indices.map { PaintStep(kind: "run", index: $0) }
     }
+
+    // These marks move with the ink through glue adjustment, scripts,
+    // alignment and rotation. They are removed from the final paint list.
+    var destinations: [PageAnchor] {
+        guard rules.contains(where: { $0.rotationAnchorID != nil }) else { return [] }
+        return paintOrder.compactMap { step in
+            guard step.kind == "rule" else { return nil }
+            let rule = rules[step.index]
+            guard let id = rule.rotationAnchorID else { return nil }
+            return PageAnchor(id: id, xSP: rule.xSP, ySP: rule.ySP)
+        }
+    }
+
+    var destinationIDs: [String] { destinations.map(\.id) }
 
     mutating func appendMathSpace(_ glue: TeXGlue, collect: Bool) {
         widthSP += glue.widthSP
