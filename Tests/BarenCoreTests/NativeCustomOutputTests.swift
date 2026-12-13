@@ -20,6 +20,221 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testDirectAndStandardOutputUseThePhysicalBoxForDestinations() throws {
+        let body = #"\noindent Ag\label{a} Bg\par\label{b}\noindent Cg"#
+        for (routine, x, y) in [
+            (#"\shipout\box255"#, Int64(4_736_287), Int64(5_391_647)),
+            (#"\shipout\vbox{\kern7pt\moveright5pt\box255}"#, 5_063_967, 5_850_399),
+            (#"\@makecol\@outputpage"#, 8_799_519, 8_865_055)
+        ] {
+            let output = try compile(body, routine: routine)
+            let page = try XCTUnwrap(output.pages.first)
+            XCTAssertEqual(output.pages.count, 1)
+            XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+            XCTAssertEqual(page.anchors.map(\.xSP), [x + 819_202, x])
+            XCTAssertEqual(page.anchors.map(\.ySP), [y, y + 127_431])
+        }
+    }
+
+    func testCopiedOrDiscardedNativePageDoesNotReserveAPhantomLabel() throws {
+        let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}"#,
+            routine: #"\ifnum\count9=0 \setbox0\box255\global\count9=1 \else\shipout\copy255\setbox0\box255\fi"#,
+            setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "B")
+        XCTAssertEqual(page.anchors.map(\.id), ["a"])
+        XCTAssertEqual(page.anchors.first?.xSP, 5_200_502)
+        XCTAssertEqual(page.anchors.first?.ySP, 5_391_647)
+        XCTAssertFalse(doc.messages.contains { $0.contains("multiply defined") })
+    }
+
+    func testCustomOutputRetainsOnlyTheSurvivingPartOfASplit() throws {
+        let page = try XCTUnwrap(compile(
+            #"\noindent Ag\label{first}\par\noindent Bg\label{mid}\par\noindent Cg\label{last}"#,
+            routine: #"\setbox0\vsplit255 to12pt\shipout\box255"#).pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["mid", "last"])
+        XCTAssertEqual(page.runs.map(\.text).joined(), "BgCg")
+    }
+
+    func testCustomOutputCannotReorderOrDuplicatePhysicalDestinations() throws {
+        XCTAssertThrowsError(try compile(#"\noindent A\label{dest}"#,
+            routine: #"\shipout\copy255\shipout\box255"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{a}"#,
+            routine: #"\ifvoid\held\global\setbox\held\box255\else\shipout\vbox{\box255\box\held}\fi"#,
+            setup: #"\newbox\held"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Reordering a repeated label"), String(describing: $0))
+        }
+    }
+
+    func testReaderPlacesCustomOutputDestinationsAtTheRequestedOrigin() throws {
+        for percent in [80, 137, 200] {
+            for (width, height) in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: width, paperHeightMM: height,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: percent)
+                let frame = try ReaderPageFrame(reader)
+                let doc = try compile(#"\noindent Ag\label{a} Bg\par\label{b}\noindent Cg"#,
+                    routine: #"\shipout\vbox{\kern7pt\moveright5pt\box255}"#, reader: reader)
+                let page = try XCTUnwrap(doc.pages.first)
+                let x = frame.left + 5 * 65_536
+                let y = frame.top + 17 * 65_536
+                XCTAssertEqual(page.widthSP, frame.width)
+                XCTAssertEqual(page.heightSP, frame.height)
+                XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+                XCTAssertEqual(page.anchors.map(\.xSP), [frame.physical(x + 819_202), frame.physical(x)])
+                XCTAssertEqual(page.anchors.map(\.ySP), [frame.physical(y), frame.physical(y + 127_431)])
+            }
+        }
+    }
+
+    func testAppendedOutputUsesTheSavedProgramAndThenRunsItsTail() throws {
+        let doc = try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{b}"#,
+            routine: #"\the\SavedOutput\typeout{CUSTOM:tail=\thepage}"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], ["b"]])
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.ySP), [8_865_055, 8_865_055])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("CUSTOM:") }, ["CUSTOM:tail=2", "CUSTOM:tail=3"])
+    }
+
+    func testSavedOutputCannotConsumeUnrepresentedColumnQueues() throws {
+        for routine in [
+            #"\def\@deferlist{X}\@makecol\@opcol"#,
+            #"\@makecol\@opcol\def\@deferlist{X}\@startcolumn"#,
+            #"\@makecol\@opcol\def\@tryfcolumn#1{\gdef\@deferlist{X}}\@startcolumn"#
+        ] {
+            XCTAssertThrowsError(try compile(#"\noindent Text"#, routine: routine)) {
+                let message = String(describing: $0)
+                XCTAssertTrue(message.contains("nonempty float queue") ||
+                              message.contains("pending float list"), message)
+            }
+        }
+    }
+
+    func testCustomOutputKeepsUnselectedDestinationsAcrossANaturalCut() throws {
+        let body = (1...8).map { #"\noindent Ag\label{p\#($0)}\par"# }.joined()
+        let doc = try compile(body, routine: #"\the\SavedOutput"#, setup: #"\textheight=28pt"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) },
+                       [["p1", "p2"], ["p3", "p4"], ["p5", "p6"], ["p7", "p8"]])
+    }
+
+    func testOnlyTheRecoveredLabelOperationMustNotBeCopiedTwice() throws {
+        let body = #"\noindent A\label{a}\newpage\noindent B\label{a}"#
+        let first = #"\ifnum\count9=0 \setbox0\box255\global\count9=1 \else"#
+        for copy in [
+            #"\shipout\copy255\shipout\box255"#,
+            #"\shipout\vbox{\copy255\box255}"#,
+            #"\@makecol\setbox\held\copy\@outputbox\@outputpage\shipout\box\held"#
+        ] {
+            XCTAssertThrowsError(try compile(body, routine: first + copy + #"\fi"#,
+                setup: #"\newbox\held\count9=0"#)) {
+                XCTAssertTrue(String(describing: $0).contains("Duplicate physical copy"), String(describing: $0))
+            }
+        }
+        let doc = try compile(body + #"\newpage\noindent C\label{a}"#,
+                              routine: first + #"\shipout\box255\fi"#, setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], []])
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testColumnEntryCannotEscapeIntoANestedBoxOrLoseNewQueueState() throws {
+        XCTAssertThrowsError(try compile(#"\noindent Ag"#, routine: #"\vbox{\@opcol}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported material in a packed vbox"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\noindent Ag"#,
+            routine: #"\@makecol\@opcol\@startcolumn\gdef\@deferlist{X}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("nonempty float queue"), String(describing: $0))
+        }
+    }
+
+    func testOutputCanReturnTheColumnOrItsContentsAtAForcedBreak() throws {
+        for (instruction, y) in [(#"\unvbox255"#, Int64(23_415_868)), (#"\box255"#, 41_440_088)] {
+            let doc = try compile(#"\noindent Ag\label{a}\newpage\noindent Bg\label{b}"#,
+                routine: #"\ifnum\count9=0 \global\count9=1"# + instruction + #"\else\shipout\box255\fi"#,
+                setup: #"\count9=0"#)
+            XCTAssertEqual(doc.pages.count, 1)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.anchors.map(\.id), ["a", "b"])
+            XCTAssertEqual(page.anchors.map(\.ySP), [5_391_647, y])
+        }
+    }
+
+    func testReturnedLabelMustNotAlreadyBeOnAShippedCopy() throws {
+        XCTAssertThrowsError(try compile(#"\noindent Ag\label{a}\newpage\noindent Bg"#,
+            routine: #"\ifnum\count9=0 \global\count9=1\shipout\copy255\unvbox255\else\shipout\box255\fi"#,
+            setup: #"\count9=0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate destination in a returned output box"),
+                          String(describing: $0))
+        }
+    }
+
+    func testReturnedHeaderPrecedesTheRetainedLabelledLines() throws {
+        let body = #"\noindent Ag\label{pa}\par\noindent Bg\label{pb}\par\noindent Cg\label{pc}\par\noindent Dg\label{pd}\par"#
+        let doc = try compile(body,
+            routine: #"\ifnum\count9=0 \global\count9=1\shipout\box255\hbox{H\label{h}}\else\shipout\box255\fi"#,
+            setup: #"\textheight=28pt\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["pa", "pb"], ["h", "pc"], ["pd"]])
+        XCTAssertEqual(doc.pages.flatMap(\.anchors).map(\.ySP),
+                       [5_391_647, 6_571_295, 5_391_647, 6_571_295, 5_391_647])
+    }
+
+    func testRestoringStandardOutputRetainsTheFirstPhysicalLabelWrite() throws {
+        // The first column is lost. B's pending label is returned without
+        // an explicit anchor, then C defines the same label before shipout.
+        let body = #"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#
+        let doc = try compile(body,
+            routine: #"\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput\unvbox255\fi"#,
+            setup: #"\count9=0"#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "BC")
+        XCTAssertEqual(page.anchors.map(\.id), ["a"])
+        XCTAssertEqual(page.anchors.first?.xSP, 9_263_734)
+        XCTAssertEqual(page.anchors.first?.ySP, 8_865_055)
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testNewOccurrenceAfterRecoveryCanBeRepeatedWithoutMovingTheDestination() throws {
+        let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#,
+            routine: #"\ifcase\count9\setbox0\box255\or\shipout\box255\else\shipout\copy255\shipout\box255\fi\global\advance\count9 by 1"#,
+            setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], [], []])
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 2)
+    }
+
+    func testBuiltinOutputCannotMoveAnEarlierPendingLabelToALaterLine() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \count9=0
+        \output{\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput\unvbox255\fi}
+        \begin{document}
+        \noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}
+        \newpage\output\SavedOutput
+        \end{document}
+        """#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+            maxPasses: 1, fontProfile: .computerModern)) {
+            XCTAssertTrue(String(describing: $0).contains("requires live single-column output"),
+                          String(describing: $0))
+        }
+    }
+
+    func testHeldOrDiscardedPendingLabelCannotClaimTheNextOrdinaryLabel() throws {
+        for action in [#"\setbox0\box255"#, #"\global\setbox\held\box255"#] {
+            let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#,
+                routine: #"\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput"# + action + #"\fi"#,
+                setup: #"\newbox\held\count9=0"#)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(doc.pages.count, 1)
+            XCTAssertEqual(page.runs.map(\.text).joined(), "C")
+            XCTAssertEqual(page.anchors.map(\.id), ["a"])
+            XCTAssertEqual(page.anchors.first?.xSP, 9_272_835)
+            XCTAssertEqual(page.anchors.first?.ySP, 8_865_055)
+            XCTAssertFalse(doc.messages.contains { $0.contains("multiply defined") })
+        }
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

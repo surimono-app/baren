@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255\hbox{Header}\global\output\SavedOutput}
+\begin{document}
+\vsize=18pt\noindent First\par\vskip0pt plus8pt\penalty-100\label{suffix}\hbox{Second}\vskip0pt\hbox{Third}
+\newpage\output\SavedOutput
+\end{document}

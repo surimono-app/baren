@@ -217,6 +217,19 @@ extension EngineJob {
       \global\@mparbottom\z@
       \global\@textfloatsheight\z@
       \@floatplacement}
+    \def\@startcolumn{%
+      \global\@colroom\@colht
+      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \@tryfcolumn\@deferlist
+      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \if@fcolmade\else
+        \begingroup
+          \let\reserved@b\@deferlist
+          \global\let\@deferlist\@empty
+          \let\@elt\@scolelt
+          \reserved@b
+        \endgroup
+      \fi}
     """#
 
     private static let floatColumnHelpers = [
@@ -373,7 +386,7 @@ extension EngineJob {
             // or return them before any physical page executes the operation.
             for node in prefix {
                 if case .deferredIO(let id, _, _) = node {
-                    if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+                    if let operation = io.takePending(id) { io.storedWrites[id] = operation }
                     guard io.storedWrites[id] != nil else { throw fail("Missing custom clearpage prefix operation") }
                 }
             }

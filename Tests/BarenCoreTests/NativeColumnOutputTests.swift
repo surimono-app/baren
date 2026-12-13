@@ -228,13 +228,13 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
-    func testRepeatedAndCustomOutputDestinationsFailExplicitly() throws {
+    func testRepeatedPhysicalDestinationsFailInColumnHelpersAndCustomOutput() throws {
         for body in [#"\noindent Ag\par\label{dest}\noindent Bg"#, #"\noindent Ag\label{dest} Bg"#] {
             XCTAssertThrowsError(try inTextColumn(body, action: #"\setbox\held\copy255\setbox255\vbox{\box\held\box255}"#)) {
                 XCTAssertTrue(String(describing: $0).contains("duplicate destination"), String(describing: $0))
             }
-            XCTAssertThrowsError(try inTextColumn(body, before: #"\output{\shipout\box255}"#)) {
-                XCTAssertTrue(String(describing: $0).contains("destination in a custom native output"), String(describing: $0))
+            XCTAssertThrowsError(try inTextColumn(body, before: #"\output{\shipout\copy255\shipout\box255}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("duplicate destination in custom native output"), String(describing: $0))
             }
         }
     }

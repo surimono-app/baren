@@ -6,6 +6,8 @@ final class NativeCustomStandardOutputContext {
     let entryState: TeXState
     var used = false
     var acceptsFloatPages = false
+    var enteredColumn = false
+    var activeFieldGroup: Int?
 
     init(frame: ParagraphLayout, state: TeXState) {
         self.frame = frame
@@ -43,7 +45,7 @@ extension EngineJob {
         }
         // A live class style expands the fields from the current output
         // group at the physical action. A detached stock frame cannot do so.
-        let liveFields = output.acceptsFloatPages && (state.classHeadID ?? 0) < 0
+        let liveFields = (output.acceptsFloatPages || output.enteredColumn) && (state.classHeadID ?? 0) < 0
         let fixedFields = liveFields ? [] : ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"]
         let frameControls = frameNames + fixedFields + ["ps@plain", "ps@empty", "ps@headings", "thepage", "if@twoside",
             "normalsfcodes", "normalcolor", "default@color", "hbox", "vbox", "box",
@@ -97,7 +99,7 @@ extension EngineJob {
             throw fail("Returned native column depth at or below -1000pt is unsupported")
         }
         var recovered: [Int: String] = [:]
-        if output.acceptsFloatPages, let box {
+        if let box {
             recovered = try replacementDestinations([], box: box, layout: material)
         }
         let replacements = try copyStoredOperations(box?.writes ?? [], stored: false)
@@ -120,11 +122,19 @@ extension EngineJob {
             // The output routine's vertical scanner belongs to the suspended
             // program. Package a live class head in the detached frame, then
             // resume the scanner before running the physical page actions.
-            if liveFields { verticalBoxLevels.removeLast() }
-            defer { if liveFields { verticalBoxLevels.append(level) } }
+            if liveFields {
+                verticalBoxLevels.removeLast()
+                output.activeFieldGroup = level.group
+            }
+            defer {
+                if liveFields {
+                    output.activeFieldGroup = nil
+                    verticalBoxLevels.append(level)
+                }
+            }
             let result = try output.frame.composeNativeCustomStandardPage(box,
                 material: material, writes: (box?.writes ?? []).map { replacements[$0]! },
-                replacements: replacements, allowNavigation: output.acceptsFloatPages,
+                replacements: replacements, allowNavigation: true,
                 destinationsAtWrites: recovered, number: number, marks: marks,
                 dimensions: dimensions, physicalCount: material.physicalShipoutCount)
             guard !liveFields || verticalBoxLevels.isEmpty else {
@@ -132,7 +142,7 @@ extension EngineJob {
             }
             return result
         }()
-        if output.acceptsFloatPages { releaseColumnDestinations(on: page) }
+        releaseColumnDestinations(on: page)
         // The original box is consumed before shipout hooks. A void box owns
         // no body writes, although the standard page still has its frame.
         takeBox(register)

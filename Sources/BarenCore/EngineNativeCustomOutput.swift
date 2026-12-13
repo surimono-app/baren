@@ -7,10 +7,6 @@ extension EngineJob {
         if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
             throw fail("In-text floats with a custom output routine are unsupported")
         }
-        if (column.floatQueues == nil && !column.destinations.isEmpty)
-            || column.nodes.contains(where: { if case .mark(.anchor, _) = $0 { return true }; return false }) {
-            throw fail("A destination in a custom native output routine is unsupported")
-        }
         let source = state.customOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
@@ -67,7 +63,7 @@ extension EngineJob {
         // Ownership moves once to box255 and the queued float registers.
         // Copying it creates fresh pending operations at each actual shipout.
         for id in Set(column.deferredOperations) {
-            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+            if let operation = io.takePending(id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
         func emptyWrite() throws -> PackedVerticalNode {
@@ -92,6 +88,12 @@ extension EngineJob {
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
+        if column.floatQueues == nil {
+            guard let probe = pageProbe, try probe.nativeColumnDestinations(in: original) == column.destinations else {
+                throw fail("The selected column's destinations do not match the packed box", at: source)
+            }
+            withholdColumnDestinations(column.destinations)
+        }
         storeBox(original, in: 255, global: true)
         explicitOutput.activeDimensions = column.entry.dimensions
         explicitOutput.marks = column.entry.marks
@@ -110,8 +112,11 @@ extension EngineJob {
                   nativeCustomStandardOutput?.used == true else {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
-            try validateWithheldColumnDestinations()
         }
+        if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
+            try requireEmptyCustomTextQueues(at: source)
+        }
+        try validateWithheldColumnDestinations()
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
             throw fail("Unbalanced groups or pending assignment in a custom native output routine", at: source)
@@ -122,7 +127,7 @@ extension EngineJob {
         let returnedList = returned.verticalList ?? []
         let hasReturnedMaterial = returnedList.contains { node in
             switch node {
-            case .box, .rule, .glue, .kern, .penalty, .previousDepth: return true
+            case .box, .rule, .glue, .kern, .penalty, .previousDepth, .destination: return true
             default: return false
             }
         }
@@ -147,9 +152,9 @@ extension EngineJob {
             }
         }
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
-        if column.floatQueues != nil {
+        if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
             guard state.dimensions["@colroom"] == state.dimensions["@colht"] else {
-                throw fail("A deferred float page did not restore the column room", at: source)
+                throw fail("The output routine did not restore the column room", at: source)
             }
             // The single-column @opcol program resets these allocation
             // registers globally. They remain live for the next placement.
@@ -188,6 +193,15 @@ extension EngineJob {
             returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
     }
 
+    func requireEmptyCustomTextQueues(at source: SourcePoint) throws {
+        guard try hasKernelMeaning(controlToken("@empty"), named: "@empty"),
+              ["@toplist", "@botlist", "@currlist", "@deferlist"].allSatisfy({
+                  sameMeaning(controlToken($0), controlToken("@empty"))
+              }) else {
+            throw fail("A nonempty float queue at a custom text column is unsupported", at: source)
+        }
+    }
+
     func advanceNativeCustomOutputProbe() throws {
         flushText()
         while pageProbeIndex < events.count {
@@ -216,6 +230,9 @@ extension EngineJob {
             do { try builder.consume(event) }
             catch { pageProbe = builder; throw error }
             pageProbe = builder
+            if case .directShipout = event, let page = try builder.nativeCustomOutputPages().last {
+                releaseColumnDestinations(on: page)
+            }
             pageProbeIndex += 1
             // A write in the first copy must observe the output group's
             // current state before a second shipout or subsequent assignment.

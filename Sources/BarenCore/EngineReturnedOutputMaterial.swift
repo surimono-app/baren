@@ -24,7 +24,7 @@ extension EngineJob {
                 guard let copy = copies[id] else { throw fail("Missing returned output operation", at: point) }
                 result.append(.mark(savesPosition ? .savePosition(copy) : .write(copy), point))
             case let .color(instruction, point): result.append(.mark(.color(instruction), point))
-            case .destination: throw fail("A destination in a returned custom output list is unsupported")
+            case let .destination(name, point): result.append(.mark(.anchor(name), point))
             case .emptySpecial(let point): result.append(.mark(.emptySpecial, point))
             case .pgfDeclaration(let special): result.append(.mark(.pgf(special), special.source))
             case .previousDepth:
@@ -82,7 +82,7 @@ extension EngineJob {
                 result.append(.mark(.write(id), source))
             case let .mark(mark, point):
                 switch mark {
-                case .pageMark(.tex), .emptySpecial, .color: break
+                case .pageMark(.tex), .emptySpecial, .color, .anchor: break
                 case .write(let id), .savePosition(let id):
                     guard io.pending[id] != nil else {
                         throw fail("Missing pending operation in a native contribution suffix", at: point)

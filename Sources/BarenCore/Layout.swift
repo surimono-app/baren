@@ -1826,15 +1826,19 @@ struct ParagraphLayout {
                 addMark(.anchor(id), source: source)
             } else {
                 try flush()
-                try ensurePage()
-                // A vertical PDF destination is laid down at the bottom of the
-                // accumulated vertical list, before the next line's baseline glue.
-                let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
-                if recordsNativeColumnNodes { nativeColumnNodes.append(.mark(.anchor(id), source)) }
-                placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
-                observeVerticalNode(9)
+                try placeVerticalDestination(id, at: source)
             }
         }
+    }
+
+    private mutating func placeVerticalDestination(_ id: String, at source: SourcePoint) throws {
+        try ensurePage()
+        // A vertical PDF destination is laid down at the bottom of the
+        // accumulated vertical list, before the next line's baseline glue.
+        let bottom = boxes.last.map { $0.baseline + $0.depth } ?? (top - firstBaselineOffset)
+        if recordsNativeColumnNodes { nativeColumnNodes.append(.mark(.anchor(id), source)) }
+        placeMark(.anchor(id), at: left, y: bottom + pendingVerticalWidth)
+        observeVerticalNode(9)
     }
 
     private mutating func registerMathDestinations(_ box: MathBox, at point: SourcePoint) throws {
@@ -2775,13 +2779,19 @@ struct ParagraphLayout {
            NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
             originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
-        // Only the live single-column path can currently reconcile a
-        // provisional destination with the final physical occurrence.
+        // Transfer only the selected source destinations to the output
+        // routine. Material after the cut is still pending.
         let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
-        if useCustomOutput, cut.anchors > 0 {
-            originalNodes.append(.unsupported("A destination in a custom native output routine is unsupported"))
+        if useCustomOutput, (nativeFramePrefix?.anchors ?? 0) != 0 {
+            originalNodes.append(.unsupported("A destination in the custom page frame is unsupported"))
         }
         var contributionSuffix = useCustomOutput ? Array(nativeColumnNodes.dropFirst(cut.nativeNodes)) : []
+        if useCustomOutput, point.bottomFill {
+            // A synthetic \newpage still ends with a selected forced
+            // penalty. After fire_up it follows any returned material
+            // and prevents a second break at the next paragraph's glue.
+            contributionSuffix.append(.penalty(PageBreakCost.forbidden))
+        }
         if point.hasNativePenaltyNode, !point.atGlue,
            case .penalty(let value)? = contributionSuffix.first, value == point.penalty {
             // An earlier remembered penalty may be selected only after
@@ -2903,17 +2913,27 @@ struct ParagraphLayout {
         let remainingMarks = Array((runningMarks[index] ?? []).dropFirst(cut.marks))
         runningMarks[index]?.removeSubrange(cut.marks...)
         let remainingWrites = Array((pendingIO[index] ?? []).dropFirst(cut.writes))
-        if customOutput?.returnedMaterial.isEmpty == false {
-            guard remainingAnchors.isEmpty else {
-                throw BarenError("Anchors in a returned native contribution suffix are unsupported")
-            }
+        if let customOutput, !customOutput.returnedMaterial.isEmpty {
             // The engine has rebuilt the complete suffix from original
             // nodes, retaining each pending operation. Discard the old paint
             // only after that ownership handoff has succeeded.
-            guard customOutput?.contributionSuffix != nil, carriedNotes.isEmpty else {
+            guard let suffix = customOutput.contributionSuffix, carriedNotes.isEmpty else {
                 throw BarenError("Incomplete native contribution suffix after custom output")
             }
-            guard (customOutput?.verticalPageSize ?? 0) > 0 else {
+            var rebuilt: [String] = []
+            for node in suffix {
+                switch node {
+                case .box(let box, _, _): rebuilt += try customOutput.material.nativeColumnDestinations(in: box)
+                case .mark(.anchor(let id), _): rebuilt.append(id)
+                default: break
+                }
+            }
+            guard rebuilt == remainingAnchors.map(\.id) else {
+                throw BarenError("The rebuilt contribution suffix lost or reordered a destination")
+            }
+            // Replay registers these names at their new positions.
+            anchorNames.subtract(rebuilt)
+            guard customOutput.verticalPageSize > 0 else {
                 throw BarenError("Returned native output material requires a positive page goal")
             }
         }
@@ -2964,6 +2984,14 @@ struct ParagraphLayout {
         if let customOutput {
             guard index == shippedPages, pages.count == shippedPages + 1 else {
                 throw BarenError("A custom native output handoff has an unexpected pending physical page")
+            }
+            for anchor in pages[index].anchors { anchorNames.remove(anchor.id) }
+            for page in customOutput.pages {
+                for anchor in page.anchors {
+                    guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                        throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
+                    }
+                }
             }
             // The routine owns box255 and its writes. Never ship the painted
             // source page as well, even when the routine deliberately ships none.
@@ -4721,7 +4749,8 @@ struct ParagraphLayout {
         let box = StoredHorizontalBox(id: shipped.material, material: shipped.material,
             writes: [], packedHeight: shipped.packedHeight,
             width: shipped.width, height: shipped.height, depth: shipped.depth)
-        var content = try storedBoxPage(box, role: "body")
+        var content = try storedBoxPage(box, role: "body", allowNavigation: shipped.destinationsAtWrites != nil,
+                                        destinationsAtWrites: shipped.destinationsAtWrites ?? [:])
         for index in content.rules.indices {
             if let id = content.rules[index].deferredIO {
                 guard let replacement = shipped.writes[id] else {
@@ -5859,6 +5888,11 @@ extension ParagraphLayout {
                     glueBreakAllowed = true
                 }
             case .penalty(let value): try insertVerticalPenalty(value)
+            case let .mark(.anchor(name), source):
+                guard !name.isEmpty, anchorNames.insert(name).inserted else {
+                    throw EngineDiagnostic(point: source, reason: "Empty or duplicate destination in returned output")
+                }
+                try placeVerticalDestination(name, at: source)
             case let .mark(mark, source): addMark(mark, source: source)
             }
             if let next = returnedOutputBreak {
@@ -5882,7 +5916,12 @@ extension ParagraphLayout {
             : boxes.last!.baseline + boxes.last!.depth + pendingVerticalWidth + box.height
         let flex = try first ? topFlex() : boxes.last!.cumulativeFlex + pendingVerticalFlex
         let start = currentCut()
-        var content = try storedBoxPage(box, role: "body")
+        var content = try storedBoxPage(box, role: "body", allowNavigation: true)
+        for anchor in content.anchors {
+            guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                throw EngineDiagnostic(point: source, reason: "Empty or duplicate destination in a returned output box")
+            }
+        }
         for index in content.rules.indices {
             if let id = content.rules[index].deferredIO {
                 guard let replacement = writes[id] else {

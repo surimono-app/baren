@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\textheight=28pt
+\output{\shipout\box255}
+\begin{document}
+\noindent Ag\label{pa}\par
+\noindent Bg\label{pb}\par
+\noindent Cg\label{pc}\par
+\noindent Dg\label{pd}\par
+\noindent Eg\label{pe}\par
+\noindent Fg\label{pf}\par
+\noindent Gg\label{pg}\par
+\noindent Hg\label{ph}\par
+\newpage\output\SavedOutput
+\end{document}

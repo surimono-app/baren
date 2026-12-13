@@ -193,7 +193,7 @@ extension EngineJob {
         // for this page. Retain its operations as stored box material so a
         // later copy, unbox or shifted insertion can create new shipout IDs.
         for id in box.writes + box.rawWrites {
-            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+            if let operation = io.takePending(id) { io.storedWrites[id] = operation }
             guard io.storedWrites[id] != nil else { throw fail("Missing detached box write operation") }
         }
         box.mathDirection = innerMathList != nil
@@ -222,7 +222,7 @@ extension EngineJob {
         let writes = pageProbe?.measuredWrites ?? []
         let rawWrites = pageProbe?.measuredRawWrites ?? []
         for write in writes + rawWrites {
-            if let operation = io.pending.removeValue(forKey: write) { io.storedWrites[write] = operation }
+            if let operation = io.takePending(write) { io.storedWrites[write] = operation }
             guard io.storedWrites[write] != nil else { throw fail("Missing captured box write operation") }
         }
         return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: writes, rawWrites: rawWrites,

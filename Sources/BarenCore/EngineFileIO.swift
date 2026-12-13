@@ -48,7 +48,36 @@ final class TeXFileState {
     var transcriptBytes = 0
     var storedWrites: [Int: Deferred] = [:]
     var nextID = 0
-    var pending: [Int: Deferred] = [:]
+    private(set) var pending: [Int: Deferred] = [:]
+    // Track the occurrences actually on the contribution list. A box
+    // merely held in a register must not force future pages through a
+    // live column or claim the destination of a later physical label.
+    private var pendingRepeats: [String: Int] = [:]
+
+    func addPending(_ operation: Deferred, id: Int) {
+        pending[id] = operation
+        if case let .label(_, name, label) = operation.operation, label.occurrence == .pendingDuplicate {
+            pendingRepeats[name, default: 0] += 1
+        }
+    }
+
+    @discardableResult
+    func takePending(_ id: Int) -> Deferred? {
+        guard let operation = pending.removeValue(forKey: id) else { return nil }
+        if case let .label(_, name, label) = operation.operation, label.occurrence == .pendingDuplicate {
+            if pendingRepeats[name] == 1 { pendingRepeats.removeValue(forKey: name) }
+            else { pendingRepeats[name]? -= 1 }
+        }
+        return operation
+    }
+
+    func needsDestinationRecovery(_ withheld: Set<String>) -> Bool {
+        !withheld.isEmpty && !withheld.isDisjoint(with: pendingRepeats.keys)
+    }
+
+    // A recovered label has no explicit anchor in its stored box. Keep
+    // its original operation identity even when a copy gets a fresh ID.
+    var recoveredDestinations: [String: Deferred] = [:]
     var shippingPage: Int64?
     var auxPath: String {
         let name = entry.split(separator: "/").last.map(String.init) ?? "texput"
@@ -114,11 +143,17 @@ extension EngineJob {
             // The same save-position node can be traversed repeatedly in a
             // leader. Stream writes are suppressed there; positions are not.
             if case .savePosition = saved.operation {
-                if remaining[node.id] == 0 { io.pending.removeValue(forKey: node.id) }
-            } else { io.pending.removeValue(forKey: node.id) }
+                if remaining[node.id] == 0 { io.takePending(node.id) }
+            } else { io.takePending(node.id) }
             point = saved.point
             io.shippingPage = node.page
             activeOutputMarks = node.marks
+            if case let .label(_, name, label) = saved.operation, label.occurrence == .pendingDuplicate {
+                guard io.recoveredDestinations[name] !== saved else {
+                    throw fail("Duplicate physical copy of a recovered destination: " + name)
+                }
+                if !refs.writtenLabels.contains(name) { io.recoveredDestinations[name] = saved }
+            }
             if case .savePosition = saved.operation {
                 try saveShippedPosition(x: node.xSP, y: node.ySP)
             } else {
@@ -146,7 +181,7 @@ extension EngineJob {
         let id = io.nextID
         io.nextID += 1
         if stored { io.storedWrites[id] = operation }
-        else { io.pending[id] = operation }
+        else { io.addPending(operation, id: id) }
         return id
     }
 

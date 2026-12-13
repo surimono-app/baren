@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\shipout\box255}
+\begin{document}
+\noindent Ag\label{a}\label{b}Bg\par\label{c}\noindent Fg
+\newpage\output\SavedOutput
+\end{document}

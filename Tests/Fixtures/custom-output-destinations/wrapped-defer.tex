@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\the\SavedOutput}
+\begin{document}
+\noindent A\begin{figure}[p]X\label{fig}\end{figure}\par\noindent B
+\newpage\output\SavedOutput
+\end{document}

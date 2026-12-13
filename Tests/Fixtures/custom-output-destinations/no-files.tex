@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\nofiles
+\output{\@makecol\@outputpage}
+\begin{document}
+\noindent Ag\label{a} Bg\par\label{b}\noindent Cg
+\newpage\output\SavedOutput
+\end{document}

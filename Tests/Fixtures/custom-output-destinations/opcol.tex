@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\@opcol}
+\begin{document}
+\noindent Ag\label{a}\newpage\noindent Bg\label{b}
+\newpage\output\SavedOutput
+\end{document}

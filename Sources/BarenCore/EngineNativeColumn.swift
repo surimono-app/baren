@@ -164,7 +164,7 @@ extension EngineJob {
         // below is ordinary TeX box ownership from this point on.
         for note in notes {
             for id in Set(note.writes) {
-                guard io.pending.removeValue(forKey: id) != nil else {
+                guard io.takePending(id) != nil else {
                     throw fail("Missing provisional footnote operation", at: note.source)
                 }
             }
@@ -192,6 +192,10 @@ extension EngineJob {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.
         if inTwoColumns || usesBuiltinDocumentClass { return false }
+        // A custom routine can return a previously unanchored label and
+        // restore standard output. Resolve the first surviving write before
+        // giving a later occurrence of that name its own destination.
+        if io.needsDestinationRecovery(refs.withheld) { return true }
         if let id = state.classHeadID, id < 0 { return true }
         if afterAssignmentToken != nil { return true }
         return try !hasKernelMeaning(controlToken("@makecol"), named: "@makecol")
@@ -320,7 +324,7 @@ extension EngineJob {
         // allocate independent operations; no original write may be shipped
         // again from the suspended page's pending-I/O array.
         for id in Set(column.deferredOperations) {
-            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+            if let operation = io.takePending(id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
         func emptyWrite() throws -> PackedVerticalNode {

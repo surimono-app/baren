@@ -48,7 +48,7 @@ extension EngineJob {
         lastBoxPacking = .known(0)
         // All nodes allocated during a measurement belong to its discarded list.
         if measurement.firstWriteID < io.nextID {
-            for id in measurement.firstWriteID..<io.nextID { io.pending.removeValue(forKey: id) }
+            for id in measurement.firstWriteID..<io.nextID { io.takePending(id) }
         }
         let amount: Int64
         switch measurement.dimension {
