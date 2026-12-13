@@ -142,9 +142,12 @@ final class PGFRGBComponentsTests: XCTestCase {
         XCTAssertEqual(try color(-0.0, 0, 1).red.sign, .plus)
     }
 
-    func testRawFractionalPostScriptRemainsAnExplicitBoundary() throws {
-        XCTAssertThrowsError(try compile(#"A\special{ps: .25 .5 .75 setrgbcolor}B"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Unsupported"))
+    func testRawFractionalPostScriptIsPreciseOutsideAnActiveSection() throws {
+        let raw = #"\special{ps: .25 .5 .75 setrgbcolor}"#
+        let page = try compile("A" + raw + "B").pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGBComponents), [nil, try color(0.25, 0.5, 0.75)])
+        XCTAssertThrowsError(try compile(start + raw + end)) {
+            XCTAssertTrue(String(describing: $0).contains("active PGF section"))
         }
     }
 }

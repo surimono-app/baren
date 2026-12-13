@@ -54,6 +54,49 @@ final class ConditionalJumpTests: XCTestCase {
         }
     }
 
+    func testOnlyRepeatedRunsWithTwoOrMoreInteriorTokensCanJump() throws {
+        for n in 0...4 {
+            for boundary in [split, end] {
+                let engine = job()
+                let body = Array(other.prefix(n)) + [boundary] + other + [end]
+                let macro = try definition(body, in: engine)
+                for no in 0...1 {
+                    try start(macro, in: engine)
+                    let before = engine.steps
+                    engine.cancellationCheckAt = before + 2
+                    let expected = n >= 2 && no == 1 ? 2 : n + 1
+                    XCTAssertEqual(try skip(engine), expected)
+                    XCTAssertEqual(engine.branchJumps.count, n >= 2 ? 1 : 0)
+                    // A hit advances n interior tokens plus one live terminator.
+                    // The next cancellation poll stays at the original distance.
+                    let remaining = n == 0 ? 1 : EngineJob.cancellationInterval + 1 - n
+                    XCTAssertEqual(engine.cancellationCheckAt - engine.steps, remaining)
+                    XCTAssertEqual(engine.point, boundary.point)
+                    XCTAssertEqual(engine.frames.last?.cursor, n + 1)
+                    XCTAssertEqual(engine.conditions.count, boundary.symbol == end.symbol ? 0 : 1)
+                    XCTAssertEqual(try engine.raw()?.symbol, .control("relax"))
+                }
+            }
+        }
+    }
+
+    func testShortSkipRejectsAChangedFirstMeaningAndKeepsTheTail() throws {
+        let engine = job()
+        let target = token(.control("change"), 18)
+        let macro = try definition([target, other[0], end] + other, in: engine)
+        for cost in [3, 2] {
+            try start(macro, in: engine)
+            XCTAssertEqual(try skip(engine), cost)
+            XCTAssertEqual(engine.point, end.point)
+        }
+        engine.assign(target.symbol, .alias(.control("fi")), global: false)
+        try start(macro, in: engine)
+        XCTAssertEqual(try skip(engine), 1)
+        XCTAssertEqual(engine.point, target.point)
+        XCTAssertEqual(try engine.raw()?.symbol, .control("relax"))
+        XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
+    }
+
     func testChangingAliasRoleInvalidatesSkipsEvenInSavedGroups() throws {
         let engine = job()
         let active = TeXSymbol.active("~")
@@ -210,6 +253,173 @@ final class ConditionalJumpTests: XCTestCase {
         }
         XCTAssertEqual(failurePoints[0], failurePoints[1])
         XCTAssertEqual(failurePoints[0], SourcePoint(file: "sample.tex", line: 2, column: 47))
+    }
+
+    func testOrdinaryControlAndASingleCharacterCanShareTheSameSkippedSlot() throws {
+        let engine = job()
+        let name = token(.control("value"), 91)
+        let alias = token(.control("copy"), 92)
+        engine.assign(name.symbol, .macro(try definition([end], in: engine)), global: false)
+        engine.assign(alias.symbol, .alias(.control("relax")), global: false)
+        let macro = try definition(other + first + [split, end], in: engine, parameter: true)
+        for (i, value) in [[name], [alias], letters(1), [token(.control("undefined"))]].enumerated() {
+            let frame = try invoke(macro, in: engine, values: [value])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 1)
+            XCTAssertEqual(frame.conditionalMeanings == nil, i == 2)
+            XCTAssertEqual(try skip(engine), i == 0 ? 8 : 2)
+            XCTAssertEqual(engine.point, split.point)
+            XCTAssertEqual(try engine.raw()?.point, end.point)
+        }
+        XCTAssertEqual(engine.branchJumps.count, 1)
+    }
+
+    func testControlCanBecomeATerminatorBetweenBindingAndTheSkip() throws {
+        let engine = job()
+        let name = token(.control("value"), 91)
+        let macro = try definition(other + first + [split, end], in: engine, parameter: true)
+        try start(macro, in: engine, argument: letters(1))
+        XCTAssertEqual(try skip(engine), 8)
+        let saved = engine.state
+        for primitive in ["fi", "else", "or"] {
+            let frame = try invoke(macro, in: engine, values: [[name]])
+            XCTAssertTrue(frame.conditionalMeanings === saved.branchMeanings)
+            engine.assign(name.symbol, .alias(.control(primitive)), global: false)
+            XCTAssertFalse(frame.conditionalMeanings === engine.state.branchMeanings)
+            XCTAssertEqual(try skip(engine, branches: primitive == "or" ? 1 : 0), 7)
+            XCTAssertEqual(engine.point, name.point)
+            XCTAssertEqual(engine.conditions.isEmpty, primitive == "fi")
+            let bound = try invoke(macro, in: engine, values: [[name]])
+            XCTAssertEqual(bound.conditionalArgumentWidths, 0)
+            engine.state = saved
+            try start(macro, in: engine, argument: [name])
+            XCTAssertEqual(try skip(engine), 2)
+            XCTAssertEqual(engine.point, split.point)
+        }
+    }
+
+    func testControlProofExpiresEvenIfARoleWasChangedBeforeTheFirstJump() throws {
+        let engine = job()
+        let control = token(.control("maybeIf"), 100)
+        let macro = try definition(other + first + [split, end, end], in: engine, parameter: true)
+        let frame = try invoke(macro, in: engine, values: [[control]])
+        XCTAssertNotNil(frame.conditionalMeanings)
+        engine.state.definitions[control.symbol] = .alias(.control("iftrue"))
+        XCTAssertEqual(try skip(engine), 10)
+        XCTAssertTrue(engine.conditions.isEmpty)
+        XCTAssertTrue(engine.branchJumps.isEmpty)
+        let unsafe = try invoke(macro, in: engine, values: [[control]])
+        XCTAssertEqual(unsafe.conditionalArgumentWidths, 0)
+        unsafe.tokens = [split]
+        XCTAssertNil(unsafe.conditionalMeanings)
+        XCTAssertEqual(try skip(engine), 1)
+    }
+
+    func testGlobalAliasInvalidatesTheBoundControlAcrossBothGroupRestores() throws {
+        let engine = job()
+        let value = token(.control("value"), 93)
+        let body = other + (0..<70).flatMap { _ in first } + [split, end]
+        let macro = try definition(body, in: engine, parameter: true)
+        XCTAssertNil(macro.groupIndex)
+        engine.assign(value.symbol, .alias(.control("relax")), global: false)
+        try start(macro, in: engine, argument: [value])
+        XCTAssertGreaterThan(try skip(engine), 2)
+        let warm = try invoke(macro, in: engine, values: [[value]])
+        engine.assign(value.symbol, .countRegister(3), global: false)
+        XCTAssertTrue(warm.conditionalMeanings === engine.state.branchMeanings)
+        XCTAssertEqual(try skip(engine), 2)
+        XCTAssertEqual(engine.point, split.point)
+
+        for global in [false, true] {
+            let frame = try invoke(macro, in: engine, values: [[value]])
+            XCTAssertNotNil(frame.conditionalMeanings)
+            for _ in 0..<2 { engine.beginGroup(.simple, semi: false) }
+            engine.assign(value.symbol, .alias(.control("fi")), global: false)
+            if global { engine.assign(value.symbol, .alias(.control("fi")), global: true) }
+            for _ in 0..<2 { try engine.endGroup(semi: false) }
+            XCTAssertEqual(frame.conditionalMeanings === engine.state.branchMeanings, !global)
+            XCTAssertEqual(try skip(engine), global ? 7 : 2)
+            XCTAssertEqual(engine.point, global ? value.point : split.point)
+            XCTAssertEqual(engine.conditions.isEmpty, global)
+        }
+        let rebound = try invoke(macro, in: engine, values: [[value]])
+        XCTAssertEqual(rebound.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 7)
+        XCTAssertTrue(engine.conditions.isEmpty)
+    }
+
+    func testControlProofRejectsFlagsActiveTokensAndMixedArguments() throws {
+        let engine = job()
+        let one = token(.control("one"), 101)
+        var protected = one, frozen = one, read = one, boundary = one
+        protected.protected = true
+        frozen.frozenRelax = true
+        read.alignmentRead = 4
+        boundary.alignmentEnd = true
+        for value in [protected, frozen, read, boundary, token(.active("!")), token(.loaderBoundary)] {
+            XCTAssertNil(engine.skippedControlProof(value))
+        }
+        let second = [marker, token(.character("2", 12))]
+        var macro = TeXMacro(prefix: [], delimiters: [[], []], body: other + first + second + [split, end], optionalFirst: nil)
+        try macro.validateDefinition(in: engine)
+        let mixed = try invoke(macro, in: engine, values: [[one], [one, end]])
+        XCTAssertEqual(mixed.conditionalArgumentWidths, 0)
+        XCTAssertNil(mixed.conditionalMeanings)
+        try skip(engine)
+        XCTAssertTrue(engine.conditions.isEmpty)
+        let safe = try invoke(macro, in: engine, values: [[one], letters(5)])
+        XCTAssertNotNil(safe.conditionalMeanings)
+        safe.tokens = [end]
+        XCTAssertNil(safe.conditionalMeanings)
+        XCTAssertEqual(safe.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 1)
+    }
+
+    func testRepeatedParametersBeyondPositionTableKeepOnlyConditionalEdges() throws {
+        let engine = job()
+        let repeated = (0..<81).flatMap { _ in first }
+        let macro = try definition(other + repeated + [split, end], in: engine, parameter: true)
+        XCTAssertNil(macro.groupIndex)
+        XCTAssertEqual(macro.conditionalEdges?.prefix, other.count)
+        XCTAssertEqual(macro.conditionalEdges?.suffix, 2)
+        for width in [1, 2, 8] {
+            for pass in 0...1 {
+                let before = engine.allocated
+                let frame = try invoke(macro, in: engine, values: [letters(width, pass == 0 ? "a" : "z")])
+                XCTAssertNil(frame.verifiedGroups)
+                XCTAssertEqual(frame.conditionalArgumentWidths, UInt64(width))
+                XCTAssertEqual(engine.allocated - before, frame.tokenCount)
+                let charge = try skip(engine)
+                if pass == 0 { XCTAssertGreaterThan(charge, 2) } else { XCTAssertEqual(charge, 2) }
+                XCTAssertEqual(engine.point, split.point)
+                XCTAssertEqual(frame.cursor, 7 + 81 * width)
+                XCTAssertEqual(try engine.raw()?.symbol, end.symbol)
+            }
+        }
+        let changed = try invoke(macro, in: engine, values: [[end]])
+        XCTAssertEqual(changed.conditionalArgumentWidths, 0)
+        XCTAssertEqual(try skip(engine), 7)
+        XCTAssertTrue(engine.conditions.isEmpty)
+    }
+
+    func testPositionLimitStillChecksLateMarkersAndUnsafeBodyTokens() throws {
+        let engine = job()
+        let base = other + (0..<65).flatMap { _ in first }
+        let escaped = try definition(base + [marker, marker, split, end], in: engine, parameter: true)
+        XCTAssertEqual(escaped.conditionalEdges?.acceptsLiteralArguments, false)
+        XCTAssertEqual(escaped.conditionalEdges?.suffix, 2)
+        for _ in 0...1 {
+            let frame = try invoke(escaped, in: engine, values: [letters(1)])
+            XCTAssertEqual(frame.conditionalArgumentWidths, 0)
+            XCTAssertGreaterThan(try skip(engine), 2)
+            XCTAssertEqual(engine.point, split.point)
+        }
+        var aligned = token(.control("cr"))
+        aligned.alignmentEnd = true
+        for extra in [token(.loaderBoundary), aligned, token(.character("{", 1)), token(.character("}", 2))] {
+            let bad = try definition(base + [extra, split, end], in: engine, parameter: true)
+            XCTAssertNil(bad.conditionalEdges)
+            XCTAssertNil(bad.groupIndex)
+        }
     }
 
     func testNinthParameterWidthFitsExactlyAndChangedTokensClearIt() throws {

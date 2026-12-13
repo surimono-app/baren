@@ -134,7 +134,7 @@ struct PGFDriver {
                 continue
             }
             if step.kind == "pgfRawBlack" || step.kind == "pgfRawRGB" {
-                let color = RGBComponents(packed: step.kind == "pgfRawBlack" ? 0 : step.index)
+                let color = step.ink ?? RGBComponents(packed: step.kind == "pgfRawBlack" ? 0 : step.index)
                 if picture, textBoxStage == .text {
                     state.rgb = color
                 } else if !section, !picture {

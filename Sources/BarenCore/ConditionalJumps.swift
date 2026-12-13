@@ -1,6 +1,7 @@
 // Both literal ends of a validated replacement can be reused unconditionally.
 // A span crossing a marker also needs a per-call proof that each substituted
 // token is inert and every parameter occupies the same number of slots.
+// For a single control token this also requires the same live branch roles.
 // The definition keeps its identity across copies, including \let aliases.
 final class ConditionalEdges {
     let prefix: Int
@@ -16,7 +17,13 @@ final class ConditionalEdges {
 
 // A copy of TeXState can share this stamp until a definition changes how
 // unexpanded conditionals nest. Restoring a group restores its stamp too.
-final class BranchMeanings {}
+final class BranchMeanings {
+    static func role(of name: String?, conditionalCode: (String) -> Int?) -> String? {
+        guard let name else { return nil }
+        if name == "fi" || name == "else" || name == "or" { return name }
+        return conditionalCode(name) == nil ? nil : "if"
+    }
+}
 
 extension TeXState {
     mutating func defineSymbol(_ target: TeXSymbol, as value: TeXMeaning, conditionalCode: (String) -> Int?) {
@@ -29,9 +36,7 @@ extension TeXState {
             case .alias(let original)?: name = original.name
             default: return nil
             }
-            guard let name else { return nil }
-            if name == "fi" || name == "else" || name == "or" { return name }
-            return conditionalCode(name) == nil ? nil : "if"
+            return BranchMeanings.role(of: name, conditionalCode: conditionalCode)
         }
         let previous = branchMeanings
         let unchanged = previous != nil && role(definitions[target]) == role(value)
@@ -66,6 +71,24 @@ struct BranchProbe {
 }
 
 extension EngineJob {
+    private func currentBranchMeanings() -> BranchMeanings {
+        if let stamp = state.branchMeanings { return stamp }
+        let stamp = BranchMeanings()
+        state.branchMeanings = stamp
+        return stamp
+    }
+
+    // The skipped input is never expanded. A single control can occupy a
+    // literal slot only while it is neither a test nor an else/or/fi. Check
+    // the stamp again at the scan, since the replacement may execute a
+    // definition before the branch. Never certify active or flagged tokens.
+    func skippedControlProof(_ token: TeXToken) -> BranchMeanings? {
+        guard case .control = token.symbol, !token.protected, !token.frozenRelax,
+              !token.alignmentEnd, token.alignmentRead == 0,
+              BranchMeanings.role(of: primitiveName(token), conditionalCode: conditionalCode) == nil else { return nil }
+        return currentBranchMeanings()
+    }
+
     // On a hit, advance over the previously inspected interior only. Leave
     // the terminating token, condition state and input boundaries to take().
     // On a miss, only an ordinary scan can establish the length.
@@ -76,7 +99,8 @@ extension EngineJob {
         let start = frame.cursor
         let offset: Int, limit: Int
         var widths: UInt64 = 0
-        if frame.conditionalArgumentWidths != 0, start < frame.tokenCount - source.suffix {
+        if frame.conditionalArgumentWidths != 0, start < frame.tokenCount - source.suffix,
+           frame.conditionalMeanings == nil || frame.conditionalMeanings === state.branchMeanings {
             widths = frame.conditionalArgumentWidths
             offset = start
             limit = frame.tokenCount
@@ -89,13 +113,16 @@ extension EngineJob {
         } else {
             return nil
         }
-        guard start + 4 < limit else { return nil }
+        // Inside an already indexed definition two interior tokens are
+        // enough to replace repeated raw reads by a single cursor move.
+        // The terminator must be present and is always read separately.
+        guard start + 2 < limit else { return nil }
         let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset,
                                 stopAtElse: stopAtElse, argumentWidths: widths)
         // A terminator before the first marker is independent of every
         // argument. A fully certified call can reuse that entry too.
         var cached = branchJumps[key]
-        if widths != 0, start + 4 < source.prefix, cached?.meanings !== state.branchMeanings {
+        if widths != 0, start + 2 < source.prefix, cached?.meanings !== state.branchMeanings {
             var prefixKey = key
             prefixKey.argumentWidths = 0
             if let prefix = branchJumps[prefixKey], prefix.meanings === state.branchMeanings,
@@ -113,8 +140,7 @@ extension EngineJob {
         // Stay bounded even for one-shot definitions. Do not flush a large
         // table during a scan. Existing keys can still refresh their stamp.
         guard branchJumps.count < 8192 || branchJumps[key] != nil else { return nil }
-        let meanings = state.branchMeanings ?? BranchMeanings()
-        state.branchMeanings = meanings
+        let meanings = currentBranchMeanings()
         return BranchProbe(frame: frame, source: source, meanings: meanings, key: key, start: start, limit: limit)
     }
 
@@ -122,7 +148,7 @@ extension EngineJob {
         guard let probe, probe.frame === frames.last, probe.frame.cursor <= probe.limit,
               probe.meanings === state.branchMeanings, probe.source === probe.frame.conditionalEdges else { return }
         let count = probe.frame.cursor - probe.start - 1
-        guard count >= 4, count <= Self.cancellationInterval else { return }
+        guard count >= 2, count <= Self.cancellationInterval else { return }
         var key = probe.key
         if probe.frame.cursor <= probe.source.prefix { key.argumentWidths = 0 }
         guard branchJumps.count < 8192 || branchJumps[key] != nil else { return }

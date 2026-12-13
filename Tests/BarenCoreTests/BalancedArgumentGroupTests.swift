@@ -1206,6 +1206,135 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertEqual(engine.point, paragraph.point)
     }
 
+    // Simulate an opening brace on a one-token frame followed by a
+    // replacement, with the closing brace still on its caller.
+    private func surround(_ engine: EngineJob, before: [TeXToken] = [], after: [TeXToken] = []) throws {
+        let body = try XCTUnwrap(engine.frames.last)
+        let close = character("}", category: 2, column: 900)
+        engine.frames = [TeXFrame(after + [close, character("!")]), body,
+                         TeXFrame([character("{", category: 1, column: 7)] + before)]
+    }
+
+    func testWholeReplacementCopiesFromAnotherFrameAtEitherDepth() throws {
+        let run = (0..<39).map { character("a", column: $0 + 13) }
+        var special = token(.control("x"), column: 77)
+        special.protected = true
+        let body = run + braces([special] + run) + run
+        for nested in [false, true] {
+            let opening = nested ? [character("{", category: 1)] : []
+            let closing = nested ? [character("}", category: 2)] : []
+            let fast = try indexed(body), flat = try flattenedCopy(of: fast)
+            for engine in [fast, flat] {
+                try surround(engine, before: opening, after: closing)
+                engine.cancellationCheckAt = engine.steps + 8
+                let start = engine.steps, allocation = engine.allocated
+                same(try readGroup(engine), opening + body + closing)
+                XCTAssertEqual(engine.steps - start, 4 + (nested ? 2 : 0) + (engine === fast ? 1 : body.count))
+                XCTAssertEqual(engine.allocated, allocation)
+                XCTAssertEqual(engine.point.column, 900)
+                XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)
+            }
+            XCTAssertEqual(fast.cancellationCheckAt - fast.steps, flat.cancellationCheckAt - flat.steps)
+        }
+    }
+
+    func testWholeReplacementRespectsSubstitutionsAndFollowingFrame() throws {
+        let run = Array(repeating: character("a"), count: 17)
+        let value = braces(run) + [token(.control("z"), column: 89)]
+        let body = run + parameter(1) + braces(parameter(1)) + run
+        let engine = try indexed(body, arguments: [value])
+        let flat = try flattenedCopy(of: engine)
+        let first = try indexed(run)
+        for item in [engine, flat] { try surround(item) }
+        engine.frames.insert(try XCTUnwrap(first.frames.last), at: 1)
+        flat.frames.insert(TeXFrame(run), at: 1)
+        let start = engine.steps
+        same(try readGroup(engine), try readGroup(flat))
+        XCTAssertEqual(engine.point, flat.point)
+        XCTAssertLessThan(engine.steps - start, run.count)
+        XCTAssertEqual(try engine.raw()?.symbol, character("!").symbol)
+    }
+
+    func testWholeReplacementNeverCertifiesASuffixOrSkipsALiveCheck() throws {
+        let run = Array(repeating: character("a"), count: 11)
+        let body = braces(run) + [character("x", column: 27)]
+        let suffix = try indexed(body)
+        _ = try suffix.raw()
+        _ = try suffix.raw()
+        same(try suffix.groupBody(), Array(run.dropFirst()))
+        XCTAssertEqual(try suffix.raw()?.point.column, 27)
+        for name in ["par", "nowOuter"] {
+            let stop = token(.control(name), column: 45)
+            let engine = try indexed(run + [stop] + run)
+            if name != "par" {
+                let macro = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                engine.assign(stop.symbol, .macro(macro), global: false)
+            }
+            try surround(engine)
+            XCTAssertThrowsError(try readGroup(engine, allowParagraph: false)) { error in
+                XCTAssertTrue(String(describing: error).contains(name == "par" ? "Paragraph ended" : "Forbidden outer"))
+            }
+            XCTAssertEqual(engine.point, stop.point)
+        }
+    }
+
+    func testCompleteFramePreservesSpellingProofsAcrossAMacroCall() throws {
+        let word = Array(repeating: character("x"), count: 12)
+        let marker = character("#", category: 6)
+        let open = character("{", category: 1), close = character("}", category: 2)
+        for special in [open, close, marker] {
+            XCTAssertNil(special.indexableASCII)
+            let text = TeXFrame(word + [special])
+            text.indexShortRegisterText()
+            XCTAssertNil(text.verifiedGroups)
+        }
+        for kind in 0...2 {
+            let source = try indexed(kind == 0 ? word + [marker, marker] : word)
+            let flat = try flattenedCopy(of: source)
+            for engine in [source, flat] {
+                try surround(engine, before: kind == 1 ? [open] : [], after: kind == 1 ? [close] : [])
+                var relay = TeXMacro(prefix: [], delimiters: [[]], body: parameter(1) + word, optionalFirst: nil)
+                try relay.validateDefinition(in: engine)
+                try engine.macroCall(relay)
+                let frame = try XCTUnwrap(engine.frames.last)
+                XCTAssertEqual(frame.verifiedGroups?.markerFree, kind != 0)
+                switch kind {
+                case 0:
+                    XCTAssertNil(frame.literalName)
+                    XCTAssertEqual(frame.token(at: word.count).symbol, marker.symbol)
+                case 1:
+                    XCTAssertEqual(frame.token(at: 0).symbol, open.symbol)
+                    frame.cursor = 1
+                    XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: false), word.count)
+                    same(try engine.groupBody(allowParagraph: false), word)
+                default:
+                    XCTAssertEqual(frame.literalName, String(repeating: "x", count: word.count))
+                }
+            }
+        }
+    }
+
+    func testWholeReplacementCannotCrossAGroupOrExecutionLimit() throws {
+        let run = (0..<2050).map { character("a", column: $0 + 10) }
+        let body = braces(run)
+        let limited = try indexed(body)
+        try surround(limited)
+        let prefix = Array(repeating: character("x"), count: 249_995)
+        XCTAssertThrowsError(try readGroup(limited, prefix: prefix)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX group is too large"))
+        }
+        XCTAssertEqual(limited.point, body[4].point)
+        let charged = try indexed(body)
+        try surround(charged)
+        charged.steps = EngineJob.baseStepLimit - 4
+        charged.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try readGroup(charged)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(charged.frames.last?.cursor, 1024)
+        XCTAssertEqual(charged.point, body[1023].point)
+    }
+
     func testConsumedPrefixBeforeNestedBodyUsesTheMatchingClose() throws {
         let letters = Array(repeating: character("a"), count: 16)
         let body = braces([character("b")] + braces(letters) + [character("t")])

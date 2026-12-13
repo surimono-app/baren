@@ -1,0 +1,119 @@
+import XCTest
+@testable import BarenCore
+
+final class DefinitionTableTests: XCTestCase {
+    private func numbers(_ definitions: TeXDefinitions) throws -> [TeXSymbol: Int] {
+        var result = [TeXSymbol: Int]()
+        for (key, value) in definitions.entries {
+            guard case .characterConstant(let number) = value else {
+                XCTFail("Unexpected meaning")
+                continue
+            }
+            XCTAssertNil(result.updateValue(number, forKey: key))
+        }
+        return result
+    }
+
+    func testCopiesRetainTheirOwnBindingsAcrossManyGroups() throws {
+        let keys = (0..<1024).map { TeXSymbol.control("a\($0)") }
+            + [.active("!"), .character("!", 12), .character("!", 13), .control("!")]
+        var table = TeXDefinitions()
+        var plain = [TeXSymbol: Int]()
+        var stack = [(TeXDefinitions, [TeXSymbol: Int])]()
+        for (i, key) in keys.enumerated() {
+            table[key] = .characterConstant(i)
+            plain[key] = i
+        }
+        for i in 1...16 {
+            stack.append((table, plain))
+            for offset in stride(from: i, to: keys.count, by: i + 1) {
+                let key = keys[offset]
+                if offset % 7 == 0 {
+                    table.removeValue(forKey: key)
+                    plain.removeValue(forKey: key)
+                } else if offset % 5 == 0 {
+                    table[key] = nil
+                    plain[key] = nil
+                } else {
+                    table[key] = .characterConstant(i)
+                    plain[key] = i
+                }
+            }
+            XCTAssertEqual(try numbers(table), plain)
+        }
+        for (snapshot, expected) in stack.reversed() {
+            XCTAssertEqual(try numbers(snapshot), expected)
+            XCTAssertEqual(Set(snapshot.entries.map(\.key)), Set(expected.keys))
+            for (key, value) in expected {
+                guard case .characterConstant(let number)? = snapshot[key] else {
+                    return XCTFail("Lost binding")
+                }
+                XCTAssertEqual(number, value)
+            }
+        }
+    }
+
+    func testDefaultsRespectExistingUndefinedAliasesAndUnicodeEquality() throws {
+        var source = TeXDefinitions()
+        var target = TeXDefinitions()
+        let composed = TeXSymbol.control("café")
+        let decomposed = TeXSymbol.control("cafe\u{301}")
+        XCTAssertEqual(composed, decomposed)
+        let active = TeXSymbol.active("!")
+        let alias = TeXSymbol.control("alias")
+        source[composed] = .characterConstant(1)
+        source[active] = .characterConstant(2)
+        source[alias] = .characterConstant(3)
+        target[decomposed] = .characterConstant(7)
+        target[active] = .undefined
+        target[alias] = .alias(.control("fi"))
+        for i in 0..<512 { source[.control("word\(i)")] = .characterConstant(i) }
+        let before = target
+        target.fillMissing(from: source)
+        XCTAssertEqual(target.entries.map(\.key).count, 515)
+        XCTAssertEqual(before.entries.map(\.key).count, 3)
+        XCTAssertNil(before[.control("word0")])
+        guard case .characterConstant(7)? = target[composed],
+              case .undefined? = target[active],
+              case .alias(.control("fi"))? = target[alias] else {
+            return XCTFail("Default replaced an explicit binding")
+        }
+        source[.control("word1")] = nil
+        target[.control("word2")] = nil
+        XCTAssertNotNil(target[.control("word1")])
+        XCTAssertNotNil(source[.control("word2")])
+        XCTAssertNil(source[.control("word1")])
+        XCTAssertNil(target[.control("word2")])
+    }
+
+    func testNestedLocalDefinitionsRestoreTheGlobalValueInEverySavedGroup() throws {
+        let input = #"\def\word{A}\begingroup\def\word{B}\begingroup\def\word{C}\global\def\word{D}\let\saved\word\def\word{E}\word\saved\endgroup\word\def\word{F}\word\endgroup\word\bye"#
+        let engine = EngineJob(project: .memory(["main.tex": .text(input)]))
+        let result = try engine.run("main.tex")
+        let letters = result.events.compactMap { event -> String? in
+            if case .text(let text, _) = event { return text }
+            return nil
+        }.joined()
+        XCTAssertEqual(letters, "EDDFD")
+    }
+
+    func testDirectChangesInvalidateOnlyTheEditedState() {
+        let original = BranchMeanings()
+        var base = TeXState()
+        base.definitions[.control("end")] = .alias(.control("fi"))
+        base.branchMeanings = original
+        var child = base
+        child.definitions.removeValue(forKey: .control("end"))
+        XCTAssertNil(child.branchMeanings)
+        XCTAssertTrue(base.branchMeanings === original)
+        XCTAssertNotNil(base.definitions[.control("end")])
+        XCTAssertNil(child.definitions[.control("end")])
+        child.branchMeanings = original
+        child.definitions.fillMissing(from: base.definitions)
+        XCTAssertNil(child.branchMeanings)
+        child.branchMeanings = original
+        child.definitions[.control("end")] = .alias(.control("else"))
+        XCTAssertNil(child.branchMeanings)
+        XCTAssertTrue(base.branchMeanings === original)
+    }
+}

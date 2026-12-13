@@ -150,7 +150,7 @@ extension EngineJob {
         // box groups; a remaining change cannot reach the suspended builder.
         var layoutSymbols = Set(oldState.dimensions.keys.map { TeXSymbol.control($0) })
         layoutSymbols.formUnion(Self.glueParameterNames.map { TeXSymbol.control($0) })
-        for (symbol, meaning) in oldState.definitions {
+        for (symbol, meaning) in oldState.definitions.entries {
             switch meaning {
             case .dimensionRegister, .skipRegister: layoutSymbols.insert(symbol)
             default: break

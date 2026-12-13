@@ -109,7 +109,8 @@ class ColorLayoutDVI(PhysicalDVI):
             self.ink = projected_packed(self.nominal)
             return
         if len(words) == 5 and words[0] == b'ps:' and words[-1] == b'setrgbcolor':
-            if not all(token in (b'0', b'1') for token in words[1:4]):
+            if not all(re.fullmatch(rb'(?:0|1|0?\.[0-9]{1,16}|1\.0{1,16})', token)
+                       for token in words[1:4]):
                 self.reject('unexpected raw PostScript in color fixture')
             self.physical_nominal = [binary32(token) for token in words[1:4]]
             return
@@ -332,6 +333,8 @@ def verify(cli, dist, driver_dist, wasm=None, keep=None):
         observed = [[paint['rgb'] for paint in page] for page in expected['observation']['nominalPostScriptPaint']]
         if observed != expected['nominalComponents']:
             raise ValueError('Frozen nominal components do not match the original driver trace')
+        if expected['dviExportExpected'] and observed != expected['observation']['ordinaryDVINominalGlyphAndRuleColors']:
+            raise ValueError('Ordinary DVI colors differ from the original driver trace')
     rows, boundaries, seed = [], [], None
     with TemporaryDirectory(prefix='baren-dvi-rgb-') as temporary, reference_runtime(dist, bundled_fonts=False) as runtime:
         work = keep or Path(temporary)

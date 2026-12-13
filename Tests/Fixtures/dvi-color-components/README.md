@@ -5,7 +5,7 @@ saved boxes, page boundaries and the PGF driver. The frozen expectations come
 from the original pdfTeX, dvips and Ghostscript executables. No Baren output was
 used to produce them.
 
-There are 17 supported-input probes and one explicit product boundary.
+There are 18 supported-input probes and one explicit product boundary.
 `stack-set.tex` is the boundary: the original dvips warns when a global color
 assignment occurs inside pushed local colors, discards the local color history,
 and keeps the new global color on later pops. Baren rejects this combination
@@ -35,6 +35,13 @@ opening its canvas. `pgf-inherit.tex` checks this entry reset and restoration;
 `xcolor-pgf.tex` checks the separate package path.
 `raw-blue-pgf-entry.tex` independently checks red outer text, a raw blue
 assignment, a black PGF path, and blue text restored after the canvas closes.
+
+In `raw-decimal.tex`, a raw green channel of 0.5 changes the ink while a
+logical color is pushed. A box supplies three more decimal channels twice.
+A pop returns to the logical ink, and a page break clears the raw ink.
+The final green channel, `.99999999`, rounds to 1 in binary32.
+The direct PDF control records the behavior of the original PDF driver
+separately from the dvips paint trace.
 
 The original ordinary `color rgb` assignment requires an empty local color
 stack. The warning recovery outside that precondition is documented in the

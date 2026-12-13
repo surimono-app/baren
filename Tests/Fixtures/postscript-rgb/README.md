@@ -1,13 +1,16 @@
 # Exact binary PostScript RGB
 
-Baren accepts the finite special `ps: R G B setrgbcolor` when each channel
-is the literal token `0` or `1`. This gives exactly eight colors without
-rounding PostScript real values into the document's eight-bit RGB fields.
-ASCII space, tab, carriage return, line feed and form feed separate tokens;
-the complete payload is limited to 128 UTF-8 bytes. Decimal spellings such
-as `0.0` and `1.0`, signed numbers, fractional channels, comments, extra
-operands and additional operators remain unsupported. This grammar does
-not enable arbitrary PostScript or change existing `ps::` PGF parsing.
+These fixtures cover the eight colors that use only literal `0` and `1`
+channels in `ps: R G B setrgbcolor`. Baren also accepts unsigned decimal
+channels such as `.25`, `0.5` and `1.0`. Each has zero or one digit before
+the point and one to sixteen after it. The decimal value must be in [0, 1].
+The paint record keeps the binary32 value when the eight-bit projection
+would lose precision.
+
+ASCII space, tab, carriage return, line feed and form feed separate tokens.
+The complete payload is limited to 128 UTF-8 bytes. Signs, exponents,
+comments, extra operands and additional operators remain unsupported.
+The separate `ps::` PGF grammar is unchanged.
 
 Under the `latex` profile, raw RGB changes the physical ink without changing
 dvips' logical color stack. A later color push, pop or set restores the
@@ -18,7 +21,7 @@ again, and discarded boxes have no effect.
 
 The standard `pdflatex` profile keeps a typed but inactive event, matching
 original direct PDF behavior for this finite grammar. It does not silently
-accept malformed or fractional raw commands. The pTeX/upTeX profiles,
+accept malformed raw commands. The pTeX/upTeX profiles,
 graphics-rotation combinations, arbitrary `gsave/grestore`, and raw RGB
 inside an active PGF drawing section retain explicit diagnostics. Raw RGB
 inside a suspended translation-only PGF text box is restored by `pgfr`;

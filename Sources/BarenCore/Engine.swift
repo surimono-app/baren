@@ -109,7 +109,8 @@ struct TeXState {
     // Any direct edit invalidates learned boundaries. Only defineSymbol
     // may preserve the stamp after comparing the old and new branch roles.
     var branchMeanings: BranchMeanings?
-    var definitions: [TeXSymbol: TeXMeaning] = [:] {
+    // Keep the observer independent of oldValue so a unique table can mutate in place.
+    var definitions = TeXDefinitions() {
         didSet { branchMeanings = nil }
     }
     // A lookup of an absent csname creates relax without an explicit TeX
@@ -810,6 +811,17 @@ final class EngineJob {
         }
         while true {
             try returnEmptyTokenFrames()
+            // A group opened on a caller (often via expandafter) may
+            // encounter an untouched replacement after returning an empty
+            // frame. Its validated body and every substitution are balanced,
+            // so copying it preserves the current depth. A partially consumed
+            // frame has no such guarantee. The caller owns the closing token.
+            if let frame = frames.last, frame.cursor == 0, let whole = frame.verifiedGroups,
+               frame.reader == nil, frame.optionExecution == nil,
+               nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+               allowParagraph || whole.paragraphFree, frame.tokenCount + list.count < 250_000 {
+                verified = (frame, frame.tokenCount)
+            }
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
             // meaning checks, input actions and boundary diagnostics continue
@@ -839,7 +851,7 @@ final class EngineJob {
                verified.frame.balancedArguments[verified.frame.cursor] == nil {
                 // The argument path above keeps its existing copy charge.
                 // Copy only the literal material between arguments. Leave
-                // the closing token and all return actions to the ordinary scanner.
+                // the enclosing close and all return actions to the ordinary scanner.
                 try JobDeadline.check()
                 try spend()
                 let frame = verified.frame, start = frame.cursor
@@ -1562,7 +1574,8 @@ final class EngineJob {
                 balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
                 argumentLiterals: captured)
         }
-        frames.last?.bindConditionalEdges(of: m, arguments: args, literals: captured)
+        frames.last?.bindConditionalEdges(of: m, arguments: args, literals: captured,
+                                          controlProof: skippedControlProof)
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
                                               paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
@@ -2160,8 +2173,9 @@ final class EngineJob {
         while true {
             try returnEmptyTokenFrames()
             // Use only bytes verified during definition or argument scanning.
-            // Live controls, aliases of endcsname and frame returns still
-            // belong to the ordinary reader.
+            // Only the original endcsname may finish a verified literal
+            // span in the same frame. Live aliases and input boundaries
+            // remain on the single-token reader.
             if let frame = frames.last, let literal = frame.literalName,
                literal.utf8.count <= Self.cancellationInterval,
                frame.reader == nil, frame.optionExecution == nil,
@@ -2170,20 +2184,32 @@ final class EngineJob {
                 try spend()
                 let count = literal.utf8.count
                 name.append(literal)
-                frame.cursor += count
-                point = frame.token(at: frame.cursor - 1).point
+                let next = frame.cursor + count
+                if next < frame.tokenCount, count < Self.cancellationInterval,
+                   !hasDefinedOuterMacro, steps + 1 < stepLimit {
+                    let end = frame.token(at: next)
+                    if end.symbol == .control("endcsname"), !end.protected, !end.frozenRelax,
+                       !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,
+                       isOriginalPrimitive(end) {
+                        frame.cursor = next + 1
+                        point = end.point
+                        preservePollDistance(afterReading: count + 1)
+                        break
+                    }
+                }
+                frame.cursor = next
+                point = frame.token(at: next - 1).point
                 preservePollDistance(afterReading: count)
                 continue
             }
             let token = try take("endcsname")
-            if primitiveName(token) == "endcsname" {
-                return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
-            }
+            if primitiveName(token) == "endcsname" { break }
             if try expandOne(token, deferBranchAt: depth) { continue }
             guard let character = token.symbol.literal else { throw fail("Invalid csname token") }
             if token.spelling == .utf8Scalar { multibyte = true }
             name += character
         }
+        return TeXToken(symbol: .control(name), point: origin, spelling: multibyte ? .utf8ControlName : .single)
     }
     // Scanning a number, a dimension or a character may open another
     // conditional before this one has chosen a branch (TeX's save_cond_ptr).

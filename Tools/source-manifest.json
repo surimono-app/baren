@@ -1102,8 +1102,8 @@
     },
     {
       "path": "Sources/BarenCore/ConditionalJumps.swift",
-      "bytes": 5862,
-      "sha256": "0c8a3bc7ef0adb9353b65993516e7f2014c0bc967eef5637ef892d8ac2e11e2c",
+      "bytes": 7267,
+      "sha256": "a9903a61b72062fbe12fbd21bb650cd2ed55af9de109d32159d35fca12b4b425",
       "mode": "100644"
     },
     {
@@ -1120,8 +1120,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIColor.swift",
-      "bytes": 9525,
-      "sha256": "0f3367e25d94d9acdfea5c59122b9b1d617dbd8e05c89a18b669d070cb4a4951",
+      "bytes": 11059,
+      "sha256": "20fdfca62591100d40a5c894dae38c5671e5582281956187875297b892b1c6d5",
       "mode": "100644"
     },
     {
@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 123735,
-      "sha256": "43c05dcaa940390c6e88cb476796c8607e4d3ffeff9bd694c86f38487ded0637",
+      "bytes": 125452,
+      "sha256": "6820a447706eec3bb8a339a93087ef4382c7a4622f635efdbc7a73c2d26b1bd7",
       "mode": "100644"
     },
     {
@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 31139,
-      "sha256": "5a8586c3f570c6966b565992b430342da90b911a1c9f64d8da175aceedb03aaa",
+      "bytes": 31237,
+      "sha256": "72f6ffe3891748bdfdee460d450dea4d90d932d6e4219506209fccdf3a1191c6",
       "mode": "100644"
     },
     {
@@ -1318,8 +1318,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDriverColors.swift",
-      "bytes": 5126,
-      "sha256": "b1221608317246df02b4a2add224516175a76df2029e8bf768f5e503957fd6e4",
+      "bytes": 5259,
+      "sha256": "3b6888538de0827ea426c7664b1445320538f412e1ed23e4955b9516ae1fb155",
       "mode": "100644"
     },
     {
@@ -1990,14 +1990,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputFonts.swift",
-      "bytes": 46365,
-      "sha256": "fd4f9b564ae03e2de2f91a5c7243af73db3b9bfb5badca02a12d97dce4136c14",
+      "bytes": 46329,
+      "sha256": "c83fd95cb11473f63140c3956c8c2b252fff97cc521fb3fea0f0308ef80bbcc4",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputLayers.swift",
-      "bytes": 12388,
-      "sha256": "dbddd97b9700cf0f113f29c9337577e836c1e88f49de961120bc6bb104ea941b",
+      "bytes": 12396,
+      "sha256": "eb9a4a6d09cff3b0db9f228133ce8c888b8137d178e712dbf33a073075b796a2",
       "mode": "100644"
     },
     {
@@ -2122,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 57657,
-      "sha256": "2c32e567333932cf523afe0aa5f498a5f4834084a98b0b20a477276b6270eebe",
+      "bytes": 58502,
+      "sha256": "339d66802e4bb42a3436c02dcb7b00c8544d398f6f2d08237d3b47e97f379390",
       "mode": "100644"
     },
     {
@@ -2374,14 +2374,14 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 408642,
-      "sha256": "3a37be22580a0398170736dc2d0fa5669727740bc2dcf94e751fbc2bcf72a96a",
+      "bytes": 408797,
+      "sha256": "acd7b68618276d5deb06f9f25ddd93a5f29697049e2a953d8fd66a5e0aaca934",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 8556,
-      "sha256": "70cc446fea24cdfd46a5d4cf2176f6908c7e614d0800c91cfe40f6a4a9b23c45",
+      "bytes": 9856,
+      "sha256": "e2997da458e898ca2e8b812ff0b70942e690e1c242663885c52c536f47c6f98e",
       "mode": "100644"
     },
     {
@@ -2500,8 +2500,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 28437,
-      "sha256": "eec4731b085ae50a52007300e8d0046e98812382b209221edf2250684307191a",
+      "bytes": 28449,
+      "sha256": "b6e9fab03249499de5e4582dc4ae4fbf9bb79060bd59e8e738320e93e555f5e3",
       "mode": "100644"
     },
     {
@@ -4491,6 +4491,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/TeXDefinitions.swift",
+      "bytes": 1450,
+      "sha256": "88f8c7b54578ec9b0e8c1027adb757ec8c3d4bd8544743f28949edfcf83a9983",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/TeXDimensionFormat.swift",
       "bytes": 753,
       "sha256": "6b13e596b324fbfe420a9912de6b9b9a1ed0cf3a729e514e741d9e788dea1ebf",
@@ -4684,8 +4690,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/BalancedArgumentGroupTests.swift",
-      "bytes": 67045,
-      "sha256": "b7021204ae02ae85083138c409d923de8b661e53b115a4f3a6f62686aafae9c5",
+      "bytes": 73701,
+      "sha256": "fcd8033eb37a564b434b65a380445ef34c4889f6edcd71e914b5fc55c62cf4bb",
       "mode": "100644"
     },
     {
@@ -4810,8 +4816,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ConditionalJumpTests.swift",
-      "bytes": 24263,
-      "sha256": "d7b8574406370d071e36b53c41a940f9cdac0fb58bd7cab56aef8df99df01fe4",
+      "bytes": 35356,
+      "sha256": "d12ca143a3fc2ed3927e526e4b7642a8b16b8a8a52fa3bc38e9aa3370eaff6fa",
       "mode": "100644"
     },
     {
@@ -4840,8 +4846,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ControlNameFragmentTests.swift",
-      "bytes": 60504,
-      "sha256": "b9bebd55ab9f37a18d8f22f869bf5f6865f3cc9be8a0be04f1ad31141842f464",
+      "bytes": 70221,
+      "sha256": "f6cdc995ddcdd820c8b0aac8c700f4bbdf2d4bf3403cd2e6d7e30b92ca283a22",
       "mode": "100644"
     },
     {
@@ -4858,8 +4864,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DVIColorComponentsTests.swift",
-      "bytes": 10710,
-      "sha256": "6f8a751ce02247c0688a1d822d6920261da5878c753d99dace5695fc878884aa",
+      "bytes": 11786,
+      "sha256": "7619d91a839cc99061a1d703e7d9661980750e9eae74d26899d7302a2a7eb8d4",
       "mode": "100644"
     },
     {
@@ -4890,6 +4896,12 @@
       "path": "Tests/BarenCoreTests/DeclaredTextFontTests.swift",
       "bytes": 6169,
       "sha256": "2295c4627dd961597649362f74be3586c1a127b9e7c3c5d03d344d567b26c46a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/DefinitionTableTests.swift",
+      "bytes": 5175,
+      "sha256": "25e66a0121d4c9424289a3c974d2d3aa9244c9c958122541310750dcef60d90b",
       "mode": "100644"
     },
     {
@@ -6034,8 +6046,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFRGBComponentsTests.swift",
-      "bytes": 8514,
-      "sha256": "73c63b81d3f8393cd1af45dc251d5406da5fc1f44cc4977911280e8838f70193",
+      "bytes": 8712,
+      "sha256": "d0bd7ca5e91db9f4b2965cbdaa15be68339f151315876e82bec8b5bff1f0346e",
       "mode": "100644"
     },
     {
@@ -6178,8 +6190,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PostScriptRGBTests.swift",
-      "bytes": 9607,
-      "sha256": "d15ca0a85e021b7cae778b4c8e46f7a65a4d10ab5ac752bbe701fe030c1cbe59",
+      "bytes": 13614,
+      "sha256": "d907524b448a09f2ed60e9409f8117f27d1714a8f72fa25ca33776ec89a10653",
       "mode": "100644"
     },
     {
@@ -10660,8 +10672,8 @@
     },
     {
       "path": "Tests/Fixtures/dvi-color-components/README.md",
-      "bytes": 5128,
-      "sha256": "a9b3daad3c40706de1b042e1c755ad7bc751217dee2ef8ca653dffbaca73e353",
+      "bytes": 5521,
+      "sha256": "3ded8db8c90ac553fd064558a60318051ce974367eea608ce363745af652c01e",
       "mode": "100644"
     },
     {
@@ -10672,8 +10684,8 @@
     },
     {
       "path": "Tests/Fixtures/dvi-color-components/expected.json",
-      "bytes": 179687,
-      "sha256": "1daf4664b3e29051e16fca1ae6726d04bbbf52ff0d6313a6fac848dbda2305a1",
+      "bytes": 202000,
+      "sha256": "992938c015be3fd3364cec96936dedc0ed9777d5100282cfc4866c716161ab74",
       "mode": "100644"
     },
     {
@@ -10734,6 +10746,12 @@
       "path": "Tests/Fixtures/dvi-color-components/raw-blue-pgf-entry.tex",
       "bytes": 3367,
       "sha256": "8f786a86dde3901efcda67a4ffc24abc098e718da9587e9e39327d4b7bbc6670",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/dvi-color-components/raw-decimal.tex",
+      "bytes": 369,
+      "sha256": "11ecc380557191658866a3179fce9b1abab04e414b52f71ff87e4f100ade40f7",
       "mode": "100644"
     },
     {
@@ -28444,8 +28462,8 @@
     },
     {
       "path": "Tests/Fixtures/postscript-rgb/README.md",
-      "bytes": 3031,
-      "sha256": "898d60cdc38c5bac87e7ac2866244003ff1f6e898041e83d87729faba4e9ee3b",
+      "bytes": 3081,
+      "sha256": "85d77d762b41172453a147e136f3aee413c7c6e2370e91c674feae8b2393fca5",
       "mode": "100644"
     },
     {
@@ -35158,8 +35176,8 @@
     },
     {
       "path": "Tools/verify_dvi_color_components.py",
-      "bytes": 29564,
-      "sha256": "d65e508697840e0f96d6031c6f8b8b95a904f3a72165fe306558ef64ce4d5e6d",
+      "bytes": 29837,
+      "sha256": "786b3e83fcc604bd818fa74f42bf2984851d1fd2480c49d4c0969df6aec633b9",
       "mode": "100644"
     },
     {
@@ -35734,8 +35752,8 @@
     },
     {
       "path": "Tools/verify_postscript_rgb.py",
-      "bytes": 4332,
-      "sha256": "b6fd9abdc0a15277e3d4bd5e9c43d9624f046604c85b285d8424b8882024dd41",
+      "bytes": 4357,
+      "sha256": "08f7885460ea7c341a35b817eabd6839bbc1b0a61d330940a89b9b57320e9560",
       "mode": "100644"
     },
     {
