@@ -43,6 +43,21 @@ class HDvipsBridgeTests(unittest.TestCase):
                 self.assertEqual(tuple(map(float, view[2:4])), (x, y))
                 self.assertIsInstance(view[4], NullObject)
 
+    def test_ordinary_anchor_uses_dvi_bytes_in_a_mixed_tree(self):
+        from pypdf import PdfWriter
+        from pypdf.generic import TextStringObject
+        writer = PdfWriter()
+        writer.add_blank_page(width=210, height=140)
+        writer.add_named_destination(TextStringObject('é'), 0)
+        def merge(key):
+            return bridge.install_driver_destinations(writer, [
+                dict(driverDestinations=[dict(nameHex=key, xBP=0, yBP=1)])])
+        with self.assertRaisesRegex(ValueError, 'Conflicting PDF destination names'):
+            merge('c3a9')
+        self.assertEqual(merge('e9'), 1)
+        self.assertEqual([bytes(key) for key in writer.get_named_dest_root()[::2]],
+                         [bytes.fromhex('c3a9'), bytes.fromhex('e9')])
+
     def test_reject_invalid_or_conflicting_data_before_serialization(self):
         from pypdf import PdfWriter
         from pypdf.generic import TextStringObject

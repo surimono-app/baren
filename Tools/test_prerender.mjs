@@ -33,6 +33,9 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   assert.match(html, /id="baren-hdvips-2" data-baren-dest-hex="" data-baren-dest-x-bp="12.03124"/);
   assert.match(html, /data-baren-dest-hex="ff0028"[^>]+transform="translate\(72\.27 150\)"/);
   assert.doesNotMatch(html, /<rect\b|<text\b|ps:SDict/);
+  const discarded = {...sample, pages:[{...sample.pages[0], rules:[carrier({kind:'prolog'})]}],
+    dviHyperrefDestinations:[]};
+  assert.doesNotMatch(await prerenderHTML(wrap(discarded)), /data-baren-dest-hex=/);
   for (const breakDocument of [
     d => delete d.dviHyperrefDestinations,
     d => { d.dviHyperrefDestinations[1].page = 1; },

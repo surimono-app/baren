@@ -699,10 +699,12 @@ def install_driver_destinations(writer, pages):
         existing = writer.get_named_dest_root()
         for index in range(0, len(existing), 2):
             title = existing[index]
-            raw = bytes(title) if isinstance(title, bytes) else title.get_encoded_bytes()
+            # ClassicDVIWriter.pdfString encodes ordinary anchors as UTF-8.
+            # Preserve the same byte identity when the two namespaces meet.
+            raw = bytes(title) if isinstance(title, bytes) else str(title).encode('utf-8')
             if raw in targets:
                 raise ValueError('Conflicting PDF destination names')
-            targets[raw] = (title, existing[index + 1])
+            targets[raw] = (ByteStringObject(raw), existing[index + 1])
         del existing[:]
         for key in sorted(targets):
             existing.extend(targets[key])
