@@ -1336,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 112431,
-      "sha256": "d6c9d2d7408a7fb853fdbdd18ae4f697d75572cffc2a810209b6862a35b74d99",
+      "bytes": 113286,
+      "sha256": "f2832af26a97bec3c705e5bb6981ab616d119162450e87d8f73eb43483c2925a",
       "mode": "100644"
     },
     {
@@ -5662,8 +5662,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/LookaheadProgramTests.swift",
-      "bytes": 11829,
-      "sha256": "3643031e59db051ee5002de997e05e915ad0994b8a059a8523387cafebe17561",
+      "bytes": 14132,
+      "sha256": "79bca991c436342627128b2bc06d8cc30e518d03977c37d06977cf6ec0424610",
       "mode": "100644"
     },
     {

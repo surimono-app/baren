@@ -25,6 +25,53 @@ final class LookaheadProgramTests: XCTestCase {
         return definition
     }
 
+    func testFutureletReusesOnlyTwoReadsInTheSameLiveReplacement() throws {
+        for split in [false, true] {
+            let (job, _) = try run(#"\def\continuation{}\def\source{B}"#)
+            let first = job.controlToken("continuation"), lookahead = job.controlToken("source")
+            let tail = job.controlToken("tail")
+            let target = job.controlToken("probe")
+            let frame = TeXFrame(split ? [lookahead, tail] : [target, first, lookahead, tail])
+            job.frames = [frame]
+            if split { job.frames.append(TeXFrame([target, first])) }
+            let before = job.allocated
+            try job.execute(job.controlToken("futurelet"))
+            XCTAssertEqual(frame.cursor, 1)
+            XCTAssertEqual(job.frames.last === frame, !split)
+            XCTAssertEqual(job.allocated - before, split ? 2 : 0)
+            XCTAssertTrue(job.sameMeaning(target, lookahead))
+            job.assign(lookahead.symbol, .undefined, global: false)
+            XCTAssertFalse(job.sameMeaning(target, lookahead))
+            for token in [first, lookahead, tail] {
+                XCTAssertEqual(try job.take("replay").symbol, token.symbol)
+            }
+        }
+    }
+
+    func testFutureletKeepsEndOfReplacementAndStackGuards() throws {
+        let (job, _) = try run("")
+        let head = ["probe", "next", "source"].map { job.controlToken($0) }
+        let original = TeXFrame(head)
+        job.frames = [original]
+        try job.execute(job.controlToken("futurelet"))
+        XCTAssertEqual(job.frames.count, 1)
+        XCTAssertFalse(job.frames.last === original)
+        XCTAssertEqual(try job.take("continuation").symbol, head[1].symbol)
+
+        let live = TeXFrame(head + [job.controlToken("tail")])
+        job.frames = (0..<511).map { _ in TeXFrame([]) } + [live]
+        XCTAssertThrowsError(try job.execute(job.controlToken("futurelet"))) {
+            XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
+        }
+        XCTAssertEqual(live.cursor, 3)
+        job.frames = [live]
+        live.cursor = 0
+        job.allocated = 4_999_999
+        XCTAssertThrowsError(try job.execute(job.controlToken("futurelet"))) {
+            XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
+        }
+    }
+
     func testSelectedAssignmentKeepsTheLiveTestAndTheCallerLevel() throws {
         let (_, messages) = try run(selector + #"""
             \let\probe\firstkind\route
