@@ -52,6 +52,121 @@ final class BalancedArgumentGroupTests: XCTestCase {
         return try engine.groupBody(allowParagraph: allowParagraph, startingWith: prefix)
     }
 
+    private func checkDelimiterScan(_ value: [TeXToken], _ delimiter: [TeXToken],
+                                    suffix: [TeXToken] = [], consumed: Int = 0,
+                                    replay: Bool = false, forwarded: Bool = false) throws {
+        let tail = suffix + delimiter + [character("!")]
+        let indexed = try prepare(body: parameter(1) + (forwarded ? [] : tail), arguments: [value])
+        if forwarded {
+            let macro = TeXMacro(prefix: [], delimiters: [[character("~")]],
+                                 body: parameter(1) + tail, optionalFirst: nil)
+            indexed.frames.insert(TeXFrame([character("~")]), at: 0)
+            try indexed.macroCall(macro)
+        }
+        let flat = try flattenedCopy(of: indexed)
+        for engine in [indexed, flat] {
+            engine.restrictedScanDepth = 1
+            for _ in 0..<consumed {
+                let token = try engine.take("first token")
+                if replay { try engine.push([token]) }
+            }
+        }
+        same(try indexed.delimitedArgument(delimiter, allowParagraph: false),
+             try flat.delimitedArgument(delimiter, allowParagraph: false))
+        XCTAssertEqual(indexed.point, flat.point)
+        while let expected = try flat.raw() {
+            let actual = try XCTUnwrap(indexed.raw())
+            same([actual], [expected])
+        }
+        XCTAssertNil(try indexed.raw())
+    }
+
+    func testForwardedDelimiterWithOverlapAtAnOccurrenceOrFrameBoundary() throws {
+        let a = character("a"), b = character("b"), x = character("x")
+        let text = [x] + braces([a, b]) + [x, x, a, x, a, x, a]
+        for delimiter in [[a], [a, b], [a, a], [a, b, a, b], [character("a", category: 12), b]] {
+            for forwarded in [false, true] {
+                for replay in [false, true] {
+                    try checkDelimiterScan(text, delimiter, suffix: [b, x], consumed: 1,
+                                           replay: replay, forwarded: forwarded)
+                }
+            }
+        }
+        // A lone braced argument is stripped, a sequence of groups is not.
+        try checkDelimiterScan(braces(text), [a, b])
+        try checkDelimiterScan(braces(text) + braces([a, b]), [a, b])
+        try checkDelimiterScan([x] + braces(text), [a, b], consumed: 1)
+        try checkDelimiterScan(Array(repeating: a, count: 19), [a, b], suffix: [b])
+    }
+
+    func testNestedDelimitersAndCategoryCodesMatchAnUnindexedScan() throws {
+        var seed: UInt64 = 0xD311
+        func draw(_ limit: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1
+            return Int((seed >> 24) % UInt64(limit))
+        }
+        let alphabet = [character("a"), character("a", category: 12), character("水"),
+                        character("b"), token(.control("split")), character("β", category: 13)]
+        for _ in 0..<120 {
+            let delimiter = (0...draw(3)).map { _ in alphabet[draw(alphabet.count)] }
+            var value = [character("X")]
+            for i in 0..<(7 + draw(48)) {
+                var t = alphabet[draw(alphabet.count)]
+                t.point = SourcePoint(file: "replacement.tex", line: 6, column: i + 1)
+                t.protected = draw(5) == 0
+                value += draw(5) == 0 ? braces([t] + braces(delimiter)) : [t]
+            }
+            try checkDelimiterScan(value, delimiter, consumed: draw(2),
+                                   replay: draw(2) == 1, forwarded: draw(2) == 1)
+        }
+    }
+
+    func testBoundedFirstOccurrenceTableEndsBeforeTheFirstUnknownOuterToken() throws {
+        let unique = (0..<48).map { token(.control("key\($0)")) }
+        let split = token(.control("stop"))
+        let group = braces([split] + braces([split]))
+        let value = unique + group + [character("a"), split, character("b")]
+        try checkDelimiterScan(value, [character("a"), split], forwarded: true)
+        try checkDelimiterScan(value, [split])
+        let indexed = try prepare(body: parameter(1), arguments: [value])
+        XCTAssertEqual(indexed.frames.last?.argumentDelimiters?.limit, 48 + group.count)
+    }
+
+    func testFailedPartialDelimiterNeverCertifiesAnAbsentToken() throws {
+        let a = character("a"), b = character("b"), x = character("x")
+        let value = [x, x, x, x, x, a, x, x, x, x]
+        let engine = try prepare(body: parameter(1) + [a], arguments: [value], delimiters: [[a, b]])
+        XCTAssertNil(engine.frames.last?.argumentDelimiters)
+        same(try engine.delimitedArgument([a], allowParagraph: false), Array(value.prefix(5)))
+    }
+
+    func testBulkDelimiterPreservesLimitsAndRechecksLiveMeanings() throws {
+        let stop = token(.control("stop"))
+        let value = Array(repeating: character("水"), count: 2_111)
+        let body = parameter(1) + [stop]
+        let engine = try prepare(body: body, arguments: [value])
+        let before = engine.steps
+        engine.cancellationCheckAt = before + 18
+        same(try engine.delimitedArgument([stop], allowParagraph: false), value)
+        XCTAssertEqual(engine.steps - before, 4)
+        XCTAssertEqual(engine.cancellationCheckAt - engine.steps, 3 * EngineJob.cancellationInterval + 18 - value.count - 1)
+        let limited = try prepare(body: body, arguments: [value])
+        limited.steps = EngineJob.baseStepLimit - 2
+        XCTAssertThrowsError(try limited.delimitedArgument([stop], allowParagraph: false))
+        XCTAssertEqual(limited.frames.last?.cursor, EngineJob.cancellationInterval)
+        for name in ["par", "Later"] {
+            let special = token(.control(name), column: 29)
+            let test = try prepare(body: body, arguments: [Array(value.prefix(10)) + [special]], isLong: true)
+            test.restrictedScanDepth = 1
+            if name == "Later" {
+                let macro = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                test.assign(.control(name), .macro(macro), global: false)
+            }
+            XCTAssertThrowsError(try test.delimitedArgument([stop], allowParagraph: name == "Later"))
+            XCTAssertEqual(test.point, special.point)
+        }
+    }
+
     func testRepeatedArgumentsLiteralHashAndNestedGroupsRetainEveryTokenAttribute() throws {
         var unusual = token(.active("!"), column: 13, file: "argument.tex")
         unusual.protected = true; unusual.frozenRelax = true; unusual.spelling = .utf8Scalar

@@ -715,6 +715,7 @@ final class EngineJob {
     private struct ArgumentSpelling {
         private var text: String?
         var view: ArgumentLiteralView?
+        var delimiters: ArgumentDelimiters?
         // True only when the entire argument has been observed and no
         // parameter character needs doubling inside an unexpanded edef.
         // Losing a proof disables the bulk copy, never token inspection.
@@ -788,6 +789,7 @@ final class EngineJob {
                let segment = frame.balancedArguments[frame.cursor],
                allowParagraph || segment.paragraphFree,
                list.count + segment.tokens.count < 250_000 {
+                if depth == 1 { literal.delimiters?.bulk(frame, count: segment.tokens.count, at: list.count) }
                 literal.append(segment.tokens.count, from: frame)
                 var copied = 0
                 while copied < segment.tokens.count {
@@ -813,6 +815,7 @@ final class EngineJob {
                 let frame = verified.frame, start = frame.cursor
                 let limit = min(verified.end, start + Self.cancellationInterval,
                                 frame.nextBalancedArgumentStart(after: start))
+                if depth == 1 { literal.delimiters?.bulk(frame, count: limit - start, at: list.count) }
                 literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
                 if frame.cursor != limit { literal = ArgumentSpelling() }
@@ -847,6 +850,7 @@ final class EngineJob {
                         point = token.point
                         return list
                     }
+                    if depth == 1 { literal.delimiters?.observe(token, at: list.count) }
                     literal.append(token)
                     list.append(token)
                 }
@@ -865,6 +869,7 @@ final class EngineJob {
             default: break
             }
             if depth == 0 { return list }
+            if depth == 1 { literal.delimiters?.observe(t, at: list.count) }
             literal.append(t)
             list.append(t)
             guard list.count < 250_000 else { throw fail("TeX group is too large") }
@@ -1412,15 +1417,19 @@ final class EngineJob {
                 }
                 args.append(value)
             } else {
-                // Groups and direct delimiter matches have no provisional
-                // delimiter prefix. Collect short ASCII names during the
-                // existing reads, or reuse validated ranges on bulk copies.
+                // Track delimiter candidates independently of ASCII names.
+                // Multi-token separators never certify a name, and a failed
+                // candidate invalidates all provisional positions below.
                 var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16,
                                                checkingMarkers: delim.isEmpty && i < 16 && m.groupIndex != nil)
+                if i < 16 { literal.delimiters = ArgumentDelimiters() }
                 let value = try delim.isEmpty
                     ? argument(allowParagraph: m.isLong, literal: &literal)
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
+                if value.count >= 5, let proof = literal.delimiters, proof.limit >= 5 {
+                    captured.delimiters[i + 1] = proof
+                }
                 if literal.markerFree { markerFree |= UInt16(1) << i }
                 if let name = literal.complete(count: value.count) {
                     captured.names[i + 1] = name
@@ -1626,11 +1635,32 @@ final class EngineJob {
                         continue
                     }
                 }
+                // Do not hide the number of outer groups if TeX could
+                // strip a single enclosing pair from the result.
+                if depth == 0, !hasDefinedOuterMacro {
+                    let count = frame.delimiterPrefix(before: delimiter, after: found,
+                                                      allowParagraph: allowParagraph, limit: argumentLimit,
+                                                      capture: &literal.delimiters)
+                    if count > 0 {
+                        literal.append(count, from: frame)
+                        let end = frame.cursor + count
+                        while frame.cursor < end {
+                            try JobDeadline.check()
+                            try spend()
+                            let old = frame.cursor
+                            let stop = min(end, old + Self.cancellationInterval)
+                            point = frame.appendGroupSlice(until: stop, to: &found)
+                            preservePollDistance(afterReading: frame.cursor - old)
+                        }
+                        continue
+                    }
+                }
                 let count = frame.literalCount(before: delimiter[0].symbol, nested: depth > 0)
                 if count >= 4, count + found.count < argumentLimit, count <= Self.cancellationInterval {
                     try JobDeadline.check()
                     try spend()
                     let start = frame.cursor
+                    if depth == 0 { literal.delimiters?.bulk(frame, count: count, at: found.count) }
                     literal.append(count, from: frame)
                     point = frame.appendGroupSlice(until: start + count, to: &found)
                     if frame.cursor != start + count { literal = ArgumentSpelling() }
@@ -1642,6 +1672,9 @@ final class EngineJob {
             guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
             found.append(token)
             if depth == 0 {
+                // A failed candidate makes its pending tokens part of
+                // the argument. They were never individually certified.
+                if matched > 0, token.symbol != delimiter[matched].symbol { literal = ArgumentSpelling() }
                 while matched > 0 && token.symbol != delimiter[matched].symbol {
                     matched = matched == 1 ? 0 : fallback[matched - 1]
                 }
@@ -1655,6 +1688,7 @@ final class EngineJob {
                     continue
                 }
             }
+            if depth == 0 { literal.delimiters?.observe(token, at: found.count - 1) }
             literal.append(token)
             // TeX treats a paragraph token already matched against a delimiter
             // as ordinary argument material if a later token breaks that match.
@@ -1668,6 +1702,7 @@ final class EngineJob {
             }
         }
         if groups == 1 && found.first?.symbol.category == 1 && found.last?.symbol.category == 2 {
+            literal.delimiters = nil
             return Array(found.dropFirst().dropLast())
         }
         return found
