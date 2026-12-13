@@ -63,7 +63,7 @@ extension EngineJob {
         // Ownership moves once to box255 and the queued float registers.
         // Copying it creates fresh pending operations at each actual shipout.
         for id in Set(column.deferredOperations) {
-            if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+            if let operation = io.takePending(id) { io.storedWrites[id] = operation }
         }
         var measurement = pageProbe!
         func emptyWrite() throws -> PackedVerticalNode {

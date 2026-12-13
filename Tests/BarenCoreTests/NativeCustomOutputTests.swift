@@ -178,6 +178,30 @@ final class NativeCustomOutputTests: XCTestCase {
                        [5_391_647, 6_571_295, 5_391_647, 6_571_295, 5_391_647])
     }
 
+    func testRestoringStandardOutputRetainsTheFirstPhysicalLabelWrite() throws {
+        // The first column is lost. B's pending label is returned without
+        // an explicit anchor, then C defines the same label before shipout.
+        let body = #"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#
+        let doc = try compile(body,
+            routine: #"\ifnum\count9=0 \global\count9=1\setbox0\box255\else\global\output\SavedOutput\unvbox255\fi"#,
+            setup: #"\count9=0"#)
+        let page = try XCTUnwrap(doc.pages.first)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(page.runs.map(\.text).joined(), "BC")
+        XCTAssertEqual(page.anchors.map(\.id), ["a"])
+        XCTAssertEqual(page.anchors.first?.xSP, 9_263_734)
+        XCTAssertEqual(page.anchors.first?.ySP, 8_865_055)
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testNewOccurrenceAfterRecoveryCanBeRepeatedWithoutMovingTheDestination() throws {
+        let doc = try compile(#"\noindent A\label{a}\newpage\noindent B\label{a}\newpage\noindent C\label{a}"#,
+            routine: #"\ifcase\count9\setbox0\box255\or\shipout\box255\else\shipout\copy255\shipout\box255\fi\global\advance\count9 by 1"#,
+            setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], [], []])
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 2)
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

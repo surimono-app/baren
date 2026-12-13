@@ -386,7 +386,7 @@ extension EngineJob {
             // or return them before any physical page executes the operation.
             for node in prefix {
                 if case .deferredIO(let id, _, _) = node {
-                    if let operation = io.pending.removeValue(forKey: id) { io.storedWrites[id] = operation }
+                    if let operation = io.takePending(id) { io.storedWrites[id] = operation }
                     guard io.storedWrites[id] != nil else { throw fail("Missing custom clearpage prefix operation") }
                 }
             }
