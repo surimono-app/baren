@@ -1,8 +1,10 @@
-// A body index describes literal groups, not the meaning of any command.
+// A body index describes literal groups and ASCII name fragments, never
+// the meaning of a control sequence or the contents of a substitution.
 // Offsets in the validated definition become offsets in a single expansion
 // only after argument scanning has proved the substitutions balanced.
 struct BoundMacroGroups {
     let lengths: [Int: Int]
+    let names: [Int: String]
     let paragraphFree: Bool
 }
 
@@ -21,15 +23,36 @@ final class MacroGroupIndex {
         private var parameters: [Int] = []
         private var hasParagraph = false
         private var invalid = false
+        private var nameStart: Position?
+        private var nameBytes: [UInt8] = []
+        private var names: [(Position, String)]?
 
-        init?(count: Int) {
+        init?(count: Int, indexNames: Bool = true) {
             guard (8...8192).contains(count) else { return nil }
             self.count = count
+            names = indexNames ? [] : nil
+        }
+
+        private func endName() {
+            guard let start = nameStart else { return }
+            defer {
+                nameStart = nil
+                nameBytes.removeAll(keepingCapacity: true)
+            }
+            guard (4...64).contains(nameBytes.count) else { return }
+            guard let n = names?.count, n < 64 else { names = nil; return }
+            names?.append((start, String(decoding: nameBytes, as: UTF8.self)))
         }
 
         func observe(_ token: TeXToken, at offset: Int) {
             guard !invalid else { return }
             if token.alignmentEnd || token.symbol == .loaderBoundary { invalid = true; return }
+            if names != nil, let byte = token.indexableASCII {
+                if nameStart == nil { nameStart = Position(original: offset, substitutions: parameters.count) }
+                if nameBytes.count <= 64 { nameBytes.append(byte) }
+                return
+            }
+            endName()
             switch token.symbol.category {
             case 1:
                 guard openings.count < 32 else { invalid = true; return }
@@ -52,31 +75,40 @@ final class MacroGroupIndex {
                 invalid = true
                 return
             }
+            endName()
             parameters.append(number)
         }
 
         func finish() -> MacroGroupIndex? {
-            guard !invalid, openings.isEmpty, !groups.isEmpty else { return nil }
-            return MacroGroupIndex(count: count, groups: groups, parameters: parameters, hasParagraph: hasParagraph)
+            endName()
+            let names = names ?? []
+            guard !invalid, openings.isEmpty, !groups.isEmpty || !names.isEmpty else { return nil }
+            return MacroGroupIndex(count: count, groups: groups, names: names,
+                                   parameters: parameters, hasParagraph: hasParagraph)
         }
     }
 
     private let count: Int
     private let groups: [(Position, Position)]
+    private let names: [(Position, String)]
     private let parameters: [Int]
     private let hasParagraph: Bool
     private let fixed: BoundMacroGroups?
 
-    private init(count: Int, groups: [(Position, Position)], parameters: [Int], hasParagraph: Bool) {
+    private init(count: Int, groups: [(Position, Position)], names: [(Position, String)],
+                 parameters: [Int], hasParagraph: Bool) {
         self.count = count
         self.parameters = parameters
         self.hasParagraph = hasParagraph
         if parameters.isEmpty {
             self.groups = []
-            fixed = BoundMacroGroups(lengths: Dictionary(uniqueKeysWithValues:
-                groups.map { ($0.0.original, $0.1.original - $0.0.original) }), paragraphFree: !hasParagraph)
+            self.names = []
+            let lengths = Dictionary(uniqueKeysWithValues: groups.map { ($0.0.original, $0.1.original - $0.0.original) })
+            let literals = Dictionary(uniqueKeysWithValues: names.map { ($0.0.original, $0.1) })
+            fixed = BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: !hasParagraph)
         } else {
             self.groups = groups
+            self.names = names
             fixed = nil
         }
     }
@@ -103,6 +135,11 @@ final class MacroGroupIndex {
             let length = end.original + shift[end.substitutions] - start
             if length >= 5 { lengths[start] = length }
         }
-        return lengths.isEmpty ? nil : BoundMacroGroups(lengths: lengths, paragraphFree: free)
+        var literals: [Int: String] = [:]
+        for (start, name) in names {
+            literals[start.original + shift[start.substitutions]] = name
+        }
+        guard !lengths.isEmpty || !literals.isEmpty else { return nil }
+        return BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: free)
     }
 }

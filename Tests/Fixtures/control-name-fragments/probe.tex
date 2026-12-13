@@ -1,0 +1,10 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\probe#1{\ifcsname beacon#1level\endcsname present\else absent\fi}
+\typeout{SYM=\probe{dawn}}
+\noindent\probe{dawn}.
+\expandafter\def\csname beacondawnlevel\endcsname{Dawn}
+\typeout{SYM=\probe{dawn}}
+\probe{dawn}.
+\end{document}

@@ -281,6 +281,16 @@ struct TeXToken: Sendable {
     // Nonzero only after a primitive alignment reads this token. Unreading
     // that token must undo its explicit-brace contribution in the same entry.
     var alignmentRead: UInt32 = 0
+
+    // Only these literal tokens are inert in both a skipped branch and
+    // a scanned name. In either case one token corresponds to one byte.
+    var indexableASCII: UInt8? {
+        guard case .character(let scalar, let category) = symbol,
+              (10...12).contains(category), scalar.value < 128,
+              !protected, !frozenRelax, !alignmentEnd,
+              alignmentRead == 0, spelling == .single else { return nil }
+        return UInt8(scalar.value)
+    }
 }
 
 /// Trim only the edges, retaining a single substring and avoiding a dependency
@@ -847,6 +857,20 @@ final class TeXFrame {
             else { upper = middle }
         }
         return lower < balancedArgumentStarts.count ? balancedArgumentStarts[lower] : tokenCount
+    }
+
+    // Delimiters are tested by token identity. When even the character
+    // code cannot occur, a contiguous literal run can be copied at once.
+    // A possible (including partial) match stays with the ordinary reader.
+    func literalCount(before delimiter: TeXSymbol, nested: Bool) -> Int {
+        guard let literal = verifiedGroups?.names[cursor] else { return 0 }
+        let bytes = literal.utf8
+        if !nested, case .character(let scalar, let category) = delimiter,
+           (10...12).contains(category), scalar.value < 128,
+           let index = bytes.firstIndex(of: UInt8(scalar.value)) {
+            return bytes.distance(from: bytes.startIndex, to: index)
+        }
+        return bytes.count
     }
 
     func retainBalancedArgument(_ tokens: [TeXToken], index: Int, offset: Int,

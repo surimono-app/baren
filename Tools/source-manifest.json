@@ -1072,8 +1072,8 @@
     },
     {
       "path": "Sources/BarenCore/BranchLiterals.swift",
-      "bytes": 1406,
-      "sha256": "cbe52abdfbde729e618fcc75b0a8045f14c296f0b876c1074667bca1170f9ea7",
+      "bytes": 1182,
+      "sha256": "bef27b7a33536fd7af403aa55e915391928bebc553d2004f8fec0470e3797fdd",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 101474,
-      "sha256": "2074b65a4b0ed42050d661d5864c887d47603c1aaa6c7fd7ae277d401291d44d",
+      "bytes": 103057,
+      "sha256": "ccb312447cc7f9dfed760c797da0dd6cd5e80915400427cd5e94d9180c5ebec2",
       "mode": "100644"
     },
     {
@@ -2062,8 +2062,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 41012,
-      "sha256": "0791ffbda97efb2889855d4afe0117fc4b28e51b318fa091a5009c98a422d4a6",
+      "bytes": 42212,
+      "sha256": "2dc9340be2dd4d6a46595cfaf909562691d4ad53eb43f730bd87f8c362283e12",
       "mode": "100644"
     },
     {
@@ -2320,8 +2320,8 @@
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 4505,
-      "sha256": "2176509f0dca39c32d62b983b326d6168d76903017e47bceaa479eae5b429312",
+      "bytes": 6212,
+      "sha256": "548dcf4c872d9479dc1be11e38b7ad6830d24147d3327770caad9ff5a881b710",
       "mode": "100644"
     },
     {
@@ -4146,6 +4146,12 @@
       "path": "Tests/BarenCoreTests/ContentsTests.swift",
       "bytes": 1823,
       "sha256": "41039ebd34ec2e0c20c0c48087a2f0ff172fd4cc3a5531350077b174904c7fe6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ControlNameFragmentTests.swift",
+      "bytes": 14608,
+      "sha256": "25dfc7da95aad5d37bec51d8c154e681fb4edbe90057d97ad9b15529886ec6bf",
       "mode": "100644"
     },
     {
@@ -7374,6 +7380,90 @@
       "path": "Tests/Fixtures/conference-proceedings/twoside.tex",
       "bytes": 399,
       "sha256": "9ccf8bbdb0d18467ceb4f8e12596c372b25e991676c3b44979f7ca8d5d3c7647",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/README.md",
+      "bytes": 1151,
+      "sha256": "b795be4aa634343a8e9c9e0eec82e16e9925f6933b29ef517bbdbe2d45249840",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/active.tex",
+      "bytes": 379,
+      "sha256": "719552c682174550bed139a07fc6a272f19f44b203fe3e887f0740fbeeee3826",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/aliases.tex",
+      "bytes": 336,
+      "sha256": "24ae494adb81bd30ddd653ead10f0925a007209e29a37efb87554562ef83ba70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/categories.tex",
+      "bytes": 349,
+      "sha256": "4c5a95b8878a53809310298b4f967d8808d932b3b97b82495285e8d898cca403",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/empty.tex",
+      "bytes": 330,
+      "sha256": "aa1c3f047b66b250bf9a82e9b70e8e7a2a6185c59d38da7559c7282564d7d478",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/expected.json",
+      "bytes": 4370,
+      "sha256": "82ed22d8d26576571fb694ddb01b38d04c430af4ad2a5ed9eda5f9ba2504c5ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/frames.tex",
+      "bytes": 304,
+      "sha256": "5f1d8f7d572d5a2d474725db84daf7389f54265faa30d4367204a59178650e17",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/outer.tex",
+      "bytes": 210,
+      "sha256": "0c97f1f35366b9cf86e2806b8d6d0ebce38ba9ead897078a215f97a7bea0aacc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/paragraph.tex",
+      "bytes": 178,
+      "sha256": "6925b01f849c995c42e8ea0ab7e2fce01440ee59e90eb964520dad6b90ec9287",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/relax.tex",
+      "bytes": 137,
+      "sha256": "f0d2c4c45cc2c01d23a08b1610f6e4c2ca95baed273fefdfc7931447cf2187c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/negative/unmatched.tex",
+      "bytes": 156,
+      "sha256": "801128801bd6faa2cdd0f573febf86bc5cc46e258d4858803b3614b73b7f3da2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/overlap.tex",
+      "bytes": 315,
+      "sha256": "ddce6b88ea5e8364803bd794b17ca5057eada97d7472d9468154b64a6a0b044c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/probe.tex",
+      "bytes": 292,
+      "sha256": "6c780231e6b2938644916a3753cc52eaa4b2a77af105d3eab5d7b8b7353e6b40",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/control-name-fragments/spaces.tex",
+      "bytes": 321,
+      "sha256": "45ad80845223063315c3a350b5404d53e0c51e79735178b4889db220a6980a9a",
       "mode": "100644"
     },
     {
@@ -32568,6 +32658,12 @@
       "path": "Tools/verify_column_trailing_depth.py",
       "bytes": 1535,
       "sha256": "a62988b0638fe64e691890624d3c1ec7bc678c68fde07c6f7c4938e655a030e3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_control_name_fragments.py",
+      "bytes": 3578,
+      "sha256": "e593a444d23464b85bd47b156ba8224307308fd1bda4d3d9640a59fd9cab46b6",
       "mode": "100644"
     },
     {

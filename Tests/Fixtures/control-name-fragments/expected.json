@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)",
+    "executableSHA256": "d0668e4e5c4f2eb213bb189e735e54d84542275bca29433ceaa687c1bf4e9ab2",
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "metricFiles": {
+      "fonts/tfm/public/cm/cmr10.tfm": "87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244"
+    }
+  },
+  "cases": {
+    "active.tex": {
+      "sha256": "719552c682174550bed139a07fc6a272f19f44b203fe3e887f0740fbeeee3826",
+      "exit": 0,
+      "trace": [
+        "SYM=Old",
+        "SYM=New",
+        "SYM=Old"
+      ],
+      "errors": [],
+      "referenceSHA256": "ba61f1a7292b338211caf8d6082ab281481aaeccab38c6750e24dabe4eb2047f"
+    },
+    "aliases.tex": {
+      "sha256": "24ae494adb81bd30ddd653ead10f0925a007209e29a37efb87554562ef83ba70",
+      "exit": 0,
+      "trace": [
+        "SYM=North/South"
+      ],
+      "errors": [],
+      "referenceSHA256": "c85f65c26292a20791850b261493014c314d5f6872758b4a0434343a44a03e41"
+    },
+    "categories.tex": {
+      "sha256": "4c5a95b8878a53809310298b4f967d8808d932b3b97b82495285e8d898cca403",
+      "exit": 0,
+      "trace": [
+        "SYM=[north pier south]"
+      ],
+      "errors": [],
+      "referenceSHA256": "481ad5c0e4462c72734ba1e8a817c20e8d4cee364be2f04197e15b750b62c447"
+    },
+    "empty.tex": {
+      "sha256": "aa1c3f047b66b250bf9a82e9b70e8e7a2a6185c59d38da7559c7282564d7d478",
+      "exit": 0,
+      "trace": [
+        "SYM=Empty/Repeated"
+      ],
+      "errors": [],
+      "referenceSHA256": "27e042ceed1bd3eb04415dc5e45d8850ff1791d3bae0a901381646d384ee718d"
+    },
+    "frames.tex": {
+      "sha256": "5f1d8f7d572d5a2d474725db84daf7389f54265faa30d4367204a59178650e17",
+      "exit": 0,
+      "trace": [
+        "SYM=Blue"
+      ],
+      "errors": [],
+      "referenceSHA256": "db602b9640e01a6a23134e2c30d4ed215c0866a5ab2990ca3f64417324fa94e0"
+    },
+    "overlap.tex": {
+      "sha256": "ddce6b88ea5e8364803bd794b17ca5057eada97d7472d9468154b64a6a0b044c",
+      "exit": 0,
+      "trace": [
+        "SYM=[longprefixabcab]",
+        "SYM=(inside:END:again)"
+      ],
+      "errors": [],
+      "referenceSHA256": "a2923727307439681593e225cefdf12170225b45cfa1e31a02d300dba05f80ba"
+    },
+    "probe.tex": {
+      "sha256": "6c780231e6b2938644916a3753cc52eaa4b2a77af105d3eab5d7b8b7353e6b40",
+      "exit": 0,
+      "trace": [
+        "SYM=absent",
+        "SYM=present"
+      ],
+      "errors": [],
+      "referenceSHA256": "f663f4b90cacfdbba62ea6bc8c1ab88a40c6922c96f13a9acc742fdbb3d9f28a"
+    },
+    "spaces.tex": {
+      "sha256": "45ad80845223063315c3a350b5404d53e0c51e79735178b4889db220a6980a9a",
+      "exit": 0,
+      "trace": [
+        "SYM=Blue/Red"
+      ],
+      "errors": [],
+      "referenceSHA256": "9ae2cd73a4e3a585d329c045d7e27efdc6a1d6a39c44a168fa56b6c8854d3708"
+    },
+    "negative/outer.tex": {
+      "sha256": "0c97f1f35366b9cf86e2806b8d6d0ebce38ba9ead897078a215f97a7bea0aacc",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Forbidden control sequence found while scanning use of \\shortfield."
+      ]
+    },
+    "negative/paragraph.tex": {
+      "sha256": "6925b01f849c995c42e8ea0ab7e2fce01440ee59e90eb964520dad6b90ec9287",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\shortfield was complete."
+      ]
+    },
+    "negative/relax.tex": {
+      "sha256": "f0d2c4c45cc2c01d23a08b1610f6e4c2ca95baed273fefdfc7931447cf2187c7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Missing \\endcsname inserted."
+      ]
+    },
+    "negative/unmatched.tex": {
+      "sha256": "801128801bd6faa2cdd0f573febf86bc5cc46e258d4858803b3614b73b7f3da2",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Argument of \\shortfield has an extra }."
+      ]
+    }
+  },
+  "zeroPageCases": []
+}

@@ -12,10 +12,7 @@ struct BranchLiteralIndex {
 
     mutating func observe(_ token: TeXToken, at offset: Int) {
         guard !overflow else { return }
-        if case .character(let scalar, let category) = token.symbol,
-           (10...12).contains(category), scalar.value < 128,
-           !token.protected, !token.frozenRelax, !token.alignmentEnd,
-           token.alignmentRead == 0, token.spelling == .single { return }
+        if token.indexableASCII != nil { return }
         endRun(at: offset)
         start = offset + 1
     }

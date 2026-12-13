@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\def\startkey{\csname morning}
+\def\finishkey{level\endcsname}
+\expandafter\def\csname morningnorthlevel\endcsname{Blue}
+\def\sideword{north}
+\def\shipword{\startkey\sideword\finishkey}
+\typeout{SYM=\shipword}
+\noindent\shipword.
+\end{document}
