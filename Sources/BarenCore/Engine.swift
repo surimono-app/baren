@@ -1533,7 +1533,7 @@ final class EngineJob {
                 balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
                 argumentLiterals: captured)
         }
-        frames.last?.bindConditionalEdges(of: m)
+        frames.last?.bindConditionalEdges(of: m, arguments: args, literals: captured)
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
                                               paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
