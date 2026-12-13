@@ -693,6 +693,35 @@ final class EngineJob {
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
         return token
     }
+    // Fetch a pair from one replacement with a single stack lookup, cursor
+    // update and source position change. A split spelling, read action,
+    // boundary, or nearby poll/limit needs the individual operand readers.
+    func takeOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
+        guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+              !hasDefinedOuterMacro || restrictedScanDepth == 0,
+              steps + 2 < cancellationCheckAt, steps + 2 < stepLimit,
+              let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+              frame.cursor <= frame.tokenCount - 2 else { return nil }
+        let first = frame.token(at: frame.cursor)
+        guard !first.alignmentEnd, first.spelling == .single, first.symbol != .loaderBoundary else { return nil }
+        let second = frame.token(at: frame.cursor + 1)
+        guard !second.alignmentEnd, second.spelling == .single, second.symbol != .loaderBoundary else { return nil }
+        // A let target is checked before its source is read. Leave
+        // leading spaces and bad targets entirely to definitionTarget.
+        if forLet {
+            switch first.symbol {
+            case .control, .active: break
+            default: return nil
+            }
+            guard second.symbol.category != 10 else { return nil }
+        }
+        try spend()
+        frame.cursor += 2
+        point = second.point
+        preservePollDistance(afterReading: 2)
+        return (first, second)
+    }
+
     func nonspace(_ what: String) throws -> TeXToken {
         var t = try take(what)
         while t.symbol.category == 10 { t = try take(what) }
@@ -1294,7 +1323,25 @@ final class EngineJob {
     func expandedListBody(use: ExpandedListUse, balanced: Bool) throws -> [TeXToken] {
         var nesting = balanced ? 1 : 0
         var result: [TeXToken] = []
-        while var t = try raw() {
+        while true {
+            try returnEmptyTokenFrames()
+            // A literal name proves single-byte characters of categories
+            // 10...12 without protection, controls or alignment actions.
+            // Copy their tokens, not the spelling: source positions and
+            // categories still belong to each original character. Case
+            // scanning and the first token past the limit stay on raw().
+            if use != .caseConversion, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+               let count = frame.literalName?.utf8.count,
+               count >= 2, count <= Self.cancellationInterval, count + result.count <= 250_000 {
+                try JobDeadline.check()
+                try spend()
+                let old = frame.cursor
+                point = frame.appendGroupSlice(until: old + count, to: &result)
+                preservePollDistance(afterReading: frame.cursor - old)
+                continue
+            }
+            guard var t = try raw() else { break }
             if t.symbol == .loaderBoundary { throw fail("Incomplete expanded token list at loader boundary") }
             if !t.protected, primitiveName(t) == "baren@capturefixedtextfont"
                 || (primitiveName(t) == "DeclareFixedFont" && !(engineProfile.isJapanese && pageProfileActive)) {
@@ -1515,7 +1562,7 @@ final class EngineJob {
                 balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments,
                 argumentLiterals: captured)
         }
-        frames.last?.bindConditionalEdges(of: m)
+        frames.last?.bindConditionalEdges(of: m, arguments: args, literals: captured)
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
                                               paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
@@ -2009,7 +2056,8 @@ final class EngineJob {
             var t = try take("noexpand operand")
             t.protected = true; try push([t]); return true
         case "expandafter":
-            let first = try take("expandafter first operand"), next = try take("expandafter second operand")
+            let (first, next) = try takeOperandPair() ??
+                (take("expandafter first operand"), take("expandafter second operand"))
             guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
             expansionDepth += 1
             defer { expansionDepth -= 1 }

@@ -1,11 +1,14 @@
-// Stable literal runs at the two ends of a validated replacement. Never
-// project a branch through a substitution, not even a doubled marker. The
-// identity is shared by copies of this definition (including \let aliases).
+// Both literal ends of a validated replacement can be reused unconditionally.
+// A span crossing a marker also needs a per-call proof that each substituted
+// token is inert and every parameter occupies the same number of slots.
+// The definition keeps its identity across copies, including \let aliases.
 final class ConditionalEdges {
     let prefix: Int
     let suffix: Int
 
-    init(prefix: Int, suffix: Int) {
+    let acceptsLiteralArguments: Bool
+    init(prefix: Int, suffix: Int, acceptsLiteralArguments: Bool) {
+        self.acceptsLiteralArguments = acceptsLiteralArguments
         self.prefix = prefix
         self.suffix = suffix
     }
@@ -42,6 +45,8 @@ struct BranchAddress: Hashable {
     // Nonnegative from the beginning or strictly negative from the end.
     let offset: Int
     let stopAtElse: Bool
+    // Zero for the original, substitution-independent prefix/suffix.
+    var argumentWidths: UInt64 = 0
 }
 
 struct BranchJump {
@@ -70,7 +75,12 @@ extension EngineJob {
               let source = frame.conditionalEdges else { return nil }
         let start = frame.cursor
         let offset: Int, limit: Int
-        if start < source.prefix {
+        var widths: UInt64 = 0
+        if frame.conditionalArgumentWidths != 0, start < frame.tokenCount - source.suffix {
+            widths = frame.conditionalArgumentWidths
+            offset = start
+            limit = frame.tokenCount
+        } else if start < source.prefix {
             offset = start
             limit = source.prefix
         } else if start >= frame.tokenCount - source.suffix {
@@ -80,8 +90,18 @@ extension EngineJob {
             return nil
         }
         guard start + 4 < limit else { return nil }
-        let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset, stopAtElse: stopAtElse)
-        if let jump = branchJumps[key], jump.meanings === state.branchMeanings,
+        let key = BranchAddress(identifier: ObjectIdentifier(source), offset: offset,
+                                stopAtElse: stopAtElse, argumentWidths: widths)
+        // A terminator before the first marker is independent of every
+        // argument. A fully certified call can reuse that entry too.
+        var cached = branchJumps[key]
+        if widths != 0, start + 4 < source.prefix, cached?.meanings !== state.branchMeanings {
+            var prefixKey = key
+            prefixKey.argumentWidths = 0
+            if let prefix = branchJumps[prefixKey], prefix.meanings === state.branchMeanings,
+               start + prefix.count < source.prefix { cached = prefix }
+        }
+        if let jump = cached, jump.meanings === state.branchMeanings,
            jump.source === source, start + jump.count < limit {
             try JobDeadline.check()
             try spend()
@@ -103,6 +123,9 @@ extension EngineJob {
               probe.meanings === state.branchMeanings, probe.source === probe.frame.conditionalEdges else { return }
         let count = probe.frame.cursor - probe.start - 1
         guard count >= 4, count <= Self.cancellationInterval else { return }
-        branchJumps[probe.key] = BranchJump(source: probe.source, meanings: probe.meanings, count: count)
+        var key = probe.key
+        if probe.frame.cursor <= probe.source.prefix { key.argumentWidths = 0 }
+        guard branchJumps.count < 8192 || branchJumps[key] != nil else { return }
+        branchJumps[key] = BranchJump(source: probe.source, meanings: probe.meanings, count: count)
     }
 }

@@ -111,8 +111,12 @@ final class MacroGroupIndex {
 
         func conditionalEdges() -> ConditionalEdges? {
             let prefix = firstMarker ?? count
-            guard !invalid, openings.isEmpty, prefix >= 5 || suffix >= 5 else { return nil }
-            return ConditionalEdges(prefix: prefix, suffix: suffix)
+            let canBind = firstMarker != nil && !parameters.contains(0)
+            // A literal edge also guarantees a nonempty expansion even
+            // when every argument is empty. Doubled markers are excluded.
+            guard !invalid, openings.isEmpty, prefix >= 5 || suffix >= 5 ||
+                  (canBind && prefix + suffix > 0 && count >= 7) else { return nil }
+            return ConditionalEdges(prefix: prefix, suffix: suffix, acceptsLiteralArguments: canBind)
         }
 
         func finish() -> MacroGroupIndex? {

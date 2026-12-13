@@ -282,6 +282,140 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertEqual(indexed.frames.last?.argumentDelimiters?.limit, 48 + group.count)
     }
 
+    func testRepeatedFieldsStartAtTheirOwnOuterOffsetsIncludingAfterRewind() throws {
+        let split = character(",", category: 12), x = character("水")
+        let left = [x, x, x] + braces([split, x, x]) + [x, x]
+        let right = [x, x, x, x, x, x, x, x]
+        let value = left + [split] + right + [split] + left + [split]
+        let indexed = try prepare(body: parameter(1) + [character("!")], arguments: [value])
+        let frame = try XCTUnwrap(indexed.frames.last)
+        for _ in 0...1 {
+            frame.cursor = 0
+            for field in [left, right, left] {
+                let before = indexed.steps
+                indexed.cancellationCheckAt = before + 3
+                same(try indexed.delimitedArgument([split], allowParagraph: false), field)
+                XCTAssertEqual(indexed.steps - before, 2)
+                XCTAssertEqual(indexed.cancellationCheckAt - indexed.steps, EngineJob.cancellationInterval + 2 - field.count)
+            }
+            XCTAssertEqual(frame.cursor, value.count)
+        }
+    }
+
+    func testOffsetProofSurvivesAPartialHandoffWithoutUsingEarlierSeparators() throws {
+        let a = character("a"), b = character("b"), x = character("水"), stop = character("!")
+        let field = [x, x, x, x, x, x] + braces([a, b]) + [x, a, b]
+        let prefix = [x, a, b, stop]
+        for replay in [false, true] {
+            let value = prefix + field + [stop] + Array(repeating: x, count: 9)
+            let engine = try prepare(body: parameter(1), arguments: [value])
+            for _ in prefix { _ = try engine.take("previous field") }
+            if replay {
+                let initial = try engine.take("lookahead")
+                try engine.push([initial])
+            }
+            let next = TeXMacro(prefix: [], delimiters: [[stop]], body: parameter(1) + [stop], optionalFirst: nil)
+            try engine.macroCall(next)
+            let proof = try XCTUnwrap(engine.frames.last?.argumentDelimiters)
+            XCTAssertEqual(proof.limit, field.count)
+            XCTAssertEqual(proof.prefix(before: [a, b], in: field), field.count - 2)
+            let before = engine.steps
+            same(try engine.delimitedArgument([a, b], allowParagraph: false), Array(field.dropLast(2)))
+            XCTAssertEqual(engine.steps - before, 3)
+            XCTAssertEqual(try engine.raw()?.symbol, stop.symbol)
+            XCTAssertEqual(try engine.raw()?.symbol, x.symbol)
+        }
+    }
+
+    func testInteriorGroupCursorCannotUseTheOuterFieldIndex() throws {
+        let x = character("水"), stop = character("!")
+        let body = Array(repeating: x, count: 12) + [stop, x, x]
+        let value = [x, x, stop] + braces(body) + [x, x, stop]
+        for skipped in [4, 5, 9, 15] {
+            let engine = try prepare(body: parameter(1), arguments: [value])
+            for _ in 0..<skipped { _ = try engine.take("into nested group") }
+            same(try engine.delimitedArgument([stop], allowParagraph: false), Array(value[skipped..<16]))
+            XCTAssertEqual(engine.frames.last?.cursor, 17)
+        }
+    }
+
+    func testLookaheadRetainsAnAbsentSeparatorBeyondTheRepeatWindow() throws {
+        let x = character("水"), stop = character("!")
+        let value = Array(repeating: x, count: 3_000)
+        let engine = try prepare(body: parameter(1) + [stop], arguments: [value])
+        let initial = try engine.take("lookahead")
+        try engine.push([initial])
+        let macro = TeXMacro(prefix: [], delimiters: [[stop]], body: parameter(1) + [stop], optionalFirst: nil)
+        let before = engine.steps
+        try engine.macroCall(macro)
+        XCTAssertEqual(engine.steps - before, 6) // replay, pop, three bounded copies and delimiter
+        let proof = try XCTUnwrap(engine.frames.last?.argumentDelimiters)
+        XCTAssertEqual(proof.limit, value.count)
+        let again = engine.steps
+        same(try engine.delimitedArgument([stop], allowParagraph: false), value)
+        XCTAssertEqual(engine.steps - again, 4)
+    }
+
+    func testGroupHandoffRebasesRepeatedOffsetsTwice() throws {
+        let x = character("水"), split = character(","), stop = character("!")
+        let a = Array(repeating: x, count: 9)
+        let earlier = [split, x, stop]
+        let later = [x, split, x]
+        let field = a + [split] + a
+        let value = earlier + later + field + [stop]
+        let engine = try prepare(body: parameter(1), arguments: [value])
+        for _ in earlier { _ = try engine.take("first field") }
+        let pass = TeXMacro(prefix: [], delimiters: [[stop]], body: braces(parameter(1)), optionalFirst: nil)
+        try engine.macroCall(pass)
+        let wrap = TeXMacro(prefix: [], delimiters: [[]], body: parameter(1) + [stop], optionalFirst: nil)
+        try engine.macroCall(wrap)
+        for _ in later { _ = try engine.take("second field") }
+        try engine.macroCall(pass)
+        try engine.macroCall(wrap)
+        let proof = try XCTUnwrap(engine.frames.last?.argumentDelimiters)
+        XCTAssertEqual(proof.limit, field.count)
+        XCTAssertEqual(proof.prefix(before: [split], in: field), a.count)
+        same(try engine.delimitedArgument([split], allowParagraph: false), a)
+        same(try engine.delimitedArgument([stop], allowParagraph: false), a)
+    }
+
+    func testResumedScansRespectTheSymbolLimitAndLongerOverlappingSeparators() throws {
+        let a = character("a"), b = character("b"), x = character("水")
+        let unique = (0..<48).map { token(.control("item\($0)")) }
+        let split = [token(.control("unknown"))]
+        try checkDelimiterScan(unique + split + [x, x], split, consumed: 9)
+        let prefix = [a, a, b, x]
+        let run = Array(repeating: x, count: 8)
+        for delimiter in [[a, a], [a, a, b], [a, b, a, b]] {
+            let field = run + braces(delimiter) + [x, a] + delimiter
+            try checkDelimiterScan(prefix + field, delimiter, consumed: prefix.count)
+            try checkDelimiterScan(prefix + run + [a], delimiter, suffix: Array(delimiter.dropFirst()),
+                                   consumed: prefix.count, forwarded: true)
+        }
+    }
+
+    func testRepeatedDelimiterWindowCannotEndInTheMiddleOfAGroup() throws {
+        let x = character("水"), a = character("a"), b = character("b")
+        let lead = [x, a, b]
+        for column in [2_044, 2_047, 2_048, 2_049] {
+            let run = Array(repeating: x, count: column - lead.count)
+            let inner = Array(repeating: x, count: 10) + [a, b] + braces([a, b])
+            let value = lead + run + braces(inner) + [x, a, b, x]
+            try checkDelimiterScan(value, [a, b], consumed: lead.count)
+            try checkDelimiterScan(value, [a], consumed: lead.count, forwarded: true)
+        }
+    }
+
+    func testResumedTwoTokenSeparatorLeavesACandidateAtTheEndOfTheWindow() throws {
+        let x = character("水"), a = character("a"), b = character("b")
+        let prefix = [a, b, x]
+        let run = Array(repeating: x, count: 2_047 - prefix.count)
+        for tail in [[a, b, x], [a, a, b], [a, x, a, b], [a]] {
+            let value = prefix + run + tail
+            try checkDelimiterScan(value, [a, b], suffix: [b], consumed: prefix.count)
+        }
+    }
+
     func testFailedPartialDelimiterNeverCertifiesAnAbsentToken() throws {
         let a = character("a"), b = character("b"), x = character("x")
         let value = [x, x, x, x, x, a, x, x, x, x]
