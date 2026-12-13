@@ -321,4 +321,235 @@ final class BalancedArgumentGroupTests: XCTestCase {
         XCTAssertEqual(shared.allocated, occurrences * 3 + 2)
     }
 
+
+    private func indexed(_ body: [TeXToken], arguments: [[TeXToken]] = [], isLong: Bool = false) throws -> EngineJob {
+        let engine = job()
+        var macro = TeXMacro(prefix: [], delimiters: arguments.map { _ in [] }, body: body,
+                             optionalFirst: nil, isLong: isLong)
+        try macro.validateDefinition(in: engine)
+        engine.frames = [TeXFrame(arguments.flatMap { braces($0) })]
+        try engine.macroCall(macro)
+        return engine
+    }
+
+    func testBodyGroupCopiesRespectSourceColumnsAcrossArgumentAndSliceBoundaries() throws {
+        var special = token(.active("!"), column: 22, file: "argument.tex")
+        special.protected = true
+        special.frozenRelax = true
+        special.spelling = .utf8Scalar
+        special.alignmentRead = 71
+        let lead = (0..<19).map { character("a", column: $0 + 1) }
+        let tail = braces([special] + lead)
+        let marker = [character("#", category: 6), character("#", category: 6, column: 45)]
+        let first = lead + parameter(1)
+        let repeated = first + marker + parameter(1)
+        let literal = Array(repeating: character("Q"), count: 2051)
+        let cases: [([TeXToken], [[TeXToken]])] = [
+            (literal, []), (first + tail, [literal]), (first + tail, [[]]),
+            (repeated + tail, [tail]), (repeated, [[special]]),
+            (lead + parameter(1) + parameter(2), [tail, literal])
+        ]
+        for (contents, arguments) in cases {
+            let body = braces(contents) + [token(.control("after"))]
+            for distance in [1, 2, 16, 1023, 1024] {
+                let fast = try indexed(body, arguments: arguments)
+                let ordinary = try prepare(body: body, arguments: arguments)
+                let frame = try XCTUnwrap(fast.frames.last)
+                XCTAssertNotNil(frame.verifiedGroups)
+                XCTAssertEqual(fast.allocated, ordinary.allocated)
+                for engine in [fast, ordinary] { engine.cancellationCheckAt = engine.steps + distance }
+                let actual = try readGroup(fast), expected = try readGroup(ordinary)
+                if distance == 1 { same(actual, expected) }
+                XCTAssertEqual(actual.count, expected.count)
+                XCTAssertEqual(fast.point, ordinary.point)
+                XCTAssertEqual(frame.cursor, ordinary.frames.last?.cursor)
+                XCTAssertLessThan(fast.steps, ordinary.steps)
+                // Existing argument copies are already charged by chunk. Only
+                // the reads actually replaced by this index affect the phase.
+                XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
+                XCTAssertEqual(try fast.raw()?.symbol, .control("after"))
+            }
+        }
+    }
+
+    func testNestedOffsetsAccountForRepeatedEmptyAndEscapedParameters() throws {
+        let lead = Array(repeating: character("a"), count: 7)
+        let marker = [character("#", category: 6), character("#", category: 6)]
+        let nested = braces(lead + parameter(2) + marker + lead)
+        let outer = braces(parameter(1) + nested + parameter(2))
+        let body = parameter(1) + marker + outer
+        for value in [[], lead, braces(lead)] {
+            let args = [value, lead]
+            let fast = try indexed(body, arguments: args)
+            let ordinary = try prepare(body: body, arguments: args)
+            for engine in [fast, ordinary] {
+                for _ in 0..<(value.count + 1) { _ = try engine.raw() }
+            }
+            let begin = value.count + 1
+            let frame = try XCTUnwrap(fast.frames.last)
+            let lengths = try XCTUnwrap(frame.verifiedGroups?.lengths)
+            XCTAssertEqual(lengths[begin + 1], value.count + 2 + 3 * lead.count + 1 + lead.count)
+            XCTAssertEqual(lengths[begin + 1 + value.count + 1], 3 * lead.count + 1)
+            same(try readGroup(fast), try readGroup(ordinary))
+            for engine in [fast, ordinary] { engine.frames.last?.cursor = begin + 1 + value.count }
+            same(try readGroup(fast), try readGroup(ordinary))
+            XCTAssertEqual(frame.cursor, ordinary.frames.last?.cursor)
+        }
+    }
+
+    func testIndexedGroupsRecheckLongParagraphsOuterDefinitionsAndAlignment() throws {
+        let letters = Array(repeating: character("a"), count: 14)
+        let par = token(.control("par"), column: 111)
+        let outer = token(.control("later"), column: 222)
+        let body = braces(letters + parameter(1) + letters)
+        let cases = [
+            try indexed(body, arguments: [[par]], isLong: true),
+            try indexed(braces(letters + [par])),
+            try indexed(braces(letters + [outer]))
+        ]
+        for (i, engine) in cases.enumerated() {
+            XCTAssertNotNil(engine.frames.last?.verifiedGroups)
+            if i == 2 {
+                let meaning = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                engine.assign(outer.symbol, .macro(meaning), global: false)
+            }
+            XCTAssertThrowsError(try readGroup(engine, allowParagraph: false)) { error in
+                XCTAssertTrue(String(describing: error).contains(i == 2 ? "Forbidden outer" : "Paragraph ended"))
+            }
+            XCTAssertEqual(engine.point, i == 2 ? outer.point : par.point)
+        }
+        let inside = braces(letters + braces(letters))
+        let fast = try indexed(inside), ordinary = try prepare(body: inside, arguments: [])
+        for engine in [fast, ordinary] {
+            let entry = PrimitiveAlignmentEntry(after: [])
+            entry.identifier = 42
+            entry.begin(group: 0, scan: 0, stream: 0)
+            engine.primitiveAlignmentEntry = entry
+        }
+        same(try readGroup(fast), try readGroup(ordinary))
+        XCTAssertEqual(fast.primitiveAlignmentEntry?.braces, ordinary.primitiveAlignmentEntry?.braces)
+        XCTAssertEqual(fast.steps, ordinary.steps)
+    }
+
+    func testIndexBoundsInputActionsAndMutationUseTheOrdinaryPath() throws {
+        let letters = Array(repeating: character("b"), count: 10)
+        let engine = job()
+        var macro = TeXMacro(prefix: [], delimiters: [], body: braces(letters), optionalFirst: nil)
+        try macro.validateDefinition(in: engine)
+        let saved = macro
+        XCTAssertNotNil(saved.groupIndex)
+        var end = token(.control("cr"))
+        end.alignmentEnd = true
+        let repeated = Array(repeating: braces(letters), count: 65).flatMap { $0 }
+        let deep = (0..<33).reduce(letters) { list, _ in braces(list) }
+        let big = braces(Array(repeating: character("a"), count: 8191))
+        for input in [braces(letters + [end]), braces(letters + [token(.loaderBoundary)]),
+                      braces(letters) + [character("{", category: 1)], repeated, deep, big] {
+            macro.body = TeXMacroBody(input)
+            XCTAssertNil(macro.groupIndex)
+            try macro.validateDefinition(in: engine)
+            XCTAssertNil(macro.groupIndex)
+        }
+        try engine.macroCall(saved)
+        let frame = try XCTUnwrap(engine.frames.last)
+        XCTAssertNotNil(frame.verifiedGroups)
+        frame.tokens = braces([character("Z")])
+        XCTAssertNil(frame.verifiedGroups)
+        same(try readGroup(engine), [character("Z")])
+        let command = try indexed(braces(letters))
+        let groupFrame = try XCTUnwrap(command.frames.last)
+        groupFrame.endsOptionBody = true
+        same(try readGroup(command), letters)
+        XCTAssertTrue(groupFrame.endsOptionBody)
+        XCTAssertEqual(try command.raw()?.symbol, .loaderBoundary)
+    }
+
+    func testUnscannedOptionalValueIsNeverUsedToBindTheGroupIndex() throws {
+        let engine = job(), letters = Array(repeating: character("a"), count: 10)
+        var macro = TeXMacro(prefix: [], delimiters: [[]], body: braces(letters + parameter(1)),
+                             optionalFirst: [character("}", category: 2)])
+        try macro.validateDefinition(in: engine)
+        XCTAssertNotNil(macro.groupIndex)
+        engine.frames = [TeXFrame([token(.control("after"))])]
+        try engine.macroCall(macro)
+        XCTAssertNil(engine.frames.last?.verifiedGroups)
+        same(try readGroup(engine), letters)
+        XCTAssertEqual(try engine.raw()?.symbol.category, 2)
+    }
+
+    func testIndexedGroupKeepsExactFailureLocationsAndBulkWorkLimits() throws {
+        let contents = (0..<2050).map { character("a", column: $0 + 5) }
+        let body = braces(contents), limited = try indexed(body)
+        let prefix = Array(repeating: character("P"), count: 249_995)
+        XCTAssertThrowsError(try readGroup(limited, prefix: prefix)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX group is too large"))
+        }
+        XCTAssertEqual(limited.point, contents[4].point)
+        let charged = try indexed(body)
+        _ = try charged.raw()
+        charged.steps = EngineJob.baseStepLimit - 2
+        charged.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try charged.groupBody()) {
+            XCTAssertTrue(String(describing: $0).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(charged.frames.last?.cursor, 1025)
+        XCTAssertEqual(charged.point, contents[1023].point)
+        let timed = try indexed(body)
+        _ = try timed.raw()
+        timed.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 5) {
+            Thread.sleep(forTimeInterval: 0.015)
+            _ = try timed.groupBody()
+        }) { XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded") }
+        XCTAssertEqual(timed.frames.last?.cursor, 1)
+    }
+
+    func testShortMaterializedBodyAndSingleTokenArgumentKeepTheirCharges() throws {
+        let marker = [character("#", category: 6), character("#", category: 6)]
+        let middle = Array(repeating: character("q"), count: 7)
+        let body = braces(parameter(1) + marker + middle + parameter(1))
+        let argument = [character("X", column: 28)]
+        let fast = try indexed(body, arguments: [argument])
+        let ordinary = try prepare(body: body, arguments: [argument])
+        let frame = try XCTUnwrap(fast.frames.last)
+        XCTAssertNil(frame.borrowedTokens)
+        XCTAssertNil(frame.segmentedTokens)
+        XCTAssertTrue(frame.balancedArguments.isEmpty)
+        XCTAssertNotNil(frame.verifiedGroups)
+        XCTAssertEqual(fast.allocated, frame.tokenCount)
+        XCTAssertEqual(fast.allocated, ordinary.allocated)
+        same(try readGroup(fast), try readGroup(ordinary))
+        XCTAssertEqual(fast.point, ordinary.point)
+        XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
+    }
+
+    func testBodyIndexDoesNotCertifyAPartialParagraphDelimiter() throws {
+        let engine = job(), paragraph = token(.control("par"), column: 42)
+        let delimiter = [paragraph, character("!")]
+        let filler = Array(repeating: character("b"), count: 8)
+        var macro = TeXMacro(prefix: [], delimiters: [delimiter], body: braces(filler + parameter(1)), optionalFirst: nil)
+        try macro.validateDefinition(in: engine)
+        engine.frames = [TeXFrame([character("x"), paragraph, character("y")] + delimiter)]
+        try engine.macroCall(macro)
+        XCTAssertEqual(engine.frames.last?.verifiedGroups?.paragraphFree, false)
+        XCTAssertThrowsError(try readGroup(engine, allowParagraph: false)) {
+            XCTAssertTrue(String(describing: $0).contains("Paragraph ended"))
+        }
+        XCTAssertEqual(engine.point, paragraph.point)
+    }
+
+    func testConsumedPrefixBeforeNestedBodyUsesTheMatchingClose() throws {
+        let letters = Array(repeating: character("a"), count: 16)
+        let body = braces([character("b")] + braces(letters) + [character("t")])
+        let fast = try indexed(body), ordinary = try prepare(body: body, arguments: [])
+        for engine in [fast, ordinary] {
+            _ = try engine.raw()
+            let prefix = try XCTUnwrap(engine.raw())
+            let result = try readGroup(engine, prefix: [prefix])
+            same(result, [prefix] + letters)
+            XCTAssertEqual(try engine.raw()?.symbol, .character("t", 11))
+        }
+        XCTAssertEqual(fast.frames.last?.cursor, ordinary.frames.last?.cursor)
+        XCTAssertEqual(fast.cancellationCheckAt - fast.steps, ordinary.cancellationCheckAt - ordinary.steps)
+    }
 }

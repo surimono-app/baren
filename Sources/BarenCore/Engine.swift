@@ -28,6 +28,7 @@ struct TeXMacro {
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
             branchLiterals = nil
+            groupIndex = nil
         }
     }
     var optionalFirst: [TeXToken]?
@@ -48,6 +49,7 @@ struct TeXMacro {
     // Only the fixed body was inspected. Neither a parameter value nor the
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
+    private(set) var groupIndex: MacroGroupIndex?
 
     init(prefix: [TeXToken], delimiters: [[TeXToken]], body: [TeXToken], optionalFirst: [TeXToken]?,
          isLong: Bool = false, isProtected: Bool = false, isOuter: Bool = false,
@@ -69,8 +71,12 @@ struct TeXMacro {
         body = TeXMacroBody(tokens)
     }
 
-    mutating func validateDefinition(in job: EngineJob) throws {
-        branchLiterals = try job.validateBody(body.tokens(in: job), parameters: delimiters.count, indexLiterals: true)
+    mutating func validateDefinition(in job: EngineJob, indexLiterals: Bool = true) throws {
+        let tokens = try body.tokens(in: job)
+        let groups = MacroGroupIndex.Builder(count: tokens.count)
+        branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
+                                              indexLiterals: indexLiterals, groups: groups)
+        groupIndex = groups?.finish()
     }
 }
 
@@ -657,6 +663,15 @@ final class EngineJob {
         restrictedScanDepth = oldDepth + 1
         defer { restrictedScanDepth = oldDepth }
         var depth = 1, list = prefix
+        // Only at group entry can a literal opening in a verified body
+        // certify the matching close. Never infer a range from later tokens.
+        var verified: (frame: TeXFrame, end: Int)?
+        if nfssBodyAcquisition == nil, !hasDefinedOuterMacro, primitiveAlignmentEntry == nil,
+           let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+           let groups = frame.verifiedGroups, allowParagraph || groups.paragraphFree,
+           let length = groups.lengths[frame.cursor], length + prefix.count < 250_000 {
+            verified = (frame, frame.cursor + length)
+        }
         while true {
             // A prior argument reader established the balance of this exact
             // array. Copy it without repeating per-token brace dispatch. Live
@@ -673,12 +688,29 @@ final class EngineJob {
                     // One bulk copy is actual interpreter work. Token budget
                     // accounting still belongs to replacement construction.
                     try spend()
-                    let end = min(copied + 1024, segment.tokens.count)
+                    let end = min(copied + Self.cancellationInterval, segment.tokens.count)
                     list.append(contentsOf: segment.tokens[copied..<end])
                     frame.cursor += end - copied
                     point = segment.tokens[end - 1].point
                     copied = end
                 }
+                continue
+            }
+            if let verified, verified.frame === frames.last, verified.frame.cursor < verified.end,
+               verified.frame.balancedArguments[verified.frame.cursor] == nil {
+                // The argument path above keeps its existing copy charge.
+                // Copy only the literal material between arguments. Leave
+                // the closing token and all return actions to the ordinary scanner.
+                try JobDeadline.check()
+                try spend()
+                let frame = verified.frame, start = frame.cursor
+                let limit = min(verified.end, start + Self.cancellationInterval,
+                                frame.nextBalancedArgumentStart(after: start))
+                point = frame.appendGroupSlice(until: limit, to: &list)
+                // Literal output batches also end at this checkpoint.
+                // Keep later source columns at the same token boundaries.
+                cancellationCheckAt -= frame.cursor - start - 1
+                if cancellationCheckAt <= steps { cancellationCheckAt += Self.cancellationInterval }
                 continue
             }
             // A plain token frame has no read actions before its end. Keep the
@@ -1226,17 +1258,19 @@ final class EngineJob {
         if m.branchLiterals != nil {
             try JobDeadline.check()
             try installTokenFrame(TeXFrame(fixedBodyOf: m), newlyAllocated: 0)
-            return
-        }
-        if let segments = m.body.segments, m.appendUnexpandedTokenCount == segments.count {
+        } else if let segments = m.body.segments, m.appendUnexpandedTokenCount == segments.count {
             // No literal markers need decoding. The entire encoded body
             // is already a valid replacement frame.
             try JobDeadline.check()
             try installTokenFrame(TeXFrame(segments), newlyAllocated: 0)
-            return
+        } else {
+            try installMacroReplacement(m.body.tokens(in: self), arguments: args,
+                balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
         }
-        try installMacroReplacement(m.body.tokens(in: self), arguments: args,
-            balancedArguments: balancedArguments, paragraphFreeArguments: paragraphFreeArguments)
+        if let index = m.groupIndex, let frame = frames.last {
+            frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
+                                              paragraphFree: paragraphFreeArguments, size: frame.tokenCount)
+        }
     }
 
     func installMacroReplacement(_ body: [TeXToken], arguments: [[TeXToken]],

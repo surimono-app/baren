@@ -194,22 +194,28 @@ extension EngineJob {
         return pieces
     }
     @discardableResult
-    func validateBody(_ body: [TeXToken], parameters: Int, indexLiterals: Bool = false) throws -> [Int: Int]? {
+    func validateBody(_ body: [TeXToken], parameters: Int, indexLiterals: Bool = false,
+                      groups: MacroGroupIndex.Builder? = nil) throws -> [Int: Int]? {
         var literals = indexLiterals ? BranchLiteralIndex(count: body.count) : nil
         var i = 0
         while i < body.count {
             let t = body[i]; i += 1
             if t.symbol.category != 6 {
                 literals?.observe(t, at: i - 1)
+                groups?.observe(t, at: i - 1)
                 continue
             }
             literals = nil
             guard i < body.count else { throw fail("Missing parameter number in macro definition") }
             let key = body[i].symbol; i += 1
-            if key.category == 6 { continue }
+            if key.category == 6 {
+                groups?.observeParameter(0, marker: t, operand: body[i - 1])
+                continue
+            }
             guard case let .character(digit, 12) = key, (49...57).contains(digit.value), Int(digit.value) - 48 <= parameters else {
                 throw fail("Undefined parameter in macro definition")
             }
+            groups?.observeParameter(Int(digit.value) - 48, marker: t, operand: body[i - 1])
         }
         return literals?.finish(at: body.count)
     }
@@ -258,8 +264,9 @@ extension EngineJob {
         }
         let fallback = n > 0 ? try option() : nil
         let body = try argument()
-        try validateBody(body,parameters:n)
-        return TeXMacro(prefix: [], delimiters: Array(repeating: [], count: n), body: body, optionalFirst: fallback, isLong: isLong)
+        var macro = TeXMacro(prefix: [], delimiters: Array(repeating: [], count: n), body: body, optionalFirst: fallback, isLong: isLong)
+        try macro.validateDefinition(in: self, indexLiterals: false)
+        return macro
     }
 
     // The LaTeX kernel considers \csname-created \relax controls available,
