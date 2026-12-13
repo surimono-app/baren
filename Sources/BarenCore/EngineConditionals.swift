@@ -309,6 +309,20 @@ extension EngineJob {
         \DeclareRobustCommand\dag{\ifmmode{\dagger}\else\textdagger\fi}
         \DeclareRobustCommand\ddag{\ifmmode{\ddagger}\else\textdaggerdbl\fi}
         """#
+        // The skip must be inspected before the penalty becomes the last
+        // node. In particular, zero-width stretch (hfil) is removed.
+        let lineBreaks = #"""
+        \DeclareRobustCommand\linebreak{\@testopt{\@no@lnbk-}4}
+        \DeclareRobustCommand\nolinebreak{\@testopt\@no@lnbk4}
+        \def\@no@lnbk#1[#2]{%
+          \ifvmode\@nolnerr\else
+            \@tempskipa\lastskip\unskip
+            \penalty#1\@getpen{#2}%
+            \ifdim\@tempskipa>\z@\hskip\@tempskipa\ignorespaces\fi
+          \fi}
+        \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}
+        \def\@nolnerr{\@latex@error{There's no line here to end}\@eha}
+        """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
@@ -322,7 +336,7 @@ extension EngineJob {
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
-            leaderFills, shipout, textFamilies].joined(separator: "\n")
+            leaderFills, shipout, textFamilies, lineBreaks].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {

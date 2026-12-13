@@ -1252,8 +1252,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 29931,
-      "sha256": "257d47bf03cde6197f1485b0441690911597385634a11cd52f5c2a73d9858f21",
+      "bytes": 30644,
+      "sha256": "3fea786f10f707dca98ee65447001dc1bfd4bcc705159521885fa12f0deb2a33",
       "mode": "100644"
     },
     {
@@ -5592,6 +5592,12 @@
       "path": "Tests/BarenCoreTests/LengthMacroTests.swift",
       "bytes": 1982,
       "sha256": "f3c5350b446bcf28ae458fbc2ae76a44ab5e91e9bc534a169706fddcd9c2db77",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/LineBreakCommandTests.swift",
+      "bytes": 3009,
+      "sha256": "46a2a44e1fd8c1bdc1a574ea7da639a72926d80ce5feff27134c373afce2f5e0",
       "mode": "100644"
     },
     {
