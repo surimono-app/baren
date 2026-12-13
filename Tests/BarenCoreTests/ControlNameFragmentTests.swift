@@ -26,6 +26,53 @@ final class ControlNameFragmentTests: XCTestCase {
         return job
     }
 
+    func testCommandBodyIndexesLiteralNamesAndInvalidatesThemOnEditing() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let word = "keyfamily"
+        var input = [token(.character("{", 1))] + chars(word)
+        input += [stop, token(.character("}", 2))]
+        job.frames = [TeXFrame(input)]
+        var macro = try job.commandBody(isLong: true)
+        XCTAssertEqual(macro.branchLiterals, [0: word.utf8.count])
+        try job.macroCall(macro)
+        XCTAssertEqual(job.frames.last?.literalName, word)
+        let before = job.steps
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        XCTAssertEqual(job.steps - before, 2)
+        try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
+        XCTAssertNil(macro.branchLiterals)
+        XCTAssertNil(macro.groupIndex)
+        try job.macroCall(macro)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("xeyfamily"))
+    }
+
+    func testOptionalCommandWrapperLeavesLiteralOffsetsOnTheInnerBody() throws {
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let open = token(.character("[", 12)), close = token(.character("]", 12))
+        let one = token(.character("1", 12))
+        let left = token(.character("{", 1)), right = token(.character("}", 2))
+        var input = [open, one, close, open] + chars("fallback") + [close, left, marker, one]
+        input += chars("family") + [stop, right]
+        job.frames = [TeXFrame(input)]
+        let macro = try job.commandBody(isLong: false)
+        guard case .macro(let wrapper) = job.commandMeaning(macro, target: .control("key"), global: false),
+              case .macro(let inner)? = job.state.definitions[.control("\\key")] else {
+            return XCTFail("Missing optional argument wrapper or its callable implementation")
+        }
+        XCTAssertNil(wrapper.groupIndex)
+        XCTAssertNil(wrapper.branchLiterals)
+        XCTAssertNil(inner.optionalFirst)
+        XCTAssertNil(inner.branchLiterals)
+        for value in ["", "x", "longprefix"] {
+            let argument = chars(value)
+            job.frames = [TeXFrame([open] + argument + [close])]
+            try job.macroCall(inner)
+            XCTAssertEqual(job.frames.last?.verifiedGroups?.names[argument.count], "family")
+            XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(value + "family"))
+        }
+    }
+
     func testNameReadsAreBoundedAndLeaveInputPositionAndPollDistanceUnchanged() throws {
         for length in [4, 7, 8, 17, 64, 65, 4096] {
             let word = String(repeating: "a", count: length)

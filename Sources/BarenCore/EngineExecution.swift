@@ -265,7 +265,9 @@ extension EngineJob {
         let fallback = n > 0 ? try option() : nil
         let body = try argument()
         var macro = TeXMacro(prefix: [], delimiters: Array(repeating: [], count: n), body: body, optionalFirst: fallback, isLong: isLong)
-        try macro.validateDefinition(in: self, indexLiterals: false)
+        // Optional argument wrappers replace the prefix and delimiter,
+        // leaving the validated replacement body and its offsets unchanged.
+        try macro.validateDefinition(in: self)
         return macro
     }
 
