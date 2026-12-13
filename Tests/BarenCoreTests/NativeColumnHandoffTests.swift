@@ -12,6 +12,15 @@ final class NativeColumnHandoffTests: XCTestCase {
         XCTAssertLessThan(MemoryLayout<NativeCustomOutput>.size, layout)
     }
 
+    func testIdleLayoutDoesNotReserveEveryOptionalBoxAndFloat() {
+        // On Apple silicon the old layout was 11,258 bytes. Multiple
+        // temporaries in the nested probe, shipout and footer paths
+        // exhausted a Swift task worker's stack. Bound the *value*, not
+        // the size or number of boxes that a document can contain.
+        XCTAssertLessThan(MemoryLayout<ParagraphLayout>.stride, 6 * 1024)
+        XCTAssertLessThan(MemoryLayout<LayoutMark>.stride, MemoryLayout<TypesetFloat>.stride)
+    }
+
     private struct StoppedAfterColumn: Error {}
     private struct Reference: Decodable {
         struct Case: Decodable { let firstColumnTrace: [String] }

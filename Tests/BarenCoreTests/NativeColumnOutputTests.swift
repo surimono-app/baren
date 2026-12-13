@@ -1209,4 +1209,41 @@ final class NativeColumnOutputTests: XCTestCase {
             XCTAssertEqual(doc.messages.first { $0.hasPrefix("TAIL:") }, "TAIL:" + tail)
         }
     }
+
+    func testOnlyMaterialBelowTextConsumesItsFinalDepth() throws {
+        let folder = fixtures.deletingLastPathComponent().appendingPathComponent("column-trailing-depth")
+        let defineFigures = #"""
+        \documentclass{article}\makeatletter
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \floatsep=12pt plus2pt minus2pt \textfloatsep=20pt plus2pt minus4pt
+        \def\footnotesize{\@setfontsize\footnotesize{8}{9.5}}
+        \footnotesep=6.65pt\skip\footins=9pt plus4pt minus2pt
+        \def\footnoterule{\kern-3pt\hrule width.4\columnwidth\kern2.6pt}
+        \long\def\@makefntext#1{\parindent1em\noindent\hbox to1.8em{\hss\@makefnmark}#1}
+        \makeatother
+        """#
+        let tests: [(String, String, [Int64])] = [
+            ("top", "UAg", [8_657_523, 10_623_603, 14_763_295]),
+            ("two-top", "UVAg", [8_657_523, 9_891_783, 11_857_863, 14_763_295]),
+            ("clamp", "UAg", [8_657_523, 10_623_603, 14_701_400]),
+            ("top-skip", "UAg", [8_657_523, 10_623_603, 14_439_256]),
+            ("top-new", "UVAg", [8_657_523, 9_891_783, 11_857_863, 13_703_795]),
+            ("bottom", "AgU", [8_865_055, 12_877_316, 14_763_295]),
+            ("bottom-new", "AgU", [8_865_055, 11_264_402, 14_763_295]),
+            ("note-top", "UAg11Note.", [8_657_523, 10_623_603, 13_607_605, 13_369_780, 14_578_265,
+                                         14_763_295, 14_763_295, 14_763_295, 14_763_295, 14_763_295]),
+            ("mixed", "UAgV", [8_657_523, 10_623_603, 12_877_316, 14_763_295])
+        ]
+        for (key, text, expected) in tests {
+            let source = try String(contentsOf: folder.appendingPathComponent(key + ".tex"), encoding: .utf8)
+            let article = #"\documentclass{article}"#
+            XCTAssertTrue(source.contains(article), key)
+            let doc = try compile(source.replacingOccurrences(of: article, with: defineFigures))
+            XCTAssertEqual(doc.pages.count, 2, key)
+            let page = try XCTUnwrap(doc.pages.first)
+            XCTAssertEqual(page.runs.map(\.text).joined(), text, key)
+            XCTAssertEqual(page.runs.map(\.ySP), expected, key)
+        }
+    }
 }

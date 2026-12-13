@@ -186,4 +186,25 @@ final class PageStatePrimitiveTests: XCTestCase {
             XCTAssertTrue(document.messages.contains("BAREN-GOAL:after-box=2621440"))
         }
     }
+
+    func testColumnDepthTransfersAtGlueOrKernButNotAtAnEarlierCut() throws {
+        let directory = fixtures.deletingLastPathComponent().appendingPathComponent("column-trailing-depth")
+        let tests: [(String, [[Int64]])] = [
+            ("held", [[8_865_055, 14_763_295], [8_865_055]]),
+            ("end-column", [[8_865_055, 12_207_391], [8_865_055]]),
+            ("parpen", [[8_865_055, 14_308_184], [8_865_055]]),
+            ("zero", [[8_865_055, 14_635_864], [8_865_055]]),
+            ("zero-kern", [[8_865_055, 14_635_864], [8_865_055]]),
+            ("kern", [[8_865_055, 14_570_328], [8_865_055]]),
+            ("cost-clamp", [[8_865_055, 10_441_560], [8_865_055]]),
+            ("cost-skip", [[8_865_055, 10_503_455], [8_865_055]]),
+            ("cost-kern", [[8_865_055], [8_865_055], [8_865_055]])
+        ]
+        for (key, expected) in tests {
+            let source = try String(contentsOf: directory.appendingPathComponent(key + ".tex"), encoding: .utf8)
+            let doc = try compileSource(source)
+            XCTAssertEqual(doc.pages.map { $0.runs.map(\.ySP) }, expected, key)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AgC", key)
+        }
+    }
 }

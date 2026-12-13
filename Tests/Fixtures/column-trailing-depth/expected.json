@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "bottom-new.tex": {
+      "sha256": "fb4d0e33c7c25783e63e69a346e99c3c3e984da1a23a9b810bbefada684370d3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "bottom.tex": {
+      "sha256": "2854f79982b3a03ae4293b5bc2691206a92f9a454c8071ac9eed610fb56a02e3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "clamp-glue.tex": {
+      "sha256": "633a91fd730e965805bc87491eac7a58febe82e4e2eacae7d09b0e2044de3a4a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "clamp.tex": {
+      "sha256": "fa9f96e7089a7d89f9f3cc3e5c4633174ac27a01bec72ea47ee3515780c4cd0e",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "cost-clamp.tex": {
+      "sha256": "a601d4245020e42c1863dc1c662935e934eddc1f4c75cfab77ae7bb384986550",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "cost-kern.tex": {
+      "sha256": "b2ec3651a1036731dd988d4266237adbbdf40f6547fd0e8d49e3163dde96a362",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "cost-skip.tex": {
+      "sha256": "a14aea20a679205e2a7adaf6027bb16d98bcc12583221950c707bd83baf8a7e9",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "end-column.tex": {
+      "sha256": "71622a356db4f7d025df45b4826086b857eca04118faade3808942fde62243e5",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "glue-pen.tex": {
+      "sha256": "8cca2fc34e982726680caa5c3dca72a9b4f561da12756bc7ecc6731f1ada41cf",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "held.tex": {
+      "sha256": "ba25587676a1f78704d4a68528e611609361a66b82e5ddcf63454d3b015d227f",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "kern-lookahead.tex": {
+      "sha256": "2eef2122d0d3c80aef9133f73d7a5d41e92c968524d2725de6b40a296389ab22",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "kern.tex": {
+      "sha256": "1550d9b0e1ebba9c6d87796d25a414a47c7e073e0e065f2e3d70ea1dd38dafe4",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "mixed.tex": {
+      "sha256": "dc0c0db611891b24bf4c7423626ecf553131523341058c3ea4f91cd256589b08",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "negative.tex": {
+      "sha256": "54abf5b415dd5383831fda295beab2cb5ea4e8af4bfda7ff069f18ed79f5a8ae",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "no-depth.tex": {
+      "sha256": "24060d5af4852fc43d277e2b9ce2f6aaae69e11b3049db42feb3878c61fdfee2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "note-top-tail.tex": {
+      "sha256": "afac50f23b1799ab6820f3b86e79bea21ffc734e4be819d5eef5d621f00d0db2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "note-top.tex": {
+      "sha256": "a8259404519b104a08cb274b6ec62e2faaf0f6a5ebaa5f3804ca4dc284c7bed7",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "parpen.tex": {
+      "sha256": "c93b2dbf12d49afd7ad21b495a51c5c9ece1e0a6e3c1708f9067b3e2a5849fd6",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "skip.tex": {
+      "sha256": "694a52d97b2df7fe82d2098740750148904b27d3307e61c6d20f99b9aac6bd67",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-clamp-new.tex": {
+      "sha256": "c76e8551274221aa629b6cd85c476fc9de682ec0cd2d8c48ebd7ec1993eb2fa3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-new.tex": {
+      "sha256": "b94f3021c2270e5ad617d15155e47c605108b929965209acd212f1fa9e652649",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-skip.tex": {
+      "sha256": "19f66b5a167ced179b0c9d9aa7f4875c7d046420ad685e984195fe2613785b2f",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top-zero-kern.tex": {
+      "sha256": "2529b073d66c7087d5c4086faa7e717760a04493a71b062545d69958ce0da4e3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "top.tex": {
+      "sha256": "15e30980d58e50ac8f3ec8a4c3cdfd3bef9aa41c7d85b85074d73e54b440e21b",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "two-top.tex": {
+      "sha256": "6b4583ad7fd6c9ee7fb783dee38ecd4a74f1f585c2e83d046d85e4f7896b9929",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "zero-kern.tex": {
+      "sha256": "0e78e68f1a3703b9ac692233a16feeeebc1d3bd8d555829b7e605273d2a35440",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "zero.tex": {
+      "sha256": "b72823e51ba02e0c9bcc79bea813083bbb3aed85cf7927ddca0d22f74b0f51d9",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

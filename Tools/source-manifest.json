@@ -1126,8 +1126,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 37127,
-      "sha256": "e0e59988ae6d672c16220ed543ed81ebbad77b02b51c0eecc189128fe112e5aa",
+      "bytes": 37288,
+      "sha256": "349a37e89290f0f56102b749dcd223909f906d389498d19e10e133e626addce4",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 97553,
-      "sha256": "5087ef212ef2c9d792d77a1c8484bb1ef92abd294810091b92365442e2c9f715",
+      "bytes": 97865,
+      "sha256": "51f4e080cf782826db134cb9c892c60c5e47445119be4bb68f47c66077494aa0",
       "mode": "100644"
     },
     {
@@ -1816,8 +1816,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 31055,
-      "sha256": "80ea611a914987f3d231cecdc1fec1c20c9833b5e515a24a05b47ba33f1390cb",
+      "bytes": 31546,
+      "sha256": "b204e7ac2dde92e0f191480f70d9a610dd0a0d1f04eb80434f0cec29c9c7a2d8",
       "mode": "100644"
     },
     {
@@ -2140,8 +2140,8 @@
     },
     {
       "path": "Sources/BarenCore/HorizontalMaterial.swift",
-      "bytes": 9346,
-      "sha256": "3ff3752b037a932883aaa860c2016666e8c70e2c8212b203df17d342dfcbff14",
+      "bytes": 9497,
+      "sha256": "4a1011c6dc46c466cb9515c50553af888bbb2d0c20d9746833104de36284d84d",
       "mode": "100644"
     },
     {
@@ -2314,8 +2314,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 388628,
-      "sha256": "27fd5f3b0b3e144ca3e30d6e44e6183b2391820c36a97172d085d65d35695580",
+      "bytes": 389511,
+      "sha256": "ef14a03c50edf9e53d28c2195fb79549df4489c7f68397fb5868e62d8d352c42",
       "mode": "100644"
     },
     {
@@ -2482,8 +2482,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 6253,
-      "sha256": "9a3f55517162583ef84dfd9ac0896ad3ef8f4fcbcf230ba9ef24bc66d3a1e2f0",
+      "bytes": 6180,
+      "sha256": "6760b4a3e11ba442c040c58a6dbc87ed3e2f16af07ab1953ce81b0c215efc3fb",
       "mode": "100644"
     },
     {
@@ -5062,8 +5062,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnHandoffTests.swift",
-      "bytes": 6631,
-      "sha256": "185b8079dd96731267cb967af02e3de2579d9e94afcfec9ca01f31dcbda6f303",
+      "bytes": 7152,
+      "sha256": "2b0a29a09c46bf45461f696ab65ba0a02fd0e89fb26f1f89168a2d583ce6c288",
       "mode": "100644"
     },
     {
@@ -5074,8 +5074,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 67519,
-      "sha256": "df8b6618f34cdad96df408142928a017904272ba68ef53092ffb6aded901a7ec",
+      "bytes": 69781,
+      "sha256": "c9dff9f5ac8a566be78de326578587f0139a64fd3e790f3aa0edac8be728a964",
       "mode": "100644"
     },
     {
@@ -5302,8 +5302,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PageStatePrimitiveTests.swift",
-      "bytes": 10406,
-      "sha256": "37b19753946c6199d43e3535fc8129d63337448ce45774a710a1ef572f561ad4",
+      "bytes": 11618,
+      "sha256": "a651b2d319d25848a40ab55b620a6f069b7818aae7fdec289f7bc1c83baff0c5",
       "mode": "100644"
     },
     {
@@ -7086,6 +7086,180 @@
       "path": "Tests/Fixtures/column-top-glue/main.tex",
       "bytes": 311,
       "sha256": "c81448b60a6720d9ec5f83fd130aded25c8d4379d87eb23c2cf4f17a7936b940",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/README.md",
+      "bytes": 1167,
+      "sha256": "1a4afe82db4eba037953f3954fdd662d42a611c139c0171c1f455c565617265b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/bottom-new.tex",
+      "bytes": 245,
+      "sha256": "fb4d0e33c7c25783e63e69a346e99c3c3e984da1a23a9b810bbefada684370d3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/bottom.tex",
+      "bytes": 251,
+      "sha256": "2854f79982b3a03ae4293b5bc2691206a92f9a454c8071ac9eed610fb56a02e3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/clamp-glue.tex",
+      "bytes": 229,
+      "sha256": "633a91fd730e965805bc87491eac7a58febe82e4e2eacae7d09b0e2044de3a4a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/clamp.tex",
+      "bytes": 265,
+      "sha256": "fa9f96e7089a7d89f9f3cc3e5c4633174ac27a01bec72ea47ee3515780c4cd0e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-clamp.tex",
+      "bytes": 229,
+      "sha256": "a601d4245020e42c1863dc1c662935e934eddc1f4c75cfab77ae7bb384986550",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-kern.tex",
+      "bytes": 214,
+      "sha256": "b2ec3651a1036731dd988d4266237adbbdf40f6547fd0e8d49e3163dde96a362",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/cost-skip.tex",
+      "bytes": 215,
+      "sha256": "a14aea20a679205e2a7adaf6027bb16d98bcc12583221950c707bd83baf8a7e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/end-column.tex",
+      "bytes": 200,
+      "sha256": "71622a356db4f7d025df45b4826086b857eca04118faade3808942fde62243e5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/expected.json",
+      "bytes": 5181,
+      "sha256": "81274970750f81eb059fb66ed1fc13f6f706172ffb05c3c7913a587519461bfe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/glue-pen.tex",
+      "bytes": 216,
+      "sha256": "8cca2fc34e982726680caa5c3dca72a9b4f561da12756bc7ecc6731f1ada41cf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/held.tex",
+      "bytes": 206,
+      "sha256": "ba25587676a1f78704d4a68528e611609361a66b82e5ddcf63454d3b015d227f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/kern-lookahead.tex",
+      "bytes": 223,
+      "sha256": "2eef2122d0d3c80aef9133f73d7a5d41e92c968524d2725de6b40a296389ab22",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/kern.tex",
+      "bytes": 214,
+      "sha256": "1550d9b0e1ebba9c6d87796d25a414a47c7e073e0e065f2e3d70ea1dd38dafe4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/mixed.tex",
+      "bytes": 296,
+      "sha256": "dc0c0db611891b24bf4c7423626ecf553131523341058c3ea4f91cd256589b08",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/negative.tex",
+      "bytes": 216,
+      "sha256": "54abf5b415dd5383831fda295beab2cb5ea4e8af4bfda7ff069f18ed79f5a8ae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/no-depth.tex",
+      "bytes": 251,
+      "sha256": "24060d5af4852fc43d277e2b9ce2f6aaae69e11b3049db42feb3878c61fdfee2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/note-top-tail.tex",
+      "bytes": 276,
+      "sha256": "afac50f23b1799ab6820f3b86e79bea21ffc734e4be819d5eef5d621f00d0db2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/note-top.tex",
+      "bytes": 267,
+      "sha256": "a8259404519b104a08cb274b6ec62e2faaf0f6a5ebaa5f3804ca4dc284c7bed7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/parpen.tex",
+      "bytes": 220,
+      "sha256": "c93b2dbf12d49afd7ad21b495a51c5c9ece1e0a6e3c1708f9067b3e2a5849fd6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/skip.tex",
+      "bytes": 215,
+      "sha256": "694a52d97b2df7fe82d2098740750148904b27d3307e61c6d20f99b9aac6bd67",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/top-clamp-new.tex",
+      "bytes": 259,
+      "sha256": "c76e8551274221aa629b6cd85c476fc9de682ec0cd2d8c48ebd7ec1993eb2fa3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/top-new.tex",
+      "bytes": 290,
+      "sha256": "b94f3021c2270e5ad617d15155e47c605108b929965209acd212f1fa9e652649",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/top-skip.tex",
+      "bytes": 260,
+      "sha256": "19f66b5a167ced179b0c9d9aa7f4875c7d046420ad685e984195fe2613785b2f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/top-zero-kern.tex",
+      "bytes": 259,
+      "sha256": "2529b073d66c7087d5c4086faa7e717760a04493a71b062545d69958ce0da4e3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/top.tex",
+      "bytes": 251,
+      "sha256": "15e30980d58e50ac8f3ec8a4c3cdfd3bef9aa41c7d85b85074d73e54b440e21b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/two-top.tex",
+      "bytes": 296,
+      "sha256": "6b4583ad7fd6c9ee7fb783dee38ecd4a74f1f585c2e83d046d85e4f7896b9929",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/zero-kern.tex",
+      "bytes": 214,
+      "sha256": "0e78e68f1a3703b9ac692233a16feeeebc1d3bd8d555829b7e605273d2a35440",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/column-trailing-depth/zero.tex",
+      "bytes": 215,
+      "sha256": "b72823e51ba02e0c9bcc79bea813083bbb3aed85cf7927ddca0d22f74b0f51d9",
       "mode": "100644"
     },
     {
@@ -31560,6 +31734,12 @@
       "path": "Tools/verify_clearpage_depth.py",
       "bytes": 1809,
       "sha256": "800fb3ed254a2ced9b88edf1b38f784d90dd95c2e897b3bd7d2cddafc9e8c0b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_column_trailing_depth.py",
+      "bytes": 1535,
+      "sha256": "a62988b0638fe64e691890624d3c1ec7bc678c68fde07c6f7c4938e655a030e3",
       "mode": "100644"
     },
     {

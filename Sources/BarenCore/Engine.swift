@@ -899,13 +899,7 @@ final class EngineJob {
         var result = EngineResult(events: events, inputs: inputs, messages: messages)
         if pageProfileActive || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty {
             try synchronizeFileIO()
-            guard var builder = pageProbe else { throw fail("Missing pending output page builder") }
-            pageProbe = nil
-            let document = try builder.build(result, fromEvent: pageProbeIndex)
-            result.packedRunningHeads = builder.packedRunningHeads
-            result.packedColumnTopGlues = builder.packedColumnTopGlues
-            result.packedFootnoteSeparators = builder.packedFootnoteSeparators
-            try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
+            let document = try finishPendingPages(&result)
             if let first = document.pages.first, !firstPageDVIMaterial.isEmpty {
                 try validateFirstPageDVI(width: first.widthSP, height: first.heightSP)
             }
@@ -923,6 +917,20 @@ final class EngineJob {
         result.dviHeaderFiles = dviHeaderFiles
         result.dviPGFPrologs = dviPGFPrologs
         return result
+    }
+
+    // The detached last builder must not share a stack frame with the
+    // entire document run, which can itself enter the page builder.
+    @inline(never)
+    private func finishPendingPages(_ result: inout EngineResult) throws -> PageDocument {
+        guard var builder = pageProbe else { throw fail("Missing pending output page builder") }
+        pageProbe = nil
+        let document = try builder.build(result, fromEvent: pageProbeIndex)
+        result.packedRunningHeads = builder.packedRunningHeads
+        result.packedColumnTopGlues = builder.packedColumnTopGlues
+        result.packedFootnoteSeparators = builder.packedFootnoteSeparators
+        try applyStandardOutputTransitions(builder.takeStandardOutputTransitions())
+        return document
     }
 
     func flushText() {
