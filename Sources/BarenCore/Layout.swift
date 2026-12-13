@@ -337,6 +337,10 @@ struct ParagraphLayout {
     private var glueBreakAllowed = false
     // TeX still exposes a glue node that the page builder discarded at the
     // top of a page. Only retained glue may be removed from pending geometry.
+    // Glue from an outer vertical skip stays on TeX's contribution
+    // list until the page builder is triggered. A following unskip can
+    // remove it without offering a break or changing the held depth.
+    private var pendingSourceSkips: [TeXGlue] = []
     private var observedVerticalGlue: TeXGlue?
     private var observedVerticalNodeType: Int? = -1
     private var observedVerticalPenalty: Int64?
@@ -355,6 +359,7 @@ struct ParagraphLayout {
     private var pendingBreakBeforeKern: (amount: Int64, outputDepth: Int64)?
     var currentLastNodeType: Int? {
         guard !horizontalMode else { return nil }
+        if !pendingSourceSkips.isEmpty { return 11 }
         if let tail = pendingNativeSourceTail {
             switch tail {
             case .addVerticalGlue, .verticalLeaders: return 11
@@ -366,7 +371,7 @@ struct ParagraphLayout {
         return observedVerticalNodeType
     }
     var currentLastNodeBoxMaterial: Int? {
-        horizontalMode || pendingNativeSourceTail != nil ? nil : observedVerticalBoxMaterial
+        horizontalMode || !pendingSourceSkips.isEmpty || pendingNativeSourceTail != nil ? nil : observedVerticalBoxMaterial
     }
 
     private mutating func observeVerticalNode(_ type: Int?, material: Int? = nil, penalty: Int64? = nil) {
@@ -702,6 +707,7 @@ struct ParagraphLayout {
     private var spaceFactor = 1000
     private var lastHorizontalGlue: TeXGlue?
     var currentLastSkip: TeXGlue {
+        if !horizontalMode, let pending = pendingSourceSkips.last { return pending }
         if !horizontalMode, let tail = pendingNativeSourceTail {
             if let glue = tail.verticalSkipGlue { return glue }
             return TeXGlue()
@@ -724,6 +730,7 @@ struct ParagraphLayout {
         return last.endsWithExplicitPenalty && last.discretionary == nil && last.hyphenAtBreak == nil
     }
     var currentLastPenalty: Int64? {
+        if !horizontalMode, !pendingSourceSkips.isEmpty { return 0 }
         if !horizontalMode, pendingNativeSourceTail != nil { return 0 }
         guard horizontalMode else { return nil }
         // A packed span is one box node; its final internal fragment is not
@@ -733,6 +740,7 @@ struct ParagraphLayout {
         return hasTrailingParagraphPenalty ? words.last!.breakPenalty : 0
     }
     var currentLastKern: Int64? {
+        if !horizontalMode, !pendingSourceSkips.isEmpty { return 0 }
         if !horizontalMode, let tail = pendingNativeSourceTail {
             if case .verticalKern(let amount) = tail { return amount }
             return 0
@@ -899,6 +907,7 @@ struct ParagraphLayout {
         if makeColumnTopGlue == nil { packedColumnTopGlues = engine.packedColumnTopGlues }
         if makeFootnoteSeparator == nil { packedFootnoteSeparators = engine.packedFootnoteSeparators }
         for event in engine.events[fromEvent...] { try consume(event) }
+        try drainSourceSkips()
         try flush()
         if pages.isEmpty && !classDocument { try ensurePage() }
         try finishPage()
@@ -1024,6 +1033,29 @@ struct ParagraphLayout {
         }
 
         try JobDeadline.check()
+        // Measuring a box uses a separate horizontal list. Preserve the
+        // outer tail and let the inner list handle its own removals.
+        if !pendingSourceSkips.isEmpty, measuredBoxDepth == 0 {
+            switch event {
+            case .removeLastGlue:
+                pendingSourceSkips.removeLast()
+                return
+            case .removeLastPenalty, .removeLastKern:
+                return
+            case .text(let text, _) where text.utf8.allSatisfy({ $0 == 32 }):
+                break
+            // These change parameters or start a measurement. None adds
+            // material to the current vertical list or runs build_page.
+            case .beginBoxMeasurement, .completedNaturalBoxPack, .nullSpace(false, _),
+                 .changeFollowingIndent, .addVerticalGlue, .textBoundary,
+                 .afterHeading, .fontSelection, .fontFace,
+                 .paragraphParameters, .dimension, .verticalGlue, .setPreviousDepth, .fontHyphenation,
+                 .normalRunningFont, .textFontParameter:
+                break
+            default:
+                try drainSourceSkips()
+            }
+        }
         if !horizontalMode, !drainingNativeSourceContributions, pendingNativeSourceTail != nil {
             switch event {
             case .verticalKern, .primitiveMark, .runningMark, .formattedRunningMark,
@@ -2512,7 +2544,21 @@ struct ParagraphLayout {
         if !drainingNativeSourceContributions, !replayingReturnedOutput,
            recordsNativeColumnNodes, customOutputAt != nil || pendingNativeSourceTail != nil {
             try appendPendingNativeSource(.verticalSkip(glue, leader: leader))
+        } else if leader == nil, customOutputAt == nil, !drainingNativeSourceContributions,
+                  !replayingReturnedOutput, enclosingLayouts.isEmpty, measuredBoxDepth == 0,
+                  openFloat == nil, capturingColumnHeading == nil {
+            pendingSourceSkips.append(glue)
         } else { try insertVerticalGlue(glue, leader: leader) }
+    }
+
+    private mutating func drainSourceSkips() throws {
+        guard !pendingSourceSkips.isEmpty else { return }
+        let pending = pendingSourceSkips
+        pendingSourceSkips.removeAll()
+        for glue in pending {
+            try JobDeadline.check()
+            try insertVerticalGlue(glue)
+        }
     }
 
     mutating func insertVerticalGlue(_ glue: TeXGlue, leader: VerticalLeader? = nil) throws {

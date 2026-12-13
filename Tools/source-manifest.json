@@ -2374,8 +2374,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 410961,
-      "sha256": "c3b71aa833a43054c033857a38470debc7622a495690a68faf6bc1499fb246e6",
+      "bytes": 413321,
+      "sha256": "124e3e6b26697da5cdcc5234767fa402cb52ae7279947a60f1e6e5d6b892e175",
       "mode": "100644"
     },
     {
@@ -6526,8 +6526,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/VerticalUnskipTests.swift",
-      "bytes": 6019,
-      "sha256": "690697c9b419c06ddd6a089147d593b0dcdc7a800cb79d699f4e3233394bc2d4",
+      "bytes": 9775,
+      "sha256": "dbfc4cbee83465b046fcba607312a7faaf5c8a5e7e7d5de3edf27f8423933744",
       "mode": "100644"
     },
     {
@@ -34630,8 +34630,8 @@
     },
     {
       "path": "Tests/Fixtures/vertical-unskip/README.md",
-      "bytes": 2119,
-      "sha256": "e2b2d94928b705c116b93a3218d78ab78838d0cf1edb2fdf852cf30738bdfad5",
+      "bytes": 1748,
+      "sha256": "5ba9ac4205d4c5ab14d563d4c7a4b51bfffffc73e839ea87cdd3745d74c4f809",
       "mode": "100644"
     },
     {
@@ -35854,8 +35854,8 @@
     },
     {
       "path": "Tools/verify_vertical_unskip.py",
-      "bytes": 2151,
-      "sha256": "db1081fbc9f9f8501c6d049a22489e3777bb3384b0064bc467ff6b3209cc2079",
+      "bytes": 1959,
+      "sha256": "aa6fc5f36e71c7e151e6496cbae5b9c6fec67bbe511b8254608b92b693c1b19d",
       "mode": "100644"
     },
     {
