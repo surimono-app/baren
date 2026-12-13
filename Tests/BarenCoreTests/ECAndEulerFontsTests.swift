@@ -174,6 +174,19 @@ final class ECAndEulerFontsTests: XCTestCase {
                                              "tcsl1000", "tcsl1000", "tcbx1000", "tcbx1000"])
     }
 
+    func testT1CompanionHonorsLogicalSizeOrRejectsDivergentFixedShapes() throws {
+        let doc = try compile(#"""
+        \usefont{T1}{cmr}{m}{n}
+        \fontsize{10.95}{12}\selectfont\dag
+        \fontsize{12}{14}\selectfont\dag
+        """#, preamble: ecShapes)
+        XCTAssertEqual(try XCTUnwrap(doc.pages.first).runs.map(\.texFont), ["tcrm1095", "tcrm1200"])
+        let fixed = ecShapes + #"\DeclareFontShape{T1}{cmr}{m}{n}{<->fixed*ecrm1200}{}"#
+        XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{m}{n}\dag"#, preamble: fixed)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable TS1 companion for ecrm1200"))
+        }
+    }
+
     func testT1CompanionCannotBeInferredFromAnAliasedMetric() {
         for shape in [#"\DeclareFontShape{T1}{cmss}{m}{n}{<->ecrm1000}{}"#, ""] {
             XCTAssertThrowsError(try compile(#"\usefont{T1}{cmss}{m}{n}\textdagger"#,

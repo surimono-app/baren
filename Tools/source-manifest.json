@@ -1186,8 +1186,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 104149,
-      "sha256": "5a806257a101c6b5bed34d0bf457ddb7b0c244ea3e77f1e1cbf7d7b01536c6a7",
+      "bytes": 104372,
+      "sha256": "38408661e3dfdd0d8c470dec88f8ff14481496a6aec4d5ee5d653d0bce985873",
       "mode": "100644"
     },
     {
@@ -4906,8 +4906,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ECAndEulerFontsTests.swift",
-      "bytes": 15076,
-      "sha256": "dc5dc93261d690ac9636edab7f7fdc5330fae253817df43db0316fa44d502deb",
+      "bytes": 15746,
+      "sha256": "11ffba3dfc8faa178de6af6ec9750bf7bd6b57d70c0bab581621403860a41dee",
       "mode": "100644"
     },
     {

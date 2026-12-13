@@ -1048,7 +1048,10 @@ final class EngineJob {
         // family or shape. The physical name alone cannot select TS1.
         if symbol.encoding == .ts1, case .computerModern(let name) = state.font.face,
            ECTextFonts.names.contains(name) {
-            guard let companion = EncodedTextSymbol.ecCompanion(name),
+            // A fixed-size shape can select a different physical size.
+            // TS1 would instead be acquired at the logical NFSS request.
+            guard state.font.selectedRequestSP == state.font.declaredSizeSP,
+                  let companion = EncodedTextSymbol.ecCompanion(name),
                   try textValue([controlToken("f@encoding")]) == "T1",
                   try textValue([controlToken("f@family")]) == "cmr",
                   try textValue([controlToken("f@series")]) == companion.series,
