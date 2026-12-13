@@ -539,7 +539,7 @@ extension EngineJob {
             case "relax", "par": break
             default:
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)
-                    || ["noindent", "indent", "leavevmode", "char", "hskip", "hfil", "hfill", "hss", "vrule", "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
+                    || ["noindent", "indent", "leavevmode", "baren@textfont", "char", "hskip", "hfil", "hfill", "hss", "vrule", "rule", "unhbox", "unhcopy", "tabular", "baren@begintabular"].contains(name)
                 if isText {
                     if !verticalBoxLevels[level].nodes.isEmpty { verticalBoxLevels[level].nodes.append(.glue(glue(.parameter("parskip")))) }
                     var trailing: [(starred: Bool, glue: TeXGlue, point: SourcePoint)] = []

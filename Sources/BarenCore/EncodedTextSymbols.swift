@@ -40,6 +40,19 @@ struct EncodedTextSymbol: Sendable {
 
     static let commandNames = Set(named.keys).union(wrappers.keys).union(composites).union(OT1TextAccent.commands.keys).union(OT1TextAccent.symbols.keys)
 
+    // ts1cmr.fd keeps the current series and shape when changing encoding.
+    // Only the four companions below have metrics and display assets here.
+    static func ecCompanion(_ name: String) -> (series: String, shape: String, face: BarenFontFace)? {
+        guard ECTextFonts.names.contains(name) else { return nil }
+        switch name.prefix(4) {
+        case "ecrm": return ("m", "n", .regular)
+        case "ecti": return ("m", "it", .italic)
+        case "ecsl": return ("m", "sl", .slanted)
+        case "ecbx": return ("bx", "n", .bold)
+        default: return nil
+        }
+    }
+
     func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
         if encoding == .euler {
             let selected = try StockTextFace.select(face, at: size)
@@ -62,6 +75,10 @@ struct EncodedTextSymbol: Sendable {
             }
             return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height, depth: depth,
                                     ot1ItalicCorrection: metrics.italicCorrection(of: slot, at: size))
+        }
+        if encoding == .ts1, case .computerModern(let name) = face,
+           let companion = Self.ecCompanion(name) {
+            return try TextCompanion.glyph(self, face: companion.face, at: size)
         }
         guard !face.hasDeclaredSize else { throw BarenError("Encoded text symbols in this NFSS family are unsupported") }
         if encoding == .ts1 { return try TextCompanion.glyph(self, face: face, at: size) }

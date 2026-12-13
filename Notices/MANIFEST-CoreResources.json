@@ -595,6 +595,90 @@
       "sha256": "2989dbdeed1533cdeba5dcd0edee59c4509b5c934b3db8847de78d8c94a9966d"
     },
     {
+      "path": "Sources/BarenCore/Resources/ecbi0500.tfm",
+      "symbol": "ecbi0500_tfm",
+      "bytes": 3072,
+      "sha256": "33b049bfcc22826fd6efaa004520c4b5113b14ad8827afe95222d5ec9065d402"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi0600.tfm",
+      "symbol": "ecbi0600_tfm",
+      "bytes": 3072,
+      "sha256": "a341b17318c82d179f9cab975c2b7ba14f74d9a10ae9b5801fb0615b3ae619b0"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi0700.tfm",
+      "symbol": "ecbi0700_tfm",
+      "bytes": 3072,
+      "sha256": "1082d6211733e7369b328dd54dfb80a38834ab6c3edbedd6dbbb1f7f509e8f9f"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi0800.tfm",
+      "symbol": "ecbi0800_tfm",
+      "bytes": 3072,
+      "sha256": "bf33bac97e129fcfae3d74e509c62d3bd99f7336f4cdd2dd595f676c8a8613ca"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi0900.tfm",
+      "symbol": "ecbi0900_tfm",
+      "bytes": 3072,
+      "sha256": "d10e9805a2844f1a7f9abbcdb196251d5d587e2e56914c05c8ce74f557d06284"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi1000.tfm",
+      "symbol": "ecbi1000_tfm",
+      "bytes": 3072,
+      "sha256": "ba0a0a534d4ee7dda6407d6cb37da1430b18cdd0042572651f2c51fb9bbd9e6b"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi1095.tfm",
+      "symbol": "ecbi1095_tfm",
+      "bytes": 3072,
+      "sha256": "1d9afaa5292e9e3e349a1250f9360c7c3d552d2bff9e5a5348dddc74da4b9141"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi1200.tfm",
+      "symbol": "ecbi1200_tfm",
+      "bytes": 3072,
+      "sha256": "95f4f3af9c472ede57aa3e35ae34fe5474554984667a4190ca81628213ddd496"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi1440.tfm",
+      "symbol": "ecbi1440_tfm",
+      "bytes": 3072,
+      "sha256": "acc83b2581add5c51fedd6eb70c8b75360b3672edd6d18b8e8e186ce23d13b70"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi1728.tfm",
+      "symbol": "ecbi1728_tfm",
+      "bytes": 3072,
+      "sha256": "9142b2d22a4e5e6934d332771d159bd80100d7536719402514ce4386bba5fc8a"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi2074.tfm",
+      "symbol": "ecbi2074_tfm",
+      "bytes": 3072,
+      "sha256": "ae60c0e9951fee16bda12bea4188dee5508310c9584d09977beb5d9519d05382"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi2488.tfm",
+      "symbol": "ecbi2488_tfm",
+      "bytes": 3072,
+      "sha256": "564247c0e7936ef1cddcf08f827e1a23996f433dd14e3a947a24c113bdc56ed6"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi2986.tfm",
+      "symbol": "ecbi2986_tfm",
+      "bytes": 3072,
+      "sha256": "c4f15ab0d9e0649690b718711c5e5b28bb194e84df11793120ff5f191f645099"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecbi3583.tfm",
+      "symbol": "ecbi3583_tfm",
+      "bytes": 3072,
+      "sha256": "501a957fc8b1ca4ce7c3b8ae0258bd26dbf668bfeea0e3a894958f92132ab6de"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ecbx0500.tfm",
       "symbol": "ecbx0500_tfm",
       "bytes": 3584,
@@ -763,6 +847,72 @@
       "sha256": "997309bd87c961623b9f9ca7d9100c88c9758b2af285e061adf1191c66ef97c3"
     },
     {
+      "path": "Sources/BarenCore/Resources/ecit0800.tfm",
+      "symbol": "ecit0800_tfm",
+      "bytes": 1536,
+      "sha256": "1a5618c0495dc896ac7dd72af35f0b5bc5d2b5305a3e46160f71373f0c42cde2"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit0900.tfm",
+      "symbol": "ecit0900_tfm",
+      "bytes": 1536,
+      "sha256": "8b5dfe5099f620084f296b688599f76198f27b94fd2adbfc1da5b5ba05302b32"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit1000.tfm",
+      "symbol": "ecit1000_tfm",
+      "bytes": 1536,
+      "sha256": "e7e52c06383fc886f18fb63c22d286e57f4ac0b296514f61a14e64a6616f2231"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit1095.tfm",
+      "symbol": "ecit1095_tfm",
+      "bytes": 1536,
+      "sha256": "8ccb0c387cdc76971a2b9999f985276d733d55421750179118e6b997a7ddba99"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit1200.tfm",
+      "symbol": "ecit1200_tfm",
+      "bytes": 1536,
+      "sha256": "bbc4121ef184e6c54a184d42cf6ce8c96cada3f5f6a4fa388d9e16d2d3a33079"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit1440.tfm",
+      "symbol": "ecit1440_tfm",
+      "bytes": 1536,
+      "sha256": "d52cab6a795f9245683402c50abb2e588c3312e884f2d74eb9c2d65142eb0186"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit1728.tfm",
+      "symbol": "ecit1728_tfm",
+      "bytes": 1536,
+      "sha256": "d86933105651b38c7c7097eae2953020cb59274f4f6f17a4b511d689eafcb272"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit2074.tfm",
+      "symbol": "ecit2074_tfm",
+      "bytes": 1536,
+      "sha256": "e260c13cd97b7f1d16724fba86d082b018f32b139a799ec2ee8d6e902dfd0b3d"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit2488.tfm",
+      "symbol": "ecit2488_tfm",
+      "bytes": 1536,
+      "sha256": "8b1ac452473501a5e6a615a55def5a8fb02aab0c8898497909477ca0e8e37402"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit2986.tfm",
+      "symbol": "ecit2986_tfm",
+      "bytes": 1536,
+      "sha256": "65096ea50469fe4e70c7246e4a0138f110f884e7ec6cc5b37dbc9e80633dbb9e"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecit3583.tfm",
+      "symbol": "ecit3583_tfm",
+      "bytes": 1536,
+      "sha256": "771d2e67336c117a2deed321ccdd86eed48ab600b25a319a40cc8461bed1b962"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ecrm0500.tfm",
       "symbol": "ecrm0500_tfm",
       "bytes": 3584,
@@ -845,6 +995,72 @@
       "symbol": "ecrm3583_tfm",
       "bytes": 3584,
       "sha256": "a84ef425ce480133e1e75f892f4dd384154e6da94b1ca8d22012b47c9a0aba1b"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi0800.tfm",
+      "symbol": "ecsi0800_tfm",
+      "bytes": 3584,
+      "sha256": "0672a7e782f220b657747d1f0516cdc84a2aeaff701ae276fd7ec4ece50853ba"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi0900.tfm",
+      "symbol": "ecsi0900_tfm",
+      "bytes": 3584,
+      "sha256": "14ea48febdfae8f711aab2fa4c5790a2dd06e74908b54a2c507293aa2467a8b5"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi1000.tfm",
+      "symbol": "ecsi1000_tfm",
+      "bytes": 3584,
+      "sha256": "fa23a4da8c1ab16483f9fcf6a2d5394c6d6f5dda43b7076824761348dbf6b04e"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi1095.tfm",
+      "symbol": "ecsi1095_tfm",
+      "bytes": 3584,
+      "sha256": "65cc47a27c8f693bb887d2e7d5c9184f2eb6784b247ac00ce475f31f9d8c8247"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi1200.tfm",
+      "symbol": "ecsi1200_tfm",
+      "bytes": 3584,
+      "sha256": "e319af5070f384af10d61742c5da7838727eb671d3a4297d32b27c523fe95f26"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi1440.tfm",
+      "symbol": "ecsi1440_tfm",
+      "bytes": 3584,
+      "sha256": "03b49cb30e70df9f0be1fba5df5e7ed234db14b11f376e8fcfc0ef25c6591b10"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi1728.tfm",
+      "symbol": "ecsi1728_tfm",
+      "bytes": 3584,
+      "sha256": "64a42a5db8caefcbff12d6e816c98bbe2c67f7a5c4a3afb782c2666acf166c4c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi2074.tfm",
+      "symbol": "ecsi2074_tfm",
+      "bytes": 3584,
+      "sha256": "6e572dc54b5f1ce57fdb4cf12a7e85f081770b60d649f41c2bee8c4cd08b65aa"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi2488.tfm",
+      "symbol": "ecsi2488_tfm",
+      "bytes": 3584,
+      "sha256": "09df7ffd0d53fba7a401f2ad67234ded011d8588782be41c75cf17ee48493093"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi2986.tfm",
+      "symbol": "ecsi2986_tfm",
+      "bytes": 3584,
+      "sha256": "c6f614203b858c26d4af35a771671827634e0dd9508b84c528895c7dd5ed0ca9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsi3583.tfm",
+      "symbol": "ecsi3583_tfm",
+      "bytes": 3584,
+      "sha256": "1be1060e49ebaffc4c6c42475b59c01a98141b5f19e43e6cd36bdc29f9a15692"
     },
     {
       "path": "Sources/BarenCore/Resources/ecsl0500.tfm",
@@ -931,6 +1147,336 @@
       "sha256": "74b7600602a05dfa58f4162744e1303311b21b6cbd49c57e6dcd4a28652c1ba1"
     },
     {
+      "path": "Sources/BarenCore/Resources/ecso0800.tfm",
+      "symbol": "ecso0800_tfm",
+      "bytes": 3584,
+      "sha256": "8b500ccc671327f0930cfc49714271872d749c3cd521639bfe26f3b09862f5dd"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso0900.tfm",
+      "symbol": "ecso0900_tfm",
+      "bytes": 3584,
+      "sha256": "2553b5cb545c8e805759dec7975b476b785989980b28dfce4839d76e35507b51"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso1000.tfm",
+      "symbol": "ecso1000_tfm",
+      "bytes": 3584,
+      "sha256": "858d87574550b903166f041295027aa2476934c1c740d96b6753fe92686974d7"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso1095.tfm",
+      "symbol": "ecso1095_tfm",
+      "bytes": 3584,
+      "sha256": "00b53b384d671adb8213ea41813a25765a222be38f6d859b8bab78195edfc557"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso1200.tfm",
+      "symbol": "ecso1200_tfm",
+      "bytes": 3584,
+      "sha256": "c4c8a1030e6083ddde38ff0c523b3899cd453ac3932ad0b6507787e064fa61d1"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso1440.tfm",
+      "symbol": "ecso1440_tfm",
+      "bytes": 3584,
+      "sha256": "58bec3ca5f0ea9b456a6c48f867bed4f40d1ab4488f200a512e3a3aa1d51bb2d"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso1728.tfm",
+      "symbol": "ecso1728_tfm",
+      "bytes": 3584,
+      "sha256": "70846c294244c5aa736fbdbb39f0608fa0d18d8a56ec667420a5d84a8da31cd2"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso2074.tfm",
+      "symbol": "ecso2074_tfm",
+      "bytes": 3584,
+      "sha256": "7ee5dadb0b149644e3077310672cbf28cf44c8816a4d9b9c48299ed7604daf12"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso2488.tfm",
+      "symbol": "ecso2488_tfm",
+      "bytes": 3584,
+      "sha256": "f170038c89622b621116eed4fc73181d53c5892d211957470ec68221e023598c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso2986.tfm",
+      "symbol": "ecso2986_tfm",
+      "bytes": 3584,
+      "sha256": "08a71a2ccb7e5edf172251c0589b54e744b989882add96a51c5e2f0cbfdc8043"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecso3583.tfm",
+      "symbol": "ecso3583_tfm",
+      "bytes": 3584,
+      "sha256": "609d583b5084650c8ac4fd9d3bb31a9a5967b4becb2b47a54fe72eb53a3a9593"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss0800.tfm",
+      "symbol": "ecss0800_tfm",
+      "bytes": 3584,
+      "sha256": "cda1e205689dc7277d3c36fcf8fc5db9ce54fecf4bf3b9ff3a7061e0f0f06694"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss0900.tfm",
+      "symbol": "ecss0900_tfm",
+      "bytes": 3584,
+      "sha256": "a0662d9cbad17072c6327c28f82edff65dce9e6273d894ec5d5e6528381074ac"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss1000.tfm",
+      "symbol": "ecss1000_tfm",
+      "bytes": 3584,
+      "sha256": "1bb9c017447c763488fc2dcf555e4ff8329e6610a579fa71269af3704c91e8f9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss1095.tfm",
+      "symbol": "ecss1095_tfm",
+      "bytes": 3584,
+      "sha256": "4547522b22b93ccba627b17eac359352653c5a571b782ed06f114b35efb4edb1"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss1200.tfm",
+      "symbol": "ecss1200_tfm",
+      "bytes": 3584,
+      "sha256": "31ba87745152b9d82a01073987a84873e61fc56ee740a8175e1697756ae4d473"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss1440.tfm",
+      "symbol": "ecss1440_tfm",
+      "bytes": 3584,
+      "sha256": "215df3918501eeca47ca0078feaaa5ddc0679fb1f1f7357aa4cdf05a90a86169"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss1728.tfm",
+      "symbol": "ecss1728_tfm",
+      "bytes": 3584,
+      "sha256": "6cd73d6728c05a7558602f2babab05ef5c479f42edfd4a025e400461591ab57d"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss2074.tfm",
+      "symbol": "ecss2074_tfm",
+      "bytes": 3584,
+      "sha256": "5ce0ab78243333799202eb3453c14b5216441be24f2b26001b51a8f82c84ed9f"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss2488.tfm",
+      "symbol": "ecss2488_tfm",
+      "bytes": 3584,
+      "sha256": "42da93d3674cda574fa00963942732c4ee20296343fb4c8ae07a42d7b63983c6"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss2986.tfm",
+      "symbol": "ecss2986_tfm",
+      "bytes": 3584,
+      "sha256": "f07a3216808cc40e0b169359449a3b45fbeee1359edacd0fad6a2a5285c5d652"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecss3583.tfm",
+      "symbol": "ecss3583_tfm",
+      "bytes": 3584,
+      "sha256": "d46194248c03700f39cadd200720743a453b2b2f93e0e8c07ae67f8d7f288ae9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst0800.tfm",
+      "symbol": "ecst0800_tfm",
+      "bytes": 1536,
+      "sha256": "6fb0cc35a2f1268738080d8ce3002d1c3cf84fc6bfaa77dd84405d25b5139064"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst0900.tfm",
+      "symbol": "ecst0900_tfm",
+      "bytes": 1536,
+      "sha256": "78ae663de40bc6ff45ed525df17b959eab56a18bdce6e0f1a984550237bda8bc"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst1000.tfm",
+      "symbol": "ecst1000_tfm",
+      "bytes": 1536,
+      "sha256": "8e8158248b9b47ac072b41859a1f13e32583b0e4dacf3f178689b4692ba95a86"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst1095.tfm",
+      "symbol": "ecst1095_tfm",
+      "bytes": 1536,
+      "sha256": "342cd006d9bceab9274928cedb2a2aa6d32ef3172f520dfaead69de58c2f55d3"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst1200.tfm",
+      "symbol": "ecst1200_tfm",
+      "bytes": 1536,
+      "sha256": "611d5880c0a5ced46741e42f1f298642a9ff30f3a9809aed4e2ba956c887803c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst1440.tfm",
+      "symbol": "ecst1440_tfm",
+      "bytes": 1536,
+      "sha256": "8a86979577161929415762609777ce1b8d35e5cff16414555bacc5ce421d5f64"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst1728.tfm",
+      "symbol": "ecst1728_tfm",
+      "bytes": 1536,
+      "sha256": "84e6a74a36cf477f5a01b64668af69df9ff8b7503bc22c14215fc7df3d351bfb"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst2074.tfm",
+      "symbol": "ecst2074_tfm",
+      "bytes": 1536,
+      "sha256": "08cd45270fa5e0b2e068ae35ae6b0709aaca056284b69cfd36952dcf3a6984ca"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst2488.tfm",
+      "symbol": "ecst2488_tfm",
+      "bytes": 1536,
+      "sha256": "c22ff0a6dc0bed3549d6d0beebb7fe235a9768089dc9f6be477e4ed10905ebdb"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst2986.tfm",
+      "symbol": "ecst2986_tfm",
+      "bytes": 1536,
+      "sha256": "b5fe936ac9633ebc9629549a0d72254a5c88e8bcbaadff678a3b6e71ca08138a"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecst3583.tfm",
+      "symbol": "ecst3583_tfm",
+      "bytes": 1536,
+      "sha256": "5e054c7cd0f0aa8f7d3dc5a3e440084a1b0bdebb6a7a1683cc659022b3c80081"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx0800.tfm",
+      "symbol": "ecsx0800_tfm",
+      "bytes": 3584,
+      "sha256": "f481fec9ead4454afe183b1e5c32a23e5768c5099a114ee6ee070f9f4cd2c9e6"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx0900.tfm",
+      "symbol": "ecsx0900_tfm",
+      "bytes": 3584,
+      "sha256": "5549f6e868a263d172c260ed144c29ee8ba3dd895638e1f0c97c52742c563f5e"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx1000.tfm",
+      "symbol": "ecsx1000_tfm",
+      "bytes": 3584,
+      "sha256": "12262030a1a9c31ba8f627c1008c52ae0c2d63d0ba9dfce37dcd2401463e0c18"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx1095.tfm",
+      "symbol": "ecsx1095_tfm",
+      "bytes": 3584,
+      "sha256": "2e18ae2c3a8a2ab2d13d6dcc7619c29f3a80b6590c1d0ada216466a32e3edede"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx1200.tfm",
+      "symbol": "ecsx1200_tfm",
+      "bytes": 3584,
+      "sha256": "a349df9a449134aef48ee3330df099c6561e1fd2b59154d2696e6a74ac20f6c9"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx1440.tfm",
+      "symbol": "ecsx1440_tfm",
+      "bytes": 3584,
+      "sha256": "c3f0b77c8d5f497c28d056725180b06b77a24c5fecc05bce36cc6c35c3801ba0"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx1728.tfm",
+      "symbol": "ecsx1728_tfm",
+      "bytes": 3584,
+      "sha256": "9f8fbe1243bb0cde7d36f639c8b4cc407484ac6f860d33f381ec8004d62c4764"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx2074.tfm",
+      "symbol": "ecsx2074_tfm",
+      "bytes": 3584,
+      "sha256": "156c75365d57db3b3b3b4d81cfa21c71c3532333a190cc80bb662de2a0401731"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx2488.tfm",
+      "symbol": "ecsx2488_tfm",
+      "bytes": 3584,
+      "sha256": "7c61b14152183ed32fd14a5c06b6606113a765d007e2dde52dad140d6c38473c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx2986.tfm",
+      "symbol": "ecsx2986_tfm",
+      "bytes": 3584,
+      "sha256": "b6d4700087bdd9e6b4f3cdba88f0a90117c06b02a7da46be07b5a91b84c78455"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ecsx3583.tfm",
+      "symbol": "ecsx3583_tfm",
+      "bytes": 3584,
+      "sha256": "8941df9c3bcbce200db4700252f46665e3f77024c328640b388feed6aa7de7a8"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc0800.tfm",
+      "symbol": "ectc0800_tfm",
+      "bytes": 1536,
+      "sha256": "8cbd8384730ca7009f9398af6d9dab9c36572edda45be179d55698aae413c441"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc0900.tfm",
+      "symbol": "ectc0900_tfm",
+      "bytes": 1536,
+      "sha256": "4a07e48d35e99ef58b01dcb9e30f12c5f4510d165c8d002c242e3b33ae5d5782"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc1000.tfm",
+      "symbol": "ectc1000_tfm",
+      "bytes": 1536,
+      "sha256": "3b3ff8c095d51100e79d52834a9e1f0c1e592167e20f4e2b2873c7575d3abd7f"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc1095.tfm",
+      "symbol": "ectc1095_tfm",
+      "bytes": 1536,
+      "sha256": "3ae1f2c1304f6f444560fe381c4cd7fea10936eec42174dd6ddeb67627e1b301"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc1200.tfm",
+      "symbol": "ectc1200_tfm",
+      "bytes": 1536,
+      "sha256": "1af9ead0b434d7cc7c9bbaab27387c46c97b7d7e295178556614ce4d6920c413"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc1440.tfm",
+      "symbol": "ectc1440_tfm",
+      "bytes": 1536,
+      "sha256": "063d6220d1154b8ce13b15a2428eee3cbfe798eaade2cf99467f4012cc838dac"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc1728.tfm",
+      "symbol": "ectc1728_tfm",
+      "bytes": 1536,
+      "sha256": "a772a907c72e52098fabe5a963c71d87bbaa83ad5edf9b23a765958238d61472"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc2074.tfm",
+      "symbol": "ectc2074_tfm",
+      "bytes": 1536,
+      "sha256": "0949052b1086ba04145a5c1e7373034a559c205cb957fe025eaa5e79cc1f527b"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc2488.tfm",
+      "symbol": "ectc2488_tfm",
+      "bytes": 1536,
+      "sha256": "f1fe59db1e6308c816f024c744bb9e9563f49937dcfc9b95e2115f7488d5815d"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc2986.tfm",
+      "symbol": "ectc2986_tfm",
+      "bytes": 1536,
+      "sha256": "638dd02bd668086013385ba2560b63c407d54feb9eb8fb187a8472b37acb602e"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectc3583.tfm",
+      "symbol": "ectc3583_tfm",
+      "bytes": 1536,
+      "sha256": "3f317b5140729b9f63bfa00869b1c963fddedaf164b1cea37f6c7b7c04be773e"
+    },
+    {
       "path": "Sources/BarenCore/Resources/ecti0500.tfm",
       "symbol": "ecti0500_tfm",
       "bytes": 3072,
@@ -1013,6 +1559,72 @@
       "symbol": "ecti3583_tfm",
       "bytes": 3072,
       "sha256": "206b0dafad31e0a8fe6215cf6ec5c9564d648812d229c2d88de5e4dcc92c4a62"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt0800.tfm",
+      "symbol": "ectt0800_tfm",
+      "bytes": 1536,
+      "sha256": "2cbf3056ec988764683bbc632b6766d514e869374abbdf9d9664aa3343fc86a4"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt0900.tfm",
+      "symbol": "ectt0900_tfm",
+      "bytes": 1536,
+      "sha256": "1f1b8ce92e76386599638a4faf1c6a8db77c98a1f8fe0a86dc8a216f0f73ea84"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt1000.tfm",
+      "symbol": "ectt1000_tfm",
+      "bytes": 1536,
+      "sha256": "365b93b6dbeaa38c5e16d4951c35e66c15b200cb245b0259ade6181201bd54ec"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt1095.tfm",
+      "symbol": "ectt1095_tfm",
+      "bytes": 1536,
+      "sha256": "4cc390a771729bbd79f4773e607d12c49b79da3fe41133e480252818d1e61935"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt1200.tfm",
+      "symbol": "ectt1200_tfm",
+      "bytes": 1536,
+      "sha256": "44e40eb6d9c3b1c7c7e3aa6b9a993bf9f8f7cdfaf7b734984b7d2186746d6ae5"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt1440.tfm",
+      "symbol": "ectt1440_tfm",
+      "bytes": 1536,
+      "sha256": "9860e4d4844899d6ccbef828d84481ea37bb6df014b09a49c572926d880bd04c"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt1728.tfm",
+      "symbol": "ectt1728_tfm",
+      "bytes": 1536,
+      "sha256": "df568a091babad82fc9b925cb97172b8d5138afdad463d03e3c94c52a7a90643"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt2074.tfm",
+      "symbol": "ectt2074_tfm",
+      "bytes": 1536,
+      "sha256": "490379361880f1a02708f47d27f9d0607c9476bf7bec7274389036142fecee75"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt2488.tfm",
+      "symbol": "ectt2488_tfm",
+      "bytes": 1536,
+      "sha256": "e5cd31d0e2652fad38b2f2ffb456f0b78a795dc524e33b7301dcfc250153de92"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt2986.tfm",
+      "symbol": "ectt2986_tfm",
+      "bytes": 1536,
+      "sha256": "ee0031a19e5f73851a4bc17ba3cb1e5bfe97e4b4a84335a80da83a751d729948"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/ectt3583.tfm",
+      "symbol": "ectt3583_tfm",
+      "bytes": 1536,
+      "sha256": "30c04425d2526350777f9ffa8f82fd66e6117df992d9a9682c624411664b6d8a"
     },
     {
       "path": "Sources/BarenCore/Resources/eufb10.tfm",

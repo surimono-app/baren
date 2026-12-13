@@ -181,9 +181,9 @@ extension EngineJob {
         let shape = try textValue([controlToken("f@shape")])
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
         if Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern &&
-            ((encoding == "T1" && family == "cmr") || textShapeSpecification(descriptor) != nil)) {
+            ((encoding == "T1" && Self.isStockTextFamily(family)) || textShapeSpecification(descriptor) != nil)) {
             let encodingSupported = encoding == "OT1" && !["msa", "eur", "ppl"].contains(family) ||
-                encoding == "T1" && ["ptm", "ppl", "cmr"].contains(family) ||
+                encoding == "T1" && (["ptm", "ppl"].contains(family) || Self.isStockTextFamily(family)) ||
                 encoding == "U" && ["msa", "eur"].contains(family)
             guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }
             let physical = try latinPhysicalFont(descriptor, at: state.font.sizeSP)
