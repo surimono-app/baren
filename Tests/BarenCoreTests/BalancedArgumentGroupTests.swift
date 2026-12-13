@@ -132,6 +132,99 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testNestedGroupLengthsBelongToTheirArgumentOccurrence() throws {
+        let stop = token(.control("stop"))
+        let item = token(.control("item"), column: 42, file: "original.tex")
+        let hidden = [item, stop] + braces([item, item, item]) + [item]
+        let value = braces(hidden) + [character("Z")]
+        for separator in [[], [character("!")]] {
+            let body = parameter(1) + [stop] + parameter(1) + [stop]
+            let engine = try prepare(body: body, arguments: [value], delimiters: [separator])
+            let frame = try XCTUnwrap(engine.frames.last)
+            let flat = try flattenedCopy(of: engine)
+            for index in [0, 1] {
+                let start = index * (value.count + 1)
+                frame.cursor = start + 1
+                XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: false), hidden.count)
+                frame.cursor = start + 2
+                XCTAssertNil(frame.verifiedGroupLength(allowParagraph: true))
+                frame.cursor = start
+                let before = engine.steps, prior = flat.steps
+                let result = try engine.delimitedArgument([stop], allowParagraph: false)
+                same(result, try flat.delimitedArgument([stop], allowParagraph: false))
+                same(result, value)
+                XCTAssertEqual(engine.point, flat.point)
+                XCTAssertEqual(frame.cursor, flat.frames.last?.cursor)
+                XCTAssertEqual(flat.steps - prior - (engine.steps - before), hidden.count - 1)
+            }
+            frame.tokens = value
+            frame.cursor = 1
+            XCTAssertNil(frame.verifiedGroupLength(allowParagraph: true))
+        }
+    }
+
+    func testNestedGroupCopyPreservesBraceStrippingAndPollingAcrossChunks() throws {
+        let stop = token(.control("stop")), x = token(.active("!"), column: 23)
+        let interval = EngineJob.cancellationInterval
+        for size in [3, 4, interval - 1, interval, interval + 1, 2 * interval + 3] {
+            let value = Array(repeating: x, count: size)
+            let engine = try prepare(body: parameter(1) + [stop], arguments: [braces(value)])
+            let frame = try XCTUnwrap(engine.frames.last)
+            let flat = try flattenedCopy(of: engine)
+            let before = engine.steps
+            engine.cancellationCheckAt = before + 3
+            flat.cancellationCheckAt = flat.steps + 3
+            same(try engine.delimitedArgument([stop], allowParagraph: false), value)
+            same(try flat.delimitedArgument([stop], allowParagraph: false), value)
+            XCTAssertEqual(frame.cursor, value.count + 3)
+            XCTAssertEqual(engine.point, stop.point)
+            let copies = size < 4 ? size : (size + interval - 1) / interval
+            XCTAssertEqual(engine.steps - before, copies + 3)
+            XCTAssertEqual(engine.cancellationCheckAt - engine.steps, flat.cancellationCheckAt - flat.steps)
+        }
+    }
+
+    func testNestedGroupsRemainBoundedAfterTheDelimiterTableIsFull() throws {
+        let contents = Array(repeating: token(.control("fixed")), count: 6)
+        let group = braces(contents)
+        let lead = (0..<50).map { token(.control("key\($0)")) }
+        let value = lead + Array(repeating: group, count: 130).flatMap { $0 }
+        let engine = try prepare(body: parameter(1), arguments: [value])
+        let frame = try XCTUnwrap(engine.frames.last)
+        XCTAssertEqual(frame.argumentDelimiters?.limit, 48)
+        XCTAssertEqual(frame.argumentDelimiters?.nested.count, 128)
+        for i in [0, 127, 128, 129] {
+            frame.cursor = lead.count + i * group.count + 1
+            XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: true), i < 128 ? contents.count : nil)
+        }
+    }
+
+    func testNestedGroupSpanningFramesRechecksParagraphAndNewOuterMeaning() throws {
+        let stop = token(.control("stop"))
+        let word = token(.control("word"))
+        for name in ["par", "late"] {
+            let special = token(.control(name), column: 74)
+            let value = [word, word, special, word, word]
+            let engine = job(), input = braces(braces(value))
+            engine.frames = [TeXFrame(Array(input.dropFirst(4))), TeXFrame(Array(input.prefix(4)))]
+            let macro = TeXMacro(prefix: [], delimiters: [[]], body: parameter(1) + [stop],
+                                 optionalFirst: nil, isLong: true)
+            try engine.macroCall(macro)
+            let frame = try XCTUnwrap(engine.frames.last)
+            frame.cursor = 1
+            XCTAssertEqual(frame.verifiedGroupLength(allowParagraph: true), value.count)
+            XCTAssertNil(frame.verifiedGroupLength(allowParagraph: false))
+            frame.cursor = 0
+            if name == "late" {
+                let outer = TeXMacro(prefix: [], delimiters: [], body: [], optionalFirst: nil, isOuter: true)
+                engine.assign(.control(name), .macro(outer), global: false)
+            }
+            let consumer = TeXMacro(prefix: [], delimiters: [[stop]], body: [], optionalFirst: nil, isLong: name == "late")
+            XCTAssertThrowsError(try engine.macroCall(consumer))
+            XCTAssertEqual(engine.point, special.point)
+        }
+    }
+
     func testNestedDelimitersAndCategoryCodesMatchAnUnindexedScan() throws {
         var seed: UInt64 = 0xD311
         func draw(_ limit: Int) -> Int {

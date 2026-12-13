@@ -769,6 +769,7 @@ final class EngineJob {
         defer { restrictedScanDepth = oldDepth }
         if !prefix.isEmpty { literal = ArgumentSpelling() }
         var depth = 1, list = prefix
+        var bodyStart = 0
         // Only at group entry can a literal opening in a verified body
         // certify the matching close. Never infer a range from later tokens.
         var verified: (frame: TeXFrame, end: Int)?
@@ -843,8 +844,12 @@ final class EngineJob {
                     if token.alignmentEnd || token.symbol == .loaderBoundary ||
                        (!allowParagraph && token.symbol == .control("par")) { break }
                     switch token.symbol.category {
-                    case 1: depth += 1
-                    case 2: depth -= 1
+                    case 1:
+                        if depth == 1 { bodyStart = list.count + 1 }
+                        depth += 1
+                    case 2:
+                        depth -= 1
+                        if depth == 1 { literal.delimiters?.group(bodyStart, closedAt: list.count) }
                     default: break
                     }
                     cursor += 1
@@ -868,8 +873,12 @@ final class EngineJob {
             let t = try take("balanced group")
             try checkArgumentParagraph(t, allowed: allowParagraph)
             switch t.symbol.category {
-            case 1: depth += 1
-            case 2: depth -= 1
+            case 1:
+                if depth == 1 { bodyStart = list.count + 1 }
+                depth += 1
+            case 2:
+                depth -= 1
+                if depth == 1 { literal.delimiters?.group(bodyStart, closedAt: list.count) }
             default: break
             }
             if depth == 0 { return list }
@@ -1431,7 +1440,7 @@ final class EngineJob {
                     ? argument(allowParagraph: m.isLong, literal: &literal)
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
-                if value.count >= 5, let proof = literal.delimiters, proof.limit >= 5 {
+                if value.count >= 5, let proof = literal.delimiters, proof.limit >= 5 || !proof.nested.isEmpty {
                     captured.delimiters[i + 1] = proof
                 }
                 if literal.markerFree { markerFree |= UInt16(1) << i }
@@ -1613,7 +1622,7 @@ final class EngineJob {
         let argumentLimit = 250_000
         var found: [TeXToken] = []
         var depth = 0
-        var groups = 0
+        var groups = 0, bodyStart = 0
         while true {
             try returnEmptyTokenFrames()
             if matched == 0, let frame = frames.last, frame.reader == nil,
@@ -1698,11 +1707,15 @@ final class EngineJob {
             // as ordinary argument material if a later token breaks that match.
             try checkArgumentParagraph(token, allowed: allowParagraph)
             if token.symbol.category == 1 {
-                if depth == 0 { groups += 1 }
+                if depth == 0 {
+                    groups += 1
+                    bodyStart = found.count
+                }
                 depth += 1
             } else if token.symbol.category == 2 {
                 guard depth > 0 else { throw fail("Runaway delimited macro argument") }
                 depth -= 1
+                if depth == 0 { literal.delimiters?.group(bodyStart, closedAt: found.count - 1) }
             }
         }
         if groups == 1 && found.first?.symbol.category == 1 && found.last?.symbol.category == 2 {

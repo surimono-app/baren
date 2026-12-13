@@ -829,6 +829,17 @@ struct ArgumentLiteralView {
 // unobserved outer token and never retain the input frame or token array.
 struct ArgumentDelimiters {
     private var first: [TeXSymbol: Int] = [:]
+    // Completed top-level groups inside this particular argument.
+    // Unlike the prefix table, these intervals need not cover the whole
+    // argument. Record only pairs seen by the scanner itself. Inheriting
+    // the start of a prefix never inherits a group ending beyond it.
+    private(set) var nested: [Int: Int] = [:]
+
+    mutating func group(_ start: Int, closedAt end: Int) {
+        guard start > 0, end - start >= 4, nested.count < 128 else { return }
+        nested[start] = end - start
+    }
+
     private(set) var limit = Int.max
 
     mutating func observe(_ token: TeXToken, at offset: Int) {
@@ -1042,6 +1053,20 @@ final class TeXFrame {
     func verifiedGroupLength(allowParagraph: Bool) -> Int? {
         if let local = verifiedGroups, allowParagraph || local.paragraphFree,
            let count = local.lengths[cursor] { return count }
+        // A repeated argument has a different base at every occurrence.
+        // Keep both braces inside the same occurrence and leave the close
+        // to the ordinary scanner. Exclude any unresolved paragraph test.
+        if !delimiterViews.isEmpty {
+            let position = insertionIndex(after: cursor)
+            if position > 0 {
+                let start = balancedArgumentStarts[position - 1]
+                let delta = cursor - start
+                if let arg = balancedArguments[start], delta > 0, delta < arg.tokens.count,
+                   allowParagraph || arg.paragraphFree,
+                   let count = delimiterViews[Int(arg.parameter)]?.nested[delta],
+                   count < arg.tokens.count - delta { return count }
+            }
+        }
         guard let (view, delta) = view(containing: cursor), delta > 0,
               allowParagraph || view.groups.paragraphFree,
               let count = view.groups.lengths[view.start + delta],
