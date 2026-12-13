@@ -29,6 +29,7 @@ struct TeXMacro {
             literalAppendBodyIsSafe = false
             branchLiterals = nil
             groupIndex = nil
+            lookahead = nil
         }
     }
     var optionalFirst: [TeXToken]?
@@ -50,6 +51,7 @@ struct TeXMacro {
     // current meaning of any control sequence is part of this index.
     private(set) var branchLiterals: [Int: Int]?
     private(set) var groupIndex: MacroGroupIndex?
+    private(set) var lookahead: LookaheadProgram?
 
     init(prefix: [TeXToken], delimiters: [[TeXToken]], body: [TeXToken], optionalFirst: [TeXToken]?,
          isLong: Bool = false, isProtected: Bool = false, isOuter: Bool = false,
@@ -77,6 +79,7 @@ struct TeXMacro {
         branchLiterals = try job.validateBody(tokens, parameters: delimiters.count,
                                               indexLiterals: indexLiterals, groups: groups)
         groupIndex = groups?.finish()
+        lookahead = tokens.count == 20 ? LookaheadProgram(tokens) : nil
     }
 }
 
@@ -292,6 +295,7 @@ final class EngineJob {
     var done = false
     var steps = 0
     private static let cancellationInterval = 1024
+    static let conditionalNestingLimit = 512
     var cancellationCheckAt = EngineJob.cancellationInterval
     var allocated = 0
     var macroBodyCache = MacroBodyCache()
@@ -950,6 +954,12 @@ final class EngineJob {
         }
     }
 
+    private var synchronizesControlInput: Bool {
+        (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty ||
+            tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts ||
+            tracksColumnTopGlue || !classHeadPrograms.isEmpty
+    }
+
     private func runDocument(_ entry: String) throws -> EngineResult {
         try JobDeadline.check()
         io.entry = try ProjectInputs.relativePath(entry)
@@ -995,7 +1005,7 @@ final class EngineJob {
                 }
                 continue
             }
-            if (pageProfileActive && !preamble) || !io.pending.isEmpty || !firstPageDVIMaterial.isEmpty || tracksColumnShipouts || observesFloatQueues || tracksFootnoteShipouts || tracksColumnTopGlue || !classHeadPrograms.isEmpty { try synchronizeFileIO() }
+            if synchronizesControlInput { try synchronizeFileIO() }
             if try executeLiteralMacroAppend(token) { continue }
             if try executeTokenRegisterAppend(token) { continue }
             if try expandOne(token, ordinaryExecution: true) { continue }
@@ -1332,7 +1342,7 @@ final class EngineJob {
         return result
     }
 
-    func macroCall(_ m: TeXMacro) throws {
+    func macroCall(_ m: TeXMacro, ordinaryExecution: Bool = false) throws {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
@@ -1380,6 +1390,43 @@ final class EngineJob {
                 // even by a non-long reader. Do not certify that case.
                 if !m.isLong, !delim.contains(where: { $0.symbol == .control("par") }) {
                     paragraphFreeArguments |= UInt16(1) << i
+                }
+            }
+        }
+        if ordinaryExecution, let program = m.lookahead, let body = m.body.plain,
+           m.prefix.isEmpty, m.optionalFirst == nil, !m.isOuter, !m.isProtected,
+           !globalNext, !outerNext, !longNext, !protectedNext, afterAssignmentToken == nil,
+           !hasDefinedOuterMacro, restrictedScanDepth == 1, primitiveAlignmentEntry == nil,
+           tabularCellDepth == nil, nfssBodyAcquisition == nil, !synchronizesControlInput {
+            try JobDeadline.check()
+            switch program {
+            case .prepare:
+                if Self.cancellationInterval >= 256, m.delimiters.allSatisfy({ $0.isEmpty }),
+                   let values = try preparedLookahead(body, args) {
+                    // Each assignment still consumes work. Two pairs of braces
+                    // and the two payloads are no longer copied and re-read.
+                    try spend()
+                    let reads = 12 + (args[1].isEmpty ? 0 : 1) + (args[2].isEmpty ? 0 : 1)
+                    preservePollDistance(afterReading: reads - 2)
+                    try spend()
+                    try spend()
+                    // The two macros own the original argument arrays, and the tail
+                    // borrows the fixed definition. No flat replacement was allocated.
+                    try installTokenFrame(TeXFrame(TeXTokenSegments([body[17...]])), newlyAllocated: 0)
+                    assign(body[1].symbol, values.test, global: false)
+                    assign(body[6].symbol, .macro(values.yes), global: false)
+                    assign(body[12].symbol, .macro(values.no), global: false)
+                    point = body[16].point
+                    return
+                }
+            case .select:
+                if Self.cancellationInterval >= 16, args.isEmpty, let choice = selectedAssignment(body) {
+                    try spend()
+                    // Sixteen reads disappeared. Four remain on the frame.
+                    preservePollDistance(afterReading: 17 - choice.tests)
+                    if choice.tests == 2 { try spend() }
+                    try installTokenFrame(choice.frame, newlyAllocated: 0)
+                    return
                 }
             }
         }
@@ -1627,7 +1674,7 @@ final class EngineJob {
                 do {
                     if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
                     if ordinaryExecution, try executeTokenRegisterAssignment(t, macro: m) { return true }
-                    try macroCall(m)
+                    try macroCall(m, ordinaryExecution: ordinaryExecution)
                 } catch let error as InterruptedMacroArgument {
                     // TeX abandons the incomplete call and rereads its par.
                     // An inserted recovery line runs before that reread.
@@ -1971,7 +2018,7 @@ final class EngineJob {
     // Scanning a number, a dimension or a character may open another
     // conditional before this one has chosen a branch (TeX's save_cond_ptr).
     func beginCondition(type: Int) throws -> Int {
-        guard conditions.count < 512 else { throw fail("Conditional nesting limit exceeded") }
+        guard conditions.count < Self.conditionalNestingLimit else { throw fail("Conditional nesting limit exceeded") }
         let level = conditions.count
         conditions.append(ConditionalFrame(type: type))
         return level
