@@ -33,9 +33,9 @@ def boundary_reasons(expected):
     boundaries_by_name = {name: item['diagnostic'] for name, item in expected['cases'].items() if 'diagnostic' in item}
     # The frozen file predates support for penalties in outer paragraphs.
     # Keep its original traces and input hashes. This case still stops on
-    # non-penalty material, just as in verify_outer_paragraph_adjustments.
+    # a kern and a box, just as in verify_outer_paragraph_adjustments.
     boundaries_by_name['outer-paragraph.tex'] = (
-        'Non-penalty material in an outer paragraph vertical adjustment is unsupported')
+        'Outer paragraph vertical adjustments support only penalties and plain glue')
     return boundaries_by_name
 
 
@@ -147,7 +147,7 @@ def verify(cli, dist, wasm=None, keep=None):
                        'Horizontal unboxing starts packed paragraphs even for empty or void boxes, runs '
                        'everypar before reading the source, and retains breakable material, font state, '
                        'delayed operations and following adjustments. '
-                       'The non-penalty outer adjustment and the restricted hbox remain explicit '
+                       'The outer adjustment with a kern and a box and the restricted hbox remain explicit '
                        'original-valid unsupported inputs. '
                        'Vertical-mode use and an extent keyword are rejected by the original as well. '
                        'The original input that reads prevdepth during write expansion is retained only as '

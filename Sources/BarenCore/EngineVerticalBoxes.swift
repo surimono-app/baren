@@ -589,13 +589,14 @@ extension EngineJob {
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
         return try packVerticalNodes(verticalBoxLevels[level].nodes, to: requested, maxDepth: limit, at: first.point,
-                                     topAligned: kind == .vtop, closingGroup: true, observesPacking: kind != .output)
+                                     topAligned: kind == .vtop, closingGroup: true, observesPacking: kind != .output,
+                                     isAdjustment: adjustment)
     }
 
     func packVerticalNodes(_ list: [PackedVerticalNode], to requested: HorizontalBoxWidth,
                            maxDepth: Int64, at source: SourcePoint,
                            topAligned: Bool = false, closingGroup: Bool = false,
-                           observesPacking: Bool = true) throws -> StoredHorizontalBox {
+                           observesPacking: Bool = true, isAdjustment: Bool = false) throws -> StoredHorizontalBox {
         var total: Int64 = 0, width: Int64 = 0, depth: Int64 = 0
         var elasticity = LineElasticity()
         for node in list {
@@ -685,15 +686,16 @@ extension EngineJob {
         }
         if closingGroup { try endGroup(semi: false) }
         let id = allocateBoxID()
-        if list.isEmpty {
-            // An empty vertical list is a real vbox (possibly to/spread),
-            // with its own identity and dimensions but no painted material.
-            // Share only the empty renderer list, never the TeX box itself.
+        if list.isEmpty || (isAdjustment && parts.isEmpty) {
+            // An adjustment migrates its nodes, never its temporary vbox.
+            // Retain the actual list and packing observation, but avoid a
+            // permanent renderer entry per nonpainting line adjustment.
+            // Empty vboxes also share only the renderer list, not identity.
             try advanceLayoutProbe()
             if observesPacking { lastBoxPacking = .known(observedBadness) }
             return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
                                        material: StoredHorizontalBox.emptyVerticalMaterial, writes: [],
-                                       verticalList: [], packedHeight: height,
+                                       verticalList: list, packedHeight: height,
                                        width: width, height: height, depth: depth)
         }
         emit(.beginBoxMeasurement(source))

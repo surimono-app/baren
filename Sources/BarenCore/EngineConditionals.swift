@@ -323,6 +323,10 @@ extension EngineJob {
         \def\@getpen#1{\ifcase#1 \z@\or\@lowpenalty\or\@medpenalty\or\@highpenalty\else\@M\fi}
         \def\@nolnerr{\@latex@error{There's no line here to end}\@eha}
         \def\enskip{\hskip.5em\relax}
+        \def\@xnewline{\@ifnextchar[\@newline{\@gnewline\relax}}
+        \def\@newline[#1]{\let\reserved@e\vadjust\@gnewline{\@vspace@calcify{#1}}}
+        \def\@gnewline#1{\ifvmode\@nolnerr\else
+          \unskip\reserved@e{\reserved@f#1}\nobreak\hfil\break\fi}
         """#
         let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,

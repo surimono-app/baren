@@ -407,7 +407,7 @@ extension EngineJob {
     \newcommand\AtEndEnvironment[2][.]{\AddToHook{env/#2/end}[#1]}
     \newcommand\BeforeBeginEnvironment[2][.]{\AddToHook{env/#2/before}[#1]}
     \newcommand\AfterEndEnvironment[2][.]{\AddToHook{env/#2/after}[#1]}
-    \protected\def\@normalcr{\baren@textcr}
+    \protected\def\@normalcr{\let\reserved@e\relax\let\reserved@f\relax\@ifstar{\let\reserved@e\vadjust\let\reserved@f\nobreak\@xnewline}\@xnewline}
     \let\\\@normalcr
     \DeclareRobustCommand\newline{\@normalcr\relax}
     \protected\def\@centercr{\ifhmode\unskip\else

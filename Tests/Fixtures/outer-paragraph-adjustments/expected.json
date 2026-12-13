@@ -1639,7 +1639,45 @@
       "sha256": "74a8e125aef4826443b261515fd15fec7f94f2014f7a48211a28a0f2d83ce537",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 66,
+                "sizeSP": 655360,
+                "xSP": 10274080,
+                "ySP": 8865055,
+                "advanceSP": 464215
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
     },
     "negative/nonpenalty-kern.tex": {
       "sha256": "ce6d1784e399ba23d43a3b29aaf486e2a96758c8a5e4bf75aa4b14175d792fee",

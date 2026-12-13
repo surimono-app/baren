@@ -103,9 +103,9 @@ final class PackedVerticalAdjustmentTests: XCTestCase {
         }
     }
 
-    func testOuterParagraphKeepsNonPenaltyMaterialAsAnExplicitBoundary() throws {
+    func testOuterParagraphRejectsAKernAndBoxInAnAdjustment() throws {
         XCTAssertThrowsError(try compile("outer-paragraph")) { error in
-            XCTAssertTrue(String(describing: error).contains("Non-penalty material in an outer paragraph vertical adjustment is unsupported"), String(describing: error))
+            XCTAssertTrue(String(describing: error).contains("Outer paragraph vertical adjustments support only penalties and plain glue"), String(describing: error))
         }
     }
 

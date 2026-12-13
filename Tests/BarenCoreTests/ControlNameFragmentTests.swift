@@ -271,7 +271,7 @@ final class ControlNameFragmentTests: XCTestCase {
         // Consume the close from a different frame. A mixed argument
         // cannot use the first frame as a certificate for the whole range.
         let partial = TeXFrame(Array(source.prefix(8)))
-        partial.verifiedGroups = BoundMacroGroups(lengths: [:], names: proof.names, paragraphFree: true)
+        partial.verifiedGroups = BoundMacroGroups(lengths: [:], names: proof.names, paragraphFree: true, markerFree: false)
         job.frames = [TeXFrame([close]), partial]
         let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
         try job.macroCall(identity)

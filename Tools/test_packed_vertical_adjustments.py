@@ -17,7 +17,7 @@ class PackedAdjustmentBoundaryTests(unittest.TestCase):
         self.assertEqual(current.keys(), historical.keys())
         self.assertEqual([k for k in current if current[k] != historical[k]], ['outer-paragraph.tex'])
         self.assertEqual(current['outer-paragraph.tex'],
-                         'Non-penalty material in an outer paragraph vertical adjustment is unsupported')
+                         'Outer paragraph vertical adjustments support only penalties and plain glue')
 
     def test_matching_stop_reason_does_not_hide_call_stack_drift(self):
         name = 'outer-paragraph.tex'

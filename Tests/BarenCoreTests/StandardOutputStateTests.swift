@@ -33,6 +33,35 @@ final class StandardOutputStateTests: XCTestCase {
                                          fontProfile: .computerModern)
     }
 
+    func testStandardAdjustedBreaksKeepColumnFootnoteAndFloatSupport() throws {
+        let notes = #"""
+        \makeatletter
+        \def\footnotesize{\@setfontsize\footnotesize{8}{9.5}}
+        \footnotesep=6.65pt\skip\footins=9pt plus4pt minus2pt
+        \def\footnoterule{\kern-3pt\hrule width.4\columnwidth\kern2.6pt}
+        \long\def\@makefntext#1{\parindent1em\noindent\hbox to1.8em{\hss\@makefnmark}#1}
+        \makeatother
+        """#
+        for (preamble, template) in [
+            (#"\documentclass[twocolumn]{article}"#, "@"),
+            (#"\documentclass{article}"# + notes, #"Q\footnote{note} @"#),
+            (#"\documentclass{article}"# + notes, #"@ \footnote{note}"#),
+            (#"\documentclass{article}"#, #"\begin{figure}[t]@\end{figure}X"#),
+            (#"\documentclass{article}"#, #"\begin{figure}[p]F\end{figure}@"#)
+        ] {
+            for br in [#"\\"#, #"\\*"#, #"\\[2pt]"#, #"\\*[-1pt]"#] {
+                let body = template.replacingOccurrences(of: "@", with: "A" + br + "B" + #"\\"# + "C")
+                let doc = try compileArticle(preamble + #"\pagestyle{empty}\begin{document}"# + body + #"\end{document}"#)
+                let runs = doc.pages.flatMap(\.runs)
+                let a = try XCTUnwrap(runs.first { $0.text == "A" }, body)
+                let b = try XCTUnwrap(runs.first { $0.text == "B" }, body)
+                let c = try XCTUnwrap(runs.first { $0.text == "C" }, body)
+                let extra: Int64 = br.contains("2pt") ? 2 : br.contains("-1pt") ? -1 : 0
+                XCTAssertEqual(b.ySP - a.ySP, c.ySP - b.ySP + extra * 65_536, body)
+            }
+        }
+    }
+
     func testMidPageMaximumDepthUsesTheCurrentRegisterOnlyForNewpageCancellation() throws {
         XCTAssertEqual(try frozen("mid-page-maxdepth").pages.count, 2)
     }

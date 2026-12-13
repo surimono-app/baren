@@ -294,7 +294,7 @@ final class EngineJob {
     var localFloatGlue: [Int: Set<Int>] = [:]
     var done = false
     var steps = 0
-    private static let cancellationInterval = 1024
+    static let cancellationInterval = 1024
     static let conditionalNestingLimit = 512
     var cancellationCheckAt = EngineJob.cancellationInterval
     var allocated = 0
@@ -690,13 +690,19 @@ final class EngineJob {
     private struct ArgumentSpelling {
         private var text: String?
         var view: ArgumentNameView?
+        // True only when the entire argument has been observed and no
+        // parameter character needs doubling inside an unexpanded edef.
+        // Losing a proof disables the bulk copy, never token inspection.
+        private(set) var markerFree: Bool
         var canCapture: Bool { text != nil }
 
-        init(capturing: Bool = false) {
+        init(capturing: Bool = false, checkingMarkers: Bool = false) {
+            markerFree = checkingMarkers
             text = capturing ? "" : nil
         }
 
         mutating func append(_ token: TeXToken) {
+            if markerFree, token.symbol.category == 6 { markerFree = false }
             guard let length = text?.utf8.count else { return }
             guard length < 64, let byte = token.indexableASCII else {
                 text = nil
@@ -706,6 +712,7 @@ final class EngineJob {
         }
 
         mutating func append(_ count: Int, from frame: TeXFrame) {
+            if markerFree, frame.verifiedGroups?.markerFree != true { markerFree = false }
             guard let length = text?.utf8.count else { return }
             guard count <= 64 - length, let name = frame.literalName,
                   name.utf8.count >= count else {
@@ -734,6 +741,7 @@ final class EngineJob {
         let oldDepth = restrictedScanDepth
         restrictedScanDepth = oldDepth + 1
         defer { restrictedScanDepth = oldDepth }
+        if !prefix.isEmpty { literal = ArgumentSpelling() }
         var depth = 1, list = prefix
         // Only at group entry can a literal opening in a verified body
         // certify the matching close. Never infer a range from later tokens.
@@ -870,6 +878,12 @@ final class EngineJob {
         var literal = ArgumentSpelling()
         return try argument(allowParagraph: allowParagraph, literal: &literal)
     }
+    func unexpandedPayload(allowParagraph: Bool) throws -> (tokens: [TeXToken], markerFree: Bool) {
+        var literal = ArgumentSpelling(checkingMarkers: true)
+        let value = try argument(allowParagraph: allowParagraph, literal: &literal)
+        return (value, literal.markerFree)
+    }
+
     private func argument(allowParagraph: Bool, literal: inout ArgumentSpelling) throws -> [TeXToken] {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
@@ -898,7 +912,9 @@ final class EngineJob {
             return value
         }
         if first.symbol.category == 2 { throw fail("Unexpected end of group while scanning argument") }
-        return [try singleInputToken(first)]
+        let token = try singleInputToken(first)
+        literal.append(token)
+        return [token]
     }
     func option() throws -> [TeXToken]? {
         restrictedScanDepth += 1
@@ -1358,6 +1374,7 @@ final class EngineJob {
         var args: [[TeXToken]] = []
         var balancedArguments: UInt16 = 0, paragraphFreeArguments: UInt16 = 0
         var captured = CapturedArgumentNames()
+        var markerFree: UInt16 = 0
         for (i, delim) in m.delimiters.enumerated() {
             if i == 0, let fallback = m.optionalFirst {
                 let value = try option() ?? fallback
@@ -1369,11 +1386,13 @@ final class EngineJob {
                 // Groups and direct delimiter matches have no provisional
                 // delimiter prefix. Collect short ASCII names during the
                 // existing reads, or reuse validated substrings on bulk copies.
-                var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16)
+                var literal = ArgumentSpelling(capturing: delim.count <= 1 && i < 16,
+                                               checkingMarkers: delim.isEmpty && i < 16 && m.groupIndex != nil)
                 let value = try delim.isEmpty
                     ? argument(allowParagraph: m.isLong, literal: &literal)
                     : delimitedArgument(delim, allowParagraph: m.isLong, literal: &literal)
                 args.append(value)
+                if literal.markerFree { markerFree |= UInt16(1) << i }
                 if let name = literal.complete(count: value.count) {
                     captured.names[i + 1] = name
                 } else if i < 16, let view = literal.view {
@@ -1447,7 +1466,8 @@ final class EngineJob {
         }
         if let index = m.groupIndex, let frame = frames.last {
             frame.verifiedGroups = index.bind(args, balanced: balancedArguments,
-                                              paragraphFree: paragraphFreeArguments, size: frame.tokenCount)
+                                              paragraphFree: paragraphFreeArguments, size: frame.tokenCount,
+                                              markerFree: markerFree)
         }
     }
 
@@ -1681,6 +1701,11 @@ final class EngineJob {
                     try push([error.paragraph])
                     try recover(error.diagnostic)
                     return true
+                }
+                if ordinaryExecution, t.symbol == .control("@gnewline"), verticalBoxLevels.isEmpty,
+                   !inRestrictedHorizontalBox, primitiveAlignmentEntry == nil, tabularCellDepth == nil,
+                   try hasKernelMeaning(t, named: "@gnewline") {
+                    frames.last?.kernelTextBreak = true
                 }
                 if t.symbol == .control("["), !m.body.isEmpty { frames.last?.displayDelimiterSite = t.point }
                 return true

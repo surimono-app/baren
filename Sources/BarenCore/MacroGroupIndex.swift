@@ -6,6 +6,7 @@ struct BoundMacroGroups {
     let lengths: [Int: Int]
     let names: [Int: String]
     let paragraphFree: Bool
+    let markerFree: Bool
 }
 
 final class MacroGroupIndex {
@@ -105,7 +106,7 @@ final class MacroGroupIndex {
             self.names = []
             let lengths = Dictionary(uniqueKeysWithValues: groups.map { ($0.0.original, $0.1.original - $0.0.original) })
             let literals = Dictionary(uniqueKeysWithValues: names.map { ($0.0.original, $0.1) })
-            fixed = BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: !hasParagraph)
+            fixed = BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: !hasParagraph, markerFree: true)
         } else {
             self.groups = groups
             self.names = names
@@ -113,18 +114,20 @@ final class MacroGroupIndex {
         }
     }
 
-    func bind(_ arguments: [[TeXToken]], balanced: UInt16, paragraphFree: UInt16, size: Int) -> BoundMacroGroups? {
+    func bind(_ arguments: [[TeXToken]], balanced: UInt16, paragraphFree: UInt16, size: Int,
+              markerFree: UInt16 = 0) -> BoundMacroGroups? {
         if let fixed { return count == size ? fixed : nil }
-        var shift = [0], free = !hasParagraph
+        var shift = [0], free = !hasParagraph, noMarkers = true
         shift.reserveCapacity(parameters.count + 1)
         var delta = 0
         for parameter in parameters {
-            if parameter == 0 { delta -= 1 }
+            if parameter == 0 { delta -= 1; noMarkers = false }
             else {
                 let bit = UInt16(1) << (parameter - 1)
                 guard parameter <= arguments.count, balanced & bit != 0 else { return nil }
                 delta += arguments[parameter - 1].count - 2
                 if paragraphFree & bit == 0 { free = false }
+                if markerFree & bit == 0 { noMarkers = false }
             }
             shift.append(delta)
         }
@@ -140,6 +143,6 @@ final class MacroGroupIndex {
             literals[start.original + shift[start.substitutions]] = name
         }
         guard !lengths.isEmpty || !literals.isEmpty else { return nil }
-        return BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: free)
+        return BoundMacroGroups(lengths: lengths, names: literals, paragraphFree: free, markerFree: noMarkers)
     }
 }

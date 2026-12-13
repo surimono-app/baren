@@ -638,7 +638,7 @@ struct ParagraphLayout {
     private var packingLine: Word?
     // The horizontal marker owns no paint or dimensions. Its penalties move
     // once, after the actual containing line has entered the page builder.
-    private var outerParagraphAdjustments: [Int: [Int64]] = [:]
+    private var outerParagraphAdjustments: [Int: [OuterAdjustmentNode]] = [:]
     private enum OuterLineMigration {
         case adjustment(Int, SourcePoint)
         case mark(LayoutMark, SourcePoint)
@@ -1001,9 +1001,9 @@ struct ParagraphLayout {
             // applies while measuring an hbox as during ordinary execution.
             case .pageNumber, .restorePageCounter, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
                  .verticalGlue, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
-                 .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
+                 .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
-                 .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
+                 .endHorizontalBox, .endHorizontalLeader, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox, .beginPackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment, .outerParagraphMaterial, .appendStoredBox, .positionedRegisterBoxes, .pagePenalties, .paragraphParameters:
                 break
             default: throw BarenError("Unsupported operation while measuring material in a horizontal box")
             }
@@ -1443,12 +1443,12 @@ struct ParagraphLayout {
             guard let glyph = face.glyphs[Int(45 - 32)] else { throw BarenError("Missing discretionary hyphen") }
             word.hyphenAtBreak = Fragment(font: face.font, text: "-", source: point, link: nil, size: size, width: glyph.width)
             try horizontalPenalty(0, point: point)
-        case let .textLineBreak(starred, extra, point):
+        case let .textLineBreak(starred, extra, point), let .adjustedTextLineBreak(starred, extra, point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "There's no line here to end") }
             if (starred || extra != nil) && (!horizontalBoxes.isEmpty || packedParagraphLines != nil) {
                 throw EngineDiagnostic(point: point, reason: "A vertical adjustment inside a packed box is unsupported")
             }
-            try consume(.removeLastGlue(point))
+            if case .textLineBreak = event { try consume(.removeLastGlue(point)) }
             try consume(.penalty(10_000, point))
             try consume(.horizontalGlue(TeXGlue(stretch: .init(amountSP: 65_536, order: 1)), point))
             try consume(.penalty(-10_000, point))
@@ -1818,19 +1818,9 @@ struct ParagraphLayout {
             lastHorizontalGlue = nil
             nextTextStartsFragment = true
         case let .outerParagraphAdjustment(id, penalties, point):
-            guard packedParagraphLines == nil, horizontalMode, horizontalBoxes.isEmpty,
-                  enclosingLayouts.isEmpty, measuredBoxDepth == 0, columnWidth == nil,
-                  columnHeading == nil, capturingColumnHeading == nil,
-                  !hasFloatingMaterial, columnFootnotes.isEmpty else {
-                throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions")
-            }
-            guard outerParagraphAdjustments[id] == nil else {
-                throw EngineDiagnostic(point: point, reason: "Duplicate outer paragraph vertical adjustment")
-            }
-            outerParagraphAdjustments[id] = penalties
-            word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
-            lastHorizontalGlue = nil
-            nextTextStartsFragment = true
+            try appendOuterAdjustment(id, penalties.map(OuterAdjustmentNode.penalty), at: point)
+        case let .outerParagraphMaterial(id, material, point):
+            try appendOuterAdjustment(id, material, at: point)
         case .endBoxMeasurement: try endBoxMeasurement(storeAs: nil)
         case .storeMeasuredBox(let id): try endBoxMeasurement(storeAs: id)
         case let .beginHorizontalBox(width, leader, point):
@@ -2543,6 +2533,23 @@ struct ParagraphLayout {
         try insertVerticalPenalty(penalty)
         if depth != 0 { try insertVerticalGlue(TeXGlue(widthSP: depth)) }
         try insertVerticalGlue(skip)
+    }
+
+    private mutating func appendOuterAdjustment(_ id: Int, _ material: [OuterAdjustmentNode],
+                                                at point: SourcePoint) throws {
+        guard packedParagraphLines == nil, horizontalMode, horizontalBoxes.isEmpty,
+              enclosingLayouts.isEmpty, measuredBoxDepth == 0, columnWidth == nil,
+              columnHeading == nil, capturingColumnHeading == nil,
+              !hasFloatingMaterial, columnFootnotes.isEmpty else {
+            throw EngineDiagnostic(point: point, reason: "Outer paragraph vertical adjustments require a single unframed column without insertions")
+        }
+        guard outerParagraphAdjustments[id] == nil else {
+            throw EngineDiagnostic(point: point, reason: "Duplicate outer paragraph vertical adjustment")
+        }
+        outerParagraphAdjustments[id] = material
+        word.fragments.append(Fragment(verticalAdjustment: id, text: "", source: point, link: nil, size: size, width: 0))
+        lastHorizontalGlue = nil
+        nextTextStartsFragment = true
     }
 
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
@@ -5661,7 +5668,10 @@ struct ParagraphLayout {
                 if number == ends.count - 1 { penalty += beforeDisplay ? penalties.displayWidow : penalties.widow }
                 verticalPenalty = penalty
                 var selectedHere = false
-                if penalty != 0 || (!words[start - 1].lineBreakStarred && words[start - 1].lineBreakExtra == nil) {
+                // A migrated penalty or glue can already separate the line
+                // from its next baseline skip. Only a preceding box permits
+                // a new glue breakpoint when there is no interline penalty.
+                if penalty != 0 || (glueBreakAllowed && !words[start - 1].lineBreakStarred && words[start - 1].lineBreakExtra == nil) {
                     selectedHere = try considerBreak(penalty, atGlue: penalty == 0, hasNativePenaltyNode: penalty != 0)
                 }
                 if recordsNativeColumnNodes, penalty != 0, !boxes.isEmpty {
@@ -5848,20 +5858,26 @@ struct ParagraphLayout {
             for migration in migrations {
                 switch migration {
                 case let .adjustment(id, point):
-                    guard let penalties = outerParagraphAdjustments.removeValue(forKey: id) else {
+                    guard let nodes = outerParagraphAdjustments.removeValue(forKey: id) else {
                         throw EngineDiagnostic(point: point, reason: "Missing outer paragraph vertical adjustment")
                     }
-                    for penalty in penalties {
-                        // LaTeX reserves values below -10000 for its special
-                        // output protocol (holdpg, clearpage and insertions).
-                        // A custom routine owns their meaning. An earlier
-                        // adjustment can globally restore the standard
-                        // routine, so check its current value here.
-                        if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
-                            throw EngineDiagnostic(point: point,
-                                reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
+                    for node in nodes {
+                        switch node {
+                        case let .glue(glue):
+                            try insertVerticalGlue(glue)
+                        case let .penalty(penalty):
+                            // LaTeX reserves values below -10000 for its special
+                            // output protocol (holdpg, clearpage and insertions).
+                            // A custom routine owns their meaning. An earlier
+                            // adjustment can globally restore the standard
+                            // routine, so check its current value here.
+                            if penalty < -10_000, customOutputAt == nil, !boxes.isEmpty {
+                                throw EngineDiagnostic(point: point,
+                                    reason: "LaTeX special output penalties in an outer paragraph vertical adjustment are unsupported")
+                            }
+                            lastVerticalGlue = nil
+                            try insertVerticalPenalty(penalty)
                         }
-                        try insertVerticalPenalty(penalty)
                     }
                 case let .mark(mark, point): addMark(mark, source: point)
                 }
