@@ -1379,4 +1379,38 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertEqual(rule.heightSP, 5 * 65536)
         XCTAssertThrowsError(try inTextColumn(#"\noindent \vbox{\renewcommand\missing{X}\hbox{A}}"#))
     }
+
+    func testStoredMathAndTextShareDestinationOwnership() throws {
+        let box = #"\hbox{$x+\hbox{A\label{k}B}$}"#
+        XCTAssertThrowsError(try inTextColumn(#"\setbox0="# + box + #"\noindent C\label{k}D \box0"#)) {
+            XCTAssertTrue(String(describing: $0).contains("duplicate anchor"), String(describing: $0))
+        }
+        let body = #"\noindent $\hbox{A\label{k}B}$"#
+        let written = try inTextProject(body + #" C\label{k}"#)
+        let page = try XCTUnwrap(written.document.pages.first)
+        XCTAssertEqual(page.anchors.map(\.id), ["k"])
+        XCTAssertEqual(page.anchors.first?.xSP, page.runs.first { $0.text == "B" }?.xSP)
+        XCTAssertEqual(written.auxiliary.files["main.aux"], String(repeating: "\\newlabel{k}{{}{1}{}{}{}}\n", count: 2))
+        XCTAssertEqual(written.document.messages.filter { $0.contains("multiply defined") }.count, 1)
+
+        let silent = try inTextProject(body + #"\clearpage\noindent C\label{k}"#, before: #"\nofiles"#)
+        XCTAssertEqual(silent.document.pages.map { $0.anchors.map(\.id) }, [["k"], []])
+        XCTAssertNil(silent.auxiliary.files["main.aux"])
+    }
+
+    func testRecoveredMathDestinationFollowsSetGlueInsideAStoredBox() throws {
+        let action = #"\ifnum\c@page=1 \setbox\held\box255\setbox255\vbox{\hbox{Only}}\fi"#
+        let body = #"""
+        \vsize=24pt\noindent Ag\par\label{dest}\noindent Bg\par
+        \noindent \hbox to 100pt{$x+\hbox{C\label{dest}D}+z$}
+        """#
+        let output = try inTextProject(body, action: action)
+        XCTAssertEqual(output.document.pages.map { $0.anchors.map(\.id) }, [[], ["dest"]])
+        let page = try XCTUnwrap(output.document.pages.last)
+        let letter = try XCTUnwrap(page.runs.first { $0.text == "D" })
+        XCTAssertEqual(page.anchors.first?.xSP, letter.xSP)
+        XCTAssertEqual(page.anchors.first?.ySP, letter.ySP)
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{dest}{{}{2}{}{}{}}\n")
+        XCTAssertFalse(output.document.messages.contains { $0.contains("multiply defined") })
+    }
 }

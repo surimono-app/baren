@@ -5002,8 +5002,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathDeclarationsTests.swift",
-      "bytes": 3576,
-      "sha256": "4b59fdfa780ea50dfc91f690f4fa61275aaa44a60392b841250c792dd5e390f4",
+      "bytes": 3994,
+      "sha256": "55ab4f3b8e9efdf84d0c7441f6a12c7c5cdd41e9404cca7c7fcbb6727743731e",
       "mode": "100644"
     },
     {
@@ -5104,8 +5104,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 77877,
-      "sha256": "20c58662d2112c379dd1a696d36aedb92eac54c1f38756913187be97a0f57e04",
+      "bytes": 79950,
+      "sha256": "73fa68bdc6406c14871dd0b9167f417976731f109036c63a9d77f591bdfb96e7",
       "mode": "100644"
     },
     {
