@@ -66,6 +66,13 @@ extension EngineJob {
         guard fill.count == count, tokens.dropFirst(count + 1).prefix(count).compactMap(component) == fill else {
             return nil
         }
+        return pdfInk(fill)
+    }
+
+    static func pdfInk(_ fill: [Double]) -> RGBComponents? {
+        let count = fill.count
+        guard count == 1 || count == 3 || count == 4,
+              fill.allSatisfy({ (0...1).contains($0) }) else { return nil }
         if count == 1 { return try? RGBComponents(red: fill[0], green: fill[0], blue: fill[0]) }
         if count == 4 {
             // The preview has sRGB ink, not an ICC press profile. Use the

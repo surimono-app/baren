@@ -54,7 +54,7 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
-            name == "pdfobj" || name == "pdflastobj" || name == "pdfpageresources" { return true }
+            name == "pdfliteral" || name == "pdfobj" || name == "pdflastobj" || name == "pdfpageresources" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -1242,6 +1242,13 @@ extension EngineJob {
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
+        case "pdfliteral" where engineProfile == .pdfTeX:
+            guard !isPackingStandardOutputLayer, !isPackingRunningHead, !inMathMode, try inHorizontalList() else {
+                throw fail("A PDF drawing literal requires a horizontal list", at: t.point)
+            }
+            let payload = try expandedPDFText()
+            let body = PGFSpecial.Body.pdfLiteral(try PDFDrawing.parse(payload, at: t.point))
+            emit(.pgfSpecial(PGFSpecial(body: body, source: t.point), t.point))
         case "pdfcolorstack" where engineProfile == .pdfTeX:
             emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))
         case "special":
