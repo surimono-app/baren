@@ -844,6 +844,7 @@ final class TeXFrame {
     var verifiedGroups: BoundMacroGroups?
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
         didSet {
+            verifiedGroups = nil
             balancedArgumentStarts = balancedArguments.keys.sorted()
             argumentNames = [:]
             nameViews = [:]

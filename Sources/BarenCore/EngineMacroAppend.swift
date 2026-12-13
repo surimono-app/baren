@@ -33,10 +33,14 @@ extension EngineJob {
               }) else { return false }
 
         let arguments: [[TeXToken]]
+        let markerFree: Bool
         do {
             restrictedScanDepth += 1
             defer { restrictedScanDepth -= 1 }
-            arguments = try [argument(allowParagraph: macro.isLong), argument(allowParagraph: macro.isLong)]
+            let name = try argument(allowParagraph: macro.isLong)
+            let contents = try unexpandedPayload(allowParagraph: macro.isLong)
+            markerFree = contents.markerFree
+            arguments = [name, contents.tokens]
         } catch let error as InterruptedMacroArgument {
             try push([error.paragraph])
             try recover(error.diagnostic)
@@ -94,7 +98,7 @@ extension EngineJob {
             body.reserveCapacity(original.body.count)
             var index = 0, decodedCount = 0
             while index < original.body.count {
-                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                if index.isMultiple(of: Self.cancellationInterval) { try JobDeadline.check() }
                 let value = original.body[index]
                 index += 1
                 if value.symbol.category == 6 {
@@ -119,16 +123,34 @@ extension EngineJob {
         guard oldCount + payload.count < 250_000 else { return try interpretOriginalBody() }
         try JobDeadline.check()
         let prefixCount = ranges.reduce(0) { $0 + $1.count }
-        body.reserveCapacity(min(250_000, body.count + payload.count * 2))
-        for (index, value) in payload.enumerated() {
-            if index.isMultiple(of: 1024) { try JobDeadline.check() }
-            if value.symbol.category == 6 { body.append(value) }
-            body.append(value)
-            guard prefixCount + body.count <= 250_000 else { return try interpretOriginalBody() }
+        // Only a certified payload can be copied without inspecting each
+        // token again. Charge each bounded transfer and the assignment.
+        // The proof can change execution cost: without it we must charge
+        // the per-token encoding loop below, even if no marker is found.
+        // Allocation still includes every copied token and coalesced slice.
+        if markerFree {
+            guard prefixCount + body.count + payload.count <= 250_000 else { return try interpretOriginalBody() }
+            body.reserveCapacity(body.count + payload.count)
+            var cursor = 0
+            while cursor < payload.count {
+                try JobDeadline.check()
+                try spend()
+                let end = min(cursor + Self.cancellationInterval, payload.count)
+                body.append(contentsOf: payload[cursor..<end])
+                cursor = end
+            }
+        } else {
+            body.reserveCapacity(min(250_000, body.count + payload.count * 2))
+            for (index, value) in payload.enumerated() {
+                if index.isMultiple(of: Self.cancellationInterval) { try JobDeadline.check() }
+                if value.symbol.category == 6 { body.append(value) }
+                body.append(value)
+                guard prefixCount + body.count <= 250_000 else { return try interpretOriginalBody() }
+            }
         }
         allocated += body.count
         guard allocated <= 5_000_000 else { throw fail("TeX expansion limit exceeded") }
-        try spend(payload.count + 1)
+        try spend(markerFree ? 1 : payload.count + 1)
         try JobDeadline.check()
 
         textGroupBoundary()
@@ -183,7 +205,7 @@ extension EngineJob {
         encoded.reserveCapacity(macro.body.count)
         var index = 0, decodedCount = 0, balance = 0
         while index < macro.body.count {
-            if index.isMultiple(of: 1024) { try JobDeadline.check() }
+            if index.isMultiple(of: Self.cancellationInterval) { try JobDeadline.check() }
             var token = macro.body[index]
             index += 1
             if token.symbol.category == 6 {

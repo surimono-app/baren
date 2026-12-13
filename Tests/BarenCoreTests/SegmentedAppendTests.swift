@@ -27,6 +27,161 @@ final class SegmentedAppendTests: XCTestCase {
         XCTAssertTrue(handled)
     }
 
+    func testMarkerProofUsesCategoryAndDoesNotChangeSingleTokenInput() throws {
+        let job = try setup()
+        for (symbol, free) in [(TeXSymbol.character("!", 6), false), (.character("#", 12), true),
+                               (.active("#"), true), (.control("par"), true)] {
+            let token = TeXToken(symbol: symbol, point: job.point)
+            job.frames = [TeXFrame([token, job.controlToken("next")])]
+            let payload = try job.unexpandedPayload(allowParagraph: true)
+            XCTAssertEqual(payload.markerFree, free)
+            XCTAssertEqual(payload.tokens.map(\.symbol), [symbol])
+            XCTAssertEqual(try job.raw()?.symbol, .control("next"))
+        }
+    }
+
+    func testProofTracksLiteralAndSubstitutedMarkersDuringGroupCopies() throws {
+        let job = try setup()
+        let marker = TeXToken(symbol: .character("!", 6), point: job.point)
+        let open = TeXToken(symbol: .character("{", 1), point: job.point)
+        let close = TeXToken(symbol: .character("}", 2), point: job.point)
+        let parameter = [marker, TeXToken(symbol: .character("1", 12), point: job.point)]
+        let text = Array(repeating: job.controlToken("unchanged"), count: 7)
+        for hasLiteral in [false, true] {
+            for hasMarker in [false, true] {
+                for delimited in [false, true] {
+                    let literal = hasLiteral ? [marker, marker] : []
+                    let argument = hasMarker ? text + [marker] : text
+                    let delimiter = delimited ? [job.controlToken("endArg")] : []
+                    var body = [open] + text + literal
+                    body += parameter + [close]
+                    var macro = TeXMacro(prefix: [], delimiters: [delimiter], body: body, optionalFirst: nil)
+                    try macro.validateDefinition(in: job)
+                    let input = [open] + argument + [close] + delimiter
+                    job.frames = [TeXFrame(input)]
+                    try job.macroCall(macro)
+                    let proof = try XCTUnwrap(job.frames.last?.verifiedGroups)
+                    let safe = !hasLiteral && !hasMarker && !delimited
+                    XCTAssertEqual(proof.markerFree, safe)
+                    let payload = try job.unexpandedPayload(allowParagraph: true)
+                    XCTAssertEqual(payload.markerFree, safe)
+                    let expected = text + (hasLiteral ? [marker] : []) + argument
+                    XCTAssertEqual(payload.tokens.map(\.symbol), expected.map(\.symbol))
+                }
+            }
+        }
+    }
+
+    func testOptionalFallbackAndLiveOptionDoNotCertifyABulkCopy() throws {
+        let job = try setup()
+        let marker = TeXToken(symbol: .character("#", 6), point: job.point)
+        let one = TeXToken(symbol: .character("1", 12), point: job.point)
+        let open = TeXToken(symbol: .character("{", 1), point: job.point)
+        let close = TeXToken(symbol: .character("}", 2), point: job.point)
+        let prefix = Array(repeating: job.controlToken("keep"), count: 6)
+        var macro = TeXMacro(prefix: [], delimiters: [[]], body: [open] + prefix + [marker, one, close],
+                             optionalFirst: [marker])
+        try macro.validateDefinition(in: job)
+        for source in [#"[\foo#]\tail"#, #"\tail"#] {
+            job.frames = [TeXFrame(TeXReader(file: "input.tex", text: source), restoreAt: nil)]
+            try job.macroCall(macro)
+            XCTAssertNil(job.frames.last?.verifiedGroups)
+            let payload = try job.unexpandedPayload(allowParagraph: true)
+            XCTAssertFalse(payload.markerFree)
+            XCTAssertEqual(payload.tokens.last?.symbol, marker.symbol)
+            XCTAssertEqual(try job.raw()?.symbol, .control("tail"))
+        }
+    }
+
+    func testFrameBoundaryAndFrameEditsCannotLeakAProof() throws {
+        let job = try setup()
+        let marker = TeXToken(symbol: .character("!", 6), point: job.point)
+        let open = TeXToken(symbol: .character("{", 1), point: job.point)
+        let close = TeXToken(symbol: .character("}", 2), point: job.point)
+        let text = Array(repeating: job.controlToken("same"), count: 9)
+        // The opening belongs to a different frame. The entire middle
+        // expansion is marker-free, but the group also consumes a marker.
+        var macro = TeXMacro(prefix: [], delimiters: [], body: [open] + text + [close], optionalFirst: nil)
+        try macro.validateDefinition(in: job)
+        job.frames = [TeXFrame([marker, close])]
+        try job.macroCall(macro)
+        let middle = try XCTUnwrap(job.frames.last)
+        XCTAssertEqual(middle.verifiedGroups?.markerFree, true)
+        job.frames.append(TeXFrame([open]))
+        XCTAssertFalse(try job.unexpandedPayload(allowParagraph: true).markerFree)
+        middle.tokens = [open] + text + [marker, close]
+        XCTAssertNil(middle.verifiedGroups)
+        middle.cursor = 0
+        job.frames = [middle]
+        XCTAssertFalse(try job.unexpandedPayload(allowParagraph: true).markerFree)
+        try job.macroCall(macro)
+        let frame = try XCTUnwrap(job.frames.last)
+        XCTAssertEqual(frame.verifiedGroups?.markerFree, true)
+        frame.balancedArguments = [:]
+        XCTAssertNil(frame.verifiedGroups)
+    }
+
+    func testOptimizedAndInterpretedDefinitionsHaveTheSameEncodedSpelling() throws {
+        for tail in [String(repeating: "X", count: 2055), "abc#def", #"\token{#}#\relax"#] {
+            let call = #"\result{"# + tail + "}"
+            let fast = try setup()
+            try append(tail, to: fast)
+            let slow = try setup()
+            // Invoke the original replacement ourselves to bypass dispatch.
+            guard case .macro(let add)? = slow.getMeaning(slow.controlToken("Add")) else {
+                return XCTFail("Missing append command")
+            }
+            slow.frames = [TeXFrame(TeXReader(file: "tail.tex", text: call), restoreAt: nil)]
+            try slow.macroCall(add)
+            let first = try slow.take("edef")
+            XCTAssertEqual(first.symbol, .control("edef"))
+            try slow.execute(first)
+            let a = try result(fast), b = try result(slow)
+            XCTAssertEqual(a.body.map(\.symbol), b.body.map(\.symbol))
+            XCTAssertEqual(a.body.map(\.point), b.body.map(\.point))
+            let decoded = a.body.count - a.body.filter { $0.symbol.category == 6 }.count / 2
+            XCTAssertEqual(a.appendUnexpandedTokenCount, decoded)
+        }
+    }
+
+    func testBulkCopyFromUnknownArgumentCannotCertifyAMarker() throws {
+        let job = try setup()
+        let marker = TeXToken(symbol: .character("#", 6), point: job.point)
+        let open = TeXToken(symbol: .character("{", 1), point: job.point)
+        let close = TeXToken(symbol: .character("}", 2), point: job.point)
+        let parameter = [marker, TeXToken(symbol: .character("1", 12), point: job.point)]
+        let tail = Array(repeating: job.controlToken("untouched"), count: 2049) + [marker]
+        job.frames = []
+        try job.installMacroReplacement([job.controlToken("result"), open] + parameter + [close],
+                                        arguments: [tail], balancedArguments: 1, paragraphFreeArguments: 1)
+        XCTAssertNil(job.frames.last?.verifiedGroups)
+        XCTAssertTrue(try job.executeUnexpandedMacroAppend(job.controlToken("Add")))
+        let encoded = try result(job)
+        XCTAssertEqual(encoded.body.suffix(2).map(\.symbol), [marker.symbol, marker.symbol])
+        XCTAssertEqual(encoded.appendUnexpandedTokenCount, 37 + tail.count)
+        XCTAssertEqual(encoded.body.count, 38 + tail.count)
+    }
+
+    func testBulkStepChargesAndCumulativeAllocationAreIndependent() throws {
+        let job = try setup()
+        let inputs = [(1024, 1), (1025, 2), (2049, 3)]
+        for (length, transfers) in inputs {
+            let other = try setup()
+            let before = other.steps
+            other.allocated = 0
+            try append(String(repeating: "A", count: length), to: other)
+            XCTAssertEqual(other.allocated, length + 37)
+            // Read the target and group, transfer the payload, then assign it.
+            XCTAssertEqual(other.steps - before, 1 + 2 + length + transfers + 1)
+            XCTAssertEqual(try result(other).body.count, 37 + length)
+        }
+        job.allocated = 5_000_000 - 2049
+        XCTAssertThrowsError(try append(String(repeating: "A", count: 2049), to: job)) {
+            XCTAssertTrue(String(describing: $0).contains("TeX expansion limit exceeded"))
+        }
+        XCTAssertEqual(try result(job).body.count, 37)
+    }
+
     func testSharedPrefixAndExecutingFrameSurviveLaterAssignments() throws {
         let job = try setup()
         let prefix = try XCTUnwrap(result(job).body.plain)
