@@ -1120,14 +1120,14 @@
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefShipout.swift",
-      "bytes": 5533,
-      "sha256": "5b0b0ea954fbaed0e6132799888eb834e0f3e50ba67492658848580afee63551",
+      "bytes": 6163,
+      "sha256": "0be5c1f8f1868b5fb0c4ca37800d0aa4775a5beccfcc8141016c3523f2e8067d",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/DVIHyperrefSpecial.swift",
-      "bytes": 7801,
-      "sha256": "977be1295ff1fb099f1c4a31667e8c1a6eae16e4dc7889b5ec75635c22d09703",
+      "bytes": 8924,
+      "sha256": "cc8a827c7218767e5eb4fa5508b6f03d3baf28b0e58b199e8c802fb94ccc791b",
       "mode": "100644"
     },
     {
@@ -1648,8 +1648,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineHyperrefShipout.swift",
-      "bytes": 7637,
-      "sha256": "fd69724cdc29713d46b6a6a77eb48a79b569b11f58c1d99b4b2dbee8aec59d63",
+      "bytes": 8115,
+      "sha256": "cc51d6357b674de1476f89b87ce4badb692cad0f7760e5fcbf8c5c3b82f1adf7",
       "mode": "100644"
     },
     {
@@ -3826,8 +3826,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 26697,
-      "sha256": "19c0bbd5c4112b66201688c9b32a1dd037d9eb1361f858c9dd5df1e81959d629",
+      "bytes": 27454,
+      "sha256": "15801759b714a695e7d1e04be0d6ac3ed7652645b7cf3f45a23db5eda712ce66",
       "mode": "100644"
     },
     {
@@ -4810,8 +4810,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HyperrefPackageTests.swift",
-      "bytes": 6651,
-      "sha256": "3b7f2997178985f435ad179cbe5f0a606c17e4d6621477ce08f48590e807c685",
+      "bytes": 7749,
+      "sha256": "bdf2a2eca41650951eec64d6805ec0f2429747649b5f4bbded285441745bee8b",
       "mode": "100644"
     },
     {
@@ -34348,8 +34348,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 32094,
-      "sha256": "2e18227ddf1b3116ea057784f793b03746f5364cab1cef15b64e1dff6dbe555f",
+      "bytes": 32829,
+      "sha256": "ffdee96a83d85dab52cfad0cb3a8e8992786f375e627c9af6f95a4acd375976f",
       "mode": "100644"
     },
     {

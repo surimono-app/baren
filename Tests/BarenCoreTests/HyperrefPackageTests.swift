@@ -94,6 +94,25 @@ final class HyperrefPackageTests: XCTestCase {
         _ = try doc.classicDVI()
     }
 
+    func testShiftedPageDeclarationsUseActualOffsetsBeforeScaling() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let result = try compile(#"\hoffset7pt\voffset-3pt"#, scale: scale)
+            let percent = Int64(scale ?? 100)
+            for page in result.pages {
+                for rule in page.rules where rule.dviHyperref?.isPagePrefix == true {
+                    XCTAssertEqual(rule.xSP, (5_195_039 * percent + 50) / 100)
+                    XCTAssertEqual(rule.ySP, (4_539_679 * percent + 50) / 100)
+                }
+            }
+            let data = try JSONEncoder().encode(result)
+            let restored = try JSONDecoder().decode(PageDocument.self, from: data)
+            XCTAssertEqual(try result.classicDVI(), try restored.classicDVI())
+            let bad = String(decoding: data, as: UTF8.self).replacingOccurrences(of: #""xSP":458752"#, with: #""xSP":458751"#)
+            XCTAssertNotEqual(Data(bad.utf8), data)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(bad.utf8)).classicDVI())
+        }
+    }
+
     func testStandardProfileUsesOnlyTheLoadedPackageDriver() throws {
         for scale in [nil, 80, 137, 200] as [Int?] {
             let classic = try compile(scale: scale)

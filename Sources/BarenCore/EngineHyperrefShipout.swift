@@ -28,6 +28,8 @@ extension EngineJob {
               body[1].symbol == .control("Hy@EveryPageBoxHook"), primitiveName(body[2]) == "box",
               try hasKernelMeaning(body[3], named: "ShipoutBox") else { throw fail(failure, at: source) }
         let depth = saved.count, conditionDepth = conditions.count, mark = events.count
+        let x = state.dimensions["hoffset", default: 0], y = state.dimensions["voffset", default: 0]
+        let offset = x == 0 && y == 0 ? nil : HDvipsPageOffset(xSP: x, ySP: y, percent: readerPageFrame?.percent ?? 100)
         beginGroup(.vbox, semi: false)
         try scanArgument([body[0]]) { try drainStandardOutputActions(allowParagraphReset: true) }
         var patch: DVIHyperrefSpecial?
@@ -39,7 +41,7 @@ extension EngineJob {
                     guard patch == nil, text.utf8.elementsEqual(DVIHyperrefSpecial.distiller.utf8) else {
                         throw fail("Unsupported hdvips page declaration", at: token.point)
                     }
-                    patch = DVIHyperrefSpecial(pagePrefix: false, at: token.point)
+                    patch = DVIHyperrefSpecial(pagePrefix: false, offset: offset, at: token.point)
                 case "begingroup", "let", "relax": try execute(token)
                 case "endgroup" where saved.count > depth + 1: try execute(token)
                 default: throw fail(failure, at: token.point)
@@ -78,7 +80,8 @@ extension EngineJob {
                         if step < required.count, text.utf8.elementsEqual(required[step].utf8) {
                             step += 1
                             if step == required.count {
-                                hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true, at: token.point)
+                                hdvipsFirstPage = DVIHyperrefSpecial(pagePrefix: true,
+                                    offset: hdvipsPagePatches[0].pageOffset, at: token.point)
                             }
                         } else if step == required.count, let stock = try dviPaperSpecial(text, at: token.point) {
                             let size = PDFMediaRegisters(width: stock.widthSP, height: stock.heightSP)
@@ -114,12 +117,14 @@ extension EngineJob {
         guard let first = hdvipsFirstPage, hdvipsPagePatches.count == count else {
             throw fail("Missing hdvips declarations at physical shipout")
         }
-        let origin = PageCoordinateOrigin.physicalOneInchSP
+        let offset = hdvipsPagePatches[index].pageOffset
+        let originX = PageCoordinateOrigin.physicalOneInchSP + (offset?.xSP ?? 0)
+        let originY = PageCoordinateOrigin.physicalOneInchSP + (offset?.ySP ?? 0)
         page.trackPaintOrder()
         var prefix: [PaintStep] = []
         for item in index == 0 ? [first, hdvipsPagePatches[index]] : [hdvipsPagePatches[index]] {
             prefix.append(PaintStep(kind: "rule", index: page.rules.count))
-            page.rules.append(PageRule(xSP: origin, ySP: origin, widthSP: 0, heightSP: 0, dviHyperref: item))
+            page.rules.append(PageRule(xSP: originX, ySP: originY, widthSP: 0, heightSP: 0, dviHyperref: item))
         }
         page.paintOrder = prefix + (page.paintOrder ?? [])
     }

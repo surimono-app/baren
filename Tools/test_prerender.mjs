@@ -43,6 +43,22 @@ test('hdvips uses final byte names, sheet coordinates and separate fragment ids'
   const scaled = structuredClone(first);
   for (const r of scaled.rules) r.xSP = r.ySP = 3789030;
   assert.match(await prerenderHTML(wrapped([scaled])), /data-baren-hdvips-docinfo="default"/);
+  const shifted = structuredClone(first);
+  for (const r of shifted.rules) {
+    r.xSP = 5195039; r.ySP = 4539679;
+    r.dviHyperref.pageOffset = {xSP:458752, ySP:-196608, percent:100};
+  }
+  assert.match(await prerenderHTML(wrapped([shifted, next])), /data-baren-hdvips-docinfo="default"/);
+  for (const invalid of [
+    page => { page.rules[0].dviHyperref.pageOffset.xSP -= 1; },
+    page => { page.rules[0].dviHyperref.pageOffset.percent = 200; },
+    page => { page.rules[0].dviHyperref.pageOffset = null; },
+    page => { page.rules[1].xSP += 1; page.rules[1].dviHyperref.pageOffset.xSP += 1; },
+  ]) {
+    const bad = structuredClone(shifted);
+    invalid(bad);
+    await assert.rejects(() => prerenderHTML(wrapped([bad])));
+  }
   const duplicatePrefix = structuredClone(first);
   duplicatePrefix.paintOrder.push({kind:'rule', index:0});
   for (const pages of [[duplicatePrefix], [scaled, next], [next], [first, first], [headerPage('packageProlog')], [first, headerPage()],

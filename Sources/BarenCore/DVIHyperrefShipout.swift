@@ -14,25 +14,37 @@ final class DVIHyperrefShipout {
 
     init?(_ document: PageDocument) throws {
         var prologs = 0, packageCount = 0, distillers = 0
-        var prefixOrigin: Int64?
+        var prefixScale: Int64?
         var first: DVIHyperrefSpecial?
         for page in document.pages {
+            var pagePrefix: DVIHyperrefSpecial?
             for rule in page.rules {
                 guard let special = rule.dviHyperref else { continue }
                 first = first ?? special
                 if special.isPagePrefix {
-                    let inch = PageCoordinateOrigin.physicalOneInchSP
-                    let origin = rule.xSP
-                    guard origin == rule.ySP, origin == (prefixOrigin ?? origin),
-                          origin > 0, origin <= 2 * inch else {
-                        throw BarenError("Invalid hdvips declaration origin")
+                    let scale: Int64
+                    if let offset = special.pageOffset {
+                        try offset.check(x: rule.xSP, y: rule.ySP)
+                        scale = offset.percent
+                    } else {
+                        let inch = PageCoordinateOrigin.physicalOneInchSP
+                        let origin = rule.xSP
+                        guard origin == rule.ySP, origin > 0, origin <= 2 * inch else {
+                            throw BarenError("Invalid hdvips declaration origin")
+                        }
+                        scale = (origin * 100 + inch / 2) / inch
+                        guard scale >= 80, (inch * scale + 50) / 100 == origin else {
+                            throw BarenError("Invalid hdvips declaration scale")
+                        }
                     }
-                    // The Reader scales all absolute positions uniformly.
-                    let scale = (origin * 100 + inch / 2) / inch
-                    guard scale >= 80, (inch * scale + 50) / 100 == origin else {
-                        throw BarenError("Invalid hdvips declaration scale")
+                    guard scale == (prefixScale ?? scale),
+                          pagePrefix == nil || pagePrefix?.pageOffset == special.pageOffset else {
+                        throw BarenError("Inconsistent hdvips declaration origin")
                     }
-                    prefixOrigin = origin
+                    pagePrefix = special
+                    prefixScale = scale
+                } else if special.pageOffset != nil {
+                    throw BarenError("Unexpected hdvips shipout offset")
                 }
                 switch special.kind {
                 case .prolog: prologs += 1

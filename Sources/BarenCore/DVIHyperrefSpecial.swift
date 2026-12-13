@@ -59,11 +59,34 @@ extension HyperrefDestinationName {
     }
 }
 
+// The DVI origin is one inch plus the physical page's TeX offsets.
+// Keep the unscaled inputs only for shifted pages. A Reader scales the
+// entire coordinate once, including negative origins.
+struct HDvipsPageOffset: Codable, Equatable, Sendable {
+    let xSP, ySP, percent: Int64
+
+    func check(x: Int64, y: Int64) throws {
+        let limit: Int64 = 1_073_741_823
+        guard (-limit...limit).contains(xSP), (-limit...limit).contains(ySP),
+              xSP != 0 || ySP != 0, (80...200).contains(percent) else {
+            throw BarenError("Invalid hdvips shipout offset")
+        }
+        func scaledOrigin(_ delta: Int64) -> Int64 {
+            let raw = (PageCoordinateOrigin.physicalOneInchSP + delta) * percent
+            return (raw + (raw < 0 ? -50 : 50)) / 100
+        }
+        guard x == scaledOrigin(xSP), y == scaledOrigin(ySP) else {
+            throw BarenError("Invalid shifted hdvips declaration origin")
+        }
+    }
+}
+
 /// Finite hdvips operations. No raw PostScript is stored in a document.
 /// Use a shared immutable payload so ordinary PageRules stay small.
 public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
+            && lhs.pageOffset == rhs.pageOffset
     }
 
     public enum Kind: String, Codable, Sendable {
@@ -76,12 +99,14 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public let nameHex: String?
     public let source: SourcePoint
 
+    let pageOffset: HDvipsPageOffset?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
     // This fixed group consists of pdfmark setup, the default document
     // information and the position procedures, in that exact order. Only
     // the checked shipout path can construct it from TeX input.
-    init(pagePrefix first: Bool, at source: SourcePoint) {
+    init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil, at source: SourcePoint) {
+        pageOffset = offset
         self.source = source
         kind = first ? .packageProlog : .distiller
         operand = nil
@@ -96,6 +121,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     static let prolog = "! /DvipsToPDF{72.27 mul Resolution div} def/PDFToDvips{72.27 div Resolution mul} def/BPToDvips{72 div Resolution mul}def product (Ghostscript) search {pop pop pop revision 927 gt}{pop false} ifelse{/BorderArrayPatch{} def}{/BorderArrayPatch{[exch{dup dup type/integertype eq exch type/realtype eq or{BPToDvips}if}forall]}def} ifelse /HyperBorder {1 PDFToDvips} def/H.V {pdf@hoff pdf@voff null} def/H.B {/Rect[pdf@llx pdf@lly pdf@urx pdf@ury]} def/H.S {currentpoint HyperBorder add /pdf@lly exch def dup DvipsToPDF 72 add /pdf@hoff exch def HyperBorder sub /pdf@llx exch def} def/H.L {2 sub dup/HyperBasePt exch def PDFToDvips /HyperBaseDvips exch def currentpoint HyperBaseDvips sub /pdf@ury exch def/pdf@urx exch def} def/H.A {H.L currentpoint exch pop vsize 72 sub exch DvipsToPDF HyperBasePt sub sub /pdf@voff exch def} def/H.R {currentpoint HyperBorder sub /pdf@ury exch def HyperBorder add /pdf@urx exch def currentpoint exch pop vsize 72 sub exch DvipsToPDF sub /pdf@voff exch def} def"
 
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
+        pageOffset = nil
         self.source = source
         switch command {
         case nil: kind = .prolog; operand = nil; nameHex = nil

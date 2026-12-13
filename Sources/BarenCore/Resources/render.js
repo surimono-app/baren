@@ -56,16 +56,28 @@
     const prefix = new Set();
     const packageUsed = [...unpainted].some(r => r.dviHyperref?.kind === "packageProlog");
     if (packageUsed) {
-      let origin;
+      let documentScale;
       doc.pages.forEach((page, index) => {
+        let originX, originY;
         const expected = index === 0 ? ["packageProlog", "distiller"] : ["distiller"];
         expected.forEach((kind, i) => {
           const item = page.paintOrder?.[i];
           const r = item?.kind === "rule" ? page.rules?.[item.index] : null;
-          origin ??= r?.xSP;
-          const scale = Math.round(origin * 100 / 4736287);
-          if (r?.dviHyperref?.kind !== kind || r.xSP !== origin || r.ySP !== origin ||
-              !(scale >= 80 && scale <= 200 && origin === Math.round(4736287 * scale / 100)) ||
+          const offset = r?.dviHyperref?.pageOffset;
+          let x = 0, y = 0, scale = Math.round(r?.xSP * 100 / 4736287);
+          if (offset !== undefined) {
+            if (!offset || ![offset.xSP, offset.ySP].every(n => Number.isInteger(n) && Math.abs(n) <= 1073741823) ||
+                (offset.xSP === 0 && offset.ySP === 0)) throw new Error("Invalid hdvips shipout offset");
+            x = offset.xSP; y = offset.ySP; scale = offset.percent;
+          }
+          originX ??= x; originY ??= y; documentScale ??= scale;
+          const scaled = delta => {
+            const raw = (4736287 + delta) * scale;
+            return Math.sign(raw) * Math.round(Math.abs(raw) / 100);
+          };
+          if (r?.dviHyperref?.kind !== kind || x !== originX || y !== originY ||
+              !Number.isInteger(scale) || scale < 80 || scale > 200 || scale !== documentScale ||
+              r.xSP !== scaled(x) || r.ySP !== scaled(y) ||
               (page.dviBoxRanges?.[0]?.first ?? expected.length) < expected.length) {
             throw new Error("Invalid hdvips page prefix");
           }
@@ -93,7 +105,7 @@
     }
     function consume(r, page) {
       const item = r.dviHyperref;
-      if (!item || Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
+      if (!item || (item.pageOffset !== undefined && !prefix.has(r)) || Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
           r.fillRGB != null || r.fillRGBComponents != null) throw new Error("Invalid hdvips carrier");
       unit(r.xSP, "hdvips x"); unit(r.ySP, "hdvips y");
       if (!unpainted.delete(r)) throw new Error("Repeated hdvips paint operation");
