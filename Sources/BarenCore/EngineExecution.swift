@@ -809,7 +809,7 @@ extension EngineJob {
             updateOutputColumnDimensions()
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
         case "DeclareOldFontCommand":
-            guard !document else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
+            guard canUsePreambleCommands else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
             let target = TeXSymbol.control(try register(argument()))
             let text = try argument()
             let math = try argument()

@@ -63,6 +63,35 @@ final class MathAlphabetSwitchTests: XCTestCase {
                        ["cmmi10", "cmbx10", "cmmi10", "cmmi10", "cmsy10"])
     }
 
+    func testOldFontCommandStaysAvailableThroughTheBeginDocumentHook() throws {
+        let definition = #"\DeclareOldFontCommand{\trialswitch}{\normalfont\bfseries}{\mathbf}"#
+        let body = #"\noindent X{\trialswitch Y}Z $ {\trialswitch AB}x$"#
+        let reference = try compile(body, declarations: definition)
+        let hooks = [
+            #"\AddToHook{begindocument/before}{"# + definition + "}",
+            #"\AtBeginDocument{"# + definition + "}",
+            #"\AddToHook{begindocument}{\ifdefined\trialswitch\else "# + definition + #"\fi}"#
+        ]
+        let expected = reference.document.pages.flatMap(\.runs)
+        XCTAssertEqual(expected.compactMap(\.texFont), ["cmr10", "cmbx10", "cmr10", "cmbx10", "cmbx10", "cmmi10"])
+        for hook in hooks {
+            let output = try compile(body, declarations: hook)
+            let runs = output.document.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.compactMap(\.texFont), expected.compactMap(\.texFont), hook)
+            XCTAssertEqual(runs.map(\.xSP), expected.map(\.xSP), hook)
+            XCTAssertEqual(runs.map(\.ySP), expected.map(\.ySP), hook)
+        }
+    }
+
+    func testOldFontDeclarationStillRetiresBeforeBeginDocumentEnd() throws {
+        let definition = #"\DeclareOldFontCommand{\trialswitch}{\bfseries}{\mathbf}"#
+        let hook = #"\AddToHook{begindocument/end}{"# + definition + "}"
+        XCTAssertThrowsError(try compile("X", declarations: hook)) {
+            XCTAssertTrue(String(describing: $0).contains("DeclareOldFontCommand can be used only in the preamble"))
+        }
+        XCTAssertThrowsError(try compile("X", declarations: #"\AtBeginDocument{\DeclareOldFontCommand{\bad}{#1}{\mathbf}}"#))
+    }
+
     func testDeclarationRejectsParameterAndLateDefinition() throws {
         XCTAssertThrowsError(try compile("p", declarations: #"\DeclareOldFontCommand{\bad}{#1}{\mathrm}"#))
         XCTAssertThrowsError(try compile(#"\DeclareOldFontCommand{\late}{\bfseries}{\mathbf}"#))
