@@ -890,18 +890,21 @@ final class EngineJob {
                 if scalar.value > 127, try queueUnicodeTextCommand(scalar, category: category, at: token.point) { continue }
                 try writeScalar(scalar, at: token.point)
                 // Regular tokens on one physical line have the same output
-                // provenance. Leave cancellation, step and output limits to
-                // the ordinary path at their exact source position.
+                // provenance. A deadline poll must not split this event or
+                // re-enter the paragraph probe in the middle of a word.
+                // The ordinary path still diagnoses step and output limits.
                 // A skipped space in vertical mode must not consume the
                 // character which starts a paragraph and triggers everypar.
                 if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
-                    let limit = min(cancellationCheckAt - steps - 1, stepLimit - steps - 1,
-                                    Self.outputLimit - outputBytes)
-                    if let run = frame.appendLiteralRun(to: &pending, after: token.point,
-                                                         categories: state.categories, limit: limit) {
-                        steps += run.count
+                    while true {
+                        let untilPoll = cancellationCheckAt - steps
+                        let limit = min(untilPoll, stepLimit - steps - 1, Self.outputLimit - outputBytes)
+                        guard let run = frame.appendLiteralRun(to: &pending, after: token.point,
+                                                               categories: state.categories, limit: limit) else { break }
+                        try spend(run.count)
                         outputBytes += run.count
                         point = run.last
+                        if run.count < untilPoll { break }
                     }
                 }
                 continue

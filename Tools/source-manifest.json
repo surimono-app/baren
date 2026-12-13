@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 100795,
-      "sha256": "27b99c832a07afa90551032269fe62596e846e54bcebd6acc25f18c53b6ba31d",
+      "bytes": 101009,
+      "sha256": "a135310cc349167f27a458d315826bc81a6a07a8511b51b38ac45b7a2d9e3a47",
       "mode": "100644"
     },
     {
@@ -4914,6 +4914,12 @@
       "path": "Tests/BarenCoreTests/LiteralMacroAppendTests.swift",
       "bytes": 9995,
       "sha256": "2ea7e4329e9be1e9b496190c18b0e90bdf1d55a83b22317fe2e7df2158d6ff73",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/LiteralProvenanceTests.swift",
+      "bytes": 2096,
+      "sha256": "7b4fa31e439b0b1cc7c6f0450ce45f1fa999643172f2f3692a78c9ce7c368558",
       "mode": "100644"
     },
     {
