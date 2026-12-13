@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/base/fontmath.ltx": "d7368515628e9e6e4ede13eb985e6ad3dccab6976c023a1bef45e60acf0dc4cc",
+      "tex/latex/amsmath/amsmath.sty": "bcb034eb1b9ba90d62b9c33bb3d20ce3c906d00ae74a9f9baef81ddf14168458",
+      "tex/latex/amsmath/amsbsy.sty": "ba6ab1d66a795b46adb26b1b5e329b608a6f459ce23c8194e78125254469e31e",
+      "tex/latex/amsfonts/amssymb.sty": "70838b061b56569dd3ed9f339b1bdd1c78ba185de49f27ceae331c97f48b5986",
+      "tex/latex/amsfonts/amsfonts.sty": "dab8b0e621267acfd89736cf97bdcc02647c545c0719c4997be8a7d1bf98f9c3"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "ams.tex": {
+      "sha256": "1d801c61548be4e92294b7d5de517367bf59c8aa92c1be2d7dacdf763d648801",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "binary.tex": {
+      "sha256": "042477b365727f768a6353f81ced531b31e3301af6e52b7668d049b4c17bc1e9",
+      "exit": 0,
+      "trace": [
+        "SYM=triangleleft=\\mathchar\"212F",
+        "SYM=triangleright=\\mathchar\"212E",
+        "SYM=bigtriangleup=\\mathchar\"2234",
+        "SYM=bigtriangledown=\\mathchar\"2235",
+        "SYM=varbigtriangleup=\\mathchar\"2234",
+        "SYM=varbigtriangledown=\\mathchar\"2235",
+        "SYM=land=\\mathchar\"225E",
+        "SYM=lor=\\mathchar\"225F",
+        "SYM=sqcap=\\mathchar\"2275",
+        "SYM=sqcup=\\mathchar\"2274",
+        "SYM=uplus=\\mathchar\"225D",
+        "SYM=amalg=\\mathchar\"2271",
+        "SYM=wr=\\mathchar\"226F",
+        "SYM=bigcirc=\\mathchar\"220D",
+        "SYM=setminus=\\mathchar\"226E"
+      ],
+      "errors": []
+    },
+    "harpoons.tex": {
+      "sha256": "9665431f858b33115576d42f1d27c27df22c629bf329b19c92f12ba4247e458b",
+      "exit": 0,
+      "trace": [
+        "SYM=smile=\\mathchar\"315E",
+        "SYM=frown=\\mathchar\"315F",
+        "SYM=leftharpoonup=\\mathchar\"3128",
+        "SYM=leftharpoondown=\\mathchar\"3129",
+        "SYM=rightharpoonup=\\mathchar\"312A",
+        "SYM=rightharpoondown=\\mathchar\"312B"
+      ],
+      "errors": []
+    },
+    "meaning.tex": {
+      "sha256": "7ba45f2b5c6a4b8d701273551321278488896ec7511e42a2fa03dadab5b0d132",
+      "exit": 0,
+      "trace": [
+        "SYM=macro:->\\protect \\stackrel  ",
+        "SYM=\\mathchar\"226E/\\mathchar\"321C",
+        "SYM=restored",
+        "SYM=owns",
+        "SYM=and"
+      ],
+      "errors": []
+    },
+    "notation.tex": {
+      "sha256": "99eb1b0bb3987f56133d4ba42ee3a3c87008be394718b08cfbf88fb14252e9c3",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "orders.tex": {
+      "sha256": "15aa94d8331cedb9dd55cd0152900f52efe062a96fbe8e1d48b173fb1ba31303",
+      "exit": 0,
+      "trace": [
+        "SYM=sqsubseteq=\\mathchar\"3276",
+        "SYM=sqsupseteq=\\mathchar\"3277",
+        "SYM=dashv=\\mathchar\"3261",
+        "SYM=vdash=\\mathchar\"3260",
+        "SYM=nearrow=\\mathchar\"3225",
+        "SYM=searrow=\\mathchar\"3226",
+        "SYM=nwarrow=\\mathchar\"322D",
+        "SYM=swarrow=\\mathchar\"322E"
+      ],
+      "errors": []
+    },
+    "relations.tex": {
+      "sha256": "754b944e51a4c2545342f800128f1a3689a4df1d4ee30d1d75ef119319000f3e",
+      "exit": 0,
+      "trace": [
+        "SYM=succ=\\mathchar\"321F",
+        "SYM=prec=\\mathchar\"321E",
+        "SYM=succeq=\\mathchar\"3217",
+        "SYM=preceq=\\mathchar\"3216",
+        "SYM=ni=\\mathchar\"3233",
+        "SYM=owns=\\mathchar\"3233",
+        "SYM=gg=\\mathchar\"321D",
+        "SYM=ll=\\mathchar\"321C",
+        "SYM=asymp=\\mathchar\"3210"
+      ],
+      "errors": []
+    },
+    "script.tex": {
+      "sha256": "b4c7985166ec0230afc5528cd27c283aeea3dffc77979e5ddab3b4ac25e92ae2",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "stack-types.tex": {
+      "sha256": "b3ff6992cd0ed7e5b9465e3e3fa9be84dce9caef2219822afbf29f2598baaec1",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "stack.tex": {
+      "sha256": "a1b0fc597a434eeb95375b40956f98573e590c1f759011ea145b1120d3655878",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    }
+  }
+}

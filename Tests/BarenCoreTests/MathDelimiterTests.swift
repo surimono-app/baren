@@ -161,4 +161,24 @@ final class MathDelimiterTests: XCTestCase {
             XCTAssertNil(item.mathCharacter(includingScripts: true))
         }
     }
+
+    func testSetDifferenceKeepsItsBinaryClassAndExtractionText() throws {
+        let difference = try math(#"A\setminus B"#)
+        let slot = try math(#"A\mathchar"226E B"#)
+        XCTAssertEqual(difference.runs, slot.runs)
+        XCTAssertEqual(difference.widthSP, slot.widthSP)
+        XCTAssertEqual(difference.runs.map(\.text), ["A", "∖", "B"])
+        XCTAssertEqual(difference.runs[1].texFont, "cmsy10")
+        XCTAssertEqual(difference.runs[1].texSlot, 110)
+        XCTAssertGreaterThan(difference.widthSP, try math(#"A{\setminus}B"#).widthSP)
+    }
+
+    func testSharedBinaryAndRelationSlotsHaveStableText() throws {
+        let symbols = try math(#"\land\wedge\lor\vee\ni\owns\bigtriangleup\varbigtriangleup"#)
+        XCTAssertEqual(symbols.runs.map(\.text).joined(), "∧∧∨∨∋∋△△")
+        let harpoons = try math(#"\leftharpoonup\leftharpoondown\rightharpoonup\rightharpoondown"#)
+        XCTAssertEqual(harpoons.runs.map(\.text).joined(), "↼↽⇀⇁")
+        XCTAssertEqual(harpoons.runs.map(\.texSlot), [40, 41, 42, 43])
+        XCTAssertTrue(harpoons.runs.allSatisfy { $0.texFont == "cmmi10" })
+    }
 }

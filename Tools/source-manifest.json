@@ -634,8 +634,8 @@
     },
     {
       "path": "Notices/LaTeX-kernel-math.md",
-      "bytes": 1931,
-      "sha256": "572bf91327c0533ad9959d837b331652a641cc46526635928def53b2ca690c5a",
+      "bytes": 2198,
+      "sha256": "7fd54013c8f76c24af9008105251aea2bff0830e0defc1abf2bcea9fb27e3436",
       "mode": "100644"
     },
     {
@@ -1732,8 +1732,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 13497,
-      "sha256": "f65d47fe420dae3d4ac29c8dcd545f73fca469751a1e88ea5fe0680366a69905",
+      "bytes": 13793,
+      "sha256": "0d54c80fc40fedbca2a04450c985f5544694ec56a3bf9298ba5045531172cf36",
       "mode": "100644"
     },
     {
@@ -2386,8 +2386,8 @@
     },
     {
       "path": "Sources/BarenCore/MathSymbols.swift",
-      "bytes": 5492,
-      "sha256": "ed28a8825a990f60486c45df6c46ffea70f37fa1ef8724f0bfc969ab3491b58b",
+      "bytes": 7478,
+      "sha256": "01e1ba6daa647be96b80d6bacd3fee2d1a8f82414f1aac327ad629ef48700676",
       "mode": "100644"
     },
     {
@@ -5008,8 +5008,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathDelimiterTests.swift",
-      "bytes": 9240,
-      "sha256": "f2fda0a1a4117c639daa2e5fb892e221258304d76ffbda351c0097e3fd902dbd",
+      "bytes": 10382,
+      "sha256": "3a9fe73365a08dd8d92a37a36a5a4a5eed3ee0589381a5b4c02f7be210784251",
       "mode": "100644"
     },
     {
@@ -18819,6 +18819,78 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-binary-relations/README.md",
+      "bytes": 613,
+      "sha256": "fad6e438374721e0d0c0f06156a7801d663e6f84622f5809f872bfdd51ee357b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/ams.tex",
+      "bytes": 308,
+      "sha256": "1d801c61548be4e92294b7d5de517367bf59c8aa92c1be2d7dacdf763d648801",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/binary.tex",
+      "bytes": 1118,
+      "sha256": "042477b365727f768a6353f81ced531b31e3301af6e52b7668d049b4c17bc1e9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/expected.json",
+      "bytes": 4584,
+      "sha256": "327dfafb63f8e0dea95413aacbd6b9b7f518f497faa7cc17d766492700ab96d0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/harpoons.tex",
+      "bytes": 578,
+      "sha256": "9665431f858b33115576d42f1d27c27df22c629bf329b19c92f12ba4247e458b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/meaning.tex",
+      "bytes": 505,
+      "sha256": "7ba45f2b5c6a4b8d701273551321278488896ec7511e42a2fa03dadab5b0d132",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/notation.tex",
+      "bytes": 251,
+      "sha256": "99eb1b0bb3987f56133d4ba42ee3a3c87008be394718b08cfbf88fb14252e9c3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/orders.tex",
+      "bytes": 598,
+      "sha256": "15aa94d8331cedb9dd55cd0152900f52efe062a96fbe8e1d48b173fb1ba31303",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/relations.tex",
+      "bytes": 536,
+      "sha256": "754b944e51a4c2545342f800128f1a3689a4df1d4ee30d1d75ef119319000f3e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/script.tex",
+      "bytes": 257,
+      "sha256": "b4c7985166ec0230afc5528cd27c283aeea3dffc77979e5ddab3b4ac25e92ae2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/stack-types.tex",
+      "bytes": 256,
+      "sha256": "b3ff6992cd0ed7e5b9465e3e3fa9be84dce9caef2219822afbf29f2598baaec1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-binary-relations/stack.tex",
+      "bytes": 252,
+      "sha256": "a1b0fc597a434eeb95375b40956f98573e590c1f759011ea145b1120d3655878",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-delimiters/README.md",
       "bytes": 1407,
       "sha256": "9dca209ae2fdfeeffeae9ef084546baec014f6c825a946aa3fb100672d280f5f",
@@ -32484,6 +32556,12 @@
       "path": "Tools/verify_math_alphabet_switches.py",
       "bytes": 1564,
       "sha256": "7cfe34095b83aa09b57b5ee521ebb226caa22177ecd0d325295a3d3035348033",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_binary_relations.py",
+      "bytes": 1574,
+      "sha256": "34b9a63882c6eaa03440400891bc111226746194be6429126ae3abcf1bbb7f4b",
       "mode": "100644"
     },
     {
