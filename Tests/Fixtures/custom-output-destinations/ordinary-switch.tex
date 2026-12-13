@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\setbox0\box255\global\output\SavedOutput}
+\begin{document}
+\noindent A\label{a}\newpage\noindent B\label{a}
+\newpage\output\SavedOutput
+\end{document}

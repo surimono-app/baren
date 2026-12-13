@@ -95,11 +95,11 @@ def compare(cli, wasm, dist, folder, source, expected, pages, profile):
     return dict(row, nativeWasmMatch=True)
 
 
-def verify(cli, wasm, dist, work):
-    frozen = json.loads((FIXTURES / 'expected.json').read_bytes())
+def verify(cli, wasm, dist, work, fixtures=FIXTURES):
+    frozen = json.loads((fixtures / 'expected.json').read_bytes())
     for name, digest in frozen['reference']['sources'].items():
         check(sha(dist / name) == digest, 'Different reference source: ' + name)
-    inputs = {p.name: p for p in FIXTURES.glob('*.tex')}
+    inputs = {p.name: p for p in fixtures.glob('*.tex')}
     check(inputs.keys() == frozen['cases'].keys() and inputs, 'Unexpected fixture set')
     rows = []
     with reference_runtime(dist, bundled_fonts=False) as runtime:
@@ -119,14 +119,18 @@ def verify(cli, wasm, dist, work):
                 allChecksPass=all(row.get('nativeWasmMatch') for row in rows))
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(fixtures=FIXTURES, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     for option in ('cli', 'texmf-dist', 'wasm', 'keep'):
         parser.add_argument('--' + option, type=lambda arg: Path(arg).resolve(), required=option != 'keep')
     args = parser.parse_args()
-    with TemporaryDirectory(prefix='baren-math-labels-') as tmp:
+    with TemporaryDirectory(prefix='baren-box-labels-') as tmp:
         if args.keep:
             args.keep.mkdir(parents=True, exist_ok=False)
-        report = verify(args.cli, args.wasm, args.texmf_dist, args.keep or Path(tmp))
+        report = verify(args.cli, args.wasm, args.texmf_dist, args.keep or Path(tmp), fixtures)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)
+
+
+if __name__ == '__main__':
+    main()

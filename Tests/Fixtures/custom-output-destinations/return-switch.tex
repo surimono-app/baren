@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\count9=0
+\output{\global\output\SavedOutput\unvbox255}
+\begin{document}
+\noindent Ag\label{a}\newpage\noindent Bg\label{b}
+\newpage\output\SavedOutput
+\end{document}

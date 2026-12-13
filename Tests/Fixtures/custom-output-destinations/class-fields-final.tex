@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\def\ps@probe{\def\@oddhead{Header \thepage\hfil}\let\@evenhead\@oddhead\def\@oddfoot{\hfil Footer \thepage}\let\@evenfoot\@oddfoot}\pagestyle{probe}
+\output{\the\SavedOutput\typeout{POST:\thepage}}
+\begin{document}
+\noindent Ag\label{a}\newpage\noindent Bg\label{b}
+\end{document}

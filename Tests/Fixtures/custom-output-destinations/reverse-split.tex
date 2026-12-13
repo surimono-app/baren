@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\setbox8=\vsplit255 to 12pt\shipout\box255\shipout\box8}
+\begin{document}
+\noindent Ag\label{a}\par\noindent Bg\label{b}
+\newpage\output\SavedOutput
+\end{document}

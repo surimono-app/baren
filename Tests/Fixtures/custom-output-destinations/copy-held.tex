@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\newbox\hold
+\output{\ifvoid\hold\global\setbox\hold\box255\else\shipout\copy\hold\shipout\box255\fi}
+\begin{document}
+\noindent A\label{a}\newpage\noindent B\label{b}
+\newpage\output\SavedOutput
+\end{document}

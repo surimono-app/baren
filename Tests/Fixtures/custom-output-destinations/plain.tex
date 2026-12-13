@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{plain}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\the\SavedOutput\typeout{POST:\thepage}}
+\begin{document}
+\noindent Ag\label{a}\newpage\noindent Bg\label{b}
+\newpage\output\SavedOutput
+\end{document}

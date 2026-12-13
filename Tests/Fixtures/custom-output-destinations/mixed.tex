@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\ifnum\count0=1 \@makecol\@outputpage\else\shipout\box255\fi}
+\begin{document}
+\noindent A\label{first}\newpage\noindent B\label{second}
+\newpage\output\SavedOutput
+\end{document}

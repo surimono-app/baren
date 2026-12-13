@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\@makecol\@outputpage}
+\begin{document}
+\noindent Pg\par\vbox{\hbox{Ag}\label{a}\kern4pt\hbox{Xg}}
+\newpage\output\SavedOutput
+\end{document}

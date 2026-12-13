@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\nofiles\count9=0
+\output{\ifnum\count9=0 \global\count9=1\setbox2\box255\else\shipout\box255\fi}
+\begin{document}
+\noindent Ag\label{a}\newpage\noindent Bg\label{a}
+\newpage\output\SavedOutput
+\end{document}

@@ -1,0 +1,2650 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/l3backend/l3backend-dvips.def": "3ffeb954071101c10422995800913dec324c06acc25f1d151bf56d849f1ad511"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "adjacent.tex": {
+      "sha256": "a6733360299a1de87774909fc917a4ce475891591d15ce017b3109a7a287319c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{c}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "da041d3092e08d080751700b1f4f6f261516f21f2421ad6b83dd3b59b8c1fc01",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "c",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "append-output.tex": {
+      "sha256": "a1adeca9d9d49ed823bcd3e0403d1f06672a3d91e585d86ee1de4b165d893f3a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "ab80528492a6694be805715565990e40db6d12247dd082ec6a069248223a0ecf",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 32,
+      "rules": 0,
+      "rejection": null
+    },
+    "attach-cut.tex": {
+      "sha256": "f957097e7caeda5e7d82c3605846ed030660dbb33770089b4f54397bafd482ac",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{x}{{}{1}{}{}{}}",
+        "\\newlabel{y}{{}{1}{}{}{}}",
+        "\\newlabel{head}{{}{1}{}{}{}}",
+        "\\newlabel{z}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "053c354d15db07810595f330ba7f898ad325d47849766f2e9ec0a1dd70d10882",
+      "markers": [
+        [
+          1,
+          "x",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "y",
+          5528183,
+          6571295
+        ],
+        [
+          2,
+          "head",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "z",
+          5537284,
+          6050648
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 7,
+      "rules": 0,
+      "rejection": null
+    },
+    "class-fields-final.tex": {
+      "sha256": "7ce7a643f3b3790d73c92e915ef6b4e4d8a136c99823cbc452d83318852a6b20",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "ab80528492a6694be805715565990e40db6d12247dd082ec6a069248223a0ecf",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 32,
+      "rules": 0,
+      "rejection": null
+    },
+    "class-fields.tex": {
+      "sha256": "6af9bce2134998862eb8025df26708bda201a066f017e363307e19a6a71cae2e",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "ab80528492a6694be805715565990e40db6d12247dd082ec6a069248223a0ecf",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 32,
+      "rules": 0,
+      "rejection": null
+    },
+    "combine-same-key.tex": {
+      "sha256": "dc789e9e134851dfec98ecc8e3f4390138a09fae3fceab7a0e2fd9490179050c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d7be84e816e882f8ee7e9df9ec3e016a64c646104e9898a611a465d88b34e3b1",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5528183,
+          41501983
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "combine.tex": {
+      "sha256": "6cfca982fe9eed458eedfc1e04fb85638ae2e80bc9bb75d3340d8c59f8fa1f34",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d7be84e816e882f8ee7e9df9ec3e016a64c646104e9898a611a465d88b34e3b1",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5528183,
+          41501983
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "copy-held.tex": {
+      "sha256": "ca95105cae8726987ae50a86f2aaf4c565a8783126f3617128f1df08d1052e6c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "1e94ba6cb568d35c1f4020aa6d44f504cbea4a5336e2ee523eaecd92d6213976",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "b",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "copy.tex": {
+      "sha256": "e0c756e369d54f017c4abf3cc84f121ba528ef396c72e404f4678f20cbdeba35",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d0290a5b250f4dfe38c5c79d85d254539982a23f81e143fcde1fee99f76e82a8",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "direct.tex": {
+      "sha256": "7a407f9a17a85f8d2f57cf3df1ef09cdfad56beaed2bcff3c5325749abcdb58a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d0290a5b250f4dfe38c5c79d85d254539982a23f81e143fcde1fee99f76e82a8",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "discard-first-cut.tex": {
+      "sha256": "cb67521a23bbcd0482a23d28765875c8b98e4771135d9330450ac11d8eb26b85",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{c}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "6df3aa2787f4b2a04567a3076ae642aa7767d07a9ce1053b20064e5a29ace24e",
+      "markers": [
+        [
+          1,
+          "b",
+          5528183,
+          5391647
+        ],
+        [
+          2,
+          "c",
+          5537284,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "discard.tex": {
+      "sha256": "f0e56e776351e8b8c57f5d9a4c8c2e49a5c38a84db247f976ad44e3e5de77a7c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "900670b194c70f1233d516b1618f063b01f5366e49bbc62a0239cb421d32e946",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 1,
+      "rules": 0,
+      "rejection": null
+    },
+    "duplicate-copy.tex": {
+      "sha256": "a519cc87845662c42fd419ab4cee85016f8a3cec496368f1c177ca91e833139a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "2343b3a1054b9917a9456d64080eb06c4a3a50f6900e827ebc97941c03c63c79",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "b",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 12,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in custom native output"
+    },
+    "duplicate-repack.tex": {
+      "sha256": "20e64b122c0b920033986df882ff5019bbef202d587436fe65bc1ec493293c3b",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "3b724fbc7570c084fc024df5e573ed17dfc493f4520bd581103f3ae2163cb225",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ],
+        [
+          1,
+          "a",
+          5555489,
+          41501983
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          41629414
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 12,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in custom native output"
+    },
+    "duplicate-split.tex": {
+      "sha256": "5c43eb6bfbfc59ac0cd5190598d4fb0e03831679eeac6fdf3b3bf721dddde066",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "9a1d3a6b283b6a8085b747bf1c09f165aa9baf53095ed588ddc7f79679dbb4ba",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "b",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 10,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in custom native output"
+    },
+    "duplicate-standard.tex": {
+      "sha256": "004873e151ed864f91e2f0feb1a4e3ca3eb15a39b23f73f7fc14e7e573051441",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{2}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}",
+        "\\newlabel{b}{{}{3}{}{}{}}"
+      ],
+      "geometrySHA256": "a6727f6e171f67f28864d9a6c0eca8e47fb26222b0746c9631ca602006ad787a",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          3,
+          "b",
+          9591415,
+          8865055
+        ],
+        [
+          4,
+          "b",
+          5528183,
+          5391647
+        ]
+      ],
+      "pages": 4,
+      "glyphs": 8,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in custom native output"
+    },
+    "expanded.tex": {
+      "sha256": "6016472a7b5cdd88e70803ad41c74880a6348075d5f7d0f3223f0148e92743b6",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "8a9753b068a2b67e39383747fa10e1df7f4f7f32061d36ff046305e1c1cb9b69",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          8799519,
+          8992486
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "footer-label.tex": {
+      "sha256": "67e351db254b6966819f1ebc29b1ccd08d22078f7d7a496f4eafe71864c5d8d3",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{foot}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "4dcd8c5b57c27f801d4cffe7cd74738907da55d3f14a924360257c97795fb5f9",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          1,
+          "foot",
+          5164093,
+          41567519
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "footer-repeated.tex": {
+      "sha256": "aaf33e7016a0e48287a9b101fedc7ea9737972cc462b6db81896d68561f7c50d",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "4dcd8c5b57c27f801d4cffe7cd74738907da55d3f14a924360257c97795fb5f9",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5164093,
+          41567519
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "group-fields.tex": {
+      "sha256": "99b17e4ac29c1435fe18fa33d874fbb18ead12bb564279fd53321cb751dbc5ed",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "ab80528492a6694be805715565990e40db6d12247dd082ec6a069248223a0ecf",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 32,
+      "rules": 0,
+      "rejection": null
+    },
+    "header-label.tex": {
+      "sha256": "a7b1c87d598e9332320d44f1b1685db79fa83f3afe3de31af0cb8d4c09ddb8d6",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{head}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "ca3095569c8d7dffd1fc57cad328a9b1153d1fde33fdfa14cc60659569b2de59",
+      "markers": [
+        [
+          1,
+          "head",
+          5227808,
+          5184115
+        ],
+        [
+          1,
+          "a",
+          5227808,
+          5905011
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "header-repeated.tex": {
+      "sha256": "14ea03bc84736f352b4ba35a8c9612831914bdb5420e0fadc623a72cb53814aa",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "ca3095569c8d7dffd1fc57cad328a9b1153d1fde33fdfa14cc60659569b2de59",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5184115
+        ],
+        [
+          1,
+          "a",
+          5227808,
+          5905011
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Reordering a repeated label before its saved destination"
+    },
+    "held-new.tex": {
+      "sha256": "686b43dd2fc47544dcfcb13e89325ebe322c1e463d5a7968586b56533f336412",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "1e94ba6cb568d35c1f4020aa6d44f504cbea4a5336e2ee523eaecd92d6213976",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "hold-and-reverse.tex": {
+      "sha256": "321327d273083f9e70d408d9c84056715540174f10776e5ab4562162e033d3b4",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{c}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "42597d06887c2a5eea593eaee81df128a6c766a2acf8fa39a213c9d89206a4c0",
+      "markers": [
+        [
+          1,
+          "b",
+          5528183,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          3,
+          "c",
+          5537284,
+          5391647
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "math-direct.tex": {
+      "sha256": "839f5577aea53c12f73a37f8248a4a7cc5184bbbe084adb033f2c276e592f28f",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{box}{{}{1}{}{}{}}",
+        "\\newlabel{end}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "09fde536237b6ef991ca0c235d240f5569723d92042a30267b46c37f87e7d404",
+      "markers": [
+        [
+          1,
+          "box",
+          6403354,
+          5391647
+        ],
+        [
+          1,
+          "end",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 5,
+      "rules": 0,
+      "rejection": null
+    },
+    "math-standard.tex": {
+      "sha256": "bcbd6e9cf280d4a7caee96f9e9ebfa1938ae99e35ed53e3467e066728abab3ae",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{box}{{}{1}{}{}{}}",
+        "\\newlabel{end}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "89f266333473c1412821e730cfe727dfaff0e106345b442720295b82152850c7",
+      "markers": [
+        [
+          1,
+          "box",
+          10466586,
+          8865055
+        ],
+        [
+          1,
+          "end",
+          8799519,
+          8992486
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 5,
+      "rules": 0,
+      "rejection": null
+    },
+    "mixed.tex": {
+      "sha256": "8c55c78c5e62134b0cf2f61cb0b036c2d2d728484bc6dba6d8cc38b4aa908d99",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{first}{{}{1}{}{}{}}",
+        "\\newlabel{second}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "50af20a202e73f506a603a663a234141f6075f506e3d4f82dd08bf567815a1ad",
+      "markers": [
+        [
+          1,
+          "first",
+          9291040,
+          8865055
+        ],
+        [
+          2,
+          "second",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "natural-cut-saved.tex": {
+      "sha256": "bf828f67053b206abf3792737e8cc8ee15805728e489593a0fe04a5ee3d63f5a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{pa}{{}{1}{}{}{}}",
+        "\\newlabel{pb}{{}{1}{}{}{}}",
+        "\\newlabel{pc}{{}{2}{}{}{}}",
+        "\\newlabel{pd}{{}{2}{}{}{}}",
+        "\\newlabel{pe}{{}{3}{}{}{}}",
+        "\\newlabel{pf}{{}{3}{}{}{}}",
+        "\\newlabel{pg}{{}{4}{}{}{}}",
+        "\\newlabel{ph}{{}{4}{}{}{}}"
+      ],
+      "geometrySHA256": "5c75b5c439a0c14281976adeec875795ab577415c031fd0c39ff3787eedb63c4",
+      "markers": [
+        [
+          1,
+          "pa",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "pb",
+          9591415,
+          9651487
+        ],
+        [
+          2,
+          "pc",
+          9600516,
+          8865055
+        ],
+        [
+          2,
+          "pd",
+          9627823,
+          9651487
+        ],
+        [
+          3,
+          "pe",
+          9573210,
+          8865055
+        ],
+        [
+          3,
+          "pf",
+          9555006,
+          9651487
+        ],
+        [
+          4,
+          "pg",
+          9641476,
+          8865055
+        ],
+        [
+          4,
+          "ph",
+          9618721,
+          9651487
+        ]
+      ],
+      "pages": 4,
+      "glyphs": 16,
+      "rules": 0,
+      "rejection": null
+    },
+    "natural-cut.tex": {
+      "sha256": "1c3db6f0db0507340bdc135a6ac9601d2b2ba6ca8a6c6c626b20e26a345e18a0",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{pa}{{}{1}{}{}{}}",
+        "\\newlabel{pb}{{}{1}{}{}{}}",
+        "\\newlabel{pc}{{}{1}{}{}{}}",
+        "\\newlabel{pd}{{}{1}{}{}{}}",
+        "\\newlabel{pe}{{}{1}{}{}{}}",
+        "\\newlabel{pf}{{}{1}{}{}{}}",
+        "\\newlabel{pg}{{}{1}{}{}{}}",
+        "\\newlabel{ph}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "88bbef1e53244338cfb34ef2202472c67424311e5796902da939a1f7df1490e8",
+      "markers": [
+        [
+          1,
+          "pa",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "pb",
+          5528183,
+          6571295
+        ],
+        [
+          2,
+          "pc",
+          5537284,
+          5391647
+        ],
+        [
+          2,
+          "pd",
+          5564591,
+          6571295
+        ],
+        [
+          3,
+          "pe",
+          5509978,
+          5391647
+        ],
+        [
+          3,
+          "pf",
+          5491774,
+          6571295
+        ],
+        [
+          4,
+          "pg",
+          5578244,
+          5391647
+        ],
+        [
+          4,
+          "ph",
+          5555489,
+          6178079
+        ]
+      ],
+      "pages": 4,
+      "glyphs": 16,
+      "rules": 0,
+      "rejection": null
+    },
+    "nested.tex": {
+      "sha256": "aa054ddd1452e8411feb99ce8b403f250668ed666a4ea92a3387468d1402f25a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "no-files-discard.tex": {
+      "sha256": "f5ab0fa1a652a30e6f2b8861f1c74b458272ebf9673565c6ad2d93be8051a588",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "6a4be1763f438d89e09ff41a67fb543e80413e97f9a3e1cafa96dbd018983399",
+      "markers": [
+        [
+          1,
+          "a",
+          5528183,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "no-files.tex": {
+      "sha256": "273a27418a81f32f27c5f8186dfbcd587573ed99f4d84d0d4b7f2db2a243587c",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "8a9753b068a2b67e39383747fa10e1df7f4f7f32061d36ff046305e1c1cb9b69",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          8799519,
+          8992486
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "noaux-natural.tex": {
+      "sha256": "a5f165475459d11309e54662a109a3c5196b2ae55b8c610e4a0c4c4679f61400",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "a607525f64584c77ff776da9534f29c5bf6451b86a289da3d08d2376aa81507c",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": "A discarded repeated label without an auxiliary write"
+    },
+    "noaux-repeated.tex": {
+      "sha256": "b2a19a9a4aee8351089c04d2b1a099286e9ecf2c3e032c403dd72d89d5c45859",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "1e94ba6cb568d35c1f4020aa6d44f504cbea4a5336e2ee523eaecd92d6213976",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "opcol.tex": {
+      "sha256": "4a09982ea6e91d503c03a050b70a47836b060b45221812718d0630b24cc82fa4",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "ordinary-switch.tex": {
+      "sha256": "0af1d9cc56161ab866e0581ea40f3ef29f4c00dc7ca943c4a01cd703cc7272ce",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "afe44bb6831082005056d4793ed0a8e6063552dc799b806f034345d78d3fe949",
+      "markers": [
+        [
+          1,
+          "a",
+          9263734,
+          8865055
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 1,
+      "rules": 0,
+      "rejection": null
+    },
+    "plain.tex": {
+      "sha256": "938d2ec6a2f6b897cad0fd33db658d18b0b9192401f8b5dd81066bf9396d313e",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "825e9b5707e1332483ef8d1652c72151a6fdc4d30d50b560867bec270c4a1454",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "post-save.tex": {
+      "sha256": "86947d0b2a6498d1d0ff8289e3dda7bf476a9136a9d9d408a6bc44aa93329b02",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{c}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "e8e922caf7e408edf5b2908720dbc6ad8359f28601a14ecff3f13ce2f3690874",
+      "markers": [
+        [
+          1,
+          "b",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          3,
+          "c",
+          5209603,
+          5391647
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": null
+    },
+    "recover-direct.tex": {
+      "sha256": "edf1515648d453429eb5a0d8fca48e67099ad40f732ac5ebcebd8b90c29c4c61",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{pd}{{}{1}{}{}{}}",
+        "\\newlabel{pe}{{}{1}{}{}{}}",
+        "\\newlabel{pf}{{}{1}{}{}{}}",
+        "\\newlabel{pg}{{}{1}{}{}{}}",
+        "\\newlabel{ph}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "8aed9bd11d9c56e6753f64b68faf297a79f6c1a5433297ba7cbb98ce78c83969",
+      "markers": [
+        [
+          1,
+          "a",
+          5537284,
+          5391647
+        ],
+        [
+          1,
+          "pd",
+          5564591,
+          6571295
+        ],
+        [
+          2,
+          "pe",
+          5509978,
+          5391647
+        ],
+        [
+          2,
+          "pf",
+          5491774,
+          6571295
+        ],
+        [
+          3,
+          "pg",
+          5578244,
+          5391647
+        ],
+        [
+          3,
+          "ph",
+          5555489,
+          6178079
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 12,
+      "rules": 0,
+      "rejection": null
+    },
+    "recover-standard.tex": {
+      "sha256": "dc375b366aebe383917d0586e157247e4dfafc1025986c48b8514b9b4272129d",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{pd}{{}{1}{}{}{}}",
+        "\\newlabel{pe}{{}{2}{}{}{}}",
+        "\\newlabel{pf}{{}{2}{}{}{}}",
+        "\\newlabel{pg}{{}{3}{}{}{}}",
+        "\\newlabel{ph}{{}{3}{}{}{}}"
+      ],
+      "geometrySHA256": "53697e660caff184b5e6e69cfff08b7d3d8955fcd510477b183b21ac08a79d84",
+      "markers": [
+        [
+          1,
+          "a",
+          9600516,
+          8865055
+        ],
+        [
+          1,
+          "pd",
+          9627823,
+          9651487
+        ],
+        [
+          2,
+          "pe",
+          9573210,
+          8865055
+        ],
+        [
+          2,
+          "pf",
+          9555006,
+          9651487
+        ],
+        [
+          3,
+          "pg",
+          9641476,
+          8865055
+        ],
+        [
+          3,
+          "ph",
+          9618721,
+          9651487
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 12,
+      "rules": 0,
+      "rejection": null
+    },
+    "recovered-copy.tex": {
+      "sha256": "608179784cbe5806d64fcc7886bbeca53a1edea0c6509e604ef03900919036f0",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "cdb9f8789ce8f9da5449d57711a327de9730ef9ef2116e7bbbceda68c3ee5612",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Duplicate physical copy of a recovered destination"
+    },
+    "recovered-distinct-same.tex": {
+      "sha256": "0d2484fa23bfb648ea9f966f3a646df1bd394bf0a1686f08b8c33477985e3979",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "98d09de8784ca37204ba594335a0ac6dbcd32aa469c5ab4238779010279c0fa4",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5546388,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "recovered-distinct.tex": {
+      "sha256": "e560ced30236bf3565e41cff114331a91f4e0d1ffa5a8033b2cd766f94688f38",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "5e3f8abfc16f479447fbd145ee98e15eca62a789ae43d25f706677959c9ebeed",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5209603,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "recovered-held.tex": {
+      "sha256": "147b2ab51bd009430ee416b4f5332a0be54eb6796546c639fcb2e65754379c52",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "9a3954581089c0adbdd851f1e84ba23ef451b31e81020fec78bd291e03e81061",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          3,
+          "b",
+          5209603,
+          5391647
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": "Duplicate physical copy of a recovered destination"
+    },
+    "recovered-merged.tex": {
+      "sha256": "56af691d0b53e0b5dfe3d409be24eecb7e4a243359888506fa14fd9ed955b291",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d1ebc573c1a963e9b8364b7f58641b52ab0b21fe1e25905358a6cda23e155329",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5200502,
+          41501983
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Duplicate physical copy of a recovered destination"
+    },
+    "recovered-repack.tex": {
+      "sha256": "c972f058db49fb626aa7125830190a97f7276b51ddd752979366e077c9651ece",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "cdb9f8789ce8f9da5449d57711a327de9730ef9ef2116e7bbbceda68c3ee5612",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Duplicate physical copy of a recovered destination"
+    },
+    "recovered-standard.tex": {
+      "sha256": "b2d279be631845d133f7a1e64ebf4a3d6ea2f06e2452bedcd51f70694387d95e",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "7ef687a183bc97e55210ea387534b388f1a127304b86e6fd744c1a909918c22b",
+      "markers": [
+        [
+          1,
+          "a",
+          9263734,
+          8865055
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Duplicate physical copy of a recovered destination"
+    },
+    "reference-direct.tex": {
+      "sha256": "60b4f3f738f7c20e099d619b93c1de846c81e961d35987504b65697e0e26f86c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "c561bda95a01ee74ac852d4a36d26d1efb950718e1f5d96310844d72058c4aa7",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          5519078
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 9,
+      "rules": 0,
+      "rejection": null
+    },
+    "reference-standard.tex": {
+      "sha256": "8e97d2d5472ec4a6ff18f1d8d20620363a1ac54305aab829cabad85502ca2a24",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "c9de713e9437e30f00d921a700c3a4ac3d95467fda28ad34859250cbc2a77934",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          8799519,
+          8992486
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 9,
+      "rules": 0,
+      "rejection": null
+    },
+    "reordered-label.tex": {
+      "sha256": "47f13d56956d0e7fbd0bf8e0abfa6c8549441d5594ce35231fe9b33602abba46",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "80ee79b5e64b06d6aae587e4df240029ca953ffda7512386559354b8e7d73e8e",
+      "markers": [
+        [
+          1,
+          "a",
+          5528183,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5555489,
+          41501983
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": "Reordering a repeated label before its saved destination"
+    },
+    "repack.tex": {
+      "sha256": "a027db5abea0e52cbde19a380cd4fdc0ed359edfcc896efc502f8083b3de336a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "91aa1d0f0d9630180c9b218526841b1824c8b550d4267460b1f4e40ab48283ea",
+      "markers": [
+        [
+          1,
+          "a",
+          5883169,
+          5850399
+        ],
+        [
+          1,
+          "b",
+          5063967,
+          5977830
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "repeat.tex": {
+      "sha256": "9aa36557cc75665b58cb52e07dbe5c4eadf23ea39991e3fd523412700ad2d010",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "a",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "replace-body.tex": {
+      "sha256": "b4170cf6da786af0ffb0560ac19920cdd32fca683ebb8a59ced2e785ba91e978",
+      "passes": 2,
+      "labels": [],
+      "geometrySHA256": "310ff5345e44c471f2e458d53e358ad5892a1006e17110084eb63583c30af1c2",
+      "markers": [],
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": null
+    },
+    "replace-label-twice.tex": {
+      "sha256": "1f558c7df3890e976e0f9681089783c31ae644386293239dd1c7ed744bfe9778",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "d077956dea534882f5446d0fab3a6710c42e07453304b252ffa12c5eb7b20373",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5184115
+        ],
+        [
+          2,
+          "a",
+          5227808,
+          5184115
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "replace-label.tex": {
+      "sha256": "d1669c73c16eea38b548bedd3491813479dd69e00735d23b0c8380c045c0a18c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "3a005d5a066edbbaefa886c822c77c716f46b9b4b52d0a6116092ac458045dcf",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5184115
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 1,
+      "rules": 0,
+      "rejection": null
+    },
+    "restored-later.tex": {
+      "sha256": "1b2fd962fdd8e1136ea5d6792908774dc75e0bdfedc342ca5fae840a52e62f83",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "afe44bb6831082005056d4793ed0a8e6063552dc799b806f034345d78d3fe949",
+      "markers": [
+        [
+          1,
+          "a",
+          9263734,
+          8865055
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 1,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-copy.tex": {
+      "sha256": "971e570a2a2804563e82c7aae072c33076a9ec747f99caec361c67691a9df1c2",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "ec99fde754a53d30de3d567bce55f72dbc29c4396c471b0988ebc200d5a12919",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "b",
+          5528183,
+          23415868
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in a returned output box"
+    },
+    "return-end.tex": {
+      "sha256": "5bcdd3f194700ea755266c01aeffd4bd37a6cc84cb2c339f62e78e90cfaf66e5",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "31b58a2b047127a47c40e25a1b9d98f5b79d176967dd1ed900a3d5888a470214",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-footer.tex": {
+      "sha256": "4ac48716aa03d628ecc722be9d2ba51c8aab3f0004d439c5f3e29969ea0790e8",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{foot}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "7be4af39e5c6a61a6789b1c49e54c8c74e0e4854f174b442422ea859ae7df90c",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "foot",
+          5136785,
+          22980781
+        ],
+        [
+          1,
+          "b",
+          5528183,
+          23639782
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 5,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-hbox.tex": {
+      "sha256": "8f25e8cf0e6fc5b1a4e8c9fd6d3f92190528c2cac03684dc753c88462177833c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "08ae7ebd17705cf431dabf3f27eba89aac32be71c2bff305dc17aaab6ba7bf6b",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5528183,
+          23415868
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-natural.tex": {
+      "sha256": "d91b8c124bfddd611e09df20f2802ba733a06db8f808d17c1bf39cf940255c73",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{pa}{{}{1}{}{}{}}",
+        "\\newlabel{pb}{{}{1}{}{}{}}",
+        "\\newlabel{h}{{}{1}{}{}{}}",
+        "\\newlabel{pc}{{}{1}{}{}{}}",
+        "\\newlabel{pd}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "5019c6a09ea683265b5557cd8f8bd6f93a9e3b00278dd2b3cc961b059c99deff",
+      "markers": [
+        [
+          1,
+          "pa",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "pb",
+          5528183,
+          6571295
+        ],
+        [
+          2,
+          "h",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "pc",
+          5537284,
+          6571295
+        ],
+        [
+          3,
+          "pd",
+          5564591,
+          5391647
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 9,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-new.tex": {
+      "sha256": "23ef1d4284e0eef74985a18a09624a16b68985ef22c4841f3ca6e1619507af71",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{extra}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "e306ce66377b346f9295c3df6dfa882978ae3ec3762054e4665e81fe2c444d1d",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "extra",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "b",
+          5528183,
+          6050648
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 5,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-original.tex": {
+      "sha256": "e5f0d6aff1209a34019e2e2406fee62a81cbeb51638d1cd27aefa1455eccf09a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "1e94ba6cb568d35c1f4020aa6d44f504cbea4a5336e2ee523eaecd92d6213976",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5200502,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-outer.tex": {
+      "sha256": "975aaf37d4a5058df263f77f5ef00757774cc223150aba775444a140c757a8b1",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "7247b1138a1acce7e2a0cd0fc57512332c5feb6a8be125b0394e561ecdf4543a",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5528183,
+          41440088
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-repeat.tex": {
+      "sha256": "21240c05a1efcee6bf06aa4f84091daf105a7ca2da8ebe306a066456ca28ed53",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "08ae7ebd17705cf431dabf3f27eba89aac32be71c2bff305dc17aaab6ba7bf6b",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5528183,
+          23415868
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-same.tex": {
+      "sha256": "a4a7276427bf87ff51b36c7510913cca4d38b533d6080d621333725e1b64403c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "dc165a82753415a8689cd242dbc0a38c9919e8bbc5cbd9afe79cfb59fb1ad242",
+      "markers": [
+        [
+          1,
+          "a",
+          5227808,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5528183,
+          6050648
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-script.tex": {
+      "sha256": "b45db51ca8f6e5c05c971c7e67a6fc255b55edeaad3835c8a81fe8e89ddb5f4c",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "0d9632ea9819774f0ec13c7ebfb488c2b3bcc4e60b5988caa98abafc12b12b70",
+      "markers": [
+        [
+          1,
+          "a",
+          6403354,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5200502,
+          23452277
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-split.tex": {
+      "sha256": "28cb2f5852bbf525e7be45c7c3946eeebb2e845aed155e99f5654fd171f6a28f",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "08ae7ebd17705cf431dabf3f27eba89aac32be71c2bff305dc17aaab6ba7bf6b",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "b",
+          5528183,
+          23415868
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-standard.tex": {
+      "sha256": "3f4360e4b6f6d0a7662befac496b1f28aaacac010d8d2c982482300549131073",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "e9458359f6503a6e4ff91e82712f27b71e9af76bdffe0faf31653baf7e0ae398",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          9591415,
+          26888348
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-switch.tex": {
+      "sha256": "6b28e34cf35c465a8f4bdcdd4bffec3003751ed36779fa225cb35ba092aec463",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "e9458359f6503a6e4ff91e82712f27b71e9af76bdffe0faf31653baf7e0ae398",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          9591415,
+          26888348
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-vertical-new.tex": {
+      "sha256": "b07bb408bc904323df45ca275bdefa68db21a7cce8d348147704d2579d327cfb",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{extra}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "2b654e8555e6a76df5a957618889911f14a996d5e65e532f82b1880abcb5b195",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          2,
+          "extra",
+          4736287,
+          4736287
+        ],
+        [
+          2,
+          "b",
+          5528183,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "return-vertical.tex": {
+      "sha256": "b56dce9a7752b149098d432ad536426b4a4a4e0e0f50a2a897bc160a64c72840",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "08ae7ebd17705cf431dabf3f27eba89aac32be71c2bff305dc17aaab6ba7bf6b",
+      "markers": [
+        [
+          1,
+          "a",
+          4736287,
+          5519078
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          23543299
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "reverse-pages.tex": {
+      "sha256": "c53c83757661829f633c076a899b980a571e8c772bfd664d53d091bde3a70984",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "80ee79b5e64b06d6aae587e4df240029ca953ffda7512386559354b8e7d73e8e",
+      "markers": [
+        [
+          1,
+          "b",
+          5528183,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5555489,
+          41501983
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "reverse-split.tex": {
+      "sha256": "9389cec8908f59e0e82da327fa3cc3c9a1ac2972d77fd75325b01728b9ca2e1e",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{b}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "558a827c439f957a12be59d02a483482068af817e6f8856305aecab793f3344e",
+      "markers": [
+        [
+          1,
+          "b",
+          5528183,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5555489,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "reverse-unpack.tex": {
+      "sha256": "c91bf2bc6d4a7f784208e39d5e9fcf6d37d9da3320ec8e464d7524e7a392cff9",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "a0f8119ea3538b368339208892ae091358015254a738a3b0ade1a93da1cf1426",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          6374687
+        ],
+        [
+          1,
+          "b",
+          4736287,
+          6502118
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "same-key.tex": {
+      "sha256": "ebfa1008d1b548ae046414d572c1b58d756af0cffaf3c358adf985f5b81975f8",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "3530b8d544b33c03205f958d62bb9bc993cc04c8b57ac7498666ea2560a97f2e",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ],
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "saved-group.tex": {
+      "sha256": "fab8ae8b2c40fd0ae64de0120b4fbdbbb4bdfcd6ae915f7a409340a797193004",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "saved-tail.tex": {
+      "sha256": "7a7b0e49d691bca22bea6fd360dadeca722d74d796ee2c1c6acf55f3dd9802f0",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "split.tex": {
+      "sha256": "f5431d0cd11ea7552f464e645c6519f02b9fd9179d0d596bf9f2df64a50c64e3",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{mid}{{}{1}{}{}{}}",
+        "\\newlabel{last}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "a061e58c423098b3e27171924ddcde8b1b8c4081648e76267c9e404d8d42714a",
+      "markers": [
+        [
+          1,
+          "mid",
+          5528183,
+          5391647
+        ],
+        [
+          1,
+          "last",
+          5537284,
+          6178079
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "standard.tex": {
+      "sha256": "c24071a616f91b5bc7667635cdaa70a84bce829d8aca2b1e9be96ad68632ab8a",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "8a9753b068a2b67e39383747fa10e1df7f4f7f32061d36ff046305e1c1cb9b69",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          1,
+          "b",
+          8799519,
+          8992486
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "startcolumn.tex": {
+      "sha256": "581baeb9dde4562e9e72e527fa3aa9c48859a2ab8cd914ba21b73df7084424b2",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "suffix-label.tex": {
+      "sha256": "27169238a9216747af7f8f53a020b0ed16a4da9db0be7e332c7f000033f6c819",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{suffix}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "825de475429793a5cc586cc1606129973c4906ef9f66263ae177fe908227d3e3",
+      "markers": [
+        [
+          2,
+          "suffix",
+          8799519,
+          8865055
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 22,
+      "rules": 0,
+      "rejection": null
+    },
+    "suffix-plain.tex": {
+      "sha256": "6d7cbc3c26dc9249ba1550ca8cedc766709e1a4d6f5e5d5e6955e6e972f9416d",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{second}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "745d8d9d8789735f9281b019d72c2feafa3ab94f0ebc45f3f5fbab21869c82a1",
+      "markers": [
+        [
+          2,
+          "second",
+          10802012,
+          9651487
+        ]
+      ],
+      "pages": 3,
+      "glyphs": 22,
+      "rules": 0,
+      "rejection": null
+    },
+    "two-order.tex": {
+      "sha256": "f75293070960dcd6e78aff38bd487c3158d95607a34acf928f7e240b679e336f",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "0802f344ed1bc20dbbb9826c0350617a2bf483ffb62239a5140f471df4556ac4",
+      "markers": [
+        [
+          1,
+          "a",
+          5200502,
+          5391647
+        ],
+        [
+          2,
+          "a",
+          5227808,
+          5391647
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": "Empty or duplicate destination in custom native output"
+    },
+    "two-outer.tex": {
+      "sha256": "1ef86c296d03ac11ece1255a5bccfd6c732546c6121ca5d46a55f8646faf5376",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "10ff9b40c872a098f68355ec88c1d5746dc0ffd0fa3aa8d58e7ae388b9ebe436",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "two-pages.tex": {
+      "sha256": "eaf0dee9b928ddae62ece8fd2faa40c7176e7bfffa4e9c52a834baf68c391374",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}",
+        "\\newlabel{b}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "17ee4828c588c09141a19a37682066dcff17798a0198b9a48c3838a82c9b00f0",
+      "markers": [
+        [
+          1,
+          "a",
+          9618721,
+          8865055
+        ],
+        [
+          2,
+          "b",
+          9591415,
+          8865055
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 4,
+      "rules": 0,
+      "rejection": null
+    },
+    "two-unbox.tex": {
+      "sha256": "1c737fcf63ef2b1df5512e1191401f85d46a22a7edea83ed7a98a1dbbebf7c27",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "53883612a522f32bcbf2dcc974b6b4e242c4d5dd6a2627eea8fea49ae962ce10",
+      "markers": [
+        [
+          1,
+          "a",
+          5555489,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "vbox.tex": {
+      "sha256": "a673dfd95a30d16958342f04476c91e6ca6e8e1f8d19da9fa4d0d8157c084b99",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "28a59a790a395bfb0ec6d37b667cfcaa4a0bb00589d0a2dabc4a36f8bcf16c75",
+      "markers": [
+        [
+          1,
+          "a",
+          8799519,
+          9633281
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 6,
+      "rules": 0,
+      "rejection": null
+    },
+    "void-held-copy.tex": {
+      "sha256": "39335ac6eaa21f83334587366a996b734b0c4d42b1ea52e24fc7640f3962b202",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{a}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "6a4be1763f438d89e09ff41a67fb543e80413e97f9a3e1cafa96dbd018983399",
+      "markers": [
+        [
+          1,
+          "a",
+          5528183,
+          5391647
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 2,
+      "rules": 0,
+      "rejection": null
+    },
+    "wrapped-defer.tex": {
+      "sha256": "967b160c04db9aafca5ddc362b9b3b254689a416569342c1606b9796c52ca0a6",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{fig}{{}{2}{}{}{}}"
+      ],
+      "geometrySHA256": "32f21f2355e04f1579940634d0eb906a32c082309a701fc5a831d4abcdcef088",
+      "markers": [
+        [
+          2,
+          "fig",
+          9291040,
+          26456009
+        ]
+      ],
+      "pages": 2,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": "Floating material requires a separate ownership handoff"
+    },
+    "wrapped-figure.tex": {
+      "sha256": "f7a75b9cf4e7614a4c99207cd4b036b200ef2b8bbbd196ddd55b5e2c7c7a13c3",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{fig}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "33f14a64e8c95c741f9d9faa6395f5f248c28d7a3632e8fc75aa754783520269",
+      "markers": [
+        [
+          1,
+          "fig",
+          9291040,
+          8657523
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": "Floating material requires a separate ownership handoff"
+    },
+    "wrapped-here.tex": {
+      "sha256": "0d2e35732d73bd6f6075abe6eb66fa87fd398f621a176e1d73b1fb1aa70e0146",
+      "passes": 2,
+      "labels": [
+        "\\newlabel{fig}{{}{1}{}{}{}}"
+      ],
+      "geometrySHA256": "21edd04156985974f50a9cd8cfe0a3649bb0e0009a9047e7a5e12720a68d259e",
+      "markers": [
+        [
+          1,
+          "fig",
+          9291040,
+          10099315
+        ]
+      ],
+      "pages": 1,
+      "glyphs": 3,
+      "rules": 0,
+      "rejection": "In-text floats with a custom output routine are unsupported"
+    }
+  }
+}
