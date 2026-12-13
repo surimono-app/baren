@@ -1101,6 +1101,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/ConditionalJumps.swift",
+      "bytes": 4543,
+      "sha256": "dac3f10a64a9b87cd3cf04b784ce36750abf76b3e07bf2ff1f752349500d0b23",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/CorkText.swift",
       "bytes": 14191,
       "sha256": "e3231c261a56b614d29e76c053f893ea24475e0899c6ad951d96aa34d6564d35",
@@ -1186,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 115608,
-      "sha256": "5eb94d8cea70147e7b11d9931224c3f61f7dede3447cd90e23c984ff679f933b",
+      "bytes": 116536,
+      "sha256": "3a745ae6ebd8e4172fb58f1cb386b4352de019e7d65ac15da44a6842daf45851",
       "mode": "100644"
     },
     {
@@ -1330,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 112401,
-      "sha256": "a4e3ca306a0ec5c08f2d23199b542554877453ff372b38b278e0c0c9fd18fbf0",
+      "bytes": 112431,
+      "sha256": "d6c9d2d7408a7fb853fdbdd18ae4f697d75572cffc2a810209b6862a35b74d99",
       "mode": "100644"
     },
     {
@@ -2116,8 +2122,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 47338,
-      "sha256": "4b6e1e2e4aff4ca67eb683d8be0f5a672e66fe29bbf90a99b38819a81a43ebd3",
+      "bytes": 47804,
+      "sha256": "074cc0203c07138c5802841f26afd73b26022c38637106babda089cafa539e2d",
       "mode": "100644"
     },
     {
@@ -2374,8 +2380,8 @@
     },
     {
       "path": "Sources/BarenCore/MacroGroupIndex.swift",
-      "bytes": 6416,
-      "sha256": "c783e7809e3e23fdc2d09cd7f0acf7b45e858dbd426fdd33c3e0e143f7db18ea",
+      "bytes": 6870,
+      "sha256": "ef00d06c3f430943200b8c01350e94d3b590c860f5c6546ffe41a5a6d7bbc246",
       "mode": "100644"
     },
     {
@@ -4800,6 +4806,12 @@
       "path": "Tests/BarenCoreTests/ConditionalHelperTests.swift",
       "bytes": 3502,
       "sha256": "dc84738a965fe7cdca4750e4b0003275e56cfbe1ac79f1a9ae41360ee5d3b155",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ConditionalJumpTests.swift",
+      "bytes": 11861,
+      "sha256": "ac8d63681d1247bd4fba9e5d6d584eca74cf09303e9af9df99781877879b5b8f",
       "mode": "100644"
     },
     {
