@@ -9,6 +9,39 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testLegacyShipoutPackageIsSubstitutedOnceAtTheRealFilename() throws {
+        let files = [
+            "atbegshi.sty": #"\theMissingSubstitution"#,
+            "atbegshi-ltx.sty": #"""
+            \ProvidesPackage{atbegshi-ltx}[2021/01/10 v1.0c]
+            \let\AtBeginShipoutBox\ShipoutBox
+            \typeout{LOADED=\@currname:\number\AtBeginShipoutBox}
+            """#
+        ]
+        for (names, old) in [("atbegshi,atbegshi-ltx", true), ("atbegshi-ltx,atbegshi", false),
+                             ("atbegshi", true), ("atbegshi-ltx", false)] {
+            let source = #"""
+            \documentclass{baren}
+            \usepackage{\#(names)}
+            \makeatletter
+            \@ifpackageloaded{atbegshi}{\typeout{OLD=yes}}{\typeout{OLD=no}}
+            \@ifpackageloaded{atbegshi-ltx}{\typeout{ACTUAL=yes}}{\typeout{ACTUAL=no}}
+            \typeout{OPTIONS=[\csname opt@atbegshi-ltx.sty\endcsname]}
+            \makeatother\begin{document}X\end{document}
+            """#
+            let result = try evaluate(source, files)
+            XCTAssertEqual(result.inputs, ["main.tex", "atbegshi-ltx.sty"])
+            XCTAssertEqual(result.messages, ["LOADED=atbegshi-ltx:44", old ? "OLD=yes" : "OLD=no", "ACTUAL=yes", "OPTIONS=[]"])
+        }
+        for options in [#"\usepackage[foo]{atbegshi}"#,
+                        #"\PassOptionsToPackage{foo}{atbegshi}\usepackage{atbegshi}"#,
+                        #"\PassOptionsToPackage{foo}{atbegshi-ltx}\usepackage{atbegshi}"#] {
+            XCTAssertThrowsError(try evaluate(#"\documentclass{baren}"# + options + #"\begin{document}X\end{document}"#, files)) {
+                XCTAssertTrue(String(describing: $0).contains("foo"), String(describing: $0))
+            }
+        }
+    }
+
     func testClassAndPackageCodeCanCallReplaceAndRetireOptionHandlers() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/option-handlers")

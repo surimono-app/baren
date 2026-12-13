@@ -2,7 +2,7 @@
 // held over from the last box is capped by splitmaxdepth, just as in vpack.
 extension EngineJob {
     func splitVerticalRegister(at point: SourcePoint) throws -> StoredHorizontalBox? {
-        let index = try countIndex()
+        let index = try boxIndex()
         guard try glueKeyword("to") else { throw fail("Expected to after a vertical split register") }
         let target = try readDimension()
         splitMarks = TeXMarkSnapshot()

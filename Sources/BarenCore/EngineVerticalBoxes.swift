@@ -118,7 +118,7 @@ extension EngineJob {
         try checkRunningHeadToken(token)
         switch primitiveName(token) {
         case "box", "copy":
-            let index = try countIndex()
+            let index = try boxIndex()
             let box = state.boxes[index]
             if primitiveName(token) == "box" { takeBox(index) }
             return box
@@ -334,7 +334,7 @@ extension EngineJob {
     }
 
     private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
-        let index = try countIndex()
+        let index = try boxIndex()
         guard let box = state.boxes[index] else { return [] }
         guard let contents = box.verticalList else { throw fail("Cannot unbox a horizontal box in a vertical list") }
         if remove { takeBox(index) }

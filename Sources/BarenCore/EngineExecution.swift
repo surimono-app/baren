@@ -708,7 +708,7 @@ extension EngineJob {
         case "insert": try insertColumnFootnote(at: t.point)
         case "setbox": try startStoredBox(global: global, at: t.point)
         case "box", "copy":
-            let index = try countIndex()
+            let index = try boxIndex()
             if let box = state.boxes[index] {
                 if name == "box" { takeBox(index) }
                 try appendStoredBox(box, at: t.point)
@@ -718,7 +718,7 @@ extension EngineJob {
         case "moveright", "moveleft":
             throw fail("Horizontal box movement outside a packed vertical list is unsupported", at: t.point)
         case "wd", "ht", "dp":
-            let register = try countIndex()
+            let register = try boxIndex()
             try setDimension(.box(register, BoxDimension(rawValue: name)!), scanDimension(), global: global)
             try finishAssignment()
         case "hbox":

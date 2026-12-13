@@ -100,7 +100,7 @@ extension EngineJob {
         } else {
             emit(.leaveVerticalMode(point))
         }
-        let index = try countIndex()
+        let index = try boxIndex()
         guard let box = state.boxes[index] else { return }
         guard box.verticalList == nil else { throw fail("Cannot unbox a vertical box into a horizontal list") }
         let copies = try copyStoredOperations(box.writes + box.rawWrites, stored: storesBoxWrites)
@@ -138,13 +138,13 @@ extension EngineJob {
     }
 
     func startStoredBox(global: Bool, at source: SourcePoint) throws {
-        let dest = try countIndex()
+        let dest = try boxIndex()
         try scanOptionalEquals()
         let kind = try expandedOperand("box assignment")
         try checkRunningHeadToken(kind)
         switch primitiveName(kind) {
         case "box", "copy":
-            let index = try countIndex()
+            let index = try boxIndex()
             var box = state.boxes[index]
             if primitiveName(kind) == "box" { takeBox(index) }
             else if box != nil { box!.id = allocateBoxID() }
