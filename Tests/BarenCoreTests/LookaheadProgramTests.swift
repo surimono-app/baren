@@ -118,4 +118,100 @@ final class LookaheadProgramTests: XCTestCase {
         try flags.validateDefinition(in: job)
         XCTAssertNil(flags.lookahead)
     }
+
+    private let prepare = #"""
+        \long\def\peek#1#2#3{\let\key=#1\def\yes{#2}\def\no{#3}\futurelet\actual\check}
+        \def\check{\ifx\key\actual\expandafter\yes\else\expandafter\no\fi}
+        """#
+
+    private func prepared(_ args: String) throws -> EngineJob {
+        let (job, _) = try run(prepare)
+        job.preamble = true
+        job.frames = [TeXFrame(TeXReader(file: "call.tex", text: args), restoreAt: nil)]
+        return job
+    }
+
+    func testPreparedDefinitionsShareInputButLeaveFutureletToTheReader() throws {
+        let job = try prepared(#"[{\abc{X}}{Y}["#)
+        let start = job.allocated
+        XCTAssertTrue(try job.expandOne(job.controlToken("peek"), ordinaryExecution: true))
+        XCTAssertEqual(job.allocated, start)
+        XCTAssertEqual(job.frames.last?.tokenCount, 3)
+        XCTAssertEqual(try job.take("lookahead").symbol, .control("futurelet"))
+        XCTAssertEqual(try macro(job, "yes").body.map(\.symbol), [
+            .control("abc"), .character("{", 1), .character("X", 11), .character("}", 2)])
+        XCTAssertEqual(try macro(job, "yes").body[0].point.file, "call.tex")
+        XCTAssertEqual(try macro(job, "no").body[0].symbol, .character("Y", 11))
+        XCTAssertNil(job.getMeaning(job.controlToken("actual")))
+        XCTAssertTrue(job.sameMeaning(job.controlToken("key"),
+            TeXToken(symbol: .character("[", 12), point: job.point)))
+    }
+
+    func testPreparationStaysOrdinaryWhenTheAssignmentCouldBeObserved() throws {
+        func ordinary(_ args: String = "[{Y}{N}Z", _ edit: (EngineJob) -> Void = { _ in }) throws {
+            let job = try prepared(args)
+            edit(job)
+            XCTAssertTrue(try job.expandOne(job.controlToken("peek"), ordinaryExecution: true))
+            XCTAssertEqual(try job.take("let").symbol, .control("let"))
+        }
+        for args in ["{}{Y}{N}Z", "{ }{Y}{N}Z", "{xx}{Y}{N}Z", "[{#1}{N}Z", "[{Y}{##}Z",
+                     "[{" + String(repeating: "Y", count: 257) + "}{N}Z"] {
+            try ordinary(args)
+        }
+        try ordinary { $0.preamble = false }
+        try ordinary { $0.afterAssignmentToken = $0.controlToken("hook") }
+        try ordinary { $0.state.globalDefinitions = 1 }
+        for name in ["let", "def", "futurelet"] {
+            try ordinary { $0.assign(.control(name), .alias(.control("relax")), global: false) }
+        }
+    }
+
+    func testChoiceAssignmentsHaveOrdinaryLocalScopeAndCanBeEmpty() throws {
+        let (job, _) = try run(prepare + #"\def\yes{before}"#)
+        job.preamble = true
+        job.beginGroup(.simple, semi: false)
+        job.frames = [TeXFrame(TeXReader(file: "call.tex", text: "[{}{}X"), restoreAt: nil)]
+        XCTAssertTrue(try job.expandOne(job.controlToken("peek"), ordinaryExecution: true))
+        XCTAssertTrue(try macro(job, "yes").body.isEmpty)
+        XCTAssertTrue(try macro(job, "no").body.isEmpty)
+        try job.endGroup(semi: false)
+        XCTAssertEqual(try macro(job, "yes").body.compactMap(\.symbol.literal).joined(), "before")
+        XCTAssertNil(job.getMeaning(job.controlToken("no")))
+    }
+
+    func testPreparationPreservesTheOrdinaryPollDistance() throws {
+        func read(_ args: String, usingPreparation: Bool, untilPoll: Int) throws -> (steps: Int, distance: Int) {
+            let job = try prepared(args)
+            job.preamble = usingPreparation
+            let before = job.steps
+            job.cancellationCheckAt = before + untilPoll
+            XCTAssertTrue(try job.expandOne(job.controlToken("peek"), ordinaryExecution: true))
+            while true {
+                let token = try job.take("next assignment", ordinaryExecution: true)
+                if token.symbol == .control("futurelet") { break }
+                try job.execute(token)
+            }
+            return (job.steps - before, job.cancellationCheckAt - job.steps)
+        }
+        for count in [0, 1, 2, 10, 256] {
+            let payload = String(repeating: "p", count: count)
+            let args = "[{" + payload + "}{" + payload + "}X"
+            // Sweep every poll boundary in the setup, including both closing braces.
+            for offset in 5...21 {
+                let ordinary = try read(args, usingPreparation: false, untilPoll: count * 2 + offset)
+                let fast = try read(args, usingPreparation: true, untilPoll: count * 2 + offset)
+                XCTAssertEqual(ordinary.distance, fast.distance, "\(count) tokens and offset \(offset)")
+                XCTAssertLessThan(fast.steps, ordinary.steps)
+            }
+        }
+    }
+
+    func testSetupCannotShadowTheNextDefinitionOrEnablePageActions() throws {
+        for name in ["def", "let", "futurelet", "thepage", "@texttop"] {
+            let source = #"\makeatletter"# + prepare.replacingOccurrences(of: #"\def\yes"#,
+                with: #"\def\"# + name)
+            let (job, _) = try run(source)
+            XCTAssertNil(try macro(job, "peek").lookahead)
+        }
+    }
 }

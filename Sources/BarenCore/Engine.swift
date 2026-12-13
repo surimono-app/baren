@@ -1399,6 +1399,25 @@ final class EngineJob {
            tabularCellDepth == nil, nfssBodyAcquisition == nil, !synchronizesControlInput {
             try JobDeadline.check()
             switch program {
+            case .prepare:
+                if Self.cancellationInterval >= 256, m.delimiters.allSatisfy({ $0.isEmpty }),
+                   let values = try preparedLookahead(body, args) {
+                    // Each assignment still consumes work. Two pairs of braces
+                    // and the two payloads are no longer copied and re-read.
+                    try spend()
+                    let reads = 12 + (args[1].isEmpty ? 0 : 1) + (args[2].isEmpty ? 0 : 1)
+                    preservePollDistance(afterReading: reads - 2)
+                    try spend()
+                    try spend()
+                    // The two macros own the original argument arrays, and the tail
+                    // borrows the fixed definition. No flat replacement was allocated.
+                    try installTokenFrame(TeXFrame(TeXTokenSegments([body[17...]])), newlyAllocated: 0)
+                    assign(body[1].symbol, values.test, global: false)
+                    assign(body[6].symbol, .macro(values.yes), global: false)
+                    assign(body[12].symbol, .macro(values.no), global: false)
+                    point = body[16].point
+                    return
+                }
             case .select:
                 if args.isEmpty, let choice = selectedAssignment(body) {
                     try spend()
