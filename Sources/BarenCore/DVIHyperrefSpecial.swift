@@ -188,7 +188,12 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         case .rectangle: body = "H.R"
         case .anchor(let value): body = DocumentView.dviDecimal(value) + " H.A"
         case .border(let value): body = "/HyperBorder {" + DocumentView.dviDecimal(value) + " PDFToDvips} def"
-        case .destination(let name): body = "[ /View [/XYZ H.V] /Dest (" + name.octal + ") cvn /DEST pdfmark"
+        case .destination(let name):
+            // Ghostscript 10.05.1 appends a zero to names containing NUL
+            // when passed through cvn. Distinct keys can then disappear.
+            // pdfmark accepts a literal byte string for the same XYZ view.
+            let conversion = name.bytes.contains(0) ? "" : " cvn"
+            body = "[ /View [/XYZ H.V] /Dest (" + name.octal + ")" + conversion + " /DEST pdfmark"
         }
         return "ps:SDict begin " + body + " end"
     }

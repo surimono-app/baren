@@ -35,7 +35,9 @@ final class DVIHyperrefShipoutTests: XCTestCase {
         XCTAssertEqual(values.first?.yBP, 716.894531)
         XCTAssertNotEqual(values.first?.yBP, values.last?.yBP)
         let dvi = try doc.classicDVI()
-        XCTAssertNotNil(dvi.range(of: Data(#"(\000\377\200\134\050\051) cvn /DEST"#.utf8)))
+        XCTAssertNotNil(dvi.range(of: Data(#"(\000\377\200\134\050\051) /DEST"#.utf8)))
+        XCTAssertNil(dvi.range(of: Data(#"(\000\377\200\134\050\051) cvn /DEST"#.utf8)))
+        XCTAssertNotNil(dvi.range(of: Data("() cvn /DEST".utf8)))
         let serialized = try JSONEncoder().encode(doc)
         let copy = try JSONDecoder().decode(PageDocument.self, from: serialized)
         XCTAssertEqual(try copy.classicDVI(), dvi)
@@ -100,6 +102,27 @@ final class DVIHyperrefShipoutTests: XCTestCase {
         wide.rules[0] = PageRule(xSP: 0, ySP: 0, widthSP: 1, heightSP: 0, dviHyperref: wide.rules[0].dviHyperref)
         var painted = document([wide])
         XCTAssertThrowsError(try painted.resolveHyperrefDestinations())
+    }
+
+    func testDestinationBytesSurviveNameAndLiteralStringOperands() throws {
+        // The two spellings of the accented word must remain distinct.
+        let keys: [[UInt8]] = [[], [0], [0, 65], [0, 66], [65, 0], [0xfe], [0xff],
+                              Array("caf\u{e9}".utf8), Array("cafe\u{301}".utf8),
+                              [0] + [UInt8](repeating: 0xff, count: 1023)]
+        let names = try keys.map { try HyperrefDestinationName($0) }
+        var commands: [HyperrefPositionCommand?] = [.start, .rectangle]
+        for name in names {
+            let cmd = HyperrefPositionCommand.destination(name)
+            let payload = DVIHyperrefSpecial.payload(cmd)
+            XCTAssertEqual(payload.contains(") cvn /DEST"), !name.bytes.contains(0))
+            let parsed = try XCTUnwrap(DVIHyperrefSpecial.parse(payload, at: source))
+            XCTAssertEqual(try parsed.command(), cmd)
+            commands.append(cmd)
+        }
+        var doc = document([page([nil] + commands)])
+        try doc.resolveHyperrefDestinations()
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.nameHex), names.map(\.hex).sorted())
+        XCTAssertNoThrow(try doc.classicDVI())
     }
 
     func testOnlyTypedDataReachesDriver() throws {
