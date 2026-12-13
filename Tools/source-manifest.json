@@ -1114,8 +1114,8 @@
     },
     {
       "path": "Sources/BarenCore/DVIPaperEncoding.swift",
-      "bytes": 5189,
-      "sha256": "23f7c3fbd05fcdeb4542ac1944c2dd25ddc6a75d4ebe4df840dc5fc759ce36ca",
+      "bytes": 5324,
+      "sha256": "b25c23e2a3ddd69a602c608c50f57e694182c9c0a2019baf5def549e2943f7ce",
       "mode": "100644"
     },
     {
@@ -1132,8 +1132,14 @@
     },
     {
       "path": "Sources/BarenCore/DocumentView.swift",
-      "bytes": 14100,
-      "sha256": "b4ef89ea93d1da78791fad2985933d701ae943df4caa6655335c28dcf9a50ee1",
+      "bytes": 14645,
+      "sha256": "84e897826ca66e3999bf6f5763203e4ac9761319d9221c5e5159e44ff92db832",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Dvips600Motion.swift",
+      "bytes": 2715,
+      "sha256": "d87db7be51d416bd215e4c86f398b29ecdcccd11d587446e9df57da8f2cce3f0",
       "mode": "100644"
     },
     {
@@ -4242,6 +4248,12 @@
       "path": "Tests/BarenCoreTests/DocumentViewTests.swift",
       "bytes": 7245,
       "sha256": "8805c8297ecdccc25b9676c5d511f5e80426b2e543a748f03c89e4e79597ab3c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/Dvips600MotionTests.swift",
+      "bytes": 3403,
+      "sha256": "4911a46c6f50281f5d8bac8b73ddcf97643425486b8791310d172b2f79f47de7",
       "mode": "100644"
     },
     {

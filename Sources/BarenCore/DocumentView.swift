@@ -42,6 +42,12 @@ public struct DocumentView: Codable, Equatable, Sendable {
     /// without depending on a locale or a printf implementation. More precise
     /// input remains outside this finite driver profile.
     static func normalizedNumber(_ value: Float) -> Double {
+        decimal(value, roundTrip: false)
+    }
+
+    // Ghostscript writes a real with six significant digits if the value
+    // round-trips to binary32. Computed H.V operands may require nine.
+    static func decimal(_ value: Float, roundTrip: Bool) -> Double {
         if value == 0 { return 0 }
         let bits = value.bitPattern
         let exponent = Int((bits >> 23) & 255)
@@ -71,11 +77,30 @@ public struct DocumentView: Codable, Equatable, Sendable {
                 let roundUp = next > 5 || next == 5 && (digits.dropFirst(kept + 1).contains(where: { $0 != 0 }) || coefficient % 2 != 0)
                 if roundUp { coefficient += 1 }
             }
-            // A bounded IEEE float and a six-digit integer always produce
+            // A bounded IEEE float and at most nine digits always produce
             // a finite decimal here; no manuscript string is concatenated.
             return Double(sign + String(coefficient) + "e" + String(digits.count - kept - scale))!
         }
-        return rounded(6)
+        let short = rounded(6)
+        return roundTrip && Float(short) != value ? rounded(9) : short
+    }
+
+    // This is used only after checking the finite range of each protocol.
+    // A valid decimal may have a shortest binary32 spelling with an exponent.
+    static func dviDecimal<T: BinaryFloatingPoint & LosslessStringConvertible>(_ value: T) -> String {
+        if value.rounded(.towardZero) == value { return String(Int(value)) }
+        let text = String(value)
+        let parts = text.lowercased().split(separator: "e")
+        guard parts.count == 2, let exponent = Int(parts[1]) else { return text }
+        let sign = parts[0].first == "-" ? "-" : ""
+        let mantissa = sign.isEmpty ? String(parts[0]) : String(parts[0].dropFirst())
+        let decimal = mantissa.firstIndex(of: ".") ?? mantissa.endIndex
+        let position = mantissa.distance(from: mantissa.startIndex, to: decimal) + exponent
+        let digits = mantissa.filter { $0 != "." }
+        if position <= 0 { return sign + "0." + String(repeating: "0", count: -position) + digits }
+        if position >= digits.count { return sign + digits + String(repeating: "0", count: position - digits.count) }
+        let split = digits.index(digits.startIndex, offsetBy: position)
+        return sign + digits[..<split] + "." + digits[split...]
     }
 
     /// Emit only validated names and finite numeric operands, never source PS.
@@ -87,19 +112,7 @@ public struct DocumentView: Codable, Equatable, Sendable {
             fields += ["/Page", String(destination.page), "/View", "[/" + destination.kind.rawValue]
             fields += destination.parameters.map { value in
                 guard let value else { return "null" }
-                if value.rounded(.towardZero) == value { return String(Int(value)) }
-                let text = String(value)
-                let parts = text.lowercased().split(separator: "e")
-                guard parts.count == 2, let exponent = Int(parts[1]) else { return text }
-                let sign = parts[0].first == "-" ? "-" : ""
-                let mantissa = sign.isEmpty ? String(parts[0]) : String(parts[0].dropFirst())
-                let decimal = mantissa.firstIndex(of: ".") ?? mantissa.endIndex
-                let position = mantissa.distance(from: mantissa.startIndex, to: decimal) + exponent
-                let digits = mantissa.filter { $0 != "." }
-                if position <= 0 { return sign + "0." + String(repeating: "0", count: -position) + digits }
-                if position >= digits.count { return sign + digits + String(repeating: "0", count: position - digits.count) }
-                let split = digits.index(digits.startIndex, offsetBy: position)
-                return sign + digits[..<split] + "." + digits[split...]
+                return Self.dviDecimal(value)
             }
             fields.append("]")
         }
