@@ -131,6 +131,125 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertNil(job.frames.last?.verifiedGroups)
     }
 
+    func testExpandedListsCopyVerifiedCharactersWithTheirPositionsAndCategories() throws {
+        let word = chars("ab c:de")
+        for use in [EngineJob.ExpandedListUse.ordinary, .macroReplacement, .expandedText, .diagnostic, .caseConversion] {
+            for balanced in [true, false] {
+                let engine = try prepared(word)
+                let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+                flat.frames = [TeXFrame(word)]
+                for job in [engine, flat] {
+                    if balanced {
+                        job.frames.insert(TeXFrame([token(.character("}", 2), 82), stop]), at: 0)
+                    }
+                    job.frames.append(TeXFrame([]))
+                    job.cancellationCheckAt = job.steps + 4
+                }
+                let prior = flat.steps, before = engine.steps
+                let actual = try engine.expandedListBody(use: use, balanced: balanced)
+                let expected = try flat.expandedListBody(use: use, balanced: balanced)
+                XCTAssertEqual(actual.map(\.point), word.map(\.point))
+                XCTAssertEqual(actual.map(\.symbol), expected.map(\.symbol))
+                XCTAssertEqual(actual.map(\.point), expected.map(\.point))
+                XCTAssertEqual(engine.point, flat.point)
+                XCTAssertEqual(flat.steps - prior - (engine.steps - before), use == .caseConversion ? 0 : word.count - 1)
+                XCTAssertEqual(engine.cancellationCheckAt - engine.steps, flat.cancellationCheckAt - flat.steps)
+                XCTAssertEqual(try engine.raw()?.symbol, try flat.raw()?.symbol)
+            }
+        }
+    }
+
+    func testExpandedListStopsAtActualControlProtectionAndLoaderBoundaries() throws {
+        let word = chars("alpha")
+        var protected = token(.control("neverdefined"), 45)
+        protected.protected = true
+        let engine = try prepared(word + [protected] + chars("end"))
+        let result = try engine.expandedListBody(use: .macroReplacement, balanced: false)
+        XCTAssertEqual(result.map(\.symbol), (word + [protected] + chars("end")).map(\.symbol))
+        XCTAssertFalse(result[word.count].protected)
+        for sentinel in [token(.loaderBoundary, 53), token(.control("neverdefined"), 54)] {
+            let failure = try prepared(word + [sentinel] + chars("end"))
+            XCTAssertThrowsError(try failure.expandedListBody(use: .expandedText, balanced: false))
+            XCTAssertEqual(failure.point, sentinel.point)
+            XCTAssertEqual(failure.frames.last?.cursor, word.count + 1)
+        }
+        let pending = try prepared(word)
+        pending.frames.last?.endsOptionBody = true
+        XCTAssertThrowsError(try pending.expandedListBody(use: .ordinary, balanced: false))
+        XCTAssertEqual(pending.frames.last?.endsOptionBody, false)
+    }
+
+    func testExpandedListReadsEachSubstitutionAndNeverConsumesAClosingBrace() throws {
+        let one = [marker, token(.character("1", 12))]
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let text = chars("first")
+        let engine = try prepared([open] + one + [close] + chars("middle") + one, args: [text])
+        engine.frames.insert(TeXFrame([close, stop]), at: 0)
+        let result = try engine.expandedListBody(use: .macroReplacement, balanced: true)
+        let want = [open] + text + [close] + chars("middle") + text
+        XCTAssertEqual(result.map(\.symbol), want.map(\.symbol))
+        XCTAssertEqual(result.map(\.point), want.map(\.point))
+        XCTAssertEqual(try engine.raw()?.point, stop.point)
+    }
+
+    func testExpandedListChecksDeadlineAndBudgetBeforeCopy() throws {
+        let word = chars("checked")
+        let engine = try prepared(word)
+        engine.steps = EngineJob.baseStepLimit - 1
+        engine.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try engine.expandedListBody(use: .ordinary, balanced: false)) { error in
+            XCTAssertTrue(String(describing: error).contains("TeX execution limit exceeded"))
+        }
+        XCTAssertEqual(engine.frames.last?.cursor, 0)
+        let timed = try prepared(word)
+        timed.cancellationCheckAt = Int.max
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 5) {
+            Thread.sleep(forTimeInterval: 0.015)
+            _ = try timed.expandedListBody(use: .diagnostic, balanced: false)
+        }) { XCTAssertEqual(String(describing: $0), "Compilation time limit exceeded") }
+        XCTAssertEqual(timed.frames.last?.cursor, 0)
+    }
+
+    func testExpandedListChecksTheActualFirstExcessToken() throws {
+        let end = chars("abc")
+        let close = token(.character("}", 2))
+        for count in [249_997, 249_998] {
+            let engine = try registerExpansion(Array(repeating: end[0], count: count))
+            let frame = try XCTUnwrap(prepared(end + [close]).frames.last)
+            engine.frames = [frame, TeXFrame([engine.controlToken("the"), engine.controlToken("storage")])]
+            if count + end.count == 250_000 {
+                let value = try engine.expandedListBody(use: .expandedText, balanced: true)
+                XCTAssertEqual(value.count, 250_000)
+                XCTAssertEqual(value.suffix(3).map(\.point), end.map(\.point))
+                XCTAssertEqual(frame.cursor, 4)
+            } else {
+                XCTAssertThrowsError(try engine.expandedListBody(use: .expandedText, balanced: true)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Expanded token list is too large"))
+                }
+                XCTAssertEqual(engine.point, end[2].point)
+                XCTAssertEqual(frame.cursor, 3)
+            }
+        }
+    }
+
+    func testExpandedListCopiesOnlyTheCurrentSliceOfAnIndexedWord() throws {
+        let word = chars("northsouth")
+        for cut in 1..<word.count {
+            let engine = try prepared(word)
+            let frame = TeXFrame(TeXTokenSegments([word[..<cut], word[cut...]]))
+            frame.verifiedGroups = try XCTUnwrap(engine.frames.last?.verifiedGroups)
+            engine.frames = [frame]
+            let prior = engine.steps
+            engine.cancellationCheckAt = prior + 3
+            let result = try engine.expandedListBody(use: .ordinary, balanced: false)
+            XCTAssertEqual(result.map(\.point), word.map(\.point))
+            XCTAssertEqual(result.map(\.symbol), word.map(\.symbol))
+            XCTAssertEqual(frame.cursor, word.count)
+            XCTAssertEqual(engine.steps - prior, 3) // two slices (possibly one last raw character) and pop
+            XCTAssertEqual(engine.cancellationCheckAt - engine.steps, EngineJob.cancellationInterval + 2 - word.count)
+        }
+    }
+
     func testCommandBodyIndexesLiteralNamesAndInvalidatesThemOnEditing() throws {
         let job = EngineJob(project: .memory(["main.tex": .text("")]))
         let word = "keyfamily"

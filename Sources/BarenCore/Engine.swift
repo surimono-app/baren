@@ -1294,7 +1294,25 @@ final class EngineJob {
     func expandedListBody(use: ExpandedListUse, balanced: Bool) throws -> [TeXToken] {
         var nesting = balanced ? 1 : 0
         var result: [TeXToken] = []
-        while var t = try raw() {
+        while true {
+            try returnEmptyTokenFrames()
+            // A literal name proves single-byte characters of categories
+            // 10...12 without protection, controls or alignment actions.
+            // Copy their tokens, not the spelling: source positions and
+            // categories still belong to each original character. Case
+            // scanning and the first token past the limit stay on raw().
+            if use != .caseConversion, primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
+               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
+               let count = frame.literalName?.utf8.count,
+               count >= 2, count <= Self.cancellationInterval, count + result.count <= 250_000 {
+                try JobDeadline.check()
+                try spend()
+                let old = frame.cursor
+                point = frame.appendGroupSlice(until: old + count, to: &result)
+                preservePollDistance(afterReading: frame.cursor - old)
+                continue
+            }
+            guard var t = try raw() else { break }
             if t.symbol == .loaderBoundary { throw fail("Incomplete expanded token list at loader boundary") }
             if !t.protected, primitiveName(t) == "baren@capturefixedtextfont"
                 || (primitiveName(t) == "DeclareFixedFont" && !(engineProfile.isJapanese && pageProfileActive)) {
