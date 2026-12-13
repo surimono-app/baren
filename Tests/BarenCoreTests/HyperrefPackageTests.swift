@@ -219,9 +219,10 @@ final class HyperrefPackageTests: XCTestCase {
         let prefix = #"\hoffset7pt\voffset-3pt\evensidemargin42pt"#
         for scale in [nil, 80, 137, 200] as [Int?] {
             let result = try compile(prefix + patch, scale: scale)
+            XCTAssertEqual(result.pages.count, 2)
             for (index, page) in result.pages.enumerated() {
                 let box = try XCTUnwrap(page.rules.first { $0.dviHyperref?.kind == .rectangle })
-                var x: Int64 = 8_733_738 + (index == 0 ? 14 : -6) * 65_536
+                var x: Int64 = 8_733_738 + (index.isMultiple(of: 2) ? 14 : -6) * 65_536
                 var y: Int64 = 5_719_082 - 6 * 65_536
                 // TeX adds the shipout displacement, and the anchor box
                 // explicitly inserts the same two kerns inside the page.
@@ -248,6 +249,7 @@ final class HyperrefPackageTests: XCTestCase {
         let result = try compile(balanced)
         XCTAssertEqual(result.dviHyperrefDestinations, original.dviHyperrefDestinations)
         XCTAssertEqual(try result.classicDVI(), try original.classicDVI())
+        _ = try compile(body: #"\noindent A\special{color gray 0}B"#).classicDVI()
         for invalid in [local, local.replacingOccurrences(of: push, with: #"\special{color gray 0}"#),
                         local.replacingOccurrences(of: push, with: #"\special{color pop}"#)] {
             XCTAssertThrowsError(try compile(invalid))
@@ -258,7 +260,13 @@ final class HyperrefPackageTests: XCTestCase {
         let doc = try compile(pageAnchor)
         let text = String(decoding: try JSONEncoder().encode(doc), as: UTF8.self)
         let fields = #""documentInfo":{"titleHex":"61","subjectHex":"","authorHex":"","keywordsHex":""},"#
-        for (kind, extra) in [("distiller", fields), ("start", fields), ("packageProlog", #""documentInfo":null,"#)] {
+        XCTAssertFalse(text.contains(#""documentInfo":"#))
+        XCTAssertFalse(text.contains(#""pageOffset":"#))
+        for (kind, extra) in [
+            ("distiller", fields), ("start", fields), ("packageProlog", #""documentInfo":null,"#),
+            ("distiller", #""pageOffset":null,"#),
+            ("rectangle", #""pageOffset":{"xSP":1,"ySP":0,"percent":100},"#)
+        ] {
             let needle = #""kind":"\#(kind)""#
             let bad = text.replacingOccurrences(of: needle, with: extra + needle)
             XCTAssertNotEqual(text, bad)

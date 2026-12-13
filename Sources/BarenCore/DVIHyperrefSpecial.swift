@@ -111,7 +111,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         operand = try fields.decodeIfPresent(Float.self, forKey: .operand)
         nameHex = try fields.decodeIfPresent(String.self, forKey: .nameHex)
         source = try fields.decode(SourcePoint.self, forKey: .source)
-        pageOffset = try fields.decodeIfPresent(HDvipsPageOffset.self, forKey: .pageOffset)
+        pageOffset = fields.contains(.pageOffset)
+            ? try fields.decode(HDvipsPageOffset.self, forKey: .pageOffset) : nil
         documentInfo = fields.contains(.documentInfo)
             ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
     }
