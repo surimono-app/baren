@@ -808,6 +808,8 @@ final class TeXTokenSegments {
 // name. Keep the exact value so later definition changes cannot alter it.
 struct BalancedMacroArgument {
     let tokens: [TeXToken]
+    // Zero denotes an unnumbered run with no certified spelling.
+    var parameter: UInt8 = 0
     let paragraphFree: Bool
 }
 
@@ -828,7 +830,10 @@ final class TeXFrame {
     private(set) var branchLiteralLengths: [Int: Int]?
     var verifiedGroups: BoundMacroGroups?
     var balancedArguments: [Int: BalancedMacroArgument] = [:] {
-        didSet { balancedArgumentStarts = balancedArguments.keys.sorted() }
+        didSet {
+            balancedArgumentStarts = balancedArguments.keys.sorted()
+            argumentNames = [:]
+        }
     }
     private var balancedArgumentStarts: [Int] = []
 
@@ -869,11 +874,24 @@ final class TeXFrame {
         return lower < balancedArgumentStarts.count ? balancedArgumentStarts[lower] : tokenCount
     }
 
+    // One spelling per parameter, shared by all of its substitution sites.
+    private(set) var argumentNames: [Int: String] = [:]
+    func bindArgumentNames(_ names: [Int: String]) {
+        if !names.isEmpty, !balancedArguments.isEmpty { argumentNames = names }
+    }
+
+    var literalName: String? {
+        if let name = verifiedGroups?.names[cursor] { return name }
+        guard !argumentNames.isEmpty, let proof = balancedArguments[cursor],
+              let name = argumentNames[Int(proof.parameter)], name.utf8.count == proof.tokens.count else { return nil }
+        return name
+    }
+
     // Delimiters are tested by token identity. When even the character
     // code cannot occur, a contiguous literal run can be copied at once.
     // A possible (including partial) match stays with the ordinary reader.
     func literalCount(before delimiter: TeXSymbol, nested: Bool) -> Int {
-        guard let literal = verifiedGroups?.names[cursor] else { return 0 }
+        guard let literal = literalName else { return 0 }
         let bytes = literal.utf8
         if !nested, case .character(let scalar, let category) = delimiter,
            (10...12).contains(category), scalar.value < 128,
@@ -887,7 +905,7 @@ final class TeXFrame {
                                 balanced: UInt16, paragraphFree: UInt16) {
         guard index > 0, index <= 16, tokens.count > 1,
               balanced & (UInt16(1) << (index - 1)) != 0 else { return }
-        balancedArguments[offset] = BalancedMacroArgument(tokens: tokens,
+        balancedArguments[offset] = BalancedMacroArgument(tokens: tokens, parameter: UInt8(index),
             paragraphFree: paragraphFree & (UInt16(1) << (index - 1)) != 0)
     }
     var cursor = 0

@@ -29,7 +29,7 @@ final class BranchLiteralTests: XCTestCase {
         try job().validateBody(body, parameters: 9, indexLiterals: true)
     }
 
-    func testOnlyUnsubstitutedBodiesJumpAndEveryRemovedReadIsAccountedFor() throws {
+    func testLiteralOffsetsBeforeAndAfterArgumentsChargeOneStepPerJump() throws {
         let nested = [token(.control("iftrue")), token(.control("else")), end]
         let short = letters(5)
         let long = letters(80)
@@ -40,29 +40,37 @@ final class BranchLiteralTests: XCTestCase {
             (mixed, [], false, false, 4 + 63),
             (short, [nested], false, false, 4),
             (long, [], false, false, 0),
-            (short + first + short, [nested], true, false, 0),
-            (first + short + second + short + first, [nested, []], false, false, 0),
+            (short + first + short, [nested], true, false, 4 + 4),
+            (first + short + second + short + first, [nested, []], false, false, 4 + 4),
             (first + long + second + long + first, [[], nested], false, true, 0),
             ([marker, marker] + long + first + first + long, [nested], false, true, 0),
-            ([marker, marker] + short, [], false, false, 0),
-            (short + ninth + short, Array(repeating: [], count: 8) + [nested], true, false, 0)
+            ([marker, marker] + short, [], false, false, 4),
+            (short + ninth + short, Array(repeating: [], count: 8) + [nested], true, false, 4 + 4)
         ]
         for (body, args, splice, segmented, saved) in scenarios {
             let fast = try prepared(body + [end, token(.control("tail"))], args)
             let frame = try XCTUnwrap(fast.frames.last)
             XCTAssertEqual(frame.borrowedTokens != nil, splice)
             XCTAssertEqual(frame.segmentedTokens != nil, segmented)
-            XCTAssertEqual(frame.branchLiteralLengths != nil, saved > 0)
+            // Fixed offsets remain exclusive to unsubstituted bodies.
+            // A second table binds literal spans to this call's offsets.
+            let substituted = body.contains { $0.symbol.category == 6 }
+            XCTAssertEqual(frame.branchLiteralLengths != nil, !substituted && saved > 0)
+            if substituted && saved > 0 {
+                XCTAssertEqual(frame.verifiedGroups?.names.values.reduce(0) { $0 + $1.utf8.count - 1 }, saved)
+            }
             let flat = job()
             flat.frames = [TeXFrame((0..<frame.tokenCount).map { frame.token(at: $0) })]
             _ = try flat.beginCondition(type: 0)
             let before = fast.steps
+            for engine in [fast, flat] { engine.cancellationCheckAt = engine.steps + 3 }
             try fast.skipBranch(stopAtElse: true)
             try flat.skipBranch(stopAtElse: true)
             XCTAssertTrue(fast.conditions.isEmpty)
             XCTAssertEqual(fast.point, flat.point)
             XCTAssertEqual(frame.cursor, flat.frames.last?.cursor)
             XCTAssertEqual(fast.steps - before + saved, flat.steps)
+            XCTAssertEqual(fast.cancellationCheckAt - fast.steps, flat.cancellationCheckAt - flat.steps)
             XCTAssertEqual(try fast.raw()?.symbol, .control("tail"))
         }
     }
