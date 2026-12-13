@@ -537,6 +537,13 @@ extension EngineJob {
             throw fail("A next-use " + name + " hook during standard page output is unsupported")
         }
         if contributions.allSatisfy({ $0.tokens.isEmpty }) { return }
+        if name == "selectfont", contributions.allSatisfy({ item in
+            item.tokens.allSatisfy { token in
+                guard case .control(let symbol) = token.symbol,
+                      !token.protected, !token.frozenRelax, !token.alignmentEnd else { return false }
+                return standardOutputRelax(symbol)
+            }
+        }) { return }
         if name == "normalfont", try canOmitLocalNormalFontHook(registered) { return }
         throw fail("A nonempty " + name + " hook during standard page output is unsupported")
     }

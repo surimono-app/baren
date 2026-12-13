@@ -392,6 +392,10 @@ extension EngineJob {
             guard !first || reset else {
                 throw fail("Changed helper in a first-page class style")
             }
+            if style == .plain, !reset, let id = state.classHeadID, livePlainStyleIDs.contains(id) {
+                try selectLivePlainOverride(command)
+                return
+            }
             emit(.namedPageStyleOverride(style, command: command, resetsTopSkip: reset))
             if style == .plain {
                 let fields = try reset ? plainStyleMeasurement(command) : [setup]
@@ -431,6 +435,10 @@ extension EngineJob {
         }
         guard emptyHeads, !duplex || sameMeaning(odd, even), case .macro(let foot)? = getMeaning(odd),
               let selectors = centeredFolioFontCommands(try foot.body.tokens(in: self)) else {
+            if !once, emptyHeads, selectLiveRunningPage(once: false), let id = state.classHeadID {
+                livePlainStyleIDs.insert(id)
+                return
+            }
             recordPlainFolio(.unsupported(String(describing: fail("Unsupported plain page head or footer template"))), once: once)
             return
         }

@@ -24,6 +24,70 @@ final class RunningPageMaterialTests: XCTestCase {
         ], maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    private let livePlain = #"""
+    \documentclass{article}\makeatletter
+    \def\ps@plain{\ps@empty\def\@oddfoot{Left\hfil Right}\let\@evenfoot\@oddfoot}
+    \pagestyle{plain}\makeatother
+    """#
+
+    func testPlainFieldsAreSelectedAtShipoutAndOnlyOverrideOnePage() throws {
+        for (body, expected) in [
+            (#"\thispagestyle{plain}\pagestyle{empty}"#, ["LeftRight", ""]),
+            (#"\thispagestyle{empty}\thispagestyle{plain}"#, ["LeftRight", "LeftRight"]),
+            (#"\thispagestyle{plain}\thispagestyle{empty}"#, ["", "LeftRight"]),
+            (#"\thispagestyle{plain}\makeatletter\def\ps@plain{\ps@empty\def\@oddfoot{Z\hfil}}\makeatother"#,
+             ["Z", "LeftRight"])
+        ] {
+            let doc = try compile(livePlain + #"\begin{document}"# + body + #" A\newpage B\end{document}"#)
+            let fields = doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() }
+            XCTAssertEqual(fields, expected, body)
+        }
+    }
+
+    func testPlainOverrideRunsInsideWrappedOutputBeforeItsSuffix() throws {
+        let doc = try compile(livePlain + #"""
+        \output\expandafter{\the\output\typeout{AFTER-PAGE}}
+        \begin{document}\thispagestyle{plain}\pagestyle{empty}A\newpage B\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() },
+                       ["LeftRight", ""])
+        XCTAssertEqual(doc.messages.filter { $0 == "AFTER-PAGE" }.count, 4)
+    }
+
+    func testPlainOverrideRejectsChangedArgumentsAndRenderedSetup() throws {
+        for body in [#"\def\ps@plain#1{}"#, #"\def\ps@plain{X}"#, #"\let\ps@plain\relax"#] {
+            XCTAssertThrowsError(try compile(livePlain + #"\begin{document}\thispagestyle{plain}\makeatletter"#
+                + body + #"\makeatother A\end{document}"#), body)
+        }
+    }
+
+    func testSelectFontRelaxAliasIsResolvedAgainInsideEachField() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \let\alias\relax\AddToHook{selectfont}{\alias}
+        \def\ps@plain{\ps@empty\def\@oddfoot{\def\alias{\typeout{LOCAL=YES}}\selectfont L\hfil R}}
+        \pagestyle{plain}\makeatother
+        \begin{document}\thispagestyle{plain}A\newpage B\end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() }, ["LR", "LR"])
+        XCTAssertEqual(doc.messages.filter { $0 == "LOCAL=YES" }, ["LOCAL=YES", "LOCAL=YES"])
+    }
+
+    func testDeferredFloatPageConsumesTheOverrideBeforeTheBodyResumes() throws {
+        let doc = try compile(livePlain + #"""
+        \makeatletter
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \makeatother
+        \begin{document}
+        \thispagestyle{plain}\pagestyle{empty}
+        \begin{figure}[p]Test\end{figure}\clearpage B
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.runs.filter { $0.role == "footer" }.map(\.text).joined() },
+                       ["LeftRight", ""])
+    }
+
     func testGenericFieldsAndLiveEffectsMatchTheOriginalTraceAndDVI() throws {
         let frozen = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as? [String: Any])

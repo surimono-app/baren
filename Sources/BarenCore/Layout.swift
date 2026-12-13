@@ -759,6 +759,9 @@ struct ParagraphLayout {
     private var classHead: Int?
     private var onceHeadError: String?
     private var onceClassHead: Int?
+    // A later persistent style selection does not cancel this page's
+    // override. Keep its lifetime in the same layout as the actual ID.
+    var hasLivePageOverride: Bool { (onceClassHead ?? 0) < 0 }
     private var pageStyle: PageStyle = .empty
     private var onceStyle: PageStyle?
     private var onceStyleCommand: (style: PageStyle, command: String, resetsTopSkip: Bool)?
@@ -2925,6 +2928,7 @@ struct ParagraphLayout {
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: isFirstColumn,
                 penalty: point.atGlue ? PageBreakCost.forbidden : point.penalty, dimensions: dimensions,
                 hasFloatingMaterial: hasUnplacedFloats || !columnFootnotes.isEmpty),
+            hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: useCustomOutput ? try nativeStandardOutputFrameLayout() : nil,
             contributionSuffix: contributionSuffix, suffixBoxCount: boxes.count - cut.boxes,
@@ -2959,7 +2963,8 @@ struct ParagraphLayout {
             if case .glue(_, .some) = $0 { return true }
             return false
         }
-        let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false) || mustPackLeaders
+        let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
+            || mustPackLeaders || hasLivePageOverride
         let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -6354,6 +6359,7 @@ extension ParagraphLayout {
             maximumDepth: activeMaxDepth, outputPenalty: -10_001, selectedBoxCount: 1, hasFloatingMaterial: true,
             entry: StandardOutputEntry(number: pageNumber, marks: texMarks, firstColumn: true,
                 penalty: -10_001, dimensions: dimensions, hasFloatingMaterial: true),
+            hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
         pendingMarks.removeAll(keepingCapacity: true)

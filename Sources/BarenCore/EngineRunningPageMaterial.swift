@@ -118,6 +118,44 @@ extension EngineJob {
         return true
     }
 
+    // The document's plain style may use real TeX boxes instead of a
+    // centered folio. A title-page override must install its fields in the
+    // output group at shipout, not borrow the document's current footer.
+    func selectLivePlainOverride(_ command: String) throws {
+        if let id = livePlainOverrides.first(where: { $0.value == command })?.key {
+            emit(.classRunningHead(id, once: true))
+            return
+        }
+        guard liveRunningPageStyleCount < 256 else { throw fail("Too many live running page styles") }
+        liveRunningPageStyleCount += 1
+        let id = -liveRunningPageStyleCount
+        livePlainOverrides[id] = command
+        emit(.classRunningHead(id, once: true))
+    }
+
+    private func installLivePlainOverride(_ command: String, outputDepth: Int) throws {
+        let setup = controlToken(command)
+        let depth = saved.count
+        guard case .macro(let macro)? = getMeaning(setup), macro.prefix.isEmpty,
+              macro.delimiters.isEmpty, macro.optionalFirst == nil, macro.documentArguments == nil else {
+            throw fail("Invalid live one-page style at shipout")
+        }
+        isApplyingPageCounterActions = true
+        defer { isApplyingPageCounterActions = false }
+        try scanArgument([setup]) {
+            try scanStandardOutputActions { token in
+                try execute(token)
+                guard saved.count >= depth, groups.count >= depth, groups[outputDepth - 1].kind == .output else {
+                    throw fail("Unbalanced live one-page style")
+                }
+            }
+        }
+        guard saved.count == depth, afterAssignmentToken == nil, state.globalDefinitions == 0,
+              !globalNext, !longNext, !protectedNext, !outerNext else {
+            throw fail("Unbalanced assignments in live one-page style")
+        }
+    }
+
     func packRunningPage(id: Int, even: Bool, page: Int64, width: Int64,
                          marks: TeXMarkSnapshot, measurement: ParagraphLayout?) throws -> RunningPageMaterial {
         if id >= 0 {
@@ -126,18 +164,20 @@ extension EngineJob {
         }
         // A class may append work after a saved output token list. The
         // outer output group then contains the original list's braces.
-        let wrappedOutput = nativeCustomStandardOutput?.activeFieldGroup.map { depth in
-            groups.indices.contains(depth - 1) && groups[depth - 1].kind == .output &&
-                groups.dropFirst(depth).allSatisfy { $0.kind == .simple || $0.kind == .semiSimple }
-        } ?? false
+        let outputDepth = groups.last?.kind == .output ? groups.count : (nativeCustomStandardOutput?.activeFieldGroup ?? 0)
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
-              groups.last?.kind == .output || wrappedOutput, !inTwoColumns, !usesBuiltinDocumentClass,
+              groups.indices.contains(outputDepth - 1), groups[outputDepth - 1].kind == .output,
+              groups.dropFirst(outputDepth).allSatisfy({ $0.kind == .simple || $0.kind == .semiSimple }),
+              !inTwoColumns, !usesBuiltinDocumentClass,
               fontProfile == .computerModern, !engineProfile.isJapanese,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Live running material requires an ordinary single-column output scope")
+        }
+        if let command = livePlainOverrides[id] {
+            try installLivePlainOverride(command, outputDepth: outputDepth)
         }
         try validateStandardOutputFonts()
         guard standardOutputRelax("@typeset@protect") else {

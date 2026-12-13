@@ -79,6 +79,7 @@ struct NativeColumnMaterial {
     let selectedBoxCount: Int
     let hasFloatingMaterial: Bool
     let entry: StandardOutputEntry
+    let hasLivePageOverride: Bool
     // This contains actual stored/raw material and font metrics, without the
     // suspended document page or its output callbacks.
     @ColumnSnapshot var measurementLayout: ParagraphLayout

@@ -292,7 +292,8 @@ extension EngineJob {
             }
             // A class running head needs the same live output group as a
             // wrapped @opcol, including on a final float-only page.
-            let needsLiveSelection = customSelection || (state.classHeadID ?? 0) < 0
+            let needsLiveSelection = customSelection || pageProbe?.hasLivePageOverride == true
+                || (state.classHeadID ?? 0) < 0
             let liveFloatHelper = try needsLiveSelection || !hasKernelMeaning(controlToken("@opcol"), named: "@opcol")
             // The initial empty vbox runs before output. Its hook can install
             // the first live helper, even when the helpers still have their

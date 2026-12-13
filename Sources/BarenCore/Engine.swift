@@ -198,6 +198,8 @@ final class EngineJob {
     var alphabetCommands: Set<String> = []
     var classHeadPrograms: [([TeXToken], [TeXToken])] = []
     var liveRunningPageStyleCount = 0
+    var livePlainStyleIDs: Set<Int> = []
+    var livePlainOverrides: [Int: String] = [:]
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
