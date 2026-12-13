@@ -109,4 +109,18 @@ final class VerticalLeaderTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE:") }, ["PROBE:normal"])
         XCTAssertGreaterThan(doc.pages.flatMap(\.runs).filter { $0.text == "X" }.count, 3)
     }
+
+    func testWidthEditAffectsOnlyTheRulesOwnedByThatVBox() throws {
+        let doc = try typeset(#"\setbox0=\vbox{\hbox{Z}\leaders\hrule\vskip7pt\hrule height3pt}\wd0=34pt\setbox2=\vbox{\copy0\kern5pt\leaders\hrule\vskip8pt\box0}\wd2=45pt\noindent A\box2 B"#)
+        let rules = doc.pages.flatMap(\.rules)
+        XCTAssertEqual(rules.map(\.widthSP), [34, 34, 45, 34, 34].map { Int64($0) * 65_536 })
+        XCTAssertEqual(rules.map(\.heightSP), [7, 3, 8, 7, 3].map { Int64($0) * 65_536 })
+    }
+
+    func testRunningRulesCanBecomeVisibleAndDisappearAcrossCopies() throws {
+        let stacked = try typeset(#"\setbox0=\vbox{\leaders\hrule\vskip10pt\kern2pt\leaders\hrule\vskip3pt}\wd0=15pt\noindent L\vbox{\cleaders\copy0\vskip50pt}R"#)
+        XCTAssertEqual(stacked.pages.flatMap(\.rules).map(\.widthSP), Array(repeating: 15 * 65_536, count: 6))
+        let changed = try typeset(#"\setbox0=\vbox{\hbox{AB}\leaders\hrule\vskip10pt}\noindent A\copy0\wd0=34pt\copy0\wd0=-1pt\box0 B"#)
+        XCTAssertEqual(changed.pages.flatMap(\.rules).map(\.widthSP), [955_736, 34 * 65_536])
+    }
 }

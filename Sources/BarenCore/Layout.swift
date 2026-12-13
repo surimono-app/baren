@@ -98,6 +98,9 @@ private struct Word {
     // A nested box stays indivisible when the enclosing hbox is unpacked.
     // The fragment range also preserves dimensions explicitly assigned to it.
     var packedSpans: [Int: PackedSpan] = [:]
+    // Only the vbox that owns a running rule can change its painted
+    // width. Its balancing kern and stored advance remain as packed.
+    var runningWidths: [Int: (height: Int64, depth: Int64)] = [:]
     // Prefix extents belong to this list, never to a copied/unboxed fragment.
     // A directly appended leader can then be removed without rescanning it.
     var leaderPrefixExtents: [Int: (height: Int64, depth: Int64)] = [:]
@@ -1647,6 +1650,12 @@ struct ParagraphLayout {
                 let start = word.fragments.count
                 try consume(.appendStoredBox(id: part.material, width: part.width, height: part.height,
                                              depth: part.depth, writes: part.writes, point))
+                if part.takesEnclosingWidth {
+                    guard word.fragments.count == start + 1, word.fragments[start].formula != nil else {
+                        throw EngineDiagnostic(point: point, reason: "Invalid running rule in a vertical box")
+                    }
+                    word.runningWidths[start] = (part.height, part.depth)
+                }
                 for i in start..<word.fragments.count {
                     if part.suppressLeaderWrites {
                         // The carrier is zero-width. Keep the packed span,
@@ -1722,6 +1731,9 @@ struct ParagraphLayout {
             if width != content.width || content.fragments.isEmpty { appendGap(width - content.width, at: point) }
             for i in firstFragment..<word.fragments.count where word.fragments[i].verticalRule != nil {
                 word.fragments[i].resolveRule(height: height, depth: depth)
+            }
+            for (index, spec) in content.runningWidths {
+                word.fragments[firstFragment + index].resolveRunningWidth(width, spec)
             }
             let runningRules = content.packedSpans[0].flatMap { $0.count == content.fragments.count ? $0.runningRules : nil } ?? [:]
             recordPackedSpan(from: firstFragment, height: height, depth: depth, raw: rawStoredBoxes[id]?.remappingWrites(writes),
@@ -4362,7 +4374,9 @@ struct ParagraphLayout {
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
         let allowAnchors = role == "footnote" || allowNavigation || mathCapture
-        for var fragment in word.fragments {
+        for (index, element) in word.fragments.enumerated() {
+            var fragment = element
+            if let spec = word.runningWidths[index] { fragment.resolveRunningWidth(stored.width, spec) }
             fragment.recoverMathDestinations(destinationsAtWrites)
             if !allowAnchors, fragment.formula?.box.destinations.isEmpty == false {
                 throw BarenError("A math destination in this packed output field is unsupported")

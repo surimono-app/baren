@@ -8,6 +8,7 @@ public struct PositionedRegisterBox: Sendable {
     let material: Int
     let width, height, depth, shift: Int64
     let writes: [Int: Int]
+    var takesEnclosingWidth = false
     var suppressLeaderWrites = false
     var boxNode = false
     var lastboxShift: Int64 = 0
@@ -247,7 +248,9 @@ extension EngineJob {
         switch leader.tile {
         case .rule(let requested):
             let rule = horizontalRuleBox(width: requested ?? width, height: span, depth: 0, at: leader.source)
-            parts.append(try positioned(rule, shift: start + span, stored: true))
+            var part = try positioned(rule, shift: start + span, stored: true)
+            part.takesEnclosingWidth = requested == nil
+            parts.append(part)
         case .box(let box, let alignment, let weight):
             guard let plan = LeaderPlacement(alignment, origin: top, start: start, span: span,
                                              extent: box.height + box.depth) else { return }
@@ -646,7 +649,9 @@ extension EngineJob {
             case let .rule(ruleWidth, height, depth, point):
                 y += height
                 let rule = horizontalRuleBox(width: ruleWidth ?? width, height: height, depth: depth, at: point)
-                parts.append(try positioned(rule, shift: y, stored: true))
+                var part = try positioned(rule, shift: y, stored: true)
+                part.takesEnclosingWidth = ruleWidth == nil
+                parts.append(part)
                 y += depth
             case .glue(let glue, let leader):
                 let span = try adjustment.width(of: glue)

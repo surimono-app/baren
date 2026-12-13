@@ -142,6 +142,15 @@ struct Fragment {
         verticalRule = nil
     }
 
+    mutating func resolveRunningWidth(_ enclosing: Int64, _ spec: (height: Int64, depth: Int64)) {
+        guard width != enclosing else { return }
+        var box = MathBox(widthSP: width, ascentSP: max(0, spec.height), descentSP: max(0, spec.depth))
+        if enclosing > 0 && spec.height + spec.depth > 0 {
+            box.addRule(MathRule(xSP: 0, ySP: -spec.height, widthSP: enclosing, heightSP: spec.height + spec.depth))
+        }
+        formula = InlineFormula(box, surround: 0)
+    }
+
     // Retain penalty nodes inside packed hboxes for tail-sensitive operations.
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
