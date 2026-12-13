@@ -40,4 +40,29 @@ final class MathControlSpaceTests: XCTestCase {
         let space = try DisplayMath.typeset(#"\scriptscriptstyle\ "#, sizeSP: 655360, metrics: metrics)
         XCTAssertEqual(space.widthSP, glue.space)
     }
+
+    func testEscapedEndlineAndTabUseTheControlSpaceDefinition() throws {
+        // The tokenizer must also recognize a literal end of line. There
+        // is a single control space even with a two-byte line ending.
+        for boundary in ["\n", "\r\n", "\t", "^^M", "^^I"] {
+            let doc = try compile(#"""
+            \typeout{DEF=\meaning\^^M/\meaning\^^I}
+            \setbox0=\hbox{A\ \relax B}
+            \setbox1=\hbox{A\\#(boundary)\relax B}
+            \typeout{DIFF=\number\dimexpr\wd1-\wd0\relax}
+            \noindent\box1
+            """#)
+            XCTAssertEqual(doc.messages, [#"DEF=macro:->\ /macro:->\ "#, "DIFF=0"], boundary.debugDescription)
+            XCTAssertEqual(doc.pages[0].runs.prefix(2).map(\.text).joined(), "AB")
+        }
+    }
+
+    func testPlainBracketCommandsRespectDefinitionsAndGrouping() throws {
+        let doc = try compile(#"""
+        \pagestyle{empty}\noindent
+        \lbrack A\rbrack{\def\lbrack{(}\def\rbrack{)}$\lbrack B\rbrack$}%
+        $\left\lbrack C\right\rbrack$
+        """#)
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "[A](B)[C]")
+    }
 }
