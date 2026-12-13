@@ -38,7 +38,10 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertEqual(job.frames.last?.literalName, word)
         let before = job.steps
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control(word))
-        XCTAssertEqual(job.steps - before, 2)
+        let flat = EngineJob(project: .memory(["main.tex": .text("")]))
+        flat.frames = [TeXFrame(chars(word) + [stop])]
+        XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        XCTAssertEqual(job.steps - before + word.utf8.count - 1, flat.steps)
         try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
         XCTAssertNil(macro.branchLiterals)
         XCTAssertNil(macro.groupIndex)
@@ -186,6 +189,49 @@ final class ControlNameFragmentTests: XCTestCase {
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("letter"))
         XCTAssertEqual(job.point, alias.point)
         XCTAssertEqual(try job.raw()?.symbol, .character("n", 11))
+    }
+
+    func testBracedSourceReaderChecksTheClosingBraceAndTheFollowingToken() throws {
+        let input = #" {base^^6cine}\tail"#
+        let job = EngineJob(project: .memory(["main.tex": .text(input)]))
+        try job.readFile("main.tex")
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        try job.macroCall(wrapper)
+        XCTAssertEqual(job.frames.last?.literalName, "baseline")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("baseline"))
+        let tail = try job.take("tail")
+        XCTAssertEqual(tail.symbol, .control("tail"))
+        XCTAssertEqual(tail.point.file, "main.tex")
+    }
+
+    func testSplitGroupOnlyCertifiesTheMaterialActuallyCopied() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let body = [open] + chars("northsouth") + [close]
+        let job = try prepared(body)
+        let frame = TeXFrame(TeXTokenSegments([body[..<6], body[6...]]))
+        frame.verifiedGroups = try XCTUnwrap(job.frames.last?.verifiedGroups)
+        job.frames = [frame]
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first + [stop], optionalFirst: nil)
+        try job.macroCall(wrapper)
+        XCTAssertNil(job.frames.last?.literalName)
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("northsouth"))
+    }
+
+    func testShortBracedArgumentRejectsParagraphAtItsOriginalPosition() throws {
+        let paragraph = token(.control("par"), 77)
+        let input = [token(.character("{", 1))] + chars("prefix") + [paragraph, token(.character("}", 2))]
+        let job = EngineJob(project: .memory(["main.tex": .text("")]))
+        let frame = TeXFrame(input)
+        job.frames = [frame]
+        let wrapper = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        XCTAssertThrowsError(try job.macroCall(wrapper)) {
+            XCTAssertTrue(String(describing: $0).contains("Paragraph ended before a non-long macro argument"))
+        }
+        XCTAssertEqual(job.point, paragraph.point)
+        XCTAssertEqual(job.restrictedScanDepth, 0)
+        XCTAssertTrue(frame.argumentNames.isEmpty)
+        XCTAssertTrue(job.frames.last === frame)
+        XCTAssertEqual(try job.take("tail").symbol.category, 2)
     }
 
     func testBracedArgumentCannotCaptureAnAlignmentTerminator() throws {
