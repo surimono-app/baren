@@ -63,8 +63,39 @@ final class InlineFamilyCommandTests: XCTestCase {
         XCTAssertEqual(doc.messages.last, "override=X")
     }
 
+    func testSeriesAndNormalFontApplyTheSameCorrectionRulesAsShapeCommands() throws {
+        let doc = try compile(#"""
+        \def\width#1{\setbox0=\hbox{#1}\typeout{WIDTH=\number\wd0}\box0\par}
+        \width{\textbf{Y}X}
+        \width{\textbf{Y}, X}
+        \width{\textbf{Y\nocorr}X}
+        \width{{\itshape f\textnormal{X}}Y}
+        \width{{\bfseries \textmd{Y}Z}}
+        """#)
+        XCTAssertEqual(doc.messages, ["WIDTH=1080158", "WIDTH=1461815", "WIDTH=1061317",
+                                      "WIDTH=1322918", "WIDTH=968474"])
+    }
+
+    func testTextCommandCanStartAParagraphInAPackedVerticalBox() throws {
+        let doc = try compile(#"""
+        \setbox0=\vbox{\parindent=0pt \textbf{Y}X\par}
+        \setbox1=\vbox{\parindent=0pt \texttt{abc}\par}
+        \box0\box1
+        """#)
+        let runs = try XCTUnwrap(doc.pages.first).runs
+        XCTAssertEqual(runs.map(\.text), ["Y", "X", "a", "b", "c"])
+        XCTAssertEqual(runs.map(\.texFont), ["cmbx10", "cmr10", "cmtt10", "cmtt10", "cmtt10"])
+    }
+
     func testUnavailableFamilyAndUndefinedContentStillFail() {
-        XCTAssertThrowsError(try compile(#"\textsf{a\unknowncommand b}"#))
-        XCTAssertThrowsError(try compile(#"\renewcommand{\ttdefault}{unknownfamily}\texttt{A}"#))
+        XCTAssertThrowsError(try compile(#"\textsf{a\unknowncommand b}"#)) {
+            XCTAssertTrue(String(describing: $0).contains(#"\unknowncommand"#))
+        }
+        XCTAssertThrowsError(try compile(#"\renewcommand{\ttdefault}{unknownfamily}\texttt{A}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("unknownfamily"))
+        }
+        XCTAssertThrowsError(try compile(#"\textbf{\textsf{\itshape X}}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("OT1/cmss/bx/it"))
+        }
     }
 }

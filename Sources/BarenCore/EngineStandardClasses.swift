@@ -98,9 +98,9 @@ extension EngineJob {
         \protected\def\fussy{\emergencystretch\z@\tolerance 200\hfuzz .1\p@\vfuzz\hfuzz}
         \def\@seccntformat#1{\csname the#1\endcsname\quad}
         \def\nfss@text#1{{\mbox{#1}}}
-        \DeclareRobustCommand\textbf[1]{\ifmmode\nfss@text{\bfseries#1}\else{\bfseries#1}\fi}
-        \DeclareRobustCommand\textmd[1]{\ifmmode\nfss@text{\mdseries#1}\else{\mdseries#1}\fi}
-        \DeclareRobustCommand\textnormal[1]{\ifmmode\nfss@text{\normalfont#1}\else{\normalfont#1}\fi}
+        \DeclareRobustCommand\textbf[1]{\baren@textfont{\bfseries}{#1}}
+        \DeclareRobustCommand\textmd[1]{\baren@textfont{\mdseries}{#1}}
+        \DeclareRobustCommand\textnormal[1]{\baren@textfont{\normalfont}{#1}}
         \let\nocorr\relax \def\nocorrlist{,.}
         \DeclareRobustCommand\emph[1]{\baren@textfont{\em}{#1}}
         \DeclareRobustCommand\textit[1]{\baren@textfont{\itshape}{#1}}

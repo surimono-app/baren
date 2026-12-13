@@ -156,6 +156,33 @@ final class ECAndEulerFontsTests: XCTestCase {
         XCTAssertEqual(runs[1].xSP - runs[0].xSP, 343980)
     }
 
+    func testT1DaggerCommandsUseMatchingTextCompanionMetrics() throws {
+        let doc = try compile(#"""
+        \usefont{T1}{cmr}{m}{n}
+        \def\probe#1{\setbox0=\hbox{#1}\typeout{\number\wd0/\number\ht0/\number\dp0}\box0\par}
+        \probe{A\dag{}x\ddag{}Y}
+        \probe{\textit{A\dag{}x\ddag{}Y}}
+        \probe{\textsl{A\dag{}x\ddag{}Y}}
+        \probe{\textbf{A\dag{}x\ddag{}Y}}
+        """#, preamble: ecShapes)
+        XCTAssertEqual(doc.messages, [
+            "1911000/451360/127400", "2007782/455000/127400",
+            "2002001/451360/127400", "2225586/452270/127400",
+        ])
+        let marks = try XCTUnwrap(doc.pages.first).runs.filter { $0.text == "†" || $0.text == "‡" }
+        XCTAssertEqual(marks.map(\.texFont), ["tcrm1000", "tcrm1000", "tcti1000", "tcti1000",
+                                             "tcsl1000", "tcsl1000", "tcbx1000", "tcbx1000"])
+    }
+
+    func testT1CompanionCannotBeInferredFromAnAliasedMetric() {
+        for shape in [#"\DeclareFontShape{T1}{cmss}{m}{n}{<->ecrm1000}{}"#, ""] {
+            XCTAssertThrowsError(try compile(#"\usefont{T1}{cmss}{m}{n}\textdagger"#,
+                                             preamble: ecShapes + inlineShapes + shape)) {
+                XCTAssertTrue(String(describing: $0).contains("Unavailable TS1 companion"))
+            }
+        }
+    }
+
     func testECUnsupportedSlotsAndFacesStillFailExplicitly() throws {
         for body in [#"\char256"#, #"\char-1"#, #"\c{x}"#, #"\k{x}"#, #"\'{qx}"#] {
             XCTAssertThrowsError(try compile(#"\usefont{T1}{cmr}{m}{n}"# + body, preamble: ecShapes), body)
