@@ -879,6 +879,7 @@ final class EngineJob {
             // A mixed group can retain individual literal runs only if it
             // was read unchanged from one token frame, through its closing
             // brace. Readers, template actions and frame changes opt out.
+            // If outer macros exist, groupBody still checks them via take.
             guard literal.canCapture, let source = frames.last, source.reader == nil,
                   source.optionExecution == nil, primitiveAlignmentEntry == nil,
                   nfssBodyAcquisition == nil else {

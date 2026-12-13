@@ -41,6 +41,7 @@ final class ControlNameFragmentTests: XCTestCase {
         let flat = EngineJob(project: .memory(["main.tex": .text("")]))
         flat.frames = [TeXFrame(chars(word) + [stop])]
         XCTAssertEqual(try flat.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        XCTAssertEqual(job.steps - before, 2)
         XCTAssertEqual(job.steps - before + word.utf8.count - 1, flat.steps)
         try macro.editBody(in: job) { $0[0] = self.token(.character("x", 11)) }
         XCTAssertNil(macro.branchLiterals)
@@ -289,6 +290,43 @@ final class ControlNameFragmentTests: XCTestCase {
         try job.macroCall(wrapper)
         XCTAssertNil(job.frames.last?.literalName)
         XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("northsouth"))
+    }
+
+    func testForwardedInteriorLiteralStopsAtTheActualDelimiter() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let head = token(.control("relax"))
+        let body = [open, head] + chars("north:south") + [stop, close]
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        for matchColon in [true, false] {
+            let job = try prepared(body)
+            try job.macroCall(identity)
+            XCTAssertEqual(try job.take("first").symbol, head.symbol)
+            XCTAssertEqual(job.frames.last?.literalName, "north:south")
+            let delimiter = matchColon ? [token(.character(":", 12))] : [stop]
+            let found = try job.delimitedArgument(delimiter, allowParagraph: false)
+            let expected = matchColon ? "north" : "north:south"
+            XCTAssertEqual(found.map(\.symbol), chars(expected).map(\.symbol))
+            if matchColon {
+                XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("south"))
+            }
+        }
+    }
+
+    func testForwardedInteriorLiteralCannotHideAnAliasOfFi() throws {
+        let open = token(.character("{", 1)), close = token(.character("}", 2))
+        let end = token(.control("late"), 98)
+        var body = [open, token(.control("relax"))] + chars("prefix")
+        body += [end] + chars("suffix") + [close]
+        let job = try prepared(body)
+        let identity = TeXMacro(prefix: [], delimiters: [[]], body: first, optionalFirst: nil)
+        try job.macroCall(identity)
+        job.assign(end.symbol, .alias(.control("fi")), global: false)
+        _ = try job.beginCondition(type: 0)
+        try job.skipBranch(stopAtElse: true)
+        XCTAssertTrue(job.conditions.isEmpty)
+        XCTAssertEqual(job.point, end.point)
+        XCTAssertEqual(job.frames.last?.literalName, "suffix")
+        XCTAssertEqual(try job.take("tail").symbol, .character("s", 11))
     }
 
     func testShortBracedArgumentRejectsParagraphAtItsOriginalPosition() throws {

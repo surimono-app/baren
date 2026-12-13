@@ -89,7 +89,9 @@ final class MathAlphabetSwitchTests: XCTestCase {
         XCTAssertThrowsError(try compile("X", declarations: hook)) {
             XCTAssertTrue(String(describing: $0).contains("DeclareOldFontCommand can be used only in the preamble"))
         }
-        XCTAssertThrowsError(try compile("X", declarations: #"\AtBeginDocument{\DeclareOldFontCommand{\bad}{#1}{\mathbf}}"#))
+        XCTAssertThrowsError(try compile("X", declarations: #"\AtBeginDocument{\DeclareOldFontCommand{\bad}{#1}{\mathbf}}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Undefined parameter in macro definition"), "\($0)")
+        }
     }
 
     func testDeclarationRejectsParameterAndLateDefinition() throws {
