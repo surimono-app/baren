@@ -68,11 +68,56 @@ final class ControlNameFragmentTests: XCTestCase {
         for last in special {
             let body = chars("family") + [last]
             let job = try registerExpansion(body)
+            let before = job.steps
+            job.cancellationCheckAt = before + 9
             XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+            XCTAssertEqual(job.steps - before, 2)
+            XCTAssertEqual(job.cancellationCheckAt - job.steps, 8)
             let frame = try XCTUnwrap(job.frames.last)
             XCTAssertNil(frame.verifiedGroups)
             XCTAssertEqual(frame.cursor, 0)
             XCTAssertEqual(frame.tokens.map(\.symbol), body.map(\.symbol))
+        }
+    }
+
+    func testRegisterNameAfterTokenBackUpAndNumericExpansion() throws {
+        let job = try registerExpansion(chars("family"))
+        XCTAssertTrue(try job.expandOne(job.controlToken("the")))
+        let frame = try XCTUnwrap(job.frames.last)
+        _ = try job.raw()
+        let backedUp = try XCTUnwrap(job.raw())
+        try job.push([backedUp])
+        XCTAssertEqual(frame.literalName, "mily")
+        XCTAssertEqual(try job.scanControlName(deferBranchAt: nil).symbol, .control("amily"))
+        for (setup, word) in [(#"\countdef\value=47\value=-134"#, "-134"),
+                              (#"\skipdef\value=49\value=1pt plus 2fil"#, "1.0pt plus 2.0fil")] {
+            let numeric = EngineJob(project: .memory(["count.tex": .text(setup + #"\relax\bye"#)]))
+            _ = try numeric.run("count.tex")
+            numeric.frames = [TeXFrame([numeric.controlToken("value"), stop])]
+            XCTAssertTrue(try numeric.expandOne(numeric.controlToken("the")))
+            XCTAssertEqual(numeric.frames.last?.literalName, word)
+            XCTAssertEqual(try numeric.scanControlName(deferBranchAt: nil).symbol, .control(word))
+        }
+    }
+
+    func testRegisterNameInsideDefinitionUsesTheCurrentValue() throws {
+        let source = #"""
+        \toks0={first}\expandafter\def\csname\the\toks0\endcsname{one}%
+        \toks0={second}\expandafter\def\csname\the\toks0\endcsname{two}%
+        \message{\first,\second}\bye
+        """#
+        let job = EngineJob(project: .memory(["use.tex": .text(source)]))
+        _ = try job.run("use.tex")
+        XCTAssertEqual(job.messages, ["one,two"])
+    }
+
+    func testInteriorOffsetOfSeveralLiteralNamesRequiresAnExactStartOrOneByteSkip() {
+        let regions = BoundMacroGroups(lengths: [:], names: [0: "first", 6: "second"],
+                                       paragraphFree: true, markerFree: true)
+        for (base, word) in regions.names {
+            XCTAssertEqual(regions.nameFragment(at: base, from: 0, to: 12), word)
+            XCTAssertEqual(regions.nameFragment(at: base + 1, from: 0, to: 12), String(word.dropFirst()))
+            XCTAssertNil(regions.nameFragment(at: base + 2, from: 0, to: 12))
         }
     }
 

@@ -2087,8 +2087,10 @@ final class EngineJob {
             return true
         case "the":
             let tokens = try theTokens(at: p, deferBranchAt: depth)
-            try pushExpansion(tokens)
-            if (3...64).contains(tokens.count), let frame = frames.last {
+            guard !tokens.isEmpty else { return true }
+            let frame = TeXFrame(tokens)
+            try installTokenFrame(frame, newlyAllocated: tokens.count)
+            if (3...64).contains(tokens.count) {
                 try JobDeadline.check()
                 // Charge this bounded inspection, which consumes no input.
                 // Keep the next text-batch boundary at the same raw token.
