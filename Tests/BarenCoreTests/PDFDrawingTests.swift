@@ -40,6 +40,35 @@ final class PDFDrawingTests: XCTestCase {
         XCTAssertFalse(try doc.classicDVI().isEmpty)
     }
 
+    func testFinalEmptyStrokeDoesNotRepeatAMarkOrConsumeTheNextPath() throws {
+        let baseline = try compile(#"""
+            \pdfliteral{q 0 0 40 40 re W n 1 0 0 rg 0 0 1 RG 1 1 3 5 re B}%
+            \pdfliteral{q Q 0 .5 0 RG 6 1 m 11 12 l S Q}X
+            """#)
+        let repeated = try compile(#"""
+            \pdfliteral{q 0 0 40 40 re W n 1 0 0 rg 0 0 1 RG 1 1 3 5 re B}%
+            \pdfliteral{S}\pdfliteral{q S Q 0 .5 0 RG 6 1 m 11 12 l S S Q}X
+            """#)
+        let paths = try XCTUnwrap(repeated.pages.first?.paths)
+        XCTAssertEqual(paths, baseline.pages.first?.paths)
+        XCTAssertEqual(paths.map(\.style), [.fill, .stroke, .stroke])
+        XCTAssertEqual(paths[0].segments, paths[1].segments)
+        XCTAssertNotEqual(paths[1].segments, paths[2].segments)
+        XCTAssertEqual(paths[0].clips.count, 1)
+        XCTAssertEqual(paths[0].clips, paths[2].clips)
+        XCTAssertEqual(paths[2].rgbComponents, try RGBComponents(red: 0, green: 0.5, blue: 0))
+        XCTAssertFalse(try repeated.classicDVI().isEmpty)
+    }
+
+    func testIsolatedStrokeStillRequiresDrawingStateAndACompletedClip() throws {
+        let empty = try compile(#"\pdfliteral{q S Q}X"#)
+        XCTAssertTrue(empty.pages[0].paths?.isEmpty ?? true)
+        for input in ["S", "q S", "q 1 S Q", "q 0 0 1 2 re W* S n Q", "q W S Q",
+                      "q S 0 1 l S Q", "q f Q", "q B Q", "q S B* Q"] {
+            XCTAssertThrowsError(try compile(#"\pdfliteral{"# + input + "}X"), input)
+        }
+    }
+
     func testPGFArrowAndBalancedTextAtDifferentOrigin() throws {
         let page = try compile(#"""
         \pdfliteral{q 0 G 0 g .3985 w q 0 1 -1 0 2 5 cm}%
