@@ -7612,8 +7612,8 @@
     },
     {
       "path": "Tests/Fixtures/custom-output-destinations/expected.json",
-      "bytes": 60392,
-      "sha256": "6a052c4df1de121e95e96ba9e4d3aa0eb0dea6a9a7b3452d9473acf26812f433",
+      "bytes": 65043,
+      "sha256": "8d90eca0b4d099a040824c13d7c597f4f27a706a9f045a2d30d88415419b6c0c",
       "mode": "100644"
     },
     {
@@ -7689,6 +7689,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/custom-output-destinations/natural-reclaim.tex",
+      "bytes": 363,
+      "sha256": "40cec51452104b4ae9cd385a8748334d2a789cb9b3532d5da4099e079a4e9f15",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/custom-output-destinations/nested.tex",
       "bytes": 237,
       "sha256": "aa054ddd1452e8411feb99ce8b403f250668ed666a4ea92a3387468d1402f25a",
@@ -7752,6 +7758,12 @@
       "path": "Tests/Fixtures/custom-output-destinations/recover-standard.tex",
       "bytes": 482,
       "sha256": "dc375b366aebe383917d0586e157247e4dfafc1025986c48b8514b9b4272129d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/recover-third.tex",
+      "bytes": 366,
+      "sha256": "8170c94faa669109a7d46858c746c3d5fcb3f4b1716ed99fbade58e970d33722",
       "mode": "100644"
     },
     {
@@ -8010,6 +8022,36 @@
       "path": "Tests/Fixtures/custom-output-destinations/suffix-plain.tex",
       "bytes": 328,
       "sha256": "6d7cbc3c26dc9249ba1550ca8cedc766709e1a4d6f5e5d5e6955e6e972f9416d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/switch-later.tex",
+      "bytes": 345,
+      "sha256": "3180fd4332e10cc2cbbf9cda1f41b7ebd0f8f34d91aa23b76dd6b502c9d96fec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/switch-pure.tex",
+      "bytes": 335,
+      "sha256": "959f179d494ee9eb3151e2cd9118e4898ecd3af34523364cb586c145dd1e05e2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/switch-reclaim.tex",
+      "bytes": 344,
+      "sha256": "3d26aaf0f8263b36e147596a024e38e233d313edca3e5ef54d2131b4284a64d0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/switch-together.tex",
+      "bytes": 251,
+      "sha256": "6968314f51116a4a1b492285d4ef588cde346c243111da1e514cfa596d93ea39",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/custom-output-destinations/switch-vertical.tex",
+      "bytes": 261,
+      "sha256": "5124ec77477eac162e61080f39ca3beed40a241625c924cb42b7becd12753d87",
       "mode": "100644"
     },
     {

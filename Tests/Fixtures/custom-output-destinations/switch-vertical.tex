@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\global\output\SavedOutput\unvbox255}
+\begin{document}
+\noindent Ag\par\label{a}\newpage\noindent Bg\par\label{a}
+\newpage\output\SavedOutput
+\end{document}

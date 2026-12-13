@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\textheight=28pt\count9=0
+\output{\ifnum\count9=0 \global\count9=1\setbox1\box255\hbox{H}\else\shipout\box255\fi}
+\begin{document}
+\noindent A\label{a}\par\noindent B\label{b}\par\noindent C\label{a}\par\noindent D\label{d}
+\newpage\output\SavedOutput
+\end{document}
