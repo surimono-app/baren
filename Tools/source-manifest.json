@@ -5968,8 +5968,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDrawingTests.swift",
-      "bytes": 8948,
-      "sha256": "82b84561d8cfcb9592411de8cd1d740d0cd5bbb22f27d7661a61575016f864df",
+      "bytes": 9298,
+      "sha256": "813f4908535bec2f097dec546046d2056f36ce73287b46b36c518bc4ae92279d",
       "mode": "100644"
     },
     {
@@ -6040,8 +6040,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFTextBoxTests.swift",
-      "bytes": 16687,
-      "sha256": "1171f5da7ee0a3102d3fe5c7c587c9a97f1dc2dfefcf3efd5192521e5168bb99",
+      "bytes": 18361,
+      "sha256": "50f387e9d3119354faa115b8f2ba21bd24c3cc6a46e441a3b58970dd79750409",
       "mode": "100644"
     },
     {

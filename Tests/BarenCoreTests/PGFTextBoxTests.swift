@@ -253,6 +253,33 @@ final class PGFTextBoxTests: XCTestCase {
         }
     }
 
+    func testRotatedLabelsDoNotMovePositionedDVISpecialsAsZeroSizeRules() throws {
+        let matrix = "[0 1 -1 0 0 0] concat"
+        for command in [#"\special{}"#, #"\special{ps:SDict begin H.S end}"#] {
+            XCTAssertThrowsError(try compile(picture(command + "B", transform: matrix))) {
+                XCTAssertTrue(String(describing: $0).contains("Positioned metadata inside a PGF text box"), String(describing: $0))
+            }
+        }
+    }
+
+    func testOuterGraphicxRotationComposesWithTheSuspendedTextMatrix() throws {
+        let turn = #"\special{ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate}"#
+        let restore = #"\special{ps: currentpoint grestore moveto}"#
+        let content = #"B\vrule width2pt height3pt depth1pt"#
+        let plain = try compile("A" + picture(content) + "D").pages[0]
+        let rotated = picture(content, transform: "[0 -1 1 0 0 0] concat")
+        let result = try compile("A" + turn + rotated + restore + "D").pages[0]
+        XCTAssertEqual(result.runs.map(\.text), ["A", "B", "D"])
+        XCTAssertTrue(result.runs.allSatisfy { ($0.quarterTurns ?? .zero) == .zero })
+        XCTAssertEqual(result.runs.map(\.xSP), plain.runs.map(\.xSP))
+        XCTAssertEqual(result.runs.map(\.ySP), plain.runs.map(\.ySP))
+        XCTAssertEqual(result.rules.map(\.xSP), plain.rules.map(\.xSP))
+        XCTAssertEqual(result.rules.map(\.ySP), plain.rules.map(\.ySP))
+        XCTAssertEqual(result.rules.map(\.widthSP), plain.rules.map(\.widthSP))
+        XCTAssertEqual(result.rules.map(\.heightSP), plain.rules.map(\.heightSP))
+        XCTAssertEqual(result.paths, plain.paths)
+    }
+
     func testLinksAndDestinationAnchorsInsideTextAreExplicitBoundaries() throws {
         for (label, reason) in [(#"\href{https://example.org}{B}"#, "Links inside a PGF text box"),
                                 (#"\hypertarget{target}{B}"#, "Positioned metadata inside a PGF text box")] {

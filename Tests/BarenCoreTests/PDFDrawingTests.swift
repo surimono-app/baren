@@ -100,6 +100,13 @@ final class PDFDrawingTests: XCTestCase {
         }
     }
 
+    func testRotatedNestedPDFRestoreStillRequiresTheSavedOrigin() throws {
+        let source = #"\pdfliteral{q 0 1 -1 0 0 0 cm q}X\pdfliteral{Q}Y\pdfliteral{Q}"#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("must return to its saved origin"), String(describing: $0))
+        }
+    }
+
     func testNestedPDFTextMatricesComposeBeforeTranslationAndRestoreIndependently() throws {
         let page = try compile(#"""
         \pdfliteral{q 0 1 -1 0 2 5 cm q 0 -1 1 0 3 4 cm}\rlap{X}%
