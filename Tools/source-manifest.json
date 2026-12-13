@@ -2374,14 +2374,14 @@
     },
     {
       "path": "Sources/BarenCore/MathList.swift",
-      "bytes": 21258,
-      "sha256": "97ed5f168c29357839f04efb246b2edae03144164d94a3f7cadf1d2a415a3c4b",
+      "bytes": 21573,
+      "sha256": "603f99676f97258ccf19cf41178607f706797399b194a295dd9f52908bbccbe4",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/MathOperators.swift",
-      "bytes": 4880,
-      "sha256": "4aa3db1dcef826cabac66a42804950f05baa7ef9f09936aa6caba67254ab2952",
+      "bytes": 5104,
+      "sha256": "18a91762edf5a1a8ebbcee6e3a67237a4aaad527005c8930bc4e3386f7788520",
       "mode": "100644"
     },
     {
@@ -5008,8 +5008,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathDelimiterTests.swift",
-      "bytes": 7828,
-      "sha256": "8017051a855833ca7d311f3f0e086453e3d562a214f222a2bfaa924daa49381a",
+      "bytes": 9240,
+      "sha256": "f2fda0a1a4117c639daa2e5fb892e221258304d76ffbda351c0097e3fd902dbd",
       "mode": "100644"
     },
     {
@@ -18957,6 +18957,42 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-operator-nuclei/README.md",
+      "bytes": 637,
+      "sha256": "6300c7d8039bdef0234bea2a7ebd78a107dfdc201d0eddb9911eed8c4d5a8888",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/expected.json",
+      "bytes": 1415,
+      "sha256": "fc9f3a51f431c9be81ce0c7d57534fc5a3c102b18f3ecd99e731bac37ff31bb4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/kern.tex",
+      "bytes": 248,
+      "sha256": "7ea58e1ff517031bdc4400851abf7a2e827c71cae61147afd748a0530b5186c2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/limits.tex",
+      "bytes": 259,
+      "sha256": "156f2d3b02179c1a53890bcdd5dd491e6d4988f118bafc9d5e86cab71156d5ca",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/nucleus.tex",
+      "bytes": 352,
+      "sha256": "1d1a0ed3c87ba00ddda7c0e5bb958c01320130f9feaf29d6cc553040450840d0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-operator-nuclei/scripts.tex",
+      "bytes": 237,
+      "sha256": "8c601e0b0ec240fc597866bd228763525ad0fcfd6d789e9fed6926e3059d37a0",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-table-boxes/main.tex",
       "bytes": 595,
       "sha256": "e13c56531c0940005bb225065eb0e4a3bd4f84914998402a618e34c4df4659ed",
@@ -32454,6 +32490,12 @@
       "path": "Tools/verify_math_font_identifiers.py",
       "bytes": 1551,
       "sha256": "a49ef985e7915a33bbf4530edd0e8cf1f6308ab7b08e75abec1bd61fb1e11598",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_operator_nuclei.py",
+      "bytes": 1582,
+      "sha256": "6ef606ca402be4a8f08c3de6a04a20b3471724a740473eb649fce815d81d52d0",
       "mode": "100644"
     },
     {

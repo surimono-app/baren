@@ -134,4 +134,31 @@ final class MathDelimiterTests: XCTestCase {
         XCTAssertEqual(named.rules, literal.rules)
         XCTAssertEqual(named.widthSP, literal.widthSP)
     }
+
+    func testOperatorCenteringDistinguishesAnOrdinaryNucleusFromABracedBinaryList() throws {
+        // Reference DVI, math-operator-nuclei/nucleus.tex. The raw dot has
+        // negative depth. Only the unbraced character is centered on the axis.
+        let list = try math(#"\textstyle\mathop{\cdot}\limits^2"#)
+        let bare = try math(#"\textstyle\mathop\cdot\limits^2"#)
+        XCTAssertEqual(list.runs.map(\.texSlot), [50, 1])
+        XCTAssertEqual(list.runs.map(\.ySP), [-422342, 0])
+        XCTAssertEqual(bare.runs.map(\.ySP), [-440546, -18204])
+        XCTAssertEqual(list.widthSP, bare.widthSP)
+        let grouped = try math(#"\mathop{{a}}\limits^3"#)
+        let simple = try math(#"\mathop a\limits^3"#)
+        XCTAssertEqual(grouped.runs, simple.runs)
+    }
+
+    func testOnlyAnOrdinaryUnscriptedSingletonCanCollapseToAMathCharacter() {
+        let plus = MathItem.glyph(43)
+        let digit = MathItem.glyph(48)
+        let ordinary = MathItem.group([.group([digit])])
+        XCTAssertTrue(ordinary.singleGlyph)
+        XCTAssertNotNil(ordinary.mathCharacter(includingScripts: false))
+        for item in [MathItem.group([plus]), .group([.group([plus])]), .group([plus, digit]),
+                     .group([.scripts(digit, upper: digit, lower: nil)])] {
+            XCTAssertFalse(item.singleGlyph)
+            XCTAssertNil(item.mathCharacter(includingScripts: true))
+        }
+    }
 }

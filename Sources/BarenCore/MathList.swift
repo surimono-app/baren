@@ -80,7 +80,11 @@ indirect enum MathItem {
         switch self {
         case .glyph(let byte): return MathSymbol.asciiSlot(byte)
         case .symbol(let symbol): return (symbol.family, symbol.slot)
-        case .group(let items) where items.count == 1: return items[0].mathCharacter(includingScripts: false)
+        // TeX closes a math group into a single nucleus only for a
+        // scriptless ordinary atom. A braced relation remains a list,
+        // even when it contains just one character (e.g. in \stackrel).
+        case .group(let items) where items.count == 1 && items[0].atomClass == .ordinary:
+            return items[0].mathCharacter(includingScripts: false)
         case .scripts(let nucleus, _, _) where includingScripts: return nucleus.mathCharacter(includingScripts: false)
         default: return nil
         }
@@ -94,7 +98,9 @@ indirect enum MathItem {
     var singleGlyph: Bool {
         if case .glyph = self { return true }
         if case .symbol = self { return true }
-        if case .group(let children) = self, children.count == 1 { return children[0].singleGlyph }
+        if case .group(let children) = self, children.count == 1, children[0].atomClass == .ordinary {
+            return children[0].singleGlyph
+        }
         return false
     }
 
