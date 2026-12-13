@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent $a$
+\edef\op{\the\textfont0}
+\typeout{SYM=NAME:\expandafter\string\op}
+\escapechar=-1
+\typeout{SYM=BARE:\expandafter\string\op}
+\edef\opx{\expandafter\the\op}
+\expandafter\ifx\opx\relax\typeout{SYM=ERROR}\fi
+\typeout{SYM=ALIAS:\meaning\opx}
+\opx(X)
+\end{document}

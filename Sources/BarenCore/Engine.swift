@@ -1419,6 +1419,9 @@ final class EngineJob {
         if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
         if case .character = t.symbol { return nil }
+        if case .fontIdentifier(_, let font) = t.symbol {
+            return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
+        }
         return state.definitions[t.symbol]
     }
 
@@ -1687,7 +1690,7 @@ final class EngineJob {
             switch token.symbol {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
-            case .control(let name):
+            case .control(let name), .fontIdentifier(let name, _):
                 let prefix = (0...255).contains(state.escapeCharacter)
                     ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
                 // TeX prints the null control sequence as \csname\endcsname.
@@ -1820,6 +1823,7 @@ final class EngineJob {
         }
     }
     func isDefined(_ s: TeXSymbol) -> Bool {
+        if case .fontIdentifier = s { return true }
         if let m = state.definitions[s] {
             if case .undefined = m { return false }
             return true

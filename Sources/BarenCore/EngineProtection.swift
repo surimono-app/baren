@@ -75,7 +75,7 @@ extension EngineJob {
         let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
         for token in tokens {
             switch token.symbol {
-            case .control(let name):
+            case .control(let name), .fontIdentifier(let name, _):
                 if name.isEmpty { emit(escape + "csname" + escape + "endcsname ", .single); continue }
                 emit(escape, .single)
                 emit(name, token.spelling)

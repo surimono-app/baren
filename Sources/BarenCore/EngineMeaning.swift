@@ -34,7 +34,7 @@ extension EngineJob {
     private func printedToken(_ symbol: TeXSymbol) -> String {
         switch symbol {
         case .active(let scalar), .character(let scalar, _): return String(scalar)
-        case .control(let name):
+        case .control(let name), .fontIdentifier(let name, _):
             if name.isEmpty { return meaningEscape + "csname" + meaningEscape + "endcsname " }
             let isWord = name.unicodeScalars.count > 1 || name.unicodeScalars.first.map { state.categories.isControlLetter($0) } == true
             return meaningEscape + name + (isWord ? " " : "")
@@ -52,6 +52,8 @@ extension EngineJob {
                     8:"subscript character ", 10:"blank space ", 11:"the letter ", 12:"the character "]
                 guard let label = descriptions[category] else { throw fail("Unsupported token category in meaning") }
                 return label + String(scalar)
+            case .fontIdentifier(_, .some(let font)): return try "select font " + physicalFontDescription(font)
+            case .fontIdentifier(_, nil): return "select font nullfont"
             case .control("nullfont"): return "select font nullfont"
             case .control(let name):
                 if ["topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark"].contains(name) {

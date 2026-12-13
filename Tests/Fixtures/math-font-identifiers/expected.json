@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/base/fontmath.ltx": "d7368515628e9e6e4ede13eb985e6ad3dccab6976c023a1bef45e60acf0dc4cc"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "alias.tex": {
+      "sha256": "2ee5f1fb916c6dc841e336a81cfae4d15b0d18f87ee6571094840d6067aac5df",
+      "exit": 0,
+      "trace": [
+        "SYM=ALIAS:\\OT1/cmr/m/n/10",
+        "SYM=WIDTH:459664"
+      ],
+      "errors": []
+    },
+    "frozen.tex": {
+      "sha256": "13df90b52b67bdefb060053955f964012841e847019880418414304b2b03cbdc",
+      "exit": 0,
+      "trace": [
+        "SYM=DIFF",
+        "SYM=DIFF",
+        "SYM=DEFINED",
+        "SYM=SAME",
+        "SYM=NAME:select font nullfont",
+        "SYM=FONT:nullfont"
+      ],
+      "errors": []
+    },
+    "identity.tex": {
+      "sha256": "24b80e3aac814527b80921ee8a03641fb82b0a80de9a83c1da29b6b976287282",
+      "exit": 0,
+      "trace": [
+        "SYM=YES",
+        "SYM=F:select font cmr10",
+        "SYM=REDEFINED:select font cmr10"
+      ],
+      "errors": []
+    },
+    "operators.tex": {
+      "sha256": "c2b5d341963d0f3b98869a887df559f612a3086eafbf894f911fd64e18fb5e7d",
+      "exit": 0,
+      "trace": [
+        "SYM=BEFORE:\\nullfont",
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=OPERATORS:\\OT1/cmr/m/n/10/\\OT1/cmr/m/n/7/\\OT1/cmr/m/n/5",
+        "SYM=EMPTY:\\nullfont",
+        "SYM=CURRENT:macro:->\\OT1/cmr/m/n/10 "
+      ],
+      "errors": []
+    },
+    "write.tex": {
+      "sha256": "6a82169a20ee275fd1b128ad35f27b4b2333f2518f97a56cf3c81a353887dbb2",
+      "exit": 0,
+      "trace": [
+        "SYM=NAME:\\OT1/cmr/m/n/10",
+        "SYM=BARE:OT1/cmr/m/n/10",
+        "SYM=ALIAS:macro:->OT1/cmr/m/n/10 "
+      ],
+      "errors": []
+    }
+  }
+}

@@ -148,16 +148,20 @@ extension EngineJob {
     }
 
     func selectedMathFamily(_ register: String, depth: Int?) throws -> MathFont? {
+        try mathFamilySelection(register, depth: depth)?.font
+    }
+
+    func mathFamilySelection(_ register: String, depth: Int?) throws -> (font: MathFont, name: String)? {
         let index = try integer(deferBranchAt: depth)
         guard (0...15).contains(index) else { throw fail("Invalid math family register") }
         let active = try inMathMode
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
             : lastMathFontSettings
         guard let selection = active,
-              selection.parameters.familyFaces[index] != nil || Self.defaultSymbolFaces[index] != nil else { return nil }
+              let face = selection.parameters.familyFaces[index] ?? Self.defaultSymbolFaces[index] else { return nil }
         let style: MathStyle = register == "textfont" ? .text : register == "scriptfont" ? .script : .scriptscript
         let layout = MathLayout(baseSize: selection.size, metrics: try Self.fixedFontMetrics.get(), parameters: selection.parameters)
-        return try layout.font(family: index, style: style)
+        return try (layout.font(family: index, style: style), face + "/" + nfssSizeString(layout.requestedSize(style)))
     }
 
     func selectedFontName() throws -> String {
