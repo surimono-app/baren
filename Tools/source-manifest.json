@@ -634,8 +634,8 @@
     },
     {
       "path": "Notices/LaTeX-kernel-math.md",
-      "bytes": 1361,
-      "sha256": "091884928cbaf6a7197183e107a7f0447377723ffe1743a4dac55a5e5529a788",
+      "bytes": 1931,
+      "sha256": "572bf91327c0533ad9959d837b331652a641cc46526635928def53b2ca690c5a",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 100196,
-      "sha256": "a2adec0fa8bdb55e22b654acb0de8bf47247d6c0945deaedcf8e8edec7d6313a",
+      "bytes": 101009,
+      "sha256": "a135310cc349167f27a458d315826bc81a6a07a8511b51b38ac45b7a2d9e3a47",
       "mode": "100644"
     },
     {
@@ -1300,8 +1300,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 106812,
-      "sha256": "8077ec45d32ad1e63125b1cf4f05d4134cc6b4bae1f23163cf7d3928f781a4c7",
+      "bytes": 107401,
+      "sha256": "e52279a0827a099fb6ef18f46aa27364a2c5ea6bd72d076330692263834e16bc",
       "mode": "100644"
     },
     {
@@ -1576,8 +1576,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 19124,
-      "sha256": "203c243ee94d2b37b292ee7c067b48cc289f95a997f50c9795b486a573583757",
+      "bytes": 19356,
+      "sha256": "70d197405e0e7502cb7c2a43977bfe6d681313f239ed0f211e1e2c2d58d38b54",
       "mode": "100644"
     },
     {
@@ -1690,8 +1690,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 24610,
-      "sha256": "1bcaff0f49cc4bb895e0ccfc45dffc8df1e2a99239d0361b641f45268c2b843f",
+      "bytes": 25110,
+      "sha256": "aa41a4abc75a707d0fd20556fc27912f498f1a82cae56a3f4b9c4d0fea495692",
       "mode": "100644"
     },
     {
@@ -1720,8 +1720,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 34058,
-      "sha256": "541f44be60c5f28adefb40105141765a5da212e75c4b8e13e7ec81a298a72d17",
+      "bytes": 34642,
+      "sha256": "48bf7e5ae3cc3c44b5d6687b9ec774aca813c35fe4140a191474ab94b02ace91",
       "mode": "100644"
     },
     {
@@ -1732,14 +1732,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathFormat.swift",
-      "bytes": 12509,
-      "sha256": "bcd2ac79a696ca15e6600af00ad0863a0469b4f62659ede08e7bf1cfb53e3e4e",
+      "bytes": 13497,
+      "sha256": "f65d47fe420dae3d4ac29c8dcd545f73fca469751a1e88ea5fe0680366a69905",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineMeaning.swift",
-      "bytes": 5797,
-      "sha256": "5843dee5234a565f55adaeee1c931ec48a8f64d024fdbfb497e177dcbecea9d7",
+      "bytes": 6011,
+      "sha256": "2b83ac60b0d562fd4ffbd8d3fc81eff03ec904d5563c44e857b31513b37d9dc1",
       "mode": "100644"
     },
     {
@@ -1852,8 +1852,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineProtection.swift",
-      "bytes": 8588,
-      "sha256": "9878eb50046ad2de21be13b332192669246d214420892bdf8cd456ca34e46b34",
+      "bytes": 8618,
+      "sha256": "f22afdd11792fe8bdf9c57153fbaf8d8593751392bdad8caa344404fe5eaf28b",
       "mode": "100644"
     },
     {
@@ -1864,8 +1864,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineRegisters.swift",
-      "bytes": 22142,
-      "sha256": "c8cef16481b80a8d9bf40df3186f82e12ce5d702495f12c239ddf3c51d427863",
+      "bytes": 22219,
+      "sha256": "a27cd3130d2b84c0107f428b320677a9f9ecdd48f220ad6f2a30b32011e4d82d",
       "mode": "100644"
     },
     {
@@ -1984,8 +1984,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSymbolFonts.swift",
-      "bytes": 9053,
-      "sha256": "ffb6e31c22c4a7cf20bacb26b544dbf44b8a69a8b92dbbe17b6ab976a68298a9",
+      "bytes": 9151,
+      "sha256": "c890a6b182f30e73fc071468f11f418f36d360e4af801bf76ab7afca3e629444",
       "mode": "100644"
     },
     {
@@ -2056,14 +2056,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokenRegisters.swift",
-      "bytes": 7314,
-      "sha256": "41cfb8bc56babbeaa10ebf269996a2f96b003a3ec0203a4e3c8debfde476bbe4",
+      "bytes": 7953,
+      "sha256": "794fd3e8c42812f3177650d1b94e9ac6f3b1b6f5dbdbd99d6a2a67d4235091b8",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 40773,
-      "sha256": "c2df3794f42806b0e3b72f748097fcdc8bcab01076496ea3021dc7d4c22d4fa8",
+      "bytes": 41012,
+      "sha256": "0791ffbda97efb2889855d4afe0117fc4b28e51b318fa091a5009c98a422d4a6",
       "mode": "100644"
     },
     {
@@ -4917,6 +4917,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/LiteralProvenanceTests.swift",
+      "bytes": 2096,
+      "sha256": "7b4fa31e439b0b1cc7c6f0450ce45f1fa999643172f2f3692a78c9ce7c368558",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/LiteralRunTests.swift",
       "bytes": 3509,
       "sha256": "ccb118ded70d032cd5883e0f9993d5d52f03e12ed62b23354e8f5ec901edf0d5",
@@ -4971,6 +4977,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/MathAlphabetSwitchTests.swift",
+      "bytes": 3270,
+      "sha256": "4a65fea4aec2163bdbd84915db926eb532925eaf4ca21cd96ef0e18929484ef7",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/MathArrayRuleTests.swift",
       "bytes": 2418,
       "sha256": "da2e4ccc69a2f9e9b7b3527c8ddb9f0c390ebb332e3286cf079d81df08af1cf5",
@@ -5007,6 +5019,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/MathFontIdentifierTests.swift",
+      "bytes": 3502,
+      "sha256": "5b28f3d461e48a0cd5ccbc1582fdae20d7555794a2275a89285d20a00eb9fe7a",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/MathNegationTests.swift",
       "bytes": 1999,
       "sha256": "a247b3cb436d3872f204a8e45db1a9e5887309e079b909280df9ba05f0181000",
@@ -5016,6 +5034,12 @@
       "path": "Tests/BarenCoreTests/MathTests.swift",
       "bytes": 4825,
       "sha256": "032a3ff735e4915a4f9eb552618b19135af0b536520ed4217f6b2a3745176a6d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MathVersionSetupTests.swift",
+      "bytes": 3138,
+      "sha256": "ed663c050d8ed5b642589354aa377a476f53c9ab66e9b3271b5dd5e8595b43d3",
       "mode": "100644"
     },
     {
@@ -18723,6 +18747,66 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/math-alphabet-switches/README.md",
+      "bytes": 609,
+      "sha256": "e363401d104b39156f64a9a8f66b005d51fe3e3843edc22f5bd2ede8f9cd8217",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/array.tex",
+      "bytes": 204,
+      "sha256": "09bfc156e20d0e847d45f8d24413a56518b231574cb032a9c6adaa30d17f279b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/binding.tex",
+      "bytes": 236,
+      "sha256": "83f1aa4025ce35ca35eb433f3eea61bb6624ed4402ae7c279e8b8087c264c667",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/custom.tex",
+      "bytes": 269,
+      "sha256": "1e278f09f07804eec1409a95a326d8760d81a54b11efc32de10262181b992f2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/expected.json",
+      "bytes": 2174,
+      "sha256": "c6085f8ed77a29d0ea868bcfe13d8cff79f78a48f858fef8889c84c69ec4fdb8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/group-hooks.tex",
+      "bytes": 218,
+      "sha256": "443173eea2b8a1108b279873cc13b0913649051b10dfd41450cae291b7073a5d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/live-switch.tex",
+      "bytes": 276,
+      "sha256": "8209d5fc338188198b7311c6ac0c5132db06de031dfc13129a8cb7768102771d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/nested.tex",
+      "bytes": 224,
+      "sha256": "be57ded23c21e963c64acffc51dae309d01f15830f66b354f0ebbb2e64b7be27",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/scope.tex",
+      "bytes": 209,
+      "sha256": "bce91251cf5c767ef3b329616afeb751519429eda6942785b1e4cf63087edd9f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-alphabet-switches/text.tex",
+      "bytes": 198,
+      "sha256": "f058487e81dc566694cbc207ad1051fed5afa73dde7202a580211ab1fe60085c",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/math-array-rules/boundaries.tex",
       "bytes": 553,
       "sha256": "43976e780ec0df8b78d3ffb2edfcb4e7f11fe7c947e0a53efb716fb398c2056d",
@@ -18798,6 +18882,54 @@
       "path": "Tests/Fixtures/math-escaped/styles.tex",
       "bytes": 382,
       "sha256": "7bbde519ff2f7760f553211e949a1485131fa87b070f461b71f5366a4c46c860",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/README.md",
+      "bytes": 689,
+      "sha256": "d3a6890fbcf3ab010b5e054f771f9cbb11eceba81475528f1cdca21d6c9981d8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/alias.tex",
+      "bytes": 262,
+      "sha256": "2ee5f1fb916c6dc841e336a81cfae4d15b0d18f87ee6571094840d6067aac5df",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/expected.json",
+      "bytes": 2567,
+      "sha256": "5f640cf9ce79dc1c86e4c43babac9f019aa6c9462e97e812880f58f01194d6b9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/frozen-cat.tex",
+      "bytes": 387,
+      "sha256": "af1f9fbb571ec314b98266617dc82688d0f38d67a3c37198b68d1e49a932f3db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/frozen.tex",
+      "bytes": 587,
+      "sha256": "13df90b52b67bdefb060053955f964012841e847019880418414304b2b03cbdc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/identity.tex",
+      "bytes": 597,
+      "sha256": "24b80e3aac814527b80921ee8a03641fb82b0a80de9a83c1da29b6b976287282",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/operators.tex",
+      "bytes": 668,
+      "sha256": "c2b5d341963d0f3b98869a887df559f612a3086eafbf894f911fd64e18fb5e7d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-font-identifiers/write.tex",
+      "bytes": 355,
+      "sha256": "ce20059e7e3887b26dc0c6107c0cf9428fb9f0f7e3a0d8a7c3ec6fc9a76de598",
       "mode": "100644"
     },
     {
@@ -18906,6 +19038,120 @@
       "path": "Tests/Fixtures/math-table-symbols/token-tests.tex",
       "bytes": 317,
       "sha256": "ccba10d5b677965130507a9b32c5ef3131bcbe607a24d66835d40ef7889e9446",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/README.md",
+      "bytes": 753,
+      "sha256": "b6bd885a1d5bff0ecc644eba60d188f6a44298940aedd08ea6521cb24a61ad41",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/aftergroup.tex",
+      "bytes": 361,
+      "sha256": "c92c700639f85f7e87c14b321553a0288f6505e994792b5e39c841bf238db135",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/boldsymbol.tex",
+      "bytes": 395,
+      "sha256": "1499344fcfe03f0ed12094cdae41ed99c027ba1ff579db6abe38017033af4f26",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/cases.tex",
+      "bytes": 380,
+      "sha256": "f35ac9c331ff13d0e7535fea7b60dfeed2573480b58ae0222ea3920878bf4f0a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/delimiters.tex",
+      "bytes": 339,
+      "sha256": "d9434c30963f607a28b773342528a0e2e0ed3ef3b4924d383e1217d272513448",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/every-restore.tex",
+      "bytes": 326,
+      "sha256": "e1e375dd768cab4ab9056cb8a5316bc06533934d03646266072bb832df82e92e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/every.tex",
+      "bytes": 231,
+      "sha256": "93e1f46efc743064e147689af0e5067c0acd8a02f8e5860fc79a3bbc832cf291",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/expected.json",
+      "bytes": 5786,
+      "sha256": "82608dc880c5f9c1d25d4ccae893a48ac9a22a20fe8f372600a4cd76089ca9aa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/hook-alias.tex",
+      "bytes": 230,
+      "sha256": "102ad949fc450bf9aacfc56a44a08a54076a60ee7fd5c24a1c915a675a30ed2c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/hook-box.tex",
+      "bytes": 245,
+      "sha256": "3be947343905227d9f02dd0b37637bba50c6eb257256ae0670a3358c2b46c298",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/kernel-sizes.tex",
+      "bytes": 252,
+      "sha256": "7be69aae9aec7b519b6fd38258ab19e36476bd8e6bd4f71c717ea2e66aebfd4d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/nested-size.tex",
+      "bytes": 281,
+      "sha256": "427def7c289912db104013979e8dc7e4c18b9bb54394a98c83d5d1982644da7a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/nested-version.tex",
+      "bytes": 346,
+      "sha256": "602c07bbb89277696ebe57f3aee22a968602ffd758ecf7ad635a7666033b30ef",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/normal-size.tex",
+      "bytes": 387,
+      "sha256": "8e8f20994dacc60d56a4b6daf6e7a390ded1d1a39272955a7db62a6bf1c362e8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/rebound.tex",
+      "bytes": 246,
+      "sha256": "33bb6ce31a993496ecfa7e0c7feefc91bd227ad55b914637377c88118cb234b5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/select-version.tex",
+      "bytes": 397,
+      "sha256": "18a0844250e30568314142a2dc7b0b6d3d2ed3380e4c7c16bb397970c8d44fdb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/strut.tex",
+      "bytes": 319,
+      "sha256": "89daa9330b7854213a28b7df68dc148fc360628e1cb0c08024d5a1e732ea157a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/text-sizes.tex",
+      "bytes": 137,
+      "sha256": "89ddf0eaf7a5fd5d65a322c2537469c24612cc2fce52242e9b9004ee95207bdc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/math-version-setup/version.tex",
+      "bytes": 359,
+      "sha256": "65dfad1c5467f85c2bbfefceeaab2b6ce651f485fff82dd69c04a2af5fd11ad9",
       "mode": "100644"
     },
     {
@@ -32199,9 +32445,27 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_math_alphabet_switches.py",
+      "bytes": 1564,
+      "sha256": "7cfe34095b83aa09b57b5ee521ebb226caa22177ecd0d325295a3d3035348033",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_font_identifiers.py",
+      "bytes": 1551,
+      "sha256": "a49ef985e7915a33bbf4530edd0e8cf1f6308ab7b08e75abec1bd61fb1e11598",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_math_table_symbols.py",
       "bytes": 1567,
       "sha256": "2a882d07ef4ad1cd2b0d891e05d1cf5f709493b72447d88a5af46b908a561f42",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_math_version_setup.py",
+      "bytes": 1575,
+      "sha256": "a608ad92a8f72ebe8a9d98c563e071f0723a0834470dda1e7f21315f96281cfd",
       "mode": "100644"
     },
     {

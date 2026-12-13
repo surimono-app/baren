@@ -1,0 +1,20 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent $a$
+\edef\op{\the\textfont0}
+\edef\smallop{\the\scriptfont0}
+\edef\emptyop{\the\textfont15}
+\def\test#1#2{\ifx#1#2\typeout{SYM=SAME}\else\typeout{SYM=DIFF}\fi}
+\def\pair#1{\expandafter\test\smallop#1}
+\expandafter\pair\op
+\expandafter\test\op\undefinedcmd
+\expandafter\ifdefined\op\typeout{SYM=DEFINED}\fi
+\expandafter\test\emptyop\nullfont
+\begingroup
+\def\nullfont{X}
+\typeout{SYM=NAME:\expandafter\meaning\emptyop}
+\typeout{SYM=FONT:\expandafter\fontname\emptyop}
+\endgroup
+\op\char65\smallop\char66
+\end{document}

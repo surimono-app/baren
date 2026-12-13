@@ -101,29 +101,33 @@ extension EngineJob {
             if preserveWrapper { return }
         }
         alphabetCommands.insert(name)
-        let argument = TeXToken(symbol: .character("#", 6), point: point)
-        let one = TeXToken(symbol: .character("1", 12), point: point)
-        let body = [controlToken("baren@mathalphabet")] + counterArgument(name) + [controlToken("bgroup"), argument, one, controlToken("egroup")]
-        installRobust(target, meaning: .macro(TeXMacro(prefix: [], delimiters: [[]], body: body, optionalFirst: nil)), global: true)
+        let body = [controlToken("baren@mathalphabet")] + counterArgument(name)
+        installRobust(target, meaning: .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)), global: true)
     }
 
     func selectMathAlphabet() throws {
         let name = try textArg()
         let index: Int
+        var forwarded: [TeXToken] = []
         if let allocated = alphabetFamilies[name] { index = allocated }
         else if let versions = alphabetFaces[name], let normal = versions["normal"] {
+            // The first dynamic allocation reads an argument before running
+            // the selector. The document hook forwards it without restoring
+            // its outer braces when the opening command isn't bgroup.
+            if document, try !hasKernelMeaning(controlToken("math@bgroup"), named: "math@bgroup") {
+                forwarded = try argument(allowParagraph: false)
+            }
             index = try allocateMathGroup()
             symbolFaces[index] = normal
             boldSymbolFaces[index] = versions["bold"] ?? normal
             alphabetFamilies[name] = index
         } else { throw fail("Undefined math alphabet: " + name) }
-        let argument = try expandedOperand("opening math alphabet group")
-        guard argument.symbol.category == 1 || primitiveName(argument) == "bgroup" else { throw fail("Expected math alphabet group") }
         // pLaTeX nests the Japanese and Latin alphabet commands. Each one
         // selects its own family register inside the argument group.
         let encoding = symbolFaces[index]?.split(separator: "/").first
         let register = encoding.map { engineProfile.isKanjiEncoding(String($0)) } == true ? "jfam" : "fam"
-        try push([argument, controlToken(register)] + symbolList(String(index), point) + [controlToken("relax")])
+        try push([controlToken("math@bgroup"), controlToken(register)] + symbolList(String(index), point)
+                 + [controlToken("relax"), controlToken("math@egroup")] + forwarded)
     }
 
     func declareMathDelimiter() throws {

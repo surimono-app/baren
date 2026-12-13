@@ -1,0 +1,8 @@
+\documentclass{article}
+\DeclareOldFontCommand{\oldletters}{\normalfont\bfseries}{\mathbf}
+\let\saved\oldletters
+\pagestyle{empty}
+\begin{document}
+\noindent {\oldletters text} plain\par
+\noindent $\saved X\mathrm{Y}Z$ and $ {\oldletters a {\rm b} c} d$
+\end{document}

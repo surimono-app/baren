@@ -12,6 +12,23 @@ extension EngineJob {
             let code = String(arrow.value, radix: 16, uppercase: true)
             lines.append("\\protected\\def\\" + arrow.name + "{\\delimiter\"3" + code + " }")
         }
+        lines.append(#"""
+        \let\math@bgroup\bgroup
+        \def\math@egroup#1{#1\egroup}
+        \let\@@math@bgroup\math@bgroup \let\@@math@egroup\math@egroup
+        \def\@fontswitch#1#2{\ifmmode
+          \let\math@bgroup\relax
+          \def\math@egroup{\let\math@bgroup\@@math@bgroup\let\math@egroup\@@math@egroup}%
+          #2\relax\else#1\fi}
+        """#)
+        lines.append(#"\protected\def\leavevmode@ifvmode{\ifvmode\expandafter\indent\fi}"#)
+        lines.append(#"\def\n@space{\nulldelimiterspace\z@ \m@th}"#)
+        for (size, height) in [("big", "8.5"), ("Big", "11.5"), ("bigg", "14.5"), ("Bigg", "17.5")] {
+            lines.append(#"\DeclareRobustCommand\\#(size)[1]{\leavevmode@ifvmode{\hbox{$\left#1\vbox to\#(height)\p@{}\right.\n@space$}}}"#)
+            for (suffix, atom) in [("l", "mathopen"), ("m", "mathrel"), ("r", "mathclose")] {
+                lines.append(#"\DeclareRobustCommand\\#(size)\#(suffix){\\#(atom)\\#(size)}"#)
+            }
+        }
         return lines.joined(separator: "\n")
     }()
 

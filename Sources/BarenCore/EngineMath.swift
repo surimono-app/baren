@@ -140,14 +140,14 @@ extension EngineJob {
         return token.symbol
     }
 
-    func currentMathFontParameters() throws -> MathParameters {
+    func currentMathFontParameters(settingFamilies: Bool = false) throws -> MathParameters {
         var geometry = MathParameters(nullDelimiterSpaceSP: state.dimensions["nulldelimiterspace"]!,
                                       scriptSpaceSP: state.dimensions["scriptspace"]!,
                                       surroundSP: state.dimensions["mathsurround"]!,
                                       usesComputerModern: fontProfile == .computerModern,
                                       delimiterFactor: state.delimiterFactor,
                                       delimiterShortfallSP: state.dimensions["delimitershortfall"]!,
-                                      familyFaces: state.mathVersion == "normal" ? symbolFaces : boldSymbolFaces)
+                                      familyFaces: appliedMathVersion == "normal" ? symbolFaces : boldSymbolFaces)
         if fontProfile == .computerModern, let request = state.font.selectedRequestSP,
            let selected = state.dimensions["fontsize"], MathLayout.stockSizes[request] == nil,
            selected == request || selected == StockTextFace.canonicalSize(request) {
@@ -155,6 +155,12 @@ extension EngineJob {
         }
         let requested = state.font.selectedRequestSP ?? state.dimensions["fontsize", default: 655360]
         geometry.declaredSizes = declaredMathSizes[requested]
+        // A restoration hook can typeset a box while the surrounding text
+        // still has a different size. Its math uses the installed registers.
+        if !settingFamilies, let installed = lastMathFontSettings,
+           installed.size != state.dimensions["fontsize"], let sizes = lastRecordedMathSizes {
+            geometry.declaredSizes = sizes
+        }
         try addDeclaredMathFonts(to: &geometry)
         return geometry
     }
@@ -329,7 +335,9 @@ extension EngineJob {
                     geometry.binaryOperatorPenalty = state.paragraph.binaryOperatorPenalty
                     geometry.relationPenalty = state.paragraph.relationPenalty
                 }
-                try recordMathFontSettings(geometry)
+                // A dynamically allocated alphabet remains available after the
+                // shift. Only glb@settings installs sizes and clears invalidation.
+                lastMathFontSettings?.parameters = geometry
                 geometry.thinMuGlue = glue(.muParameter("thinmuskip"))
                 geometry.mediumMuGlue = glue(.muParameter("medmuskip"))
                 geometry.thickMuGlue = glue(.muParameter("thickmuskip"))
@@ -499,7 +507,7 @@ extension EngineJob {
                 capturedBoxes.append(box)
             } else if let name, Self.primitiveAssignments.contains(name) || name == "tabskip" || isIntegerParameter(name) || state.dimensions[name] != nil ||
                         (engineProfile.usesPDFTeXPrimitives && name == "pdfglyphtounicode") ||
-                        ["global", "protected", "long", "outer", "relax", "glb@settings", "aftergroup", "afterassignment", "wd", "ht", "dp", "setcounter", "addtocounter", "ref", "pageref", "label", "baren@recordlabel", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
+                        ["global", "protected", "long", "outer", "relax", "mathversion", "glb@settings", "aftergroup", "afterassignment", "wd", "ht", "dp", "setcounter", "addtocounter", "ref", "pageref", "label", "baren@recordlabel", "typeout", "write", "immediate", "baren@openenv", "baren@envignore", "UseHook", "baren@usenexthook", "AddToHookNext", "AddToHookNextWithArguments", "ClearHookNext", "UseOneTimeHook", "UseHookWithArguments", "UseOneTimeHookWithArguments", "baren@endenv"].contains(name) {
                 try execute(token)
                 continue
             } else if symbol.category == 7 { fragment = "^" }

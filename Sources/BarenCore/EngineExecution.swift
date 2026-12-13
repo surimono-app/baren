@@ -790,11 +790,14 @@ extension EngineJob {
             updateOutputColumnDimensions()
         case "onecolumn", "twocolumn": try selectColumns(two: name == "twocolumn")
         case "DeclareOldFontCommand":
+            guard !document else { throw fail("DeclareOldFontCommand can be used only in the preamble") }
             let target = TeXSymbol.control(try register(argument()))
             let text = try argument()
             let math = try argument()
-            let body = [controlToken("ifmmode")] + math + [controlToken("else")] + text + [controlToken("fi")]
-            assign(target, .macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil, isLong: false)), global: global)
+            let body = [controlToken("@fontswitch")] + braceKeyArgument(text) + braceKeyArgument(math)
+            var switcher = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil, isLong: true)
+            try switcher.validateDefinition(in: self)
+            installRobust(target, meaning: .macro(switcher), global: global)
         case "uccode", "lccode": try assignCaseCode(upper: name == "uccode", global: global)
         case "uppercase", "lowercase": try changeTokenCase(upper: name == "uppercase")
         case "DeclareMathDelimiter": try declareMathDelimiter()
@@ -811,9 +814,15 @@ extension EngineJob {
             if global { for i in saved.indices { saved[i].mathFamily = index } }
         case "mathversion":
             let version = try textArg()
-            guard !inMathMode, ["normal","bold"].contains(version) else { throw fail("Invalid math version switch: " + version) }
+            // The next nested formula uses the new version. amsbsy suppresses
+            // the normal math-mode guard with the format's one-argument gobbler.
+            if inMathMode, try !hasKernelMeaning(controlToken("@nomath"), named: "@gobble") {
+                throw fail("Invalid math version switch: " + version)
+            }
+            guard ["normal","bold"].contains(version) else { throw fail("Invalid math version switch: " + version) }
             state.mathVersion = version
             setTokenMacro("math@version", symbolList(version, point))
+            setTokenMacro("glb@currsize", [], global: true)
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(controlToken("glb@settings")) }
         case "glb@settings": try updateGlobalMathFontSettings()
         case "baren@mathalphabet": throw fail("Math alphabet requires math mode")

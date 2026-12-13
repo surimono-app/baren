@@ -1,0 +1,14 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent $a$
+\edef\op{\the\textfont0}
+\edef\smallop{\the\scriptfont0}
+\def\check#1#2{\ifcat#1#2\typeout{SYM=CAT1}\else\typeout{SYM=CAT0}\fi
+\if#1#2\typeout{SYM=CHAR1}\else\typeout{SYM=CHAR0}\fi}
+\def\here#1{\expandafter\check\smallop#1}
+\expandafter\here\op
+\expandafter\check\op\relax
+\expandafter\check\op X
+X
+\end{document}

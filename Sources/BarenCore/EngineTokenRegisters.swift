@@ -124,8 +124,17 @@ extension EngineJob {
     // instead puts those tokens back on the input stack for further expansion.
     func theTokens(at p: SourcePoint, deferBranchAt depth: Int? = nil) throws -> [TeXToken] {
         let operand = try expandedOperand("register after the", deferBranchAt: depth)
+        if case .fontIdentifier = operand.symbol { return [TeXToken(symbol: operand.symbol, point: p)] }
+        if let name = primitiveName(operand), ["textfont", "scriptfont", "scriptscriptfont"].contains(name) {
+            guard let selected = try mathFamilySelection(name, depth: depth) else {
+                return [TeXToken(symbol: .fontIdentifier("nullfont", nil), point: p)]
+            }
+            let font = FontInstance(name: selected.font.name, size: selected.font.size)
+            _ = try physicalFont(font.name)
+            return [TeXToken(symbol: .fontIdentifier(selected.name, font), point: p)]
+        }
         if primitiveName(operand) == "nullfont" || (primitiveName(operand) == "font" && state.font.isNull) {
-            return [TeXToken(symbol: .control("nullfont"), point: p)]
+            return [TeXToken(symbol: .fontIdentifier("nullfont", nil), point: p)]
         }
         if let expression = try internalExpression(operand, deferBranchAt: depth) {
             return symbolList(formatGlue(expression, mu: expressionGlueUnit(operand) == true), p)

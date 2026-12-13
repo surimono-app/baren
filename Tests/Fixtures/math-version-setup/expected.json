@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2",
+    "sources": {
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/base/article.cls": "44171ebeb4bbfd734a0fff29351073a0b51ed7407cd09dbd7a4530c669d3f833",
+      "tex/latex/base/size10.clo": "ae73585b23be32320e6dba47659ebc7300922fd87abdc50eb1eb81cf7faaac4e",
+      "tex/latex/base/fontmath.ltx": "d7368515628e9e6e4ede13eb985e6ad3dccab6976c023a1bef45e60acf0dc4cc",
+      "tex/latex/amsmath/amsmath.sty": "bcb034eb1b9ba90d62b9c33bb3d20ce3c906d00ae74a9f9baef81ddf14168458",
+      "tex/latex/amsmath/amsgen.sty": "07ba0cd2c6aeea861c19fa03ca676a1db6e6d573d49286fc1e76bba83a6ea86e",
+      "tex/latex/amsmath/amstext.sty": "75fb45a2bc94a2f383abd95220465053f0693b9331854680079a6eb015f328dc",
+      "tex/latex/amsmath/amsbsy.sty": "ba6ab1d66a795b46adb26b1b5e329b608a6f459ce23c8194e78125254469e31e",
+      "tex/latex/amsmath/amsopn.sty": "fd329928672a106e9263159548380aa46c463c6bb33841ff1fdbe13a504976e9"
+    },
+    "formatProfilePath": "/tmp/baren-reference/039/profile",
+    "formatSHA256": "c7f8ac067a11418aac3b0b64c808facca6aca1b01df0a8d546716d39a0099835"
+  },
+  "cases": {
+    "aftergroup.tex": {
+      "sha256": "c92c700639f85f7e87c14b321553a0288f6505e994792b5e39c841bf238db135",
+      "exit": 0,
+      "trace": [
+        "SYM=H:10/cmr10",
+        "SYM=H:10/cmr10",
+        "SYM=AFTER",
+        "SYM=GROUP",
+        "SYM=CLOSED",
+        "SYM=H:10/cmbx10",
+        "SYM=H:10/cmr10",
+        "SYM=CLOSED2"
+      ],
+      "errors": []
+    },
+    "boldsymbol.tex": {
+      "sha256": "1499344fcfe03f0ed12094cdae41ed99c027ba1ff579db6abe38017033af4f26",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "cases.tex": {
+      "sha256": "f35ac9c331ff13d0e7535fea7b60dfeed2573480b58ae0222ea3920878bf4f0a",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "delimiters.tex": {
+      "sha256": "d9434c30963f607a28b773342528a0e2e0ed3ef3b4924d383e1217d272513448",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "every-restore.tex": {
+      "sha256": "e1e375dd768cab4ab9056cb8a5316bc06533934d03646266072bb832df82e92e",
+      "exit": 0,
+      "trace": [
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmr12/cmr8/cmr6",
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmr10/cmr7/cmr5"
+      ],
+      "errors": []
+    },
+    "every.tex": {
+      "sha256": "93e1f46efc743064e147689af0e5067c0acd8a02f8e5860fc79a3bbc832cf291",
+      "exit": 0,
+      "trace": [
+        "SYM=HOOK:cmr10",
+        "SYM=HOOK:cmr12",
+        "SYM=HOOK:cmr10",
+        "SYM=HOOK:cmbx10",
+        "SYM=HOOK:cmr10"
+      ],
+      "errors": []
+    },
+    "hook-alias.tex": {
+      "sha256": "102ad949fc450bf9aacfc56a44a08a54076a60ee7fd5c24a1c915a675a30ed2c",
+      "exit": 0,
+      "trace": [
+        "SYM=LIVE:10/cmr10",
+        "SYM=LIVE:12/cmr12",
+        "SYM=LIVE:10/cmr10"
+      ],
+      "errors": []
+    },
+    "hook-box.tex": {
+      "sha256": "3be947343905227d9f02dd0b37637bba50c6eb257256ae0670a3358c2b46c298",
+      "exit": 0,
+      "trace": [
+        "SYM=HOOK:10/cmr10/594374",
+        "SYM=HOOK:12/cmr12/700911",
+        "SYM=HOOK:10/cmr10/594374",
+        "SYM=HOOK:10/cmbx10/671739",
+        "SYM=HOOK:10/cmr10/594374"
+      ],
+      "errors": []
+    },
+    "kernel-sizes.tex": {
+      "sha256": "7be69aae9aec7b519b6fd38258ab19e36476bd8e6bd4f71c717ea2e66aebfd4d",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "nested-size.tex": {
+      "sha256": "427def7c289912db104013979e8dc7e4c18b9bb54394a98c83d5d1982644da7a",
+      "exit": 0,
+      "trace": [
+        "SYM=F:cmr10",
+        "SYM=F:cmbx10",
+        "SYM=F:cmbx10",
+        "SYM=F:cmr10"
+      ],
+      "errors": []
+    },
+    "nested-version.tex": {
+      "sha256": "602c07bbb89277696ebe57f3aee22a968602ffd758ecf7ad635a7666033b30ef",
+      "exit": 0,
+      "trace": [
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmbx10/cmbx7/cmbx5",
+        "SYM=F:cmbx10/cmbx7/cmbx5",
+        "SYM=F:cmr10/cmr7/cmr5"
+      ],
+      "errors": []
+    },
+    "normal-size.tex": {
+      "sha256": "8e8f20994dacc60d56a4b6daf6e7a390ded1d1a39272955a7db62a6bf1c362e8",
+      "exit": 0,
+      "trace": [
+        "SYM=NAME:\\OT1/cmr/m/n/10",
+        "SYM=NAME:\\OT1/cmr/m/n/10"
+      ],
+      "errors": []
+    },
+    "rebound.tex": {
+      "sha256": "33bb6ce31a993496ecfa7e0c7feefc91bd227ad55b914637377c88118cb234b5",
+      "exit": 0,
+      "trace": [
+        "SYM=OTHER:cmr10"
+      ],
+      "errors": []
+    },
+    "select-version.tex": {
+      "sha256": "18a0844250e30568314142a2dc7b0b6d3d2ed3380e4c7c16bb397970c8d44fdb",
+      "exit": 0,
+      "trace": [
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmbx10/cmbx7/cmbx5",
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmbx10/cmbx7/cmbx5",
+        "SYM=F:cmr10/cmr7/cmr5"
+      ],
+      "errors": []
+    },
+    "strut.tex": {
+      "sha256": "89daa9330b7854213a28b7df68dc148fc360628e1cb0c08024d5a1e732ea157a",
+      "exit": 0,
+      "trace": [
+        "SYM=S:491520/163840/786429",
+        "SYM=S:589824/196608/943716",
+        "SYM=S:491520/163840/786429",
+        "SYM=S:491520/163840/786429",
+        "SYM=S:491520/163840/786429"
+      ],
+      "errors": []
+    },
+    "text-sizes.tex": {
+      "sha256": "89ddf0eaf7a5fd5d65a322c2537469c24612cc2fce52242e9b9004ee95207bdc",
+      "exit": 0,
+      "trace": [],
+      "errors": []
+    },
+    "version.tex": {
+      "sha256": "65dfad1c5467f85c2bbfefceeaab2b6ce651f485fff82dd69c04a2af5fd11ad9",
+      "exit": 0,
+      "trace": [
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmr10/cmr7/cmr5",
+        "SYM=F:cmr10/cmr7/cmr5"
+      ],
+      "errors": []
+    }
+  }
+}

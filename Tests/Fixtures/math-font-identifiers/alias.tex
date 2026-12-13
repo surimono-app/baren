@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent $a$
+\let\opreg\textfont
+\let\scpreg\scriptfont
+\typeout{SYM=ALIAS:\expandafter\string\the\opreg0}
+\setbox0=\hbox{\the\opreg0(\the\scpreg0)}
+\typeout{SYM=WIDTH:\number\wd0}
+\box0
+\end{document}

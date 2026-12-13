@@ -353,6 +353,7 @@ extension EngineJob {
                 throw fail("Improper alphabetic constant")
             }
             switch character.symbol {
+            case .fontIdentifier: throw fail("Improper alphabetic constant")
             case .loaderBoundary: throw fail("Incomplete character constant at loader boundary")
             case .character(let c, _), .active(let c): spelling = String(c)
             case .control(let n):

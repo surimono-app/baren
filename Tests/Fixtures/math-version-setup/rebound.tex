@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\every@math@size{\typeout{SYM=STALE}}
+\newtoks\othertoks
+\othertoks{\typeout{SYM=OTHER:\fontname\textfont0}}
+\let\every@math@size\othertoks
+\pagestyle{empty}
+\begin{document}
+\noindent $x$ $y$
+\end{document}

@@ -223,6 +223,9 @@ public struct EngineDiagnostic: Error, CustomStringConvertible, Encodable, Senda
 
 enum TeXSymbol: Equatable, Hashable, Sendable {
     case loaderBoundary
+    // TeX's font_id_base token retains the selected physical instance. A
+    // later redefinition of its printable control sequence cannot replace it.
+    indirect case fontIdentifier(String, FontInstance?)
     case control(String)
     case active(Unicode.Scalar)
     case character(Unicode.Scalar, Int)
@@ -256,7 +259,7 @@ enum TeXSymbol: Equatable, Hashable, Sendable {
     var notation: String {
         switch self {
         case .loaderBoundary: return "<loader boundary>"
-        case .control(let name): return "\\" + name
+        case .control(let name), .fontIdentifier(let name, _): return "\\" + name
         case .active(let c), .character(let c, _): return String(c)
         }
     }

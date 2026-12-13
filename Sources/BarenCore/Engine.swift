@@ -183,6 +183,9 @@ final class EngineJob {
     var normalRunningSize: Int64 = 655360
     var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
+    // A version request is local. NFSS changes the physical family registers
+    // globally only when glb@settings executes (also on group restoration).
+    var appliedMathVersion = "normal"
     var lastRecordedMathSizes: NFSSMathSizes?
     var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
     var symbolFaces = EngineJob.defaultSymbolFaces
@@ -478,6 +481,9 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
+        appliedMathVersion = parent.appliedMathVersion
+        lastMathFontSettings = parent.lastMathFontSettings
+        lastRecordedMathSizes = parent.lastRecordedMathSizes
         lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters
@@ -884,18 +890,21 @@ final class EngineJob {
                 if scalar.value > 127, try queueUnicodeTextCommand(scalar, category: category, at: token.point) { continue }
                 try writeScalar(scalar, at: token.point)
                 // Regular tokens on one physical line have the same output
-                // provenance. Leave cancellation, step and output limits to
-                // the ordinary path at their exact source position.
+                // provenance. A deadline poll must not split this event or
+                // re-enter the paragraph probe in the middle of a word.
+                // The ordinary path still diagnoses step and output limits.
                 // A skipped space in vertical mode must not consume the
                 // character which starts a paragraph and triggers everypar.
                 if !preamble, !state.font.isNull, category != 10 || (state.tokenLists[12]?.isEmpty ?? true), let frame = frames.last {
-                    let limit = min(cancellationCheckAt - steps - 1, stepLimit - steps - 1,
-                                    Self.outputLimit - outputBytes)
-                    if let run = frame.appendLiteralRun(to: &pending, after: token.point,
-                                                         categories: state.categories, limit: limit) {
-                        steps += run.count
+                    while true {
+                        let untilPoll = cancellationCheckAt - steps
+                        let limit = min(untilPoll, stepLimit - steps - 1, Self.outputLimit - outputBytes)
+                        guard let run = frame.appendLiteralRun(to: &pending, after: token.point,
+                                                               categories: state.categories, limit: limit) else { break }
+                        try spend(run.count)
                         outputBytes += run.count
                         point = run.last
+                        if run.count < untilPoll { break }
                     }
                 }
                 continue
@@ -1419,6 +1428,9 @@ final class EngineJob {
         if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
         if case .character = t.symbol { return nil }
+        if case .fontIdentifier(_, let font) = t.symbol {
+            return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
+        }
         return state.definitions[t.symbol]
     }
 
@@ -1687,7 +1699,7 @@ final class EngineJob {
             switch token.symbol {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
-            case .control(let name):
+            case .control(let name), .fontIdentifier(let name, _):
                 let prefix = (0...255).contains(state.escapeCharacter)
                     ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
                 // TeX prints the null control sequence as \csname\endcsname.
@@ -1820,6 +1832,7 @@ final class EngineJob {
         }
     }
     func isDefined(_ s: TeXSymbol) -> Bool {
+        if case .fontIdentifier = s { return true }
         if let m = state.definitions[s] {
             if case .undefined = m { return false }
             return true
