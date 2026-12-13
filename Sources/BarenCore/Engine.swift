@@ -295,6 +295,7 @@ final class EngineJob {
     var done = false
     var steps = 0
     private static let cancellationInterval = 1024
+    static let conditionalNestingLimit = 512
     var cancellationCheckAt = EngineJob.cancellationInterval
     var allocated = 0
     var macroBodyCache = MacroBodyCache()
@@ -1419,7 +1420,7 @@ final class EngineJob {
                     return
                 }
             case .select:
-                if args.isEmpty, let choice = selectedAssignment(body) {
+                if Self.cancellationInterval >= 16, args.isEmpty, let choice = selectedAssignment(body) {
                     try spend()
                     // Sixteen reads disappeared. Four remain on the frame.
                     preservePollDistance(afterReading: 17 - choice.tests)
@@ -2017,7 +2018,7 @@ final class EngineJob {
     // Scanning a number, a dimension or a character may open another
     // conditional before this one has chosen a branch (TeX's save_cond_ptr).
     func beginCondition(type: Int) throws -> Int {
-        guard conditions.count < 512 else { throw fail("Conditional nesting limit exceeded") }
+        guard conditions.count < Self.conditionalNestingLimit else { throw fail("Conditional nesting limit exceeded") }
         let level = conditions.count
         conditions.append(ConditionalFrame(type: type))
         return level

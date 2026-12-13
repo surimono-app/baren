@@ -96,6 +96,30 @@ final class LookaheadProgramTests: XCTestCase {
         XCTAssertEqual(try job.take("selection").symbol, .control("let"))
     }
 
+    func testSelectionKeepsPollDistanceAcrossBothSkips() throws {
+        func read(_ probe: String, optimized: Bool, untilPoll: Int) throws -> (steps: Int, distance: Int) {
+            let (job, _) = try run(selector + #"\let\probe\"# + probe)
+            let before = job.steps
+            job.cancellationCheckAt = before + untilPoll
+            XCTAssertTrue(try job.expandOne(job.controlToken("route"), ordinaryExecution: optimized))
+            while true {
+                let token = try job.take("next instruction", ordinaryExecution: true)
+                if token.symbol == .control("action") { break }
+                if try !job.expandOne(token, ordinaryExecution: true) { try job.execute(token) }
+            }
+            XCTAssertTrue(job.conditions.isEmpty)
+            return (job.steps - before, job.cancellationCheckAt - job.steps)
+        }
+        for probe in ["firstkind", "otherkind", "missing"] {
+            for distance in 1...21 {
+                let slow = try read(probe, optimized: false, untilPoll: distance)
+                let fast = try read(probe, optimized: true, untilPoll: distance)
+                XCTAssertEqual(fast.distance, slow.distance, "\(probe) at \(distance)")
+                XCTAssertLessThan(fast.steps, slow.steps)
+            }
+        }
+    }
+
     func testAfterAssignmentStillSeesTheSelectedBranch() throws {
         let (_, messages) = try run(selector + #"""
             \def\hook{\typeout{HOOK-\the\currentiflevel}}

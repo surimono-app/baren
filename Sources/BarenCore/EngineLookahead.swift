@@ -75,7 +75,7 @@ extension EngineJob {
     func selectedAssignment(_ b: [TeXToken]) -> (frame: TeXFrame, tests: Int)? {
         guard isOriginalPrimitive(b[0]), isOriginalPrimitive(b[3]),
               isOriginalPrimitive(b[6]), isOriginalPrimitive(b[17]),
-              conditions.count <= 510, conditions.last?.branch != .scanning else { return nil }
+              conditions.count <= Self.conditionalNestingLimit - 2, conditions.last?.branch != .scanning else { return nil }
         // pass_text reads live aliases even in skipped operands. An assignment
         // of an alias can also change the commands seen by the *next* skip.
         for k in [1, 2, 4, 5, 9, 12, 16] {
