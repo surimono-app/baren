@@ -15,6 +15,17 @@ final class StandardSectionTests: XCTestCase {
         ])
     }
 
+    func testDisplayedSectionPreservesThePreviousSkipAcrossItsPenalty() throws {
+        func heading(_ before: String) throws -> Int64 {
+            let doc = try compile(#"\parskip=0pt"#, #"\noindent Ag"# + before + #"\s*{Title}After"#)
+            return try XCTUnwrap(doc.pages[0].runs.first { $0.text.hasPrefix("T") }).ySP
+        }
+        let normal = try heading(#"\par"#)
+        XCTAssertEqual(try heading(#"\par\vskip1pt"#), normal)
+        XCTAssertEqual(try heading(#"\par\vskip7pt"#), normal + 5 * 65536)
+        XCTAssertEqual(try heading(#"\vadjust{\vskip7pt}\par"#), normal + 5 * 65536)
+    }
+
     func testSectionDispatchAcceptsGroupedActionsAndLeavesStarredInputToTheClass() throws {
         let source = #"""
         \makeatletter

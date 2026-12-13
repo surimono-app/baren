@@ -1858,7 +1858,10 @@ struct ParagraphLayout {
             try flush()
             horizontalMode = false
             if !holdHeadingBreak {
-                try insertVerticalPenalty(section.penalty)
+                // A displayed section starts with addpenalty followed by
+                // addvspace. Preserve the preceding skip across the break
+                // before comparing it with the class's requested space.
+                try insertParagraphPenalty(section.penalty)
                 try addVerticalSpace(section.before)
             } else if compactHandout {
                 // A stacked title and section may start separate handout pages.
