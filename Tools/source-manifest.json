@@ -1840,8 +1840,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFNavigation.swift",
-      "bytes": 4384,
-      "sha256": "9387114a08470508dc86d62b1c9345a786b4676028d72808289c7453da21b3b5",
+      "bytes": 4429,
+      "sha256": "8e860df527d3903b00d75bdaf33f0ef61d928234867533b1f40df701c3335fc4",
       "mode": "100644"
     },
     {
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 32093,
-      "sha256": "1df5b9b0969229bcfe4503da4218244af64d103c3cae6b41ad63ae9972fdefff",
+      "bytes": 32217,
+      "sha256": "060d002853ae604ec215d54697919637d59cd854647a66a76bf85792f5c97073",
       "mode": "100644"
     },
     {
@@ -2002,8 +2002,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStandardOutputPage.swift",
-      "bytes": 20474,
-      "sha256": "37e77180085bbd47c7256302aae946f5bae9825a54d868bc4cb68579cc1ca572",
+      "bytes": 21065,
+      "sha256": "156e028a19c66d0bc59bd83422ad9bf834dcbfdc5efe3ca02f3a170e0277c169",
       "mode": "100644"
     },
     {
@@ -5944,8 +5944,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFDestinationTests.swift",
-      "bytes": 8685,
-      "sha256": "f109c2ad3180a2bb9bfd50036908ce21ab4387b7fad17d18f69bd75a1e07340a",
+      "bytes": 9625,
+      "sha256": "d62a0128d8881461cb530bedb45b0fd83437b7d0e450d9bb077787afb61c8882",
       "mode": "100644"
     },
     {

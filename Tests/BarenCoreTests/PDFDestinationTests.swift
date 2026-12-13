@@ -146,6 +146,23 @@ final class PDFDestinationTests: XCTestCase {
         XCTAssertEqual(page.anchors.map { $0.ySP - y }, [0, 289 * 32768, 829 * 32768])
     }
 
+    func testRunningDestinationsCannotDisappearThroughAnEmptyStyle() throws {
+        for field in ["oddhead", "oddfoot"] {
+            let setup = #"\makeatletter\let\dest\pdfdest\def\markhere{\dest name{F}xyz\relax}\def\@"#
+                + field + #"{\markhere}\makeatother "#
+            XCTAssertThrowsError(try compile(setup + "A")) { error in
+                XCTAssertTrue(String(describing: error).contains("Changed running material"), "\(error)")
+            }
+            for reset in [#"\pagestyle{empty}"#, #"\thispagestyle{empty}"#] {
+                let doc = try compile(setup + reset + "A")
+                XCTAssertEqual(doc.pages.count, 1)
+                XCTAssertTrue(doc.pages.flatMap(\.anchors).isEmpty)
+            }
+        }
+        let live = #"\makeatletter\def\ps@custom{\def\@oddfoot{\pdfdest name{F}xyz\relax F}}\makeatother"#
+        XCTAssertThrowsError(try compile(live + #"\pagestyle{custom} A"#))
+    }
+
     func testUnsupportedNamesContextsAndActionsStop() throws {
         for item in [
             "num 1 xyz", "name{}xyz", "name{bad name}xyz", "name{pages}xyz",

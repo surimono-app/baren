@@ -509,12 +509,13 @@ extension EngineJob {
 
     // The headings adapter recognizes the standard odd/even head construction.
     // An arbitrary class-defined box program must not silently turn into this layout.
-    private var emptyRunningMaterial: Bool {
+    var emptyRunningMaterial: Bool {
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
         let names = duplex ? ["@oddhead", "@oddfoot", "@evenhead", "@evenfoot"] : ["@oddhead", "@oddfoot"]
         return names.allSatisfy { name in
             guard case .macro(let macro)? = getMeaning(controlToken(name)) else { return false }
-            return macro.body.isEmpty
+            return macro.prefix.isEmpty && macro.delimiters.isEmpty && macro.optionalFirst == nil
+                && macro.documentArguments == nil && macro.body.isEmpty
         }
     }
 

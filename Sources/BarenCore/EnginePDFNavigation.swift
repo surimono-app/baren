@@ -29,7 +29,8 @@ extension EngineJob {
     // Each box keeps its own node. The enclosing list determines the final
     // page and coordinates. An unused box contributes no destination.
     func scanPDFDestination(at source: SourcePoint) throws -> String {
-        guard document, !isPackingStandardOutputLayer, !isPackingRunningHead, !inMathMode,
+        guard document, !isPackingStandardOutputLayer, !isPackingRunningHead,
+              !isPackingRunningPageMaterial, !inMathMode,
               try glueKeyword("name") else {
             throw fail("Unsupported PDF destination context", at: source)
         }
