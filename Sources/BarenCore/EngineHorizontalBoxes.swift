@@ -20,8 +20,16 @@ extension EngineJob {
         emit(.beginHorizontalBox(width, leader: leader != nil, source))
         if let hook = state.tokenLists[Self.everyHBoxRegister] { try push(hook) }
     }
+    // TeX scans past both spaces and relax tokens before a leader's
+    // box operand and again before the glue following a nonvoid tile.
+    func leaderOperand(_ description: String) throws -> TeXToken {
+        var token = try expandedOperand(description)
+        while primitiveName(token) == "relax" { token = try expandedOperand(description) }
+        return token
+    }
+
     func scanLeaderGlue() throws -> TeXGlue {
-        let token = try expandedOperand("horizontal leader glue")
+        let token = try leaderOperand("horizontal leader glue")
         switch primitiveName(token) {
         case "hskip": return try readGlue()
         case "hfil", "hfilneg":

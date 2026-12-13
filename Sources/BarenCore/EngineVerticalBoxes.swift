@@ -207,7 +207,7 @@ extension EngineJob {
     }
 
     func readVerticalLeader(_ name: String, at source: SourcePoint) throws -> (TeXGlue, VerticalLeader)? {
-        let operand = try expandedOperand("vertical leader box or rule")
+        let operand = try leaderOperand("vertical leader box or rule")
         let tile: VerticalLeader.Tile
         switch primitiveName(operand) {
         case "hrule", "vrule":
@@ -228,7 +228,7 @@ extension EngineJob {
             guard let layout = pageProbe else { throw fail("Missing vertical leader material", at: source) }
             tile = .box(box, LeaderAlignment(name), weight: try layout.verticalLeaderWeight(box, at: source))
         }
-        let token = try expandedOperand("vertical leader glue")
+        let token = try leaderOperand("vertical leader glue")
         let skip: TeXGlue
         switch primitiveName(token) {
         case "vskip": skip = try readGlue()

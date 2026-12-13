@@ -25,6 +25,17 @@ final class VerticalLeaderTests: XCTestCase {
         }
     }
 
+    func testRelaxBeforeTheTileOrGlueDoesNotChangeTheLeader() throws {
+        let doc = try typeset(#"""
+        \let\aftertile\relax
+        \noindent L\vbox{\cleaders\relax\hbox{X}\aftertile\aftertile\vskip20pt}
+        \hbox to40pt{A\leaders\aftertile\hbox{x}\relax\hfill B}R
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.text == "X" }.count, 2)
+        XCTAssertGreaterThan(runs.filter { $0.text == "x" }.count, 1)
+    }
+
     func testFarEdgeToleranceDoesNotChangeGlueMovement() throws {
         for (span, tiles) in [(655_351, 1), (655_350, 1), (655_349, 0)] {
             let doc = try typeset(#"\setbox0=\hbox{X}\ht0=10pt\noindent A\vbox{\cleaders\copy0\vskip\#(span)sp\hbox{B}}"#)

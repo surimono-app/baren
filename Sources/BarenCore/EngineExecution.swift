@@ -660,7 +660,7 @@ extension EngineJob {
                 return
             }
             let alignment = LeaderAlignment(name)
-            let box = try expandedOperand("leader box")
+            let box = try leaderOperand("leader box")
             switch primitiveName(box) {
             case "hbox": try openHorizontalBox(leader: alignment, at: t.point)
             case "box", "copy", "vbox", "vtop", "vsplit", "lastbox":
