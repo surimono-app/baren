@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\B{\let\@nomath\@gobble\mathversion{bold}}
+\def\checkoperator{\typeout{SYM=F:\fontname\textfont0}}
+\pagestyle{empty}
+\begin{document}
+\noindent $a\B\checkoperator\hbox{$\checkoperator b$}\checkoperator c$ \checkoperator $z$
+\end{document}

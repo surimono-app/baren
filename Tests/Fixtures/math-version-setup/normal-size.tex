@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\def\B{\let\@nomath\@gobble\mathversion{bold}}
+\def\checkoperator{\typeout{SYM=F:\fontname\textfont0/\fontname\scriptfont0/\fontname\scriptscriptfont0}}
+\pagestyle{empty}
+\begin{document}
+\noindent $\begingroup\B\typeout{SYM=NAME:\expandafter\string\the\textfont0}
+ x\endgroup y$
+ \typeout{SYM=NAME:\expandafter\string\the\textfont0}
+\end{document}

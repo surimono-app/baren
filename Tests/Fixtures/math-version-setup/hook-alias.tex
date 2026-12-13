@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\newtoks\othertoks
+\othertoks{\typeout{SYM=LIVE:\f@size/\fontname\textfont0}}
+\def\every@math@size{\othertoks}
+\pagestyle{empty}
+\begin{document}
+\noindent $a$ {\large $x$} $Y$
+\end{document}

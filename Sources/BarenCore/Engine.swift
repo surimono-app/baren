@@ -183,6 +183,9 @@ final class EngineJob {
     var normalRunningSize: Int64 = 655360
     var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
+    // A version request is local. NFSS changes the physical family registers
+    // globally only when glb@settings executes (also on group restoration).
+    var appliedMathVersion = "normal"
     var lastRecordedMathSizes: NFSSMathSizes?
     var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
     var symbolFaces = EngineJob.defaultSymbolFaces
@@ -478,6 +481,9 @@ final class EngineJob {
     // A child must not enable shortcuts that would omit a saved outer meaning.
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
+        appliedMathVersion = parent.appliedMathVersion
+        lastMathFontSettings = parent.lastMathFontSettings
+        lastRecordedMathSizes = parent.lastRecordedMathSizes
         lastBoxPacking = parent.lastBoxPacking
         savedPosition = parent.savedPosition
         fontHyphenCharacters = parent.fontHyphenCharacters

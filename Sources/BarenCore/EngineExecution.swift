@@ -814,9 +814,15 @@ extension EngineJob {
             if global { for i in saved.indices { saved[i].mathFamily = index } }
         case "mathversion":
             let version = try textArg()
-            guard !inMathMode, ["normal","bold"].contains(version) else { throw fail("Invalid math version switch: " + version) }
+            // The next nested formula uses the new version. amsbsy suppresses
+            // the normal math-mode guard with the format's one-argument gobbler.
+            if inMathMode, try !hasKernelMeaning(controlToken("@nomath"), named: "@gobble") {
+                throw fail("Invalid math version switch: " + version)
+            }
+            guard ["normal","bold"].contains(version) else { throw fail("Invalid math version switch: " + version) }
             state.mathVersion = version
             setTokenMacro("math@version", symbolList(version, point))
+            setTokenMacro("glb@currsize", [], global: true)
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(controlToken("glb@settings")) }
         case "glb@settings": try updateGlobalMathFontSettings()
         case "baren@mathalphabet": throw fail("Math alphabet requires math mode")

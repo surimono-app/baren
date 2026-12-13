@@ -136,7 +136,15 @@ extension EngineJob {
         defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
         state.font.selectedRequestSP = requested
         state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
-        try recordMathFontSettings(currentMathFontParameters())
+        appliedMathVersion = state.mathVersion
+        try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
+        // Run the live hook through the ordinary scanner. Avoid manufacturing
+        // a frame for the stock empty register, without assuming its number.
+        let the = controlToken("the")
+        let hook = controlToken("every@math@size")
+        if primitiveName(the) == "the", case .tokenRegister(let index)? = getMeaning(hook),
+           state.tokenLists[index]?.isEmpty != false { return }
+        try push([the, hook])
     }
 
     func recordMathFontSettings(_ parameters: MathParameters) throws {

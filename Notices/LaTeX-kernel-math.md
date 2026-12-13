@@ -6,6 +6,8 @@ The `eqnarray`, `displaylines`, `displ@y`, line-ending, and equation-number macr
 
 The old-style font switch and math alphabet grouping controls adapt `ltfntcmd.dtx` and `ltfssdcl.dtx` (`\@fontswitch`, `\math@bgroup`, `\math@egroup`, and initial group selection). The controls remain redefinable and the family selection is stored in Swift.
 
+Baren adapts the fixed delimiter commands and math atom wrappers from `fontmath.ltx` and `latex.ltx`. The Swift math setup models the format's `\mathversion` invalidation, `\glb@settings`, and the live `\every@math@size` hook. AMS packages used in integration tests are read unmodified from the external tree.
+
 LaTeX base is distributed under the LaTeX Project Public License 1.3c or later. Baren maintains these modifications and is the contact for changes and bug reports. Tests that execute original classes or packages use a separately installed TeX Live tree.
 
 - [Complete LaTeX base distribution](https://ctan.org/pkg/latex-base)
