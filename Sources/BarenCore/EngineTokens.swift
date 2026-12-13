@@ -99,6 +99,7 @@ public indirect enum EngineEvent: Sendable {
     case onceHeadError(String)
     case restorePageCounter(depth: Int)
     case addVerticalGlue(TeXGlue)
+    case verticalLeaders(TeXGlue, VerticalLeader)
     case nonDiscardableSpace(TeXGlue)
     case clearToOddPage
     case clearToOddPageWithEmptyVerso

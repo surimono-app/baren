@@ -20,7 +20,7 @@ extension EngineJob {
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
         "sqrt","root","of","sqrtsign","left","right","radical","vrule","lbrace","rbrace","lfloor","rfloor","lceil","rceil",
         "langle","rangle","vert","Vert","|","backslash",
-        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@readfound","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
+        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@readfound","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
         "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
@@ -650,7 +650,15 @@ extension EngineJob {
         case "baren@textfont": try enterInlineTextFont()
         case "baren@maybeitalic": try maybeInsertItalicCorrection(at: t.point)
         case "baren@tocmkern": emit(.horizontalKern(try contentsMathKern(), t.point))
-        case "leaders":
+        case "leaders", "cleaders", "xleaders":
+            if try !inHorizontalList() {
+                if let (glue, leader) = try readVerticalLeader(name, at: t.point),
+                   try !queueExplicitOutputNode(.glue(glue, leader: leader), at: t.point) {
+                    emit(.verticalLeaders(glue, leader))
+                }
+                return
+            }
+            guard name == "leaders" else { throw fail("Non-aligned horizontal leaders are unsupported", at: t.point) }
             let box = try expandedOperand("leader box")
             switch primitiveName(box) {
             case "hbox": try openHorizontalBox(leader: true, at: t.point)

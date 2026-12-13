@@ -57,7 +57,8 @@ extension EngineJob {
             switch node {
             case let .rule(width, height, depth, source):
                 return .rule(width: width, height: height, depth: depth, at: source)
-            case .glue(let glue): return .space(glue.widthSP)
+            case .glue(let glue, nil): return .space(glue.widthSP)
+            case .glue: throw fail("Vertical leaders between tabular rows are unsupported")
             case .kern(let amount): return .space(amount)
             case .penalty: return .space(0)
             case .previousDepth: throw fail("Changing previous depth between tabular rows is unsupported")

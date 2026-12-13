@@ -62,7 +62,7 @@ extension EngineJob {
                 height += depth + up
                 depth = down
                 followsBox = true
-            case .glue(let glue):
+            case .glue(let glue, _):
                 try flex.add(glue)
                 height += depth + glue.widthSP
                 depth = 0
