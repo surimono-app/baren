@@ -18,6 +18,110 @@ extension EngineJob {
             + #"\let\@evenfoot\@oddfoot\def\@oddhead{\@serieslogo\hss}\let\@evenhead\@oddhead"#)
     }
 
+    // A stock empty page omits both running fields. Recheck the
+    // selected program at output, when a late definition could add a
+    // destination or a write. Do not expand dormant fields or overrides.
+    func checkEmptyRunningFields(_ transition: StandardOutputTransition) throws {
+        if transition.usesLiveEmptyFields, !emptyRunningMaterial {
+            throw fail("Changed running material on an empty page style is unsupported")
+        }
+        guard let request = transition.styleOverride, request.style == .empty else { return }
+        if request.resetsTopSkip {
+            try checkClassStyleOverride(transition)
+            return
+        }
+        guard standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
+              isOriginalPrimitive(controlToken("let")),
+              try hasKernelMeaning(controlToken(request.command), named: "ps@empty")
+                || clearsRunningFields(request.command) else {
+            throw fail("Changed one-page empty style is unsupported")
+        }
+    }
+
+    // A conference title may define a draft footer or a running head
+    // and then clear it for the selected options. Interpret only local,
+    // literal field assignments and Boolean branches. An overwritten
+    // definition is inert data. A surviving field must still be empty.
+    private func clearsRunningFields(_ command: String) throws -> Bool {
+        let program = getMeaning(controlToken(command))
+        guard let symbols = standardOutputMacroSymbols(program),
+              case .macro(let macro)? = program,
+              macro.body.allSatisfy({ !$0.alignmentEnd && $0.symbol != .loaderBoundary }) else { return false }
+        if symbols == [.control("ps@empty")] {
+            return try hasKernelMeaning(controlToken("ps@empty"), named: "ps@empty")
+        }
+        let fields = ["@oddhead", "@oddfoot", "@evenhead", "@evenfoot"]
+        var filled = Set<String>()
+        for field in fields {
+            // Partial execution must not change how a later skipped branch
+            // recognizes a conditional alias.
+            let token = controlToken(field)
+            if let name = primitiveName(token),
+               conditionalCode(name) != nil || ["else", "fi", "or"].contains(name) { return false }
+            if standardOutputMacroSymbols(getMeaning(token)) != [] { filled.insert(field) }
+        }
+        var scopes: [(parent: Bool, hasElse: Bool)] = []
+        var active = true
+        var i = 0
+        try spend(symbols.count)
+        while i < symbols.count {
+            let symbol = symbols[i]
+            let op = primitiveName(TeXToken(symbol: symbol, point: point))
+            i += 1
+            if let op, conditionalCode(op) != nil {
+                guard scopes.count < 32, !active || op == "iftrue" || op == "iffalse" else { return false }
+                scopes.append((active, false))
+                active = active && op == "iftrue"
+                continue
+            }
+            if op == "else" {
+                guard let scope = scopes.last, !scope.hasElse else { return false }
+                scopes[scopes.count - 1].hasElse = true
+                active = scope.parent && !active
+                continue
+            }
+            if op == "fi" {
+                guard let scope = scopes.popLast() else { return false }
+                active = scope.parent
+                continue
+            }
+            if !active { continue }
+            if symbol.category == 10 || op == "relax" { continue }
+            guard i < symbols.count, let field = symbols[i].name, fields.contains(field) else { return false }
+            i += 1
+            switch symbol {
+            case .control("let"):
+                if i < symbols.count, symbols[i] == .character("=", 12) { i += 1 }
+                guard i < symbols.count, symbols[i] == .control("@empty") else { return false }
+                filled.remove(field)
+                i += 1
+            case .control("def"):
+                guard i < symbols.count, symbols[i].category == 1,
+                      isOriginalPrimitive(controlToken("def")) else { return false }
+                let start = i
+                var depth = 1
+                i += 1
+                while i < symbols.count && depth > 0 {
+                    switch symbols[i].category {
+                    case 1: depth += 1
+                    case 2: depth -= 1
+                    case 6: return false
+                    default: break
+                    }
+                    i += 1
+                }
+                guard depth == 0 else { return false }
+                if i - start == 2 { filled.remove(field) } else { filled.insert(field) }
+            default: return false
+            }
+        }
+        if sameMeaning(controlToken("if@twoside"), controlToken("iffalse")) {
+            filled.remove("@evenhead")
+            filled.remove("@evenfoot")
+        }
+        return scopes.isEmpty && filled.isEmpty
+    }
+
     func hasIndexedFirstPageStyle(_ command: String) throws -> Bool {
         let pattern = try Self.indexedFirstPageStyle.get()
         guard case .macro(let macro)? = getMeaning(controlToken(command)), macro.body.count == pattern.count,

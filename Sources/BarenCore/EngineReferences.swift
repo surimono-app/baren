@@ -82,6 +82,7 @@ extension EngineJob {
 
     func defineLabel(at source: SourcePoint) throws {
         let key = try referenceKey()
+        try observePDFDestinationFeature(.target, at: source)
         let level = scanningInternalVerticalList && verticalBoxLevels.last?.packingNodes == true
             ? verticalBoxLevels.indices.last : nil
         func placeLabel() {

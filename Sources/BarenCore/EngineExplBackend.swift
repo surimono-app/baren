@@ -9,7 +9,7 @@ extension EngineJob {
         setTokenMacro("c_sys_engine_str", symbolList(engine, point))
         if engineProfile == .pdfTeX {
             for name in ["pdfoutput", "pdfcolorstack", "pdfsave", "pdfrestore", "pdfsetmatrix",
-                         "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral"] {
+                         "pdflastobj", "pdfobj", "pdfpageresources", "pdfliteral", "pdfcatalog", "pdfdest"] {
                 assign(.control("tex_" + name + ":D"), .alias(.control(name)), global: true)
             }
         }
@@ -18,6 +18,12 @@ extension EngineJob {
             // earlier than pdflatex. Keep integer identity, not a macro value.
             assign(.control("l__color_internal_int"), .countRegister(117), global: true)
             assign(.control("g__color_model_int"), .countRegister(118), global: true)
+        }
+        // Job execution never enables shell escape. l3sys freezes these
+        // branches at initialization, independently of the output driver.
+        state.definitions[.control("c_sys_shell_escape_int")] = .mathCharacterConstant(0)
+        for name in ["sys_if_shell", "sys_if_shell_restricted", "sys_if_shell_unrestricted"] {
+            installExplSystemConditional(name, matching: false, global: false)
         }
         for name in ["pdftex", "ptex", "uptex", "luatex", "xetex"] {
             installExplSystemConditional("sys_if_engine_" + name, matching: name == engine, global: false)

@@ -205,7 +205,7 @@ struct NativeColumnMaterial {
                 case .pageMark(.tex(let value)): result.append(.mark(value, source))
                 case .write(let id): result.append(.deferredIO(id, savesPosition: false, source))
                 case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
-                case .anchor(let name): result.append(.destination(name, source))
+                case .anchor(let name), .leadingDestination(let name, _): result.append(.destination(name, source))
                 case .positionedSpecial(let value): result.append(.positionedSpecial(value, source))
                 case .color(let value): result.append(.color(value, source))
                 case .pgf(let special):

@@ -77,8 +77,11 @@ extension BarenPage {
         // keep their explicit order.
         if rules.allSatisfy({ $0.rotationAnchorID != nil }), paths == nil,
            paintOrder?.filter({ $0.kind != "rule" }) == runs.indices.map({ PaintStep(kind: "run", index: $0) }) {
-            paintOrder = nil
-            anchorOnlyPaintOrder = false
+            // A vertical destination may have a different glue prefix from
+            // the preceding line. Keep its carrier until PageRotation syncs
+            // the coordinates, then drop the temporary order as usual.
+            if rules.isEmpty { paintOrder = nil }
+            anchorOnlyPaintOrder = !rules.isEmpty
         }
         return positions
     }

@@ -1,3 +1,10 @@
+// Physical annotation margins are dimension parameters, independently
+// assignable in both PDF and DVI modes. Register assignment itself never
+// creates an annotation or authorizes the corresponding PDF operation.
+enum PDFTeXMargins {
+    static let names = ["pdflinkmargin", "pdfdestmargin", "pdfthreadmargin"]
+}
+
 // Integer state installed by the pinned pdfLaTeX format. In DVI mode these
 // parameters remain readable and assignable, but never select a PDF writer.
 // pdfTeX normalizes compression settings when producing PDF objects/streams;

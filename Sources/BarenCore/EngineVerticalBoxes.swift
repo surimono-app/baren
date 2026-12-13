@@ -450,6 +450,9 @@ extension EngineJob {
                 }
                 if !output.acceptsFloatPages { try requireEmptyCustomTextQueues(at: token.point) }
                 output.enteredColumn = true
+            case "pdfdest" where engineProfile == .pdfTeX:
+                let id = try scanPDFDestination(at: token.point)
+                verticalBoxLevels[level].nodes.append(.destination(id, token.point))
             case "label", "baren@recordlabel":
                 try execute(token)
             case "immediate":

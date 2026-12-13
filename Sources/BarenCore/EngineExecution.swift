@@ -54,7 +54,8 @@ extension EngineJob {
 
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
-            name == "pdfliteral" || name == "pdfobj" || name == "pdflastobj" || name == "pdfpageresources" { return true }
+            name == "pdfcatalog" || name == "pdfdest" || name == "pdfliteral" || name == "pdfobj" ||
+            name == "pdflastobj" || name == "pdfpageresources" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -119,6 +120,10 @@ extension EngineJob {
                 }
             }
             emit(.paragraphParameters(state.paragraph))
+        }
+        if engineProfile == .pdfTeX, d != 0 {
+            if name == "pdfdestmargin" { try observePDFDestinationFeature(.margin, at: point) }
+            if name == "pdflinkmargin" { try observePDFDestinationFeature(.linkMargin, at: point) }
         }
         if engineProfile.usesPDFTeXFormat, name == "pdfpagewidth" || name == "pdfpageheight" {
             let key = name == "pdfpagewidth" ? \PDFMediaRegisters.width : \PDFMediaRegisters.height
@@ -1135,7 +1140,12 @@ extension EngineJob {
             let once = name == "baren@onceplainfont"
             let size = state.dimensions["fontsize", default: 655360]
             recordPlainFolio(.selected(size, state.font.face), once: once, fromFontGroup: true)
-        case "baren@checkempty", "baren@checkonceempty": try selectEmptyPageStyle(once: name == "baren@checkonceempty")
+        case "baren@checkempty": try selectEmptyPageStyle()
+        case "baren@checkonceempty":
+            guard let command = try take("one-page style command").symbol.name, command.hasPrefix("ps@") else {
+                throw fail("Missing one-page style command")
+            }
+            try selectEmptyPageStyle(onePageCommand: command)
         case "baren@checkheads": try checkRunningHeads()
         case "baren@endchapter": emit(.chapterHeading(false))
         case "baren@beginrunintitle": emit(.runInHeading(true))
@@ -1239,6 +1249,7 @@ extension EngineJob {
                 }
                 let payload = try spellTokens(expandList(groupBody()))
                 operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
+                try observePDFDestinationFeature(.matrix, at: t.point)
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
@@ -1531,6 +1542,13 @@ extension EngineJob {
             let value = try integer()
             state[keyPath: key] = value
             if global { for i in saved.indices { saved[i][keyPath: key] = value } }
+        case "pdfdest" where engineProfile == .pdfTeX:
+            let id = try scanPDFDestination(at: t.point)
+            if try !queueExplicitOutputNode(.destination(id, t.point), at: t.point) {
+                emit(.anchor(id, t.point))
+            }
+        case "pdfcatalog" where engineProfile == .pdfTeX:
+            try scanPDFCatalog(at: t.point)
         case "pdfobj" where engineProfile == .pdfTeX:
             try scanPDFObject(immediate: false, at: t.point)
         case "immediate":
@@ -1613,6 +1631,7 @@ extension EngineJob {
         case "href", "hyperlink":
             let url = try name == "hyperlink" ? "#" + textArg() : readLinkURL()
             let label = try textArg()
+            try observePDFDestinationFeature(.link, at: t.point)
             emit(.link(url,label,t.point))
         case "baren@atdocument":
             if document { try push(argument()) } else { try registerDocumentHook(.begin) }
@@ -1637,6 +1656,7 @@ extension EngineJob {
             assign(.control("protected@write"), .macro(swallow), global: true)
         case "hypertarget":
             let id = try textArg(), content = try argument()
+            try observePDFDestinationFeature(.target, at: t.point)
             emit(.anchor(id,t.point)); try push(content)
         case "indent","noindent": if !preamble || !measuredGroups.isEmpty || storesBoxWrites { emit(.indent(name == "indent", t.point)) }
         case "relax": textGroupBoundary()

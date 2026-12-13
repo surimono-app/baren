@@ -87,7 +87,8 @@ extension EngineJob {
             if transition.standardParagraphResetStyle == request.style,
                standardOutputMacroSymbols(getMeaning(controlToken("@empty"))) == [],
                isOriginalPrimitive(controlToken("let")) {
-                if request.style == .empty, try hasKernelMeaning(controlToken(request.command), named: "ps@empty") {
+                if request.style == .empty {
+                    try checkEmptyRunningFields(transition)
                     return
                 }
                 if request.style == .plain, try hasKernelMeaning(controlToken(request.command), named: "ps@plain"),
