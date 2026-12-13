@@ -99,6 +99,39 @@ final class BalancedArgumentGroupTests: XCTestCase {
         try checkDelimiterScan(Array(repeating: a, count: 19), [a, b], suffix: [b])
     }
 
+    func testDelimiterCrossesAdjacentOccurrencesOfTheSameArgument() throws {
+        let a = character("a"), b = character("b"), x = character("x")
+        let value = [b, x, x, x, x, x, a]
+        let job = try prepare(body: parameter(1) + parameter(1), arguments: [value])
+        let flat = try flattenedCopy(of: job)
+        for engine in [job, flat] {
+            same(try engine.delimitedArgument([a, b], allowParagraph: false), Array(value.dropLast()))
+            XCTAssertEqual(try engine.raw()?.symbol, x.symbol)
+        }
+    }
+
+    func testDelimiterTableSurvivesBracedAndBackedUpHandoffs() throws {
+        let a = character("a"), b = character("b"), x = character("x"), stop = character("!")
+        let value = [x, x, x] + braces([a, b]) + [x, x, x, a, b]
+        for withGroup in [true, false] {
+            let input = withGroup ? braces(parameter(1)) : parameter(1) + [stop]
+            let job = try prepare(body: input, arguments: [value])
+            if !withGroup {
+                let token = try job.take("optional argument probe")
+                try job.push([token])
+            }
+            let inner = TeXMacro(prefix: [], delimiters: [withGroup ? [] : [stop]],
+                                 body: parameter(1) + [stop], optionalFirst: nil)
+            try job.macroCall(inner)
+            let proof = try XCTUnwrap(job.frames.last?.argumentDelimiters)
+            XCTAssertEqual(proof.prefix(before: [a, b], in: value), value.count - 2)
+            let before = job.steps
+            same(try job.delimitedArgument([a, b], allowParagraph: false), Array(value.dropLast(2)))
+            XCTAssertEqual(job.steps - before, 3)
+            XCTAssertEqual(try job.raw()?.symbol, stop.symbol)
+        }
+    }
+
     func testNestedDelimitersAndCategoryCodesMatchAnUnindexedScan() throws {
         var seed: UInt64 = 0xD311
         func draw(_ limit: Int) -> Int {

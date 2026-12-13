@@ -833,8 +833,9 @@ struct ArgumentDelimiters {
 
     mutating func observe(_ token: TeXToken, at offset: Int) {
         guard limit == .max, token.symbol.category != 1, token.symbol.category != 2 else { return }
+        guard first[token.symbol] == nil else { return }
         guard first.count < 48 else { limit = offset; return }
-        if first[token.symbol] == nil { first[token.symbol] = offset }
+        first[token.symbol] = offset
     }
 
     // A bulk copy observes no individual tokens. Only an initial copy

@@ -815,6 +815,10 @@ final class EngineJob {
                 let frame = verified.frame, start = frame.cursor
                 let limit = min(verified.end, start + Self.cancellationInterval,
                                 frame.nextBalancedArgumentStart(after: start))
+                // A verified group copy need not end at outer depth. The
+                // first bulk operation ends observation (or inherits just
+                // one balanced substitution). No later literal may extend
+                // that prefix on the strength of the unchanged depth here.
                 if depth == 1 { literal.delimiters?.bulk(frame, count: limit - start, at: list.count) }
                 literal.append(limit - start, from: frame)
                 point = frame.appendGroupSlice(until: limit, to: &list)
