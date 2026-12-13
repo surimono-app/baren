@@ -85,6 +85,43 @@ final class RotationTests: XCTestCase {
         }
     }
 
+    func testPDFUniformScaleAtMovingOriginAndQuarterTurnMatchDVI() throws {
+        let box = #"\setbox0=\hbox{A\vrule width2pt height8pt depth2pt B}\wd0=0pt"#
+        let first = box + #"\setbox1=\hbox{"#
+        let last = #"}\copy1\kern40pt\copy1 Z"#
+        let pdf = #"\pdfsave\kern3pt\pdfsetmatrix{.5 -0 +0. 0.50}\pdfsetmatrix{0 1 -1 0}\copy0\kern-3pt\pdfrestore"#
+        let scale = #"\special{ps: currentpoint currentpoint translate 0.5 .5 scale neg exch neg exch translate}"#
+        let unscale = #"\special{ps: currentpoint currentpoint translate 1 .5 div 1 .5 div scale neg exch neg exch translate}"#
+        let dvi = #"\kern3pt"# + scale + start() + #"\copy0"# + end + unscale + #"\kern-3pt"#
+        let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+            marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: 137)
+        for frame in [nil, reader] {
+            let actual = try direct(first + pdf + last, reader: frame).pages[0]
+            let expected = try compile(first + dvi + last, reader: frame).pages[0]
+            XCTAssertEqual(actual.runs.map(\.text), ["A", "B", "A", "B", "Z"])
+            XCTAssertEqual(actual.runs.map(\.quarterTurns), [.left, .left, .left, .left, nil])
+            XCTAssertEqual(actual.runs.map(\.xSP), expected.runs.map(\.xSP))
+            XCTAssertEqual(actual.runs.map(\.ySP), expected.runs.map(\.ySP))
+            XCTAssertEqual(actual.runs.map(\.sizeSP), expected.runs.map(\.sizeSP))
+            XCTAssertEqual(actual.runs.map(\.advanceSP), expected.runs.map(\.advanceSP))
+            XCTAssertEqual(actual.rules.map(\.xSP), expected.rules.map(\.xSP))
+            XCTAssertEqual(actual.rules.map(\.ySP), expected.rules.map(\.ySP))
+            XCTAssertEqual(actual.rules.map(\.widthSP), expected.rules.map(\.widthSP))
+            XCTAssertEqual(actual.rules.map(\.heightSP), expected.rules.map(\.heightSP))
+        }
+    }
+
+    func testPDFNestedScalesUseTheSavedTransformAndRestoreInk() throws {
+        let page = try direct(#"""
+        \setbox0=\hbox{A}\wd0=0pt
+        \pdfsave\pdfsetmatrix{2 0 0 2.}\copy0
+        \pdfsave\pdfsetmatrix{.50 0 0 .5}\pdfcolorstack0 push{.5 g .5 G}\copy0\pdfrestore
+        \copy0\pdfrestore\copy0\pdfcolorstack0 pop
+        """#).pages[0]
+        XCTAssertEqual(page.runs.map(\.sizeSP), [20, 10, 20, 10].map { Int64($0) * 65536 })
+        XCTAssertEqual(page.runs.map(\.fillRGB), [nil, 0x808080, nil, nil])
+    }
+
     func testDirectGraphicsRejectOtherTransformsAndInvalidScopes() {
         for (body, reason) in [
             (#"\pdfrestore"#, "without a saved rotation"),
@@ -92,6 +129,11 @@ final class RotationTests: XCTestCase {
             (#"\pdfsave X\pdfrestore"#, "different position"),
             (#"\pdfsetmatrix{1 0 0 1}"#, "requires a saved graphics state"),
             (#"\pdfsetmatrix 1"#, "braced PDF matrix"),
+            (#"\pdfsetmatrix{.5 0 0 .5}"#, "requires a saved graphics state"),
+            (#"\pdfsave\pdfsetmatrix{-.5 0 0 -.5}\pdfrestore"#, "quarter-turn"),
+            (#"\pdfsave\pdfsetmatrix{0 0 0 0}\pdfrestore"#, "quarter-turn"),
+            (#"\pdfsave\pdfsetmatrix{2 0 0 2.01}\pdfrestore"#, "quarter-turn"),
+            (#"\pdfsave\pdfsetmatrix{.1234567890123456789 0 0 .1234567890123456789}\pdfrestore"#, "quarter-turn"),
             (#"\pdfsetmatrix{1 0 0 0.999999999999999999999999}"#, "quarter-turn"),
             (#"\pdfsetmatrix{1 0 1 1}"#, "quarter-turn"),
             (#"\pdfsetmatrix{1 0 0 -1}"#, "quarter-turn"),

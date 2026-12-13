@@ -1300,8 +1300,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentHooks.swift",
-      "bytes": 27042,
-      "sha256": "dc2e33c8a454f424f3d79351184707323bd725a63b90b59526e075df836a6912",
+      "bytes": 27056,
+      "sha256": "672e900227c1af48842495513e931fbc8c8f27b1c2d380d499558fabe0ccde6e",
       "mode": "100644"
     },
     {
@@ -1330,8 +1330,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 110272,
-      "sha256": "88f185a99bd595ec39bb9e6c165a8c3248ea88842ca5476ee8b1e924454941b3",
+      "bytes": 110263,
+      "sha256": "4fab5889ef3fd280fe15fa326ba8ef9096177958b4ca83543e70d85f309bc854",
       "mode": "100644"
     },
     {
@@ -2542,8 +2542,8 @@
     },
     {
       "path": "Sources/BarenCore/PageRotation.swift",
-      "bytes": 14727,
-      "sha256": "e4585cfcd26038ccbde84aabdcbd5ef4a39d12a76ed1b0049af705a3006c2eae",
+      "bytes": 15531,
+      "sha256": "8f6c493bb5a80750bf4be967963d66a7b0c0ff94b65fb3c5f9c31ddaf3611031",
       "mode": "100644"
     },
     {
@@ -6184,8 +6184,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/RotationTests.swift",
-      "bytes": 25662,
-      "sha256": "9675c1a20b9255826148e800a58a7e717a8dafc92e9c85e79ddbd823b5c2e784",
+      "bytes": 28561,
+      "sha256": "30a4366b61bcdaaa746e0de85eabef095bd489cbe533a7ba9574722cfa198e73",
       "mode": "100644"
     },
     {

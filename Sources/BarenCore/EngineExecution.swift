@@ -1235,7 +1235,7 @@ extension EngineJob {
                     throw fail("Expected a braced PDF matrix", at: t.point)
                 }
                 let payload = try spellTokens(expandList(groupBody()))
-                operation = .matrix(try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point))
+                operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
             emit(.pgfSpecial(PGFSpecial(body: .pageTransform(node), source: t.point), t.point))
