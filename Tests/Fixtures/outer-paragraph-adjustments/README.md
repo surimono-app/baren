@@ -3,9 +3,13 @@
 These fixtures distinguish a penalty list attached to a paragraph line from a
 penalty inserted before that line. Accepted cases require exact original DVI
 coordinates and structure, matching Native/Wasm documents and auxiliary files,
-and matching write/mark traces. The `negative` directory records explicit
-compiler boundaries; successful reference compilation does not grant compiler
-acceptance.
+and matching write/mark traces.
+
+The frozen `negative/nonpenalty-glue.tex` input now runs the same full
+comparison as the positive inputs. Its path, original trace and hash stay
+fixed. Plain vertical glue can occur before, between, or after penalties.
+Leaders, kerns, boxes, marks and writes inside the adjustment still require
+diagnostics, as do columns with floats or insertions.
 
 ## Standard output and special output
 

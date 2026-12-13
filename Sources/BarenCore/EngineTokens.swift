@@ -162,6 +162,7 @@ public indirect enum EngineEvent: Sendable {
     case storePackedParagraph(firstID: Int)
     case packedVerticalAdjustment(Int, SourcePoint)
     case outerParagraphAdjustment(Int, penalties: [Int64], SourcePoint)
+    case outerParagraphMaterial(Int, [OuterAdjustmentNode], SourcePoint)
     case positionedRegisterBoxes([PositionedRegisterBox], Int64, Int64, Int64, SourcePoint)
     case appendStoredBox(id: Int, width: Int64, height: Int64, depth: Int64, writes: [Int: Int], snapshot: StoredBoxSnapshot? = nil, SourcePoint)
     case directShipout(DirectShipoutBox)

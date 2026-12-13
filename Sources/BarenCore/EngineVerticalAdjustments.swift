@@ -1,7 +1,12 @@
+// Only migrate material the outer page builder can reproduce in full.
+// Keep finite and higher-order glue components and their original order.
+public enum OuterAdjustmentNode: Sendable {
+    case penalty(Int64)
+    case glue(TeXGlue)
+}
+
 extension EngineJob {
-    // Internal paragraphs retain their complete adjustment lists. The first
-    // outer-page contract transports penalties only, without flattening or
-    // silently dropping any other vertical material.
+    // Packed paragraphs retain their complete internal vertical lists.
     func appendPackedVerticalAdjustment(at point: SourcePoint) throws {
         guard !inRestrictedHorizontalBox, innerMathList == nil else {
             throw fail("Vertical adjustments outside a packed paragraph are unsupported", at: point)
@@ -19,13 +24,21 @@ extension EngineJob {
             emit(.packedVerticalAdjustment(box.id, point))
         } else {
             var penalties: [Int64] = []
+            var material: [OuterAdjustmentNode]?
             for node in nodes {
-                guard case .penalty(let value) = node else {
-                    throw fail("Non-penalty material in an outer paragraph vertical adjustment is unsupported", at: point)
+                switch node {
+                case let .penalty(value):
+                    if material == nil { penalties.append(value) }
+                    else { material?.append(.penalty(value)) }
+                case let .glue(glue, nil):
+                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
+                    material?.append(.glue(glue))
+                default:
+                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue", at: point)
                 }
-                penalties.append(value)
             }
-            emit(.outerParagraphAdjustment(box.id, penalties: penalties, point))
+            if let material { emit(.outerParagraphMaterial(box.id, material, point)) }
+            else { emit(.outerParagraphAdjustment(box.id, penalties: penalties, point)) }
         }
     }
 }

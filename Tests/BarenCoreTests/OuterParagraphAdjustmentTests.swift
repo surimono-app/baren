@@ -227,13 +227,82 @@ final class OuterParagraphAdjustmentTests: XCTestCase {
         }
     }
 
-    func testNonPenaltyMaterialIsDiagnosedInsteadOfDropped() throws {
-        for material in [#"\kern1pt"#, #"\vskip1pt"#, #"\mark{M}"#,
+    func testPlainAdjustmentGlueMovesOnlyTheFollowingLine() throws {
+        let original = try compile("negative/nonpenalty-glue")
+        XCTAssertEqual(texts(original), ["AB"])
+        for (material, extra) in [(#"\vskip1pt"#, 1), (#"\penalty10000\vskip3pt plus2pt minus1pt"#, 3),
+                                  (#"\vskip5pt\penalty10000\vskip-2pt"#, 3), (#"\vskip-1pt"#, -1)] {
+            let input = #"\documentclass{probe}\begin{document}\noindent A\vadjust{"# + material
+                + #"}B\hfil\break C\hfil\break D\end{document}"#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                                        fontProfile: .computerModern)
+            let runs = doc.pages[0].runs
+            XCTAssertEqual(texts(doc), ["ABCD"])
+            let a = try XCTUnwrap(runs.first), c = try XCTUnwrap(runs.first { $0.text == "C" })
+            let d = try XCTUnwrap(runs.last)
+            XCTAssertEqual(c.ySP - a.ySP, d.ySP - c.ySP + Int64(extra) * 65536, material)
+        }
+    }
+
+    // The probe class sets 16pt top margin, 12pt head, 25pt head separation.
+    private var firstBaseline: Int64 { PageCoordinateOrigin.physicalOneInchSP + (16 + 12 + 25 + 10) * 65536 }
+
+    private func adjusted(_ body: String, height: Int = 550) throws -> PageDocument {
+        let input = #"\documentclass{probe}\textheight="# + String(height)
+            + #"pt\clubpenalty=0\widowpenalty=0\interlinepenalty=0\begin{document}\noindent "#
+            + body + #"\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
+                                 fontProfile: .computerModern)
+    }
+
+    func testFinalAdjustmentGlueIsVisibleToLastskipAndAddvspace() throws {
+        for (skip, amount, gap) in [(5, 8, 8), (5, 2, 5), (-2, 8, 8)] {
+            let doc = try adjusted(#"A\vadjust{\vskip\#(skip)pt}B\par\edef\capture{\the\lastskip}\typeout{BAREN-LAST=\capture}\addvspace{\#(amount)pt}\noindent C\par\noindent D"#)
+            XCTAssertTrue(doc.messages.contains("BAREN-LAST=\(skip).0pt"), "\(doc.messages)")
+            let runs = doc.pages[0].runs
+            let a = try XCTUnwrap(runs.first), c = try XCTUnwrap(runs.first { $0.text == "C" })
+            let d = try XCTUnwrap(runs.last)
+            XCTAssertEqual(c.ySP - a.ySP, d.ySP - c.ySP + Int64(gap) * 65536)
+        }
+        let penalty = try adjusted(#"A\vadjust{\vskip5pt\penalty10000}B\par\edef\capture{\the\lastskip}\typeout{BAREN-LAST=\capture}C"#)
+        XCTAssertTrue(penalty.messages.contains("BAREN-LAST=0.0pt"))
+    }
+
+    func testGlueAfterAForcedPenaltyIsDiscardedAtTheNextPageTop() throws {
+        let doc = try adjusted(#"A\vadjust{\penalty-10000\vskip8pt}B\hfil\break C\par\noindent D"#)
+        XCTAssertEqual(texts(doc), ["AB", "CD"])
+        XCTAssertEqual(doc.pages.map { $0.runs.first?.ySP }, [firstBaseline, firstBaseline])
+    }
+
+    func testHigherOrderAdjustmentGlueRetainsItsOrderAtTheParagraphTail() throws {
+        let doc = try adjusted(#"A\vadjust{\vskip0pt plus1fil}B\par\edef\capture{\the\lastskip}\typeout{BAREN-LAST=\capture}\vfill\noindent C"#)
+        XCTAssertTrue(doc.messages.contains("BAREN-LAST=0.0pt plus 1.0fil"), "\(doc.messages)")
+        XCTAssertEqual(texts(doc), ["ABC"])
+    }
+
+    func testMigratedGlueAndMarksChangeTheAvailablePageBreaks() throws {
+        for (adjustment, height, expected) in [
+            (#"\vadjust{\vskip5pt}"#, 26, ["AB", "CD", "EF"]),
+            (#"\vadjust{\vskip18pt}"#, 35, ["AB", "CDE", "F"]),
+            (#"\vadjust{\penalty10000}\mark{M}"#, 21, ["AB", "C", "D", "E", "F"]),
+            (#"\vadjust{\vskip5pt}\mark{M}"#, 26, ["AB", "CD", "EF"])
+        ] {
+            let doc = try adjusted("A" + adjustment + #"B\hfil\break C\hfil\break D\hfil\break E\par\noindent F"#,
+                                   height: height)
+            XCTAssertEqual(texts(doc), expected, adjustment)
+            XCTAssertTrue(doc.pages.allSatisfy {
+                $0.runs.first?.ySP == firstBaseline
+            })
+        }
+    }
+
+    func testOtherMaterialIsDiagnosedInsteadOfDropped() throws {
+        for material in [#"\kern1pt"#, #"\mark{M}"#,
                          #"\write16{must-not-ship}"#, #"\hbox{visible}"#] {
             let input = #"\documentclass{probe}\begin{document}A\vadjust{"# + material + #"}B\end{document}"#
             XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": input, "probe.cls": initial],
                                                   fontProfile: .computerModern), material) { error in
-                XCTAssertTrue(String(describing: error).contains("Non-penalty material in an outer paragraph vertical adjustment is unsupported"), String(describing: error))
+                XCTAssertTrue(String(describing: error).contains("Outer paragraph vertical adjustments support only penalties and plain glue"), String(describing: error))
             }
         }
     }
