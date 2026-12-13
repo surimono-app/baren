@@ -20,13 +20,13 @@ extension EngineJob {
             throw fail("Conflicting physical first-page paper declarations")
         }
         let resolved = DVIPaperSpecial.resolve(document, initial: hdvipsPaper ?? firstPageDVIPaper)
-        let document = try DocumentViewSpecial.resolve(resolved.document, applies: engineProfile == .dvi)
+        let document = try DocumentViewSpecial.resolve(resolved.document, applies: acceptsHDvipsPositions)
         // dvips performs a document-wide prescan. pdfTeX's direct PDF output
         // ignores papersize specials and uses its own shipout registers.
-        let dviPaper = engineProfile == .dvi ? resolved.paper : nil
-        // Only the explicit hdvips route needs the driver's named default.
+        let dviPaper = acceptsHDvipsPositions ? resolved.paper : nil
+        // Only an active hdvips route needs the driver's named default.
         // Keep the logical class sheet separate from dvips' physical stock.
-        let namedA4 = engineProfile == .dvi && dviPaper == nil && readerPageFrame == nil
+        let namedA4 = acceptsHDvipsPositions && dviPaper == nil && readerPageFrame == nil
             && (hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
         let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
         let pages = try document.pages.enumerated().map { index, original in

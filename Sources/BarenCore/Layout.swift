@@ -245,6 +245,9 @@ struct ParagraphLayout {
     let metrics: TeXFontMetrics
     var fontProfile: BarenFontProfile = .bundled
     private var trackDVIBoxes = false
+
+    // A preamble may start the builder before package selection is final.
+    mutating func startDVIBoxTracking() { trackDVIBoxes = true }
     private var nextTextStartsFragment = false
     private var pendingLiteralHyphen = false
     private var pendingDisplacement = false

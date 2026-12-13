@@ -473,7 +473,7 @@ extension EngineJob {
                         throw fail("An empty special in a running head is unsupported", at: token.point)
                     }
                     verticalBoxLevels[level].nodes.append(.positionedSpecial(.empty, token.point))
-                } else if engineProfile == .dvi, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
+                } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: token.point) {
                     guard !isPackingRunningHead else {
                         throw fail("A hyperref position in a running head is unsupported", at: token.point)
                     }

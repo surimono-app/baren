@@ -1,4 +1,5 @@
-// Finite hdvips position instructions for the explicit latex / DVI route.
+// Finite hdvips position instructions for the latex / DVI route and the
+// standard profile when the document selects this hyperref driver.
 // Parse into data when packing material. Prolog lifetime and driver coordinates
 // are resolved only for the shipped document after the final Reader transform.
 

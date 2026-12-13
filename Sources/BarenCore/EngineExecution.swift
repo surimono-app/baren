@@ -1247,7 +1247,7 @@ extension EngineJob {
                 if try !queueExplicitOutputNode(.positionedSpecial(.empty, t.point), at: t.point) {
                     emit(.positionedSpecial(.empty, t.point))
                 }
-            } else if engineProfile == .dvi, let value = try DVIHyperrefSpecial.parse(payload, at: t.point) {
+            } else if acceptsHDvipsPositions, let value = try DVIHyperrefSpecial.parse(payload, at: t.point) {
                 guard !isPackingRunningHead, !inMathMode else {
                     throw fail("A hyperref position in this mode is unsupported", at: t.point)
                 }

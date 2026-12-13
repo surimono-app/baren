@@ -70,6 +70,15 @@ final class HyperrefPackageTests: XCTestCase {
         }
     }
 
+    func testStandardProfileUsesOnlyTheLoadedPackageDriver() throws {
+        for scale in [nil, 80, 137, 200] as [Int?] {
+            let classic = try compile(scale: scale)
+            let standard = try compile(scale: scale, profile: .standard)
+            XCTAssertEqual(standard.dviHyperrefDestinations, classic.dviHyperrefDestinations)
+            XCTAssertEqual(try standard.classicDVI(), try classic.classicDVI())
+        }
+    }
+
     func testChangedDeclarationsOpaqueWrappersAndUnsupportedProfilesFail() throws {
         for code in [
             #"\let\Hy@FirstPageHook\@empty"#,

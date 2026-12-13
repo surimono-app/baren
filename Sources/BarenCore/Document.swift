@@ -462,7 +462,7 @@ public enum Baren {
             document = try layout.build(result, fromEvent: job.pageProbeIndex)
         } else {
             var layout = try ParagraphLayout.start(profile: job.fontProfile, compactHandout: job.readerPageFrame?.compactHandout == true,
-                                                   trackDVIBoxes: job.engineProfile == .dvi)
+                                                   trackDVIBoxes: job.acceptsHDvipsPositions)
             document = try layout.build(result)
         }
         // A page probe can finish before the final auxiliary replay. Publish

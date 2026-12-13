@@ -2,7 +2,14 @@
 // See Notices/LaTeX-command-format.md and Notices/Hyperref-driver.md.
 extension EngineJob {
     var usesHDvipsPackage: Bool {
-        engineProfile == .dvi && loader.loaded["hyperref.sty"] != nil && seenInputs.contains("hdvips.def")
+        (engineProfile == .dvi || engineProfile == .standard)
+            && loader.loaded["hyperref.sty"] != nil && seenInputs.contains("hdvips.def")
+    }
+
+    // Standard selects DVI-mode packages. Only a loaded hdvips driver
+    // enables their finite position protocol on this profile.
+    var acceptsHDvipsPositions: Bool {
+        engineProfile == .dvi || usesHDvipsPackage
     }
 
     // The pinned wrapper rebuilds the vbox around its original, unmodified
