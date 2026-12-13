@@ -631,7 +631,7 @@ final class EngineJob {
                 entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
             }
             if let kind = top.completesDocumentHook {
-                finishDocumentHook(kind)
+                try finishDocumentHook(kind)
                 if done { return nil }
             }
         }
