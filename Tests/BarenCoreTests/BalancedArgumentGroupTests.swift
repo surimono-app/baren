@@ -132,6 +132,30 @@ final class BalancedArgumentGroupTests: XCTestCase {
         }
     }
 
+    func testUndelimitedArgumentReusesOnlyTheBodyInsideItsFirstPairOfBraces() throws {
+        let item = token(.control("item"), column: 43, file: "nested.tex")
+        for allowed in [false, true] {
+            let body = [item] + braces([item, item]) + [allowed ? token(.control("par")) : item]
+            let value = braces(body) + [character("Z", column: 33)]
+            for separator in [[], [character("!")]] {
+                let engine = try prepare(body: parameter(1), arguments: [value], isLong: allowed,
+                                         delimiters: [separator])
+                let flat = try flattenedCopy(of: engine)
+                let before = engine.steps, prior = flat.steps
+                for job in [engine, flat] { job.cancellationCheckAt = job.steps + 3 }
+                let result = try engine.argument(allowParagraph: allowed)
+                same(result, try flat.argument(allowParagraph: allowed))
+                same(result, body)
+                XCTAssertEqual(engine.point, flat.point)
+                XCTAssertEqual(engine.frames.last?.cursor, flat.frames.last?.cursor)
+                XCTAssertEqual(flat.steps - prior - (engine.steps - before), body.count - 1)
+                XCTAssertEqual(engine.cancellationCheckAt - engine.steps, flat.cancellationCheckAt - flat.steps)
+                same(try engine.argument(), try flat.argument())
+                XCTAssertEqual(engine.point, value.last?.point)
+            }
+        }
+    }
+
     func testNestedGroupLengthsBelongToTheirArgumentOccurrence() throws {
         let stop = token(.control("stop"))
         let item = token(.control("item"), column: 42, file: "original.tex")
