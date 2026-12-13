@@ -49,6 +49,9 @@ final class TeXFileState {
     var storedWrites: [Int: Deferred] = [:]
     var nextID = 0
     var pending: [Int: Deferred] = [:]
+    // A recovered label has no explicit anchor in its stored box. Keep
+    // its original operation identity even when a copy gets a fresh ID.
+    var recoveredDestinations: [String: Deferred] = [:]
     var shippingPage: Int64?
     var auxPath: String {
         let name = entry.split(separator: "/").last.map(String.init) ?? "texput"
@@ -119,6 +122,12 @@ extension EngineJob {
             point = saved.point
             io.shippingPage = node.page
             activeOutputMarks = node.marks
+            if case let .label(_, name, label) = saved.operation, label.occurrence == .pendingDuplicate {
+                guard io.recoveredDestinations[name] !== saved else {
+                    throw fail("Duplicate physical copy of a recovered destination: " + name)
+                }
+                if !refs.writtenLabels.contains(name) { io.recoveredDestinations[name] = saved }
+            }
             if case .savePosition = saved.operation {
                 try saveShippedPosition(x: node.xSP, y: node.ySP)
             } else {

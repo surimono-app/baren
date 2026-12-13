@@ -118,6 +118,35 @@ final class NativeCustomOutputTests: XCTestCase {
                        [["p1", "p2"], ["p3", "p4"], ["p5", "p6"], ["p7", "p8"]])
     }
 
+    func testOnlyTheRecoveredLabelOperationMustNotBeCopiedTwice() throws {
+        let body = #"\noindent A\label{a}\newpage\noindent B\label{a}"#
+        let first = #"\ifnum\count9=0 \setbox0\box255\global\count9=1 \else"#
+        for copy in [
+            #"\shipout\copy255\shipout\box255"#,
+            #"\shipout\vbox{\copy255\box255}"#,
+            #"\@makecol\setbox\held\copy\@outputbox\@outputpage\shipout\box\held"#
+        ] {
+            XCTAssertThrowsError(try compile(body, routine: first + copy + #"\fi"#,
+                setup: #"\newbox\held\count9=0"#)) {
+                XCTAssertTrue(String(describing: $0).contains("Duplicate physical copy"), String(describing: $0))
+            }
+        }
+        let doc = try compile(body + #"\newpage\noindent C\label{a}"#,
+                              routine: first + #"\shipout\box255\fi"#, setup: #"\count9=0"#)
+        XCTAssertEqual(doc.pages.map { $0.anchors.map(\.id) }, [["a"], []])
+        XCTAssertEqual(doc.messages.filter { $0.contains("multiply defined") }.count, 1)
+    }
+
+    func testColumnEntryCannotEscapeIntoANestedBoxOrLoseNewQueueState() throws {
+        XCTAssertThrowsError(try compile(#"\noindent Ag"#, routine: #"\vbox{\@opcol}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported material in a packed vbox"), String(describing: $0))
+        }
+        XCTAssertThrowsError(try compile(#"\noindent Ag"#,
+            routine: #"\@makecol\@opcol\@startcolumn\gdef\@deferlist{X}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("nonempty float queue"), String(describing: $0))
+        }
+    }
+
     func testNativeParagraphShipsTheActualOutputBox() throws {
         let doc = try compile(#"\noindent Alpha\par\noindent Beta"#,
             routine: #"\shipout\box255"#)

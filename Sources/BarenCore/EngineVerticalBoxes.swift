@@ -331,12 +331,7 @@ extension EngineJob {
                       kind == .output, level == 0, !inTwoColumns else {
                     throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: \\@opcol")
                 }
-                guard try output.acceptsFloatPages || (hasKernelMeaning(controlToken("@empty"), named: "@empty"))
-                        && ["@toplist", "@botlist", "@currlist", "@deferlist"].allSatisfy({
-                            sameMeaning(controlToken($0), controlToken("@empty"))
-                        }) else {
-                    throw fail("A nonempty float queue at a custom text column is unsupported", at: token.point)
-                }
+                if !output.acceptsFloatPages { try requireEmptyCustomTextQueues(at: token.point) }
                 output.enteredColumn = true
             case "label", "baren@recordlabel":
                 try execute(token)

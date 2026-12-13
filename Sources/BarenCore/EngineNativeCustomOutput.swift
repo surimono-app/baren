@@ -113,6 +113,9 @@ extension EngineJob {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
         }
+        if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
+            try requireEmptyCustomTextQueues(at: source)
+        }
         try validateWithheldColumnDestinations()
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
@@ -188,6 +191,15 @@ extension EngineJob {
             verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
             standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil,
             returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
+    }
+
+    func requireEmptyCustomTextQueues(at source: SourcePoint) throws {
+        guard try hasKernelMeaning(controlToken("@empty"), named: "@empty"),
+              ["@toplist", "@botlist", "@currlist", "@deferlist"].allSatisfy({
+                  sameMeaning(controlToken($0), controlToken("@empty"))
+              }) else {
+            throw fail("A nonempty float queue at a custom text column is unsupported", at: source)
+        }
     }
 
     func advanceNativeCustomOutputProbe() throws {
