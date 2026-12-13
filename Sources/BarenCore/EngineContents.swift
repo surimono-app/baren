@@ -9,7 +9,10 @@ struct ContentsRecord {
 
 extension EngineJob {
     func listExtension() throws -> String {
-        let ext = try textArg()
+        try validatedListExtension(textArg())
+    }
+
+    private func validatedListExtension(_ ext: String) throws -> String {
         guard !ext.isEmpty, ext.utf8.count <= 32, ext.utf8.allSatisfy({
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0)
         }), ext != "aux" else { throw fail("Unsupported contents-list extension") }
@@ -19,6 +22,14 @@ extension EngineJob {
     func listFilename(_ ext: String) -> String { String(io.auxPath.dropLast(3)) + ext }
 
     func captureContents(line: Bool, at source: SourcePoint) throws {
+        // A package can switch to an immediate protected write after the
+        // final page, or replace the contents writer itself. Let that writer
+        // see the original arguments, before expansion or page selection.
+        if try !hasKernelMeaning(controlToken("protected@write"), named: "protected@write")
+            || (line && getMeaning(controlToken("addtocontents")) != nil) {
+            try forwardContents(line: line)
+            return
+        }
         let ext = try listExtension()
         let level = line ? try referenceKey() : nil
         let argument = try argument()
@@ -33,6 +44,37 @@ extension EngineJob {
         state.definitions[page] = .alias(.control("relax"))
         let tokens = try expandList(argument, use: .diagnostic)
         try fileOperation(.contents(ContentsRecord(stream: try auxiliaryStream(), ext: ext, level: level, tokens: tokens)), immediate: false, at: source)
+    }
+
+    // Calling protocol adapted from ltsect.dtx. LPPL-1.3c-or-later.
+    // See Notices/LaTeX-command-format.md.
+    private func forwardContents(line: Bool) throws {
+        let ext = try argument(allowParagraph: !line)
+        if line {
+            let level = try argument(allowParagraph: false)
+            let entry = try argument(allowParagraph: false)
+            var payload = [controlToken("protect"), controlToken("contentsline")]
+            payload += braceKeyArgument(level) + braceKeyArgument(entry)
+            payload += braceKeyArgument([controlToken("thepage")]) + braceKeyArgument([])
+            payload.append(controlToken("protected@file@percent"))
+            try push([controlToken("addtocontents")] + braceKeyArgument(ext) + braceKeyArgument(payload))
+        } else {
+            // Retain the boundary for literal extensions. A callback may
+            // consume a macro argument without expanding it. If the writer
+            // forwards it, list routing validates the resulting name again.
+            if refs.writeEnabled, ext.allSatisfy({ $0.symbol.literal != nil }) {
+                guard ext.count <= 32 else { throw fail("Unsupported contents-list extension") }
+                _ = try validatedListExtension(ext.compactMap { $0.symbol.literal }.joined())
+            }
+            let entry = try argument()
+            let setup = ["label", "index", "glossary"].flatMap {
+                [controlToken("let"), controlToken($0), controlToken("@gobble")]
+            }
+            var payload = [controlToken("string"), controlToken("@writefile")]
+            payload += braceKeyArgument(ext) + braceKeyArgument(entry)
+            try push([controlToken("protected@write"), controlToken("@auxout")]
+                + braceKeyArgument(setup) + braceKeyArgument(payload))
+        }
     }
 
     func writeContents(_ record: ContentsRecord) throws {
