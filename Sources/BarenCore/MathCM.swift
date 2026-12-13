@@ -12,13 +12,20 @@ struct MathDelimiterCode {
     init(_ value: Int) { self.value = value }
     var symbol: String { Self.semantic[value] ?? "" }
     static let squareRoot = Self(0x270370)
+    // The format installer and the standalone list parser must agree on
+    // both the small OMS character and the extensible OMX recipe.
+    static let verticalArrows: [(name: String, value: Int, text: String)] = [
+        ("uparrow", 0x222378, "↑"), ("downarrow", 0x223379, "↓"), ("updownarrow", 0x26C33F, "↕"),
+        ("Uparrow", 0x22A37E, "⇑"), ("Downarrow", 0x22B37F, "⇓"), ("Updownarrow", 0x26D377, "⇕")
+    ]
     static let named: [String: Int] = [
         ".": 0, "(": 0x028300, ")": 0x029301, "[": 0x05B302, "]": 0x05D303,
+        "lbrack": 0x05B302, "rbrack": 0x05D303,
         "{": 0x266308, "lbrace": 0x266308, "}": 0x267309, "rbrace": 0x267309,
         "lfloor": 0x262304, "rfloor": 0x263305, "lceil": 0x264306, "rceil": 0x265307,
         "<": 0x26830A, "langle": 0x26830A, ">": 0x26930B, "rangle": 0x26930B,
         "|": 0x26A30C, "vert": 0x26A30C, "Vert": 0x26B30D, "/": 0x02F30E, "backslash": 0x26E30F
-    ]
+    ].merging(verticalArrows.map { ($0.name, $0.value) }) { existing, _ in existing }
     static func fixed(_ value: Int, kind: MathAtomClass) -> MathItem {
         let selector = (value >> 12) & 4095
         return .symbol(MathSymbol(code: kind.rawValue * 4096 + selector, text: semantic[value] ?? ""))
@@ -27,9 +34,9 @@ struct MathDelimiterCode {
         guard let value = named[name], value != 0 else { return nil }
         let kind: MathAtomClass
         switch name {
-        case "{", "lbrace", "lfloor", "lceil", "langle": kind = .opening
-        case "}", "rbrace", "rfloor", "rceil", "rangle": kind = .closing
-        default: kind = .ordinary
+        case "{", "lbrace", "lbrack", "lfloor", "lceil", "langle": kind = .opening
+        case "}", "rbrace", "rbrack", "rfloor", "rceil", "rangle": kind = .closing
+        default: kind = verticalArrows.contains { $0.value == value } ? .relation : .ordinary
         }
         return fixed(value, kind: kind)
     }
@@ -37,7 +44,7 @@ struct MathDelimiterCode {
         0x028300: "(", 0x029301: ")", 0x05B302: "[", 0x05D303: "]",
         0x266308: "{", 0x267309: "}", 0x262304: "⌊", 0x263305: "⌋", 0x264306: "⌈", 0x265307: "⌉",
         0x26830A: "⟨", 0x26930B: "⟩", 0x26A30C: "|", 0x26B30D: "‖", 0x02F30E: "/", 0x26E30F: "∖", 0x270370: "√"
-    ]
+    ].merging(verticalArrows.map { ($0.value, $0.text) }) { existing, _ in existing }
 }
 
 /// NFSS selects the optical design and scales each family at the requested

@@ -351,6 +351,13 @@ extension EngineJob {
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
+        // Keep the earlier kernel, including its generated math definitions,
+        // at the same positions in source maps.
+        let symbols = TeXReader(file: "<Baren supplementary symbols>", text: EngineJob.supplementarySymbolDefinitions)
+        kernel.frames.append(TeXFrame(symbols, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
         // These definitions belong to the external pdfTeX class adapter.
         // Keep the pre-class, compact and Japanese command sets unchanged.
         let base = kernel.state

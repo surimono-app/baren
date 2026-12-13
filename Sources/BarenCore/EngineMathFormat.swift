@@ -1,6 +1,20 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-kernel-math.md for original sources, changes, and maintenance.
 extension EngineJob {
+    // Keep supplementary bindings in a separate format input. Inserting
+    // names into the sorted base block shifts unrelated source locations.
+    static let supplementarySymbolDefinitions: String = {
+        var lines = [#"\def\^^M{\ }\def\^^I{\ }"#, #"\def\lbrack{[}\def\rbrack{]}"#]
+        for (name, symbol) in MathSymbol.circledOperators.sorted(by: { $0.key < $1.key }) {
+            lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
+        }
+        for arrow in MathDelimiterCode.verticalArrows {
+            let code = String(arrow.value, radix: 16, uppercase: true)
+            lines.append("\\protected\\def\\" + arrow.name + "{\\delimiter\"3" + code + " }")
+        }
+        return lines.joined(separator: "\n")
+    }()
+
     // Names and 15-bit codes from the standard LaTeX CM math setup. Keeping
     // robust macros as actual token lists lets packages inspect their meaning
     // and save or redefine the original commands with the usual TeX operations.
@@ -125,7 +139,7 @@ extension EngineJob {
                   #"\let\ignorespacesafterend\@ignoretrue"#]
         lines.append(#"\let\@@italiccorr=\/"#)
         lines.append(#"\def\theHequation{\arabic{equation}}"#)
-        for (name, symbol) in MathSymbol.named.sorted(by: { $0.key < $1.key }) {
+        for (name, symbol) in MathSymbol.baseSymbols.sorted(by: { $0.key < $1.key }) {
             lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
         }
         for (name, op) in LargeMathOperator.named.sorted(by: { $0.key < $1.key }) where name != "int" && name != "oint" {

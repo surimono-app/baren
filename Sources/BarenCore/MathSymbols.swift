@@ -7,7 +7,14 @@ struct MathSymbol {
     var slot: UInt8 { UInt8(code & 255) }
     var kind: MathAtomClass { MathAtomClass(rawValue: code >> 12 == 7 ? 0 : code >> 12) ?? .ordinary }
 
-    static let named: [String: Self] = {
+    static let circledOperators: [String: Self] = [
+        "oplus": Self(code: 0x2208, text: "⊕"), "ominus": Self(code: 0x2209, text: "⊖"),
+        "otimes": Self(code: 0x220A, text: "⊗"), "oslash": Self(code: 0x220B, text: "⊘"),
+        "odot": Self(code: 0x220C, text: "⊙")
+    ]
+    static let named = baseSymbols.merging(circledOperators) { original, _ in original }
+
+    static let baseSymbols: [String: Self] = {
         var result: [String: Self] = [:]
         let definitions: [(String, Int, String)] = [
             ("mathdollar", 0x0024, "$"),

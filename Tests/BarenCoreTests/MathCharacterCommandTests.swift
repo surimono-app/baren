@@ -52,4 +52,29 @@ final class MathCharacterCommandTests: XCTestCase {
             }
         }
     }
+
+    func testCircledOperatorsUseBinarySpacingAndHaveIndependentMeanings() throws {
+        let output = try compile(#"""
+        \noindent $a\oplus b\ominus c\otimes d\oslash e\odot f$\par
+        \let\saved\oplus \def\oplus{+}
+        \noindent $a\saved b\oplus c$\par
+        """#)
+        let runs = output.document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "a⊕b⊖c⊗d⊘e⊙fa⊕b+c")
+        XCTAssertEqual(runs.filter { $0.texFont == "cmsy10" }.map(\.texSlot), [8, 9, 10, 11, 12, 8])
+        let start = try XCTUnwrap(runs.first?.xSP)
+        XCTAssertEqual(runs.prefix(5).map { $0.xSP - start }, [0, 492048, 1147406, 1574296, 2229654])
+    }
+
+    func testProtectedArrowSurvivesExpansionAndLocalReplacement() throws {
+        let output = try compile(#"""
+        \edef\arrows{\downarrow\Uparrow}
+        \typeout{SYM=\meaning\arrows}
+        \let\saved\downarrow
+        {\def\downarrow{=}$a\saved b\downarrow c$}%
+        $\arrows$
+        """#)
+        XCTAssertEqual(output.document.messages, [#"SYM=macro:->\downarrow \Uparrow "#])
+        XCTAssertEqual(output.document.pages.flatMap(\.runs).map(\.text).joined(), "a↓b=c↓⇑")
+    }
 }
