@@ -1000,8 +1000,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 44927,
-      "sha256": "05df5d16709496ae620ecc9db830a9bb4567cbc9072489ddc6c2fbe0806bec9d",
+      "bytes": 46159,
+      "sha256": "68112b509ff6100365ed01f3535ebffbe510e116b8b8dbf35cc042b3c5ef3c0e",
       "mode": "100755"
     },
     {
@@ -3826,8 +3826,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 27454,
-      "sha256": "15801759b714a695e7d1e04be0d6ac3ed7652645b7cf3f45a23db5eda712ce66",
+      "bytes": 28893,
+      "sha256": "9e76225f6a81ab714d3ab2ba6a7b511eb61bb9a982cff6158efc8413eb462f00",
       "mode": "100644"
     },
     {
@@ -34300,8 +34300,8 @@
     },
     {
       "path": "Tools/test_hdvips_pdf.py",
-      "bytes": 7800,
-      "sha256": "800a4023378bd9b44a62c6981726e7890bfb6da7d56aa7048c7656f2ed4c6792",
+      "bytes": 9268,
+      "sha256": "4dcc1ca2da5d3b8d74b7a9d785e90e91550ab8dc00ffd981ca6f17cc935c4ae1",
       "mode": "100644"
     },
     {
@@ -34348,8 +34348,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 32829,
-      "sha256": "ffdee96a83d85dab52cfad0cb3a8e8992786f375e627c9af6f95a4acd375976f",
+      "bytes": 33819,
+      "sha256": "bff6c9eb9dcd1bf0dad758acf8b8cb0db0b0b3f81ddba9d82db8b17810e7ef47",
       "mode": "100644"
     },
     {

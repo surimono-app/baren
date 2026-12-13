@@ -670,6 +670,36 @@ def restore_ligatures(writer, unicode_plan=None):
     return summary
 
 
+def driver_info_fields(info):
+    """Match the named hdvips fields. UTF-16BE requires a BOM and complete scalars."""
+    if info == 'default':
+        return ('', '', '', '')
+    error = 'Invalid hdvips document information'
+    if not isinstance(info, str) or len(info) > 8199 or not info.startswith('hex:'):
+        raise ValueError(error)
+    fields = info[4:].split('/')
+    if len(fields) != 4 or not any(fields):
+        raise ValueError(error)
+    values = []
+    for field in fields:
+        if len(field) > 2048 or len(field) % 2 or not re.fullmatch('[0-9a-f]*', field):
+            raise ValueError(error)
+        raw = bytes.fromhex(field)
+        try:
+            if raw.startswith(b'\xfe\xff'):
+                if len(raw) == 2:
+                    raise ValueError(error)
+                value = raw[2:].decode('utf-16-be')
+            else:
+                value = raw.decode('ascii')
+        except UnicodeError as exc:
+            raise ValueError(error) from exc
+        if any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise ValueError(error)
+        values.append(value)
+    return values
+
+
 def install_driver_destinations(writer, pages):
     """Merge the driver's byte-string targets without a DOM-coordinate conversion."""
     from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject, NullObject
@@ -801,13 +831,14 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         info = page.get('hdvipsDocInfo')
         if info is None:
             continue
-        if index or info != 'default':
+        if index:
             raise ValueError('Invalid hdvips document information')
         # Like Ghostscript, retain the actual PDF producer. The driver names
         # Distiller in its default pdfmark even when another writer is used.
-        writer.add_metadata({'/Creator': 'LaTeX with hyperref', '/Title': '', '/Subject': '',
-                             '/Author': '', '/Keywords': ''})
-        report['pdf_hdvips_document_info'] = info
+        title, subject, author, keywords = driver_info_fields(info)
+        writer.add_metadata({'/Creator': 'LaTeX with hyperref', '/Title': title, '/Subject': subject,
+                             '/Author': author, '/Keywords': keywords})
+        report['pdf_hdvips_document_info'] = 'default' if info == 'default' else 'custom'
     # Rebuild link annotations from the same document as the painted pages.
     # Old ones may be absent on GTK, or present on future print backends.
     for page in writer.pages:

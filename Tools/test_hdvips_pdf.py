@@ -54,6 +54,29 @@ class HDvipsBridgeTests(unittest.TestCase):
                 self.assertEqual(tuple(map(float, view[2:4])), (x, y))
                 self.assertIsInstance(view[4], NullObject)
 
+    def test_document_fields_remain_text(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw, target = (Path(folder) / name for name in ('raw.pdf', 'out.pdf'))
+            writer = PdfWriter()
+            writer.add_blank_page(width=220, height=140)
+            with raw.open('wb') as stream:
+                writer.write(stream)
+            info = 'hex:feff6e2f//41284229/feffd83dde80'
+            report = dict(pages=[dict(width=280, height=160, links=[], mediaHeightBP=120,
+                                      mediaWidthBP=210, hdvipsDocInfo=info)])
+            bridge.finalize_logical_pdf(raw, target, report)
+            result = PdfReader(target)
+            self.assertEqual(report['pdf_hdvips_document_info'], 'custom')
+            self.assertEqual(result.metadata.creator, 'LaTeX with hyperref')
+            self.assertEqual([result.metadata[k] for k in ['/Title', '/Subject', '/Author', '/Keywords']],
+                             ['港', '', 'A(B)', '\U0001f680'])
+        for malformed in [1, 'hex:///', 'hex:feff6e2f//', 'hex:feff///', 'hex:00///', 'hex:ff///',
+                          'hex://feffd800/', 'hex:61/6/7/8', 'hex:' + '61' * 1025 + '///',
+                          'hex:feff0001///', 'hex:6F///', 'hex:feffd8000062///']:
+            with self.assertRaisesRegex(ValueError, 'Invalid hdvips document information'):
+                bridge.driver_info_fields(malformed)
+
     def test_mixed_tree_and_rebuilt_link_share_the_physical_target(self):
         from pypdf import PdfReader, PdfWriter
         with tempfile.TemporaryDirectory() as folder:
