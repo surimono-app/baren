@@ -941,6 +941,7 @@ final class TeXFrame {
             branchLiteralLengths = nil
             conditionalEdges = nil
             conditionalArgumentWidths = 0
+            conditionalMeanings = nil
             verifiedGroups = nil
             kernelTextBreak = false
             tokenCount = tokens.count
@@ -953,28 +954,40 @@ final class TeXFrame {
 
     private(set) var conditionalArgumentWidths: UInt64 = 0
 
-    func bindConditionalEdges(of macro: TeXMacro, arguments: [[TeXToken]], literals: CapturedArgumentLiterals) {
+    // Present only for widths that relied on a live control meaning.
+    private(set) var conditionalMeanings: BranchMeanings?
+
+    func bindConditionalEdges(of macro: TeXMacro, arguments: [[TeXToken]], literals: CapturedArgumentLiterals,
+                              controlProof: (TeXToken) -> BranchMeanings?) {
         // Only a non-empty replacement can carry either edge. An empty
         // replacement leaves a completely unrelated caller on the stack.
         guard let edges = macro.conditionalEdges, cursor == 0,
               tokenCount >= edges.prefix + edges.suffix else { return }
         conditionalEdges = edges
         conditionalArgumentWidths = 0
+        conditionalMeanings = nil
         guard edges.acceptsLiteralArguments, (1...9).contains(arguments.count) else { return }
         // Exact vector, not a hash. Nine TeX parameters of 0...64 tokens
         // fit in 63 bits on both 32-bit WASI and the native engine. If any
         // operand lacks a complete proof, only the literal ends can be used.
         var widths: UInt64 = 0
+        var meanings: BranchMeanings?
         for i in arguments.indices {
             let argument = arguments[i]
             switch argument.count {
             case 0: continue
-            case 1: guard argument[0].indexableASCII != nil else { return }
+            case 1:
+                let token = argument[0]
+                if token.indexableASCII == nil {
+                    guard let proof = controlProof(token), meanings == nil || meanings === proof else { return }
+                    meanings = proof
+                }
             case 2...64: guard literals.names[i + 1]?.utf8.count == argument.count else { return }
             default: return
             }
             widths |= UInt64(argument.count) << (i * 7)
         }
+        conditionalMeanings = meanings
         conditionalArgumentWidths = widths
     }
 
