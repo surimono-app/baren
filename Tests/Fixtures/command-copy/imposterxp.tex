@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{A#1}\expandafter\protected\expandafter\def\expandafter\betaT\expandafter{\csname alphaS code\endcsname}
+\begin{document}\noindent \ifx\alphaS\betaT T\else F\fi\betaT{Y}\par\end{document}

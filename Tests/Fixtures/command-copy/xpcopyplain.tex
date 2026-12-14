@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{X#1}\NewCommandCopy\betaT\alphaS\expandafter\def\csname alphaS code\endcsname#1{Y#1}
+\begin{document}\noindent \betaT{Z}\alphaS{W}\par\end{document}

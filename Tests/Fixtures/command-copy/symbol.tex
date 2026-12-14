@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareRobustCommand\alphaS[1]{A#1}\DeclareCommandCopy\!\alphaS\NewCommandCopy\betaT\!\DeclareRobustCommand\alphaS[1]{X#1}
+\begin{document}\noindent \!{X}\betaT{Y}\alphaS{K}\par\end{document}

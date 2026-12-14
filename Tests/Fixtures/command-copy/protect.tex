@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareRobustCommand\alphaS[1]{X#1}\NewCommandCopy\betaT\alphaS
+\begin{document}\noindent \makeatletter\protected@edef\tmp{\betaT{A}}\DeclareRobustCommand\alphaS[1]{Y#1}\tmp\betaT{Z}\par\end{document}

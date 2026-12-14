@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\let\reportentry\addtocontents\long\def\addtocontents#1#2{Q}
+\begin{document}\noindent Y\addtocontents{ignored}{none}\reportentry{foo}{saved}\newpage B\par\end{document}

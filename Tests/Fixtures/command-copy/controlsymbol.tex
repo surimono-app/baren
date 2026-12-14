@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{A#1}\DeclareCommandCopy\!\alphaS\RenewDocumentCommand\alphaS{m}{B#1}
+\begin{document}\noindent \!{Z}\alphaS{W}\par\end{document}

@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{O{Q}m}{A#1#2}\NewDocumentCommand\betaT{m}{B#1}
+\begin{document}\noindent {\globaldefs=-1\RenewCommandCopy\betaT\alphaS\betaT{X}}\betaT{W}\par\end{document}

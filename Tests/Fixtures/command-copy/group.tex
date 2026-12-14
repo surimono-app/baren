@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareRobustCommand\alphaS[1][A]{#1X}\DeclareRobustCommand\betaT[1][B]{#1Y}
+\begin{document}\noindent \betaT{\RenewCommandCopy\betaT\alphaS\betaT[Z]\betaT}\betaT\par\end{document}

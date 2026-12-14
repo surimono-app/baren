@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\def\setting{A}\newcommand\alphaS[1][\setting]{#1X}\NewCommandCopy\betaT\alphaS\def\setting{B}\renewcommand\alphaS[1][Q]{#1Y}
+\begin{document}\noindent \betaT\betaT[W]\par\end{document}

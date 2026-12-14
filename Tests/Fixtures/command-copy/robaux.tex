@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcommand\alphaS[1][A]{#1X}\MakeRobust\alphaS
+\begin{document}\noindent \ifcsname\string\alphaS\endcsname F\else T\fi\ifcsname\string\alphaS\space\endcsname T\else F\fi\alphaS[C]\par\end{document}

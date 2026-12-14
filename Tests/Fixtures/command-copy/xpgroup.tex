@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{s m}{\IfBooleanTF{#1}{A}{B}#2}\NewDocumentCommand\betaT{O{Y}m}{#1#2}
+\begin{document}\noindent \betaT{Z}{\RenewCommandCopy\betaT\alphaS\betaT*{W}}\betaT[R]{Q}\par\end{document}

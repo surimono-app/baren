@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\foo{m}{(#1)}\let\bar\foo
+\begin{document}\noindent \ifx\bar\foo T\else F\fi X\par\end{document}

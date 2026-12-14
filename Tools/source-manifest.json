@@ -622,14 +622,14 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 47358,
-      "sha256": "87634e40f13c50cf5ee2a97b563c7f18024ff96c6edea1ff9ae7e14212633e07",
+      "bytes": 48234,
+      "sha256": "f468374dba220f7b8840599dfc8e5b9e935d72fa88067195e76674d3d010568a",
       "mode": "100644"
     },
     {
       "path": "Notices/LaTeX-float-format.md",
-      "bytes": 1578,
-      "sha256": "b9312bd353b66a02671af138c0fdcf4af49751469f9014c3fb9d0d4e0e71745c",
+      "bytes": 1688,
+      "sha256": "fd1d7e2968a6ee7d135b951c79b356b2306dd4b789b6c218a2bfdf96c419fad1",
       "mode": "100644"
     },
     {
@@ -1198,8 +1198,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 127679,
-      "sha256": "49575ed92fd9bd3c17d962e36244bbafbf645a6f80849aabfc5d6b62a0825081",
+      "bytes": 130011,
+      "sha256": "11ed67c07b65a219676a47b364c065b96a3f35f80c9efc7cc005589c566e8381",
       "mode": "100644"
     },
     {
@@ -1263,15 +1263,21 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EngineCommandCopy.swift",
+      "bytes": 6225,
+      "sha256": "9ca6ddf4265de8439d1ee3f0dabebf2e6c96e20d0a0a4d1548dba45398c64370",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 32704,
-      "sha256": "514d23d09bc597c753b2510501d09835baedfdb6b0d0f097c58dc989af8a9b2e",
+      "bytes": 32838,
+      "sha256": "74db00bd83b1539e0d0a448e1ced2ff9881cd50bd311ed6366145f858da1d731",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineContents.swift",
-      "bytes": 8629,
-      "sha256": "eb79220e59b75636be9400dbbd3bb60ee28136706e4ebf8cb02bcefdd860ed76",
+      "bytes": 9199,
+      "sha256": "0b939ee6d8218bdeab761b56facc8809c81fc016d5b0e7b6cfc668ebf1b49ea3",
       "mode": "100644"
     },
     {
@@ -1306,8 +1312,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentCommands.swift",
-      "bytes": 14249,
-      "sha256": "9bcd9e2ae5f5f95f7a3dbbd4d797084230b31d007c73caa416a6d29a4f38e032",
+      "bytes": 14411,
+      "sha256": "86950bcf6113cb86849802f7b9758bbc7cd1a63f39cf64ca3100f85cdb49270c",
       "mode": "100644"
     },
     {
@@ -1342,8 +1348,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 114706,
-      "sha256": "ad8db0c1317f1518751f26083029fc8aff49f2693325e9874b262a93e5da00d7",
+      "bytes": 114840,
+      "sha256": "2adce7c441a0002503b1ecdc31eb7fdc50ec4c91611bd86922b2c196167af7a5",
       "mode": "100644"
     },
     {
@@ -1654,8 +1660,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFootnotes.swift",
-      "bytes": 11958,
-      "sha256": "d315547899baa40ccb79f1cf95d261f8c62bfcd5e031bb1ad7427f8308adce6b",
+      "bytes": 12700,
+      "sha256": "857349e99d941134cd49a3c245e141b727d93ffdabf11d524baad5d67072a1b8",
       "mode": "100644"
     },
     {
@@ -1666,8 +1672,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFormatRegisters.swift",
-      "bytes": 6599,
-      "sha256": "4edf138463c23719dba3985db436d4316d1b341469f445e52d4d81bf3c967e7b",
+      "bytes": 6926,
+      "sha256": "8bb059278943c5f9427820046074510e8f6c714e4109bb0f3fc39c32f7274f0d",
       "mode": "100644"
     },
     {
@@ -1966,8 +1972,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineProtection.swift",
-      "bytes": 8740,
-      "sha256": "7c7110828b7d2e48f727a13d840eabea39bcd79f68b8dd1fc0568a02f7f26ff8",
+      "bytes": 9796,
+      "sha256": "800c8fb51c4057f7a76087409ed4fe7fd9af51bffb6c2640cac24147c1fa11ca",
       "mode": "100644"
     },
     {
@@ -4858,8 +4864,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassLoaderTests.swift",
-      "bytes": 18248,
-      "sha256": "8539152c9087ce2cc11b63629eaa2ca6330863d4024086d2ef31583c08b1a5a8",
+      "bytes": 22425,
+      "sha256": "10e170599fa2b13e86053f354270d9a3f0e6cc05277ebb20ed4de49ea82b4b08",
       "mode": "100644"
     },
     {
@@ -4890,6 +4896,12 @@
       "path": "Tests/BarenCoreTests/ColorSpecialTests.swift",
       "bytes": 8126,
       "sha256": "2bf0bdbfe6ed066a255aad274b9feedc127ed47beae586e421cadfe770286ca2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/CommandCopyTests.swift",
+      "bytes": 2590,
+      "sha256": "e4bef676b818f49bd4a4cfb11c6e31ead58644dd82556d9f9c8628e1b4c9682a",
       "mode": "100644"
     },
     {
@@ -4942,8 +4954,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ContentsTests.swift",
-      "bytes": 6251,
-      "sha256": "a4ce49be9edcd2a68a6898c095561b0bc9ab260c0713e2edb2d8a930307821df",
+      "bytes": 7770,
+      "sha256": "5f57f6c5a5ec9d584a71ad1fe99b31d946acfcb8476da0648bac49843494bd82",
       "mode": "100644"
     },
     {
@@ -5038,8 +5050,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentCommandTests.swift",
-      "bytes": 12612,
-      "sha256": "f2e4c1f23c864be14d06e1d82a880fba94787303e4d06bd6d86d420c7f6309c6",
+      "bytes": 14612,
+      "sha256": "9bc4e39dac5b2dbf157e48a45583182a8137547e3af362b021dda81b876b5dad",
       "mode": "100644"
     },
     {
@@ -5979,6 +5991,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/MinipageFootnoteTests.swift",
+      "bytes": 4119,
+      "sha256": "45c1034757584c1453a0c3a6385254f253184f56197aac9d3f43b3750e053788",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/NFSSBodyAcquisitionTests.swift",
       "bytes": 5532,
       "sha256": "42a6b24710e77023ca92f437c0b1d57510fc7135bf03b9f01c0008850d3d5d45",
@@ -6130,8 +6148,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OutputFormatRegisterTests.swift",
-      "bytes": 4859,
-      "sha256": "7182fefea6043d251741444f42d5240573de74077b752fb8cc0f258066fa74ce",
+      "bytes": 6947,
+      "sha256": "5e84160c6c07de500f0ac1579cb3c69dca2faaf21c023dc197a1ea889666536c",
       "mode": "100644"
     },
     {
@@ -9402,6 +9420,516 @@
       "path": "Tests/Fixtures/column-trailing-depth/zero.tex",
       "bytes": 215,
       "sha256": "b72823e51ba02e0c9bcc79bea813083bbb3aed85cf7927ddca0d22f74b0f51d9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/README.md",
+      "bytes": 696,
+      "sha256": "328cd9380ebeea30f8984ae5c067d21c22680a2e2ff91aaee525afc5832acea1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/acopt.tex",
+      "bytes": 256,
+      "sha256": "e3573616bcc48293b71882c589ebc4cb05ed2d8ba16f42b073558672f7dbe306",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/active.tex",
+      "bytes": 243,
+      "sha256": "a4d626e6295eee16a2f69ebe44d3eef4b84f10ec01dea10b4ea36dccd567ab0c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/activefrom.tex",
+      "bytes": 187,
+      "sha256": "dc06f7203219119d630d64f513cb708b70161b7deae41bec9e68ae46643df367",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/aft.tex",
+      "bytes": 220,
+      "sha256": "ee1c1db3d946a95844cc1408bd38d8649ae263bb186111be2e14d60f045dc665",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/after.tex",
+      "bytes": 261,
+      "sha256": "ef1593729b056906cf895beda0661de693275e88b9c8b1010f0af7a364b8864e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/alias.tex",
+      "bytes": 213,
+      "sha256": "a076a7696e8262aed11b51dfc48eb8c022430dacaf169c24bad43a361e96a530",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/aliasm.tex",
+      "bytes": 221,
+      "sha256": "9a66b3c630cd4b62070318fd63a35989dbc90bc98012263dcc6618507948da93",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/aliasrob.tex",
+      "bytes": 223,
+      "sha256": "73ac83b263af082f285fcc0d3c5363b7c95aa7af42fbe4049abcbc8c7d1554db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/arg.tex",
+      "bytes": 169,
+      "sha256": "93dc87a8d03d10350babd2098f22994b2f4a4b2ea694f68304bfe69139ecabea",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/badsrc.tex",
+      "bytes": 119,
+      "sha256": "9decc0adaab92d3166330476204edacde0a462f64c7e3005a8f5fb313b00f7d1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/chain.tex",
+      "bytes": 264,
+      "sha256": "dfa2a1a82fc91467d1d2e0a80b3f8abd697b062623fb1f685de18499783be37c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/changedhook.tex",
+      "bytes": 301,
+      "sha256": "767e4a21f92040e8b0373e94c2b68593408238eb474f213e93e15366b9d36b9f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/controlsymbol.tex",
+      "bytes": 201,
+      "sha256": "b573b76398aec2ed526b1096c5e45e0aa0003a7399c52e2cecfffe879a282061",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/copy.tex",
+      "bytes": 223,
+      "sha256": "cc217d7647a53a393e7eed94aac9286b0c56df7d4fc84565946c23d514760ecd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/declared.tex",
+      "bytes": 209,
+      "sha256": "968680f728846afaa314c79bef6de7a18bacc9984d0642eaf64a9fb59847a195",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/defaultarg.tex",
+      "bytes": 213,
+      "sha256": "ed154ad43b19b8496b6bb27a49a300cc06bfb046d11c819b9d6d423b5fcb0899",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/defch.tex",
+      "bytes": 190,
+      "sha256": "47215381a94e0ba9cbf03f700f4acc81a38677189b958292c2e1eae45f937c6f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/disabled.tex",
+      "bytes": 612,
+      "sha256": "aa08125363bb35014a2da8be729b9455507cab57440abc9963d01af722a502c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/drop.tex",
+      "bytes": 220,
+      "sha256": "567884184bd4bd61cf9cd326e2ca6550855db1eb643169f18c359d4fd70d0bc9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/end.tex",
+      "bytes": 149,
+      "sha256": "eb1b37a6b87847fa7f15ad458a126b3f9a15824612b028743bb2a2386cf9ce6b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/etb.tex",
+      "bytes": 234,
+      "sha256": "d11cf084eb7dd322301a2cd7f3ab993f1ffa662e5e6753b2d6cd105716276636",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/expected.json",
+      "bytes": 133122,
+      "sha256": "9e61afa0d2c8396810f5b23b0c6d96db0ee36e7116c6359738f5eabd0dbd779f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/fakeprotected.tex",
+      "bytes": 325,
+      "sha256": "9009ef83ac7bf6d91df6d2cfb41a40ee5648c104de67336ec9c28ff360c5f70b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gaplig.tex",
+      "bytes": 146,
+      "sha256": "41c8afe5c1fb618eb437c2f646d3267aaf24bafc30cb80c8d9d955f275c3303e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapligm.tex",
+      "bytes": 140,
+      "sha256": "28e6e75102ae91eb3e5bb3e966fcf3d4b4581e48f7172f8bd71674f7d5098139",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapm.tex",
+      "bytes": 140,
+      "sha256": "c365506afe0cf80de2a1d948a463eab6062c1cc837596838dba6e20e36f9475c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapom.tex",
+      "bytes": 142,
+      "sha256": "fd24d61913040acb7318b3a8373a9f1220b209519ba525b3319d4e56d8d18364",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapopt.tex",
+      "bytes": 141,
+      "sha256": "dd0ca5e9ad753c30b01e7f46978be76c964d6fdbf9ff7f7f0eaa4c00818ccea7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapstar.tex",
+      "bytes": 142,
+      "sha256": "c772fdccd6cea8c615e941a849ef8718933354d9f9f10884b2e6a96640b7afcc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gaptwo.tex",
+      "bytes": 146,
+      "sha256": "3a7ae7bb1f4336c27260379af4dc6d2cc4a2417935b191493e01e4cc63c992b6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapxm.tex",
+      "bytes": 150,
+      "sha256": "2cea5fca2db83417d37c283fcbc65a65ed044b58105801e2da0ffe9650ea073c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gapxo.tex",
+      "bytes": 156,
+      "sha256": "fd180dfc90dec33187e155262dd14787ee711ee40a0165f2913ae29eae990185",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/global.tex",
+      "bytes": 179,
+      "sha256": "f374b61cbd1c677dade6cc4a6d504082f38a24d364fd4071ef3bde9d3c39dc0d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/globalxp.tex",
+      "bytes": 240,
+      "sha256": "cd5194be850dd516b121fbd2327900fa87af9dd688ec489d004b1e24efa74659",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/globalxpneg.tex",
+      "bytes": 225,
+      "sha256": "c1fb481dfabceba674e392c05b80644e4f9a8c4eef729bac9583d77b3858a967",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/gobble.tex",
+      "bytes": 276,
+      "sha256": "1c66236c12b37c4837828e4e502e0f5e6a4116c6a13a056b068386551fce5354",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/group.tex",
+      "bytes": 224,
+      "sha256": "4ecd4a831569b96424d26a4ff9b3669eb5265b060fa316b387066e0640ac50d9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/handler.tex",
+      "bytes": 345,
+      "sha256": "cdb1b8085a639048942743eeb56555e503ba849d2f3b6e42f32de23384afb442",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/ifxalias.tex",
+      "bytes": 158,
+      "sha256": "d5f28a4a190fc5b570038b42476471ea22959be20e14f5675c7765345392f565",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/ifxmatch.tex",
+      "bytes": 214,
+      "sha256": "b527adee811c011f5781c6483f692285f163057cc83b5f3fe9fa834548fdcbe0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/impost.tex",
+      "bytes": 303,
+      "sha256": "4006493826f62b5e0f94b17b2bfe8c8cfec4a95b6602611644359315d2c193f0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/imposterxp.tex",
+      "bytes": 259,
+      "sha256": "e746d93d915c2e36c4c06b465570fec8e43cb13d225547cab07c18e2c3aee762",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/letfrom.tex",
+      "bytes": 162,
+      "sha256": "9e8187aac44e661c3dab7508cc8a0567aaf534a98c5f1bfb7eff9adb764c3262",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/line.tex",
+      "bytes": 232,
+      "sha256": "f26dd4388ca5c20715eb72cf1cc208e1150fcf67a6c4d8ed62c1bd45de9e7de6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/makerob.tex",
+      "bytes": 216,
+      "sha256": "b860850e9a6f1d58db3b053bd83e77708f37d3b07abbaf4871817852a6011d0d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/absent.tex",
+      "bytes": 118,
+      "sha256": "9b108fa9364515821a9641624ea351dd1c1dabb5cb6f1069e9819b995b2e0940",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/badname.tex",
+      "bytes": 114,
+      "sha256": "67f3885da135cf029b8098a3b65a29995e912947a5513f1fbb0ec5c4638b0723",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/dup.tex",
+      "bytes": 138,
+      "sha256": "4f00391b601589d906acd487e34f2cac9f0b62393a0ef8e9dedccd554f76c7f4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/letopt.tex",
+      "bytes": 149,
+      "sha256": "ddf3b23fe849c4d4f19557324ce6a1809ea574a7f6b01af80633c4f2ef9f46eb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/literal.tex",
+      "bytes": 140,
+      "sha256": "eaccfbc1a45e42c31d6fc2124ab0a11bc1f0ab8f6e71de6b54810f3db25c787f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/nobrace.tex",
+      "bytes": 129,
+      "sha256": "442bde08f8a67e96c340cc2ceb6128bec59dc2af3aa586e8533fb9c5b0a23f99",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/relaxrenew.tex",
+      "bytes": 133,
+      "sha256": "96921492e2f44fc3d3cc43d33bf95e40e69ed4c6306cca7f3297f8008d6e2f51",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/opt.tex",
+      "bytes": 209,
+      "sha256": "0b6e28d676e2a2a61bfdeb10ed3dda5e347c16556984e4fca49d44a4649bc760",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/optref.tex",
+      "bytes": 228,
+      "sha256": "032e835b38c5a0a485573eb940586008949a6fb1103ba7c8d5731f83b26aad4e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/other.tex",
+      "bytes": 205,
+      "sha256": "3f7041ea26d3cbf6c0fc20580f351bb9d9b312e23ddd8045de6197239e47ef37",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/patch.tex",
+      "bytes": 643,
+      "sha256": "53eaa496f6c1489f173e0c10e50d6dbbf22f21ef3b674dcb1381bba077741de5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/plain.tex",
+      "bytes": 187,
+      "sha256": "71f7bc3bd8244c30a29649ff55c90a1f2339470c8b28f76b34006e43e45698c5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/plainmeaning.tex",
+      "bytes": 188,
+      "sha256": "5b4cebf85a7e556820996d4266d519fe0b4fe30b1cf2acf4c5886c1e9c27e773",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/protect.tex",
+      "bytes": 244,
+      "sha256": "761ee66da9be224c56e17a50ea6c29bdc632c8b864cdb549c11d1af1e7b279d1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/protectednew.tex",
+      "bytes": 243,
+      "sha256": "d711f0e1688489cb8da81cc6665fbb51c9bd6e10c5f6f317b715bff3a615e445",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/rchain.tex",
+      "bytes": 241,
+      "sha256": "0d0af898cc4fde37903076845f66c4ec6905b5e888c8c0694e85b9fb10a025ce",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/register.tex",
+      "bytes": 174,
+      "sha256": "3f34974012c31bbefdad36f288969966622e42c2316bdf7fee89eedb291341e1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/relax.tex",
+      "bytes": 166,
+      "sha256": "ebf22fccaa47fda63fb6ba36c2b5d84f62c46471383030bb15b19b3fddd5d5b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/replaced.tex",
+      "bytes": 250,
+      "sha256": "8d461a7ab95ba19bb20f5c7fc2902fa6815eb2faad828e53f473481a84e0d9b1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robaux.tex",
+      "bytes": 241,
+      "sha256": "71a6be225a7a110bc8eb0ad38160e0defec1b62830ca04155fd5f8faf224c430",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robglobal.tex",
+      "bytes": 218,
+      "sha256": "29b5d5ead70ed6813442106dd326a5602496fbe90a966cfbb2266066ebc254ab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robmanual.tex",
+      "bytes": 228,
+      "sha256": "50273d5a9bf7c4df6656facaa6587b622b830ad9af1f92c96ddaf4fca9f8b1bf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robopt.tex",
+      "bytes": 229,
+      "sha256": "397ac762f59a8937b977adb9b205047de49645fff8e574e11a334b0b0d0f2085",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robself.tex",
+      "bytes": 184,
+      "sha256": "c6166637470dbcae599240b30721f7b7e661f132065f607c5e29719c4b37cacb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/robust.tex",
+      "bytes": 236,
+      "sha256": "ef4a326d240e6b0bf3fedf4a1233284f67edf248b610284658d271af84ac87a4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/saved.tex",
+      "bytes": 212,
+      "sha256": "64bb8ad5b502ed60427babc596f6120cdd2d382f9b47db97e12ad887fcdf4bdc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/setup.tex",
+      "bytes": 164,
+      "sha256": "6906e0d794a7a58d16cf55ef177ec252c1e741f3a921a661665f85eae8192a36",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/star.tex",
+      "bytes": 204,
+      "sha256": "adb7a45e38218504c8b87ad96ec5f8b5d0208a999303bb61cd52489f9ddff38e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/symbol.tex",
+      "bytes": 235,
+      "sha256": "e49236e3e78398af969111cd6c6cf7ebd0233ec84d603f6c8d58e868a0d38808",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/undefined.tex",
+      "bytes": 167,
+      "sha256": "0c11b95856661948c0e0a05d2172e925367a8361fe44980cd342616407ceed04",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpalias.tex",
+      "bytes": 227,
+      "sha256": "3944e97040132f6087b81156e031926f8e636867c6bbf5695de2b3efad2750ab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xparse.tex",
+      "bytes": 227,
+      "sha256": "897661b63e230a774f11bbc42c962b6363a612d64bdc02717dc4db9595842cf6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpchain.tex",
+      "bytes": 236,
+      "sha256": "f220ae6df2ff890b0f2974ca76f905d2448c88df73ef390699ca6cda158366d4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpcopyplain.tex",
+      "bytes": 221,
+      "sha256": "81d3661e22b894e3472950a6e6a55474279e3c1462de8931bfcc88f6a85a50ae",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpe.tex",
+      "bytes": 242,
+      "sha256": "3af6544a4692df28c858eafb1bfa91d5916738e211866c0a61fa2a8c2f6901db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpgroup.tex",
+      "bytes": 246,
+      "sha256": "439459d92482402ed6c948f9d716c95bcdbfe9ff7858438a0de9e501bf31b832",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpm.tex",
+      "bytes": 234,
+      "sha256": "8e882b7580d56e19597ffb110ceadd2ea0f520ef635642a9200f50a263bb829c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xpstar.tex",
+      "bytes": 241,
+      "sha256": "e5128b5c8b400b9e888adf5fb7beb885bbdd5e6f715a90107a42aac2c0c04132",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/xzero.tex",
+      "bytes": 193,
+      "sha256": "95748a0072a7f3a5ff18f3ddcad8dfe59850a03b8691de4165db160d112f5ff8",
       "mode": "100644"
     },
     {
@@ -22599,6 +23127,198 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/minipage-footnotes/README.md",
+      "bytes": 964,
+      "sha256": "203ed234eea860863d76472f0ac634290c6ca50c7efe7802e801386d7c1ff9c3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/box.tex",
+      "bytes": 161,
+      "sha256": "0ade8fe061a85ae36fcf223b573ef4d2cd624f86275dab4e51220e76d8221330",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/control.tex",
+      "bytes": 126,
+      "sha256": "8ba59af51c0fb354af0d53e132d6ca463fa38e0bbc8e95cc3b0bda7adf4890ed",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/empty.tex",
+      "bytes": 137,
+      "sha256": "da628dd20bff12b05a6de95dae426c3550a9321b64079211cfe19f4aa38d44e7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/expected.json",
+      "bytes": 137880,
+      "sha256": "9168d0ad9856161df66238ccc11ed4c2e3ae9433d59bbc653419f11c303db2e7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/footouter.tex",
+      "bytes": 165,
+      "sha256": "31c4bbc74e16d9d5eb71f7b7b91522af9159d3e63d92d142a5339a22cc0395da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/long.tex",
+      "bytes": 228,
+      "sha256": "ebe8dcd7648554297342fc04202a52b04fd2b97d6931e0d3ad8cbe257f569af5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/mark.tex",
+      "bytes": 159,
+      "sha256": "4be6fe376a57940626140476d807d589ddfac3fac0838c470ef5556425f649a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/message.tex",
+      "bytes": 161,
+      "sha256": "3fdf12501debebec274c8cb31bbea7e154259c917081e84e09ca5f469b6ecba2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/multiple.tex",
+      "bytes": 197,
+      "sha256": "98d8014f20865143999cf514b685e9e5a26afbbb7967e1af9937131d7b387451",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/badmark.tex",
+      "bytes": 147,
+      "sha256": "d7cf379bac7a2381255191fce4d5e24479652f59f4e72ccc0d17c061e339f308",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/dup.tex",
+      "bytes": 203,
+      "sha256": "7d82bca61b60499492d438529b89e563fa89da7f1e94a5376c8cc4880b09e496",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/tabtest.tex",
+      "bytes": 160,
+      "sha256": "32a9943f5424f0f22c26f2d36fb19f5a59510ee69bb129afea9e64f849da3c25",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/undefined.tex",
+      "bytes": 157,
+      "sha256": "13d1856a1be2ca72e700571bd80648c0c8e6bbb994d63ab5cee54dd62b4ff065",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/nested.tex",
+      "bytes": 197,
+      "sha256": "8e69d9c6fdf6fc857b7b9cb0f084115550aa848d94f2f92847dfc7bdd2cc77db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/optional.tex",
+      "bytes": 146,
+      "sha256": "0a2d15bd8d6a627ce5f24f7960757dce8e150c43319dbd90d7367d8a7afb537c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/pair.tex",
+      "bytes": 161,
+      "sha256": "c7980e8a4c5d4c66934c9f8f3d79f5ed50b3a493ae222a17658c01e4e539bbb0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/plain.tex",
+      "bytes": 143,
+      "sha256": "f7082125c447f654c6b700608d740f841d73429150ce37f007ba1cf6f31663ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ragged.tex",
+      "bytes": 148,
+      "sha256": "5bc17d9c2ef45a81c7fb80b37391e02dbbaf9cabd83d56cfb6c64b76f3f4099b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/redefine.tex",
+      "bytes": 191,
+      "sha256": "379fb44031f4581e83dd697c68a9be0b356e440aad4fff92804ca63fb6c39582",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-explicit.tex",
+      "bytes": 167,
+      "sha256": "87c846aad5b9200bebdc03d657f60ead0bb80357b6a781b3cc59dd808c6f3cbb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-local.tex",
+      "bytes": 163,
+      "sha256": "0973e9e951c4462a50e3ad4274fb822b7aa7514b7d1d6aecff93a7372b8c4050",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-nested.tex",
+      "bytes": 200,
+      "sha256": "71cd1b52af7159babccda96f385d1be2f1272c84c1d64f072e4cd1c26dfeee55",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-normal.tex",
+      "bytes": 163,
+      "sha256": "e09ed6adc781d43ab0d6324f5b7727f939a6c031f50bbb27646fc1f0bdd428fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-numeric.tex",
+      "bytes": 211,
+      "sha256": "c6c28504e51dc1914529b892e6f81e5c7c3f88c3d635ba0fa06dc6362803385a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-optional.tex",
+      "bytes": 166,
+      "sha256": "6e9b3c32f9130937f4e1cc747d3cbce07ac7782a3f80ad9e4d1b4eacc8cbcb6e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-pageref.tex",
+      "bytes": 167,
+      "sha256": "6f2ebce6f3b38837bc5bd14aff82b8d38d7402d941ba9af27e6c3b0ca6be173d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/rule.tex",
+      "bytes": 197,
+      "sha256": "48f48c52d8ee8422097999beeb3865e839879af5b0511e2efba84960d03fdba0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/shifted.tex",
+      "bytes": 168,
+      "sha256": "107db00fb1da152d5fee75fe4434157abbaf3e37219e9e6ab8d5c12b1c6bc56b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/text.tex",
+      "bytes": 149,
+      "sha256": "d5a98947e20646e6a6a672da5a2c940cd16b206026aa3a7c967f6af6350ada2a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/title.tex",
+      "bytes": 162,
+      "sha256": "fe293a3838ae5ed709cf2b12c88c8f0deb7e93e2c050f27a502e9af5b1eeee61",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/trace.tex",
+      "bytes": 176,
+      "sha256": "166cc1a8848053302d5a77ff1708610a9b87b3555f3ac364851114edd22f341a",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/native-column-footnotes/selection.tex",
       "bytes": 599,
       "sha256": "0c95d3b5e8eebb8189821de7f99b51d24338af65adc5020ebad7fbf5d0c05bfc",
@@ -26400,6 +27120,18 @@
       "path": "Tests/Fixtures/output-format-registers/main.tex",
       "bytes": 1875,
       "sha256": "882acdb7c2ae9100c8168ea807b48bc057690fc5523e46bac50b4a45bcba34a7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/output-format-registers/wrapped-clear.tex",
+      "bytes": 349,
+      "sha256": "6616781e6181f7191b0fb8e3c9cfcc9583b658e80f399c080ba372a8e047202a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/output-format-registers/wrapped-clear.txt",
+      "bytes": 268,
+      "sha256": "b4306bfd129da753deeb5315f75e8a4bfc22391093e4b27df19649c5413533bb",
       "mode": "100644"
     },
     {
@@ -35463,6 +36195,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_dvi_reexport.py",
+      "bytes": 1477,
+      "sha256": "7b4483c6ac520302696cf6b3c09be3b5012ce858c4d15164f65e3622891d3f4a",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_empty_catalog_put.py",
       "bytes": 3118,
       "sha256": "e2343d37295405de7a455a9b463761ab612686e4cee216650854b6714298db41",
@@ -35586,6 +36324,12 @@
       "path": "Tools/verify_column_trailing_depth.py",
       "bytes": 1535,
       "sha256": "a62988b0638fe64e691890624d3c1ec7bc678c68fde07c6f7c4938e655a030e3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_command_copy.py",
+      "bytes": 3021,
+      "sha256": "1f48af8ed49cee6b9de68003d102a8df84785336d8b974b162a1878363cfaa6a",
       "mode": "100644"
     },
     {
@@ -36021,6 +36765,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/verify_minipage_footnotes.py",
+      "bytes": 3979,
+      "sha256": "bcb84bc9cc4b26794484b7965747f7290950779d3f332f21a32491e447bf8d3b",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/verify_native_column_output.py",
       "bytes": 2408,
       "sha256": "9b4affe648696d21f0eb36ee85273dd6e48a1167929b4668462c57ff118b8ad2",
@@ -36028,8 +36778,8 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 7021,
-      "sha256": "ac250241ba2771600299460c8169d259bf60d09d3fdb0077b963df2102431d25",
+      "bytes": 8367,
+      "sha256": "263075d33438974bfb179075369464a51bb419633c3afe6740f66ff2cf3a74a4",
       "mode": "100644"
     },
     {

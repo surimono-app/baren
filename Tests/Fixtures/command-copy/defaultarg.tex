@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{O{#2}m}{#1#2}\NewCommandCopy\betaT\alphaS\RenewDocumentCommand\alphaS{m}{Q#1}
+\begin{document}\noindent \betaT{D}\betaT[W]{Z}\par\end{document}

@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{X#1}\NewCommandCopy\betaT\alphaS\RenewDocumentCommand\alphaS{m}{Y#1}
+\begin{document}\noindent \ifx\betaT\alphaS F\else T\fi\betaT{Z}\alphaS{W}\par\end{document}

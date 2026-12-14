@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewExpandableDocumentCommand\alphaS{m}{X#1}\NewCommandCopy\betaT\alphaS\RenewExpandableDocumentCommand\alphaS{m}{Y#1}
+\begin{document}\noindent \edef\test{\betaT{Z}}\test\alphaS{W}\par\end{document}

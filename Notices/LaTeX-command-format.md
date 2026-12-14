@@ -12,6 +12,20 @@ Baren maintains the modified definitions and is the contact for changes and bug 
 
 The original backend used as a test input is separately documented in [LaTeX3/README.md](LaTeX3/README.md), with its complete original source snapshot.
 
+## Copying commands
+
+The definitions in `EngineCommandCopy.swift` are adapted from the LaTeX base
+command and document-command protocols in the release above. The generated
+`latex.ltx` lines 1160–1161, 1373, 1434–1470, 1484–1541, 1569–1611, 1625–1646, and
+2906 onward are the references. These definitions remain under LPPL 1.3c
+or later. The hook checks Baren's compiled document-command wrappers
+before inspecting ordinary macro replacement tokens. A Swift continuation
+copies the scanner after TeX has copied the implementation with a local
+assignment. The kernel otherwise dispatches the robust, optional, and
+package-specific copies through its token list. The optional form of
+`MakeRobust` in `EngineProtection.swift` also moves the callable inner
+macro to the protected command’s private name.
+
 ## Legacy class size commands
 
 The `\@setsize` definition in `EngineStandardClasses.swift` follows `ltfssini.dtx` in the referenced LaTeX base release. Baren routes it through the live `\@setfontsize` selection with the requested size and baseline skip. The obsolete third parameter stays unexpanded.
@@ -59,7 +73,7 @@ The following mappings identify the source and scope of the ported definitions. 
 | `EngineStockVerbatim.swift` | `ltplain.dtx` and `ltmiscen.dtx` category-code changes, delimiters, line and space behavior, and verbatim environments. The standard `obeyspaces` command retains its original active-space assignments and robust-wrapper conversion. Baren selects a language without patterns to disable hyphenation and allocates the visible-space helper box on first use. |
 | `EngineIncludes.swift` and file/release handling | `ltfiles.dtx`, `ltclass.dtx`, and the UNIX definitions in `ltstart.dtx` for checkpoints, filename parsing, and the preamble file list; `ltvers.dtx` for release-date branches. |
 | `EngineSections.swift` | `ltsect.dtx` section compositors (`@sect`, `@ssect`) for classes and packages that save and wrap the original controls. These adapted definitions retain LPPL-1.3c-or-later. |
-| `EngineContents.swift` | The calling conventions for `addtocontents` and `addcontentsline` from `ltsect.dtx`, adapted to token-level dispatch of a document-defined writer. |
+| `EngineContents.swift` | The `addtocontents` macro and `addcontentsline` calling convention from `ltsect.dtx` (generated `latex.ltx` lines 15726–15732), adapted for package patches and native delayed writes with the original setup. |
 | `EngineFileContents.swift` | `ltclass.dtx` filecontents definitions, adapted to Baren's job-local virtual filesystem. |
 | `EngineEmptyClearPageOutput.swift` | `ltoutput.dtx` definitions of `@specialoutput`, `@doclearpage`, `@tryfcolumn`, and `@makefcolumn`, retained as ordinary macros for the empty-queue path delegated by custom output wrappers and by a native single-column clear-page tail with changed float helpers or an initial `everyvbox` callback. The single-column handoff also uses the queue helpers from `ltoutput.dtx`, including `@next`, `@bitor`, the `@vtryfc` through `@ztryfc` selection and packing loops, and the width test. The adapted `@opcol` uses the detached standard frame and the current mark snapshot, then restores the single-column placement registers. Saved output routines can resume in the adapted `@startcolumn` from the same source. The latter preserves the empty-list branch and rejects nonempty queues before selection and before reusing the list. Double-column and arbitrary output paths are excluded. |
 | `EngineOutputRoutine.swift` | `ltoutput.dtx` standard output definitions and initial float-page conditions. |

@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{O{A}m}{X#1#2}\NewCommandCopy\other\alphaS\NewCommandCopy\betaT\other\RenewDocumentCommand\other{m}{Y#1}
+\begin{document}\noindent \betaT{Z}\other{W}\par\end{document}

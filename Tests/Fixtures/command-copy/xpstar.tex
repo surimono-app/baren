@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{s m}{\IfBooleanTF{#1}{yes}{no}#2}\NewCommandCopy\betaT\alphaS\RenewDocumentCommand\alphaS{m}{X#1}
+\begin{document}\noindent \betaT*{X}\betaT{Z}\alphaS{K}\par\end{document}

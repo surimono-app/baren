@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcommand\alphaS{AX}\NewCommandCopy\betaT\alphaS\let\alphaS\relax
+\begin{document}\noindent \betaT\ifdefined\alphaS T\else F\fi\par\end{document}

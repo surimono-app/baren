@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\foo{m}{(#1)}\protected\edef\bar{\expandafter\noexpand\csname foo code\endcsname}
+\begin{document}\noindent \ifx\bar\foo T\else F\fi X\par\end{document}

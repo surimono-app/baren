@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewCommandCopy\reportentry\addtocontents
+\begin{document}\noindent A\addtocontents{foo}{before}\reportentry{foo}{by-copy}\addcontentsline{foo}{part}{x}\newpage B\par\end{document}

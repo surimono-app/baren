@@ -25,6 +25,7 @@ struct TeXMacro {
     var delimiters: [[TeXToken]]
     var body: TeXMacroBody {
         didSet {
+            isDocumentCommandWrapper = false
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
             conditionalEdges = nil
@@ -38,6 +39,8 @@ struct TeXMacro {
     var isProtected = false
     var isOuter = false
     var documentArguments: [DocumentArgument]?
+    // Mandatory-only wrappers also delegate to a separate " code" command.
+    var isDocumentCommandWrapper = false
     // TeX match tokens retain the character used to declare each parameter.
     // An empty array denotes the usual all-# spelling without allocating it.
     var parameterMarkers: [TeXSymbol] = []
@@ -465,7 +468,9 @@ final class EngineJob {
         state.dimensions["hoffset"] = 0
         state.dimensions["voffset"] = 0
         state.dimensions["hsize"] = 0
-        state.dimensions["vsize"] = 1000 * 65536
+        // Before the document sets its text block the LaTeX output
+        // routine already runs, e.g. during a class's first onecolumn.
+        for name in ["vsize", "@colht", "@colroom"] { state.dimensions[name] = 1000 * 65536 }
         for name in ["CurrentOption", "@currname", "@currext", "@currnamestack"] { setTokenMacro(name, []) }
     }
 
@@ -1486,6 +1491,10 @@ final class EngineJob {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
+            // The non-expandable argument grabber starts a group before
+            // scanning. Pure expansion and the mandatory-only forwarding
+            // path do not interrupt ligatures or font kerns.
+            if ordinaryExecution, m.isProtected { textGroupBoundary() }
             let values = try readDocumentArguments(specification, expandable: !m.isProtected)
             try pushExpansion(replacingParameters(in: m.body.tokens(in: self), arguments: values))
             return
@@ -1832,6 +1841,17 @@ final class EngineJob {
         }
         return result
     }
+    // The lightweight document interface offers link shortcuts. External
+    // class and package code instead probes, defines or saves these names
+    // before hyperref is loaded. A real definition always takes precedence.
+    private func hidesImplicitLink(_ symbol: TeXSymbol) -> Bool {
+        guard !loader.stack.isEmpty, !usesBuiltinDocumentClass else { return false }
+        switch symbol {
+        case .control("hyperlink"), .control("hypertarget"), .control("href"): return true
+        default: return false
+        }
+    }
+
     func getMeaning(_ t: TeXToken) -> TeXMeaning? {
         if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
@@ -1839,7 +1859,8 @@ final class EngineJob {
         if case .fontIdentifier(_, let font) = t.symbol {
             return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
         }
-        return state.definitions[t.symbol]
+        if let definition = state.definitions[t.symbol] { return definition }
+        return hidesImplicitLink(t.symbol) ? .undefined : nil
     }
 
     func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
@@ -1852,6 +1873,14 @@ final class EngineJob {
             switch meaning {
             case .noexpandRelax, .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
             case .macro(let m):
+                // Preserve the normal list writer for a copy of the
+                // kernel macro too. Patched copies run their actual body.
+                if ordinaryExecution, m.isLong, m.delimiters.count == 2,
+                   m.body.first?.symbol == .control("protected@write"),
+                   try hasKernelMeaning(t, named: "addtocontents") {
+                    try push([TeXToken(symbol: .control("baren@addtocontents"), point: t.point)])
+                    return true
+                }
                 if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
                     if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }
@@ -2031,6 +2060,15 @@ final class EngineJob {
                 ? (missing ? "c_true_bool" : "c_false_bool")
                 : (missing ? "@firstoftwo" : "@secondoftwo")
             try push([controlToken(selected)])
+            return true
+        case "baren@ifdocumentcommand":
+            let input = try argument()
+            guard input.count == 1 else { throw fail("Expected a single command token") }
+            if case .macro(let macro)? = getMeaning(input[0]), macro.isDocumentCommandWrapper {
+                try push([controlToken("@firstoftwo")])
+            } else {
+                try push([controlToken("@secondoftwo")])
+            }
             return true
         case "baren@documentbool":
             let arg = try argument()
@@ -2311,6 +2349,7 @@ final class EngineJob {
             if case .undefined = m { return false }
             return true
         }
+        if hidesImplicitLink(s) { return false }
         // The lightweight implicit section command is supplied by the Baren
         // document profile. A standard external class defines its own command.
         if s == .control("section"), pageProfileActive, loader.loaded["baren.cls"] == nil { return false }
@@ -2392,6 +2431,7 @@ final class EngineJob {
                 && x.parameterMarkers == y.parameterMarkers
                 && x.delimiters.map(symbols) == y.delimiters.map(symbols)
                 && x.optionalFirst.map(symbols) == y.optionalFirst.map(symbols)
+                && x.isDocumentCommandWrapper == y.isDocumentCommandWrapper
                 && x.documentArguments == y.documentArguments
         }
         if case .macro(_)? = left { return false }

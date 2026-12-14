@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\foo{m}{(#1)}\let\bar\foo\NewCommandCopy\baz\bar
+\begin{document}\noindent \baz{x}\par\end{document}

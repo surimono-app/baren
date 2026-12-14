@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\usepackage{etoolbox}\newrobustcmd\alphaS[2][X]{#1#2}\NewCommandCopy\betaT\alphaS\renewrobustcmd\alphaS[2][B]{#2#1}
+\begin{document}\noindent \betaT{Q}\betaT[Z]{W}\alphaS{R}\par\end{document}
