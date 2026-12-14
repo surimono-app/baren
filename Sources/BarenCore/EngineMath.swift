@@ -176,9 +176,13 @@ extension EngineJob {
                                       delimiterShortfallSP: state.dimensions["delimitershortfall"]!,
                                       familyFaces: appliedMathVersion == "normal" ? symbolFaces : boldSymbolFaces)
         if fontProfile == .computerModern, let request = state.font.selectedRequestSP,
-           let selected = state.dimensions["fontsize"], MathLayout.stockSizes[request] == nil,
-           selected == request || selected == StockTextFace.canonicalSize(request) {
-            geometry.requestedFontSizeSP = request
+           let selected = state.dimensions["fontsize"] {
+            // A scaled or fixed text face does not change the NFSS sizes
+            // requested for the three independent math registers.
+            let scaled = state.font.face.hasDeclaredSize && state.font.declaredSizeSP == selected && selected != request
+            let optical = MathLayout.stockSizes[request] == nil &&
+                (selected == request || selected == StockTextFace.canonicalSize(request))
+            if scaled || optical { geometry.requestedFontSizeSP = request }
         }
         let requested = state.font.selectedRequestSP ?? state.dimensions["fontsize", default: 655360]
         geometry.declaredSizes = declaredMathSizes[requested]

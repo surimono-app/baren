@@ -16,6 +16,14 @@ struct MathLayout {
 
     func requestedSize(_ style: MathStyle) -> Int64 {
         if let sizes = parameters.declaredSizes { return sizes.size(style) }
+        let logical = parameters.requestedFontSizeSP ?? baseSize
+        if parameters.usesComputerModern, let (script, scriptscript) = Self.stockSizes[logical] {
+            switch style {
+            case .display, .text: return logical
+            case .script: return script
+            case .scriptscript: return scriptscript
+            }
+        }
         // latex.ltx calculates math sizes at the NFSS request before each
         // family chooses its own optical size. TeX stores .7 as 45875/65536.
         if let request = parameters.requestedFontSizeSP {
@@ -23,13 +31,6 @@ struct MathLayout {
             case .display, .text: return request
             case .script: return request * 45875 / 65536
             case .scriptscript: return request / 2
-            }
-        }
-        if parameters.usesComputerModern, let (script, scriptscript) = Self.stockSizes[baseSize] {
-            switch style {
-            case .display, .text: return baseSize
-            case .script: return script
-            case .scriptscript: return scriptscript
             }
         }
         switch style {

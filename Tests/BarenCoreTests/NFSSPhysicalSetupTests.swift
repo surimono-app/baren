@@ -186,6 +186,30 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         }
     }
 
+    func testMathUsesTheRequestBeforeScalingAndHonorsMathSizes() throws {
+        let cases: [(String, String, Int64, [Int64])] = [
+            ("", "", 573440, [655360, 458752, 655360, 655360, 458752, 327680]),
+            ("", #"\fontsize{11}{13}\selectfont"#, 630784,
+             [717619, 524288, 717619, 717619, 524288, 327680]),
+            (#"\DeclareMathSizes{10}{12}{8}{6}"#, "", 573440,
+             [786432, 524288, 786432, 786432, 524288, 393216])
+        ]
+        for (declare, select, textSize, mathSizes) in cases {
+            let doc = try compile(#"""
+            \DeclareFontFamily{OT1}{cmss}{}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->s*[.875]cmss10}{}
+            \renewcommand{\familydefault}{cmss}
+            \#(declare)
+            \begin{document}
+            \noindent\#(select) A $x^2 + x_{k_j}$ Z
+            \end{document}
+            """#)
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.filter { $0.role == "body" }.map(\.sizeSP), [textSize, textSize])
+            XCTAssertEqual(runs.filter { $0.role == "math" }.map(\.sizeSP), mathSizes)
+        }
+    }
+
     func testMalformedScalesCannotSelectTheUnscaledFace() {
         for spec in ["s*[0]cmss10", "s*[.]cmss10", "s*[.1.1]cmss10", "s*[1", "*[1]",
                      "s*[9999999999999999]cmss10", "s*[204.8]cmss10", "s*[-1]cmss10"] {
