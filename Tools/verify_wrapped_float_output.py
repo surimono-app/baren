@@ -30,7 +30,18 @@ BOUNDARIES = {
     'negative/queue-next.tex': 'Changed @next in special float output',
     'negative/queue-unskip.tex': 'Changed unskip in special float output',
     'negative/queue-hbot.tex': MIXED,
-    'negative/queue-htop.tex': MIXED,
+    'negative/waiting-oversize.tex': r'Unsupported material in a packed vbox: \@emptycol',
+    'negative/waiting-drop.tex': 'A waiting float list changed before column selection',
+    'negative/waiting-change.tex': 'A waiting float was replaced, copied or released before clearpage',
+    'negative/waiting-badcount.tex': 'A waiting float was replaced, copied or released before clearpage',
+    'negative/waiting-stuck.tex': 'A waiting float list changed before column selection',
+    'negative/waiting-lose.tex': 'A waiting float was lost before clearpage',
+    'negative/waiting-refuse.tex': 'A waiting float was lost before clearpage',
+    'negative/waiting-after.tex': 'A waiting float was replaced, copied or released before clearpage',
+    'negative/waiting-newpage.tex': 'A custom waiting queue requires a text column immediately followed by clearpage',
+    'negative/waiting-figurep.tex': 'A custom waiting queue requires a text column immediately followed by clearpage',
+    'negative/waiting-stop.tex': 'Waiting floats require a complete text column and next-column selection',
+    'negative/waiting-room.tex': 'The selected waiting floats do not match the reserved column room',
     'negative/queue-ins.tex': 'Unsupported insertion class or nested insertion',
     'negative/queue-insteadof.tex': 'Unsupported special output at in-text float placement',
     'negative/queue-rein.tex': INSERTS,
@@ -45,13 +56,16 @@ BOUNDARIES = {
 
 
 LABELED = {
-    'target-plain.tex': 'pin', 'target-standard.tex': 'pin', 'target-conditional.tex': 'pin',
-    'target-toks.tex': 'pin', 'spacing-firstlabel.tex': 'x', 'spacing-secondlabel.tex': 'x',
+    'target-plain.tex': ('pin', 1, 1), 'target-standard.tex': ('pin', 1, 1),
+    'target-conditional.tex': ('pin', 1, 1), 'target-toks.tex': ('pin', 1, 1),
+    'spacing-firstlabel.tex': ('x', 1, 1), 'spacing-secondlabel.tex': ('x', 1, 1),
+    'waiting-anchor.tex': ('later', 2, 3),
 }
 
 
 def measure_markers(source, folder, runtime, dist):
     """Add a reference-only special at the label, preserving the original geometry and writes."""
+    label, page, page_count = LABELED[source.name]
     folder.mkdir(parents=True)
     shutil.copyfile(source, folder / source.name)
     exe, env = runtime
@@ -61,13 +75,13 @@ def measure_markers(source, folder, runtime, dist):
         run = execute([*flags, '-jobname=' + job, entry], cwd=folder, env=env)
         if run.returncode != 0:
             raise ValueError('Reference label run failed: ' + source.name)
-        if label_pages((folder / (job + '.aux')).read_text()) != [[LABELED[source.name], 1]]:
+        if label_pages((folder / (job + '.aux')).read_text()) != [[label, page]]:
             raise ValueError('Reference label writes changed: ' + source.name)
     plain = geometry(RotationDVI(folder / 'plain.dvi', dist).run())
     reader = LabelDVI(folder / 'markers.dvi', dist)
-    if geometry(reader.run()) != plain or len(plain) != 1:
+    if geometry(reader.run()) != plain or len(plain) != page_count:
         raise ValueError('Label probe changed original DVI: ' + source.name)
-    if [m[:2] for m in reader.destinations] != [[1, LABELED[source.name]]]:
+    if [m[:2] for m in reader.destinations] != [[page, label]]:
         raise ValueError('Unexpected marker order: ' + source.name)
     return reader.destinations
 

@@ -767,6 +767,63 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    private var wrappedWaitingColumn: String {
+        #"""
+        \textheight=96pt
+        \let\originalStart\@startcolumn
+        \def\@startcolumn{%
+          \typeout{WF:before=[\meaning\@deferlist]}%
+          \originalStart
+          \typeout{WF:top=[\meaning\@toplist]}%
+          \typeout{WF:room=\the\@colroom}}
+        \edef\savedOutput{\the\output}\output{\savedOutput}
+        """#
+    }
+    private var hereThenWaiting: String {
+        #"""
+        \noindent A\par
+        \begin{figure}[ht]\noindent B\rule{2pt}{8pt}\write16{WF:B=\thepage}\end{figure}
+        \begin{figure}[ht]\noindent C\rule{2pt}{48pt}\write16{WF:C=\thepage}\label{C}\end{figure}
+        \typeout{WF:dead=\the\deadcycles,p=\the\outputpenalty}
+        """#
+    }
+
+    func testWaitingColumnExposesTheLiveBoxAndDelaysItsWriteUntilClearpage() throws {
+        let output = try inTextProject(hereThenWaiting, before: wrappedWaitingColumn)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"])
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["C"]])
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("WF:") }, [
+            "WF:dead=5,p=-10003", "WF:B=1", #"WF:before=[macro:->\@elt \bx@B ]"#,
+            #"WF:top=[macro:->\@elt \bx@B ]"#, "WF:room=28.0pt", "WF:C=2"
+        ])
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{C}{{}{2}{}{}{}}\n")
+    }
+
+    func testWaitingQueueChangesAndAnUnpairedNewpageRemainExplicit() throws {
+        for action in [#"\global\setbox\bx@B\vbox{X}"#, #"\global\ht\bx@B=1pt"#,
+                       #"\global\let\@deferlist\@empty"#, #"\xdef\@deferlist{\@deferlist\@deferlist}"#,
+                       #"\global\advance\count\bx@B by 1\relax"#] {
+            XCTAssertThrowsError(try inTextColumn(hereThenWaiting, action: action, before: wrappedWaitingColumn)) {
+                XCTAssertTrue(String(describing: $0).contains("waiting float"), String(describing: $0))
+            }
+        }
+        for change in [#"\def\@startcolumn{}"#, #"\def\@scolelt#1{}"#,
+                       #"\let\start\@startcolumn\def\@startcolumn{\start\global\let\@toplist\@empty}"#,
+                       #"\let\start\@startcolumn\def\@startcolumn{\start\global\advance\@colroom 1pt}"#] {
+            XCTAssertThrowsError(try inTextColumn(hereThenWaiting, before: wrappedWaitingColumn + change))
+        }
+        XCTAssertThrowsError(try inTextColumn(hereThenWaiting + #"\newpage Z"#, before: wrappedWaitingColumn))
+    }
+
+    func testWaitingFloatsCannotBypassAPendingInsertion() throws {
+        let pending = hereThenWaiting.replacingOccurrences(of: #"\noindent A\par"#,
+            with: #"\noindent A\par\insert\footins{\hbox{F}}"#)
+        XCTAssertThrowsError(try inTextColumn(pending, before: wrappedWaitingColumn)) {
+            XCTAssertTrue(String(describing: $0).contains("pending insertions"), String(describing: $0))
+        }
+    }
+
     func testWrappedHerePlacementUsesLiveMakeColumnAndReleasesItsRegister() throws {
         let original = try inTextColumn(here)
         let saved = #"\edef\keep{\the\output}"#
@@ -874,11 +931,14 @@ final class NativeColumnOutputTests: XCTestCase {
                                              before: insert + wrapper)) {
             XCTAssertTrue(String(describing: $0).contains("Unsupported insertion class"), "\($0)")
         }
-        for placement in ["t", "b"] {
-            let margin = #"\par\begin{figure}[\#(placement)]\noindent F\end{figure}X"#
-            XCTAssertThrowsError(try inTextColumn(here + margin, before: wrapper)) {
-                XCTAssertTrue(String(describing: $0).contains("separate ownership handoff"), "\($0)")
-            }
+        // A top figure of the same type cannot precede the figure
+        // already placed here. It waits for the clear-page selection.
+        let top = #"\par\begin{figure}[t]\noindent F\end{figure}X"#
+        let delayed = try inTextColumn(here + top, before: wrapper)
+        XCTAssertEqual(delayed.pages.map { $0.runs.map(\.text).joined() }, ["AgFloatBgX", "F"])
+        let bottom = #"\par\begin{figure}[b]\noindent F\end{figure}X"#
+        XCTAssertThrowsError(try inTextColumn(here + bottom, before: wrapper)) {
+            XCTAssertTrue(String(describing: $0).contains("separate ownership handoff"), "\($0)")
         }
     }
 

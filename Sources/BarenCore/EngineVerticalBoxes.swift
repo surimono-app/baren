@@ -461,12 +461,22 @@ extension EngineJob {
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":
                 try executeStandardOutputPageBody()
+            case "baren@checkwaitingcolumn":
+                guard kind == .output, level == 0 else { throw fail("Nested waiting float selection is unsupported") }
+                try checkWaitingSelection(at: token.point)
             case "baren@floatpageentry":
                 guard let output = nativeCustomStandardOutput, isRunningNativeCustomOutput,
                       kind == .output, level == 0, !inTwoColumns else {
                     throw EngineDiagnostic(point: token.point, reason: "Unsupported material in a packed vbox: \\@opcol")
                 }
-                if !output.acceptsFloatPages { try requireEmptyCustomTextQueues(at: token.point) }
+                if !output.acceptsFloatPages {
+                    if let queue = customClearPageSelection, queue.active {
+                        guard !output.enteredColumn else { throw fail("Multiple text columns before deferred float output") }
+                        try validateCustomWaitingQueues(queue, beforeSelection: true, at: token.point)
+                    } else {
+                        try requireEmptyCustomTextQueues(at: token.point)
+                    }
+                }
                 output.enteredColumn = true
             case "pdfdest" where engineProfile == .pdfTeX:
                 let id = try scanPDFDestination(at: token.point)

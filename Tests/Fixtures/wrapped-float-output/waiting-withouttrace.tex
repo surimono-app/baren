@@ -1,0 +1,10 @@
+\documentclass{article}\makeatletter\pagestyle{empty}
+\textheight=96pt
+\edef\savedOutput{\the\output}\output{\savedOutput}
+
+\begin{document}\noindent A\par
+\begin{figure}[ht]\noindent B\rule{2pt}{8pt}\write16{WF:B=\thepage}\end{figure}
+\begin{figure}[ht]\noindent C\rule{2pt}{48pt}\write16{WF:C=\thepage}\end{figure}
+
+\clearpage\noindent Z
+\end{document}

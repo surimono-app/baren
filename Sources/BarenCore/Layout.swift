@@ -3160,7 +3160,8 @@ struct ParagraphLayout {
         // operations. Never expose a partial selection of either group.
         var margins: NativeFloatQueues?
         var waiting: [NativeFloatBox] = []
-        if useLiveColumn, !useCustomOutput, hasUnplacedFloats, columnWidth == nil,
+        let customWaiting = useCustomOutput && point.bottomFill && topFloats.isEmpty && bottomFloats.isEmpty
+        if (useLiveColumn && !useCustomOutput) || customWaiting, hasUnplacedFloats, columnWidth == nil,
            openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
             func register(_ item: TypesetFloat) throws -> NativeFloatBox {
@@ -6728,7 +6729,7 @@ extension ParagraphLayout {
         resetColumnFloats()
         deferredFloats.removeAll(keepingCapacity: true)
         let output = try applyNativeCustomOutput(column)
-        guard output.returnedMaterial.isEmpty, output.customOutputAt == nil,
+        guard output.returnedMaterial.isEmpty, output.customOutputAt == customOutputAt,
               let frame = output.standardFrameLayout, !output.pages.isEmpty else {
             throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
         }
@@ -7114,6 +7115,21 @@ extension ParagraphLayout {
         let limits = columnLimits ?? p.nextColumn
         let blocked = deferredFloats.contains { $0.placement.type == p.type }
         let atBottom = bottomFloats.contains { $0.placement.type == p.type }
+        if customOutputAt != nil, applyNativeCustomOutput != nil {
+            guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
+                throw EngineDiagnostic(point: box.source, reason: "Custom float placement requires a single-column register without pending insertions")
+            }
+            try requireStockFloatOutput(preceding != nil, verticalCall, box.source)
+        }
+        if p.register != nil {
+            // A nonempty page is first held by the kernel. The following
+            // dummy box triggers the placement output even at page top.
+            if preceding != nil {
+                standardOutputTransitions.append(StandardOutputTransition(penalty: -10_004, ships: false, writes: []))
+            }
+            standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
+                                                                      ships: false, writes: []))
+        }
         let count = topFloats.count + bottomFloats.count + inTextKinds.count
         let available = currentColumnRoom - footnoteReserve
         if blocked || (!flexible && count >= limits.totalCount) {
@@ -7135,12 +7151,6 @@ extension ParagraphLayout {
 
         try ensurePage()
         let page = pages.count - 1
-        if customOutputAt != nil, applyNativeCustomOutput != nil {
-            guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
-                throw EngineDiagnostic(point: box.source, reason: "A custom in-text float needs a single-column register without pending insertions")
-            }
-            try requireStockFloatOutput(preceding != nil, verticalCall, box.source)
-        }
         let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
         let y = priorBottom + pendingVerticalWidth + gap
         let cut = currentCut()
@@ -7170,13 +7180,6 @@ extension ParagraphLayout {
         if let register = p.register {
             try admitInTextFloatRegister?(register, inTextRegisters)
             inTextRegisters.append(register)
-            // A nonempty page is first held by the kernel. The following
-            // dummy box triggers the placement output even at page top.
-            if preceding != nil {
-                standardOutputTransitions.append(StandardOutputTransition(penalty: -10_004, ships: false, writes: []))
-            }
-            standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
-                                                                      ships: false, writes: []))
         }
         // The kernel adds the box and both intextsep skips to
         // @textfloatsheight before admitting the next float in this column.

@@ -69,11 +69,24 @@ extension EngineJob {
         }
         let nodes = try column.install(in: &measurement, allocateID: allocateBoxID,
                                        packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        try beginWaitingColumn(column, in: &measurement, emptyWrite: emptyWrite, at: source)
         var floatRegisters: [Int] = []
         if let queues = column.floatQueues {
             nativeCustomStandardOutput?.acceptsFloatPages = true
-            let boxes = try column.installFloats(queues.inPlacementOrder, in: &measurement, allocateID: allocateBoxID,
-                                                         packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+            let boxes: [StoredHorizontalBox]
+            if let selection = customClearPageSelection, selection.active {
+                guard selection.selected, column.outputPenalty == -10_001,
+                      queues.inPlacementOrder.map(\.register.number) == selection.items.map(\.register.number) else {
+                    throw fail("The waiting registers do not match the selected clear-page queue", at: source)
+                }
+                try validateCustomWaitingQueues(selection, beforeSelection: false, at: source)
+                boxes = selection.boxes
+                floatRegisters = selection.items.map(\.register.number)
+            } else {
+                boxes = try column.installFloats(queues.inPlacementOrder, in: &measurement, allocateID: allocateBoxID,
+                                                 packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+                floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
+            }
             let packed = try boxes.flatMap { try measurement.nativeColumnDestinations(in: $0) }
             guard packed == column.destinations else {
                 throw fail("The deferred float destinations do not match the packed boxes", at: source)
@@ -81,7 +94,6 @@ extension EngineJob {
             // Withhold each source definition once, not again on every
             // physical page when the selection loop splits a queue.
             withholdColumnDestinations(column.destinations)
-            floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
@@ -109,8 +121,19 @@ extension EngineJob {
                   nativeCustomStandardOutput?.used == true else {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
+            if let selection = customClearPageSelection, selection.active {
+                try validateReleasedWaitingRegisters(selection, at: source)
+                selection.consumed = true
+            }
         }
-        if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
+        if !column.waitingFloats.isEmpty {
+            guard let selection = customClearPageSelection, selection.checks == 2,
+                  nativeCustomStandardOutput?.used == true, returned.verticalList?.isEmpty == true else {
+                throw fail("Waiting floats require a complete text column and next-column selection", at: source)
+            }
+            try validateCustomWaitingQueues(selection, beforeSelection: false, at: source)
+            selection.selected = true
+        } else if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
             try requireEmptyCustomTextQueues(at: source)
         }
         try checkInTextRelease(release, registers: inText)
@@ -152,7 +175,7 @@ extension EngineJob {
         }
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
         if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
-            guard state.dimensions["@colroom"] == state.dimensions["@colht"] else {
+            guard !column.waitingFloats.isEmpty || state.dimensions["@colroom"] == state.dimensions["@colht"] else {
                 throw fail("The output routine did not restore the column room", at: source)
             }
             // The single-column @opcol program resets these allocation

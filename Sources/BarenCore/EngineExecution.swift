@@ -26,7 +26,7 @@ extension EngineJob {
         "baren@executepresentkey", "baren@executelegacyunknown",
         "baren@requirekeyvalue",
         "baren@finalizekeydefault",
-        "baren@standardoutputpage", "baren@floatpageentry", "baren@clearpage", "vadjust",
+        "baren@standardoutputpage", "baren@floatpageentry", "baren@checkwaitingcolumn", "baren@clearpage", "vadjust",
         "(",")","mathchoice","over","atop","above","overwithdelims","atopwithdelims","abovewithdelims","overline","underline",
         "displaystyle","textstyle","scriptstyle","scriptscriptstyle",
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
