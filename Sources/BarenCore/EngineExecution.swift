@@ -243,7 +243,7 @@ extension EngineJob {
         }
         return literals?.finish(at: body.count)
     }
-    func newcommand(_ command: String, global: Bool) throws {
+    func newcommand(_ command: String, global: Bool, allowOptionalFirst: Bool = true) throws {
         let short = try takeStar()
         let target = TeXSymbol.control(try register(argument()))
         let exists = !availableForDefinition(target)
@@ -252,6 +252,11 @@ extension EngineJob {
         if command == "renewcommand" && !exists { throw fail("Undefined control sequence: " + target.notation) }
         let m = try commandBody(isLong: !short)
         if command == "providecommand" && exists { return }
+        // In an NFSS extraction the escape prefix is empty, so the
+        // generated optional-argument helper would alias its wrapper.
+        guard allowOptionalFirst || m.optionalFirst == nil else {
+            throw fail("Unsupported optional argument in NFSS family command")
+        }
         if command == "DeclareRobustCommand" {
             let hidden = TeXSymbol.control(target.name! + " ")
             installRobust(target, meaning: commandMeaning(m, target: hidden, global: global), global: global)

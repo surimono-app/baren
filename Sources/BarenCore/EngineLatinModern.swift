@@ -261,12 +261,18 @@ extension EngineJob {
         // intact. Interword dimensions belong to the job, outside TeXState.
         let outer = state
         defer { state = outer }
+        // define@newfont suppresses the escape prefix for the duration
+        // of the extraction, including calls inside the family program.
+        state.escapeCharacter = -1
         if let font, let face = BarenFontFace(rawValue: font.name), face.hasDeclaredSize {
             state.font.isNull = false
             state.font.face = face
             state.dimensions["fontsize"] = font.size
         }
-        return try scanArgument(tokens) {
+        return try scanArgument([]) {
+            // Expanding the zero-argument family macro turns each ## into
+            // one parameter token before a nested declaration is scanned.
+            try installMacroReplacement(tokens, arguments: [])
             var settings = NFSSFamilySetup()
             while let token = try nextExpanded() {
                 if token.symbol.category == 10 { continue }
@@ -278,7 +284,7 @@ extension EngineJob {
                           afterAssignmentToken == nil else {
                         throw fail("Unsupported NFSS family command declaration in this scope")
                     }
-                    try newcommand("providecommand", global: false)
+                    try newcommand("providecommand", global: false, allowOptionalFirst: false)
                     continue
                 }
                 if primitiveName(token) == "fontdimen" {

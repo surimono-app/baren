@@ -176,6 +176,31 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         ])
     }
 
+    func testFamilyScopeSuppressesEscapeAndExpandsDoubledParametersOnce() throws {
+        let doc = try compile(#"""
+        \DeclareFontFamily{OT1}{cmss}{%
+          \ifnum\escapechar=-1 \else\badSetupScope\fi
+          \providecommand{\myspacingsetting}[1]{\fontdimen2\font=##1em }\myspacingsetting{.375}}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+        \begin{document}
+        \usefont{OT1}{cmss}{m}{n}A B
+        \typeout{F-\number\fontdimen2\font/\number\escapechar/\ifdefined\myspacingsetting bad\else local\fi}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F-") }, ["F-245760/92/local"])
+    }
+
+    func testInvalidFamilyDeclarationsCannotConsumeParameterMarkersOrAliasHelpers() {
+        for setup in [#"\providecommand{\adjust}[1]{\fontdimen2\font=#1em }\adjust{.3}"#,
+                      #"\providecommand{\adjust}[1][.3]{\fontdimen2\font=.3em }\adjust"#] {
+            XCTAssertThrowsError(try compile(#"""
+            \DeclareFontFamily{OT1}{cmss}{\#(setup)}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+            \begin{document}\usefont{OT1}{cmss}{m}{n}X\end{document}
+            """#))
+        }
+    }
+
     func testUnknownCommandsInsideProvidedProgramsStillStop() {
         XCTAssertThrowsError(try compile(#"""
         \DeclareFontFamily{OT1}{cmss}{\providecommand*\missing{\noSuchSetup}\missing}

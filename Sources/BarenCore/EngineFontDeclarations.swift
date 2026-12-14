@@ -65,6 +65,7 @@ extension EngineJob {
 
     func declareFontFamily() throws {
         let encoding = try textArg(), family = try textArg(), setup = try argument()
+        try validateBody(setup, parameters: 0)
         guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
         if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
             Self.isStockMathFamily(encoding: encoding, family: family) {
