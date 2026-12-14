@@ -13108,8 +13108,8 @@
     },
     {
       "path": "Tests/Fixtures/expl-cs-free-check/expected.json",
-      "bytes": 5991,
-      "sha256": "a9b1454f14e3324c593308fbf3941575a3f70e541ae468514aaeb66bbc109139",
+      "bytes": 6096,
+      "sha256": "2003123c26af74476bd94f8298c5a10db127655c17893eebb808b08c6cff25a0",
       "mode": "100644"
     },
     {
@@ -13174,8 +13174,8 @@
     },
     {
       "path": "Tests/Fixtures/expl-cs-free-check/spec-parameters.tex",
-      "bytes": 512,
-      "sha256": "fc6b31ed87061dd8ee516e17def1c817b14aa7917e6d8928c231c7b352cbd257",
+      "bytes": 775,
+      "sha256": "d85d7d3b358bc22d8890d2c88dd1758cb4b4cfdff8496ab25a830ffc870e85c7",
       "mode": "100644"
     },
     {

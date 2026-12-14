@@ -155,14 +155,16 @@
       "errors": []
     },
     "spec-parameters.tex": {
-      "sha256": "fc6b31ed87061dd8ee516e17def1c817b14aa7917e6d8928c231c7b352cbd257",
+      "sha256": "d85d7d3b358bc22d8890d2c88dd1758cb4b4cfdff8496ab25a830ffc870e85c7",
       "exit": 0,
       "trace": [
         "BAREN-CHECKER:prefix=[\\protected\\long ]",
         "BAREN-CHECKER:params=[pre#1,#2\\relax ]",
         "BAREN-CHECKER:repl=[\\Other {#2} #1->##]",
         "BAREN-CHECKER:macro=yes",
-        "BAREN-CHECKER:captured=[\\Other {#2} #1->##]"
+        "BAREN-CHECKER:captured=[\\Other {#2} #1->##]",
+        "BAREN-CHECKER:bare-prefix=[protectedlong ]",
+        "BAREN-CHECKER:custom=[@1,@2;]/[@2/@1@@]"
       ],
       "errors": []
     },

@@ -7,5 +7,14 @@
 \typeout{BAREN-CHECKER:macro=\token_if_macro:NTF\sample:w{yes}{no}}
 \edef\captured{\cs_replacement_spec:N\sample:w}
 \typeout{BAREN-CHECKER:captured=[\captured]}
+\begingroup
+\escapechar=-1
+\typeout{BAREN-CHECKER:bare-prefix=[\cs_prefix_spec:N\sample:w]}
+\endgroup
+\begingroup
+\catcode64=6\relax
+\def\custom@1,@2;{@2/@1@@}
+\typeout{BAREN-CHECKER:custom=[\cs_parameter_spec:N\custom]/[\cs_replacement_spec:N\custom]}
+\endgroup
 \ExplSyntaxOff
 \begin{document}\pagestyle{empty}A\end{document}
