@@ -38,6 +38,9 @@ extension EngineJob {
                 throw fail("Changed insertion handling in a custom output routine is unsupported", at: source)
             }
         }
+        // The initial token list includes its own braces. Only an outer
+        // user assignment wraps a saved copy in another pair of braces.
+        if state.customOutputAt == nil { return }
         let stock = try Self.formatOutputRoutine.get()
         var check = FloatOutputBranch(job: self, input: Array(program.dropFirst().dropLast().reversed()))
         guard try check.delegates(to: stock, held: held, vertical: vertical) else {

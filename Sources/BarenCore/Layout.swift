@@ -433,6 +433,7 @@ struct ParagraphLayout {
     var endStandardOutput: (() throws -> Void)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
+    var needsLiveColumnStart: (() throws -> Bool)?
     var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
     var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
     private var returnedOutputContributions: [NativeOutputContribution] = []
@@ -3220,7 +3221,7 @@ struct ParagraphLayout {
         }
         let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
             || mustPackLeaders || hasLivePageOverride
-        let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
+        let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
                 useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
@@ -7115,7 +7116,8 @@ extension ParagraphLayout {
         let limits = columnLimits ?? p.nextColumn
         let blocked = deferredFloats.contains { $0.placement.type == p.type }
         let atBottom = bottomFloats.contains { $0.placement.type == p.type }
-        if customOutputAt != nil, applyNativeCustomOutput != nil {
+        let liveStart = try needsLiveColumnStart?() == true
+        if customOutputAt != nil || liveStart, applyNativeCustomOutput != nil {
             guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
                 throw EngineDiagnostic(point: box.source, reason: "Custom float placement requires a single-column register without pending insertions")
             }

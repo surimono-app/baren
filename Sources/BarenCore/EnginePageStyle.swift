@@ -284,6 +284,10 @@ extension EngineJob {
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.needsLiveNativeColumnOutput(queues)
             }
+            pageProbe?.needsLiveColumnStart = { [weak self] in
+                guard let self else { throw BarenError("Column start outside its document") }
+                return try self.needsLiveColumnStart()
+            }
             pageProbe?.applyNativeCustomOutput = { [weak self] column in
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.applyNativeCustomOutput(column)

@@ -478,7 +478,7 @@ extension EngineJob {
         if document && pageProfileActive { emit(.floatColumnLimits(try floatColumnLimits())) }
         cancelHeadingEveryPar()
         let name = command.symbol.name
-        if name != "newpage", state.customOutputAt != nil {
+        if name != "newpage", try state.customOutputAt != nil || needsLiveColumnStart() {
             // Resolve earlier contributions before the two adjacent output
             // penalties can share registers. No unrelated newpage may borrow
             // the following clearpage's lifetime.
@@ -492,6 +492,9 @@ extension EngineJob {
             guard !selection.active else { throw fail("A custom clearpage retained its waiting floats") }
             if name == "cleardoublepage", sameMeaning(controlToken("if@twoside"), controlToken("iftrue")),
                try currentPage().isMultiple(of: 2) {
+                if state.customOutputAt == nil {
+                    throw fail("A blank verso with a changed @startcolumn is unsupported")
+                }
                 throw fail("A blank verso with a custom output routine is unsupported")
             }
         } else if name == "cleardoublepage" && sameMeaning(controlToken("if@twoside"), controlToken("iftrue")) {

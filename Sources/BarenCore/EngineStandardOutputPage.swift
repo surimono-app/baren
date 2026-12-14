@@ -107,6 +107,18 @@ extension EngineJob {
         guard state.globalDefinitions == 0, afterAssignmentToken == nil else {
             throw fail("Standard output page with nonzero globaldefs or pending afterassignment is unsupported")
         }
+        try checkNativeColumnContinuation()
+    }
+
+    // Selecting the stock adapter committed the text column to a native
+    // continuation. An assignment by @makecol or a page wrapper can still
+    // change the meaning before the kernel would execute @startcolumn.
+    private func checkNativeColumnContinuation() throws {
+        // The token program is suspended, not finished, while its
+        // standard shipout packages a detached header and footer.
+        if nativeCustomStandardOutput == nil, try !hasKernelMeaning(controlToken("@startcolumn"), named: "@startcolumn") {
+            throw fail("Changing @startcolumn inside native page output is unsupported")
+        }
     }
 
     func executeStandardOutputPageBody() throws {
@@ -391,6 +403,7 @@ extension EngineJob {
         guard let result, saved.count == depth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
             throw fail("A live page wrapper must ship exactly once in its output group")
         }
+        try checkNativeColumnContinuation()
         return result
     }
 

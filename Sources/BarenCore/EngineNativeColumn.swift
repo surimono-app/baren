@@ -199,6 +199,18 @@ extension EngineJob {
         return nil
     }
 
+    // The standard page adapter ends after @opcol. If the document
+    // changes the continuation, run the complete token list so the live
+    // program can inspect the waiting registers and the next column.
+    func needsLiveColumnStart() throws -> Bool {
+        guard document, pageProfileActive, state.customOutputAt == nil,
+              try !hasKernelMeaning(controlToken("@startcolumn"), named: "@startcolumn") else { return false }
+        guard !inTwoColumns, !usesBuiltinDocumentClass else {
+            throw fail("A changed @startcolumn requires a single native class column")
+        }
+        return true
+    }
+
     func needsLiveNativeColumnOutput(_ queues: FloatQueueOccupancy? = nil) throws -> Bool {
         // Their existing native adapters retain their own output-entry and
         // unsupported-helper checks; the real-box handoff is single-column.

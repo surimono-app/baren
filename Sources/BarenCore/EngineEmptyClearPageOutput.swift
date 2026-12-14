@@ -285,7 +285,11 @@ extension EngineJob {
         guard !explicitOutput.clearingEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
         }
-        if state.customOutputAt == nil {
+        if state.customOutputAt == nil, customClearPageSelection != nil {
+            // The output register still contains the stock program but
+            // @startcolumn is live. Preserve both of its output groups.
+            explicitOutput.capturesNativeEmptyPage = true
+        } else if state.customOutputAt == nil {
             // Finish earlier paragraph output before choosing the empty
             // tail or transferring all pending single-column float boxes.
             let customSelection = try Self.floatColumnHelpers.contains {

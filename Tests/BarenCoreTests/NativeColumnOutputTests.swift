@@ -816,6 +816,74 @@ final class NativeColumnOutputTests: XCTestCase {
         XCTAssertThrowsError(try inTextColumn(hereThenWaiting + #"\newpage Z"#, before: wrappedWaitingColumn))
     }
 
+    func testStandardOutputAlsoExecutesAChangedNextColumnProgram() throws {
+        let plain = wrappedWaitingColumn.replacingOccurrences(
+            of: #"\edef\savedOutput{\the\output}\output{\savedOutput}"#, with: "")
+        XCTAssertNotEqual(plain, wrappedWaitingColumn)
+        let result = try inTextProject(hereThenWaiting, before: plain)
+        let saved = try inTextProject(hereThenWaiting, before: wrappedWaitingColumn)
+        XCTAssertEqual(result.document.messages, saved.document.messages)
+        XCTAssertEqual(result.auxiliary.files, saved.auxiliary.files)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(result.document.pages), try encoder.encode(saved.document.pages))
+        let probes = result.document.messages.filter { $0.hasPrefix("WF:before") }
+        XCTAssertEqual(probes, [#"WF:before=[macro:->\@elt \bx@B ]"#])
+        // A global restore in the first group must not lose the
+        // register transfer or its pending write in the second one.
+        let once = plain.replacingOccurrences(of: #"\originalStart"# + "\n",
+            with: #"\originalStart\global\let\@startcolumn\originalStart"# + "\n")
+        XCTAssertNotEqual(once, plain)
+        let reset = try inTextProject(hereThenWaiting, before: once)
+        XCTAssertEqual(reset.document.messages, result.document.messages)
+        XCTAssertEqual(reset.auxiliary.files, result.auxiliary.files)
+        XCTAssertEqual(try encoder.encode(reset.document.pages), try encoder.encode(result.document.pages))
+        let text = try inTextColumn(#"\noindent X\newpage\noindent Y"#, before: plain)
+        XCTAssertEqual(text.messages.filter { $0.hasPrefix("WF:before") },
+                       ["WF:before=[macro:->]", "WF:before=[macro:->]"])
+    }
+
+    func testNextColumnUsesTheDefinitionAtEachPageBreak() throws {
+        let before = #"\let\start\@startcolumn\def\notify{\typeout{CALL:\thepage}\start}"#
+        let later = try inTextColumn(#"X\newpage\gdef\@startcolumn{\notify}Y"#, before: before)
+        let earlier = try inTextColumn(#"X\newpage\global\let\@startcolumn\start Y"#,
+                                      before: before + #"\let\@startcolumn\notify"#)
+        XCTAssertEqual(later.messages.filter { $0.hasPrefix("CALL:") }, ["CALL:3"])
+        XCTAssertEqual(earlier.messages.filter { $0.hasPrefix("CALL:") }, ["CALL:2"])
+        let live = before + #"\let\@startcolumn\notify"#
+        XCTAssertThrowsError(try inTextColumn(#"\let\if@twocolumn\iftrue A\clearpage"#, before: live)) {
+            XCTAssertTrue(String(describing: $0).contains("single native class column"), "\($0)")
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\cleardoublepage B"#, before: live + #"\@twosidetrue"#)) {
+            XCTAssertTrue(String(describing: $0).contains("blank verso with a changed @startcolumn"), "\($0)")
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\par\insert\footins{\hbox{F}}"#, before: live)) {
+            XCTAssertTrue(String(describing: $0).contains("ownership handoff"), "\($0)")
+        }
+    }
+
+    func testLateNextColumnAndSpecialOutputChangesAreNotDropped() throws {
+        let changed = #"\def\@startcolumn{\typeout{LATE}}"#
+        for assignment in [changed, #"\global"# + changed] {
+            XCTAssertThrowsError(try inTextColumn("A", action: assignment)) {
+                XCTAssertTrue(String(describing: $0).contains("Changing @startcolumn inside"), "\($0)")
+            }
+        }
+        for wrapper in ["@opcol", "@outputpage"] {
+            let before = #"\let\Saved\\#(wrapper)\def\\#(wrapper){\Saved\#(changed)}"#
+            XCTAssertThrowsError(try inTextColumn("A", before: before)) {
+                XCTAssertTrue(String(describing: $0).contains("Changing @startcolumn inside"), "\($0)")
+            }
+        }
+        let observe = #"""
+        \let\start\@startcolumn\def\@startcolumn{\start}
+        \let\specialout\@specialoutput\def\@specialoutput{\typeout{WATCH}\specialout}
+        """#
+        XCTAssertThrowsError(try inTextColumn(here, before: observe)) {
+            XCTAssertTrue(String(describing: $0).contains("Changed @specialoutput"), "\($0)")
+        }
+    }
+
     func testWaitingFloatsCannotBypassAPendingInsertion() throws {
         let pending = hereThenWaiting.replacingOccurrences(of: #"\noindent A\par"#,
             with: #"\noindent A\par\insert\footins{\hbox{F}}"#)
