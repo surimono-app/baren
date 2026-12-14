@@ -543,6 +543,13 @@ final class EngineJob {
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
 
+    // These two tables belong to this compilation pass. A completed output
+    // or aux group updates them even when its local assignments are discarded.
+    func adoptFontIdentifiersAndMatches(from child: EngineJob) {
+        fontIdentifiers = child.fontIdentifiers
+        pdfLastMatch = child.pdfLastMatch
+    }
+
     func spend(_ n: Int = 1) throws {
         steps += n
         if steps >= stepLimit { throw fail("TeX execution limit exceeded") }

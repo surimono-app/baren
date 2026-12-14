@@ -24,6 +24,34 @@ final class RunningPageMaterialTests: XCTestCase {
         ], maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testSavedMatchesFollowThePhysicalOutputOrderButDoNotLeakAcrossPasses() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter\begin{document}
+        \typeout{FIRST=\pdflastmatch0}
+        \edef\done{\pdfmatch{ab}{ab}}
+        \def\@oddhead{\typeout{HEAD=\pdflastmatch0}\ifnum\pdfmatch{([A-Z])}{hiK}=1 H\fi\hfil}
+        \def\@oddfoot{\typeout{FOOT=\pdflastmatch1}\hfil\thepage\hfil}
+        A\pageref{B}\newpage\typeout{AFTER=\pdflastmatch0}\pagestyle{plain}B\label{B}
+        \end{document}
+        """#
+        let result = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "probe.cls": initial],
+                                              fontProfile: .computerModern)
+        XCTAssertGreaterThan(result.auxiliary.passes, 1)
+        XCTAssertEqual(result.document.messages.filter { $0.contains("->") },
+                       ["FIRST=-1->", "HEAD=0->ab", "FOOT=2->K", "AFTER=2->K"])
+    }
+
+    func testColumnTopExpansionsPublishTheirSavedMatch() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\begin{document}
+        \edef\tmp{\pdfmatch{b}{ab}}
+        \def\@texttop{\ifnum\pdfmatch{T}{fooT}=1 \vskip0pt\fi}
+        A\newpage\typeout{TOP=\pdflastmatch0}
+        \let\@texttop\relax B\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TOP=") }, ["TOP=3->T"])
+    }
+
     func testChangesToPlainFieldsAfterSelectionReachTheShippedPage() throws {
         let doc = try compile(#"""
         \documentclass{article}\makeatletter

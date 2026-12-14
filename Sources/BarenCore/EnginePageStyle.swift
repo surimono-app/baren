@@ -213,6 +213,7 @@ extension EngineJob {
             result = combined
         }
         try spend(child.steps)
+        adoptFontIdentifiersAndMatches(from: child)
         return result
     }
 

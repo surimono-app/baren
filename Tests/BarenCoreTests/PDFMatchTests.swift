@@ -95,6 +95,32 @@ final class PDFMatchTests: XCTestCase {
         }
     }
 
+    func testUTF8SubjectsUseByteOffsetsAndRecoverTheOriginalOctets() throws {
+        let source = #"""
+        \typeout{A=\pdfmatch{a}{éa}/\pdflastmatch0}
+        \typeout{B=\pdfmatch{a}{猫a}/\pdflastmatch0}
+        \typeout{C=\pdfmatch{.+}{猫}/\pdfstrcmp{\pdflastmatch0}{0->猫}}
+        \typeout{D=\pdfmatch{.+}{é}/\pdfstrcmp{\pdflastmatch0}{0->é}}
+        """#
+        XCTAssertEqual(try trace(source), ["A=1/2->a", "B=1/3->a", "C=1/0", "D=1/0"])
+    }
+
+    func testAuxiliaryGroupPublishesItsMatchesBeforeAfterAux() throws {
+        let source = #"""
+        \documentclass{baren}\makeatletter
+        \AddToHook{enddocument/afteraux}{\typeout{AUX=\pdflastmatch0/\expandafter\string\the\font}}
+        \begin{document}
+        \@starttoc{toc}
+        \edef\tmp{\pdfmatch{B}{B}}
+        \immediate\write\@auxout{\string\edef\string\hello{\string\pdfmatch{X}{zzX}}}
+        \immediate\write\@auxout{\string\font\string\newname=cmr10\string\relax}
+        X\end{document}
+        """#
+        let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                                              maxPasses: 1, fontProfile: .computerModern)
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("AUX=") }, [#"AUX=2->X/\newname"#])
+    }
+
     func testAmbiguousPrefixIsBoundedAndPollsForInterruption() throws {
         let matcher = try PDFMatch(pattern: Array("^(a|aa)*b$".utf8), ignoreCase: false)
         let subject = [UInt8](repeating: 97, count: 4000)
