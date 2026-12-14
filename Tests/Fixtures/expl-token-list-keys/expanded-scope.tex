@@ -1,0 +1,21 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{shore}{
+  ae.tl_set_e:N=\l_ae_tl, ax.tl_set_x:N=\l_ax_tl,
+  be.tl_set_e:c=l_be_tl, bx.tl_set_x:c=l_bx_tl,
+  ce.tl_gset_e:N=\g_ce_tl, cx.tl_gset_x:N=\g_cx_tl,
+  de.tl_gset_e:c=g_de_tl, dx.tl_gset_x:c=g_dx_tl}
+\cs_new_protected:Npn\install:n#1{
+  \def\stage{#1}
+  \keys_set:nn{shore}{
+    ae=\stage,ax=\stage,be=\stage,bx=\stage,
+    ce=\stage,cx=\stage,de=\stage,dx=\stage}
+  \def\stage{late}}
+\cs_new_protected:Npn\report:n#1{
+  \typeout{BAREN-KEY-TL:#1=L:\l_ae_tl/\l_ax_tl/\l_be_tl/\l_bx_tl}
+  \typeout{BAREN-KEY-TL:#1=G:\g_ce_tl/\g_cx_tl/\g_de_tl/\g_dx_tl}}
+\install:n{outside}
+\begingroup\install:n{inside}\report:n{inner}\endgroup
+\report:n{outer}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

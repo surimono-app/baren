@@ -14,4 +14,13 @@ extension EngineJob {
     \cs_generate_variant:Nn\str_gset_eq:NN{c,Nc,cc}
     \ExplSyntaxOff
     """#
+
+    // Expand the variable itself once, then stringify its replacement
+    // without executing control sequences stored in the token list.
+    static let explStringConversionDefinitions = #"""
+    \ExplSyntaxOn
+    \long\def\tl_to_str:N#1{\__kernel_tl_to_str:w\exp_after:wN{#1}}
+    \cs_generate_variant:Nn\tl_to_str:N{c}
+    \ExplSyntaxOff
+    """#
 }

@@ -10,6 +10,10 @@ from verify_expl_quarks import verify
 
 FIXTURES = ROOT / 'Tests/Fixtures/expl-message-info'
 BOUNDARIES = {
+    'hidden-expanded.tex': r'Undefined control sequence \UnknownHiddenArgument',
+    'hidden-unknown.tex': "Unknown message 'missing' for module 'probe'",
+    'unsupported-module-class.tex': 'Unsupported expl3 message redirection class',
+    'unsupported-module-target.tex': 'Unsupported expl3 message redirection target',
     'unknown-message.tex': "Unknown message 'missing' for module 'probe'",
     'unsupported-redirection.tex': 'msg_redirect_name:nnn',
 }
@@ -27,7 +31,7 @@ def verify_info(cli, dist, wasm=None, keep=None):
         work = keep or Path(temporary)
         report = verify(cli, dist, wasm, work, fixtures=FIXTURES,
                         boundary_reasons=BOUNDARIES, trace_prefix='BAREN-INFO-TRACE:',
-                        scope='Bounded information-message catalog lookup and literal, expanded, protected or omitted arguments, local template changes, protected and saved wrappers, and log-only delivery. Terminal wrapping and message redirection remain outside the implementation.')
+                        scope='Bounded information-message catalog lookup and literal, expanded, protected or omitted arguments, local template changes, protected and saved wrappers, and scoped module info/none delivery. Terminal wrapping, other message classes and per-name routing remain outside this check.')
         for row in report['cases']:
             name = row['case']
             folder = work / Path(name).stem

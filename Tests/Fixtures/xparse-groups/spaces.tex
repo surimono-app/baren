@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\Peek{mG{fallback}}{\typeout{BAREN-OPT:#1=[\detokenize{#2}]}\capture}
+\def\capture#1;{\typeout{BAREN-OPT:tail=[\detokenize{#1}]}}
+\Peek{one}   N;
+\Peek{two} {B} Z;
+\Peek{three}\bgroup\egroup;
+\def\emptygroup{{}}
+\Peek{four}\emptygroup;
+\Peek{five} {{a}b} {d};
+\begin{document}\pagestyle{empty}A\end{document}

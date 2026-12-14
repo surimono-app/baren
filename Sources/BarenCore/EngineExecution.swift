@@ -955,11 +955,14 @@ extension EngineJob {
                 next = pair.1
             } else {
                 target = try definitionTarget(nonspace("let target"))
-                next = try nonspace("let source")
+                next = try take("let source")
             }
+            // TeX skips spacer meanings (including implicit spaces) before
+            // the source, but at most one after a literal equals token.
+            while isScannedSpace(next) { next = try take("let source") }
             if next.symbol == .character("=", 12) {
                 next = try take("let source")
-                if next.symbol.category == 10 { next = try take("let source") }
+                if isScannedSpace(next) { next = try take("let source") }
             }
             next = try singleInputToken(next)
             assign(target, meaningForLet(next), global: global)

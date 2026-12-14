@@ -1,0 +1,10 @@
+\documentclass{article}
+\ExplSyntaxOn
+\typeout{BAREN-CHECKER:char=[\cs_prefix_spec:N a]/[\cs_parameter_spec:N+]}
+\typeout{BAREN-CHECKER:other=[\cs_replacement_spec:N\relax]/[\cs_replacement_spec:N\missing]}
+\typeout{BAREN-CHECKER:cases=\token_if_macro:NF\relax{R}\token_if_macro:NF\missing{U}\token_if_macro:NTF!{X}{C}}
+\long\def\plain{}
+\typeout{BAREN-CHECKER:empty=[\cs_parameter_spec:N\plain]/[\cs_replacement_spec:N\plain]}
+\typeout{BAREN-CHECKER:p=[\token_if_macro_p:N\plain/\token_if_macro_p:N\relax]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

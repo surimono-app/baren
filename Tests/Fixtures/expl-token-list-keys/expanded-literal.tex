@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{source}{
+  literal.tl_set:N=\l_literal_tl,
+  early.tl_set_e:N=\l_early_tl,
+  copy.tl_set_x:N=\l_copy_tl}
+\def\marking{A}
+\keys_set:nn{source}{literal=\marking,early=\marking,copy=\l_early_tl}
+\def\marking{B}
+\keys_set:nn{source}{early={\l_early_tl\marking}}
+\typeout{BAREN-KEY-TL:letters=\l_literal_tl/\l_early_tl/\l_copy_tl}
+\keys_set:nn{source}{copy}
+\typeout{BAREN-KEY-TL:blank=[\l_copy_tl]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

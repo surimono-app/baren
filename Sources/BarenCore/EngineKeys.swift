@@ -216,8 +216,22 @@ extension EngineJob {
         try defineKey(module: module, name: key, property: property, raw: value)
     }
 
+    // The property picks the setter token at declaration. Its meaning and
+    // the value are both evaluated later, when the key is applied.
+    private static let tokenListSetters = [
+        "store": "tl_set:Nn",
+        "tl_set:N": "tl_set:Nn", "tl_set:c": "tl_set:Nn",
+        "tl_gset:N": "tl_gset:Nn", "tl_gset:c": "tl_gset:Nn",
+        "tl_set_e:N": "tl_set:Ne", "tl_set_e:c": "tl_set:Ne",
+        "tl_gset_e:N": "tl_gset:Ne", "tl_gset_e:c": "tl_gset:Ne",
+        "tl_set_x:N": "tl_set:Nx", "tl_set_x:c": "tl_set:Nx",
+        "tl_gset_x:N": "tl_gset:Nx", "tl_gset_x:c": "tl_gset:Nx"
+    ]
+
     func registerTokenListKey() throws {
-        let global = try textArg() == "1"
+        guard let setter = Self.tokenListSetters[try textArg()] else {
+            throw fail("Invalid token-list key property")
+        }
         let target = try nonspace("token-list key target")
         guard afterAssignmentToken == nil else {
             throw fail("Pending afterassignment is unsupported for token-list key registration")
@@ -230,7 +244,7 @@ extension EngineJob {
         key.canonicalPath = path.full
         key.checksSetterHook = true
         state.formatKeys[path.storageModule, default: [:]][path.key] = key
-        let body = [controlToken(global ? "tl_gset:Nn" : "tl_set:Nn"), target]
+        let body = [controlToken(setter), target]
             + braceKeyArgument(keyValueParameter())
         try push(keyCodeDefinition(path: path.full, body: body))
     }
@@ -411,7 +425,7 @@ extension EngineJob {
                 + braceKeyArgument(symbolList("true", point))
                 + [controlToken("cs_if_exist:cF")] + braceKeyArgument(targetName)
                 + braceKeyArgument([controlToken("exp_args:Nc"), controlToken("newif")] + braceKeyArgument(targetName))
-        case "tl_set:N", "tl_gset:N", "tl_set:c", "tl_gset:c", "store":
+        case let property where Self.tokenListSetters[property] != nil:
             guard afterAssignmentToken == nil else {
                 throw fail("Pending afterassignment is unsupported for token-list key declaration")
             }
@@ -437,7 +451,7 @@ extension EngineJob {
             let create = [controlToken("tl_if_exist:NF"), target] +
                 braceKeyArgument([controlToken("tl_new:N"), target])
             let register = [controlToken("baren@definetlkey")] +
-                braceKeyArgument(symbolList(property.hasPrefix("tl_gset") ? "1" : "0", point)) + [target]
+                braceKeyArgument(symbolList(property, point)) + [target]
             try push(create + register)
             return
         case "int_set:N", "int_gset:N", "int_set:c", "int_gset:c",

@@ -29,6 +29,6 @@ if __name__ == '__main__':
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
                     trace_prefix='BAREN-KEY-TL:',
-                    scope='Local and global token-list key properties with N and c targets, current constructors and setters, group restoration, and initial/default values. Pending afterassignment and nonzero globaldefs are original-valid inputs that remain explicitly unsupported by the modeled key parser.')
+                    scope='Literal and expanded (e and x) local and global token-list key properties with N and c targets, current constructors and setters, group restoration, and initial/default values. Pending afterassignment and nonzero globaldefs are original-valid inputs that remain explicitly unsupported by the modeled key parser.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

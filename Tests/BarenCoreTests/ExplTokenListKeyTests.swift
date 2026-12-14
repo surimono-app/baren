@@ -55,6 +55,19 @@ final class ExplTokenListKeyTests: XCTestCase {
     func testInitialAndDefaultValuesPreserveGroupedPunctuation() throws { try compare("initial-default.tex") }
     func testLiteralTargetIsNotRejectedUntilApplication() throws { try compare("literal-target-declaration.tex") }
 
+    func testExpandedLocalAndGlobalSettersForBothTargetForms() throws {
+        try compare("expanded-scope.tex")
+    }
+
+    func testExpandedKeysBindTheTargetEarlyAndResolveTheSetterAtUse() throws {
+        try compare("expanded-current-setter.tex")
+        try compare("expanded-values.tex")
+    }
+
+    func testLiteralAndExpandedValuesCanShareAKeySet() throws {
+        try compare("expanded-literal.tex")
+    }
+
     func testOriginalRejectedInputsRemainErrors() throws {
         try reject([
             "negative/undefined-name.tex": "Invalid csname token",

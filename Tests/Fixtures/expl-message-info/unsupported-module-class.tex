@@ -1,0 +1,6 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{BAREN-INFO:~#1.}
+\msg_redirect_module:nnn{probe}{warning}{none}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

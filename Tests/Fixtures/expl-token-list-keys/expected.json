@@ -55,6 +55,48 @@
       ],
       "errors": []
     },
+    "expanded-current-setter.tex": {
+      "sha256": "9de721254da3940387622aaa70d376f718baf502fadb5bab832c3616c74c3239",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:x=\\l_target_tl",
+        "BAREN-KEY-TL:e=\\g_target_tl",
+        "BAREN-KEY-TL:result=A/B"
+      ],
+      "errors": []
+    },
+    "expanded-literal.tex": {
+      "sha256": "f3d70ed314906574f7f429ca83bd5d4b3472f203b660cd01884656849ebb3cc7",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:letters=B/AB/A",
+        "BAREN-KEY-TL:blank=[]"
+      ],
+      "errors": []
+    },
+    "expanded-scope.tex": {
+      "sha256": "91ce9bc8065194529e7311f81ac57516a59990e2f61997784ea0db5dd4466715",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:inner=L:inside/inside/inside/inside",
+        "BAREN-KEY-TL:inner=G:inside/inside/inside/inside",
+        "BAREN-KEY-TL:outer=L:outside/outside/outside/outside",
+        "BAREN-KEY-TL:outer=G:inside/inside/inside/inside"
+      ],
+      "errors": []
+    },
+    "expanded-values.tex": {
+      "sha256": "9cf5acf2102f3f03ab2988a05f5933e43b698269dd839f8ee8bf726fe6d3834b",
+      "exit": 0,
+      "trace": [
+        "BAREN-KEY-TL:initial=first,a=b",
+        "BAREN-KEY-TL:default=(second)",
+        "BAREN-KEY-TL:tokens=\\fixed /\\stage /second",
+        "BAREN-KEY-TL:named=\\fixed /\\stage /second",
+        "BAREN-KEY-TL:meaning=undefined"
+      ],
+      "errors": []
+    },
     "initial-default.tex": {
       "sha256": "462a2820fbde87a8130656e13974e1a1aab84087afa322dd4cc38ec18827f270",
       "exit": 0,

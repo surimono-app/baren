@@ -118,6 +118,76 @@
         "BAREN-CHECKER:message=kernel/command-already-defined/\\review_target/macro:->occupied"
       ],
       "errors": []
+    },
+    "spec-markers.tex": {
+      "sha256": "d1fe53bd228acda96902b3b6baf459d6cc1b1dbe8969b4122d0356512eaffcec",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:split=[#1]/[#2;->macro:#2->#1]",
+        "BAREN-CHECKER:copy=[\\never ]/[new]",
+        "BAREN-CHECKER:kernel=N"
+      ],
+      "errors": []
+    },
+    "spec-meaning.tex": {
+      "sha256": "37445a69f4574566497157bfbbaf9d32df4bb69fa16cbe86580a0d399056a705",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:inner=[#1+\\saved ]",
+        "BAREN-CHECKER:saved=[a b]",
+        "BAREN-CHECKER:name=[macro:#1->#1+\\saved ]/[macro:->a b]",
+        "BAREN-CHECKER:outer=[macro:->a b]",
+        "BAREN-CHECKER:missing=undefined/no",
+        "BAREN-CHECKER:control=\\relax"
+      ],
+      "errors": []
+    },
+    "spec-nonmacro.tex": {
+      "sha256": "0f6e7bdf43aa7dde4995b51ef5b6ee456e3424a685f611ab075abe7924abda5f",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:char=[\\scan_stop: ]/[\\scan_stop: ]",
+        "BAREN-CHECKER:other=[\\scan_stop: ]/[\\scan_stop: ]",
+        "BAREN-CHECKER:cases=RUC",
+        "BAREN-CHECKER:empty=[]/[]",
+        "BAREN-CHECKER:p=[\\c_true_bool /\\c_false_bool ]"
+      ],
+      "errors": []
+    },
+    "spec-parameters.tex": {
+      "sha256": "d85d7d3b358bc22d8890d2c88dd1758cb4b4cfdff8496ab25a830ffc870e85c7",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:prefix=[\\protected\\long ]",
+        "BAREN-CHECKER:params=[pre#1,#2\\relax ]",
+        "BAREN-CHECKER:repl=[\\Other {#2} #1->##]",
+        "BAREN-CHECKER:macro=yes",
+        "BAREN-CHECKER:captured=[\\Other {#2} #1->##]",
+        "BAREN-CHECKER:bare-prefix=[protectedlong ]",
+        "BAREN-CHECKER:custom=[@1,@2;]/[@2/@1@@]"
+      ],
+      "errors": []
+    },
+    "spec-protect.tex": {
+      "sha256": "f317d09833c5434a29bd62dea4db17ea1da191a3713e6a91e7cc29a59dec029e",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:same",
+        "BAREN-CHECKER:noescape=[protect helper  ]",
+        "BAREN-CHECKER:escape=[\\protect \\helper  ]"
+      ],
+      "errors": []
+    },
+    "let-spaces.tex": {
+      "sha256": "82abab03cb3cbe98199f5f1174263278a4ce10ac9c3250e106e2551395b8df94",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:one=[blank space  ]/[the letter Q]/[the letter Z]",
+        "BAREN-CHECKER:eq=[the character =]/[the character =]",
+        "BAREN-CHECKER:exact=[blank space  ]",
+        "BAREN-CHECKER:macro=[the letter X]/[blank space  ]"
+      ],
+      "errors": []
     }
   }
 }

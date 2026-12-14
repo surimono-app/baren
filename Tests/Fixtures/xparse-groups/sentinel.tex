@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\Notes{gg}{\typeout{BAREN-OPT:\IfNoValueTF{#1}{M}{V[#1]}|\IfNoValueTF{#2}{M}{V[#2]}}}
+\Notes\relax
+\Notes{}\relax
+\Notes{-NoValue-}  {{second}}
+\Notes  {a}{b}\relax
+\begin{document}\pagestyle{empty}A\end{document}

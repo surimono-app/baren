@@ -24,6 +24,6 @@ if __name__ == '__main__':
     report = verify(args.cli.resolve(), args.texmf_dist.resolve(), args.wasm.resolve() if args.wasm else None,
                     args.keep.resolve() if args.keep else None, fixtures=FIXTURES, boundary_reasons=BOUNDARIES,
                     trace_prefix='BAREN-CHECKER:',
-                    scope='The original kernel free-control-sequence checker uses current free predicates, scan-stop meanings, token formatters and message handlers. Covered constructors retain grouping, assignment callback order and the current named wrapper. Diagnostic layout remains Baren-specific.')
+                    scope='The original kernel free-control-sequence checker uses current free predicates, scan-stop meanings, token formatters and message handlers. Covered constructors retain grouping, assignment callback order and the current named wrapper. Macro tests and control sequence specifiers read the current meaning, including parameter markers, scan stops and protected names. Diagnostic layout remains Baren-specific.')
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['allChecksPass'] else 1)

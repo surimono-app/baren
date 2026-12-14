@@ -1,0 +1,15 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\sample{a~b}
+\let\saved\sample
+\begingroup
+\def\sample#1{#1+\saved}
+\typeout{BAREN-CHECKER:inner=[\cs_replacement_spec:N\sample]}
+\typeout{BAREN-CHECKER:saved=[\cs_replacement_spec:N\saved]}
+\typeout{BAREN-CHECKER:name=[\cs_meaning:c{sample}]/[\token_to_meaning:c{saved}]}
+\endgroup
+\typeout{BAREN-CHECKER:outer=[\cs_meaning:N\sample]}
+\typeout{BAREN-CHECKER:missing=\cs_meaning:c{totally_missing}/\ifcsname totally_missing\endcsname yes\else no\fi}
+\typeout{BAREN-CHECKER:control=\cs_meaning:N\relax}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

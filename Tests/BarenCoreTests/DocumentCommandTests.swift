@@ -7,6 +7,66 @@ final class DocumentCommandTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": input]).messages
     }
 
+    func testXparseGroupScannerWithEachRegistrationNamespace() throws {
+        // Isolate the scanner from package loading. The public comparison
+        // tool exercises the unmodified xparse files and the same inputs.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/xparse-groups")
+        let data = try Data(contentsOf: root.appendingPathComponent("expected.json"))
+        struct Reference: Decodable {
+            struct Case: Decodable { let exit: Int; let trace: [String] }
+            let cases: [String: Case]
+        }
+        let cases = try JSONDecoder().decode(Reference.self, from: data).cases
+        let reasons = [
+            "short.tex": "Paragraph ended before a non-long macro argument was complete",
+            "expandable.tex": "Optional groups are not allowed in an expandable document command",
+            "defaults.tex": "Circular document command argument defaults",
+            "legacy-only.tex": "Unsupported document command argument specification: G",
+            "missing-package.tex": "Unsupported document command argument specification: g"
+        ]
+        for namespace in ["__cmd", "__xparse"] {
+            let registration = #"""
+            \ExplSyntaxOn
+            \def\\#(namespace)_normalize_type_g:w{}
+            \def\\#(namespace)_normalize_type_G:w{}
+            \ExplSyntaxOff
+            """#
+            for (file, expected) in cases.sorted(by: { $0.key < $1.key }) {
+                let source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+                    .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
+                let files = ["main.tex": source, "probe.cls": "", "xparse.sty": registration,
+                             "xparse-2020-10-01.sty": registration]
+                for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+                    if let reason = reasons[file] {
+                        XCTAssertNotEqual(expected.exit, 0)
+                        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: files,
+                                                                      engineProfile: profile)) {
+                            XCTAssertEqual(($0 as? EngineDiagnostic)?.reason, reason, file)
+                        }
+                    } else {
+                        XCTAssertEqual(expected.exit, 0)
+                        let result = try Baren.compileProject(entry: "main.tex", files: files, engineProfile: profile)
+                        XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("BAREN-OPT:") },
+                                       expected.trace, "\(namespace) \(file)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testOptionalGroupRequiresBothPackageAndRegistration() {
+        for preamble in [#"\usepackage{xparse}"#, #"\ExplSyntaxOn\def\__cmd_normalize_type_g:w{}\ExplSyntaxOff"#] {
+            let source = #"\documentclass{probe}"# + preamble
+                + #"\NewDocumentCommand\Check{g}{}\begin{document}A\end{document}"#
+            let files = ["main.tex": source, "probe.cls": "", "xparse.sty": ""]
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: files)) {
+                XCTAssertEqual(($0 as? EngineDiagnostic)?.reason,
+                               "Unsupported document command argument specification: g", preamble)
+            }
+        }
+    }
+
     func testMixedSignatureAndNestedOptionalArgument() throws {
         let result = try messages(#"""
         \NewDocumentCommand\probe{s O{Default} m +m}{\typeout{A=\IfBooleanTF{#1}{yes}{no}/\detokenize{#2}/#3}}

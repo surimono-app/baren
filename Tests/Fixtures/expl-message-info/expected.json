@@ -20,6 +20,24 @@
         "BAREN-INFO: original after."
       ]
     },
+    "hidden-expanded.tex": {
+      "sha256": "f86f72c67897d41849063be62dda0d6228ee67e0c8102ea63e400d483cc83351",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Undefined control sequence."
+      ],
+      "logFragments": []
+    },
+    "hidden-unknown.tex": {
+      "sha256": "c86d7878e9d6987dd76c39856e8ada1e3c2d68ec0c175dc2c3c1e93cd0458c94",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX Error: Unknown message 'missing' for module 'probe'."
+      ],
+      "logFragments": []
+    },
     "log-arguments.tex": {
       "sha256": "02e9a4dced70b52bc157a861d8b596f4471830665f91a7533d00ecda330bb6d4",
       "exit": 0,
@@ -31,6 +49,30 @@
         "BAREN-INFO: [\\kept ]/[literal]/[]/[].",
         "BAREN-INFO: [a]/[b]/[c]/[d].",
         "BAREN-INFO: []/[]/[]/[]."
+      ]
+    },
+    "module-hierarchy.tex": {
+      "sha256": "bf8a3f180d3c35dcf91f8f364d6e7860478f3aca87902b660c977d1e44d9bcc4",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": [
+        "BAREN-INFO: sibling.",
+        "BAREN-INFO: child.",
+        "BAREN-INFO: path.",
+        "BAREN-INFO: visible.",
+        "BAREN-INFO: leaf."
+      ]
+    },
+    "module-scope.tex": {
+      "sha256": "af29c7fe01aad6a327d461dc7c5d6733512d009bb1c4b538250b3f97d48e8457",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": [
+        "BAREN-INFO: first.",
+        "BAREN-INFO: inside.",
+        "BAREN-INFO: last."
       ]
     },
     "protected-and-aliases.tex": {
@@ -51,6 +93,20 @@
       "errors": [
         "! LaTeX Error: Unknown message 'missing' for module 'probe'."
       ],
+      "logFragments": []
+    },
+    "unsupported-module-class.tex": {
+      "sha256": "f2c5f3280d9a049c2a4fb1a1e29f890d656ecb74c3538d4982cd76dcae6bbb97",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
+      "logFragments": []
+    },
+    "unsupported-module-target.tex": {
+      "sha256": "31d1af3760371523710134327f71b82cc7100733a1cd6fe9d8827126f7936a6c",
+      "exit": 0,
+      "trace": [],
+      "errors": [],
       "logFragments": []
     },
     "unsupported-redirection.tex": {

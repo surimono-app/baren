@@ -2,7 +2,7 @@
 // The argument grammar is compiled once at declaration time. Source spans remain
 // attached to default values so diagnostics in those values point back to the file.
 struct DocumentArgument: Equatable {
-    enum Kind { case mandatory, star, optional, requiredDelimited }
+    enum Kind { case mandatory, star, optional, optionalGroup, requiredDelimited }
     let kind: Kind
     let allowsParagraph: Bool
     let fallback: [TeXToken]
@@ -90,6 +90,25 @@ extension EngineJob {
                 case "O":
                     kind = .optional
                     fallback = try argument()
+                case "g", "G":
+                    // The kernel alone does not provide these legacy argument types.
+                    // Require the public package even if the compatibility module
+                    // defines normalizers. Loading that module alone does not
+                    // install these argument types in the pinned LaTeX kernel.
+                    let type = token.symbol.literal == "G" ? "G" : "g"
+                    let registered = ["__cmd", "__xparse"].contains { module in
+                        let name = module + "_normalize_type_" + type + ":w"
+                        if case .macro? = getMeaning(controlToken(name)) { return true }
+                        return false
+                    }
+                    guard registered, loader.loaded["xparse.sty"] != nil else {
+                        throw fail("Unsupported document command argument specification: " + token.symbol.notation)
+                    }
+                    guard !expandable else {
+                        throw fail("Optional groups are not allowed in an expandable document command")
+                    }
+                    kind = .optionalGroup
+                    fallback = type == "G" ? try argument() : noValueTokens()
                 case "d", "D", "r", "R":
                     kind = ["r", "R"].contains(token.symbol.literal) ? .requiredDelimited : .optional
                     opening = try documentSpecificationDelimiter()
@@ -137,6 +156,12 @@ extension EngineJob {
                 value = try argument(allowParagraph: parameter.allowsParagraph)
             case .star:
                 value = [controlToken(try documentDelimiter(parameter.opening, expandable: expandable) ? "BooleanTrue" : "BooleanFalse")]
+            case .optionalGroup:
+                if try hasDocumentGroup() {
+                    value = try argument(allowParagraph: parameter.allowsParagraph)
+                } else {
+                    value = []; missing.append(index)
+                }
             case .optional, .requiredDelimited:
                 if try documentDelimiter(parameter.opening, expandable: expandable) {
                     value = try documentDelimitedValue(opening: parameter.opening, closing: parameter.closing)
@@ -172,6 +197,25 @@ extension EngineJob {
             if equal { return values }
         }
         throw fail("Circular document command argument defaults")
+    }
+
+    // The xparse grabber peeks by meaning but passes the original token to
+    // an undelimited macro. A \let alias of { is therefore a one-token value.
+    // Spaces are consumed only on a match, and no macro is expanded here.
+    private func hasDocumentGroup() throws -> Bool {
+        var spaces: [TeXToken] = []
+        let space = controlToken("c_space_token")
+        while let token = try raw(stopAtLoaderEnd: true) {
+            if sameMeaning(token, space) {
+                spaces.append(TeXToken(symbol: .character(" ", 10), point: token.point))
+                continue
+            }
+            let match = sameMeaning(token, controlToken("c_group_begin_token"))
+            try push(match ? [token] : spaces + [token])
+            return match
+        }
+        try push(spaces)
+        return false
     }
 
     private func documentDelimiter(_ expected: TeXSymbol, expandable: Bool) throws -> Bool {
