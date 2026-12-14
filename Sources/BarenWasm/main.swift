@@ -37,6 +37,7 @@ struct CompileResponse: Encodable {
     let ok: Bool
     var document: PageDocument? = nil
     var auxiliary: AuxiliaryOutput? = nil
+    var dvi: Data? = nil
     var error: String? = nil
     var inspection: ExpansionInspection? = nil
 }
@@ -105,10 +106,16 @@ func compile() -> CompileResponse {
             }
             return CompileResponse(ok: true, inspection: report)
         }
-        let compiled = try Baren.withTimeLimit(milliseconds: request.timeoutMilliseconds) {
-            try Baren.compileProject(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], maxPasses: request.maxPasses ?? 5, fontProfile: request.fontProfile ?? .bundled, engineProfile: profile, readerLayout: request.readerLayout, generateBibliography: request.generateBibliography ?? false, generateIndex: request.generateIndex ?? false, indexStyle: request.indexStyle)
+        let emitDVI = request.operation == "classicDVI"
+        if emitDVI { try profile.validateClassicDVIOutput(fontProfile: request.fontProfile ?? .bundled) }
+        return try Baren.withTimeLimit(milliseconds: request.timeoutMilliseconds) {
+            let compiled = try Baren.compileProject(entry: request.entry, files: request.files, byteFiles: request.byteFiles ?? [:], origins: request.origins ?? [:], distributionFiles: request.distributionFiles ?? [], maxPasses: request.maxPasses ?? 5, fontProfile: request.fontProfile ?? .bundled, engineProfile: profile, readerLayout: request.readerLayout, generateBibliography: request.generateBibliography ?? false, generateIndex: request.generateIndex ?? false, indexStyle: request.indexStyle)
+            if emitDVI {
+                // Keep the response bounded to a single representation.
+                return CompileResponse(ok: true, dvi: try compiled.document.classicDVI())
+            }
+            return CompileResponse(ok: true, document: compiled.document, auxiliary: compiled.auxiliary)
         }
-        return CompileResponse(ok: true, document: compiled.document, auxiliary: compiled.auxiliary)
     } catch {
         return CompileResponse(ok: false, error: String(describing: error))
     }

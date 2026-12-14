@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 54160,
-      "sha256": "79c79786eaf51e7173cc00ad71f4c81ee6848a163487a6c4e2eca69bea6c15e0",
+      "bytes": 54539,
+      "sha256": "67729a3925e062005da2a694a1ab90684149c27dfe87c1e84a744c09d01dd9bc",
       "mode": "100644"
     },
     {
@@ -1030,8 +1030,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 22085,
-      "sha256": "0e990aaf0b0dfee3df170cffaec8903ab288ae88ab6ae8b3a175f90e331e96a5",
+      "bytes": 21926,
+      "sha256": "babf68554c96a00da419b8477987af6675c0ddc55a229fb3d2bf09eefb2a6d13",
       "mode": "100644"
     },
     {
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 25814,
-      "sha256": "f5751d9fb5eb54650294414f57f2746c0f01ad2a84c713ae70ca16daf47a435c",
+      "bytes": 26172,
+      "sha256": "5607b2afdec22fd2d4ae66d8a79ffbf949998fc3f995fb4abe2ca62b54e81c41",
       "mode": "100644"
     },
     {
@@ -2500,8 +2500,8 @@
     },
     {
       "path": "Sources/BarenCore/LaTeXEngine.swift",
-      "bytes": 1601,
-      "sha256": "03fdfec1446c1a302d88eadafe515fc5c5bc49cd2c8a87801b98df253c7e6d69",
+      "bytes": 2044,
+      "sha256": "2abea7f8654d2b6fa75957a44a03929549918c250ea5f2b997a1b4dbfccfacef",
       "mode": "100644"
     },
     {
@@ -4834,8 +4834,8 @@
     },
     {
       "path": "Sources/BarenWasm/main.swift",
-      "bytes": 4973,
-      "sha256": "dfc248fcb808af65a3ca140fd30597e20cdd48bc36afa1ebae8556c177060545",
+      "bytes": 5373,
+      "sha256": "c15a4e3d122a57dc111dd906512d2c80de11e01e955e449ffdc09a313ae8f82d",
       "mode": "100644"
     },
     {
@@ -4990,8 +4990,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassicDVITests.swift",
-      "bytes": 10845,
-      "sha256": "f14a4e917098a59f3cda1d01b8ed2565a8db1153c1ec20fc5c079fd65eaf80dc",
+      "bytes": 11368,
+      "sha256": "746bfebaa40be022f62328aa7cd1a4ef3d84ac67125020b93b52b99fa83f1c00",
       "mode": "100644"
     },
     {
@@ -37558,8 +37558,8 @@
     },
     {
       "path": "Tools/run_wasm.cjs",
-      "bytes": 2006,
-      "sha256": "d5fe9b25e7ba918577820f7b4b56e6d9669b27eadbe7db4a984037cb4ec3d957",
+      "bytes": 2163,
+      "sha256": "35ccb99e6ee784c04bac14362876c132a35b156e47abc8047a3dbc786a2004aa",
       "mode": "100755"
     },
     {
@@ -38518,14 +38518,14 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 7313,
-      "sha256": "686e98577110797143f583881e6f05647986df5fecb4683fc54dde691e8aa274",
+      "bytes": 10014,
+      "sha256": "ec812d88c72c3d9c68cdeba2a212d70ecc5717eafad33872bb0d45ada4820934",
       "mode": "100644"
     },
     {
       "path": "Web/wasi-host.js",
-      "bytes": 8316,
-      "sha256": "cb09c2b9bfa77417b60796c03d50c3ca23e372da476a4dcc90351b750f3c64a5",
+      "bytes": 8883,
+      "sha256": "ca5897db29ad07a36f9045d30d32a35847661143d7ce9cd6bd4341c0a754d4a2",
       "mode": "100644"
     },
     {

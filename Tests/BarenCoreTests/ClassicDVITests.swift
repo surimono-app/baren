@@ -2,6 +2,16 @@ import XCTest
 @testable import BarenCore
 
 final class ClassicDVITests: XCTestCase {
+    func testClassicDVIOutputRequiresAnExplicitDVIProfileAndTeXFonts() throws {
+        for engine in [BarenEngineProfile.dvi, .pTeX, .upTeX] {
+            XCTAssertNoThrow(try engine.validateClassicDVIOutput(fontProfile: .computerModern))
+            XCTAssertThrowsError(try engine.validateClassicDVIOutput(fontProfile: .bundled))
+        }
+        for engine in [BarenEngineProfile.standard, .pdfTeX] {
+            XCTAssertThrowsError(try engine.validateClassicDVIOutput(fontProfile: .computerModern))
+        }
+    }
+
     func testExplicitClassicProfileAndLegacyDefault() throws {
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: .latex), .dvi)
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: nil), .standard)

@@ -10,10 +10,11 @@ async function main() {
   const args = process.argv.slice(2);
   const full = args[0] === '--full';
   const diagnose = args[0] === '--diagnose';
-  if (full || diagnose) args.shift();
+  const dvi = args[0] === '--dvi';
+  if (full || diagnose || dvi) args.shift();
   const [projectPath, wasmPath = path.join(__dirname, '..', 'baren.wasm')] = args;
   if (!projectPath || args.length > 2) {
-    throw new Error('Usage: node Tools/run_wasm.cjs [--full|--diagnose] project.json [baren.wasm]');
+    throw new Error('Usage: node Tools/run_wasm.cjs [--full|--diagnose|--dvi] project.json [baren.wasm]');
   }
   const [projectFile, bytes] = await Promise.all([readFile(projectPath, 'utf8'), readFile(wasmPath)]);
   const options = {};
@@ -28,6 +29,10 @@ async function main() {
   }
   const module = await WebAssembly.compile(bytes);
   const project = JSON.parse(projectFile);
+  if (dvi) {
+    process.stdout.write(await BarenWASI.classicDVI(module, project, options));
+    return;
+  }
   if (diagnose) {
     const report = await BarenWASI.inspectExpansion(module, project, project.inspectionReplies ?? [], options);
     process.stdout.write(JSON.stringify(report) + '\n');

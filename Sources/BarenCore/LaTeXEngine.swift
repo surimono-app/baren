@@ -20,6 +20,14 @@ public enum LaTeXEngine: String, CaseIterable, Codable, Sendable {
 }
 
 extension BarenEngineProfile {
+    /// Both the native CLI and the WASI command require an explicit
+    /// DVI-producing engine and physical TeX fonts for classic DVI.
+    public func validateClassicDVIOutput(fontProfile: BarenFontProfile) throws {
+        guard fontProfile == .computerModern, self == .dvi || isJapanese else {
+            throw BarenError("DVI output requires --latex-engine latex, platex or uplatex and --font-profile computer-modern")
+        }
+    }
+
     /// Resolves both the declared engine and any saved low-level profile before
     /// opening the document. Projects without either field retain the original default.
     public static func resolve(latexEngine: LaTeXEngine?, engineProfile: Self? = nil) throws -> Self {

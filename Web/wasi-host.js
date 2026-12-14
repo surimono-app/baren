@@ -148,6 +148,17 @@
     if (!result.document) throw new Error("The WASM typesetting result does not contain page information.");
     return result;
   }
+  async function classicDVI(module, project, options) {
+    const result = await executeRequest(module, {...project, operation: "classicDVI"}, options);
+    // An older module may ignore the operation and return the usual JSON.
+    if (typeof result.dvi !== "string" || !result.dvi.length) {
+      throw new Error("The WASM response does not contain classic DVI.");
+    }
+    const bytes = atob(result.dvi);
+    const output = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) output[i] = bytes.charCodeAt(i);
+    return output;
+  }
   async function inspectExpansion(module, project, replies = [], options) {
     if (!Array.isArray(replies) || !replies.every(line => typeof line === "string")) {
       throw new Error("Diagnostic replies must be an array of strings.");
@@ -159,5 +170,5 @@
   async function run(module, project, options) {
     return (await compileProject(module, project, options)).document;
   }
-  globalThis.BarenWASI = {run,compileProject,inspectExpansion,createHost};
+  globalThis.BarenWASI = {run,compileProject,classicDVI,inspectExpansion,createHost};
 })();

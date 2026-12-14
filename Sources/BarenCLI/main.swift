@@ -336,9 +336,7 @@ func run(_ args: [String]) throws {
         i += 2
     }
     let engineProfile = try engine.resolve()
-    if wantDVI && (fontProfile != .computerModern || ![BarenEngineProfile.dvi, .pTeX, .upTeX].contains(engineProfile)) {
-        throw failure("DVI output requires --latex-engine latex, platex or uplatex and --font-profile computer-modern")
-    }
+    if wantDVI { try engineProfile.validateClassicDVIOutput(fontProfile: fontProfile) }
     if cmd == "project" {
         if replayStop {
             let (stop, diagnostic) = try StoppedProject.capture(entry: input.lastPathComponent,

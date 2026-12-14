@@ -274,6 +274,8 @@ bash Tools/build_wasm.sh
 node Tools/run_wasm.cjs project.json .build/browser/baren.wasm
 ```
 
+For a project exported with a supported DVI engine and the Computer Modern font profile, `node Tools/run_wasm.cjs --dvi project.json .build/browser/baren.wasm > document.dvi` writes the binary DVI stream. In the browser, `await BarenWASI.classicDVI(module, project)` returns the same bytes as a `Uint8Array`. The default compilation still returns page data and auxiliary files.
+
 The build script checks the Swift version and SDK identifier. `BAREN_SWIFT_SDKS_PATH` can select the SDK installation directory. A WebAssembly binary is not required for native builds and is not included in the source tree. Keep the [runtime license notices](Notices/Wasm/Sources.md) with any distributed WebAssembly executable.
 
 ### Reproduce a compiler stop

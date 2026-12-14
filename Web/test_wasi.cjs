@@ -42,6 +42,52 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 });
 
 const wasmPath = process.env.BAREN_WASM;
+
+test('classic DVI preserves native bytes for Latin, JIS and Unicode fonts', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const {spawnSync} = require('node:child_process');
+  const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'baren-dvi-'));
+  try {
+    for (const [engine, source, slots] of [
+      ['latex', String.raw`\hbox{ABC}\end`, [65,66,67]],
+      ['platex', String.raw`\jfont\j=min10 at 10pt \j\hbox{日本}\end`, [129,0x46,0x7c,129,0x4b,0x5c]],
+      ['uplatex', String.raw`\jfont\j=upjisr-h at 10pt \j\hbox{日本}\end`, [129,0x65,0xe5,129,0x67,0x2c]]
+    ]) {
+      const project = {entry:'main.tex', files:{'main.tex':source}, fontProfile:'computer-modern', latexEngine:engine};
+      const bytes = await BarenWASI.classicDVI(module, project);
+      assert.ok(bytes instanceof Uint8Array);
+      const output = Buffer.from(bytes);
+      assert.deepEqual([...output.subarray(0, 2)], [247, 2]);
+      assert.deepEqual([...output.subarray(-4)], [223, 223, 223, 223]);
+      assert.ok(output.includes(Buffer.from(slots)));
+      assert.equal(project.operation, undefined);
+      if (process.env.BAREN_NATIVE_CLI) {
+        const file = path.join(temp, project.entry);
+        const dir = path.join(temp, engine);
+        fs.writeFileSync(file, source);
+        const native = spawnSync(process.env.BAREN_NATIVE_CLI, ['build', file, '--latex-engine', engine,
+          '--font-profile', project.fontProfile, '--emit', 'dvi', '-o', dir], {encoding:'utf8'});
+        assert.equal(native.status, 0, native.stderr);
+        assert.deepEqual(output, fs.readFileSync(path.join(dir,'current','document.dvi')));
+      }
+    }
+  } finally {
+    fs.rmSync(temp, {recursive:true, force:true});
+  }
+});
+
+test('classic DVI rejects incompatible profiles and keeps ordinary output separate', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const project = {entry:'main.tex', files:{'main.tex':'A\\end'}, fontProfile:'computer-modern', latexEngine:'latex'};
+  const regular = await BarenWASI.compileProject(module, project);
+  assert.ok(regular.document && regular.auxiliary);
+  assert.equal(regular.dvi, undefined);
+  await assert.rejects(BarenWASI.classicDVI(module, {...project, latexEngine:'pdflatex'}), /DVI output requires/);
+  await assert.rejects(BarenWASI.classicDVI(module, {...project, fontProfile:'bundled'}), /DVI output requires/);
+  await assert.rejects(BarenWASI.classicDVI(module, {...project, latexEngine:'platex', engineProfile:'uptex'}));
+  await assert.rejects(BarenWASI.classicDVI(module, project, {outputBytes:8}), /output exceeded its limit/);
+});
+
 test('a group-heavy document fits the fixed WASM memory bound without dropping glyph boundaries', { skip: !wasmPath }, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const source = count => '\\documentclass{baren}\\begin{document}\n' + '{}'.repeat(count) +

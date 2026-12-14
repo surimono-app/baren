@@ -416,6 +416,7 @@ private struct ClassicDVIWriter {
             var nextBox = 0
             var stack: [(last: Int, x: Int64, y: Int64, motion: Dvips600Motion)] = []
             for (index, step) in order.enumerated().dropFirst(prefixCount) {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
                 while nextBox < boxes.count, boxes[nextBox].first == index {
                     let box = boxes[nextBox]
                     guard let hyperref, index <= box.last, box.last <= (stack.last?.last ?? order.count - 1),
@@ -450,8 +451,14 @@ private struct ClassicDVIWriter {
                   paintedPaths.count == paths.count else { throw error("incomplete paint order") }
         } else {
             guard page.dviBoxRanges == nil else { throw error("DVI boxes require explicit paint order") }
-            for item in page.rules { try rule(item) }
-            for item in page.runs { try run(item) }
+            for (index, item) in page.rules.enumerated() {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                try rule(item)
+            }
+            for (index, item) in page.runs.enumerated() {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                try run(item)
+            }
         }
         try setInk(nil, components: nil)
         data.append(140)
@@ -486,6 +493,7 @@ private struct ClassicDVIWriter {
         data.append(0)
         var previous: Int64 = -1
         for (index, item) in document.pages.enumerated() {
+            try JobDeadline.check()
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
                      pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
