@@ -172,6 +172,32 @@ final class BoxPackingBadnessTests: XCTestCase {
         }
     }
 
+    func testMathBoxAtomsReplaceTheCurrentObservation() throws {
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": #"""
+        \documentclass{baren}\begin{document}
+        \noindent A$\setbox0=\hbox to20pt{\kern10pt\hskip0pt plus20pt}
+        \copy0\typeout{P:\the\badness}
+        \raise2pt\hbox to2pt{\kern5pt}\typeout{P:\the\badness}
+        \rule{1pt}{1pt}\typeout{P:\the\badness}
+        \vcenter{\hbox{X}}\typeout{P:\the\badness}z$B\par
+        \end{document}
+        """#], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("P:") }, ["P:12", "P:1000000", "P:0", "P:0"])
+    }
+
+    func testArrayPacksCannotExposeThePreviousCellsBadness() throws {
+        let pack = #"\setbox0=\hbox to20pt{\kern10pt\hskip0pt plus20pt}"#
+        let watch = #"\typeout{P:\the\badness}"#
+        for body in [#"\begin{array}{cc}"# + pack + "x&" + watch + #"y\end{array}"#,
+                     #"\begin{array}{c}"# + pack + #"x\\"# + watch + #"y\end{array}"#,
+                     pack + #"\begin{array}{c}x\end{array}"# + watch + "z"] {
+            let source = #"\documentclass{baren}\begin{document}\noindent A$"# + body + #"$B\par\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("Box packing badness inside math is unsupported"), "\($0)")
+            }
+        }
+    }
+
     func testVerticalPackingFollowsPendingHorizontalBoxEndings() throws {
         let source = #"\documentclass{baren}\begin{document}\noindent\hbox to20pt{\kern10pt}\setbox0=\vbox{}\typeout{VPACK-BAD:\the\badness}A\par\end{document}"#
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
