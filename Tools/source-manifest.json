@@ -1966,8 +1966,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineReferences.swift",
-      "bytes": 10182,
-      "sha256": "bdc3edd8c55fffb1375aaecb1ea54312838da3bb78e88923a194379e1ae441fe",
+      "bytes": 10681,
+      "sha256": "a8ff14f1483c49c78f39153ed2f8e884d34405bd297efd7021f534394e56f6e8",
       "mode": "100644"
     },
     {
@@ -6574,8 +6574,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StreamsAndReferencesTests.swift",
-      "bytes": 8815,
-      "sha256": "185b41b3e81a63f31be50db0844ee83a8510eac267ee44882005868fe4e6aa59",
+      "bytes": 9987,
+      "sha256": "077b7908195960b27b26f06c93dde75921078c0b509716ece34203f99c4847f1",
       "mode": "100644"
     },
     {

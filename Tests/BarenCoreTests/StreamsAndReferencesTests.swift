@@ -15,6 +15,30 @@ final class StreamsAndReferencesTests: XCTestCase {
         output.document.pages[page].runs.filter { $0.role == "body" }.map(\.text).joined()
     }
 
+    func testSavedSetRefWarnsAndMarksUndefinedReferences() throws {
+        let source = document(#"""
+        \makeatletter\let\savedref\@setref\def\@setref#1#2#3{L}%
+        \savedref\relax\@firstoffive{missing}\@refundefined\makeatother
+        """#)
+        XCTAssertEqual(text(try compile(source), 0), "??")
+        let messages = try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source]).messages
+        XCTAssertTrue(messages.contains { $0.contains("Reference `missing' on page 1 undefined") }, "\(messages)")
+        XCTAssertTrue(messages.contains { $0.contains("There were undefined references") }, "\(messages)")
+    }
+
+    func testSavedSetRefSelectsFieldsInBothLabelFormats() throws {
+        let result = try compile(document(#"""
+        \makeatletter
+        \let\savedref\@setref\def\@setref#1#2#3{L}
+        \def\old{{A}{B}}\def\modern{{C}{D}{Title}{dest}{extra}}
+        \savedref\old\@firstoffive{x}\savedref\old\@secondoffive{x}%
+        \savedref\modern\@firstoffive{y}\savedref\modern\@secondoffive{y}%
+        \@setref\modern\@firstoffive{y}
+        \makeatother
+        """#))
+        XCTAssertEqual(text(result, 0), "ABCDL")
+    }
+
     func testGeneratedFileCanBeReadInTheSameJob() throws {
         let source = #"""
         \newwrite\out \newread\in
