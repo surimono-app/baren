@@ -36,7 +36,7 @@ Baren \(version) · experimental Swift typesetter
   baren --version
 HTML and page JSON are always written. Add pdf to use the Linux WebKitGTK print
 bridge. DISPLAY is required (e.g. xvfb-run -a baren build ... --emit pdf).
-Use --latex-engine latex --font-profile computer-modern --emit dvi for current/document.dvi.
+For current/document.dvi, use --font-profile computer-modern --emit dvi with --latex-engine latex, platex or uplatex.
 Existing output produced by Baren is updated via a generation symlink.
 """
 
@@ -336,8 +336,8 @@ func run(_ args: [String]) throws {
         i += 2
     }
     let engineProfile = try engine.resolve()
-    if wantDVI && (engineProfile != .dvi || fontProfile != .computerModern) {
-        throw failure("DVI output requires --latex-engine latex --font-profile computer-modern")
+    if wantDVI && (fontProfile != .computerModern || ![BarenEngineProfile.dvi, .pTeX, .upTeX].contains(engineProfile)) {
+        throw failure("DVI output requires --latex-engine latex, platex or uplatex and --font-profile computer-modern")
     }
     if cmd == "project" {
         if replayStop {

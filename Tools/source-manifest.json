@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 53503,
-      "sha256": "4b84ee2fdb8e8d2665be9f10d8b8de1282a3950b261874d0034d979f53e77512",
+      "bytes": 54160,
+      "sha256": "79c79786eaf51e7173cc00ad71f4c81ee6848a163487a6c4e2eca69bea6c15e0",
       "mode": "100644"
     },
     {
@@ -1030,8 +1030,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 21994,
-      "sha256": "973959a133981765f35abd4274f5cc394983267726626d65b0fd0eee19e74879",
+      "bytes": 22085,
+      "sha256": "0e990aaf0b0dfee3df170cffaec8903ab288ae88ab6ae8b3a175f90e331e96a5",
       "mode": "100644"
     },
     {
@@ -37726,8 +37726,8 @@
     },
     {
       "path": "Tools/verify_balanced_argument_groups.py",
-      "bytes": 3466,
-      "sha256": "337dad8e4352e8b49c53f696901b81989822ff8284c92a58d1cf39f43df5753a",
+      "bytes": 3472,
+      "sha256": "ce1be485da25efd2b3943a52791aef72d8f1f909df2813a0de37a5ecd58d8290",
       "mode": "100644"
     },
     {
@@ -37738,8 +37738,8 @@
     },
     {
       "path": "Tools/verify_box_packing_badness.py",
-      "bytes": 13477,
-      "sha256": "c292ac76ae92cfeae907f2a0cd01a430a22a65285f7116c647ea21225d56895e",
+      "bytes": 13483,
+      "sha256": "5c18acec69dca1cb3b3e1d0d1b73bcfd855f4017be629779e4fe7a8a374ddf04",
       "mode": "100644"
     },
     {
@@ -37762,14 +37762,14 @@
     },
     {
       "path": "Tools/verify_command_copy.py",
-      "bytes": 3021,
-      "sha256": "1f48af8ed49cee6b9de68003d102a8df84785336d8b974b162a1878363cfaa6a",
+      "bytes": 3027,
+      "sha256": "0ef8c1f793315404877517f3c519fa1b3db58f536db79132e0980c16f225b7b2",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_control_name_fragments.py",
-      "bytes": 3578,
-      "sha256": "e593a444d23464b85bd47b156ba8224307308fd1bda4d3d9640a59fd9cab46b6",
+      "bytes": 3584,
+      "sha256": "ed4554be4649eb94143f0b991c3d125bef862da16e535ac62bf00c6499d5dea0",
       "mode": "100644"
     },
     {
@@ -38134,8 +38134,8 @@
     },
     {
       "path": "Tools/verify_macro_segments.py",
-      "bytes": 5093,
-      "sha256": "8cba2f8d69a74d1a155ccfeb06fced37f3f278e6dfdf0b2b8f440d99061c999f",
+      "bytes": 5099,
+      "sha256": "c9d7a6d713aa72fb390259f5302735612f5cff18dd0e1247d4f681af7af49df2",
       "mode": "100644"
     },
     {
@@ -38200,8 +38200,8 @@
     },
     {
       "path": "Tools/verify_minipage_footnotes.py",
-      "bytes": 3979,
-      "sha256": "bcb84bc9cc4b26794484b7965747f7290950779d3f332f21a32491e447bf8d3b",
+      "bytes": 3985,
+      "sha256": "db35144ecd42fb6299f70a5fd89a8926f9e7dd6eba0e2c44826d44a90eed65bb",
       "mode": "100644"
     },
     {
@@ -38212,14 +38212,14 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 8367,
-      "sha256": "263075d33438974bfb179075369464a51bb419633c3afe6740f66ff2cf3a74a4",
+      "bytes": 8373,
+      "sha256": "846158f0f2b206eef018bc17119cf769698220fa9d3c67ab17f34b8acb51b23a",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_native_custom_standard_output.py",
-      "bytes": 4390,
-      "sha256": "36f0419857f97ad0755bb9ba1e56cb8f170e86cdd5c220888ce6eaca98158206",
+      "bytes": 4396,
+      "sha256": "932a4fb6a9ef4f9af2641355d24760c60d0adcffe4e3b3e977f48fd999680734",
       "mode": "100644"
     },
     {
@@ -38230,20 +38230,20 @@
     },
     {
       "path": "Tools/verify_native_outer_box.py",
-      "bytes": 3213,
-      "sha256": "73753b4b1ab3b84795f862c95de868a9e36abceaec72282be3db932f0960b047",
+      "bytes": 3219,
+      "sha256": "2629ea5b70d726cbac4b62ae77c989a0fca12bfb6826cc1852f8fff7dbd57c86",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_native_returned_output.py",
-      "bytes": 4463,
-      "sha256": "23f388bb7d795aedc5dd3905b25b35db4c35d3df900227d771e5d7f487b145f7",
+      "bytes": 4469,
+      "sha256": "8da7575782d8a69aa3adc720d7e4cca0c1efaad9198d54a9894d71e72f10152d",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_native_shifted_paragraphs.py",
-      "bytes": 4048,
-      "sha256": "253b927c1c2447097eb4879df3b480e16a1be21245a9beb341b824eefee7580a",
+      "bytes": 4054,
+      "sha256": "d7d3c71771e86f1231a426c8042b9f3337b6bd28c8265c5ca04729669f3abd7a",
       "mode": "100644"
     },
     {
@@ -38266,14 +38266,14 @@
     },
     {
       "path": "Tools/verify_nfss_roman_acquisition.py",
-      "bytes": 6997,
-      "sha256": "46e617fe93c5f6b7af53571016c1b681c8f4bb9b31e1a9026f59865591006cac",
+      "bytes": 7003,
+      "sha256": "5b563ea0da6587dfe603de9da0124faa892ae51a7b5c67519f2c8788c0e1422a",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_nfss_series_defaults.py",
-      "bytes": 6519,
-      "sha256": "52134bd21a0c0ad385517b260b76d6930b7ec8f65d8536418092048816f8a541",
+      "bytes": 6525,
+      "sha256": "929fd0cfa82dcc2496f445b854ea3855f247f83506dc8f34874d063c885251e2",
       "mode": "100644"
     },
     {
@@ -38284,14 +38284,14 @@
     },
     {
       "path": "Tools/verify_nfss_typewriter_series.py",
-      "bytes": 5971,
-      "sha256": "e384aa0020e34d377a8c57e4ff8385eb6e035dd45a4fefb8234143aa0bc13d35",
+      "bytes": 5977,
+      "sha256": "b228341a0384c08040b5cb860481f29c6a31849c075afc0192184b1731816afa",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_nfss_typewriter_shapes.py",
-      "bytes": 6830,
-      "sha256": "6b710495591433f064a1c4bff5a1f1a073b728e01a651db2e57ee4701d4de452",
+      "bytes": 6836,
+      "sha256": "32894b8f44f94e1a4628b825b938d5628763c0b4017ef6b03d21895dd3d2295d",
       "mode": "100644"
     },
     {
@@ -38302,14 +38302,14 @@
     },
     {
       "path": "Tools/verify_outer_paragraph_adjustments.py",
-      "bytes": 4402,
-      "sha256": "523f69bb8f92fe74621f48981a7de770b6c7c3c2c9ac1f97b473d93c17cfdb66",
+      "bytes": 4408,
+      "sha256": "cd90533fa3f9c0380ec993014aea844e2dbd1985eef7b5df0e8890f61ac5742e",
       "mode": "100644"
     },
     {
       "path": "Tools/verify_packed_horizontal_shift.py",
-      "bytes": 3501,
-      "sha256": "eedd62f1287923ea24081415bee44e6903a032ea0d0c76270fc0a4a288dd1fd9",
+      "bytes": 3507,
+      "sha256": "0fca3b95cafd23a4fbdcb79d96792f8d43b5dee8e0285aa8ee9eec79392ecdfa",
       "mode": "100644"
     },
     {
@@ -38332,8 +38332,8 @@
     },
     {
       "path": "Tools/verify_paragraph_line_unboxing.py",
-      "bytes": 3718,
-      "sha256": "7f528b0e6e4f4c47b407cbdddd43acce23ef630c3d92401611ac51993a91c4e1",
+      "bytes": 3724,
+      "sha256": "cb47c76eb4667874faddb8d15d63a9c05678f345e9fd1194fe119c79bcdb157c",
       "mode": "100644"
     },
     {
@@ -38350,8 +38350,8 @@
     },
     {
       "path": "Tools/verify_pdftex_identifiers.py",
-      "bytes": 3690,
-      "sha256": "f5a19d52e0e2a0c08c7ffbf024e85154752455a5e0fa5bfc18845912dc6cfc4f",
+      "bytes": 3696,
+      "sha256": "4b7501cb26ac7008f364698ceaaa5cbe558aa58a830678f53367b1bf226795ab",
       "mode": "100644"
     },
     {
@@ -38404,8 +38404,8 @@
     },
     {
       "path": "Tools/verify_running_page_material.py",
-      "bytes": 4141,
-      "sha256": "891ab5e4f345d3350b3e198e513f6f784ed4e1b83e5ae44ffaed46a6155932d1",
+      "bytes": 4147,
+      "sha256": "3462e5d9191bf04a0fec49ce5f9e3cea7dd8075d26bedd6f98a997bc87b8bf13",
       "mode": "100644"
     },
     {
@@ -38488,8 +38488,8 @@
     },
     {
       "path": "Tools/verify_wrapped_float_output.py",
-      "bytes": 9384,
-      "sha256": "c927a43e2492b5bb88014428b52c2d7fbc1b34788a9e773b8ce262c5dada835f",
+      "bytes": 9390,
+      "sha256": "21a6adf15f24f4fed2861064d2c3a1085fdb76e51d378dc09f5a13747155d172",
       "mode": "100644"
     },
     {

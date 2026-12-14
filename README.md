@@ -252,6 +252,14 @@ Run `.build/release/baren --help` for the complete syntax.
 
 The `standard`, `pdftex`, `dvi`, `ptex`, and `uptex` profiles cover different input and output rules. Use `baren engines` to inspect the default profile of each LaTeX engine. XDV inspection and writing are separate from full XeLaTeX document compilation.
 
+For classic DVI, use `--font-profile computer-modern --emit dvi` with `--latex-engine latex`, `platex`, or `uplatex`. The native CLI writes `current/document.dvi` alongside the page JSON and HTML.
+
+```sh
+baren build main.tex --texmf /path/to/texmf --latex-engine uplatex --font-profile computer-modern --emit dvi -o output
+```
+
+Horizontal pLaTeX uses JIS codes and upLaTeX uses Unicode for the supported Japanese faces. The DVI file references the original JFMs and virtual fonts. Its viewer or driver needs matching font files and maps. Vertical writing, transformed or directly linked Japanese runs, and unverified character packets produce diagnostics.
+
 For documents using the direct pdfTeX graphics driver, pass `--engine-profile pdftex` to both `build` and `project`. If declaring a LaTeX engine as well, use `--latex-engine pdflatex`. The Swift API uses `BarenEngineProfile.pdfTeX`. This selects `pdfoutput=1` for macro execution and loads the distribution's `pdftex.def` when requested by the graphics package. Baren records supported quarter turns in horizontal lists and boxes in its page representation. A standalone PDF still uses the print bridge. Changing output mode, raw DVI specials, vertical graphics commands, non-orthogonal matrices, scaling and general PDF primitives remain unsupported. Omitting the profile retains the existing `standard` package selection with `pdfoutput=0`.
 
 The optional `--emit pdf` route prints the generated HTML through Linux WebKitGTK. It requires Python 3, PyGObject, WebKitGTK introspection bindings, `pypdf` 3.17 or later, and a display server; a headless setup can use `xvfb-run`. These components are not required for HTML or page JSON output. The `shape-text` helper requires Python 3 and a locally installed HarfBuzz library. Browser and printer output can differ, so validate the rendering path you intend to ship.
