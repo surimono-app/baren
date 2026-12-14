@@ -34,18 +34,22 @@ struct PDFImageStore {
 }
 
 extension EngineJob {
-    private func nextImageID(at point: SourcePoint) throws -> Int {
+    func nextPDFAssetID(at point: SourcePoint, pattern: Bool = false) throws -> Int {
         // A page, a destination or an open action can allocate writer objects
         // whose numbers Baren does not model. Never manufacture an identifier.
-        try advanceLayoutProbe()
-        guard pageProbe?.physicalShipoutCount == 0, !firstPhysicalShipoutHookChecked,
-              pdfCatalogView?.destination == nil, pdfImages.count < 4096 else {
-            throw fail("PDF image object numbering after shipout or outside the supported range is unsupported", at: point)
+        let count = pdfImages.count + pdfResources.hatches.count
+        if !preamble || !pattern { try advanceLayoutProbe() }
+        guard pageProbe?.physicalShipoutCount == 0 || (preamble && pattern && pageProbe == nil),
+              !firstPhysicalShipoutHookChecked,
+              pdfCatalogView?.destination == nil, count < 4096 else {
+            let kind = pattern ? "pattern" : "image"
+            throw fail("PDF \(kind) object numbering after shipout or outside the supported range is unsupported", at: point)
         }
-        return pdfResources.reserved + pdfImages.count + 1
+        return pdfResources.reserved + pdfResources.objectStreamCount + count + 1
     }
 
     func scanPDFImage(at point: SourcePoint) throws {
+        try checkPDFHeader(at: point)
         guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode else {
             throw fail("A PDF image in this output context is unsupported", at: point)
         }
@@ -66,7 +70,7 @@ extension EngineJob {
         case .bytes(let data), .decodedUTF8(_, let data): bytes = data
         case .text: throw fail("Expected a binary RGB PNG input", at: point)
         }
-        let id = try nextImageID(at: point)
+        let id = try nextPDFAssetID(at: point)
         let asset: Int, width: Int64, height: Int64
         do {
             let density = state.pdfIntegerParameters.imageResolution
@@ -98,7 +102,7 @@ extension EngineJob {
               box.trailingAdjustments.isEmpty else {
             throw fail("Expected a horizontal image box with zero depth for a PDF form", at: point)
         }
-        let id = try nextImageID(at: point)
+        let id = try nextPDFAssetID(at: point)
         guard let layout = pageProbe else { throw fail("Missing PDF form material", at: point) }
         let page = try layout.storedBoxPage(box, role: "body")
         guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false,

@@ -145,6 +145,7 @@ struct StandardOutputTransition {
     var pageCounterStep: (number: Int64, marks: TeXMarkSnapshot, firstColumn: Bool)? = nil
     var pageDimensions: StandardOutputDimensions? = nil
     var isFirstPhysicalPage = false
+    var physicalPageIndex: Int? = nil
     // The actual rendered style, after thispagestyle and folio overrides.
     var standardFontLocalHookStyle: PageStyle? = nil
     // Paragraph-state callbacks preserve an already selected page color;

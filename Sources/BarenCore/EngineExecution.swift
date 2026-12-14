@@ -1290,7 +1290,9 @@ extension EngineJob {
                 throw fail("A PDF drawing literal requires a horizontal list", at: t.point)
             }
             let payload = try expandedPDFText()
-            let body = PGFSpecial.Body.pdfLiteral(try PDFDrawing.parse(payload, at: t.point))
+            let commands = try PDFDrawing.parse(payload, at: t.point)
+            for case .hatch(let id, _) in commands { pdfResources.hatchUses.insert(id) }
+            let body = PGFSpecial.Body.pdfLiteral(commands)
             emit(.pgfSpecial(PGFSpecial(body: body, source: t.point), t.point))
         case "pdfcolorstack" where engineProfile == .pdfTeX:
             emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))
@@ -1307,13 +1309,13 @@ extension EngineJob {
                 break
             }
             if isPackingStandardOutputLayer {
-                guard let index = PGFStandardPrologs.index(of: payload) else {
+                guard let declaration = try PGFSpecial.layerDeclaration(payload, at: t.point) else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
                 // A declaration in a discarded box or an unplaced leader
                 // must never become a document prolog. The layer adapter
                 // records only nodes that reach its final packed list.
-                emit(.pgfSpecial(PGFSpecial(body: .setup(index), source: t.point), t.point))
+                emit(.pgfSpecial(declaration, t.point))
                 break
             }
             if payload.isEmpty {

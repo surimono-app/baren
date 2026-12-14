@@ -25,7 +25,7 @@ extension EngineJob {
     // Execute real box groups so assignments, mode tests and aftergroup keep
     // their ordinary TeX lifetime. Only an empty painted list is admitted;
     // this is not an implementation of arbitrary page overlay drawing.
-    func executeStandardOutputLayer(_ name: String) throws -> [Int] {
+    func executeStandardOutputLayer(_ name: String, pageIndex: Int?) throws -> [Int] {
         let background = name == "shipout/background"
         let before = controlToken("@kernel@before@shipout@background")
         let after = controlToken("@kernel@after@shipout@background")
@@ -87,12 +87,29 @@ extension EngineJob {
         var seen: Set<Int> = []
         for step in page.paintOrder ?? [] {
             guard step.kind == "rule", page.rules.indices.contains(step.index), seen.insert(step.index).inserted,
-                  let marker = page.rules[step.index].pgf, case .setup(let index) = marker.body else {
+                  let marker = page.rules[step.index].pgf else {
                 throw fail("Painted or observable material in a standard shipout layer is unsupported")
             }
-            declarations.append(index)
+            switch marker.body {
+            case .setup(let index):
+                declarations.append(index)
+            case let .hatchDeclaration(id, cell):
+                // Only the final background list precedes this page's ink.
+                // Definitions from dropped boxes or future pages cannot paint it.
+                // PGF uses its dvips driver for both standard and explicit DVI jobs.
+                guard let pageIndex, background, engineProfile == .dvi || engineProfile == .standard else {
+                    throw fail("PGF hatch declarations require a DVI background layer", at: marker.source)
+                }
+                if let prior = dviHatches[id] {
+                    guard prior.cell == cell else { throw fail("Conflicting PGF hatch definitions", at: marker.source) }
+                } else {
+                    guard dviHatches.count < 256 else { throw fail("PGF hatch definition limit exceeded", at: marker.source) }
+                    dviHatches[id] = (pageIndex, cell)
+                }
+            default: throw fail("Unsupported special in a standard shipout layer")
+            }
         }
-        guard declarations.count == page.rules.count else {
+        guard seen.count == page.rules.count else {
             throw fail("Painted or observable material in a standard shipout layer is unsupported")
         }
         // Exact setup declarations have no native painted output. Preserve
@@ -188,7 +205,9 @@ extension EngineJob {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .pgfSpecial(let instruction, _):
-                guard case .setup = instruction.body else {
+                switch instruction.body {
+                case .setup, .hatchDeclaration: break
+                default:
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
             case .textBoundary, .completedNaturalBoxPack, .beginBoxMeasurement, .endBoxMeasurement, .storeMeasuredBox,
