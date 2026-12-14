@@ -40,7 +40,13 @@ public struct ColumnFootnote: Sendable {
     func addUnboxedGlue(to flex: inout PageFlex) throws {
         guard let nodes = insertion?.box.verticalList else { return }
         for node in nodes {
-            if case .glue(let glue, _) = node { try flex.add(glue) }
+            guard case .glue(let glue, _) = node else { continue }
+            // Stock LaTeX also splits a copy of the column for its marks.
+            // A nonzero infinite shrink fails there under -halt-on-error.
+            guard glue.shrink.order == 0 || glue.shrink.amountSP == 0 else {
+                throw EngineDiagnostic(point: source, reason: "Infinite shrink in an unboxed insertion is unsupported")
+            }
+            try flex.add(glue)
         }
     }
 

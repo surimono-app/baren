@@ -2577,7 +2577,7 @@ struct ParagraphLayout {
             // builder has selected a column break. Reserve only the prefix.
             // If an earlier break wins, the caller carries the original
             // insertion intact. Never publish that prefix as a complete note.
-            if note.migratedFromLine, !note.singleBox, height <= bodyColumnHeight,
+            if !needPage, note.migratedFromLine, !note.singleBox, height <= bodyColumnHeight,
                classHeight <= note.limit, holdingInserts <= 0, customOutputAt == nil,
                let bestCandidate, bestCost < PageBreakCost.awful,
                candidates[bestCandidate].cut.footnotes == columnFootnotes.count,
@@ -3051,6 +3051,7 @@ struct ParagraphLayout {
     }
 
     private mutating func packPage(at point: PageBreakPoint, withBottomFill: Bool) throws {
+        packedInsertionGlue = nil
         let cut = point.cut
         if let makeColumnTopGlue {
             columnTopGlue = try makeColumnTopGlue(pageNumber, texMarks)

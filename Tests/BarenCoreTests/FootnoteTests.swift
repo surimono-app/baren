@@ -126,6 +126,38 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages.last?.runs.map(\.text).joined(), "G")
     }
 
+    func testUnboxedInsertionsShareOneRatioAcrossNotes() throws {
+        // Two separate insertions. Each note begins at the cumulative
+        // adjustment left by its predecessor. A and X are in column one.
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=102pt\parindent=0pt
+        \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\twocolumn
+        A\par B\insert\footins{\hbox{X}\vskip2pt plus2pt minus1pt\hbox{Y}}\par
+        C\insert\footins{\hbox{U}\vskip5pt plus3pt minus1pt\hbox{V}}\par D\par E\par F
+        """#)
+        let runs = try XCTUnwrap(output.document.pages.first).runs
+        XCTAssertEqual(runs.map(\.text).joined(), "ABCDXYUVEF")
+        let start = try XCTUnwrap(runs.first).ySP
+        XCTAssertEqual(runs.filter { ["X", "Y", "U", "V"].contains($0.text) }.map { $0.ySP - start },
+                       [3473408, 4421496, 4869324, 6029312])
+    }
+
+    func testInfiniteShrinkInFootnotesIsDiagnosedDuringStockOutput() throws {
+        // Even when the entire note fits, the LaTeX kernel \vsplit
+        // used to extract marks fails here with -halt-on-error.
+        for mode in [#"\onecolumn"#, #"\twocolumn"#] {
+            XCTAssertThrowsError(try compileInsertions(#"""
+            \pagestyle{empty}\textheight=150pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\#(mode)
+            A\insert\footins{\hbox{X}\vskip6pt minus1fil\hbox{Y}}\par C\par D
+            """#)) {
+                XCTAssertTrue(String(describing: $0).contains("Infinite shrink in an unboxed insertion"), "\($0)")
+            }
+        }
+    }
+
     func testJapaneseFootnotesFollowBottomFloatsAndBottomFill() throws {
         let cls = #"""
         \ProvidesClass{probe}
