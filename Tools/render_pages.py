@@ -18,7 +18,11 @@ def font_archives(assets, names):
 def stock_display(assets, names=None):
     """Load just the display catalogs used by these physical TeX font names."""
     fonts, notices = {}, []
+    if names is None or "txsy" in names:
+        fonts["txsy"] = json.loads((assets / "BarenTXRing.json").read_text())
     def catalog(name):
+        if name == "txsy":
+            return None
         if name.startswith("ppl"):
             return "BarenPSNFSSPalatinoDisplay"
         if name.startswith("ptm"):
@@ -63,6 +67,9 @@ def export(document, assets=ASSETS, *, bitmap_origin="metafont"):
         else:
             html = "".join(line for line in html.splitlines(keepends=True) if marker not in line)
     names = {run["texFont"] for page in document["pages"] for run in page["runs"] if run.get("texFont")}
+    if "txsy" in names and any(run.get("texFont") == "txsy" and run.get("texSlot") != 13
+                               for page in document["pages"] for run in page["runs"]):
+        raise ValueError("Unavailable TX display slot")
     if "smallCaps" in faces:
         names.add("cmcsc10")
     if "italic" in faces:

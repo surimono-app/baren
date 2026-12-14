@@ -796,8 +796,8 @@
     },
     {
       "path": "Notices/TX-text-ring.md",
-      "bytes": 1856,
-      "sha256": "1cb0744d3d71126f9729e52eb4460fb5f47ea6cbced5940ac89f8c7f48237151",
+      "bytes": 1931,
+      "sha256": "1a7f4a8cc11abdacd14517049b2d4b7ef73d8949cf0ebdaae58f29b9f834ed97",
       "mode": "100644"
     },
     {
@@ -976,8 +976,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 6610,
-      "sha256": "dcc96b33d4d834a6435ff9e0195ea60683849b870731ad9573c0502550a5787e",
+      "bytes": 6630,
+      "sha256": "aaed9e416f672d35a4df9bfbf74e2ca8d6b6058ad1b63fe79894d35b712dda04",
       "mode": "100644"
     },
     {
@@ -1162,8 +1162,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 42968,
-      "sha256": "ea911817200a401eb0a2484d2e6a52c4040705f0a2e73f3f4a92949c246c3472",
+      "bytes": 43018,
+      "sha256": "80954fedcaaa2f6022ef63984dc5980013927f3dc6fa1c960ecd4aded2167d54",
       "mode": "100644"
     },
     {
@@ -2820,6 +2820,12 @@
       "path": "Sources/BarenCore/Resources/BarenPSNFSSTimesDisplay.json",
       "bytes": 2547326,
       "sha256": "704bfd1d4c60b89dad3817cf220b229e7347451667ccc4cf6633098573d7fa68",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenTXRing.json",
+      "bytes": 366,
+      "sha256": "fb6191c2529bbb400b6148499ae6f98d4e478f60f468ebcf476cf0c6eb04002f",
       "mode": "100644"
     },
     {
@@ -4636,8 +4642,8 @@
     },
     {
       "path": "Sources/BarenCore/TXTextRing.swift",
-      "bytes": 2268,
-      "sha256": "a142c57549cf292122bc858ab79eaa2b9575eff88f51c366708613603bb88bb1",
+      "bytes": 1643,
+      "sha256": "c78c0c7fdd5922f72a05e8a625598b8bdbcdfa3a4cc7732ebb9eceadc03fa8a0",
       "mode": "100644"
     },
     {
@@ -37390,14 +37396,14 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 10552,
-      "sha256": "8db5e111d613b946644b057085514925a1893df524c22f4719be0297d4ccb709",
+      "bytes": 10758,
+      "sha256": "12a3e3a28163e0ccf519355a1758acd182d44c536f50160dd95f24ce2e01bbec",
       "mode": "100755"
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 5702,
-      "sha256": "2e8b35350bcb00d8376b9cd06dbecbf2f58300d24e622c1bebd41836e4533628",
+      "bytes": 6104,
+      "sha256": "71834a8e46f070e66cf0bb7e28c4f83c4f919d158fdd9dc6a5e33620e710a190",
       "mode": "100644"
     },
     {
@@ -37522,8 +37528,14 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 53122,
-      "sha256": "ba6e2ab38e755c06cdf19267007d7e4ea23b9056ac1ccd7baa69ffd10d3574c4",
+      "bytes": 53690,
+      "sha256": "5d722591cbcbad8c8b492d91f74735338d0d2d0863bdbf221cee3485c3d0f90f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_tx_text_ring.py",
+      "bytes": 1024,
+      "sha256": "280c8102406c346d6e351f3f6f165def788f48f14d3defdf193ac5293e731682",
       "mode": "100644"
     },
     {

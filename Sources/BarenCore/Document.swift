@@ -680,7 +680,7 @@ public enum Baren {
                         guard run.texSlot == TXTextRing.slot else { throw BarenError("Unavailable TX display slot") }
                     }
                 }
-                used[TXTextRing.font] = TXTextRing.display
+                used[TXTextRing.font] = String(decoding: try resource("BarenTXRing", "json"), as: UTF8.self)
             }
             let groups = Dictionary(grouping: packaged, by: catalog)
             for (database, license) in [("cm-display", "AMS-Fonts-OFL"),

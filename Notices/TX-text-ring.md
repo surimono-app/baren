@@ -1,7 +1,8 @@
 # TX text ring
 
 Baren can select the OMS text circle in physical slot 13 of `txsy`.
-The DVI refers to that external font. The HTML display uses an independent
+The DVI refers to that external font. Swift, Node and Python use the same
+`BarenTXRing.json` face for this slot. The HTML display uses an independent
 drawing of a ring. It has two concentric ellipses centered at (431, 257)
 with radii (414, 413) and (368, 367) in a 1000-unit em. The radii come
 from measuring the outer and inner bounds. The display makes no claim

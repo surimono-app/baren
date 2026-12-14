@@ -19,16 +19,6 @@ enum TXTextRing {
         return directory.flatMap { withUnsafeBytes(of: $0.bigEndian) { Array($0) } }
             + words.flatMap { withUnsafeBytes(of: $0.bigEndian) { Array($0) } }
     }()
-
-    // Two concentric ellipses with opposite winding leave the center clear.
-    // The renderer uses its ordinary SVG path mode for unmapped symbols.
-    static let display: String = {
-        let slots = String(repeating: "{},", count: Int(slot)) + "{}"
-        let empty = String(repeating: "null,", count: Int(slot))
-        let path = "M845 257 A414 413 0 1 0 17 257 A414 413 0 1 0 845 257 Z " +
-                   "M799 257 A368 367 0 1 1 63 257 A368 367 0 1 1 799 257 Z"
-        return #"{"id":"BarenRing","fonts":[],"slots":[\#(slots)],"paths":[\#(empty)"\#(path)"],"glyphNames":[\#(empty)"circlecopyrt"]}"#
-    }()
 }
 
 extension EngineJob {

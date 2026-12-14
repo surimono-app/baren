@@ -769,6 +769,16 @@ test('empty print aliases never cross links, fonts, styles or intervening paint'
   assert.doesNotMatch(html.match(/<text\b[^>]*>([\s\S]*?)<\/text>/)[1],/class="baren-print-glyph"/);
 });
 
+test('the TX text ring uses the bundled path and no other TX symbol slots', async () => {
+  const tx = {...wordRun, text:'◯', texFont:'txsy', texSlot:13};
+  const html = await prerenderHTML(wrap(glyphDocument([tx])));
+  assert.match(html, /<path [^>]*A414 413 [^>]*A368 367 [^>]*aria-label="◯"[^>]*data-tex-font="txsy"[^>]*data-tex-slot="13"/);
+  for (const texSlot of [0, 12, 14, '13']) {
+    await assert.rejects(prerenderHTML(wrap(glyphDocument([{...tx, texSlot}]))),
+                         /Missing TeX glyph outline|Unsupported TeX font or slot/);
+  }
+});
+
 test('unsupported physical fonts and slot numbers report deterministic diagnostics', async () => {
   for (const [texFont, texSlot, text] of [['unknown', 12, 'x'], ['cmex10', 128, 'x'],
                                          ['__proto__', 0, 'x']]) {
