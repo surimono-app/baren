@@ -263,6 +263,10 @@ final class EngineJob {
     var pdfGlyphToUnicodeMappings: [String: PDFGlyphUnicodeMapping] = [:]
     var longNext = false
     var seenInputs: Set<String> = []
+    // File metadata and stream reads are dependencies, but neither runs
+    // a driver nor earns expansion steps. Count each actual source once,
+    // even if it was previously queried by name.
+    private(set) var loadedTeXSources: Set<String> = []
     enum Branch { case scanning, thenBranch, caseBranch, elseBranch }
     struct ConditionalFrame {
         let type: Int
@@ -1034,8 +1038,8 @@ final class EngineJob {
         let byteCount = input.file.byteCount
         sourceBytes += byteCount
         guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
-        if seenInputs.insert(path).inserted {
-            inputs.append(path)
+        if seenInputs.insert(path).inserted { inputs.append(path) }
+        if loadedTeXSources.insert(path).inserted {
             uniqueSourceBytes += byteCount
             stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
                                                 max(0, uniqueSourceBytes - 262_144) * 4)
@@ -2038,6 +2042,11 @@ final class EngineJob {
             return true
         case "scantokens":
             try scanPseudoInput(deferBranchAt: depth); return true
+        case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
+            if let file = try pdfFileInput(deferBranchAt: depth) {
+                try push(symbolList(String(file.file.byteCount), p))
+            }
+            return true
         case "pdfcreationdate":
             guard let date = state.pdfCreationTime?.pdfString else {
                 throw fail("PDF creation date is outside the supported calendar range")
