@@ -405,6 +405,9 @@ private struct ClassicDVIWriter {
     }
 
     mutating func encode(_ document: PageDocument) throws -> Data {
+        guard document.rasterImages?.isEmpty != false, !document.pages.contains(where: { $0.images?.isEmpty == false }) else {
+            throw error("PDF images cannot be represented by Classic DVI")
+        }
         guard !document.pages.isEmpty, document.pages.count <= 65_535 else { throw error("invalid page count") }
         hyperref = try DVIHyperrefShipout(document)
         let headers = document.dviHeaderFiles ?? []

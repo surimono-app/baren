@@ -119,6 +119,9 @@ extension EngineJob {
         if case .japaneseCharacterConstant(let code)? = getMeaning(token) { return code }
         switch primitiveName(token) {
         case "pdflastobj" where engineProfile == .pdfTeX: return pdfResources.lastObject
+        case "pdflastximage" where engineProfile == .pdfTeX: return pdfImages.lastImage
+        case "pdflastximagepages" where engineProfile == .pdfTeX: return pdfImages.lastImage == 0 ? 0 : 1
+        case "pdflastxform" where engineProfile == .pdfTeX: return pdfImages.lastForm
         case "pdflastxpos", "pdflastypos":
             try synchronizeFileIO()
             return Int(primitiveName(token) == "pdflastxpos" ? savedPosition.xSP : savedPosition.ySP)

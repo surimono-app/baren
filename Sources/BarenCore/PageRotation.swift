@@ -18,6 +18,7 @@ public enum QuarterTurn: Int, Codable, Sendable {
 struct GraphicsTransformSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
         case begin(QuarterTurn), pdfSave, matrix(QuarterTurn), end
+        case imageMatrix(PDFRasterMatrix)
         case beginScale(GraphicsScale), endScale(GraphicsScale), scaleMatrix(GraphicsScale)
 
         var isScale: Bool {
@@ -128,19 +129,21 @@ enum PageRotation {
         let source: SourcePoint
         let origin: (x: Int64, y: Int64)?
         let scale: GraphicsScale?
+        let imageMatrix: PDFRasterMatrix?
+        var imagesBeforeMatrix: Int? = nil
     }
 
     static func resolve(_ pages: inout [BarenPage]) throws {
         for index in pages.indices {
             guard pages[index].anchorOnlyPaintOrder
-                || pages[index].rules.contains(where: { $0.pgf?.isPageTransform == true || $0.rotationAnchorID != nil }) else { continue }
+                || pages[index].rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.rotationAnchorID != nil }) else { continue }
             try resolve(&pages[index])
         }
     }
 
     private static func resolve(_ page: inout BarenPage) throws {
         guard let order = page.paintOrder else {
-            guard !page.rules.contains(where: { $0.pgf?.isPageTransform == true }) else {
+            guard !page.rules.contains(where: { $0.pgf?.isPagePlacement == true }) else {
                 throw BarenError("Rotation nodes require a physical paint order")
             }
             // Unrotated anchors need no painting order. Their carriers stayed
@@ -150,12 +153,14 @@ enum PageRotation {
             return
         }
         var transform = PageGraphicsTransform()
+        var images: [PageImage] = []
+        var imageMatrix: PDFRasterMatrix?
         var saved: [Saved] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf?.isPageTransform != true && rule.rotationAnchorID == nil { rules.append(rule) }
+            if rule.pgf?.isPagePlacement != true && rule.rotationAnchorID == nil { rules.append(rule) }
         }
         var anchorIndices: [String: Int] = [:]
         for (index, anchor) in page.anchors.enumerated() {
@@ -171,6 +176,13 @@ enum PageRotation {
         }
         for step in order {
             try JobDeadline.check()
+            if imageMatrix != nil, step.kind != "rule" || page.rules[step.index].pgf?.isPagePlacement != true {
+                let reason = "Only images may be painted under an image matrix"
+                if let origin = saved.last(where: { $0.imagesBeforeMatrix != nil }) {
+                    throw EngineDiagnostic(point: origin.source, reason: reason)
+                }
+                throw BarenError(reason)
+            }
             switch step.kind {
             case "run":
                 page.runs[step.index] = try transform.glyph(page.runs[step.index])
@@ -186,14 +198,26 @@ enum PageRotation {
                 painted.append(step)
             case "rule":
                 let rule = page.rules[step.index]
-                if let special = rule.pgf, case .pageTransform(let operation) = special.body {
+                if let special = rule.pgf, case .pdfImage(let box) = special.body {
+                    let image = try box.placed(x: rule.xSP, y: rule.ySP, transform: transform, inner: imageMatrix)
+                    painted.append(PaintStep(kind: "image", index: images.count))
+                    images.append(image)
+                } else if let special = rule.pgf, case .pageTransform(let operation) = special.body {
                     let here = (x: rule.xSP, y: rule.ySP)
                     func save(origin: (x: Int64, y: Int64)? = nil, scale: GraphicsScale? = nil) throws {
                         guard saved.count < 64 else {
                             let kind = scale == nil ? "rotation" : "scale"
                             throw EngineDiagnostic(point: operation.source, reason: "Graphics \(kind) stack limit exceeded")
                         }
-                        saved.append(Saved(transform: transform, source: operation.source, origin: origin, scale: scale))
+                        saved.append(Saved(transform: transform, source: operation.source, origin: origin, scale: scale,
+                                           imageMatrix: imageMatrix))
+                    }
+                    if imageMatrix != nil {
+                        switch operation.body {
+                        case .begin, .beginScale, .endScale:
+                            throw EngineDiagnostic(point: operation.source, reason: "Mixed PDF and DVI image transforms")
+                        default: break
+                        }
                     }
                     switch operation.body {
                     case .begin(let turn):
@@ -210,16 +234,26 @@ enum PageRotation {
                         transform = prior.transform
                     case .pdfSave:
                         try save(origin: here)
+                    case .imageMatrix(let matrix):
+                        guard saved.last?.origin != nil, saved.last?.scale == nil else {
+                            throw EngineDiagnostic(point: operation.source, reason: "PDF image matrix requires a saved graphics state")
+                        }
+                        imageMatrix = try (imageMatrix ?? .identity).followed(by: matrix, about: here.x, here.y)
+                        saved[saved.count - 1].imagesBeforeMatrix = images.count
                     case .scaleMatrix(let scale):
                         guard saved.last?.origin != nil, saved.last?.scale == nil else {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF scale requires a saved graphics state")
                         }
-                        transform = try transform.followed(by: scale, about: here.x, here.y)
+                        if let active = imageMatrix {
+                            imageMatrix = try active.followed(by: .scale(scale), about: here.x, here.y)
+                        } else { transform = try transform.followed(by: scale, about: here.x, here.y) }
                     case .matrix(let turn):
                         guard saved.last?.origin != nil, saved.last?.scale == nil else {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF rotation requires a saved graphics state")
                         }
-                        transform = try transform.followed(by: turn, about: here.x, here.y)
+                        if let active = imageMatrix {
+                            imageMatrix = try active.followed(by: .rotate(turn), about: here.x, here.y)
+                        } else { transform = try transform.followed(by: turn, about: here.x, here.y) }
                     case .end:
                         guard let prior = saved.popLast(), prior.scale == nil else {
                             throw EngineDiagnostic(point: operation.source, reason: "Graphics rotation restore without a saved rotation")
@@ -227,7 +261,11 @@ enum PageRotation {
                         if let origin = prior.origin, here != origin {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF graphics restore at a different position is unsupported")
                         }
+                        if let count = prior.imagesBeforeMatrix, count == images.count {
+                            throw EngineDiagnostic(point: prior.source, reason: "Expected a PDF image under the image matrix")
+                        }
                         transform = prior.transform
+                        imageMatrix = prior.imageMatrix
                     }
                 } else if let id = rule.rotationAnchorID {
                     if let index = anchorIndices[id] {
@@ -258,7 +296,8 @@ enum PageRotation {
             throw EngineDiagnostic(point: saved.last!.source, reason: reason)
         }
         page.rules = rules
-        page.paintOrder = page.anchorOnlyPaintOrder ? nil : painted
+        page.images = images.isEmpty ? nil : images
+        page.paintOrder = page.anchorOnlyPaintOrder && images.isEmpty ? nil : painted
         page.anchorOnlyPaintOrder = false
     }
 }

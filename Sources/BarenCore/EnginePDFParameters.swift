@@ -16,13 +16,15 @@ struct PDFTeXIntegerParameters {
     var majorVersion: Int64 = 1
     var minorVersion: Int64 = 7
     var generateUnicode: Int64 = 1
+    var imageResolution: Int64 = 72
 
     static let parameters: [String: WritableKeyPath<PDFTeXIntegerParameters, Int64>] = [
         "pdfcompresslevel": \.compression,
         "pdfobjcompresslevel": \.objectCompression,
         "pdfmajorversion": \.majorVersion,
         "pdfminorversion": \.minorVersion,
-        "pdfgentounicode": \.generateUnicode
+        "pdfgentounicode": \.generateUnicode,
+        "pdfimageresolution": \.imageResolution
     ]
 
     // This is an original primitive spelling, not a user-created \let alias.

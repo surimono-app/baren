@@ -158,7 +158,7 @@ extension EngineJob {
         case .end: return operation.source == loader.graphicsRotation?.end
         case .beginScale: return operation.source == loader.graphicsScale?.start
         case .endScale: return operation.source == loader.graphicsScale?.end
-        case .pdfSave, .matrix, .scaleMatrix: return false
+        case .pdfSave, .matrix, .scaleMatrix, .imageMatrix: return false
         }
     }
 

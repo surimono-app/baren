@@ -50,6 +50,12 @@ test('embedded pages exchange host print settings through the DOM and restore th
     return pages.dataset.barenPrintResult;
   };
   const settings = JSON.stringify({widthBP:105*72/25.4, heightBP:148*72/25.4, pixelsPerPoint:1.25});
+  for (const state of ['loading', 'error']) {
+    document.documentElement.dataset.barenStatus = state;
+    assert.equal(request(settings), 'error');
+    assert.equal(style.textContent, paper);
+  }
+  document.documentElement.dataset.barenStatus = 'ready';
   assert.equal(request(settings), '1');
   const host = style.textContent;
   assert.doesNotMatch(host, /@page/);
@@ -99,6 +105,103 @@ test('fit-to-width hosts get a printable sheet without an extra fragment', async
     assert.equal(Boolean(rule), height * w > width * h);
     assert.doesNotMatch(await prerenderHTML(data), /@media print\{#pages \.page\{width:/);
   }
+});
+
+test('host printing follows only the current PNG decode and retries clear the error', async () => {
+  const pending = [];
+  class Image {
+    decode() { return new Promise((resolve,reject) => pending.push({resolve,reject})); }
+  }
+  const element = () => ({
+    children:[], dataset:{}, style:{}, setAttribute(){},
+    append(child) { this.children.push(child); child.remove = () => this.children.splice(this.children.indexOf(child), 1); },
+    replaceChildren(fragment) { this.children = fragment.children; }
+  });
+  const pages = Object.assign(new EventTarget(), element(), {id:'pages'});
+  const document = {
+    documentElement:element(), head:element(), body:element(), createElement:element, createElementNS:element,
+    createDocumentFragment:element,
+    getElementById(id) { return this.head.children.find(node => node.id === id); }
+  };
+  const window = {};
+  const file = new URL('../Sources/BarenCore/Resources/render.js', import.meta.url);
+  runInNewContext(await readFile(file, 'utf8'), {window, document, Image});
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC';
+  const image = {asset:'png1',topLeft:{xSP:0,ySP:0},topRight:{xSP:pt,ySP:0},bottomLeft:{xSP:0,ySP:pt}};
+  const page = {widthSP:19579138,heightSP:27597261,runs:[],images:[image],paintOrder:[{kind:'image',index:0}]};
+  const sample = {...doc,pages:[page],rasterImages:{png1:{pixelWidth:1,pixelHeight:1,png}}};
+  const draw = () => window.BarenRenderer.draw(sample, pages);
+  const prepare = () => window.BarenRenderer.prepareForHostPrint({widthBP:105*72/25.4,heightBP:148*72/25.4,pixelsPerPoint:1.25});
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const status = () => document.documentElement.dataset.barenStatus;
+  draw();
+  assert.equal(status(), 'loading');
+  assert.throws(prepare, /not ready/);
+  draw();
+  pending[0].reject(new Error('stale'));
+  await flush();
+  assert.equal(status(), 'loading');
+  assert.equal(document.body.children.length, 0);
+  pending[1].reject(new Error('broken'));
+  await flush();
+  assert.equal(status(), 'error');
+  assert.equal(document.body.children.length, 1);
+  assert.throws(prepare, /not ready/);
+  draw();
+  assert.equal(document.body.children.length, 0);
+  pending[2].resolve();
+  await flush();
+  assert.equal(status(), 'ready');
+  assert.equal(prepare(), 1);
+});
+
+test('PNG definitions are shared across placements and sheets with distinct clips', async () => {
+  const rasterImages = {png1:{pixelWidth:1, pixelHeight:1, png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC'}};
+  const point = (x,y) => ({xSP:x*pt,ySP:y*pt});
+  const image = {asset:'png1',topLeft:point(11,10),topRight:point(21,9),bottomLeft:point(12,20)};
+  const clip = {xSP:pt, ySP:pt*2, widthSP:pt*6, heightSP:pt*4, sourceWidthSP:pt*8, sourceHeightSP:pt*8};
+  const page = {widthSP:200*pt, heightSP:100*pt, anchors:[{id:'baren-png-1',...point(10,10)}],
+    runs:[], images:[image,{...image,clip}],rules:[{...point(1,1),widthSP:pt,heightSP:pt}],
+    paintOrder:[{kind:'image',index:0},{kind:'rule',index:0},{kind:'image',index:1}]};
+  const result = await prerenderHTML(wrap({...doc,rasterImages,pages:[page,{...page, anchors:[]}]}));
+  const painted = result.slice(result.indexOf('<body>'));
+  assert.equal((painted.match(/<image /g) || []).length,1);
+  assert.equal((painted.match(/<use /g) || []).length,4);
+  assert.equal((painted.match(/clip-path="url\(#baren-png-/g) || []).length,2);
+  assert.match(painted, /href="data:image\/png;base64,iVBOR/);
+  assert.match(painted, /<use href="#baren-png-2"/);
+  assert.match(painted, /transform="matrix\(10 -1 1 10 11 10\)"/);
+  assert.match(painted, /<rect x="0.125" y="0.25" width="0.75" height="0.5"/);
+  assert.ok(painted.indexOf('data-baren-image="0"') < painted.indexOf('<rect '));
+  assert.ok(painted.indexOf('<rect ') < painted.indexOf('data-baren-image="1"'));
+});
+
+test('invalid PNG payloads, placements and missing paint operations are rejected', async () => {
+  const asset = {pixelWidth:1, pixelHeight:1, png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC'};
+  const point = (x,y) => ({xSP:x*pt,ySP:y*pt});
+  const image = {asset:'png1',topLeft:point(1,1),topRight:point(2,1),bottomLeft:point(1,2)};
+  const order = {kind:'image',index:0};
+  const leaf = {widthSP:200*pt, heightSP:100*pt, runs:[], images:[image],paintOrder:[order]};
+  const render = (page, images = {png1:asset}) => prerenderHTML(wrap({...doc,pages:[page],rasterImages:images}));
+  for (const change of [{png:"file:///image.png"}, {png:asset.png+"<svg"}, {pixelWidth:2},
+                        {pixelHeight:0}, {pixelWidth:8000000}]) {
+    await assert.rejects(render(leaf, {png1:{...asset,...change}}), /PNG/);
+  }
+  for (const [index, value] of [[25,6], [28,1]]) {
+    const bytes = Buffer.from(asset.png, 'base64');
+    bytes[index] = value;
+    await assert.rejects(render(leaf, {png1:{...asset,png:bytes.toString('base64')}}), /PNG format/);
+  }
+  const clip = {xSP:0,ySP:0,widthSP:0,heightSP:pt,sourceWidthSP:pt,sourceHeightSP:pt};
+  await assert.rejects(render({...leaf,images:[{...image,clip}]}), /Invalid image clip/);
+  for (const change of [{asset:'toString'}, {asset:'https://invalid.example'}, {topRight:image.topLeft}]) {
+    await assert.rejects(render({...leaf,images:[{...image,...change}]}), /PNG|sp:|clip/);
+  }
+  const mirror = await render({...leaf,images:[{...image,topRight:point(0,1)}]});
+  assert.match(mirror, /transform="matrix\(-1 0 0 1 1 1\)"/);
+  await assert.rejects(render({...leaf,paintOrder:[order,order]}), /PNG placement/);
+  await assert.rejects(render({...leaf,paintOrder:[]}), /image in paint order/);
+  await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
 test('hdvips uses final byte names, sheet coordinates and separate fragment ids', async () => {

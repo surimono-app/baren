@@ -141,6 +141,7 @@ public struct BarenPage: Codable, Sendable {
     public internal(set) var anchors: [PageAnchor] = []
     public internal(set) var paintOrder: [PaintStep]? = nil
     public internal(set) var paths: [PagePath]? = nil
+    public internal(set) var images: [PageImage]? = nil
     public internal(set) var dviBoxRanges: [DVIBoxRange]? = nil
     // Anchors need a chronological order while page cuts and enclosing boxes
     // can still move them. This records why tracking began, not page contents.
@@ -148,7 +149,7 @@ public struct BarenPage: Codable, Sendable {
     var anchorOnlyPaintOrder = false
 
     enum CodingKeys: String, CodingKey {
-        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, dviBoxRanges
+        case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, images, dviBoxRanges
     }
 }
 
@@ -187,6 +188,8 @@ public struct PageDocument: Codable, Sendable {
     /// Supported PostScript dependencies emitted once on the first DVI page.
     /// HTML rendering uses Baren's corresponding native drawing operations.
     public internal(set) var dviHeaderFiles: [String]? = nil
+    /// Only validated PNGs referenced by a placement on a shipped page.
+    public internal(set) var rasterImages: [String: PageRaster]? = nil
     /// Indices of complete, fixed PGF setup declarations in shipout order.
     /// Each index selects trusted bytes; manuscript PostScript is not stored.
     public internal(set) var dviPGFPrologs: [Int]? = nil
@@ -413,6 +416,7 @@ public enum Baren {
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }
             try document.resolveHyperrefDestinations()
+            try document.bindImages(job.pdfImages)
             if frame != nil { try document.checkReaderPaper() }
             let auxiliary = AuxiliaryOutput(passes: pass, status: status, files: try retainedVirtualFiles(previous, merging: job.io.files), unresolved: job.refs.unresolved.sorted(),
                                             logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
