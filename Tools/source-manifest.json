@@ -1870,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathDeclarations.swift",
-      "bytes": 5726,
-      "sha256": "d150a73945c19b49883c5663d5818bdead0ec8f4a38cc93da591e2b8a2c7d5d8",
+      "bytes": 6716,
+      "sha256": "45bf1c9864f7a89fb252a77762d8b597077046eb4e6db744e160910339e7a2c5",
       "mode": "100644"
     },
     {
@@ -6022,8 +6022,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathAccentDeclarationTests.swift",
-      "bytes": 3163,
-      "sha256": "5dc09bdca055bd0a483b4a2b3fea7d81eb251a88f8884cc3a66b72372e7a83b7",
+      "bytes": 4418,
+      "sha256": "e4713d20a6d9576cff420b78e042a5c4185e7903043f77663416a9e4a6ffb20d",
       "mode": "100644"
     },
     {

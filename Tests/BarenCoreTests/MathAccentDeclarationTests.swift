@@ -7,6 +7,40 @@ final class MathAccentDeclarationTests: XCTestCase {
             #"\documentclass{baren}\pagestyle{empty}"# + source], fontProfile: .computerModern)
     }
 
+    func testPackageSetterReceivesClassAndHexSlotAndCanRedeclareAWrappedAccent() throws {
+        let doc = try compile(#"""
+        \makeatletter
+        \def\set@mathaccent#1#2#3#4{%
+          \xdef#2{\noexpand\mathaccentV{\string#3}\hexnumber@#1#4}%
+          \MakeRobust#2}
+        \DeclareMathAccent{\probe}{\mathalpha}{operators}{"5E}
+        \expandafter\let\expandafter\saved\csname probe \endcsname
+        \let\probe\undefined
+        \DeclareMathAccent{\probe}{\mathord}{letters}{9}
+        \expandafter\let\expandafter\second\csname probe \endcsname
+        \makeatother
+        \begin{document}
+        \typeout{M-one:\meaning\saved}
+        \typeout{M-two:\meaning\second}
+        A
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages, [
+            #"M-one:macro:->\mathaccentV {\mathalpha}05E"#,
+            #"M-two:macro:->\mathaccentV {\mathord}109"#
+        ])
+    }
+
+    func testPackageSetterFailuresAreNotSilentlyReplacedByTheDefault() {
+        XCTAssertThrowsError(try compile(#"""
+        \makeatletter
+        \def\set@mathaccent#1#2#3#4{\undefinedaccentsetter}
+        \DeclareMathAccent{\probe}{\mathalpha}{operators}{"5E}
+        \makeatother
+        \begin{document}X\end{document}
+        """#))
+    }
+
     func testRobustNameAndSavedImplementationFollowTheFormat() throws {
         let doc = try compile(#"""
         \DeclareMathAccent{\myaccent}{\mathalpha}{operators}{"5E}
