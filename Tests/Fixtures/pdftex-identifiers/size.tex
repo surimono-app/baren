@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\def\showid{\typeout{PT-ID=\expandafter\string\the\font/\fontname\font/\meaning\font@name}}
+\begin{document}
+\showid
+{\fontsize{8.5}{12}\selectfont\showid}
+{\fontsize{10.0}{12}\selectfont\showid}
+{\fontsize{11}{12}\selectfont\showid}
+{\bfseries\itshape\showid}
+{\slshape\showid}
+{\ttfamily\bfseries\showid}
+\showid
+OK\end{document}

@@ -91,12 +91,13 @@ extension EngineJob {
     func spellTokens(_ tokens: [TeXToken], emit: (String, TeXToken.Spelling) -> Void) throws {
         let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
         for token in tokens {
-            switch token.symbol {
+            switch fontIdentifiers.printed(token.symbol) {
             case .control(let name), .fontIdentifier(let name, _):
                 if name.isEmpty { emit(escape + "csname" + escape + "endcsname ", .single); continue }
                 emit(escape, .single)
                 emit(name, token.spelling)
-                if name.unicodeScalars.count > 1 || name.unicodeScalars.first.map({ state.categories.isControlLetter($0) }) == true {
+                if case .fontIdentifier = token.symbol { emit(" ", .single) }
+                else if name.unicodeScalars.count > 1 || name.unicodeScalars.first.map({ state.categories.isControlLetter($0) }) == true {
                     emit(" ", .single)
                 }
             case .active(let c), .character(let c, _):
@@ -153,6 +154,7 @@ extension EngineJob {
         guard let name = symbol.name else { return true }
         if name == "DeclareFixedFont" { return !(engineProfile.isJapanese && pageProfileActive) }
         if ["jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis", "kansuji"].contains(name), engineProfile.isJapanese { return true }
+        if ["pdftexrevision", "pdfstrcmp", "pdfmatch", "pdflastmatch"].contains(name), engineProfile.usesPDFTeXPrimitives { return true }
         if ["ptexrevision", "uptexrevision"].contains(name), engineProfile == .pTeX { return true }
         return Self.suppressedExpandableNames.contains(name) || name == "unless" || conditionalCode(name) != nil
             || !(isBuiltin(name) || engineProfile.hasJapanesePrimitive(name) || ["hyphenchar", "skewchar"].contains(name) || Self.glueParameterNames.contains(name)

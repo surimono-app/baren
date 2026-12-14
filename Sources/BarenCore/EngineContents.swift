@@ -166,6 +166,7 @@ extension EngineJob {
         for name in refs.initialLists.keys {
             if let text = replay.io.files[name] { try appendOutput(text, to: name) }
         }
+        adoptFontIdentifiersAndMatches(from: replay)
         pdfGlyphToUnicodeMappings = replay.pdfGlyphToUnicodeMappings
         state.pdfIntegerParameters.generateUnicode = replay.state.pdfIntegerParameters.generateUnicode
         messages += replay.messages

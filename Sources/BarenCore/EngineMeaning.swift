@@ -32,10 +32,11 @@ extension EngineJob {
     }
 
     private func printedToken(_ symbol: TeXSymbol) -> String {
-        switch symbol {
+        switch fontIdentifiers.printed(symbol) {
         case .active(let scalar), .character(let scalar, _): return String(scalar)
         case .control(let name), .fontIdentifier(let name, _):
             if name.isEmpty { return meaningEscape + "csname" + meaningEscape + "endcsname " }
+            if case .fontIdentifier = symbol { return meaningEscape + name + " " }
             let isWord = name.unicodeScalars.count > 1 || name.unicodeScalars.first.map { state.categories.isControlLetter($0) } == true
             return meaningEscape + name + (isWord ? " " : "")
         case .loaderBoundary: return ""

@@ -121,6 +121,16 @@ extension EngineJob {
             symbolFaces[index] = normal
             boldSymbolFaces[index] = versions["bold"] ?? normal
             alphabetFamilies[name] = index
+            // The first use can allocate a family after the size hook ran.
+            // Install its three names immediately, before scanning the body.
+            if engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern,
+               let installed = lastMathFontSettings {
+                let parameters = try currentMathFontParameters()
+                let layout = MathLayout(baseSize: installed.size, metrics: try Self.fixedFontMetrics.get(),
+                                        parameters: parameters)
+                try registerMathFontIdentifiers(layout, parameters: parameters, only: index)
+                lastMathFontSettings?.parameters = parameters
+            }
         } else { throw fail("Undefined math alphabet: " + name) }
         // pLaTeX nests the Japanese and Latin alphabet commands. Each one
         // selects its own family register inside the argument group.

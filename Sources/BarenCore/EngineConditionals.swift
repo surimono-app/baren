@@ -227,9 +227,9 @@ extension EngineJob {
         \let\@iden\@firstofone
         \long\def\@firstoftwo#1#2{#1}
         \long\def\@secondoftwo#1#2{#2}
-        % ltmeta.dtx: metadata is inactive until DocumentMetadata initializes
-        % the optional PDF management support. That initialization is not yet
-        % implemented; an explicit DocumentMetadata request still diagnoses.
+        % ltmeta.dtx: both tests select the false branch before activation.
+        % An explicit DocumentMetadata request still diagnoses.
+        \let\IfPDFManagementActiveTF\@secondoftwo
         \let\IfDocumentMetadataTF\@secondoftwo
         \long\def\@gobble#1{}
         \def\filename@parse#1{\let\filename@area\@empty\expandafter\baren@filepath#1/\\}

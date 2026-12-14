@@ -31,6 +31,15 @@ final class FootnoteTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testFootnoteRuleExpansionsPublishTheirSavedMatch() throws {
+        let output = try compileInsertions(#"""
+        \edef\tmp{\pdfmatch{b}{ab}}
+        \def\footnoterule{\ifnum\pdfmatch{F}{abcF}=1 \kern-2pt\hrule width20pt height1pt\kern1pt\fi}
+        A\note{hello}\newpage\typeout{RULE=\pdflastmatch0}B
+        """#)
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("RULE=") }, ["RULE=3->F"])
+    }
+
     func testInlineAndVerticalInsertionKeepTheBodyAndShipWithTheirCall() throws {
         let output = try compileInsertions(#"""
         A\note{X}B\par\note{Y}\newpage C\note{Z}D

@@ -58,7 +58,11 @@ extension EngineJob {
             name == "pdflastobj" || name == "pdfpageresources" || name == "pdfximage" ||
             name == "pdflastximage" || name == "pdflastximagepages" || name == "pdfrefximage" ||
             name == "pdfxform" || name == "pdflastxform" || name == "pdfrefxform" { return true }
-        if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
+        if engineProfile.usesPDFTeXPrimitives,
+           name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" ||
+           name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
+           name == "pdfmatch" || name == "pdflastmatch" ||
+           PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
         return Self.builtins.contains(name) || (fontProfile == .computerModern && EncodedTextSymbol.commandNames.contains(name))

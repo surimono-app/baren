@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\let\compare\pdfstrcmp
+\def\expr{A}\protected\def\prot{A}
+\def\both#1#2{\typeout{PT-C=\compare{#1}{#2}}}
+\both{abc}{abc}\both{!}{a}\both{ab}{a}\both{aaa}{aab}\both{ }{}\both{a}{a }
+\both{\expr}{A}\both{\prot}{A}\both{\prot}{\noexpand\prot}
+\both{{a}}{{a}}\both{a}{{a}}\both{\string\relax}{\relax}\both{\relax}{\string\relax\space}
+\typeout{PT-H=\pdfstrcmp{##}{\string#\string#}}
+\typeout{PT-U=\pdfstrcmp{\unexpanded{\expr}}{\expr}}
+\typeout{PT-N=\pdfstrcmp{\pdfstrcmp{a}{b}}{-1}}
+\edef\b{\pdfstrcmp\bgroup a}{a}}\typeout{PT-B=\b}
+\typeout{PT-O=\pdfstrcmp\relax{a}{a}}
+
+\begin{document}OK\end{document}

@@ -1,0 +1,7 @@
+\documentclass{article}
+\def\pytest#1#2{\typeout{PT-MATCH=\pdfmatch{#1}{#2},\pdflastmatch0,\pdflastmatch1,\pdflastmatch2,\pdflastmatch3,\pdflastmatch4}}
+\pytest{a$|a}{ab}\pytest{(a)?(b)?}{c}\pytest{^(ab|a)(b|c)?$}{abc}
+\pytest{a?a?}{a}\pytest{(a*)a?}{aa}\pytest{(a*)(.*)}{abaa}
+\pytest{(a)?(a)}{a}\pytest{(x)?(x)?(x)?}{xx}\pytest{(a|ab|abc)}{dabc}
+\pytest{[-a-z]+}{-az-c}\pytest{[^a-z]+}{0Bc}\pytest{[]a]}{a}
+\begin{document}OK\end{document}

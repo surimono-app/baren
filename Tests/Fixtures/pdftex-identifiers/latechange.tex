@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\def\@oddhead{\global\advance\count130 by 1 H\hfil}
+\count130=0 X\newpage\typeout{PT-P=\the\count130}Y\newpage
+\typeout{PT-Q=\the\count130}Z
+\end{document}

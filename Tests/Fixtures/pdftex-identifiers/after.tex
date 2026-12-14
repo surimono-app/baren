@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\def\showid{\typeout{PT-A=\expandafter\string\the\scriptfont0}
+{\fontsize{7}{8}\selectfont\typeout{PT-B=\expandafter\string\the\font}}}
+\begin{document}
+$x$\font\s=cmr7 \showid
+\end{document}

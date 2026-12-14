@@ -165,6 +165,7 @@ struct TeXState {
     var pageStyle: PageStyle = .empty
     var classHeadID: Int?
     var plainFolio: PlainFolio = .normal
+    var plainFieldDefinitions: [String: TeXMeaning]?
     var unsupportedHead: String?
     var customOutputAt: SourcePoint?
     var holdingInserts: Int64 = 0
@@ -192,6 +193,8 @@ final class EngineJob {
     var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
     var acquiredBodyFonts: [String: FontInstance] = [:]
     var knownNFSSPhysicalFonts: Set<FontInstance> = []
+    var fontIdentifiers = FontIdentifiers()
+    var pdfLastMatch: [ArraySlice<UInt8>?] = []
     var bodyAcquisitionHyphenPolicies: [String: Bool] = [:]
     var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
@@ -534,8 +537,17 @@ final class EngineJob {
         fontHyphenCharacters = parent.fontHyphenCharacters
         acquiredBodyFonts = parent.acquiredBodyFonts
         knownNFSSPhysicalFonts = parent.knownNFSSPhysicalFonts
+        fontIdentifiers = parent.fontIdentifiers
+        pdfLastMatch = parent.pdfLastMatch
         bodyAcquisitionHyphenPolicies = parent.bodyAcquisitionHyphenPolicies
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
+    }
+
+    // These two tables belong to this compilation pass. A completed output
+    // or aux group updates them even when its local assignments are discarded.
+    func adoptFontIdentifiersAndMatches(from child: EngineJob) {
+        fontIdentifiers = child.fontIdentifiers
+        pdfLastMatch = child.pdfLastMatch
     }
 
     func spend(_ n: Int = 1) throws {
@@ -2093,6 +2105,16 @@ final class EngineJob {
             return true
         case "scantokens":
             try scanPseudoInput(deferBranchAt: depth); return true
+        case "pdfmatch" where engineProfile.usesPDFTeXPrimitives:
+            let status = try pdfMatch(deferBranchAt: depth)
+            try push(symbolList(String(status), p)); return true
+        case "pdflastmatch" where engineProfile.usesPDFTeXPrimitives:
+            try push(pdfMatchTokens(at: p, deferBranchAt: depth)); return true
+        case "pdfstrcmp" where engineProfile.usesPDFTeXPrimitives:
+            let lhs = try pdfStringOperand(deferBranchAt: depth)
+            let rhs = try pdfStringOperand(deferBranchAt: depth)
+            let value = lhs == rhs ? 0 : lhs.lexicographicallyPrecedes(rhs) ? -1 : 1
+            try push(symbolList(String(value), p)); return true
         case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
             if let file = try pdfFileInput(deferBranchAt: depth) {
                 try push(symbolList(String(file.file.byteCount), p))
@@ -2119,6 +2141,8 @@ final class EngineJob {
             try pushExpansion(generalText(deferBranchAt: depth)); return true
         case "ptexrevision" where engineProfile == .pTeX, "uptexrevision" where engineProfile == .pTeX:
             try push(symbolList(name == "ptexrevision" ? ".1" : ".30", p)); return true
+        case "pdftexrevision" where engineProfile.usesPDFTeXPrimitives:
+            try push(symbolList("26", p)); return true
         case "eTeXrevision":
             try push(symbolList(".6", p)); return true
         case "jobname":
@@ -2160,7 +2184,7 @@ final class EngineJob {
         case "string":
             let token = try take("string operand")
             let spelling: String
-            switch token.symbol {
+            switch fontIdentifiers.printed(token.symbol) {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
             case .control(let name), .fontIdentifier(let name, _):

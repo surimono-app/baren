@@ -1,0 +1,266 @@
+// Byte-oriented subset of pdfTeX's extended regular expressions. Keep the
+// parser and the ordered NFA independent of host locales and regex libraries.
+struct PDFMatch {
+    enum Failure: Error { case malformed, unsupported, limit }
+
+    private enum Step {
+        case bytes([Bool], Int)
+        case begin(Int), end(Int)
+        case mark(Int, Int)
+        case split(Int, Int)
+        case accept
+    }
+
+    private var program: [Step] = [.accept]
+    private let groups: Int
+    private var entry = 0
+
+    init(pattern: [UInt8], ignoreCase: Bool) throws {
+        guard pattern.count <= 1024 else { throw Failure.limit }
+        var parser = Parser(pattern: pattern, ignoreCase: ignoreCase)
+        let root = try parser.expression(depth: 0)
+        groups = parser.groups
+        entry = compile(root, next: 0)
+    }
+
+    private struct Thread {
+        var pc: Int
+        let start: Int
+        var marks: [Int]
+    }
+
+    // A regular expression without backreferences has identical remaining
+    // work at a given instruction and input position. Keep the first thread
+    // there (earliest start, then branch order), avoiding exponential retry.
+    // Prefer the longest result for that start, including a possible empty one.
+    func ranges(in bytes: [UInt8], count: Int, spend: (Int) throws -> Void) throws -> [Range<Int>?]? {
+        guard bytes.count <= 65_536 else { throw Failure.limit }
+        let slots = min(count < 0 ? 10 : count, groups + 1)
+        let blank = [Int](repeating: -1, count: 2 * slots)
+        var stack: [Thread] = [], next: [Thread] = []
+        var visited = [Int](repeating: -1, count: program.count)
+        var best: (thread: Thread, end: Int)?
+        var steps = 0
+        for position in 0...bytes.count {
+            if best == nil { next.append(Thread(pc: entry, start: position, marks: blank)) }
+            if next.isEmpty { break }
+            swap(&stack, &next)
+            stack.reverse()
+            while var thread = stack.popLast() {
+                if visited[thread.pc] == position { continue }
+                if let best, thread.start > best.thread.start { continue }
+                visited[thread.pc] = position
+                steps += 1
+                if steps == 1024 {
+                    try spend(256)
+                    steps = 0
+                }
+                switch program[thread.pc] {
+                case .bytes(let set, let target):
+                    guard position < bytes.count, set[Int(bytes[position])] else { continue }
+                    thread.pc = target
+                    next.append(thread)
+                    continue
+                case .begin(let target):
+                    guard position == 0 else { continue }
+                    thread.pc = target
+                case .end(let target):
+                    guard position == bytes.count else { continue }
+                    thread.pc = target
+                case .mark(let index, let target):
+                    if index < thread.marks.count { thread.marks[index] = position }
+                    thread.pc = target
+                case .split(let first, let second):
+                    thread.pc = second
+                    stack.append(thread)
+                    thread.pc = first
+                case .accept:
+                    // Only one thread may reach accept at this position.
+                    best = (thread, position)
+                    continue
+                }
+                stack.append(thread)
+            }
+        }
+        try spend(steps / 4 + 1)
+        guard let best else { return nil }
+        return (0..<slots).map { group in
+            if group == 0 { return best.thread.start..<best.end }
+            let lower = best.thread.marks[group * 2], upper = best.thread.marks[group * 2 + 1]
+            return lower < 0 || upper < lower ? nil : lower..<upper
+        }
+    }
+
+    private indirect enum Node {
+        case bytes([Bool]), begin, end
+        case sequence([Node]), choice([Node]), group(Int, Node)
+        case optional(Node), many(Node, atLeastOne: Bool)
+    }
+
+    private mutating func emit(_ step: Step) -> Int {
+        program.append(step)
+        return program.count - 1
+    }
+
+    // Compile backwards so that branches share their continuation.
+    private mutating func compile(_ node: Node, next: Int) -> Int {
+        switch node {
+        case .begin: return emit(.begin(next))
+        case .end: return emit(.end(next))
+        case .bytes(let set): return emit(.bytes(set, next))
+        case .sequence(let list):
+            var entry = next
+            for item in list.reversed() { entry = compile(item, next: entry) }
+            return entry
+        case .choice(let list):
+            var entry: Int?
+            for item in list.reversed() {
+                let branch = compile(item, next: next)
+                if let other = entry { entry = emit(.split(branch, other)) }
+                else { entry = branch }
+            }
+            return entry ?? next
+        case .group(let index, let item):
+            let end = emit(.mark(index * 2 + 1, next))
+            let start = compile(item, next: end)
+            return emit(.mark(index * 2, start))
+        case .optional(let item):
+            let entry = compile(item, next: next)
+            return emit(.split(entry, next))
+        case .many(let item, let required):
+            let loop = emit(.accept)
+            let entry = compile(item, next: loop)
+            program[loop] = .split(entry, next)
+            return required ? entry : emit(.split(entry, next))
+        }
+    }
+
+    private struct Parser {
+        let pattern: [UInt8]
+        let ignoreCase: Bool
+        var offset = 0
+        var groups = 0
+        private var more: Bool { offset < pattern.count }
+        private func at(_ value: Unicode.Scalar) -> Bool {
+            more && pattern[offset] == value.value
+        }
+        private mutating func take(_ value: Unicode.Scalar) -> Bool {
+            guard at(value) else { return false }
+            offset += 1
+            return true
+        }
+
+        mutating func expression(depth: Int) throws -> Node {
+            guard depth <= 16 else { throw Failure.limit }
+            var choices: [Node] = []
+            repeat {
+                var items: [Node] = []
+                while more && !at("|") && (depth == 0 || !at(")")) {
+                    var value = try atom(depth: depth)
+                    if at("?") || at("*") || at("+") {
+                        switch value {
+                        case .begin, .end: throw Failure.malformed
+                        default: break
+                        }
+                        if take("?") { value = .optional(value) }
+                        else {
+                            let plus = take("+")
+                            if !plus { while take("*") {} }
+                            value = .many(value, atLeastOne: plus)
+                        }
+                        if at("?") || at("*") || at("+") { throw Failure.unsupported }
+                    }
+                    items.append(value)
+                }
+                choices.append(.sequence(items))
+            } while take("|")
+            if depth != 0 && !take(")") { throw Failure.malformed }
+            return .choice(choices)
+        }
+
+        private mutating func atom(depth: Int) throws -> Node {
+            if take("^") { return .begin }
+            if take("$") { return .end }
+            if take("(") {
+                groups += 1
+                guard groups <= 32 else { throw Failure.limit }
+                let index = groups
+                return .group(index, try expression(depth: depth + 1))
+            }
+            if take(".") { return .bytes([Bool](repeating: true, count: 256)) }
+            if take("[") { return .bytes(try bracket()) }
+            if at("?") || at("+") || at("*") { throw Failure.malformed }
+            if at("{") { throw Failure.unsupported }
+            if take("\\") {
+                guard more else { throw Failure.malformed }
+                guard #".[]\*^$()+?{}|-"#.utf8.contains(pattern[offset]) else { throw Failure.unsupported }
+            }
+            var mask = [Bool](repeating: false, count: 256)
+            include(pattern[offset], in: &mask)
+            offset += 1
+            return .bytes(mask)
+        }
+
+        private func include(_ byte: UInt8, in mask: inout [Bool]) {
+            mask[Int(byte)] = true
+            if ignoreCase && (97...122).contains(byte | 32) {
+                mask[Int(byte ^ 32)] = true
+            }
+        }
+
+        private mutating func bracket() throws -> [Bool] {
+            let negative = take("^")
+            var mask = [Bool](repeating: false, count: 256)
+            let first = offset
+            while more {
+                if offset != first && take("]") { return negative ? mask.map { !$0 } : mask }
+                if at("["), offset + 1 < pattern.count {
+                    let marker = pattern[offset + 1]
+                    if marker == 58 { // [:name:]
+                        offset += 2
+                        let start = offset
+                        while more && !at(":") { offset += 1 }
+                        let name = String(decoding: pattern[start..<offset], as: UTF8.self)
+                        guard take(":"), take("]") else { throw Failure.malformed }
+                        for c in UInt8(0)...127 where try member(c, of: name) { include(c, in: &mask) }
+                        if at("-"), offset + 1 < pattern.count, pattern[offset + 1] != 93 { throw Failure.malformed }
+                        continue
+                    }
+                    if marker == 46 || marker == 61 { throw Failure.unsupported } // collating symbols, equivalence
+                }
+                let lower = pattern[offset]
+                offset += 1
+                var upper = lower
+                if at("-"), offset + 1 < pattern.count, pattern[offset + 1] != 93 {
+                    offset += 1
+                    if at("[") { throw Failure.unsupported }
+                    upper = pattern[offset]
+                    guard upper >= lower else { throw Failure.malformed }
+                    offset += 1
+                    if at("-"), offset + 1 < pattern.count, pattern[offset + 1] != 93 { throw Failure.malformed }
+                }
+                for byte in lower...upper { include(byte, in: &mask) }
+            }
+            throw Failure.malformed
+        }
+
+        private func member(_ value: UInt8, of name: String) throws -> Bool {
+            let alpha = (97...122).contains(value | 32), digit = (48...57).contains(value)
+            switch name {
+            case "alpha": return alpha
+            case "digit": return digit
+            case "alnum": return alpha || digit
+            case "space": return value == 32 || (9...13).contains(value)
+            case "blank": return value == 32 || value == 9
+            case "lower": return (97...122).contains(value)
+            case "upper": return (65...90).contains(value)
+            case "xdigit": return digit || (97...102).contains(value | 32)
+            case "cntrl": return value <= 31 || value == 127
+            case "print": return (32...126).contains(value)
+            case "graph": return (33...126).contains(value)
+            case "punct": return (33...126).contains(value) && !alpha && !digit
+            default: throw Failure.malformed
+            }
+        }
+    }
+}

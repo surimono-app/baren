@@ -1,0 +1,8 @@
+\documentclass{article}
+\begin{document}
+\def\showid{\typeout{PT-IDS=\expandafter\string\the\font/\expandafter\string\the\textfont0}}
+\font\abc=cmr10 \abc\showid$x$\showid
+\font\xyz=cmr10 \showid$y$\showid
+\edef\foo{\the\textfont0}\edef\bar{\the\font}
+\typeout{PT-SAME=\ifx\foo\bar Y\else N\fi}
+\end{document}

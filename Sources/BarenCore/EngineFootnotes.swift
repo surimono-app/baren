@@ -140,6 +140,7 @@ extension EngineJob {
             }
         }
         try spend(child.steps)
+        adoptFontIdentifiersAndMatches(from: child)
         return result
     }
 

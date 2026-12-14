@@ -207,11 +207,21 @@ extension EngineJob {
                 return [TeXToken(symbol: .fontIdentifier("nullfont", nil), point: p)]
             }
             let font = FontInstance(name: selected.font.name, size: selected.font.size)
-            _ = try physicalFont(font.name)
-            return [TeXToken(symbol: .fontIdentifier(selected.name, font), point: p)]
+            if fontProfile != .computerModern || engineProfile.isJapanese {
+                _ = try physicalFont(font.name)
+                return [TeXToken(symbol: .fontIdentifier(selected.name, font), point: p)]
+            }
+            return [try fontIdentifierToken(font, at: p)]
         }
         if primitiveName(operand) == "nullfont" || (primitiveName(operand) == "font" && state.font.isNull) {
             return [TeXToken(symbol: .fontIdentifier("nullfont", nil), point: p)]
+        }
+        if case .textFont(let font)? = getMeaning(operand) {
+            return [try fontIdentifierToken(font, at: p)]
+        }
+        if primitiveName(operand) == "font", engineProfile.usesPDFTeXPrimitives {
+            let selected = try selectedTextFont()
+            return [try fontIdentifierToken(FontInstance(name: selected.name, size: selected.size), at: p)]
         }
         if let expression = try internalExpression(operand, deferBranchAt: depth) {
             return symbolList(formatGlue(expression, mu: expressionGlueUnit(operand) == true), p)

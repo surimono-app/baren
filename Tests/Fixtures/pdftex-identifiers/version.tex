@@ -1,0 +1,14 @@
+\documentclass{article}
+\makeatletter
+\let\ver\pdftexversion\let\rev\pdftexrevision
+\edef\full{\the\ver.\rev}
+\typeout{PT-V=\the\pdftexversion:\number\ver:\pdftexrevision:\full}
+\ifnum\ver>139 \typeout{PT-NEW}\else\typeout{PT-OLD}\fi
+\typeout{PT-P=\ifpdfprimitive\pdftexversion Y\else N\fi/\ifpdfprimitive\pdftexrevision Y\else N\fi/\ifpdfprimitive\rev Y\else N\fi}
+\typeout{PT-M=\meaning\ver/\meaning\rev}
+\typeout{PT-META=\IfDocumentMetadataTF{Y}{N}/\IfPDFManagementActiveTF{Y}{N}/\ifx\IfPDFManagementActiveTF\@secondoftwo Y\else N\fi}
+{\def\pdftexversion{3}\def\pdftexrevision{BAD}
+ \typeout{PT-SAVED=\the\ver:\rev/\pdftexversion:\pdftexrevision}}
+\typeout{PT-BACK=\the\ver:\rev}
+
+\begin{document}OK\end{document}

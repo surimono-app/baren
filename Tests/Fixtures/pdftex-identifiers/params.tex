@@ -1,0 +1,19 @@
+\documentclass{article}
+\def\showfound{\typeout{PT-RESULT=\res,0=\pdflastmatch0,1=\pdflastmatch1,2=\pdflastmatch2,3=\pdflastmatch3,4=\pdflastmatch4}}
+\edef\res{\pdfmatch icase subcount 2 {(a)(b)}{ABC}}\showfound
+\edef\res{\pdfmatch subcount 3 {(x)(a)(b)}{xxab}}\showfound
+\edef\res{\pdfmatch subcount 0 {(y)}{yy}}\showfound
+\edef\res{\pdfmatch subcount 1 {t}{yt}}\showfound
+\edef\res{\pdfmatch {(x)(x)}{xxx}}\showfound
+\edef\res{\pdfmatch subcount -1 {(y)}{yy}}\showfound
+\edef\res{\pdfmatch {(a|ab)(b?)}{ab}}\showfound
+\edef\res{\pdfmatch {^(a)?$}{}}\showfound
+\edef\res{\pdfmatch {}{abc}}\showfound
+\edef\res{\pdfmatch {a*}{xyz}}\showfound
+\edef\res{\pdfmatch {(a)?(b)}{ab}}\showfound
+\edef\res{\pdfmatch {xyz}{a b cd}}\showfound
+\edef\res{\pdfmatch {a.b}{a b cd}}\showfound
+\edef\res{\pdfmatch icase {[a-c]+}{xBAC}}\showfound
+\edef\res{\pdfmatch {abc}{xabc}}\showfound
+{\edef\res{\pdfmatch {z}{zzz}}\showfound}\showfound
+\begin{document}OK\end{document}
