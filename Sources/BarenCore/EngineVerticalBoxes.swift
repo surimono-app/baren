@@ -121,7 +121,7 @@ extension EngineJob {
 
     func appendShiftedBox(downward: Bool, at source: SourcePoint) throws {
         let amount = try readDimension()
-        let token = try expandedOperand("shifted box")
+        let token = try expandedNonRelaxOperand("shifted box")
         if let box = try boxOperand(token) {
             let shift = downward ? amount : -amount
             knownBoxMaterials[box.material] = box
@@ -200,7 +200,7 @@ extension EngineJob {
     }
 
     func readVerticalLeader(_ name: String, at source: SourcePoint) throws -> (TeXGlue, VerticalLeader)? {
-        let operand = try leaderOperand("vertical leader box or rule")
+        let operand = try expandedNonRelaxOperand("vertical leader box or rule")
         let tile: VerticalLeader.Tile
         switch primitiveName(operand) {
         case "hrule", "vrule":
@@ -221,7 +221,7 @@ extension EngineJob {
             guard let layout = pageProbe else { throw fail("Missing vertical leader material", at: source) }
             tile = .box(box, LeaderAlignment(name), weight: try layout.verticalLeaderWeight(box, at: source))
         }
-        let token = try leaderOperand("vertical leader glue")
+        let token = try expandedNonRelaxOperand("vertical leader glue")
         let skip: TeXGlue
         switch primitiveName(token) {
         case "vskip": skip = try readGlue()
@@ -411,7 +411,7 @@ extension EngineJob {
                          insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
-        let first = try expandedOperand("opening brace of vbox")
+        let first = try expandedNonRelaxOperand("opening brace of vbox")
         guard first.symbol.category == 1 || primitiveName(first) == "bgroup" else { throw fail("Expected opening brace of vbox") }
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
         beginGroup(kind, semi: false)
@@ -452,7 +452,7 @@ extension EngineJob {
                 if let child = try boxOperand(token, hboxGroup: .adjustedHBox) { appendBox(child) }
             case "moveright", "moveleft":
                 let amount = try readDimension()
-                let operand = try expandedOperand("horizontally shifted box")
+                let operand = try expandedNonRelaxOperand("horizontally shifted box")
                 if var child = try boxOperand(operand, hboxGroup: .adjustedHBox) {
                     child.horizontalShift = name == "moveright" ? amount : -amount
                     appendBox(child)

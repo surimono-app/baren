@@ -557,7 +557,7 @@ extension EngineJob {
                 let captured: StoredHorizontalBox?
                 let shifted = name == "raise" || name == "lower"
                 let shift = shifted ? try readDimension() * (name == "lower" ? 1 : -1) : 0
-                let operand = shifted ? try expandedOperand("shifted math box") : token
+                let operand = shifted ? try expandedNonRelaxOperand("shifted math box") : token
                 inMathMode = false
                 do {
                     defer { inMathMode = true }

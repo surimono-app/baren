@@ -1336,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDirectShipout.swift",
-      "bytes": 8934,
-      "sha256": "8ee61a09851d959d232d401b335f10e84e1e8a1067037a2f95153b36c6cbe94d",
+      "bytes": 8942,
+      "sha256": "c594eacd492d2633a34dbfcfbc88a54d12b40d3a2cd4b9c52c0bfeb95b8bd1b0",
       "mode": "100644"
     },
     {
@@ -1384,8 +1384,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 118451,
-      "sha256": "e6593c868dd346d6eeedc1245fc8bdf607983ab0c6701d999d95c6f0480596b8",
+      "bytes": 118461,
+      "sha256": "ccec0800763ca57ef5c4b1f2a719d44c0ee4de791b3b66cbac160269f58d20d3",
       "mode": "100644"
     },
     {
@@ -1738,8 +1738,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineHorizontalBoxes.swift",
-      "bytes": 4095,
-      "sha256": "99e849938e79db9389e30b33e09cc5972fa627d4b2c8d452ca044792c4318c78",
+      "bytes": 4217,
+      "sha256": "d0152b8930ad2e97fffb700e62cc80fdd4644cf2dadf576a26a12aa7fdefe110",
       "mode": "100644"
     },
     {
@@ -1864,8 +1864,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 39448,
-      "sha256": "936ae72ab16e58e06cf1730581df74866fe640b5857ce59eddc265715afd7fbb",
+      "bytes": 39456,
+      "sha256": "8f535f434ad37ff8160e3d7879bd26ac40d589c8633880655e66affebb667d82",
       "mode": "100644"
     },
     {
@@ -2152,8 +2152,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineStoredBoxes.swift",
-      "bytes": 11969,
-      "sha256": "3e7456f12bb8734686038025d00d35a6fc6e02513e83e9206b3d2d4c068f6b48",
+      "bytes": 11977,
+      "sha256": "a2c4b9f6017e585a6d0f3d7503503fe47273c95db90a5846da90d0c9681ca671",
       "mode": "100644"
     },
     {
@@ -2266,8 +2266,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineVerticalBoxes.swift",
-      "bytes": 42856,
-      "sha256": "2d175bc2b3545b87897ddef928114dd5e01ef82bda703691489c7603b30f26bc",
+      "bytes": 42900,
+      "sha256": "848cea0973064e4b55c4fab578d0db647e41b786430fd97d012205e7f0f0cb5e",
       "mode": "100644"
     },
     {
@@ -5758,8 +5758,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/HorizontalBoxTests.swift",
-      "bytes": 8588,
-      "sha256": "301b086fdb4969b54ae24a97bc2fb0ec4f49284865973983e6c515408a930126",
+      "bytes": 10135,
+      "sha256": "d0352624f25252f474fffb3cbf8ad2f272724f46bebc92d323fd6ba210919092",
       "mode": "100644"
     },
     {

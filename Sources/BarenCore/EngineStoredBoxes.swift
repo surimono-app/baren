@@ -143,7 +143,7 @@ extension EngineJob {
     func startStoredBox(global: Bool, at source: SourcePoint) throws {
         let dest = try boxIndex()
         try scanOptionalEquals()
-        let kind = try expandedOperand("box assignment")
+        let kind = try expandedNonRelaxOperand("box assignment")
         try checkRunningHeadToken(kind)
         switch primitiveName(kind) {
         case "box", "copy":

@@ -69,7 +69,7 @@ extension EngineJob {
 
     func shipExplicitStoredBox(at source: SourcePoint) throws {
         try checkDirectShipoutContext(at: source)
-        let operand = try expandedOperand("box after shipout")
+        let operand = try expandedNonRelaxOperand("box after shipout")
         var box: StoredHorizontalBox
         let consumedRegister: Int?
         switch primitiveName(operand) {

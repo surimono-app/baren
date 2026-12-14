@@ -9,8 +9,7 @@ extension EngineJob {
 
     func openHorizontalBox(leader: LeaderAlignment? = nil, kind: GroupKind = .hbox, at source: SourcePoint) throws {
         let width = try scanBoxExtent()
-        var first = try expandedOperand("opening brace for hbox")
-        while primitiveName(first) == "relax" { first = try expandedOperand("opening brace for hbox") }
+        let first = try expandedNonRelaxOperand("opening brace for hbox")
         guard first.symbol.category == 1 || primitiveName(first) == "bgroup" else {
             throw EngineDiagnostic(point: first.point, reason: "Expected an opening brace for hbox")
         }
@@ -22,14 +21,18 @@ extension EngineJob {
     }
     // TeX scans past both spaces and relax tokens before a leader's
     // box operand and again before the glue following a nonvoid tile.
-    func leaderOperand(_ description: String) throws -> TeXToken {
+    // TeX's scan_box and scan_left_brace skip both spaces and relax.
+    // This includes the protection token of an ordinary robust command.
+    func expandedNonRelaxOperand(_ description: String) throws -> TeXToken {
         var token = try expandedOperand(description)
-        while primitiveName(token) == "relax" { token = try expandedOperand(description) }
+        while primitiveName(token) == "relax" || actsAsRelaxAfterNoexpand(token) {
+            token = try expandedOperand(description)
+        }
         return token
     }
 
     func scanLeaderGlue() throws -> TeXGlue {
-        let token = try leaderOperand("horizontal leader glue")
+        let token = try expandedNonRelaxOperand("horizontal leader glue")
         switch primitiveName(token) {
         case "hskip": return try readGlue()
         case "hfil", "hfilneg":
