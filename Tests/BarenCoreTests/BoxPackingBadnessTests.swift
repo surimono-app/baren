@@ -142,6 +142,36 @@ final class BoxPackingBadnessTests: XCTestCase {
         XCTAssertTrue(doc.messages.contains("SIZE-BAD:0"))
     }
 
+    func testMathMayReadTheBoxJustPackedInThisList() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \noindent A$u
+        \setbox0=\hbox to20pt{\kern10pt\hskip0pt plus20pt}
+        \ifnum\badness=12 \typeout{PACK-A:\the\badness}\fi
+        \setbox2=\copy0\typeout{PACK-COPY:\the\badness}
+        \setbox0=\hbox to20pt{$\setbox1=\hbox to2pt{\kern5pt}\typeout{PACK-INNER:\the\badness}x$\hfil}
+        \typeout{PACK-B:\the\badness}
+        \setbox0=\vbox to20pt{\kern10pt\vskip0pt plus20pt}
+        \typeout{PACK-V:\the\badness}v$B\par
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PACK-") },
+                       ["PACK-A:12", "PACK-COPY:12", "PACK-INNER:1000000", "PACK-B:0", "PACK-V:12"])
+    }
+
+    func testMathDoesNotClaimAnEarlierPackingAsItsOwn() throws {
+        for body in [#"$x\typeout{BAD:\the\badness}$"#,
+                     #"$x\setbox1=\copy0\typeout{BAD:\the\badness}$"#,
+                     #"$\setbox1=\hbox{X}\setbox2=\hbox{$x\typeout{BAD:\the\badness}$}$"#] {
+            let source = #"\documentclass{baren}\begin{document}\noindent A\setbox0=\hbox to20pt{\kern10pt}"#
+                + body + #"B\par\end{document}"#
+            XCTAssertThrowsError(try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)) {
+                XCTAssertTrue(String(describing: $0).contains("Box packing badness inside math is unsupported"), "\($0)")
+            }
+        }
+    }
+
     func testVerticalPackingFollowsPendingHorizontalBoxEndings() throws {
         let source = #"\documentclass{baren}\begin{document}\noindent\hbox to20pt{\kern10pt}\setbox0=\vbox{}\typeout{VPACK-BAD:\the\badness}A\par\end{document}"#
         let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source])

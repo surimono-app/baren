@@ -236,6 +236,9 @@ extension EngineJob {
         }
         state.mathFamily = -1
         inMathMode = true
+        let outerPacking = mathPackingRevision
+        mathPackingRevision = nil
+        defer { mathPackingRevision = outerPacking }
         let surroundingLastKern = mathLastKernSP
         let surroundingLastSkip = mathLastSkip
         mathLastKernSP = 0
@@ -308,9 +311,7 @@ extension EngineJob {
             default: break
             }
             if name == "setbox" {
-                inMathMode = false
-                defer { inMathMode = true }
-                try executeNestedBoxAssignment(token)
+                try executeMathBoxAssignment(token)
                 continue
             }
             if name == "textfont" {

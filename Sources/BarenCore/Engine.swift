@@ -236,7 +236,11 @@ final class EngineJob {
     var renderedDocument: PageDocument?
     var point = SourcePoint(file: "<input>", line: 1, column: 1)
     var state = TeXState()
-    var lastBoxPacking = BoxPackingObservation.known(0)
+    var lastBoxPacking = BoxPackingObservation.known(0) {
+        didSet { boxPackingRevision &+= 1 }
+    }
+    private(set) var boxPackingRevision: UInt64 = 0
+    var mathPackingRevision: UInt64?
     var emittedJapaneseParameters: JapaneseSpacingParameters?
     var localJapaneseCodes: [Int: Set<JapaneseCodeIndex>] = [:]
     var saved: [TeXState] = []
