@@ -1696,9 +1696,8 @@ struct ParagraphLayout {
             onceClassHead = live; onceHeadError = nil
         case let .onceHeadError(reason): onceHeadError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
-            try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
-                                             limit: 1_073_741_823, writes: [], source: source))
-            observeVerticalNode(4)
+            try admitVerticalFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
+                                                     limit: 1_073_741_823, writes: [], source: source))
         case let .columnFootnote(note):
             guard openFloat == nil, capturingColumnHeading == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
@@ -1708,11 +1707,7 @@ struct ParagraphLayout {
                 migrated.migratedFromLine = true
                 addMark(.footnote(migrated), source: note.source)
             } else {
-                try ensurePage()
-                lastVerticalGlue = nil
-                glueBreakAllowed = true
-                try admitFootnote(note)
-                observeVerticalNode(4)
+                try admitVerticalFootnote(note)
             }
         case let .classRunningHead(id, once):
             if once { onceStyle = .headings; onceStyleCommand = nil; onceClassHead = id }
@@ -2493,7 +2488,11 @@ struct ParagraphLayout {
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
-            updateTopSkipAfterInsertions()
+            if boxes.isEmpty, candidates.count == 1, candidates[0].cut.footnotes > 0 {
+                // A write or mark between the insertion and the first box
+                // belongs to the same prefix and does not change its cost.
+                candidates[0].cut = currentCut()
+            }
             glueBreakAllowed = true
         }
     }
@@ -2561,19 +2560,28 @@ struct ParagraphLayout {
                        nativeLines: nativeColumnLines.count, nativeNodes: nativeColumnNodes.count)
     }
 
-    private mutating func updateTopSkipAfterInsertions() {
-        guard boxes.isEmpty, columnFootnotes.last?.migratedFromLine == false, usesTopSkip,
-              openFloat == nil, capturingColumnHeading == nil else { return }
-        // Only one topskip will be inserted, after *all* the leading notes
-        // and writes. A provisional cut after the first one must not compete
-        // with the final cut. A migrated note belongs after its calling line.
+    private mutating func admitVerticalFootnote(_ note: ColumnFootnote) throws {
+        try ensurePage()
+        lastVerticalGlue = nil
+        glueBreakAllowed = true
+        try admitFootnote(note)
+        observeVerticalNode(4)
+        // Only a fresh contribution is known to precede the first box.
+        // Replay reserves carried notes before rebasing the lines that
+        // precede them, so its temporarily empty box list is not evidence.
+        guard boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil else { return }
         let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
-        if candidates.count == 1, candidates[0].atGlue, candidates[0].cut.boxes == 0 {
+        // The page has just one topskip. Its provisional cut after a mark
+        // or another note must not compete with the final cut.
+        if candidates.isEmpty {
+            remember(point)
+        } else {
+            guard candidates.count == 1, candidates[0].atGlue, candidates[0].cut.boxes == 0 else {
+                throw BarenError("Unexpected break before a leading footnote")
+            }
             candidates[0] = point
             bestCost = score(point)
             bestCandidate = 0
-        } else if candidates.isEmpty {
-            remember(point)
         }
     }
 
@@ -2611,7 +2619,6 @@ struct ParagraphLayout {
                 if !needPage {
                     pageGoal -= added
                     columnPackingGoal -= added
-                    updateTopSkipAfterInsertions()
                 }
                 return
             }
@@ -4225,9 +4232,7 @@ struct ParagraphLayout {
         // The output routine contributes a zero-height write after clearpage
         // (also used by onecolumn). Like a real deferred write it can precede
         // a legal break at topskip, even on a page with no visible text.
-        // An insertion, like a leading whatsit, precedes topskip. If no
-        // visible line fits, TeX may ship just those notes in this column.
-        if !pendingMarks.isEmpty || clearPageWritePending || columnFootnotes.last?.migratedFromLine == false {
+        if !pendingMarks.isEmpty || clearPageWritePending {
             for mark in pendingMarks {
                 if let id = mark.deferredOperationID {
                     verticalIOFlex[id] = PageFlex()
