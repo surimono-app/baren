@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 48821,
-      "sha256": "7989869f5f8840df5231a1cb60c347444873e405fdfdc2649f526988fb310c3d",
+      "bytes": 49079,
+      "sha256": "25d71003e4f7bf97cbc274ae9b04997928f3e9f78cd73589f389dc9f1453bd85",
       "mode": "100644"
     },
     {
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 12708,
-      "sha256": "d1c78d81460669292cd5dedabe745b401a40499d455589bdf4acd43ff5f76e2e",
+      "bytes": 12787,
+      "sha256": "e4c57d95d63891d868cbd37d16ed90476e7ecc5ecc98cc8f7bd14a3d1601ca5d",
       "mode": "100644"
     },
     {
@@ -1798,8 +1798,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 26049,
-      "sha256": "3054e6be4a2b1b709140e3cf93c8d6070d31beb44cd95df7725d061cc3553410",
+      "bytes": 27556,
+      "sha256": "ed17d97b09c0ff3a2c4907a87fc593fa7671bcf2474c777c27298a63d02f7933",
       "mode": "100644"
     },
     {
@@ -6078,6 +6078,12 @@
       "path": "Tests/BarenCoreTests/NFSSLoaderMacroTests.swift",
       "bytes": 6116,
       "sha256": "6320bca35721688e5616dc1a15d12fc161a6ba0025aeea2c50b91242c4fdcf02",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NFSSPhysicalSetupTests.swift",
+      "bytes": 2661,
+      "sha256": "936ea1dbd91aeb17f7d28e3a99dcd09d4d4d209b0de0e7fa2007d220114756bf",
       "mode": "100644"
     },
     {

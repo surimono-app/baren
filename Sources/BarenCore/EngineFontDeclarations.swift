@@ -191,7 +191,9 @@ extension EngineJob {
             if !Self.isStockTextFamily(family), physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
             state.font.declaredSizeSP = physical.sizeSP
             let face = try declaredTextFace(physical.name, family: family)
-            if state.font.face != face { state.font.pending = true }
+            if state.font.face != face || state.dimensions["fontsize"] != physical.sizeSP {
+                state.font.pending = true
+            }
             let instance = FontInstance(name: physical.name, size: physical.sizeSP)
             let mayHyphenate = (0...255).contains(fontHyphenCharacters[instance, default: physical.hyphen])
             if emittedFontHyphenation[face, default: true] != mayHyphenate {

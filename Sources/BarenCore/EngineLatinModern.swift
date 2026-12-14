@@ -394,6 +394,32 @@ extension EngineJob {
         if let split = expression.firstIndex(of: "*") {
             let mode = expression[..<split]
             let target = String(expression[expression.index(after: split)...])
+            // The empty and silent size functions scale the NFSS request,
+            // before the TFM dimensions are read. Preserve the original
+            // request as the cache key and as the value of \f@size.
+            if mode.isEmpty || mode == "s" {
+                var physical = target[...]
+                var scaled = size
+                if physical.first == "[" {
+                    guard let end = physical.firstIndex(of: "]") else {
+                        throw fail("Unterminated NFSS font scale")
+                    }
+                    let factor = physical[physical.index(after: physical.startIndex)..<end]
+                    physical = physical[physical.index(after: end)...]
+                    if !factor.isEmpty {
+                        guard factor.utf8.count <= 64, factor.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 }),
+                              factor.utf8.contains(where: { (48...57).contains($0) }),
+                              factor.utf8.filter({ $0 == 46 }).count <= 1 else {
+                            throw fail("Invalid NFSS font scale")
+                        }
+                        scaled = try internalUnit(String(factor), size: size)
+                    }
+                }
+                guard !physical.isEmpty, scaled > 0, scaled < 1 << 27 else {
+                    throw fail("NFSS scaled font requires a name and a size below 2048 pt")
+                }
+                return try load(String(physical), at: scaled)
+            }
             if mode == "sub" || mode == "ssub" {
                 return try latinPhysicalFont(fields[0] + "/" + target, at: size, seen: seen.union([descriptor]))
             }
