@@ -203,6 +203,48 @@ final class RunningPageMaterialTests: XCTestCase {
                        ["SEEN=0", "WRITE-H=1", "WRITE-L=1", "WRITE-R=1", "WRITE-F=1", "SEEN=1"])
     }
 
+    private let driver = #"""
+    \protected\def\normalcolor{\let\current@color\default@color\set@color}
+    \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+    \def\reset@color{\special{color pop}}
+    \def\default@color{ Black}
+    """#
+
+    func testPairedRunningFieldsBalanceTheDriverResetAroundEachBox() throws {
+        let doc = try japaneseColumns(#"""
+        \def\ps@front{%
+          \def\@oddhead{{\def\current@color{rgb 1 0 0}\set@color 表}\hfil\thepage}%
+          \def\@oddfoot{{\def\current@color{rgb 0 1 0}\set@color 底}\hfil\thepage}}
+        \thispagestyle{front}
+        \noindent\special{color push rgb 0 0 1}甲\newpage
+        \noindent 乙\newpage
+        \noindent 丙\newpage
+        \noindent 丁\special{color pop}
+        """#, preamble: driver)
+        func colors(_ role: String) -> [Int?] {
+            doc.pages.flatMap(\.runs).filter { $0.role == role }.map(\.fillRGB)
+        }
+        XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["底1", "2末"])
+        XCTAssertEqual(colors("header"), [0xff0000, 0, 0, 0])
+        XCTAssertEqual(colors("body"), [255, 255, 255, 255])
+        XCTAssertEqual(colors("footer"), [0x00ff00, 0, 0, 0])
+    }
+
+    func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {
+        for change in [#"\aftergroup\relax"#, #"\aftergroup\reset@color"#,
+                       #"\special{color push Red}"#, #"\def\reset@color{}"#] {
+            let fields = #"\def\@oddhead{\hfil A"# + change + "}"
+            XCTAssertThrowsError(try japaneseColumns(fields + #"X\newpage Y"#, preamble: driver), change) {
+                XCTAssertTrue(String(describing: $0).contains("color"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try japaneseColumns(#"X\newpage Y"#,
+            preamble: driver + #"\def\default@color{\message{unexpected}Black}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("color"), String(describing: $0))
+        }
+    }
+
     func testJapaneseFieldsRejectUnmodeledOutputWrappers() throws {
         for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
             XCTAssertThrowsError(try japaneseColumns(#"\noindent 甲\newpage 乙"#,

@@ -129,16 +129,34 @@ extension EngineJob {
         return true
     }
 
+    // The DVI color package makes a balanced pair of specials. Recognize
+    // the current definitions, including a literal default color, without
+    // evaluating arbitrary driver code to decide how to select a style.
+    func hasRunningDVIPSColor() throws -> Bool {
+        guard engineProfile.isJapanese,
+              isOriginalPrimitive(controlToken("special")), isOriginalPrimitive(controlToken("aftergroup")),
+              isOriginalPrimitive(controlToken("let")),
+              case .macro(let normal)? = getMeaning(controlToken("normalcolor")), normal.isProtected,
+              standardOutputMacroSymbols(.macro(normal)) == [.control("let"), .control("current@color"),
+                  .control("default@color"), .control("set@color")],
+              standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
+                  (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
+              standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
+                  (try Self.standardOutputFontSymbols(#"\special{color pop}"#)),
+              let ink = standardOutputMacroSymbols(getMeaning(controlToken("default@color"))),
+              ink.allSatisfy({ [10, 11, 12].contains($0.category) }) else { return false }
+        return DVIColorSpecial.parse("color push " + ink.map(\.notation).joined()) != nil
+    }
+
     // Resolve the one-page control inside the output group. A class can
     // change its definition between selection and physical page output.
     func liveHeadingOverrideID(_ command: String) throws -> Int? {
-        // Color packages may replace the field reset. Keep the compact
-        // adapter for such documents, with its shipout-time field check.
+        // Other drivers retain the compact adapter's shipout-time check.
         guard supportsLiveRunningProfile, standardOutputRelax("@typeset@protect"),
               liveRunningPageStyleCount < 256 || livePageOverrides.values.contains(command),
               state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
               state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
-              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor"),
+              try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") || hasRunningDVIPSColor(),
               try hasKernelMeaning(controlToken("@parboxrestore"), named: "@parboxrestore") else { return nil }
         return try livePageOverrideID(command)
     }
@@ -249,7 +267,9 @@ extension EngineJob {
             indexedReset = try IndexedRunningReset(styleID: id, localEquations: equations,
                 directSloppy: !hasKernelMeaning(controlToken("sloppy"), named: "sloppy"))
         } else { indexedReset = nil }
+        let colored = try hasRunningDVIPSColor()
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
+            if colored && name == "normalcolor" { continue }
             if equations && name == "@arrayparboxrestore" { continue }
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A changed paragraph or color helper in live running material is unsupported")
@@ -262,6 +282,10 @@ extension EngineJob {
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
         var resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
                                     : Self.runningPageResetControls
+        if colored {
+            resetControls.formUnion(["default@color", "current@color", "set@color", "reset@color",
+                                     "special", "aftergroup"])
+        }
         if let target = paragraphTarget {
             guard !indexed, isOriginalPrimitive(controlToken("noexpand")) else {
                 throw fail("Unsupported paragraph reset in indexed or modified running fields")
@@ -349,7 +373,9 @@ extension EngineJob {
             // The array reset precedes the typesetting reset. In particular
             // \protect suppresses robust \sloppy there, but must be restored
             // before \scriptsize and the actual marks are typeset.
-            var reset: [TeXToken] = []
+            // Establish the color scope before any NFSS helper can open
+            // a transient group at the same depth.
+            var reset: [TeXToken] = colored ? [open] : []
             if indexed {
                 // Model the list flag locally in each field. The physical
                 // reset still owns its sole global save and restoration.
@@ -372,8 +398,10 @@ extension EngineJob {
             reset += footer ? controls(["footskip"]) : symbolList("0pt", source)
             reset += controls(["relax"])
             runningPageFieldDepth = saved.count + 1
-            defer { runningPageFieldDepth = nil }
-            try push(symbolList("to \(width)sp", source) + [open] + reset + tokens + [close])
+            runningPageColorDepth = colored ? saved.count + 2 : nil
+            defer { runningPageFieldDepth = nil; runningPageColorDepth = nil }
+            let end = colored ? [close, close] : [close]
+            try push(symbolList("to \(width)sp", source) + [open] + reset + tokens + end)
             let box = try captureHorizontalBox(kind: .adjustedHBox, at: source)
             guard saved.count == scopeDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
                 throw fail("Unbalanced groups or pending assignments in live running material")
@@ -424,6 +452,17 @@ extension EngineJob {
         func render(_ box: StoredHorizontalBox, role: String) throws -> (BarenPage, [Int]) {
             let replacements = try copyStoredOperations(box.writes, stored: false)
             var page = try layout.storedBoxPage(box, role: role)
+            if colored {
+                // A field cannot pop a body color or leave a pending
+                // restore for the following column or physical page.
+                var depth = 0
+                for step in page.paintOrder ?? [] {
+                    if step.kind == "colorPush" { depth += 1 }
+                    if step.kind == "colorPop" { depth -= 1 }
+                    guard depth >= 0 else { throw fail("Unmatched color pop in a running field") }
+                }
+                guard depth == 0 else { throw fail("Unbalanced color stack in a running field") }
+            }
             for index in page.rules.indices {
                 if let id = page.rules[index].deferredIO {
                     guard let replacement = replacements[id] else {

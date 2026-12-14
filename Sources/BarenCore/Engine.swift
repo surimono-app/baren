@@ -290,6 +290,7 @@ final class EngineJob {
     var isPackingRunningHead = false
     var isPackingRunningPageMaterial = false
     var runningPageFieldDepth: Int?
+    var runningPageColorDepth: Int?
     var runningPageResetAssignment: String?
     var runningPageResetTargets: Set<String> = []
     var pdfResources = PDFPageResources()
