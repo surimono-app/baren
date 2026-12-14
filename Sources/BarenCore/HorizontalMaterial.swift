@@ -235,12 +235,13 @@ struct HorizontalLeaderPacking {
             if index.isMultiple(of: 256) { try JobDeadline.check() }
             if next != cursor { result.append(Fragment(text: "", source: point, link: nil, size: size, width: next - cursor)) }
             // TeX suppresses stream writes in leader boxes, but each physical
-            // copy still executes save-position nodes. Anchors remain unsupported.
+            // copy still executes save-position nodes and finite page
+            // declarations. Anchors remain unsupported.
             for var fragment in leader.fragments {
                 if let mark = fragment.mark {
                     switch mark {
                     case .write: continue
-                    case .savePosition: break
+                    case .savePosition, .dviPaper, .documentView: break
                     default:
                         throw EngineDiagnostic(point: point, reason: "A mark or anchor inside horizontal leaders is unsupported")
                     }

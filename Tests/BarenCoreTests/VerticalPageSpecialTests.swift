@@ -252,8 +252,17 @@ final class VerticalPageSpecialTests: XCTestCase {
         XCTAssertEqual(doc.documentView?.pageMode, .useThumbs)
     }
 
-    func testMathSettingsInLeadersFollowTheNumberOfPhysicalTiles() throws {
-        let tile = #"\leaders\hbox{$"# + view + catalog + paper + "x$}"
+    func testPageSettingsInLeadersFollowTheNumberOfPhysicalTiles() throws {
+        let setting = view + catalog + paper + "x"
+        for content in [setting, "$" + setting + "$"] {
+            try assertLeaderSettings(#"\leaders\hbox{"# + content + "}")
+        }
+        XCTAssertThrowsError(try compile(#"\vbox to 30pt{\leaders\hbox{$\special{}x$}\vfil}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("leader"), String(describing: $0))
+        }
+    }
+
+    private func assertLeaderSettings(_ tile: String) throws {
         let horizontal = try compile(#"\hbox to 30pt{"# + tile + #"\hfil}\hbox{A}"#)
         let vertical = try compile(#"\vbox to 30pt{"# + tile + #"\vfil}\hbox{A}"#)
         assertSelected(horizontal)
@@ -265,9 +274,6 @@ final class VerticalPageSpecialTests: XCTestCase {
             XCTAssertNil(unplaced.documentView)
             XCTAssertNil(unplaced.dviEmptyCatalogPuts)
             XCTAssertNil(unplaced.pages[0].mediaWidthSP)
-        }
-        XCTAssertThrowsError(try compile(#"\vbox to 30pt{\leaders\hbox{$\special{}x$}\vfil}"#)) {
-            XCTAssertTrue(String(describing: $0).contains("leader"), String(describing: $0))
         }
     }
 

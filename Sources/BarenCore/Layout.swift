@@ -4595,7 +4595,7 @@ struct ParagraphLayout {
         var weight = 1
         for fragment in word.fragments {
             switch fragment.mark {
-            case nil, .write, .savePosition: break
+            case nil, .write, .savePosition, .dviPaper, .documentView: break
             default: throw EngineDiagnostic(point: source, reason: "A mark or anchor in vertical leaders is unsupported")
             }
             guard fragment.link == nil, fragment.formula?.box.destinations.isEmpty != false,
