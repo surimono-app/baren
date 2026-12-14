@@ -15,6 +15,21 @@ enum NewTXFonts {
                            "ntxsyc", "ntxsym", "ntxexx", "ntxexa"])
     static let ot1 = termes.union(heros)
     static let names = ot1.union(companion).union(math)
+    // A physical name is not interchangeable with an NFSS family. In
+    // particular, the same family uses a different face for TS1 symbols.
+    static let declarations: [String: [String: Set<String>]] = [
+        "ntxtlf": ["OT1": termes, "TS1": companion],
+        "minntx": ["OT1": termes],
+        "qhv": ["OT1": heros],
+        "ntxmi": ["OML": ["ntxmi1", "ntxmi15", "ntxmi17"]],
+        "ntxsy": ["LMS": ["ntxsy", "ntxsy5", "ntxsy7"]],
+        "ntxexx": ["LMX": ["ntxexx"]],
+        "ntxmia": ["U": ["ntxmia"]],
+        "ntxexa": ["U": ["ntxexa"]],
+        "ntxsym": ["U": ["ntxsym"]],
+        "ntxsyc": ["U": ["ntxsyc"]]
+    ]
+
     static let metrics = Result { try decode(PackageResources.BarenNewTXMetrics_bin) }
 
     static func lookup(_ name: String) throws -> TeXFontMetrics? {
