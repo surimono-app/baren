@@ -75,14 +75,18 @@ extension EngineJob {
 }
 
 extension EngineJob {
-    // Values of the 2023-02-14u04 upLaTeX format, initialized by ukinsoku.tex.
+    // Values of the 2023-02-14 pLaTeX and 2023-02-14u04 upLaTeX formats.
     // This applies at class startup. Primitive-only input retains INITEX values.
     func installJapaneseParagraphDefaults() {
         state.autoJapaneseSpacing = true
         state.autoMixedSpacing = true
         state.japaneseWidowPenalty = 500
         state.glues[.parameter("kanjiskip")] = TeXGlue(stretch: .init(amountSP: 26214), shrink: .init(amountSP: 32768))
-        state.glues[.parameter("xkanjiskip")] = TeXGlue(widthSP: 157650, stretch: .init(amountSP: 65536), shrink: .init(amountSP: 65536))
+        // pldefs.ltx and upldefs.ltx assign .25zw once, with the format's
+        // initial Japanese font. The widths are 630598 and 630600 sp.
+        let interscript: Int64 = engineProfile == .pTeX ? 157649 : 157650
+        state.glues[.parameter("xkanjiskip")] = TeXGlue(widthSP: interscript,
+            stretch: .init(amountSP: 65536), shrink: .init(amountSP: 65536))
         if engineProfile == .pTeX {
             installPTeXBreakCodes()
         } else {

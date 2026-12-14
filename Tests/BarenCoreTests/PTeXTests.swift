@@ -7,6 +7,50 @@ final class PTeXTests: XCTestCase {
                           fontProfile: .computerModern, engineProfile: .pTeX)
     }
 
+    func testColumnCountAndMixedSpacingFollowTheSelectedFormat() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \textwidth=240pt \columnsep=20pt \parindent=0pt
+        \begin{document}
+        \typeout{INITIAL=\the\col@number,\number\xkanjiskip}
+        \twocolumn[{\typeout{TITLE=\the\col@number,\number\hsize}T\par}]
+        \typeout{TWO=\the\col@number,\number\columnwidth}
+        \noindent 日A本B\par
+        \newpage
+        \noindent 日$x$本\par
+        \onecolumn
+        \typeout{ONE=\the\col@number,\number\columnwidth}
+        \noindent 本\par
+        \end{document}
+        """#
+        for (engine, gap) in [(BarenEngineProfile.pTeX, Int64(157649)), (.upTeX, 157650)] {
+            let doc = try Baren.compile(entry: "paper.tex", files: ["paper.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["INITIAL=1,\(gap)", "TITLE=1,15728640",
+                                          "TWO=2,7208960", "ONE=1,15728640"])
+            XCTAssertEqual(doc.pages.count, 2)
+            let runs = try XCTUnwrap(doc.pages.first).runs.filter { $0.role != "footer" }
+            XCTAssertEqual(runs.map(\.text).joined(), "T日A本B日x本")
+            for (start, finish) in zip(runs, runs.dropFirst()) where start.text == "日" || finish.text == "本" {
+                XCTAssertEqual(finish.xSP - start.xSP - start.advanceSP, gap)
+            }
+        }
+    }
+
+    func testColumnSwitchRespectsAClassCountAliasAndRejectsANonRegister() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}\makeatletter
+        \countdef\col@number=242 \@colnum=7
+        \begin{document}
+        {\twocolumn}\typeout{COLS=\the\count242,\the\@colnum}
+        \noindent 日\par\end{document}
+        """#)
+        XCTAssertTrue(doc.messages.contains("COLS=2,7"), "\(doc.messages)")
+        XCTAssertThrowsError(try compile(#"\documentclass{probe}\makeatletter\def\col@number{X}\twocolumn\begin{document}A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("col@number count register"))
+        }
+    }
+
     func testFormatUsesEUCInternalValuesAndKeepsJISFontSlots() throws {
         let doc = try compile(#"""
         \documentclass{probe}\makeatletter
