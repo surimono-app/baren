@@ -261,6 +261,42 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    // A package may install its math strut globally while the header
+    // selects a script size. The original box and its packed descendants
+    // must remain available when the main list or the replay copies it.
+    func testRunningMathStrutSurvivesCopyAndUnboxing() throws {
+        let setup = #"""
+        \newbox\strutbox@
+        \def\reset@strutbox@{\global\setbox\strutbox@\hbox{%
+          \lower.5\normallineskiplimit\vbox{\kern-\normallineskiplimit\copy\strutbox}}}
+        \normallineskiplimit=1.25pt
+        """#
+        let body = #"""
+        \def\observe#1{\typeout{STRUT-#1=\number\wd\strutbox@/\number\ht\strutbox@/\number\dp\strutbox@}}
+        \def\@oddhead{\fontsize{12}{19}\selectfont\reset@strutbox@\observe{H}H\hfil}
+        \def\@oddfoot{\observe{F}\copy\strutbox@ F\hfil}
+        \noindent A\newpage B\clearpage
+        \observe{B}
+        \setbox0=\hbox{\unhcopy\strutbox@\setbox2=\lastbox
+            \ifvbox2\setbox4=\vbox{\unvcopy2}\typeout{CHILD-DEPTH=\number\dp4}\fi}
+        \noindent\copy\strutbox@ C\unhcopy\strutbox@ D
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: setup, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("STRUT-") },
+                           ["H", "F", "B"].map { "STRUT-" + $0 + "=0/748745/414519" })
+            XCTAssertTrue(doc.messages.contains("CHILD-DEPTH=373559"), "\(doc.messages)")
+            XCTAssertEqual(fieldText(doc, "body"), ["AB", "CD"])
+        }
+        for changed in [setup.replacingOccurrences(of: #"\copy\strutbox"#, with: #"\copy\strutbox\hbox{X}"#),
+                        setup.replacingOccurrences(of: #"\newbox\strutbox@"#, with: #"\chardef\strutbox@=11"#),
+                        setup + #"\def\reset@strutbox@{\global\setbox\strutbox@\hbox{X}}"#] {
+            XCTAssertThrowsError(try japaneseColumns(body, preamble: changed)) {
+                XCTAssertTrue(String(describing: $0).contains("global box assignment"), String(describing: $0))
+            }
+        }
+    }
+
     func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
         let doc = try japaneseColumns(#"""
         \newcount\seen

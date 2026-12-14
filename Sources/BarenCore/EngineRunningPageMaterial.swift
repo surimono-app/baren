@@ -20,6 +20,7 @@ struct RunningPageMaterial: Sendable {
     var footerHeight: Int64 = 0
     var headerWrites: [Int] = []
     var footerWrites: [Int] = []
+    var globalBoxes: RunningBoxContents? = nil
     var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
 }
 
@@ -363,6 +364,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldCustom = isRunningNativeCustomOutput
+        let firstFieldBox = nextStoredBoxID
         let oldFontParameters = fontParameters
         let oldHyphenCharacters = fontHyphenCharacters
         let oldEmittedHyphenation = emittedFontHyphenation
@@ -385,6 +387,7 @@ extension EngineJob {
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
             isPackingRunningPageMaterial = false
+            runningPageStrutRegisters.removeAll()
             runningPageResetTargets = []
             runningPageBaselineRegister = nil
             runningPageFieldDepth = nil
@@ -535,10 +538,27 @@ extension EngineJob {
                 return replacement
             })
         }
+        let globalBoxes: RunningBoxContents?
+        if runningPageStrutRegisters.isEmpty {
+            globalBoxes = nil
+        } else {
+            var roots: [Int] = []
+            for index in runningPageStrutRegisters.sorted() {
+                guard let box = restored.boxes[index], box.width == 0, box.verticalList == nil,
+                      box.writes.isEmpty, box.rawWrites.isEmpty, box.trailingAdjustments.isEmpty,
+                      (firstFieldBox..<nextStoredBoxID).contains(box.material) else {
+                    throw fail("Unsupported persistent math strut in live running material")
+                }
+                roots.append(box.material)
+            }
+            globalBoxes = try layout.runningBoxContents(roots, allocated: firstFieldBox..<nextStoredBoxID,
+                                                       materials: knownBoxMaterials)
+        }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
         return RunningPageMaterial(fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
-            headerWrites: headerWrites, footerWrites: footerWrites, spacingUpdates: spacingUpdates)
+            headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
+            spacingUpdates: spacingUpdates)
     }
 }

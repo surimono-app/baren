@@ -57,7 +57,7 @@ private struct WordLanguage: Equatable {
     }
 }
 
-private struct PackedSpan {
+private struct PackedSpan: Sendable {
     let count: Int
     let height: Int64
     let depth: Int64
@@ -93,6 +93,8 @@ private enum PendingMaterial<Value> {
     }
 }
 
+extension PendingMaterial: Sendable where Value: Sendable {}
+
 // A following glue node can introduce a paragraph breakpoint and move a
 // kern or mathoff width to the discardable side of that breakpoint. Keep
 // just the information needed to undo the split if \unskip removes the glue.
@@ -105,7 +107,7 @@ private enum GlueBreakOrigin {
     case mathOff(hadWidth: Bool, wasEmpty: Bool)
 }
 
-private struct Word {
+private struct Word: Sendable {
     var glueBreakOrigin: GlueBreakOrigin?
     var verticalAdjustments: [Int] = []
     // A nested box stays indivisible when the enclosing hbox is unpacked.
@@ -256,6 +258,14 @@ private struct DVIBoxCursor {
                                 children: span.raw?.packedSpans ?? [:]))
         }
     }
+}
+
+// Box lists built in a running field normally die with its measurement
+// layout. A global strut retains packed descendants as well as the raw
+// nodes for unboxing. Retain only reachable material created on this page.
+struct RunningBoxContents: Sendable {
+    fileprivate var packed: [Int: Word] = [:]
+    fileprivate var raw: [Int: Word] = [:]
 }
 
 struct ParagraphLayout {
@@ -3815,6 +3825,43 @@ struct ParagraphLayout {
         if closeEntry { try endStandardOutput?() }
     }
 
+    func runningBoxContents(_ roots: [Int], allocated: Range<Int>,
+                            materials: [Int: StoredHorizontalBox]) throws -> RunningBoxContents {
+        var result = RunningBoxContents()
+        var pending = roots
+        while let id = pending.popLast() {
+            // Earlier material is already present in the enclosing layout.
+            guard allocated.contains(id), result.packed[id] == nil else { continue }
+            guard let content = storedBoxes[id] else { throw BarenError("Missing running strut material") }
+            result.packed[id] = content
+            let raw = rawStoredBoxes[id]
+            result.raw[id] = raw
+            // lastbox can recover a packed child after an unhbox. Likewise
+            // its original vbox list must remain usable by unvbox.
+            for span in content.packedSpans.values { if let child = span.material { pending.append(child) } }
+            if let raw {
+                for span in raw.packedSpans.values { if let child = span.material { pending.append(child) } }
+            }
+            for node in materials[id]?.verticalList ?? [] {
+                if case .box(let child) = node { pending.append(child.material) }
+            }
+        }
+        return result
+    }
+
+    private mutating func installRunningBoxes(_ contents: RunningBoxContents) throws {
+        for (id, box) in contents.packed {
+            guard storedBoxes[id] == nil, rawStoredBoxes[id] == nil else {
+                throw BarenError("Running box material identity already in use")
+            }
+            let raw = contents.raw[id]
+            storedFragmentCount += box.fragments.count + (raw?.fragments.count ?? 0)
+            guard storedFragmentCount <= 1_000_000 else { throw BarenError("Stored box material limit exceeded") }
+            storedBoxes[id] = box
+            rawStoredBoxes[id] = raw
+        }
+    }
+
     // Construct the measurement layout only on the live class-header path.
     @inline(never)
     private mutating func prepareClassHead(at index: Int, id: Int?, verso: Bool, marks: TeXMarkSnapshot) throws {
@@ -3861,6 +3908,7 @@ struct ParagraphLayout {
             // The field lists were measured separately and the current
             // page is already packed. Both the live and replay layouts
             // must use these font dimensions from here on.
+            if let boxes = running.globalBoxes { try installRunningBoxes(boxes) }
             for (font, changes) in running.spacingUpdates {
                 for (number, value) in changes { setFontParameter(value, number: number, for: font) }
             }
@@ -6921,7 +6969,7 @@ extension ParagraphLayout {
             shift: measure.indentSP, source: source, precedingPenalty: penalty,
             deferredOperations: writes, migrations: capturedNativeLineMigrations,
             originX: display?.x ?? capturedNativeLineOrigin, baseline: display?.baseline ?? cursor,
-            pageIndex: pages.count - 1) { id, destination in
+            pageIndex: pages.count - 1) { [line, raw] id, destination in
                 guard id >= 0, destination.storedBoxes[id] == nil, destination.rawStoredBoxes[id] == nil else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line material ID is already in use")
                 }

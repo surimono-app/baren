@@ -22,7 +22,7 @@ struct RunningMark {
     let right: RunningHeadText
 }
 
-enum LayoutMark {
+enum LayoutMark: Sendable {
     case footnote(ColumnFootnote)
     // A float is rare, but an inline payload would also enlarge every
     // ordinary text fragment, native column node and break candidate.
@@ -98,7 +98,7 @@ struct HorizontalLeader {
     let fragments: [Fragment]
 }
 
-final class InlineFormula {
+final class InlineFormula: Sendable {
     let box: MathBox
     let surround: Int64
     let closingSurround: Int64
@@ -113,7 +113,7 @@ final class InlineFormula {
 
 // Horizontally packed material keeps glyphs, math and marks together so that
 // its position can be decided after all glue in the enclosing list is known.
-struct Fragment {
+struct Fragment: Sendable {
     var shiftedBaselineSP: Int64 = 0
     var packedJapaneseLength = 0
     var endsJapaneseBox = false

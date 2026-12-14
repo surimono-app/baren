@@ -2,7 +2,7 @@
 // The native column adapter can install its actual fragments in an isolated
 // measurement layout before transferring the line to a TeX box register.
 // Installing a line does not execute its delayed operations or page marks.
-struct NativeParagraphLineMaterial {
+struct NativeParagraphLineMaterial: Sendable {
     let width: Int64
     let height: Int64
     let depth: Int64
@@ -16,12 +16,12 @@ struct NativeParagraphLineMaterial {
     let originX: Int64
     let baseline: Int64
     let pageIndex: Int
-    private let installMaterial: (Int, inout ParagraphLayout) throws -> StoredHorizontalBox
+    private let installMaterial: @Sendable (Int, inout ParagraphLayout) throws -> StoredHorizontalBox
 
     init(width: Int64, height: Int64, depth: Int64, shift: Int64,
          source: SourcePoint, precedingPenalty: Int64, deferredOperations: [Int],
          migrations: [LayoutMark], originX: Int64, baseline: Int64, pageIndex: Int,
-         install: @escaping (Int, inout ParagraphLayout) throws -> StoredHorizontalBox) {
+         install: @escaping @Sendable (Int, inout ParagraphLayout) throws -> StoredHorizontalBox) {
         self.width = width; self.height = height; self.depth = depth; self.shift = shift
         self.source = source; self.precedingPenalty = precedingPenalty
         self.deferredOperations = deferredOperations; self.migrations = migrations

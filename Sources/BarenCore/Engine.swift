@@ -305,6 +305,7 @@ final class EngineJob {
     var isPackingRunningHead = false
     var isPackingRunningPageMaterial = false
     var runningPageFieldDepth: Int?
+    var runningPageStrutRegisters: Set<Int> = []
     var runningPageColorDepth: Int?
     var runningPageBaselineRegister: Int?
     var runningPageResetAssignment: String?
