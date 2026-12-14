@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentCommands.swift",
-      "bytes": 14221,
-      "sha256": "6a358f7337fd48cfe4a6938f05c32897280b8d2716cef556b8b48253df93a162",
+      "bytes": 14249,
+      "sha256": "9bcd9e2ae5f5f95f7a3dbbd4d797084230b31d007c73caa416a6d29a4f38e032",
       "mode": "100644"
     },
     {
@@ -5038,8 +5038,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentCommandTests.swift",
-      "bytes": 12455,
-      "sha256": "675f90a8eb993f901a41526b5a093b42aa93dc7f4e284396672c0bed9c8465ee",
+      "bytes": 12612,
+      "sha256": "f2e4c1f23c864be14d06e1d82a880fba94787303e4d06bd6d86d420c7f6309c6",
       "mode": "100644"
     },
     {
@@ -35079,6 +35079,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/xparse-groups/alias.tex",
+      "bytes": 371,
+      "sha256": "e5351404b82fb05e4b06d43d8c46b28152c11927819e90a62ac3acc77e4c3ece",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/xparse-groups/caller.tex",
       "bytes": 178,
       "sha256": "51bf8450848a7dee75717039304dc631e33be202040facd7dd400fca95086bee",
@@ -35104,8 +35110,14 @@
     },
     {
       "path": "Tests/Fixtures/xparse-groups/expected.json",
-      "bytes": 3768,
-      "sha256": "c3e751f1adb5e73cde06b4f4bcc7dc1cb085b318a8bffa6e21b8763aa9354fe1",
+      "bytes": 4367,
+      "sha256": "c8e952d64dbaeb1ba5e7b9a37c8ba82a95da428c75ffad575cec2e41d4ae9b7b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/legacy-only.tex",
+      "bytes": 146,
+      "sha256": "9d031cff9cc62f70421605f7d0ae79ec79cde6bd2d0853b890a24b1a976f6b28",
       "mode": "100644"
     },
     {
@@ -36244,8 +36256,8 @@
     },
     {
       "path": "Tools/verify_xparse_groups.py",
-      "bytes": 1704,
-      "sha256": "25006a3d4706f5c4d015efb039718cde4d3c306672b8854218f6c3e786ccbe6c",
+      "bytes": 1785,
+      "sha256": "40c701299cdc10036f0dd526b4628a89cf63d00b7f1b30f793f4720b10928b7e",
       "mode": "100644"
     },
     {

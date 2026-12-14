@@ -11,6 +11,7 @@ FIXTURES = ROOT / 'Tests/Fixtures/xparse-groups'
 BOUNDARIES = {
     'defaults.tex': 'Circular document command argument defaults',
     'expandable.tex': 'Optional groups are not allowed in an expandable document command',
+    'legacy-only.tex': 'Unsupported document command argument specification: G',
     'missing-package.tex': 'Unsupported document command argument specification: g',
     'short.tex': 'Paragraph ended before a non-long macro argument was complete',
 }

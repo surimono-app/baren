@@ -92,15 +92,16 @@ extension EngineJob {
                     fallback = try argument()
                 case "g", "G":
                     // The kernel alone does not provide these legacy argument types.
-                    // The pinned package can register them through either its current
-                    // kernel module or its xparse-2020 compatibility module.
+                    // Require the public package even if the compatibility module
+                    // defines normalizers. Loading that module alone does not
+                    // install these argument types in the pinned LaTeX kernel.
                     let type = token.symbol.literal == "G" ? "G" : "g"
                     let registered = ["__cmd", "__xparse"].contains { module in
                         let name = module + "_normalize_type_" + type + ":w"
                         if case .macro? = getMeaning(controlToken(name)) { return true }
                         return false
                     }
-                    guard registered, loader.loaded["xparse.sty"] != nil || loader.loaded["xparse-2020-10-01.sty"] != nil else {
+                    guard registered, loader.loaded["xparse.sty"] != nil else {
                         throw fail("Unsupported document command argument specification: " + token.symbol.notation)
                     }
                     guard !expandable else {

@@ -22,6 +22,7 @@ final class DocumentCommandTests: XCTestCase {
             "short.tex": "Paragraph ended before a non-long macro argument was complete",
             "expandable.tex": "Optional groups are not allowed in an expandable document command",
             "defaults.tex": "Circular document command argument defaults",
+            "legacy-only.tex": "Unsupported document command argument specification: G",
             "missing-package.tex": "Unsupported document command argument specification: g"
         ]
         for namespace in ["__cmd", "__xparse"] {
@@ -34,7 +35,8 @@ final class DocumentCommandTests: XCTestCase {
             for (file, expected) in cases.sorted(by: { $0.key < $1.key }) {
                 let source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
                     .replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#)
-                let files = ["main.tex": source, "probe.cls": "", "xparse.sty": registration]
+                let files = ["main.tex": source, "probe.cls": "", "xparse.sty": registration,
+                             "xparse-2020-10-01.sty": registration]
                 for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
                     if let reason = reasons[file] {
                         XCTAssertNotEqual(expected.exit, 0)

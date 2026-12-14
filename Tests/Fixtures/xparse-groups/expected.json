@@ -12,6 +12,18 @@
     }
   },
   "cases": {
+    "alias.tex": {
+      "sha256": "e5351404b82fb05e4b06d43d8c46b28152c11927819e90a62ac3acc77e4c3ece",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:meaning=[blank space  ]",
+        "BAREN-OPT:x=[B]",
+        "BAREN-OPT:tail=[]",
+        "BAREN-OPT:y=[fallback]",
+        "BAREN-OPT:tail=[ N]"
+      ],
+      "errors": []
+    },
     "caller.tex": {
       "sha256": "51bf8450848a7dee75717039304dc631e33be202040facd7dd400fca95086bee",
       "exit": 0,
@@ -46,6 +58,14 @@
       "trace": [],
       "errors": [
         "! LaTeX cmd Error: Invalid argument type 'G' in \\Bad."
+      ]
+    },
+    "legacy-only.tex": {
+      "sha256": "9d031cff9cc62f70421605f7d0ae79ec79cde6bd2d0853b890a24b1a976f6b28",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX cmd Error: Invalid argument type 'G' in command '\\Bad' (requires"
       ]
     },
     "long.tex": {
