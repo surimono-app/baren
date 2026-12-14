@@ -414,6 +414,7 @@ extension EngineJob {
             explIntegerChainComparisonDefinitions,
             explKeyValueParserDefinitions,
             templateParserSupportDefinitions,
+            explTokenListReplacementDefinitions,
             templateDeclarationDefinitions,
             templateRuntimeSupportDefinitions,
             templateCodeDefinitions,

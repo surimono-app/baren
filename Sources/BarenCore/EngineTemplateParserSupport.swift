@@ -1,36 +1,11 @@
 // LaTeX3-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // Original membership and map definitions: l3clist.dtx in l3kernel 2025-01-18.
-// The token replacement adapter intentionally supports only template colon
-// normalization; other patterns and pending assignment hooks are diagnosed.
 // See Notices/LaTeX-command-format.md.
 extension EngineJob {
-    func normalizeTemplateColons() throws {
-        let target = try nonspace("token-list replacement destination")
-        let search = try argument(), replacement = try argument()
-        guard search.map(\.symbol) == [.character(":", 11)],
-              replacement.map(\.symbol) == [.character(":", 12)] else {
-            throw fail("Token-list replacement is unsupported outside template colon normalization")
-        }
-        guard afterAssignmentToken == nil else {
-            throw fail("Template colon replacement with a pending assignment hook is unsupported")
-        }
-        var level = 0
-        let contents = try explVariableValue(target).map { token -> TeXToken in
-            if token.symbol.category == 1 { level += 1 }
-            if token.symbol.category == 2 { level -= 1 }
-            if level == 0 && token.symbol == .character(":", 11) {
-                return TeXToken(symbol: .character(":", 12), point: token.point)
-            }
-            return token
-        }
-        try push([controlToken("__kernel_tl_set:Nx"), target]
-            + braceKeyArgument([controlToken("exp_not:n")] + braceKeyArgument(contents)))
-    }
-
     static let templateParserSupportDefinitions = #"""
     \ExplSyntaxOn
     \prg_generate_conditional_variant:Nnn\tl_if_in:nn{V,VV,o,oo,nV,no}{T,F,TF}
-    \protected\long\def\tl_replace_all:Nnn#1#2#3{\baren@templatecolon#1{#2}{#3}}
+
     \long\def\clist_map_break:{\prg_map_break:Nn\clist_map_break:{}}
     \long\def\clist_map_break:n{\prg_map_break:Nn\clist_map_break:}
     \prg_new_protected_conditional:Npnn \clist_if_in:Nn #1#2 { T  , F , TF }
