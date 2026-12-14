@@ -9,6 +9,89 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testExternalFilesCanDefineLinkCommandsWithoutImplicitDocumentShortcuts() throws {
+        // LaTeX sees all three names as undefined before the package defines
+        // them. In particular a saved undefined meaning must stay undefined.
+        let definitions = #"""
+        \typeout{NAV:link=\meaning\hyperlink}
+        \typeout{NAV:href=\meaning\href}
+        \typeout{NAV:target=\meaning\hypertarget}
+        \ifdefined\hyperlink\typeout{NAV:defined}\else\typeout{NAV:absent}\fi
+        \ifcsname hyperlink\endcsname\typeout{NAV:cs-yes}\else\typeout{NAV:cs-no}\fi
+        \ifx\hyperlink\@undefined\typeout{NAV:undefined}\fi
+        \let\savedlink\hyperlink
+        \newcommand{\hyperlink}[2]{(#2)}
+        \providecommand{\href}[2]{[#2]}
+        \providecommand{\hypertarget}[2]{#2}
+        \ifdefined\savedlink\typeout{NAV:saved}\else\typeout{NAV:saved-undefined}\fi
+        """#
+        let body = #"""
+        \begin{document}
+        \typeout{NAV:\href{u}{A}\hypertarget{p}{B}\hyperlink{p}{C}}
+        X\end{document}
+        """#
+        for (preamble, files) in [
+            (#"\documentclass{demo}"#, ["demo.cls": definitions]),
+            (#"\documentclass{demo}\usepackage{links}"#, ["demo.cls": "", "links.sty": definitions])
+        ] {
+            let doc = try evaluate(preamble + body, files)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NAV:") }, [
+                "NAV:link=undefined", "NAV:href=undefined", "NAV:target=undefined",
+                "NAV:absent", "NAV:cs-no", "NAV:undefined", "NAV:saved-undefined", "NAV:[A]B(C)"
+            ])
+        }
+    }
+
+    func testNestedPackageSeesTheActualClassDefinitionAndTheDocumentKeepsIt() throws {
+        let doc = try evaluate(#"\documentclass{demo}\begin{document}\typeout{NAV:\hyperlink{a}{b}}X\end{document}"#, [
+            "demo.cls": #"\newcommand\hyperlink[2]{#2}\RequirePackage{inner}"#,
+            "inner.sty": #"""
+            \let\saved\hyperlink
+            \providecommand\hyperlink[2]{wrong}
+            \renewcommand\hyperlink[2]{[\saved{#1}{#2}]}
+            """#
+        ])
+        XCTAssertTrue(doc.messages.contains("NAV:[b]"))
+    }
+
+    func testExternalLinkChecksRejectMissingAndDuplicateDefinitions() throws {
+        for (source, reason) in [
+            (#"\hyperlink{x}{Y}"#, #"Undefined control sequence \hyperlink"#),
+            (#"\renewcommand\hyperlink[2]{#2}"#, #"Undefined control sequence: \hyperlink"#),
+            (#"\newcommand\hyperlink[2]{#2}\newcommand\hyperlink[2]{#1}"#, #"Control sequence already defined: \hyperlink"#)
+        ] {
+            XCTAssertThrowsError(try evaluate(#"\documentclass{demo}\begin{document}X\end{document}"#,
+                ["demo.cls": source])) { error in
+                XCTAssertTrue(String(describing: error).contains(reason), String(describing: error))
+            }
+        }
+    }
+
+    func testDocumentLinksReturnAfterTheLoaderUnlessTheClassCreatedABinding() throws {
+        let doc = try evaluate(#"""
+        \documentclass{demo}
+        \ifdefined\hyperlink\typeout{NAV:document}\fi
+        \begin{document}\href{https://example.org}{Link}\end{document}
+        """#, ["demo.cls": #"\ifcsname href\endcsname\typeout{NAV:unexpected}\fi"#])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NAV:") }, ["NAV:document"])
+        XCTAssertTrue(doc.events.contains {
+            if case .link("https://example.org", "Link", _) = $0 { return true }
+            return false
+        })
+
+        // Unlike ifcsname, a plain csname really assigns relax. The loader
+        // must not erase a binding made by class code when its file closes.
+        let saved = try evaluate(#"""
+        \documentclass{demo}\begin{document}
+        \ifx\href\relax\typeout{NAV:relax}\fi X\end{document}
+        """#, ["demo.cls": #"\expandafter\ifx\csname href\endcsname\relax\fi"#])
+        XCTAssertTrue(saved.messages.contains("NAV:relax"))
+        XCTAssertThrowsError(try evaluate(#"\documentclass{baren}\usepackage{links}"#,
+            ["links.sty": #"\newcommand\href[2]{#2}"#])) { error in
+            XCTAssertTrue(String(describing: error).contains(#"already defined: \href"#))
+        }
+    }
+
     func testRawOptionsRetainSpacingAndExpandJustTheLeadingTokenOfEachList() throws {
         let source = #"""
         \def\outervalue{outer}\def\pick{\outervalue}\def\arg#1{choice-#1}

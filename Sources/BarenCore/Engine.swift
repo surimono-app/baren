@@ -1832,6 +1832,17 @@ final class EngineJob {
         }
         return result
     }
+    // The lightweight document interface offers link shortcuts. External
+    // class and package code instead probes, defines or saves these names
+    // before hyperref is loaded. A real definition always takes precedence.
+    private func hidesImplicitLink(_ symbol: TeXSymbol) -> Bool {
+        guard !loader.stack.isEmpty, !usesBuiltinDocumentClass else { return false }
+        switch symbol {
+        case .control("hyperlink"), .control("hypertarget"), .control("href"): return true
+        default: return false
+        }
+    }
+
     func getMeaning(_ t: TeXToken) -> TeXMeaning? {
         if t.alignmentEnd { return nil }
         if t.frozenRelax { return .alias(.control("relax")) }
@@ -1839,7 +1850,8 @@ final class EngineJob {
         if case .fontIdentifier(_, let font) = t.symbol {
             return font.map(TeXMeaning.textFont) ?? .alias(.control("nullfont"))
         }
-        return state.definitions[t.symbol]
+        if let definition = state.definitions[t.symbol] { return definition }
+        return hidesImplicitLink(t.symbol) ? .undefined : nil
     }
 
     func expandOne(_ t: TeXToken, deferBranchAt depth: Int? = nil, ordinaryExecution: Bool = false) throws -> Bool {
@@ -2311,6 +2323,7 @@ final class EngineJob {
             if case .undefined = m { return false }
             return true
         }
+        if hidesImplicitLink(s) { return false }
         // The lightweight implicit section command is supplied by the Baren
         // document profile. A standard external class defines its own command.
         if s == .control("section"), pageProfileActive, loader.loaded["baren.cls"] == nil { return false }
