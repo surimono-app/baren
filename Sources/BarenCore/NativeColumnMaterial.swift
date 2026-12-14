@@ -1,7 +1,7 @@
 // Preserve the original vertical nodes independently of the already-painted
 // page. In particular, an unset glue specification must survive page packing
 // so @makecol, lastbox and vsplit can inspect and repack the original list.
-enum NativeColumnNode {
+enum NativeColumnNode: Sendable {
     case line(NativeParagraphLineMaterial)
     case box(NativeStoredBoxMaterial)
     case inTextFloat(NativeFloatBox)
@@ -29,7 +29,7 @@ struct NativeFloatRegister: Sendable {
     var deferredPlacement: Int64 { placement & 15 == 1 ? placement + 2 : placement }
 }
 
-struct NativeFloatBox {
+struct NativeFloatBox: Sendable {
     let children: [NativeColumnNode]
     let height: Int64
     let source: SourcePoint

@@ -67,11 +67,12 @@ final class PTeXTests: XCTestCase {
     }
 
     private func outputWithGridSize(_ engine: BarenEngineProfile, change: String = "",
-                                    setup: String = #"\newskip\normalbaselineskip"#) throws -> EngineJob {
+                                    setup: String = #"\newskip\normalbaselineskip"#,
+                                    size: String = #"{12\gridunit}"#) throws -> EngineJob {
         let cls = #"""
         \newdimen\gridunit \gridunit=.8pt
         \#(setup)
-        \def\normalsize{\@setfontsize\normalsize{12\gridunit}{19H}%
+        \def\normalsize{\@setfontsize\normalsize\#(size){19H}%
           \kanjiskip\z@\@plus.12zw\@minus.03zw
           \abovedisplayskip8\p@\@plus2\p@\@minus3\p@
           \abovedisplayshortskip\z@\@plus1.5\p@
@@ -100,6 +101,36 @@ final class PTeXTests: XCTestCase {
         }
     }
 
+    func testJapaneseClassSelectorWithBothGluesAndKernelSize() throws {
+        let selector = #"""
+        \def\@setfontsize#1#2#3{\@nomath#1%
+          \ifx\protect\@typeset@protect\let\@currsize#1\fi
+          \fontsize{#2}{#3}\selectfont
+          \kanjiskip=0zw \@plus .12zw \@minus .03zw
+          \xkanjiskip=.22em \@plus .08em \@minus .04em}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let job = try outputWithGridSize(engine, setup: selector, size: #"\@ixpt"#)
+            XCTAssertEqual(job.standardOutputFontSnapshot?.requestSP, 9 * 65536)
+            let fields = #"""
+            \edef\desired{\the\kanjiskip/\the\xkanjiskip}
+            \kanjiskip=5pt \xkanjiskip=0pt
+            \def\observe#1{\edef\actual{\the\kanjiskip/\the\xkanjiskip}%
+              \ifx\actual\desired\typeout{FIELD=#1}\fi}
+            \def\ps@probe{\def\@oddhead{\observe{H}\hfil}\def\@oddfoot{\observe{F}和A\hfil}}
+            \pagestyle{probe}
+            """#
+            let live = try outputWithGridSize(engine, change: fields, setup: selector, size: #"\@ixpt"#)
+            XCTAssertEqual(live.messages.filter { $0.hasPrefix("FIELD=") }, ["FIELD=H", "FIELD=F"])
+        }
+        for change in [#"\global\let\@ixpt\relax"#, #"\global\let\xkanjiskip\kanjiskip"#,
+                       selector.replacingOccurrences(of: ".08em", with: "1.5em"),
+                       selector.replacingOccurrences(of: ".04em", with: #".04em\message{side effect}"#),
+                       selector.replacingOccurrences(of: ".12zw", with: ".12z w")] {
+            XCTAssertThrowsError(try outputWithGridSize(.pTeX, change: change, setup: selector, size: #"\@ixpt"#), change)
+        }
+    }
+
     func testJapaneseClassGridDoesNotPermitChangesOrUnvalidatedSizeCode() throws {
         for change in [#"\global\gridunit=1pt"#, #"\global\let\kanjiskip\xkanjiskip"#,
                        #"\global\let\@plus\relax"#, #"\global\skipdef\normalbaselineskip=45"#,
@@ -111,7 +142,7 @@ final class PTeXTests: XCTestCase {
     }
 
     func testLiveJapaneseHeadsCannotMutateTheBaselineOrKanjiGlueBeforeTheFoot() throws {
-        for command in [#"\global\normalbaselineskip=30pt"#, #"\global\kanjiskip=1pt"#] {
+        for command in [#"\global\normalbaselineskip=30pt"#, #"\global\kanjiskip=1pt"#, #"\global\xkanjiskip=1pt"#] {
             let style = #"""
             \twocolumn
             \def\ps@journal{\def\@oddhead{\#(command)\hfil}%

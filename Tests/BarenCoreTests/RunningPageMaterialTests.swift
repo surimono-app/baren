@@ -185,6 +185,155 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    private let fieldParagraphReset = #"""
+    \newif\ifingather@\newif\ifinalign@
+    \def\default@tag{\let\tag\dft@tag}
+    \def\dft@tag{T}
+    \expandafter\def\expandafter\@arrayparboxrestore\expandafter{\@arrayparboxrestore
+      \ingather@false\inalign@false\default@tag
+      \let\spread@equation\@spread@equation\let\reset@equation\@empty
+      \def\print@eqnum{\tagform@\theequation}%
+      \def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}}
+    \def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@}
+    """#
+
+    func testJapanesePhysicalFieldsObserveLocalEquationAndToleranceReset() throws {
+        let body = #"""
+        \def\tag{X}\tolerance237 \hbadness713
+        \def\observe{\tag\the\tolerance/\the\hbadness/\the\hfuzz}
+        \def\ps@front{\def\@oddhead{\observe\hfil}\def\@oddfoot{\hfil\observe}}
+        \def\@evenhead{\observe\hfil}\def\@evenfoot{\hfil\observe}
+        \thispagestyle{front}
+        \noindent A\newpage\noindent B\newpage
+        \noindent C\newpage\noindent D\clearpage
+        \typeout{BODY=\tag\the\tolerance/\the\hbadness}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: fieldParagraphReset, engine: engine)
+            let expected = Array(repeating: "T9999/9999/0.5pt", count: 2)
+            XCTAssertEqual(fieldText(doc, "header"), expected)
+            XCTAssertEqual(fieldText(doc, "footer"), expected)
+            XCTAssertTrue(doc.messages.contains("BODY=X237/713"))
+        }
+    }
+
+    func testJapaneseResetRejectsChangedHelpersAndEqualGlobalWrites() throws {
+        let body = #"""
+        \hbadness713
+        \def\@oddhead{\global\hbadness713 H\hfil}\def\@oddfoot{\the\hbadness\hfil}
+        \noindent A\newpage B
+        """#
+        XCTAssertThrowsError(try japaneseColumns(body, preamble: fieldParagraphReset)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+        }
+        for change in [#"\let\hbadness\vbadness"#, #"\def\default@tag{\message{unsafe}}"#,
+                       #"\def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@ X}"#] {
+            XCTAssertThrowsError(try japaneseColumns("A", preamble: fieldParagraphReset + change), change)
+        }
+    }
+
+    func testRunningFamilySpacingReachesTheFooterAndFollowingBody() throws {
+        let family = #"""
+        \DeclareFontFamily{OT1}{cmss}{\fontdimen2\font=5pt }
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+        \def\sample{\fontsize{12}{18}\usefont{OT1}{cmss}{m}{n}%
+          \typeout{GAP=\number\fontdimen2\font}}
+        """#
+        let body = #"""
+        \def\ps@front{\def\@oddhead{\sample H I\hfil}\def\@oddfoot{\sample F G\hfil}}
+        \thispagestyle{front}
+        \noindent A\newpage\noindent B\clearpage
+        \noindent{\sample C D}\newpage\noindent{\sample E J}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: family, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("GAP=") }, Array(repeating: "GAP=327680", count: 4))
+            for (page, first, second) in [(0, "H", "I"), (0, "F", "G"), (1, "C", "D"), (1, "E", "J")] {
+                let runs = doc.pages[page].runs
+                let left = try XCTUnwrap(runs.first { $0.text == first })
+                let right = try XCTUnwrap(runs.first { $0.text == second })
+                XCTAssertEqual(right.xSP - left.xSP - left.advanceSP, 5 * 65536)
+            }
+        }
+        for invalid in [#"\fontdimen2\font=1pt"#, #"\fontdimen6\font=1pt"#, #"\hyphenchar\font=0"#] {
+            let changed = body.replacingOccurrences(of: #"\sample H"#, with: #"\sample "# + invalid + " H")
+            XCTAssertThrowsError(try japaneseColumns(changed, preamble: family), invalid)
+        }
+    }
+
+    // A package may install its math strut globally while the header
+    // selects a script size. The original box and its packed descendants
+    // must remain available when the main list or the replay copies it.
+    func testRunningMathStrutSurvivesCopyAndUnboxing() throws {
+        let setup = #"""
+        \newbox\strutbox@
+        \def\reset@strutbox@{\global\setbox\strutbox@\hbox{%
+          \lower.5\normallineskiplimit\vbox{\kern-\normallineskiplimit\copy\strutbox}}}
+        \normallineskiplimit=1.25pt
+        """#
+        let body = #"""
+        \def\observe#1{\typeout{STRUT-#1=\number\wd\strutbox@/\number\ht\strutbox@/\number\dp\strutbox@}}
+        \def\@oddhead{\fontsize{12}{19}\selectfont\reset@strutbox@\observe{H}H\hfil}
+        \def\@oddfoot{\observe{F}\copy\strutbox@ F\hfil}
+        \noindent A\newpage B\clearpage
+        \observe{B}
+        \setbox0=\hbox{\unhcopy\strutbox@\setbox2=\lastbox
+            \ifvbox2\setbox4=\vbox{\unvcopy2}\typeout{CHILD-DEPTH=\number\dp4}\fi}
+        \noindent\copy\strutbox@ C\unhcopy\strutbox@ D
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: setup, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("STRUT-") },
+                           ["H", "F", "B"].map { "STRUT-" + $0 + "=0/748745/414519" })
+            XCTAssertTrue(doc.messages.contains("CHILD-DEPTH=373559"), "\(doc.messages)")
+            XCTAssertEqual(fieldText(doc, "body"), ["AB", "CD"])
+        }
+        for changed in [setup.replacingOccurrences(of: #"\copy\strutbox"#, with: #"\copy\strutbox\hbox{X}"#),
+                        setup.replacingOccurrences(of: #"\newbox\strutbox@"#, with: #"\chardef\strutbox@=11"#),
+                        setup + #"\def\reset@strutbox@{\global\setbox\strutbox@\hbox{X}}"#] {
+            XCTAssertThrowsError(try japaneseColumns(body, preamble: changed)) {
+                XCTAssertTrue(String(describing: $0).contains("global box assignment"), String(describing: $0))
+            }
+        }
+    }
+
+    func testJapaneseStockSloppyStaysProtectedDuringTheArrayReset() throws {
+        let setup = #"""
+        \def\ps@empty{\def\@oddhead{\the\tolerance\hfil}\def\@oddfoot{\the\hfuzz\hfil}}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let body = #"\tolerance=237 \hfuzz=3pt \thispagestyle{empty}\noindent A\newpage B"#
+            let doc = try japaneseColumns(body, preamble: setup, engine: engine)
+            XCTAssertEqual(fieldText(doc, "header"), ["237"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["3.0pt"])
+        }
+    }
+
+    func testJapaneseClassCanPutMaterialOnAnEmptyNamedPage() throws {
+        let setup = #"""
+        \def\ps@empty{\def\@oddhead{旧\hfil}\let\@evenhead\@oddhead
+            \def\@oddfoot{注\hfil}\let\@evenfoot\@oddfoot\let\@mkboth\@gobbletwo}
+        \let\ps@outer\ps@empty
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for name in ["empty", "outer"] {
+                let body = #"""
+                \thispagestyle{\#(name)}
+                \noindent A\newpage
+                \def\ps@\#(name){\def\@oddhead{\typeout{LIVE=\thepage}表\hfil\thepage}%
+                    \def\@oddfoot{記\hfil\thepage}\let\@mkboth\@gobbletwo}
+                \noindent B\newpage\noindent C\newpage D
+                """#
+                let doc = try japaneseColumns(body, preamble: setup + fieldParagraphReset, engine: engine)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LIVE=") }, ["LIVE=1"])
+                XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶"])
+                XCTAssertEqual(fieldText(doc, "footer"), ["記1", "2末"])
+            }
+        }
+        let broken = #"\thispagestyle{empty}\def\ps@empty{\noSuchCommand}A\newpage B"#
+        XCTAssertThrowsError(try japaneseColumns(broken, preamble: setup))
+    }
+
     func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
         let doc = try japaneseColumns(#"""
         \newcount\seen
@@ -229,6 +378,85 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(colors("header"), [0xff0000, 0, 0, 0])
         XCTAssertEqual(colors("body"), [255, 255, 255, 255])
         XCTAssertEqual(colors("footer"), [0x00ff00, 0, 0, 0])
+    }
+
+    func testExtendedDriverRestoresBothColorNamesInsideEachField() throws {
+        let extended = driver + #"""
+        \def\XC@default@color{D}\def\XC@current@color{C}
+        \let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+        \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        """#
+        let body = #"""
+        \def\ps@front{\def\@oddhead{H\hfil\XC@current@color}\def\@oddfoot{F\hfil\XC@current@color}}
+        \thispagestyle{front}
+        \noindent\special{color push rgb 0 0 1}X\newpage
+        \noindent Y\special{color pop}\clearpage
+        \typeout{AFTER:\XC@current@color}
+        """#
+        let doc = try japaneseColumns(body, preamble: extended)
+        XCTAssertEqual(fieldText(doc, "header"), ["HD"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["FD"])
+        XCTAssertTrue(doc.messages.contains("AFTER:C"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.fillRGB), [255, 255])
+        let masked = try japaneseColumns(body, preamble: extended + #"\def\XC@mcolor{\def\current@color{rgb 1 0 0}}"#)
+        for role in ["header", "footer"] {
+            XCTAssertEqual(masked.pages.flatMap(\.runs).filter { $0.role == role }.map(\.fillRGB), [0xff0000, 0xff0000])
+        }
+        for command in [#"\gdef\XC@current@color{X}"#, #"\global\let\XC@mcolor\relax"#] {
+            let unsafe = body.replacingOccurrences(of: #"H\hfil"#, with: command + #"H\hfil"#)
+            XCTAssertThrowsError(try japaneseColumns(unsafe, preamble: extended), command) {
+                XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+            }
+        }
+        for broken in [#"\def\XC@display{}"#, #"\def\XC@ecolor{\aftergroup\relax}"#,
+                       #"\def\XC@mcolor{\special{color push Red}}"#] {
+            XCTAssertThrowsError(try japaneseColumns(body, preamble: extended + broken))
+        }
+    }
+
+    func testColoredFieldPacksJapaneseSpacingBeforeRestoringBodyGlue() throws {
+        // Each field selects its own spacing while the body uses zero.
+        // An enclosing color group ends after the inner fixed-width box.
+        let source = #"""
+        \xkanjiskip=0pt
+        \def\@oddhead{\xkanjiskip=2pt 和A\hfil}
+        \def\@oddfoot{\xkanjiskip=3pt 和A\hfil}
+        \noindent 和A\newpage X
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for color in ["", driver] {
+                let doc = try japaneseColumns(source, preamble: color, engine: engine)
+                for (role, space) in [("header", 2), ("footer", 3), ("body", 0)] {
+                    let runs = doc.pages.flatMap(\.runs).filter { $0.role == role }
+                    let left = try XCTUnwrap(runs.first { $0.text == "和" })
+                    let right = try XCTUnwrap(runs.first { $0.text == "A" })
+                    XCTAssertEqual(right.xSP - left.xSP - left.advanceSP, Int64(space * 65536), role)
+                }
+            }
+        }
+    }
+
+    func testFieldBoxTypeAndLocalColorAcrossParagraphResets() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for color in ["", driver] {
+                let red = color.isEmpty ? "" : #"\def\current@color{rgb 1 0 0}\set@color "#
+                let body = #"""
+                \def\@oddhead{\#(red)見出し\number\currentgrouptype\hfil}
+                \def\@oddfoot{\hfil 注\number\currentgrouptype}
+                \noindent A\newpage B
+                """#
+                let doc = try japaneseColumns(body, preamble: fieldParagraphReset + color, engine: engine)
+                XCTAssertEqual(fieldText(doc, "header"), ["見出し2"])
+                XCTAssertEqual(fieldText(doc, "footer"), ["注2"])
+                if !color.isEmpty {
+                    for run in doc.pages.flatMap(\.runs) {
+                        XCTAssertEqual(run.fillRGB ?? 0, run.role == "header" ? 0xff0000 : 0)
+                    }
+                }
+            }
+        }
     }
 
     func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {

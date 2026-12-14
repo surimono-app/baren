@@ -9,7 +9,7 @@ struct JapaneseBreakPenalty: Equatable, Sendable {
 
 // Most Latin words never carry Japanese boundary data. Keep the measured
 // edges behind an immutable reference so ordinary line segments stay compact.
-final class JapaneseParagraphBoundary {
+final class JapaneseParagraphBoundary: Sendable {
     let left: JapaneseSpacingEdge
     let right: JapaneseSpacingEdge
     let penalty: Int
@@ -28,7 +28,7 @@ final class JapaneseParagraphBoundary {
     }
 }
 
-final class JapaneseParagraphTail {
+final class JapaneseParagraphTail: Sendable {
     let glue: TeXGlue
     let source: SourcePoint
 

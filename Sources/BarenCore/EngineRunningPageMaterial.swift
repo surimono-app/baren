@@ -1,22 +1,27 @@
 // LaTeX-derived reset and packaging portions retain LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources and adaptations.
 // Preserve which local reset the already-packed header actually observed.
-struct IndexedRunningReset: Sendable {
-    let styleID: Int
+enum RunningSloppyReset: Sendable { case standard, stretch, fuzz }
+
+struct RunningFieldReset: Sendable {
+    let classHeadID: Int?
+    let indexed: Bool
     let localEquations: Bool
-    let directSloppy: Bool
+    let sloppy: RunningSloppyReset
 }
 
 // Keep the two fields separate: the physical body and its deferred operations
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
-    var indexedReset: IndexedRunningReset? = nil
+    var fieldReset: RunningFieldReset? = nil
     var paragraphTarget: RunningParagraphProgram? = nil
     let header: BarenPage
     var footer: BarenPage? = nil
     var footerHeight: Int64 = 0
     var headerWrites: [Int] = []
     var footerWrites: [Int] = []
+    var globalBoxes: RunningBoxContents? = nil
+    var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
 }
 
 extension EngineJob {
@@ -27,7 +32,7 @@ extension EngineJob {
     static let runningPageResetControls: Set<String> = [
         "protect", "@typeset@protect", "set@typeset@protect", "label", "index", "glossary", "@gobble",
         "normalfont", "normalfont ", "reset@font", "normalsize", "normalsize ", "normalsfcodes",
-        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip",
+        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip", "xkanjiskip",
         "lineskip", "lineskiplimit", "baselineskip", "hbox", "vbox", "vfil", "box", "dp",
         "hb@xt@", "headheight", "textwidth", "footskip",
         // The adapted @parboxrestore in EngineFloats initializes these
@@ -37,7 +42,7 @@ extension EngineJob {
         "parindent", "parskip", "everypar", "linewidth", "hsize", "@totalleftmargin",
         "leftskip", "rightskip", "parfillskip", "z@",
         "normallineskip", "normallineskiplimit", "normalbaselineskip",
-        "tolerance", "emergencystretch", "hfuzz", "vfuzz",
+        "tolerance", "hbadness", "emergencystretch", "hfuzz", "vfuzz",
         // normalfont/normalsize also overwrite observable NFSS metadata.
         // Comparing physical font state alone cannot detect a global macro
         // assignment which a repeated reset would erase before the footer.
@@ -46,14 +51,15 @@ extension EngineJob {
         "@currsize", "@listi", "@listI", "baselinestretch", "encodingdefault", "familydefault",
         "seriesdefault", "shapedefault", "rmdefault", "selectfont", "fontsize", "fontencoding",
         "set@fontsize", "@setfontsize", "@nomath", "@@enc@update", "@defaultfamilyhook", "@empty",
-        "strutbox", "@height", "@depth", "@width", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
+        "strutbox", "@height", "@depth", "@width", "@vpt", "@vipt", "@viipt", "@viiipt", "@ixpt",
+        "@xivpt", "@xviipt", "@xxpt", "@xxvpt", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
         "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
     ]
 
-    // The indexed path executes the original array reset and the class's
+    // The live paragraph path executes the original array reset and the class's
     // normal-size selector. Neither an equal-value assignment nor an alias
     // must replace one of the temporary frame meanings between the fields.
-    static let indexedRunningResetControls: Set<String> = [
+    static let fieldParagraphResetControls: Set<String> = [
         "language", "document@default@language", "@normalcr", "\\", "sloppy", "sloppy ",
         "@newlistfalse", "if@newlist", "@@if@newlist",
         "@rightskip", "@flushglue", "z@skip",
@@ -69,21 +75,21 @@ extension EngineJob {
     // must survive the field group in TeX; comparing final values misses it.
     static let runningPageResetValueControls: Set<String> = [
         "parindent", "hsize", "linewidth", "@totalleftmargin", "lineskiplimit",
-        "emergencystretch", "hfuzz", "vfuzz", "tolerance", "everypar",
+        "emergencystretch", "hfuzz", "vfuzz", "tolerance", "hbadness", "everypar",
         "parskip", "leftskip", "rightskip", "parfillskip", "baselineskip", "lineskip",
-        "normalbaselineskip", "kanjiskip", "abovedisplayskip", "abovedisplayshortskip",
+        "normalbaselineskip", "kanjiskip", "xkanjiskip", "abovedisplayskip", "abovedisplayshortskip",
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 
     // Include values read by the second field's reset as well as its
     // assignment targets. A numbered write can bypass the original name.
-    static let indexedResetSkips = [11: "z@skip", 23: "@flushglue", 24: "smallskipamount",
+    static let fieldResetSkips = [11: "z@skip", 23: "@flushglue", 24: "smallskipamount",
                                     25: "medskipamount", 26: "bigskipamount", 29: "@rightskip"]
 
     func recordRunningPageResetValue(_ name: String, global: Bool) {
         guard isPackingRunningPageMaterial, global, runningPageResetAssignment == nil else { return }
         if Self.runningPageResetValueControls.contains(name)
-            || (Self.indexedRunningResetControls.contains(name) && runningPageResetTargets.contains(name)) {
+            || (Self.fieldParagraphResetControls.contains(name) && runningPageResetTargets.contains(name)) {
             runningPageResetAssignment = name
         }
     }
@@ -129,6 +135,24 @@ extension EngineJob {
         return true
     }
 
+    // xcolor restores the symbolic color as well as the driver literal.
+    // The field executes this live program, including its hooks. Look for
+    // the normal driver call here, then check the actual pushes and pops
+    // at the group boundary and on the packed ink.
+    private func runningColorReset(_ normal: TeXMacro) -> Bool {
+        guard let body = standardOutputMacroSymbols(.macro(normal)) else { return false }
+        let restore: [TeXSymbol] = [.control("let"), .control("current@color"), .control("default@color")]
+        if body == restore + [.control("set@color")] { return true }
+        guard body == restore + [.control("let"), .control("XC@current@color"),
+                .control("XC@default@color"), .control("XC@display")],
+              standardOutputMacroSymbols(getMeaning(controlToken("XC@default@color"))) != nil,
+              let display = standardOutputMacroSymbols(getMeaning(controlToken("XC@display"))),
+              display.first == .control("XC@bcolor"),
+              display.filter({ $0 == .control("set@color") }).count == 1 else { return false }
+        return display.suffix(4).elementsEqual([.control("XC@mcolor"), .control("set@color"),
+                                                .control("XC@ecolor"), .control("ignorespaces")])
+    }
+
     // The DVI color package makes a balanced pair of specials. Recognize
     // the current definitions, including a literal default color, without
     // evaluating arbitrary driver code to decide how to select a style.
@@ -137,8 +161,7 @@ extension EngineJob {
               isOriginalPrimitive(controlToken("special")), isOriginalPrimitive(controlToken("aftergroup")),
               isOriginalPrimitive(controlToken("let")),
               case .macro(let normal)? = getMeaning(controlToken("normalcolor")), normal.isProtected,
-              standardOutputMacroSymbols(.macro(normal)) == [.control("let"), .control("current@color"),
-                  .control("default@color"), .control("set@color")],
+              runningColorReset(normal),
               standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
@@ -242,31 +265,41 @@ extension EngineJob {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
         let indexed = try hasIndexedRunningHeads()
-        let equations = try indexed && hasLocalEquationReset()
-        let indexedReset: IndexedRunningReset?
-        if indexed {
+        let equations = try (indexed || engineProfile.isJapanese) && hasLocalEquationReset()
+        let sloppy = try runningSloppyReset()
+        // In the stock program protect=noexpand suppresses robust sloppy.
+        // The simplified float reset would instead overwrite live tolerance.
+        let replayParagraph = indexed || engineProfile.isJapanese
+        let fieldReset: RunningFieldReset?
+        if replayParagraph {
             for helper in ["@resetactivechars", "@newlistfalse", "@normalcr"] {
                 guard try hasKernelMeaning(controlToken(helper), named: helper) else {
-                    throw fail("Changed running-field reset helper in indexed page output: " + helper)
+                    throw fail("Changed running-field reset helper during page output: " + helper)
                 }
             }
-            for (index, name) in Self.indexedResetSkips.sorted(by: { $0.key < $1.key }) {
+            for (index, name) in Self.fieldResetSkips.sorted(by: { $0.key < $1.key }) {
                 guard case .skipRegister(index)? = getMeaning(controlToken(name)) else {
-                    throw fail("Changed running-field skip in indexed page output: " + name)
+                    throw fail("Changed running-field skip during page output: " + name)
                 }
             }
             // At begin-document the initial sentinel is replaced by a
             // character constant holding the selected language.
-            guard try hasStandardOutputResetMeaning("sloppy"),
+            guard let sloppy,
                   case .characterConstant? = getMeaning(controlToken("document@default@language")),
                   case .dimensionRegister(53)? = getMeaning(controlToken("jot")),
                   isOriginalPrimitive(controlToken("language")), isOriginalPrimitive(controlToken("iffalse")),
                   isOriginalPrimitive(controlToken("noexpand")), isOriginalPrimitive(controlToken("let")) else {
-                throw fail("Changed running-field reset in indexed page output")
+                throw fail("Changed running-field reset during page output")
             }
-            indexedReset = try IndexedRunningReset(styleID: id, localEquations: equations,
-                directSloppy: !hasKernelMeaning(controlToken("sloppy"), named: "sloppy"))
-        } else { indexedReset = nil }
+            // A one-page style is installed inside the output group. Its
+            // selected ID need not be the document's persistent heading ID.
+            let plain = state.pageStyle == .plain && liveStyleWithPlainID == id
+            guard id == state.classHeadID || (!indexed && (plain || livePageOverrides[id] != nil)) else {
+                throw fail("Running style changed before page packaging")
+            }
+            fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,
+                localEquations: equations, sloppy: sloppy)
+        } else { fieldReset = nil }
         let colored = try hasRunningDVIPSColor()
         for name in ["@arrayparboxrestore", "@parboxrestore", "normalcolor"] {
             if colored && name == "normalcolor" { continue }
@@ -280,14 +313,15 @@ extension EngineJob {
         }
         let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
-        var resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
+        var resetControls = replayParagraph ? Self.runningPageResetControls.union(Self.fieldParagraphResetControls)
                                     : Self.runningPageResetControls
         if colored {
             resetControls.formUnion(["default@color", "current@color", "set@color", "reset@color",
-                                     "special", "aftergroup"])
+                                     "special", "aftergroup", "XC@display", "XC@default@color",
+                                     "XC@current@color", "XC@bcolor", "XC@mcolor", "XC@ecolor"])
         }
         if let target = paragraphTarget {
-            guard !indexed, isOriginalPrimitive(controlToken("noexpand")) else {
+            guard !replayParagraph, isOriginalPrimitive(controlToken("noexpand")) else {
                 throw fail("Unsupported paragraph reset in indexed or modified running fields")
             }
             // Even a global assignment equal to the outer definition would
@@ -333,6 +367,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldCustom = isRunningNativeCustomOutput
+        let firstFieldBox = nextStoredBoxID
         let oldFontParameters = fontParameters
         let oldHyphenCharacters = fontHyphenCharacters
         let oldEmittedHyphenation = emittedFontHyphenation
@@ -355,6 +390,7 @@ extension EngineJob {
             explicitGeometry = oldGeometry
             spanningSettingsDirty = oldSpanningDirty
             isPackingRunningPageMaterial = false
+            runningPageStrutRegisters.removeAll()
             runningPageResetTargets = []
             runningPageBaselineRegister = nil
             runningPageFieldDepth = nil
@@ -384,7 +420,7 @@ extension EngineJob {
             // Establish the color scope before any NFSS helper can open
             // a transient group at the same depth.
             var reset: [TeXToken] = colored ? [open] : []
-            if indexed {
+            if replayParagraph {
                 // Model the list flag locally in each field. The physical
                 // reset still owns its sole global save and restoration.
                 reset += controls(["let", "protect", "noexpand", "language", "document@default@language",
@@ -399,7 +435,7 @@ extension EngineJob {
             reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                 "let", "index", "@gobble", "let", "glossary", "@gobble",
                 "normalfont", "normalsize", "normalsfcodes"])
-            if !indexed && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
+            if !replayParagraph && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
             reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
             reset += symbolList("0pt", source) + controls(["baselineskip"])
@@ -408,8 +444,13 @@ extension EngineJob {
             runningPageFieldDepth = saved.count + 1
             runningPageColorDepth = colored ? saved.count + 2 : nil
             defer { runningPageFieldDepth = nil; runningPageColorDepth = nil }
-            let end = colored ? [close, close] : [close]
-            try push(symbolList("to \(width)sp", source) + [open] + reset + tokens + end)
+            let widthTokens = symbolList("to \(width)sp", source)
+            // color@hbox surrounds a second, fixed-width box. Japanese
+            // spacing is resolved when that inner list closes, before the
+            // driver group restores the surrounding body's spacing.
+            let inner = controls(["hbox"]) + widthTokens + [open]
+            let end = colored ? [close, close, close] : [close, close]
+            try push([open] + reset + inner + tokens + end)
             let box = try captureHorizontalBox(kind: .adjustedHBox, at: source)
             guard saved.count == scopeDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
                 throw fail("Unbalanced groups or pending assignments in live running material")
@@ -442,8 +483,24 @@ extension EngineJob {
             }
         }
         let restored = saved[scopeDepth - 1]
-        guard fontParameters == oldFontParameters, fontHyphenCharacters == oldHyphenCharacters else {
+        guard fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent font changes in live running material are unsupported")
+        }
+        // A family setup can run on the first use of a font in a field.
+        // Font parameters survive TeX grouping. Recover just the validated
+        // interword assignments before discarding the measurement events.
+        var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
+        if fontParameters != oldFontParameters {
+            var expected = oldFontParameters
+            for event in events[eventStart...] {
+                guard case let .textFontParameter(name, size, number, value) = event else { continue }
+                let font = FontInstance(name: name, size: size)
+                expected[font, default: [:]][number] = value
+                spacingUpdates[font, default: [:]][number] = value
+            }
+            guard expected == fontParameters else {
+                throw fail("Untracked font change in live running material")
+            }
         }
         guard layoutDimensions(restored) == layoutDimensions(persistent),
               layoutGlues(restored) == layoutGlues(persistent),
@@ -484,10 +541,27 @@ extension EngineJob {
                 return replacement
             })
         }
+        let globalBoxes: RunningBoxContents?
+        if runningPageStrutRegisters.isEmpty {
+            globalBoxes = nil
+        } else {
+            var roots: [Int] = []
+            for index in runningPageStrutRegisters.sorted() {
+                guard let box = restored.boxes[index], box.width == 0, box.verticalList == nil,
+                      box.writes.isEmpty, box.rawWrites.isEmpty, box.trailingAdjustments.isEmpty,
+                      (firstFieldBox..<nextStoredBoxID).contains(box.material) else {
+                    throw fail("Unsupported persistent math strut in live running material")
+                }
+                roots.append(box.material)
+            }
+            globalBoxes = try layout.runningBoxContents(roots, allocated: firstFieldBox..<nextStoredBoxID,
+                                                       materials: knownBoxMaterials)
+        }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
-        return RunningPageMaterial(indexedReset: indexedReset, paragraphTarget: paragraphTarget,
+        return RunningPageMaterial(fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
-            headerWrites: headerWrites, footerWrites: footerWrites)
+            headerWrites: headerWrites, footerWrites: footerWrites, globalBoxes: globalBoxes,
+            spacingUpdates: spacingUpdates)
     }
 }

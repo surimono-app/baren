@@ -167,7 +167,14 @@ extension EngineJob {
             guard !isPackingRunningPageMaterial else { throw fail("Physical frame group observation in live running material is unsupported") }
             return groups.count
         case "currentgrouptype":
-            guard !isPackingRunningPageMaterial else { throw fail("Physical frame group observation in live running material is unsupported") }
+            // The fixed-width field is a real nested hbox. The surrounding
+            // page groups and their absolute nesting level remain synthetic.
+            if isPackingRunningPageMaterial {
+                guard let depth = runningPageColorDepth ?? runningPageFieldDepth,
+                      groups.count == depth + 1, groups.last?.kind == .hbox else {
+                    throw fail("Physical frame group observation in live running material is unsupported")
+                }
+            }
             return groups.last?.kind.rawValue ?? 0
         case "parshape": return state.paragraph.lineSettings.shape.count
         case "gluestretchorder", "glueshrinkorder":

@@ -67,7 +67,7 @@ extension EngineJob {
                   index == runningPageBaselineRegister {
             recordRunningPageResetValue("normalbaselineskip", global: global)
         } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
-                  let name = Self.indexedResetSkips[index] {
+                  let name = Self.fieldResetSkips[index] {
             recordRunningPageResetValue(name, global: global)
         }
         if document, case .numbered(let index) = register, (38...48).contains(index) {

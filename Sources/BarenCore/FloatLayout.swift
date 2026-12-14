@@ -1,6 +1,6 @@
 import BarenParagraph
 
-struct TypesetFloat {
+struct TypesetFloat: Sendable {
     let material: BarenPage
     let height: Int64
     let placement: FloatPlacement

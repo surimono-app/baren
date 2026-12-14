@@ -87,23 +87,28 @@ private struct StandardOutputFontTokens {
         return digits > 0 ? result : nil
     }
 
-    mutating func glueMeasure(fullWidth: Bool) -> Bool {
+    enum Unit { case point, zw, em }
+
+    mutating func glueMeasure(unit: Unit) -> Bool {
         if take(.control("z@")) { return true }
         guard let amount = decimal(), let value = texDimension(amount + "pt") else { return false }
-        if !fullWidth { return take(.control("p@")) }
+        if unit == .point { return take(.control("p@")) }
         // Keep the relative adjustment within one em. The two letters
         // must form one unit without embedded whitespace or active tokens.
         spaces()
         guard value <= 65536, index + 1 < symbols.count,
-              symbols[index] == .character("z", 11), symbols[index + 1] == .character("w", 11) else { return false }
+              symbols[index] == .character(unit == .zw ? "z" : "e", 11),
+              symbols[index + 1] == .character(unit == .zw ? "w" : "m", 11) else { return false }
         index += 2
         return true
     }
 
-    mutating func glue(_ name: String, fullWidth: Bool = false) -> Bool {
-        guard take(.control(name)), glueMeasure(fullWidth: fullWidth) else { return false }
+    mutating func glue(_ name: String, unit: Unit = .point, assignment: Bool = false) -> Bool {
+        guard take(.control(name)) else { return false }
+        if assignment { _ = take(.character("=", 12)) }
+        guard glueMeasure(unit: unit) else { return false }
         for part in ["@plus", "@minus"] where take(.control(part)) {
-            guard glueMeasure(fullWidth: fullWidth) else { return false }
+            guard glueMeasure(unit: unit) else { return false }
         }
         return true
     }
@@ -457,19 +462,39 @@ extension EngineJob {
         }
     }
 
-    private func japaneseLengthSize(_ symbols: [TeXSymbol]) -> StandardOutputSize? {
+    private func japaneseLengthSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
         var input = StandardOutputFontTokens(symbols: symbols)
         guard input.take(.control("@setfontsize")), input.argument() == [.control("normalsize")],
-              let request = input.bracedArgument(), let baseline = input.bracedArgument(),
-              let size = japaneseLength(request), size > 0, size < 2048 * 65536,
+              let request = input.argument(), let baseline = input.bracedArgument(),
+              let size = try japaneseLength(request) ?? standardOutputSizeArgument(request), size > 0, size < 2048 * 65536,
               let leading = japaneseLength(baseline), (1...1_073_741_823).contains(leading),
               isOriginalPrimitive(controlToken("kanjiskip")),
-              input.glue("kanjiskip", fullWidth: true), input.glue("abovedisplayskip"),
+              input.glue("kanjiskip", unit: .zw), input.glue("abovedisplayskip"),
               input.glue("abovedisplayshortskip"), input.glue("belowdisplayshortskip"),
               input.take(.control("belowdisplayskip")), input.take(.control("abovedisplayskip")),
               input.take(.control("let")), input.take(.control("@listi")), input.take(.control("@listI")),
               input.finished() else { return nil }
         return StandardOutputSize(requestSP: size, baselineSP: leading, stock: true, usesJapaneseLengths: true)
+    }
+
+    // A size selector may extend the ordinary NFSS call by assigning
+    // both pTeX spacing glues. Match the whole declaration and its argument
+    // signature. No tokens after the glue values may run unobserved.
+    private func hasJapaneseSpacingSelector() throws -> Bool {
+        guard case .macro(let macro)? = getMeaning(controlToken("@setfontsize")),
+              macro.prefix.isEmpty, macro.delimiters.count == 3, macro.delimiters.allSatisfy(\.isEmpty),
+              macro.optionalFirst == nil, macro.documentArguments == nil, macro.parameterMarkers.isEmpty,
+              !macro.isLong, !macro.isProtected, !macro.isOuter, macro.body.count <= 256,
+              macro.body.allSatisfy({ !$0.protected && !$0.frozenRelax }),
+              isOriginalPrimitive(controlToken("kanjiskip")), isOriginalPrimitive(controlToken("xkanjiskip"))
+        else { return false }
+        let prefix = try Self.standardOutputFontSymbols(
+            #"\@nomath#1\ifx\protect\@typeset@protect\let\@currsize#1\fi\fontsize{#2}{#3}\selectfont"#)
+        let symbols = macro.body.map(\.symbol)
+        guard symbols.starts(with: prefix) else { return false }
+        var input = StandardOutputFontTokens(symbols: symbols, index: prefix.count)
+        return input.glue("kanjiskip", unit: .zw, assignment: true)
+            && input.glue("xkanjiskip", unit: .em, assignment: true) && input.finished()
     }
 
     private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
@@ -488,7 +513,7 @@ extension EngineJob {
            symbols == standardOutputMacroSymbols(expected) {
             return try recognizedJapaneseOutputSize()
         }
-        if engineProfile.isJapanese, let size = japaneseLengthSize(symbols) { return size }
+        if engineProfile.isJapanese, let size = try japaneseLengthSize(symbols) { return size }
         tokens = StandardOutputFontTokens(symbols: symbols)
         let setsCurrentSize = tokens.take(.control("@setfontsize"))
         if setsCurrentSize {
@@ -776,7 +801,10 @@ extension EngineJob {
             }
         }
         let size = try currentStandardOutputSize()
-        if !size.japanese { try requireStandardOutputFontControl("@setfontsize") }
+        if !size.japanese {
+            let spacing = try size.usesJapaneseLengths && hasJapaneseSpacingSelector()
+            if !spacing { try requireStandardOutputFontControl("@setfontsize") }
+        }
         for name in ["set@fontsize", "@nomath", "@@enc@update",
                      "@current@cmd", "@changed@cmd", "@height", "@depth", "@width"] {
             try requireStandardOutputFontControl(name)

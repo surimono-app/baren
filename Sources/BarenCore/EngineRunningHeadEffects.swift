@@ -8,6 +8,39 @@ extension EngineJob {
         }
     }
 
+    // amsmath derives a zero-width strut for the active math size. Its
+    // box register survives the output group. Check the entire operand
+    // sequence, then run the original box commands in the normal scanner.
+    // Do not grant global setbox permission to arbitrary page-style code.
+    private func allowRunningMathStrut() throws -> Bool {
+        guard engineProfile.isJapanese, runningPageFieldDepth != nil,
+              state.globalDefinitions == 0, afterAssignmentToken == nil,
+              (state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true),
+              (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true),
+              case .characterConstant(11)? = getMeaning(controlToken("strutbox")),
+              case .dimensionRegister(13)? = getMeaning(controlToken("normallineskiplimit")),
+              ["hbox", "vbox", "lower", "kern", "copy"].allSatisfy({ isOriginalPrimitive(controlToken($0)) })
+        else { return false }
+        let index: Int
+        switch getMeaning(controlToken("strutbox@")) {
+        case .characterConstant(let register)?, .mathCharacterConstant(let register)?: index = register
+        default: return false
+        }
+        guard index > 51, index <= state.counts[14, default: 0],
+              index >= 256 || index < state.counts[20, default: 0] else { return false }
+        let expected = try Self.standardOutputFontSymbols(
+            #"\strutbox@\hbox{\lower.5\normallineskiplimit\vbox{\kern-\normallineskiplimit\copy\strutbox}}"#)
+        var operands: [TeXToken] = []
+        for symbol in expected {
+            guard let token = try raw(), !token.protected, !token.frozenRelax,
+                  token.symbol == symbol else { return false }
+            operands.append(token)
+        }
+        try push(operands)
+        runningPageStrutRegisters.insert(index)
+        return true
+    }
+
     func checkRunningHeadCommand(_ name: String, global: Bool, at source: SourcePoint) throws {
         if isPackingRunningPageMaterial {
             // Local physical definitions share a font identifier while the
@@ -17,7 +50,7 @@ extension EngineJob {
                 || global && (name == "nullfont" || name == "font") {
                 throw fail("A persistent font assignment in live running material is unsupported", at: source)
             }
-            if global && name == "setbox" {
+            if global && name == "setbox", try !allowRunningMathStrut() {
                 throw fail("A global box assignment in live running material is unsupported", at: source)
             }
             if ["shipout", "baren@standardoutputpage", "output", "newpage", "baren@clearpage", "clearpage", "enddocument"].contains(name) {
