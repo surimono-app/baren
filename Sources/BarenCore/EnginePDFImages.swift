@@ -1,0 +1,146 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// One validated, unmodified, non-interlaced RGB8 PNG in the virtual input.
+/// The same stream can be used by several placements on different pages.
+public struct PageRaster: Codable, Sendable {
+    public let pixelWidth, pixelHeight: Int
+    public let png: Data
+}
+
+/// Origin of an image within a TeX box. Coordinates have the same downward
+/// vertical axis as the rest of the page. A form adds an explicit clip box.
+struct PDFImageBox: Sendable, Equatable {
+    let asset: Int
+    let width, height: Int64
+    let pixelBoxWidth, pixelBoxHeight: Int64
+    var left: Int64 = 0
+    var baseline: Int64 = 0
+    var clips = false
+}
+
+struct PDFImageStore {
+    var assets: [Int: PageRaster] = [:]
+    var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
+    var images: [Int: PDFImageBox] = [:]
+    var forms: [Int: PDFImageBox] = [:]
+    var lastImage = 0
+    var lastForm = 0
+    var decodedBytes = 0
+    var count: Int { images.count + forms.count }
+}
+
+extension EngineJob {
+    private func nextImageID(at point: SourcePoint) throws -> Int {
+        // A page, a destination or an open action can allocate writer objects
+        // whose numbers Baren does not model. Never manufacture an identifier.
+        try advanceLayoutProbe()
+        guard pageProbe?.physicalShipoutCount == 0, !firstPhysicalShipoutHookChecked,
+              pdfCatalogView?.destination == nil, pdfImages.count < 4096 else {
+            throw fail("PDF image object numbering after shipout or outside the supported range is unsupported", at: point)
+        }
+        return pdfResources.reserved + pdfImages.count + 1
+    }
+
+    func scanPDFImage(at point: SourcePoint) throws {
+        guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode else {
+            throw fail("A PDF image in this output context is unsupported", at: point)
+        }
+        if try glueKeyword("attr") {
+            guard try expandedPDFText().isEmpty else { throw fail("PDF image attributes are unsupported", at: point) }
+        }
+        if try glueKeyword("page") {
+            guard try integer() == 1 else { throw fail("Only page 1 of a PNG image is supported", at: point) }
+        }
+        for keyword in ["mediabox", "cropbox", "bleedbox", "trimbox", "artbox"] {
+            if try glueKeyword(keyword) { break }
+        }
+        guard let input = try pdfFileInput(deferBranchAt: nil) else {
+            throw fail("Missing PDF image input", at: point)
+        }
+        let bytes: Data
+        switch input.file {
+        case .bytes(let data), .decodedUTF8(_, let data): bytes = data
+        case .text: throw fail("Expected a binary RGB PNG input", at: point)
+        }
+        let id = try nextImageID(at: point)
+        let asset: Int, width: Int64, height: Int64
+        do {
+            let density = state.pdfIntegerParameters.imageResolution
+            if let known = pdfImages.validated[bytes] {
+                asset = known.id
+                (width, height) = try known.metrics.dimensions(fallbackDPI: density)
+            } else {
+                let png = try RGBPNG(Array(bytes), remaining: ProjectInputs.jobLimit - pdfImages.decodedBytes)
+                let metrics = png.metrics
+                (width, height) = try metrics.dimensions(fallbackDPI: density)
+                asset = id
+                pdfImages.decodedBytes += png.scanlineBytes
+                pdfImages.validated[bytes] = (id, metrics)
+                pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: bytes)
+            }
+        } catch let error as BarenError {
+            throw fail(error.description, at: point)
+        }
+        pdfImages.images[id] = PDFImageBox(asset: asset, width: width, height: height,
+                                          pixelBoxWidth: width, pixelBoxHeight: height)
+        pdfImages.lastImage = id
+    }
+
+    func scanPDFImageForm(at point: SourcePoint) throws {
+        let index = try boxIndex()
+        guard !inMathMode, !isPackingRunningHead, !isPackingStandardOutputLayer,
+              let box = state.boxes[index], box.verticalList == nil, box.depth == 0,
+              box.width > 0, box.height > 0, box.writes.isEmpty, box.rawWrites.isEmpty,
+              box.trailingAdjustments.isEmpty else {
+            throw fail("Expected a horizontal image box with zero depth for a PDF form", at: point)
+        }
+        let id = try nextImageID(at: point)
+        guard let layout = pageProbe else { throw fail("Missing PDF form material", at: point) }
+        let page = try layout.storedBoxPage(box, role: "body")
+        guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false,
+              page.rules.count == 1, let marker = page.rules.first,
+              case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips,
+              page.paintOrder?.allSatisfy({ $0.kind == "rule" && $0.index == 0 }) != false else {
+            throw fail("Only one untransformed RGB PNG is supported in a PDF form", at: point)
+        }
+        takeBox(index)
+        pdfImages.forms[id] = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
+                                         pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
+                                         left: marker.xSP, baseline: marker.ySP, clips: true)
+        pdfImages.lastForm = id
+    }
+
+    func referencePDFImage(form: Bool, at point: SourcePoint) throws {
+        let id = try integer()
+        guard let box = form ? pdfImages.forms[id] : pdfImages.images[id] else {
+            throw fail("Unknown PDF image or form reference", at: point)
+        }
+        guard !inMathMode, !isPackingRunningHead, !isPackingStandardOutputLayer, try inHorizontalList() else {
+            throw fail("A PDF image reference requires a horizontal list", at: point)
+        }
+        emit(.pgfSpecial(PGFSpecial(body: .pdfImage(box), source: point), point))
+    }
+}
+
+extension PageDocument {
+    mutating func bindImages(_ resources: PDFImageStore) throws {
+        var assets: [String: PageRaster] = [:]
+        var count = 0
+        for page in pages {
+            guard let images = page.images else { continue }
+            count += images.count
+            guard count <= 16_384 else { throw BarenError("Too many PNG placements") }
+            for image in images where assets[image.asset] == nil {
+                guard let id = Int(image.asset.dropFirst(3)), let raster = resources.assets[id] else {
+                    throw BarenError("Missing PNG resource")
+                }
+                assets[image.asset] = raster
+            }
+        }
+        if !assets.isEmpty { rasterImages = assets }
+    }
+}

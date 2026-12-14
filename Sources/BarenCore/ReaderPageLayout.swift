@@ -136,7 +136,7 @@ struct ReaderPageFrame {
             let anchors = page.anchors.map { PageAnchor(id: $0.id, xSP: physical($0.xSP), ySP: physical($0.ySP)) }
             return BarenPage(widthSP: width, heightSP: height, runs: runs, rules: rules, anchors: anchors,
                              paintOrder: page.paintOrder, paths: page.paths?.map { $0.mapDimensions(physical) },
-                             dviBoxRanges: page.dviBoxRanges)
+                             images: page.images?.map { $0.mapDimensions(physical) }, dviBoxRanges: page.dviBoxRanges)
         }
         return PageDocument(version: original.version, units: original.units, producer: original.producer,
                             pages: pages, inputs: original.inputs, messages: original.messages,

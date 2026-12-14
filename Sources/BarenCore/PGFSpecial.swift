@@ -10,10 +10,17 @@ public struct PGFSpecial: Sendable, Equatable {
         case draw([PGFCommand])
         case pdfLiteral([PDFDrawing])
         case pageTransform(GraphicsTransformSpecial)
+        case pdfImage(PDFImageBox)
     }
     let body: Body
     let source: SourcePoint
 
+    var isPagePlacement: Bool {
+        switch body {
+        case .pageTransform, .pdfImage: return true
+        default: return false
+        }
+    }
     var isPageTransform: Bool { if case .pageTransform = body { return true }; return false }
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> PGFSpecial? {

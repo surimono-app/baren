@@ -1303,7 +1303,20 @@ struct ParagraphLayout {
         case let .colorSpecial(instruction, source):
             addMark(.color(instruction), source: source)
         case let .pgfSpecial(instruction, source):
-            addMark(.pgf(instruction), source: source)
+            if case .pdfImage(let image) = instruction.body {
+                try settleStockGlyphs(tailOnly: true)
+                appendPendingDisplacement(at: source)
+                var box = MathBox(widthSP: image.width, ascentSP: image.height)
+                box.addRule(MathRule(xSP: 0, ySP: 0, widthSP: 0, heightSP: 0, pgf: instruction))
+                word.fragments.append(Fragment(formula: InlineFormula(box, surround: 0), text: "",
+                                               source: source, link: nil, size: size, width: image.width))
+                word.width += image.width
+                word.height = max(word.height, image.height)
+                lastHorizontalGlue = nil
+                ignoreFollowingSpaces = false
+            } else {
+                addMark(.pgf(instruction), source: source)
+            }
         case let .dviPaperSpecial(instruction, source):
             addMark(.dviPaper(instruction), source: source)
         case let .documentViewSpecial(instruction, source):

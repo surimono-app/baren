@@ -55,7 +55,9 @@ extension EngineJob {
     func isBuiltin(_ name: String) -> Bool {
         if engineProfile == .pdfTeX, name == "pdfcolorstack" || name == "pdfsave" || name == "pdfrestore" || name == "pdfsetmatrix" ||
             name == "pdfcatalog" || name == "pdfdest" || name == "pdfliteral" || name == "pdfobj" ||
-            name == "pdflastobj" || name == "pdfpageresources" { return true }
+            name == "pdflastobj" || name == "pdfpageresources" || name == "pdfximage" ||
+            name == "pdflastximage" || name == "pdflastximagepages" || name == "pdfrefximage" ||
+            name == "pdfxform" || name == "pdflastxform" || name == "pdfrefxform" { return true }
         if engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" || PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil) { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
@@ -1272,7 +1274,13 @@ extension EngineJob {
                     throw fail("Expected a braced PDF matrix", at: t.point)
                 }
                 let payload = try spellTokens(expandList(groupBody()))
-                operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
+                do {
+                    operation = try GraphicsTransformSpecial.pdfMatrix(payload, at: t.point)
+                } catch {
+                    guard !pdfImages.images.isEmpty, payload.utf8.count <= 1024,
+                          let matrix = PDFRasterMatrix(payload) else { throw error }
+                    operation = .imageMatrix(matrix)
+                }
                 try observePDFDestinationFeature(.matrix, at: t.point)
             }
             let node = GraphicsTransformSpecial(body: operation, source: t.point)
@@ -1573,6 +1581,10 @@ extension EngineJob {
             }
         case "pdfcatalog" where engineProfile == .pdfTeX:
             try scanPDFCatalog(at: t.point)
+        case "pdfximage" where engineProfile == .pdfTeX: try scanPDFImage(at: t.point)
+        case "pdfxform" where engineProfile == .pdfTeX: try scanPDFImageForm(at: t.point)
+        case "pdfrefximage" where engineProfile == .pdfTeX: try referencePDFImage(form: false, at: t.point)
+        case "pdfrefxform" where engineProfile == .pdfTeX: try referencePDFImage(form: true, at: t.point)
         case "pdfobj" where engineProfile == .pdfTeX:
             try scanPDFObject(immediate: false, at: t.point)
         case "immediate":

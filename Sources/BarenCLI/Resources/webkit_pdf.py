@@ -20,6 +20,16 @@ return (async () => {
 await document.fonts.ready;
 await new Promise(requestAnimationFrame);
 await Promise.all(Array.from(document.images, image => image.decode()));
+// SVG images are not in document.images. Check the same resources before
+// both static and dynamic printing, even if several placements share one.
+await Promise.all(Array.from(document.querySelectorAll('svg image[data-baren-raster]'), async node => {
+    const url = node.getAttribute('href');
+    if (!url || !url.startsWith('data:image/png;base64,')) throw Error('Invalid embedded PNG');
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+}));
+if (document.documentElement.dataset.barenStatus === 'error') throw Error('Baren rendering failed');
 await document.fonts.ready;
 await new Promise(requestAnimationFrame);
 const pages = Array.from(document.querySelectorAll('[data-baren-page]'));

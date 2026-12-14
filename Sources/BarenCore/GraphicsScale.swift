@@ -75,6 +75,16 @@ struct PageGraphicsTransform {
         return result
     }
 
+    func imagePoint(_ point: (Double, Double)) throws -> PageImage.Point {
+        let turned = PDFRasterMatrix.rotate(turn).point(point.0, point.1)
+        func component(_ coordinate: Double, plus offset: Int64) throws -> Int64 {
+            let value = ((coordinate * Double(n) + Double(offset)) / Double(d)).rounded()
+            guard abs(value) < 1_073_741_824 else { throw BarenError("PDF image outside the TeX coordinate range") }
+            return Int64(value)
+        }
+        return try PageImage.Point(xSP: component(turned.0, plus: x), ySP: component(turned.1, plus: y))
+    }
+
     func point(_ px: Int64, _ py: Int64) throws -> (x: Int64, y: Int64) {
         let v = turn.vector(px, py)
         return try (projected(v.x, offset: x), projected(v.y, offset: y))

@@ -283,6 +283,7 @@ final class EngineJob {
     var runningPageResetAssignment: String?
     var runningPageResetTargets: Set<String> = []
     var pdfResources = PDFPageResources()
+    var pdfImages = PDFImageStore()
     var pdfCatalogView: DocumentView?
     var pdfDestinationFeatures: PDFDestinationFeatures = []
     var preamble = false

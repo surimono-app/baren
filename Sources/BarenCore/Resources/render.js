@@ -166,8 +166,9 @@
   }
   // A fixed-sheet print host already owns the paper and hardware margins.
   // Keep its sizing opt-in. The ordinary browser and PDF routes need @page.
-  let activePaper;
+  let activePaper, imageNotice;
   function prepareForHostPrint({widthBP, heightBP, pixelsPerPoint}) {
+    if (document.documentElement.dataset.barenStatus !== "ready") throw new Error("Page resources are not ready");
     const paper = activePaper;
     if (!paper || !paper.size || !paper.count || paper.container.id !== "pages" ||
         paper.container.children.length !== paper.count) throw new Error("Expected one fixed paper size");
@@ -217,6 +218,48 @@
     }
     const occupiedIDs = new Set(doc.pages.flatMap(page => (page.anchors || []).map(anchor => String(anchor.id))));
     const driver = driverTargets(doc, occupiedIDs);
+    // Put each original PNG in one definition. A manuscript may ship an
+    // object many times. Never copy a data URL for each placement.
+    const rasters = new Map();
+    const imageLoads = [];
+    let imageSerial = 0, imageCount = 0, decodedBytes = 0, encodedBytes = 0;
+    const rasterTable = doc.rasterImages ?? {};
+    if (typeof rasterTable !== "object" || Array.isArray(rasterTable)) throw new Error("Invalid PNG table");
+    function imageID() {
+      let id;
+      do { id = "baren-png-" + (++imageSerial); } while (occupiedIDs.has(id));
+      return id;
+    }
+    function rasterDefinition(svg, asset) {
+      if (rasters.has(asset)) return rasters.get(asset);
+      if (typeof asset !== "string" || !/^png[1-9][0-9]{0,4}$/.test(asset) ||
+          !Object.hasOwn(rasterTable, asset) || rasters.size >= 4096) throw new Error("Missing PNG resource");
+      const {pixelWidth:w, pixelHeight:h, png} = rasterTable[asset];
+      if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 1 || h < 1 ||
+          (decodedBytes += (3*w+1)*h) > 8388608 || typeof png !== "string" ||
+          png.length < 60 || png.length > 1398104 || png.length % 4 !== 0 ||
+          (encodedBytes += png.length) > 11200000 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(png) ||
+          !png.startsWith("iVBORw0KGgoAAAANSUhEUg")) throw new Error("Invalid PNG resource");
+      // Also check the fixed IHDR fields in the browserless renderer. The
+      // compiler validates all chunks, their CRCs, the zlib stream and filters.
+      const digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      function byte(offset) {
+        const bit = offset * 8, start = Math.floor(bit / 6);
+        const pair = digits.indexOf(png[start]) * 64 + digits.indexOf(png[start + 1]);
+        return (pair >> (4 - bit % 6)) & 255;
+      }
+      function word(i) { return byte(i)*16777216 + byte(i+1)*65536 + byte(i+2)*256 + byte(i+3); }
+      if (word(16) !== w || word(20) !== h || word(24) !== 0x08020000 || byte(28) !== 0) {
+        throw new Error("Unexpected PNG format or dimensions");
+      }
+      const id = imageID(), href = "data:image/png;base64," + png;
+      if (typeof Image === "function") imageLoads.push(href);
+      const defs = make("defs");
+      defs.append(make("image", {id, width:1, height:1, preserveAspectRatio:"none", href, "data-baren-raster":asset}));
+      svg.append(defs);
+      rasters.set(asset, id);
+      return id;
+    }
     let clipSerial = 0;
     doc.pages.forEach((page, idx) => {
       const layoutWidth = paperExtent(page.widthSP, "paper width"), layoutHeight = paperExtent(page.heightSP, "paper height");
@@ -501,10 +544,39 @@
         }
         groupGlyph(r, attrs, {x, y});
       }
+      const images = page.images ?? [];
+      if (!Array.isArray(images)) throw new Error("Invalid image list");
+      const placed = new Set();
+      function addImage(index) {
+        if (!Number.isSafeInteger(index) || index < 0 || index >= images.length ||
+            placed.has(index) || ++imageCount > 16384) throw new Error("Invalid PNG placement");
+        placed.add(index);
+        const image = images[index];
+        const anchor = p => [unit(p.xSP, "image x"), unit(p.ySP, "image y")];
+        const [x, y] = anchor(image.topLeft);
+        const [right, top] = anchor(image.topRight), [left, bottom] = anchor(image.bottomLeft);
+        const a = right - x, b = top - y, c = left - x, d = bottom - y;
+        if (a*d - b*c === 0) throw new Error("Collapsed PNG placement");
+        const group = make("g", {"data-baren-image":index, transform:"matrix(" + [a,b,c,d,x,y].join(" ") + ")"});
+        if (image.clip != null) {
+          const clip = image.clip, id = imageID();
+          const w = integer(clip.sourceWidthSP,"source width"), h = integer(clip.sourceHeightSP,"source height");
+          const width = integer(clip.widthSP,"clip width"), height = integer(clip.heightSP,"clip height");
+          if ([w,h,width,height].some(n => n <= 0)) throw new Error("Invalid image clip");
+          const cp = make("clipPath", {id, clipPathUnits:"userSpaceOnUse"});
+          cp.append(make("rect", {x:integer(clip.xSP,"clip x")/w, y:integer(clip.ySP,"clip y")/h,
+                                  width:width/w, height:height/h}));
+          const defs = make("defs"); defs.append(cp); svg.append(defs);
+          group.setAttribute("clip-path", "url(#" + id + ")");
+        }
+        group.append(make("use", {href:"#" + rasterDefinition(svg, image.asset)}));
+        svg.append(group);
+      }
       if (Array.isArray(page.paintOrder)) {
         for (const item of page.paintOrder) {
           if (item.kind === "rule") addRule(page.rules[item.index]);
           else if (item.kind === "run") addRun(page.runs[item.index]);
+          else if (item.kind === "image") { endLine(); addImage(item.index); }
           else if (item.kind === "path") { endLine(); addPath(page.paths[item.index]); }
           else throw new Error("Unknown paint operation");
         }
@@ -512,9 +584,11 @@
         for (const r of page.rules || []) addRule(r);
         for (const r of page.runs) addRun(r);
       }
+      if (placed.size !== images.length) throw new Error("Missing image in paint order");
       retainEmptyPrintLines();
       output.append(sheet);
     });
+    if (rasters.size !== Object.keys(rasterTable).length) throw new Error("Unused PNG resource");
     driver.finish();
     let style = document.getElementById("baren-paper-style");
     if (!style) { style = document.createElement("style"); style.id = "baren-paper-style"; document.head.append(style); }
@@ -527,7 +601,24 @@
     container.replaceChildren(output);
     activePaper = {container, style, fontCSS, documentCSS, count: doc.pages.length,
                    size: sizes.size === 1 ? sizes.values().next().value : null};
-    document.documentElement.dataset.barenStatus = "ready";
+    if (imageNotice) { imageNotice.remove(); imageNotice = undefined; }
+    const drawing = activePaper;
+    document.documentElement.dataset.barenStatus = imageLoads.length ? "loading" : "ready";
+    // Validate the whole drawing before starting asynchronous decodes.
+    if (imageLoads.length) Promise.all(imageLoads.map(async href => {
+      const bitmap = new Image();
+      bitmap.src = href;
+      await bitmap.decode();
+    })).then(() => {
+      if (drawing === activePaper) document.documentElement.dataset.barenStatus = "ready";
+    }, () => {
+      if (drawing !== activePaper) return;
+      document.documentElement.dataset.barenStatus = "error";
+      imageNotice = document.createElement("p");
+      imageNotice.id = "notice";
+      imageNotice.textContent = "Could not load an embedded PNG";
+      document.body.append(imageNotice);
+    });
   }
   window.BarenRenderer = {draw, prepareForHostPrint, restoreDocumentPaper};
   const embedded = document.getElementById("baren-document");

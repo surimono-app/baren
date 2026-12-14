@@ -79,7 +79,7 @@ extension EngineJob {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
         // An open action allocates writer objects while being scanned.
-        if !immediate, preamble, pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
+        if !immediate, preamble, pdfImages.count == 0, pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }
             pdfResources.reserved += 1

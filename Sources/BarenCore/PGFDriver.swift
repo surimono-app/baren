@@ -123,7 +123,7 @@ struct PGFDriver {
         var ruleIndices: [Int] = []
         for rule in page.rules {
             ruleIndices.append(rules.count)
-            if rule.pgf == nil || rule.pgf?.isPageTransform == true { rules.append(rule) }
+            if rule.pgf == nil || rule.pgf?.isPagePlacement == true { rules.append(rule) }
         }
         for step in order {
             if !picture, !suspendedPictures.isEmpty, step.kind != "rule" {
@@ -188,7 +188,11 @@ struct PGFDriver {
                 default: break // The transform pass validates pairing and origins.
                 }
             }
-            guard let special = marker.pgf, !special.isPageTransform else {
+            if let special = marker.pgf, case .pdfImage = special.body,
+               section || picture || !suspendedPictures.isEmpty {
+                throw EngineDiagnostic(point: special.source, reason: "PDF image in a PGF picture is unsupported")
+            }
+            guard let special = marker.pgf, !special.isPagePlacement else {
                 guard picture || suspendedPictures.isEmpty else {
                     throw error("DVI metadata during an incomplete nested PGF picture")
                 }
@@ -206,7 +210,7 @@ struct PGFDriver {
             source = special.source
             try charge(1)
             switch special.body {
-            case .pageTransform: break // Resolved after vector paths have been painted.
+            case .pageTransform, .pdfImage: break // Resolved after vector paths have been painted.
             case .setup: break
             case .object: break
             case .resetTextColorProcedures:

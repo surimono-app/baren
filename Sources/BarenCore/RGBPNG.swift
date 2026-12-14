@@ -2,10 +2,27 @@
 // and scanline stream with bounded memory before it can enter a document.
 // Specification: https://www.w3.org/TR/png-3/
 struct RGBPNG {
-    let width: Int
-    let height: Int
-    let dpiX: Int64
-    let dpiY: Int64
+    /// Preserve the file's density separately from the current pdfTeX
+    /// register. A new image object can refer to previously validated bytes.
+    struct Metrics {
+        let width, height: Int
+        let dpiX, dpiY: Int64
+
+        func dimensions(fallbackDPI: Int64) throws -> (width: Int64, height: Int64) {
+            func size(_ pixels: Int, _ dpi: Int64) throws -> Int64 {
+                let value = (Int64(pixels) * 7227 * 65536 + dpi * 50) / (dpi * 100)
+                guard value > 0 && value <= 1_073_741_823 else {
+                    throw BarenError("PNG natural dimension exceeds TeX range")
+                }
+                return value
+            }
+            let fallback = fallbackDPI <= 0 ? 72 : min(65535, fallbackDPI)
+            return try (size(width, dpiX == 0 ? fallback : dpiX),
+                        size(height, dpiY == 0 ? fallback : dpiY))
+        }
+    }
+
+    let metrics: Metrics
     let scanlineBytes: Int
     let pixels: [UInt8]
 
@@ -24,7 +41,7 @@ struct RGBPNG {
         return value ^ UInt32.max
     }
 
-    init(_ data: [UInt8], fallbackDPI: Int64 = 72, remaining: Int = ProjectInputs.jobLimit) throws {
+    init(_ data: [UInt8], remaining: Int = ProjectInputs.jobLimit) throws {
         guard data.count <= ProjectInputs.fileLimit,
               data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
             throw BarenError("Expected a PNG image within the file limit")
@@ -88,30 +105,12 @@ struct RGBPNG {
             offset = end + 4
         }
         guard sawEnd else { throw BarenError("Missing PNG end chunk") }
-        if x == 0 {
-            x = fallbackDPI <= 0 ? 72 : min(65535, fallbackDPI)
-            y = x
-        }
-        self.width = width
-        self.height = height
-        dpiX = x
-        dpiY = y
+        metrics = Metrics(width: width, height: height, dpiX: x, dpiY: y)
         scanlineBytes = (3 * width + 1) * height
         var stream = try PNGInflate(compressed)
         var filtered = try stream.decode(expected: scanlineBytes)
         try Self.reconstruct(&filtered, stride: width * 3, rows: height)
         pixels = filtered
-    }
-
-    func dimensions() throws -> (width: Int64, height: Int64) {
-        func size(_ pixels: Int, _ dpi: Int64) throws -> Int64 {
-            let value = (Int64(pixels) * 7227 * 65536 + dpi * 50) / (dpi * 100)
-            guard value > 0 && value <= 1_073_741_823 else {
-                throw BarenError("PNG natural dimension exceeds TeX range")
-            }
-            return value
-        }
-        return try (size(width, dpiX), size(height, dpiY))
     }
 
     // Decode in place. The three predictor bytes always come from the
