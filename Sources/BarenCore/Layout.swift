@@ -565,7 +565,7 @@ struct ParagraphLayout {
             case .pgf(let special):
                 if case .object = special.body { continue }
                 return "a PGF special; pending nodes: " + emptyCustomOutputPendingKinds
-            case .dviPaper: return "a paper special; pending nodes: " + emptyCustomOutputPendingKinds
+            case .dviPaper, .documentView: continue
             case .anchor, .leadingDestination: return "a destination anchor; pending nodes: " + emptyCustomOutputPendingKinds
             default: return "a layout mark; pending nodes: " + emptyCustomOutputPendingKinds
             }
@@ -584,6 +584,7 @@ struct ParagraphLayout {
             case .color: kind = "color"
             case .pgf: kind = "PGF"
             case .dviPaper: kind = "paper"
+            case .documentView: kind = "document view"
             case .anchor, .leadingDestination: kind = "anchor"
             default: kind = "layout mark"
             }
@@ -601,6 +602,8 @@ struct ParagraphLayout {
             case .write(let id): nodes.append(.deferredIO(id, savesPosition: false, source))
             case .savePosition(let id): nodes.append(.deferredIO(id, savesPosition: true, source))
             case .positionedSpecial(let value): nodes.append(.positionedSpecial(value, source))
+            case .dviPaper(let paper): nodes.append(.pageSpecial(.paper(paper)))
+            case .documentView(let view): nodes.append(.pageSpecial(.view(view)))
             case .color(let instruction): nodes.append(.color(instruction, source))
             case .pgf(let special):
                 guard case .object = special.body else { throw BarenError("Unsupported PGF node in an empty custom-output prefix") }
@@ -7343,6 +7346,21 @@ extension ParagraphLayout {
         observeVerticalNode(13, penalty: PageBreakCost.forbidden)
     }
 
+    // A declaration preceding body material belongs to the next text
+    // column, even if one or more float-only columns ship ahead of it.
+    private mutating func takePendingPageDeclarations() -> [LayoutMark] {
+        var declarations: [LayoutMark] = []
+        var other: [LayoutMark] = []
+        for mark in pendingMarks {
+            switch mark {
+            case .dviPaper, .documentView: declarations.append(mark)
+            default: other.append(mark)
+            }
+        }
+        if !declarations.isEmpty { pendingMarks = other }
+        return declarations
+    }
+
     private mutating func completePendingSheet() throws {
         if columnHeading != nil, firstColumn == nil, needPage {
             try ensurePage(preparingFloats: false)
@@ -7355,6 +7373,11 @@ extension ParagraphLayout {
         // empty right column. A newpage by itself only advances one column.
         pages.append(BarenPage(widthSP: paperWidth, heightSP: paperHeight))
         hasBody = false
+        // A blank partner is still a text column. Its empty box consumes
+        // leading declarations, unlike a column built only from floats.
+        for mark in takePendingPageDeclarations() {
+            placeMark(mark, at: left, y: top - firstBaselineOffset)
+        }
         // The kernel completes the right column with an empty box. Its
         // zero height still admits topskip into the new column's page_total.
         let emptyColumn = try StandardOutputDimensions(goal: pageGoal, total: max(0, firstBaselineOffset),
@@ -7412,6 +7435,15 @@ extension ParagraphLayout {
         }
         let height = spanning ? textHeight : bodyColumnHeight
         var adjustment = LineGlueAdjustment(shortfallSP: height - natural, elasticity: elasticity)
+        // A float page ships the selected boxes only. Page declarations on
+        // the outer list stay ahead of the next body box. Those *in* the
+        // float travel with its own material and must not be deferred.
+        let bodyDeclarations = needPage || pages.isEmpty ? takePendingPageDeclarations() : []
+        // A newly built float page drains the other pending marks. Return
+        // the deferred prefix ahead of anything added during shipout.
+        defer {
+            if !bodyDeclarations.isEmpty { pendingMarks.insert(contentsOf: bodyDeclarations, at: 0) }
+        }
         try ensurePage(preparingFloats: false)
         let page = pages.count - 1
         var y = try top - firstBaselineOffset + adjustment.width(of: topGlue)

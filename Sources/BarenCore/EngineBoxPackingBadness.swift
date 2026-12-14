@@ -50,7 +50,7 @@ extension EngineJob {
             case .rule(_, let height, let depth, _): natural += height + depth
             case .glue(let glue, _): natural += glue.widthSP; elasticity.add(glue)
             case .kern(let width): natural += width
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pgfDeclaration: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pageSpecial, .pgfDeclaration: break
             }
         }
         lastBoxPacking = .known(try elasticity.packingBadness(

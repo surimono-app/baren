@@ -431,7 +431,7 @@ extension EngineJob {
         }
         for node in explicitOutput.page.prefix(firstIndex - 1) {
             switch node {
-            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
+            case .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration: break
             default: throw fail("Restoring standard output with an unsupported custom-page prefix")
             }
         }
@@ -439,7 +439,7 @@ extension EngineJob {
         // path. A still-unprocessed box list has different build_page timing.
         for node in explicitOutput.contributions {
             switch node {
-            case .glue, .kern, .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
+            case .glue, .kern, .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration: break
             default: throw fail("Restoring standard output with unprocessed custom page boxes is unsupported")
             }
         }
@@ -628,7 +628,7 @@ extension EngineJob {
                 }
             case .destination:
                 throw fail("A destination in a custom output page is unsupported")
-            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration:
+            case .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration:
                 explicitOutput.page.append(item)
             case .previousDepth:
                 throw EngineDiagnostic(point: source, reason: "Deferred depth changes in custom output pages are unsupported")
@@ -645,6 +645,9 @@ extension EngineJob {
                 work.append(contentsOf: returned.reversed())
             }
         }
+        // A callback may restore the standard output routine and leave
+        // declarations ahead of the next page in the returned material.
+        if state.customOutputAt == nil { restoreUnboxedPageSpecials() }
         return true
     }
 
@@ -664,7 +667,7 @@ extension EngineJob {
 
     private var explicitOutputPrecedesBreak: Bool {
         switch explicitOutput.page.last {
-        case .box?, .rule?, .mark?, .deferredIO?, .color?, .positionedSpecial?, .pgfDeclaration?: return true
+        case .box?, .rule?, .mark?, .deferredIO?, .color?, .positionedSpecial?, .pageSpecial?, .pgfDeclaration?: return true
         default: return false
         }
     }
@@ -742,6 +745,23 @@ extension EngineJob {
         return material.verticalList ?? []
     }
 
+    // A list containing only page declarations has no box, top skip or
+    // captured page dimensions. Move it back to the ordinary vertical list
+    // when the callback changes or clearpage is about to pack its empty box.
+    // The declarations may still be discarded by that next output routine.
+    func restoreUnboxedPageSpecials() {
+        guard explicitOutput.hasPending, !explicitOutput.hasBox,
+              explicitOutput.activeDimensions == nil, !explicitOutput.clearingEmptyPage,
+              !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return }
+        let nodes = explicitOutput.page + explicitOutput.contributions
+        guard nodes.allSatisfy({ if case .pageSpecial = $0 { return true }; return false }) else { return }
+        explicitOutput.page.removeAll(keepingCapacity: true)
+        explicitOutput.contributions.removeAll(keepingCapacity: true)
+        explicitOutput.tracksListTail = false
+        explicitOutput.lastExamined = ExplicitOutputListTail()
+        for case .pageSpecial(let value) in nodes { emit(value.event) }
+    }
+
     func prepareExplicitOutputText(at source: SourcePoint) throws {
         guard explicitOutput.tracksListTail, explicitOutput.activeDimensions == nil,
               !scanningInternalVerticalList, !inRestrictedHorizontalBox else { return }
@@ -756,6 +776,7 @@ extension EngineJob {
             case let .mark(mark, point): emit(.primitiveMark(mark, point))
             case let .color(instruction, point): emit(.colorSpecial(instruction, point))
             case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
+            case .pageSpecial(let value): emit(value.event)
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             default: throw fail("Unprocessed custom output material")
             }

@@ -483,6 +483,7 @@ extension EngineJob {
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
             case .destination(_, let source): throw fail("A destination in a display alignment is unsupported", at: source)
             case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
+            case .pageSpecial(let value): emit(value.event)
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case let .rule(ruleWidth, height, depth, source):
                 let id = allocateBoxID()

@@ -399,6 +399,7 @@ extension EngineJob {
         if state.indentAfterHeading != previous.indentAfterHeading { emit(.changeFollowingIndent(previous.indentAfterHeading)) }
         if state.plainFolio != previous.plainFolio { emitPlainFolio(previous.plainFolio, once: false) }
         if state.customOutputAt != previous.customOutputAt {
+            if previous.customOutputAt == nil { restoreUnboxedPageSpecials() }
             emit(.outputParameter(.customRoutine(previous.customOutputAt), global: false))
         }
         if state.holdingInserts != previous.holdingInserts {
@@ -1334,16 +1335,13 @@ extension EngineJob {
                 if try !queueExplicitOutputNode(.positionedSpecial(.hyperref(value), t.point), at: t.point) {
                     emit(.positionedSpecial(.hyperref(value), t.point))
                 }
-            } else if let paper = try dviPaperSpecial(payload, at: t.point) {
-                guard !isPackingRunningHead else { throw fail("A papersize special inside a running head is unsupported", at: t.point) }
-                guard engineProfile.usesPDFTeXPrimitives else {
-                    throw fail("Direct papersize special requires the latex or pdflatex profile")
+            } else if let value = try pageSpecial(payload, at: t.point) {
+                // A declaration alone does not start a custom page. Leave
+                // it on the outer list until a box chooses an output path.
+                // A live explicit page already owns its vertical material.
+                if try !explicitOutput.hasPending || !queueExplicitOutputNode(.pageSpecial(value), at: t.point) {
+                    emit(value.event)
                 }
-                emit(.dviPaperSpecial(paper, t.point))
-            } else if let instruction = try DocumentViewSpecial.parse(payload, at: t.point) {
-                emit(.documentViewSpecial(instruction, t.point))
-            } else if let instruction = try DocumentViewSpecial.parseEmptyCatalogPut(payload, at: t.point) {
-                emit(.documentViewSpecial(instruction, t.point))
             } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {

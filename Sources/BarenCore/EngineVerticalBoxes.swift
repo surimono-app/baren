@@ -77,6 +77,7 @@ enum PackedVerticalNode: Sendable {
     case color(DVIColorSpecial, SourcePoint)
     case positionedSpecial(PositionedDVISpecial, SourcePoint)
     case destination(String, SourcePoint)
+    case pageSpecial(VerticalPageSpecial)
     case pgfDeclaration(PGFSpecial)
 }
 
@@ -380,6 +381,7 @@ extension EngineJob {
             case let .color(instruction, source): emit(.colorSpecial(instruction, source))
             case .destination(_, let source): throw fail("Unboxing a packed destination onto the outer vertical list is unsupported", at: source)
             case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
+            case .pageSpecial(let value): emit(value.event)
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             case .penalty(let penalty): emit(.penalty(penalty, point))
             case .previousDepth(let depth): emit(.setPreviousDepth(depth, point))
@@ -481,6 +483,8 @@ extension EngineJob {
                         throw fail("A hyperref position in a running head is unsupported", at: token.point)
                     }
                     verticalBoxLevels[level].nodes.append(.positionedSpecial(.hyperref(value), token.point))
+                } else if let value = try pageSpecial(payload, at: token.point) {
+                    verticalBoxLevels[level].nodes.append(.pageSpecial(value))
                 } else if let instruction = try driverColorSpecial(payload, at: token.point) {
                     verticalBoxLevels[level].nodes.append(.color(instruction, token.point))
                 } else if let special = try PGFSpecial.parse(payload, at: token.point),
@@ -618,7 +622,7 @@ extension EngineJob {
                 depth = 0
                 elasticity.add(glue)
             case .kern(let amount): total += amount; depth = 0
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pgfDeclaration: break
+            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pageSpecial, .pgfDeclaration: break
             }
         }
         depth = min(depth, maxDepth)
@@ -680,6 +684,9 @@ extension EngineJob {
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .positionedSpecial(let value, let point):
                 let carrier = verticalSpecialMaterial(value, at: point)
+                parts.append(try positioned(carrier, shift: y, stored: true))
+            case .pageSpecial(let value):
+                let carrier = verticalMarkerMaterial(value.event, at: value.source)
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .pgfDeclaration(let special):
                 let carrier = verticalPGFDeclarationMaterial(special)

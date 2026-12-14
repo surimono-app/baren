@@ -142,8 +142,6 @@ struct NativeColumnMaterial {
             case .mark(.footnote, _): return "A footnote insertion has no native column node handoff"
             case .mark(.float, _): return "A float has no native column node handoff"
             case .mark(.pageMark(.running), _): return "A legacy running mark has no TeX mark node"
-            case .mark(.dviPaper, _), .mark(.documentView, _):
-                return "This vertical special has no packed native column node"
             case .mark(.pgf(let special), _):
                 if case .object = special.body { return nil }
                 return "A non-declaration PGF special has no native column node handoff"
@@ -207,6 +205,8 @@ struct NativeColumnMaterial {
                 case .savePosition(let id): result.append(.deferredIO(id, savesPosition: true, source))
                 case .anchor(let name), .leadingDestination(let name, _): result.append(.destination(name, source))
                 case .positionedSpecial(let value): result.append(.positionedSpecial(value, source))
+                case .dviPaper(let paper): result.append(.pageSpecial(.paper(paper)))
+                case .documentView(let view): result.append(.pageSpecial(.view(view)))
                 case .color(let value): result.append(.color(value, source))
                 case .pgf(let special):
                     guard case .object = special.body else {
