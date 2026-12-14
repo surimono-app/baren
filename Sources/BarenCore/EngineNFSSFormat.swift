@@ -187,6 +187,67 @@ extension EngineJob {
     \DeclareFontShape{OT1}{cmtt}{bx}{ui}{<->ssub*cmtt/m/it}{}
     """#
 
+    // TS1 coverage is a family property. A declaration can precede any
+    // selection of that font. The format's global, late-bound definitions
+    // remain visible to package code via \csname encoding:family\endcsname.
+    static let encodingSubsetDefinitions: String = {
+        let commands = #"""
+        \def\DeclareEncodingSubset#1#2{\DeclareEncodingSubset@aux{#1}#2*\DeclareEncodingSubset@aux}
+        \def\DeclareEncodingSubset@aux#1#2*#3\DeclareEncodingSubset@aux#4{%
+          \expandafter\ifx\expandafter X\detokenize{#3}X%
+            \@DeclareEncodingSubset{#1}{#2}{#4}%
+          \else
+            \@DeclareEncodingSubset{#1}{#2LF}{#4}%
+            \@DeclareEncodingSubset{#1}{#2TLF}{#4}%
+            \@DeclareEncodingSubset{#1}{#2OsF}{#4}%
+            \@DeclareEncodingSubset{#1}{#2TOsF}{#4}%
+          \fi}
+        \def\@DeclareEncodingSubset#1#2#3{%
+          \@ifundefined{#1:#2}%
+            {\@font@info{Setting #2 sub-encoding to #1/#3}}%
+            {\@font@info{Changing #2 sub-encoding to #1/#3}}%
+          \global\@namedef{#1:#2}{#3}}
+        \def\CheckEncodingSubset#1#2#3#4#5{%
+          \ifnum #4>%
+            \expandafter\ifx\csname #2:\f@family\endcsname\relax
+              0\csname #2:?\endcsname
+            \else
+              \csname #2:\f@family\endcsname
+            \fi
+          \relax
+            \expandafter\@firstoftwo
+          \else
+            \expandafter\@secondoftwo
+          \fi
+          {#1{#2}}{#3}#5}
+        """#
+        // Pinned latex.ltx declarations plus the preloaded TS1/cmr family.
+        let families = [
+            "ccr cmbr cmtl pxr pxss pxtt qag qbk qcr qcs qhvc qhv qpl qtm qzc txr txss txtt lato-* opensans-* cantarell-* cmr",
+            "lmr lmdh lmss lmssq lmvtt lmtt tli",
+            "ptmx ptmj ul8 fbb-* Alegreya-* AlegreyaSans-* BaskervilleF-* DejaVuSans-TLF DejaVuSansCondensed-TLF DejaVuSansMono-TLF EBGaramond-* Merriwthr-OsF MerriwthrSans-OsF Montserrat-* MontserratAlternates-* NotoSansMono-TLF NotoSansMono-TOsF Tempora-TLF Tempora-TOsF XCharter-TLF XCharter-TOsF erewhon-*",
+            "Arimo-TLF Crlt-* IBMPlexMono-TLF IBMPlexSans-TLF IBMPlexSerif-TLF SourceCodePro-TLF SourceCodePro-TOsF SourceSansPro-* SourceSerifPro-* Tinos-TLF",
+            "AccanthisADFStdNoThree-LF Cabin-TLF Caladea-TLF Chivo-* ClearSans-TLF Coelacanth-LF CrimsonPro-* FiraMono-TLF FiraMono-TOsF FiraSans-* Go-TLF GoMono-TLF InriaSans-* InriaSerif-* LibertinusSans-* LibertinusSerif-* LibreBodoni-TLF LibreFranklin-TLF LinguisticsPro-LF LinguisticsPro-OsF LinuxBiolinumT-* LinuxLibertineT-* MintSpirit-* MintSpiritNoTwo-* PTMono-TLF PTSans-TLF PTSansCaption-TLF PTSansNarrow-TLF PTSerif-TLF PTSerifCaption-TLF Raleway-TLF Raleway-TOsF Roboto-* RobotoMono-TLF RobotoSlab-TLF Rosario-* SticksTooText-* UniversalisADFStd-LF",
+            "bch futj futs futx pag pbk pcr phv pnc pplj pplx ppl ptm pzc ul9 hls hlst hlct hlh Almndr-OsF Baskervaldx-* Bttr-TLF Cinzel-LF CinzelDecorative-LF Cochineal-* DejaVuSerif-TLF DejaVuSerifCondensed-TLF GilliusADF-LF GilliusADFCond-LF GilliusADFNoTwo-LF GilliusADFNoTwoCond-LF OldStandard-TLF PlyfrDisplay-TLF PlyfrDisplay-TOsF TheanoDidot-TLF TheanoDidot-TOsF TheanoModern-TLF TheanoModern-TOsF TheanoOldStyle-TLF TheanoOldStyle-TOsF charssil-TLF",
+            "dayroms dayrom Crimson-TLF LibertinusSerifDisplay-LF LinuxLibertineDisplayT-* LinuxLibertineMonoT-LF LinuxLibertineMonoT-TLF Ovrlck-LF",
+            "ComicNeue-TLF ComicNeueAngular-TLF CormorantGaramond-* Heuristica-TLF Heuristica-TOsF IMFELLEnglish-TLF LibreBskrvl-TLF LibreCsln-* Lbstr-LF Mrcls-LF NotoSans-* NotoSerif-* Quattro-LF QuattroSans-LF Frm-LF",
+            "augie put uag ugq hlx hlce hlcn hlcw hlcf LibertinusMono-TLF",
+            "? zi4 AlgolRevived-TLF",
+        ]
+        var lines = [commands]
+        for (level, names) in families.enumerated() {
+            for family in names.split(separator: " ") {
+                let variants = family.hasSuffix("*")
+                    ? ["LF", "TLF", "OsF", "TOsF"].map { String(family.dropLast()) + $0 }
+                    : [String(family)]
+                for variant in variants {
+                    lines.append(#"\@namedef{TS1:\#(variant)}{\#(level)}"#)
+                }
+            }
+        }
+        return lines.joined(separator: "\n")
+    }()
+
     // Keep the original OT1 accent as the non-composite fallback. Install
     // its encoding dispatcher when a class actually declares a composite.
     static let textCompositeDefinitions = #"""

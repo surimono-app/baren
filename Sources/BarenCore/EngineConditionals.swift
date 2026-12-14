@@ -429,6 +429,11 @@ extension EngineJob {
         while let token = try kernel.raw() {
             if try !kernel.expandOne(token) { try kernel.execute(token) }
         }
+        let coverage = TeXReader(file: "<Baren encoding subsets>", text: EngineJob.encodingSubsetDefinitions)
+        kernel.frames.append(TeXFrame(coverage, restoreAt: nil))
+        while let token = try kernel.raw() {
+            if try !kernel.expandOne(token) { try kernel.execute(token) }
+        }
         // These definitions belong to the external pdfTeX class adapter.
         // Keep the pre-class, compact and Japanese command sets unchanged.
         let base = kernel.state
