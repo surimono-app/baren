@@ -112,6 +112,16 @@ final class PTeXTests: XCTestCase {
         for engine in [BarenEngineProfile.pTeX, .upTeX] {
             let job = try outputWithGridSize(engine, setup: selector, size: #"\@ixpt"#)
             XCTAssertEqual(job.standardOutputFontSnapshot?.requestSP, 9 * 65536)
+            let fields = #"""
+            \edef\desired{\the\kanjiskip/\the\xkanjiskip}
+            \kanjiskip=5pt \xkanjiskip=0pt
+            \def\observe#1{\edef\actual{\the\kanjiskip/\the\xkanjiskip}%
+              \ifx\actual\desired\typeout{FIELD=#1}\fi}
+            \def\ps@probe{\def\@oddhead{\observe{H}\hfil}\def\@oddfoot{\observe{F}和A\hfil}}
+            \pagestyle{probe}
+            """#
+            let live = try outputWithGridSize(engine, change: fields, setup: selector, size: #"\@ixpt"#)
+            XCTAssertEqual(live.messages.filter { $0.hasPrefix("FIELD=") }, ["FIELD=H", "FIELD=F"])
         }
         for change in [#"\global\let\@ixpt\relax"#, #"\global\let\xkanjiskip\kanjiskip"#,
                        selector.replacingOccurrences(of: ".08em", with: "1.5em"),

@@ -298,9 +298,41 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(fieldText(doc, "footer"), ["FD"])
         XCTAssertTrue(doc.messages.contains("AFTER:C"))
         XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.fillRGB), [255, 255])
+        let masked = try japaneseColumns(body, preamble: extended + #"\def\XC@mcolor{\def\current@color{rgb 1 0 0}}"#)
+        for role in ["header", "footer"] {
+            XCTAssertEqual(masked.pages.flatMap(\.runs).filter { $0.role == role }.map(\.fillRGB), [0xff0000, 0xff0000])
+        }
+        for command in [#"\gdef\XC@current@color{X}"#, #"\global\let\XC@mcolor\relax"#] {
+            let unsafe = body.replacingOccurrences(of: #"H\hfil"#, with: command + #"H\hfil"#)
+            XCTAssertThrowsError(try japaneseColumns(unsafe, preamble: extended), command) {
+                XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+            }
+        }
         for broken in [#"\def\XC@display{}"#, #"\def\XC@ecolor{\aftergroup\relax}"#,
                        #"\def\XC@mcolor{\special{color push Red}}"#] {
             XCTAssertThrowsError(try japaneseColumns(body, preamble: extended + broken))
+        }
+    }
+
+    func testColoredFieldPacksJapaneseSpacingBeforeRestoringBodyGlue() throws {
+        // Each field selects its own spacing while the body uses zero.
+        // An enclosing color group ends after the inner fixed-width box.
+        let source = #"""
+        \xkanjiskip=0pt
+        \def\@oddhead{\xkanjiskip=2pt 和A\hfil}
+        \def\@oddfoot{\xkanjiskip=3pt 和A\hfil}
+        \noindent 和A\newpage X
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for color in ["", driver] {
+                let doc = try japaneseColumns(source, preamble: color, engine: engine)
+                for (role, space) in [("header", 2), ("footer", 3), ("body", 0)] {
+                    let runs = doc.pages.flatMap(\.runs).filter { $0.role == role }
+                    let left = try XCTUnwrap(runs.first { $0.text == "和" })
+                    let right = try XCTUnwrap(runs.first { $0.text == "A" })
+                    XCTAssertEqual(right.xSP - left.xSP - left.advanceSP, Int64(space * 65536), role)
+                }
+            }
         }
     }
 

@@ -437,8 +437,16 @@ extension EngineJob {
             runningPageFieldDepth = saved.count + 1
             runningPageColorDepth = colored ? saved.count + 2 : nil
             defer { runningPageFieldDepth = nil; runningPageColorDepth = nil }
-            let end = colored ? [close, close] : [close]
-            try push(symbolList("to \(width)sp", source) + [open] + reset + tokens + end)
+            let widthTokens = symbolList("to \(width)sp", source)
+            // color@hbox surrounds a second, fixed-width box. Japanese
+            // spacing is resolved when that inner list closes, before the
+            // driver group restores the surrounding body's spacing.
+            if colored {
+                let inner = controls(["hbox"]) + widthTokens + [open]
+                try push([open] + reset + inner + tokens + [close, close, close])
+            } else {
+                try push(widthTokens + [open] + reset + tokens + [close])
+            }
             let box = try captureHorizontalBox(kind: .adjustedHBox, at: source)
             guard saved.count == scopeDepth, afterAssignmentToken == nil, state.globalDefinitions == 0 else {
                 throw fail("Unbalanced groups or pending assignments in live running material")
