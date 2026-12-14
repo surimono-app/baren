@@ -99,10 +99,10 @@ final class KernelLinkTargetTests: XCTestCase {
     func testPDFEmptySpecialDoesNotHideMalformedOrUnsupportedOperations() {
         for (body, message) in [
             (#"\special{ }"#, "DVI specials are unsupported"),
+            (#"$\special{color pop}$"#, "DVI specials are unsupported"),
             (#"\vbox{\special{color pop}}"#, "DVI specials are unsupported"),
             (#"\def\ink{red}\special{\ink}"#, "DVI specials are unsupported"),
             (#"\special\empty X"#, "opening brace"),
-            (#"$\special{}$"#, #"Unsupported math command: \special"#),
         ] {
             let source = #"\documentclass{article}\begin{document}"# + body + #"\end{document}"#
             XCTAssertThrowsError(try compile(source, profile: .pdfTeX)) {
@@ -117,9 +117,27 @@ final class KernelLinkTargetTests: XCTestCase {
         }
     }
 
+    func testEmptyMathSpecialSurvivesBothProfilesWithoutAffectingSpacing() throws {
+        for formula in [#"a+\special{}b"#, #"a\special{}=b"#, #"a_{x\special{}y}"#,
+                        #"\frac{1\special{}}{2}"#, #"\special{}"#] {
+            let source = #"\documentclass{article}\pagestyle{empty}\begin{document}A$"#
+                + formula + #"$B.\end{document}"#
+            for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+                let plain = try compile(source.replacingOccurrences(of: #"\special{}"#, with: " "), profile: profile)
+                let doc = try compile(source, profile: profile)
+                XCTAssertEqual(doc.pages[0].runs.map(\.text), plain.pages[0].runs.map(\.text))
+                XCTAssertEqual(doc.pages[0].runs.map(\.xSP), plain.pages[0].runs.map(\.xSP))
+                XCTAssertEqual(doc.pages[0].runs.map(\.ySP), plain.pages[0].runs.map(\.ySP))
+                XCTAssertEqual(doc.pages[0].rules.filter { $0.dviEmptySpecial != nil }.count, 1)
+            }
+        }
+    }
+
     func testUnsupportedMathAndLeaderPositionsRejectWithoutDroppingTheNode() throws {
         let cases = [
-            (#"$\special{}$"#, #"Unsupported math command: \special"#),
+            (#"$\special{unknown}$"#, "Unsupported math special"),
+            (#"$\mathchoice{\special{unknown}}{a}{b}{c}$"#, "Unsupported math special"),
+            (#"\hbox to50pt{\leaders\hbox{$\special{}X$}\hfill}"#, "inside horizontal leaders is unsupported"),
             (#"\hbox to50pt{\leaders\hbox{\special{}X}\hfill}"#, "inside horizontal leaders is unsupported"),
             (#"\hbox to50pt{\leaders\hbox{\vbox{\special{}\hbox{X}}}\hfill}"#, "inside horizontal leaders is unsupported"),
         ]

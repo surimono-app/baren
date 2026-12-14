@@ -5,11 +5,6 @@ final class TeXSavedPosition {
     var ySP: Int64 = 0
 }
 
-struct DeferredMathOperation: Equatable, Sendable {
-    let id: Int
-    let savesPosition: Bool
-}
-
 struct ShippedTeXOperation {
     let id: Int
     let page: Int64

@@ -34,6 +34,37 @@ final class VerticalPageSpecialTests: XCTestCase {
         XCTAssertEqual(document.documentView?.destination?.page, 1, file: file, line: line)
     }
 
+    func testOnlyTheTypesetMathChoiceCanSelectPageSettings() throws {
+        let choice = #"\mathchoice{"# + paper + "D}{" + catalog + "T}{" + view + #"S}{\special{}Q}"#
+        let text = try compile("$a" + choice + "b$")
+        XCTAssertEqual(text.dviEmptyCatalogPuts, [1])
+        XCTAssertNil(text.documentView)
+        XCTAssertNil(text.pages[0].mediaWidthSP)
+        XCTAssertTrue(text.pages[0].rules.isEmpty)
+        let script = try compile("$a^{" + choice + "}$")
+        XCTAssertNil(script.dviEmptyCatalogPuts)
+        XCTAssertEqual(script.documentView?.pageMode, .useThumbs)
+        XCTAssertNil(script.pages[0].mediaWidthSP)
+        let display = try compile(#"\[a"# + choice + #"b\]"#)
+        XCTAssertEqual(display.pages[0].mediaWidthSP, texDimension("90mm"))
+        XCTAssertNil(display.documentView)
+        XCTAssertNil(display.dviEmptyCatalogPuts)
+    }
+
+    func testMathSettingsTravelWithBoxCopiesAndFractionFields() throws {
+        let setup = #"\setbox0=\hbox{$x"# + paper + view + catalog + "$}"
+        let unused = try compile(setup + "B")
+        XCTAssertNil(unused.documentView)
+        XCTAssertNil(unused.dviEmptyCatalogPuts)
+        XCTAssertNil(unused.pages[0].mediaWidthSP)
+        let copied = try compile(setup + #"\noindent A\copy0\newpage\noindent B\box0"#)
+        assertSelected(copied)
+        XCTAssertEqual(copied.dviEmptyCatalogPuts, [1, 2])
+        let fraction = try compile(#"$\frac{1"# + catalog + "}{2" + catalog + "}$")
+        XCTAssertEqual(fraction.dviEmptyCatalogPuts, [1, 1])
+        XCTAssertEqual(fraction.pages[0].rules.count, 1)
+    }
+
     func testDiscardedVBoxCannotChangeThePhysicalPage() throws {
         let doc = try compile(#"\setbox0=\vbox{"# + paper + view + catalog + #"\hbox{Omitted}}Text."#)
         XCTAssertNil(doc.pages[0].mediaWidthSP)
@@ -205,6 +236,39 @@ final class VerticalPageSpecialTests: XCTestCase {
         XCTAssertEqual(doc.dviEmptyCatalogPuts, [1, 2])
         XCTAssertEqual(doc.documentView?.pageMode, .useThumbs)
         XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["HA", "HB"])
+    }
+
+    func testMathSettingsSurviveNestedMaterialAndRepeatedRunningHeads() throws {
+        for source in [#"\sqrt{x*}"#, #"\left(1+2*\right)"#, #"\overline{x*}"#, #"\underline{x*}"#,
+                       #"\hat{x*}"#, #"\mathop{a}\limits_{b*}^{c*}"#, #"\begin{array}{cc}a*&b\\c&d*\end{array}"#] {
+            let formula = source.replacingOccurrences(of: "*", with: catalog)
+            let doc = try compile("$" + formula + "$")
+            XCTAssertEqual(doc.dviEmptyCatalogPuts?.count, source.filter { $0 == "*" }.count, source)
+        }
+        let head = #"\makeatletter\def\ps@mtest{\def\@oddhead{$"# + view + catalog
+            + #"H$\hfil}\let\@oddfoot\@empty}\pagestyle{mtest}\makeatother"#
+        let doc = try compile(#"\noindent A\newpage\noindent B"#, preamble: head)
+        XCTAssertEqual(doc.dviEmptyCatalogPuts, [1, 2])
+        XCTAssertEqual(doc.documentView?.pageMode, .useThumbs)
+    }
+
+    func testMathSettingsInLeadersFollowTheNumberOfPhysicalTiles() throws {
+        let tile = #"\leaders\hbox{$"# + view + catalog + paper + "x$}"
+        let horizontal = try compile(#"\hbox to 30pt{"# + tile + #"\hfil}\hbox{A}"#)
+        let vertical = try compile(#"\vbox to 30pt{"# + tile + #"\vfil}\hbox{A}"#)
+        assertSelected(horizontal)
+        assertSelected(vertical)
+        XCTAssertEqual(horizontal.dviEmptyCatalogPuts, Array(repeating: 1, count: 5))
+        XCTAssertEqual(vertical.dviEmptyCatalogPuts, Array(repeating: 1, count: 6))
+        for body in [#"\hbox to 1pt{"# + tile + #"\hfil}"#, #"\vbox to 1pt{"# + tile + #"\vfil}"#] {
+            let unplaced = try compile(body + #"\hbox{A}"#)
+            XCTAssertNil(unplaced.documentView)
+            XCTAssertNil(unplaced.dviEmptyCatalogPuts)
+            XCTAssertNil(unplaced.pages[0].mediaWidthSP)
+        }
+        XCTAssertThrowsError(try compile(#"\vbox to 30pt{\leaders\hbox{$\special{}x$}\vfil}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("leader"), String(describing: $0))
+        }
     }
 
     func testSpecialInsideAMathHBoxStaysWithItsPhysicalOutput() throws {

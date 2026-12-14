@@ -27,6 +27,23 @@ final class HyperrefMaterialTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile, readerLayout: layout).document
     }
 
+    func testFormulaDestinationsAreResolvedInTheShippedListOnly() throws {
+        let doc = try compile(#"\setup\noindent A$a\mathchoice{\ptarget{omit}}{\ptarget{eq}}{}{}=b$C"#)
+        let target = try XCTUnwrap(doc.dviHyperrefDestinations?.first)
+        XCTAssertEqual(doc.dviHyperrefDestinations?.count, 1)
+        XCTAssertEqual(target.nameHex, "6571")
+        let markers = doc.pages[0].rules.filter { $0.dviHyperref?.kind == .start }
+        let start = try XCTUnwrap(markers.first)
+        XCTAssertEqual(markers.count, 1)
+        let a = try XCTUnwrap(doc.pages[0].runs.first { $0.text == "a" })
+        let equal = try XCTUnwrap(doc.pages[0].runs.first { $0.text == "=" })
+        XCTAssertEqual(start.xSP, a.xSP + a.advanceSP)
+        XCTAssertEqual(start.ySP, a.ySP)
+        XCTAssertLessThan(start.xSP, equal.xSP)
+        let decoded = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(doc))
+        XCTAssertEqual(try decoded.classicDVI(), try doc.classicDVI())
+    }
+
     func testNestedBoxesRestoreTheCursorBeforeTheNextDestination() throws {
         for material in [
             #"\noindent F\hbox{ii\hbox{iiiiii\ptarget{inner}iiiiii}\ptarget{after}iiii}\ptarget{end}X"#,
@@ -69,6 +86,14 @@ final class HyperrefMaterialTests: XCTestCase {
         XCTAssertTrue(page.rules.allSatisfy { $0.fillRGB == nil })
         XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.xBP), [160.89209, 158.12175])
         _ = try doc.classicDVI()
+    }
+
+    func testRepeatedMathDestinationUsesTheLastShippedCopy() throws {
+        let doc = try compile(#"\setup\setbox0=\hbox{$x\ptarget{eq}$}\noindent\copy0\newpage\noindent\box0"#)
+        XCTAssertEqual(doc.dviHyperrefDestinations?.map(\.page), [2])
+        for page in doc.pages {
+            XCTAssertEqual(page.rules.filter { $0.dviHyperref?.kind == .destination }.count, 1)
+        }
     }
 
     func testOnlyShippedInstructionsCountAndTheLastByteNameWins() throws {
@@ -128,6 +153,8 @@ final class HyperrefMaterialTests: XCTestCase {
                       #"\setup\noindent X\special{ps:SDict begin 12 H.L end}"#,
                       #"\setup\noindent X\special{ps:SDict begin [/View [/Fit]/Dest (x) cvn /DEST pdfmark end}"#,
                       #"\setup\hbox to 30pt{\leaders\hbox{\ptarget{x}X}\hfil}"#,
+                      #"\setup\hbox to 30pt{\leaders\hbox{$\ptarget{x}X$}\hfil}"#,
+                      #"\setup\vbox to 30pt{\leaders\hbox{$\ptarget{x}X$}\vfil}"#,
                       #"\setup\vbox to 30pt{\leaders\hbox{\ptarget{x}X}\vfil}"#] {
             XCTAssertThrowsError(try compile(input), input)
         }
