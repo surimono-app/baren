@@ -137,6 +137,28 @@ extension Fragment {
     }
 }
 
+extension Array where Element == Fragment {
+    // For automatic spacing outside a box, pTeX looks past whatsits and
+    // implicit width padding. Real JFM nodes and empty boxes stop the scan.
+    func japaneseBoxStart(from start: Int = 0, to end: Int? = nil) -> JapaneseSpacingEdge? {
+        var i = start
+        let limit = end ?? count
+        while i < limit, self[i].mark != nil { i += 1 }
+        return i < limit ? self[i].spacingLeftEdge : nil
+    }
+
+    func japaneseBoxEnd(from start: Int = 0, to end: Int? = nil) -> JapaneseSpacingEdge? {
+        var i = end ?? count
+        while i > start {
+            i -= 1
+            let fragment = self[i]
+            if !fragment.japaneseBoxPadding && fragment.mark == nil { return fragment.spacingRightEdge }
+            if fragment.packedJapaneseLength > 0 { break }
+        }
+        return nil
+    }
+}
+
 enum JapaneseSpacingEdge {
     case math
     case boundary

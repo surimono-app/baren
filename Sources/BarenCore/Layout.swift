@@ -1948,7 +1948,7 @@ struct ParagraphLayout {
                 }
             }
             if content.fragments.first?.packedJapaneseLength == content.fragments.count, wasHorizontal, horizontalBoxes.isEmpty {
-                try beginJapaneseSegment(before: content.fragments.first?.spacingLeftEdge ?? .boundary, rightSealed: true)
+                try beginJapaneseSegment(before: content.fragments.japaneseBoxStart() ?? .boundary, rightSealed: true)
             }
             let firstFragment = word.fragments.count
             if writes.isEmpty {
@@ -4840,7 +4840,9 @@ struct ParagraphLayout {
                 // Unboxing splices an already processed list. Only glyphs
                 // outside that list can start a new JFM boundary program.
                 if fragment.japanese != nil {
-                    if index == 0 { fragment.suppressesLeadingJFM = true }
+                    if index == 0 || content.fragments[index - 1].japaneseSpacingAdjustment {
+                        fragment.suppressesLeadingJFM = true
+                    }
                     if index == content.fragments.count - 1 && !fragment.endsJapaneseBox {
                         fragment.suppressesTrailingJFM = true
                     }
@@ -5117,7 +5119,7 @@ struct ParagraphLayout {
             content.fragments[0].packedJapaneseLength = content.fragments.count
             content.fragments[content.fragments.count - 1].endsJapaneseBox = true
             if open.wasHorizontal, horizontalBoxes.isEmpty {
-                try beginJapaneseSegment(before: content.fragments[0].spacingLeftEdge ?? .boundary, rightSealed: true)
+                try beginJapaneseSegment(before: content.fragments.japaneseBoxStart() ?? .boundary, rightSealed: true)
             }
         }
         let firstFragment = word.fragments.count
@@ -5664,8 +5666,8 @@ struct ParagraphLayout {
         } else { preceding = afterPenalty ? prior?.fragments ?? [] : word.fragments }
         guard let tail = preceding.last else { return }
         let leftSealed = tail.endsJapaneseBox
-        let last = tail.japaneseBoxPadding && preceding.count > 1 ? preceding[preceding.count - 2] : tail
-        guard let left = last.spacingRightEdge ?? (leftSealed ? .boundary : nil),
+        let edge = leftSealed ? preceding.japaneseBoxEnd() : tail.spacingRightEdge
+        guard let left = edge ?? (leftSealed ? .boundary : nil),
               left.isJapanese || right.isJapanese else { return }
         let post: Int
         if leftSealed { post = 0 }
@@ -5674,7 +5676,8 @@ struct ParagraphLayout {
         let pre = rightSealed ? 0 : japaneseParagraphSettings.breakCodes[right.code]?.value(before: true) ?? 0
         let explicit = afterPenalty ? Int(prior?.breakPenalty ?? 0) : 0
         if followsDiscretionary {
-            appendGap(0, at: last.source)
+            let source = tail.japaneseBoxPadding && preceding.count > 1 ? preceding[preceding.count - 2].source : tail.source
+            appendGap(0, at: source)
             word.emptyDiscardableSegment = !pendingDisplacement
             pendingDisplacement = false
         }
@@ -5794,7 +5797,7 @@ struct ParagraphLayout {
         var packed: [Fragment] = []
         var spans: [Int: PackedSpan] = [:]
         var previous: JapaneseSpacingEdge?
-        var previousSealed = false, inhibited = false
+        var previousSealed = false, inhibited = false, acrossMark = false
         var index = 0
         while index < input.count {
             let first = input[index]
@@ -5808,10 +5811,15 @@ struct ParagraphLayout {
             // ends of the list are different. Keep these internal edges
             // private so an enclosing box cannot see through the node.
             let separator = !first.japaneseSpacingAdjustment &&
-                (first.explicitKern || first.horizontalPenalty != nil || first.verticalRule != nil
+                (first.explicitKern || first.horizontalPenalty != nil || first.verticalRule != nil || first.mark != nil
                  || (first.flexGlue != nil && !first.isInlineMathBoundary))
             let sealed = first.packedJapaneseLength > 0 || separator
-            if let left = previous ?? (previousSealed ? .boundary : nil), let right = first.spacingLeftEdge ?? (sealed ? .boundary : nil) {
+            let edge = first.packedJapaneseLength > 0 ? input.japaneseBoxStart(from: index, to: end) : first.spacingLeftEdge
+            // A whatsit separates JFM programs. The later mixed-script
+            // pass can still insert xkanjiskip across consecutive whatsits.
+            let prior = acrossMark && previous?.isJapanese == true && edge?.isJapanese == true ? .boundary : previous
+            let before = packed.count
+            if let left = prior ?? (previousSealed ? .boundary : nil), let right = edge ?? (sealed ? .boundary : nil) {
                 let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed,
                                                    rightSealed: sealed || first.suppressesLeadingJFM, inhibited: inhibited)
                 for adjustment in gaps {
@@ -5836,9 +5844,14 @@ struct ParagraphLayout {
                     if let span = word.packedSpans[i] { spans[packed.count + (i - index)] = span }
                 }
             }
+            acrossMark = first.mark != nil && first.packedJapaneseLength == 0 && before == packed.count
             packed.append(contentsOf: input[index..<end])
-            previous = last.spacingRightEdge
-            previousSealed = sealed || last.suppressesTrailingJFM
+            if !acrossMark {
+                previous = first.packedJapaneseLength > 0 ? input.japaneseBoxEnd(from: index, to: end) : last.spacingRightEdge
+            }
+            // If a trailing node is removed after unboxing, the exposed
+            // JFM adjustment is a boundary for newly appended text.
+            previousSealed = sealed || last.suppressesTrailingJFM || last.japaneseSpacingAdjustment
             inhibited = false
             index += count
         }

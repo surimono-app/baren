@@ -227,6 +227,38 @@ final class JapaneseTests: XCTestCase {
         XCTAssertEqual(try evaluate(source), ["1310720", "2621440", "3932160", "1310720", "983040", "983040"])
     }
 
+    func testExposedJFMGlueAndWritesSeparateNewJapaneseMaterial() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \setbox2=\hbox{）\kern0pt}
+        \m{\unhcopy2\unkern（}
+        \m{\unhcopy2\unkern\inhibitglue（}
+        \m{日）\write16{}\unskip\kern0pt}
+        \m{日）\write16{}（日}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "983040", "1310720", "2621440"])
+    }
+
+    func testWhatsitsAreTransparentOnlyForMixedScriptSpacing() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \autospacing\kanjiskip=2pt\autoxspacing\xkanjiskip=3pt
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \m{日\write16{}日}
+        \setbox2=\hbox{A}
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\dimexpr\wd0-\wd2\relax}}
+        \m{日\write16{}A}\m{A\write16{}日}
+        \m{日\write16{}\write16{}A}
+        \m{\hbox{日\write16{}}A}\m{A\hbox{\write16{}日}}
+        \m{日\hbox{\write16{}}A}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "851968", "851968", "851968",
+                                              "851968", "851968", "655360"])
+    }
+
     func testJFMFontChangesAndSealedBoxEdges() throws {
         let source = #"""
         \jfont\j=upjisr-h at 10pt \jfont\k=upjisr-h at 12pt
