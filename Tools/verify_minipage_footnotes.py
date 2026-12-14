@@ -7,6 +7,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from compare_tex_document import ROOT, sha
+from deferred_destinations import exported_destinations
 from verify_expl_quarks import enforce_boundary_diagnostic_parity, verify
 from verify_native_custom_output import verify_reexport
 
@@ -17,6 +18,25 @@ BOUNDARIES = {
     'negative/tabtest.tex': r'Unsupported control sequence \halign',
     'negative/undefined.tex': r'Unsupported control sequence \notaprovidedcommand',
 }
+
+
+def footnote_destinations(expected):
+    # Each of these seven labels is immediately after the final m in
+    # Bottom. Derive both coordinates from the original TeX glyphs only.
+    result = {}
+    for suffix in ('explicit', 'local', 'nested', 'normal', 'numeric', 'optional', 'pageref'):
+        name = 'ref-' + suffix + '.tex'
+        pages = expected['cases'][name]['referenceDocument']['pages']
+        if len(pages) != 1 or (FIXTURES / name).read_text(encoding='utf-8').count(r'Bottom\label{key}') != 1:
+            raise ValueError('The footnote label probe changed: ' + name)
+        runs = pages[0]['runs']
+        text = ''.join(chr(run['texSlot']) for run in runs)
+        if text.count('Bottom') != 1:
+            raise ValueError('Ambiguous original label position: ' + name)
+        last = runs[text.index('Bottom') + len('Bottom') - 1]
+        marker = [1, 'key', last['xSP'] + last['advanceSP'], last['ySP']]
+        result[name] = exported_destinations([marker], pages)
+    return result
 
 
 if __name__ == '__main__':
@@ -43,7 +63,8 @@ if __name__ == '__main__':
                         latex_engine=args.latex_engine,
                         scope=expected['scope'])
         if args.latex_engine == 'latex':
-            verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)
+            verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected,
+                            destinations_by_case=footnote_destinations(expected))
         else:
             report['nativeDVIReexport'] = {'status': 'not-applicable',
                 'reason': 'Classic DVI export is available only for the latex profile'}

@@ -36195,6 +36195,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_dvi_reexport.py",
+      "bytes": 1477,
+      "sha256": "7b4483c6ac520302696cf6b3c09be3b5012ce858c4d15164f65e3622891d3f4a",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_empty_catalog_put.py",
       "bytes": 3118,
       "sha256": "e2343d37295405de7a455a9b463761ab612686e4cee216650854b6714298db41",
@@ -36760,8 +36766,8 @@
     },
     {
       "path": "Tools/verify_minipage_footnotes.py",
-      "bytes": 2834,
-      "sha256": "2ee6425d55b263c11e03d1554f9b9b87422a1dba10631b8c16fbac2ced1eabc6",
+      "bytes": 3979,
+      "sha256": "bcb84bc9cc4b26794484b7965747f7290950779d3f332f21a32491e447bf8d3b",
       "mode": "100644"
     },
     {
@@ -36772,8 +36778,8 @@
     },
     {
       "path": "Tools/verify_native_custom_output.py",
-      "bytes": 7021,
-      "sha256": "ac250241ba2771600299460c8169d259bf60d09d3fdb0077b963df2102431d25",
+      "bytes": 8367,
+      "sha256": "263075d33438974bfb179075369464a51bb419633c3afe6740f66ff2cf3a74a4",
       "mode": "100644"
     },
     {

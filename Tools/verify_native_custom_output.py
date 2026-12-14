@@ -22,7 +22,32 @@ BOUNDARIES = {
 }
 
 
-def verify_reexport(report, cli, dist, work, expected):
+class DestinationDVI(PhysicalDVI):
+    """Accept only the exact, ordered destination records pinned by a fixture."""
+    def __init__(self, *args, destinations, **kwargs):
+        self.expected_destinations = destinations
+        self.seen_destinations = 0
+        super().__init__(*args, **kwargs)
+
+    def run(self):
+        pages = super().run()
+        if self.seen_destinations != len(self.expected_destinations):
+            self.reject('Missing destination in DVI reexport')
+        return pages
+
+    def special(self, payload):
+        if self.seen_destinations < len(self.expected_destinations):
+            page, key, x, y = self.expected_destinations[self.seen_destinations]
+            record = f'ps: [ /Dest <{key.encode().hex()}> /View [/XYZ {x} {y} null] /DEST pdfmark'
+            if len(self.pages) + 1 == page and payload == record.encode('ascii'):
+                self.seen_destinations += 1
+                return
+        if payload.startswith(b'ps: [ /Dest '):
+            self.reject('Unexpected destination in DVI reexport')
+        super().special(payload)
+
+
+def verify_reexport(report, cli, dist, work, expected, *, destinations_by_case=None):
     """Keep exported DVI evidence separate from the native Page IR comparison."""
     metrics = expected['reference']['metricFiles']
 
@@ -63,8 +88,12 @@ def verify_reexport(report, cli, dist, work, expected):
             auxiliary = json.loads((output / 'current/auxiliary.json').read_bytes())
             original_auxiliary = json.loads((native_path / 'current/auxiliary.json').read_bytes())
             papers = [(p['widthSP'], p['heightSP']) for p in document['pages']]
-            importer = PhysicalDVI((output / 'current/document.dvi').read_bytes(), papers[0], resolve, page_media=papers)
+            destinations = (destinations_by_case or {}).get(name, [])
+            importer = DestinationDVI((output / 'current/document.dvi').read_bytes(), papers[0], resolve,
+                                      page_media=papers, destinations=destinations)
             exported = {'pages': importer.run()}
+            if destinations:
+                observation['checkedDestinations'] = destinations
             observation.update(dviSHA256=sha(output / 'current/document.dvi'),
                 documentAndAuxiliaryUnchanged=document == original_document and auxiliary == original_auxiliary,
                 comparison=compare(expected['cases'][name]['referenceDocument'], exported))
