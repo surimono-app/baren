@@ -101,7 +101,7 @@ extension EngineJob {
         let declaredFirstPage = firstPage && (!dviHeaderFiles.isEmpty || !firstPageDVIMaterial.isEmpty)
         // External LaTeX classes use the dvips opening special even if the
         // compact loader did not need to initialize the backend explicitly.
-        let implicitDvips = firstPage && !usesBuiltinDocumentClass &&
+        let implicitDvips = firstPage && pageProfileActive && !usesBuiltinDocumentClass &&
             (engineProfile == .standard || engineProfile == .dvi)
         // The graphics driver installs a background hook on every page.
         // Even its inactive page-color branch forces the kernel wrapper.

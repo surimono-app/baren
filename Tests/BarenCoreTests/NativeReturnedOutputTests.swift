@@ -168,6 +168,17 @@ final class NativeReturnedOutputTests: XCTestCase {
         }
     }
 
+    func testClasslessExplicitOutputDoesNotUseTheLaTeXBackend() throws {
+        // Plain pdfTeX puts a rule of width 6160384 sp. Only a LaTeX
+        // backend wrapper would unpack it back to its natural 62pt.
+        let source = #"\output{\wd255=94pt\shipout\box255}\hrule\hbox to62pt{}\vfil\penalty-10000\end"#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            let document = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source],
+                maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+            XCTAssertEqual(document.pages.map { $0.rules.map(\.widthSP) }, [[6_160_384]])
+        }
+    }
+
     func testDirectShipoutRepackingResetsGlueButPreservesTheSourceOfACopy() throws {
         let source = #"""
         \documentclass{probe}
@@ -219,6 +230,46 @@ final class NativeReturnedOutputTests: XCTestCase {
         XCTAssertThrowsError(try run(active)) { error in
             XCTAssertTrue(String(describing: error).contains("active or unknown page color"), String(describing: error))
         }
+    }
+
+    func testRepackedCopyKeepsItsColorAndExecutesEachDeferredWriteOnce() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = #"""
+        \documentclass{article}
+        \usepackage{color}
+        \pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\setbox1=\vbox{\hrule\write16{W:outer}\hbox to62pt{\textcolor{red}{R}\write16{W:inner}\hfil}\hrule}\wd1=94pt\shipout\copy1\shipout\box1\setbox2=\box255}
+        \begin{document}\noindent J\par\newpage
+        \output\SavedOutput\end{document}
+        """#
+        func run(_ input: String, _ profile: BarenEngineProfile) throws -> PageDocument {
+            try input.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: profile).document
+        }
+        for profile in [BarenEngineProfile.dvi, .pdfTeX] {
+            let document = try run(source, profile)
+            XCTAssertEqual(document.messages.filter { $0.hasPrefix("W:") },
+                ["W:outer", "W:inner", "W:outer", "W:inner"])
+            XCTAssertEqual(document.pages.map { $0.runs.first?.fillRGB }, [0xff0000, 0xff0000])
+            let second: Int64 = profile == .dvi ? 94 : 62
+            XCTAssertEqual(document.pages.map { $0.rules.first?.widthSP }, [62 * 65536, second * 65536])
+            for callback in [#"\everyvbox{\relax}"#, #"\everyhbox{\relax}"#] {
+                let changed = source.replacingOccurrences(of: #"\wd1="#, with: callback + #"\wd1="#)
+                XCTAssertThrowsError(try run(changed, profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains("nonempty box callbacks"), String(describing: error))
+                }
+            }
+        }
+        let observation = source.replacingOccurrences(of: #"\shipout\copy1\shipout\box1"#,
+            with: #"\ht1=97pt\shipout\copy1\typeout{W:badness=\the\badness}\shipout\box1\typeout{W:badness=\the\badness}"#)
+        let result = try run(observation, .pdfTeX)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("W:") },
+            ["W:outer", "W:inner", "W:badness=10000", "W:outer", "W:inner", "W:badness=10000"])
     }
 
     func testReturnedRunningWidthUsesTheReceivingBoxAndReaderScale() throws {
