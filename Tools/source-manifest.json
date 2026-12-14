@@ -1228,8 +1228,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 133355,
-      "sha256": "b2cdcea315bd00603cf2fd1f1238a0e5fcd2b3b1b9d551afccb13b8e5d31fe99",
+      "bytes": 133549,
+      "sha256": "2e7ec26b7cf58f3a67bc9012c4a5db1e614f19180b40465ace86a79b718d3284",
       "mode": "100644"
     },
     {
@@ -1300,8 +1300,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 33921,
-      "sha256": "ed5303184ef0c7631f1155d186fb9c9dc33a1c61d4a185a689d2e49e57838cda",
+      "bytes": 34056,
+      "sha256": "4d9fa9ca0993b82d0dc8554a4982de2d3ae84dbcb62880f278ba37fc6cc7d85a",
       "mode": "100644"
     },
     {
@@ -1822,8 +1822,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 31743,
-      "sha256": "e6fa587dd0e2d485e928fd0dc4216a29011bc1d5105c25e389413b2613d82bde",
+      "bytes": 31742,
+      "sha256": "20049e2e0c746023ff66f0dc57f1fea35f05fbde9eb96013cb5e7d09298ac04a",
       "mode": "100644"
     },
     {
@@ -1864,8 +1864,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 38872,
-      "sha256": "5277e74b6a50a464e8207f16cbdf6affbf04df7864e4d28e271e14934528c8bb",
+      "bytes": 38920,
+      "sha256": "dd1b1e53e12f989b8187d389a6f39effcf445e06bc713a65e89913875da22d92",
       "mode": "100644"
     },
     {
@@ -1882,8 +1882,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathVersions.swift",
-      "bytes": 9975,
-      "sha256": "2eab60dcabb3be0a714be545eb8eb1ce3969ae7e3437162fc033277eaf88925f",
+      "bytes": 11972,
+      "sha256": "80cf856180bc92c3a080dc2295cd33cd47fd8c0aef7cc197c718b1afe5b38b5b",
       "mode": "100644"
     },
     {
@@ -2164,8 +2164,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSymbolFonts.swift",
-      "bytes": 10253,
-      "sha256": "79e0ef58fb84e1a7adf03cb1eb3bb5dd60868ea98f8a9259ed926f411d0ff95c",
+      "bytes": 9501,
+      "sha256": "882f735f163b861d161503e2808a1b1fd1b41054c9e0a620c5ffbbdcd25265b0",
       "mode": "100644"
     },
     {
@@ -6112,8 +6112,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathVersionDeclarationTests.swift",
-      "bytes": 3846,
-      "sha256": "05e5b396538640725b95e84f92639ad5a785fc956e28d1ff4df29281c7849652",
+      "bytes": 6427,
+      "sha256": "2b888ac790e689b41716c805a654ae6bb2a11df7b8071c9cef3b115cf5c9efd7",
       "mode": "100644"
     },
     {

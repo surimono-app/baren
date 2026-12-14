@@ -100,6 +100,9 @@ extension EngineJob {
               Set(families.map(\.value)) == Set(symbolFaces.keys), Set(symbolFaces.keys) == Set(boldSymbolFaces.keys) else {
             throw fail("Inconsistent kernel math groups or count registers")
         }
+        assign(.control("e@mathgroup@top"), .characterConstant(16), global: true)
+        assign(.control("c@localmathalphabets"), .countRegister(136), global: true)
+        try writeCount(136, value: 2, global: true)
         for (version, register) in [("normal", 137), ("bold", 138)] {
             let faces = version == "normal" ? symbolFaces : boldSymbolFaces
             var program = NFSSMathVersion()
@@ -111,6 +114,8 @@ extension EngineJob {
                 guard let face = alphabetFaces[name]?[version] else { throw fail("Incomplete initial math alphabet") }
                 program.put(.alphabet(name), face: face)
             }
+            setTokenMacro("mv@" + version + "@reset", [], global: true)
+            setTokenMacro("g__nfss_frozen_mv_" + version + "_tl", [], global: true)
             assign(.control("c@mv@" + version), .countRegister(register), global: true)
             try writeCount(register, value: Int64(families.count), global: true)
             try installVersion(version, program: program)
@@ -149,7 +154,7 @@ extension EngineJob {
         setTokenMacro("g__nfss_frozen_mv_" + name + "_tl", [])
         try writeCount(versionCounter(name), value: Int64(defaults.symbolCount), global: true)
         try installVersion(name, program: defaults)
-        usedVersionAlphabets.removeValue(forKey: name)
+        versionAlphabets.removeValue(forKey: name)
     }
 
     // A declaration updates the defaults and all existing versions. A
@@ -185,6 +190,9 @@ extension EngineJob {
     // the next size/version setup, including a surrounding group's restore.
     func activateMathVersion() throws {
         appliedMathVersion = state.mathVersion
+        if mathVersionDefaults != nil, !isDefined(.control("mv@" + appliedMathVersion + "@reset")) {
+            throw fail("Missing math version reset: " + appliedMathVersion)
+        }
         installedVersionProgram = mathVersionDefaults == nil ? nil : try versionProgram(appliedMathVersion)
     }
 
@@ -196,7 +204,7 @@ extension EngineJob {
             switch entry.selector {
             case let .symbol(_, index): faces[index] = entry.face
             case .alphabet(let name):
-                if let index = alphabetFamilies[name], alphabetFaces[name] != nil {
+                if let index = versionAlphabets[appliedMathVersion]?[name], alphabetFaces[name] != nil {
                     faces[index] = entry.face
                 }
             }
@@ -204,11 +212,39 @@ extension EngineJob {
         return faces
     }
 
-    func recordVersionAlphabet(_ name: String) throws {
-        guard mathVersionDefaults != nil, alphabetFaces[name] != nil,
-              usedVersionAlphabets[appliedMathVersion]?.contains(name) != true else { return }
-        let register = try versionCounter(appliedMathVersion)
-        try writeCount(register, value: state.counts[register, default: 0] + 1, global: true)
-        usedVersionAlphabets[appliedMathVersion, default: []].insert(name)
+    func allocateVersionAlphabet(_ name: String) throws -> Int {
+        let version = appliedMathVersion
+        guard version == state.mathVersion else {
+            throw fail("Cannot allocate a math alphabet during a deferred version switch")
+        }
+        let register = try versionCounter(version)
+        let next = Int(state.counts[register, default: 0])
+        guard (0..<16).contains(next), try versionFaces()[next] == nil else {
+            throw fail("No available four-bit math family in version " + version)
+        }
+        guard case .countRegister(let local)? = getMeaning(controlToken("c@localmathalphabets")) else {
+            throw fail("Missing local math alphabet count")
+        }
+        let limit: Int64 = engineProfile.isJapanese ? 256 : 16
+        let temporary = !document || Int64(next) >= limit - state.counts[local, default: 0]
+        if temporary, temporaryAlphabetStarts[version] == nil {
+            temporaryAlphabetStarts[version] = next
+        }
+        try writeCount(register, value: Int64(next + 1), global: true)
+        versionAlphabets[version, default: [:]][name] = next
+        return next
+    }
+
+    // Preamble allocations are temporary. In a document NFSS keeps the
+    // last localmathalphabets slots for reuse after the formula is packed.
+    func releaseTemporaryAlphabets() throws {
+        guard !temporaryAlphabetStarts.isEmpty else { return }
+        if !document, groups.contains(where: { $0.kind == .mathShift }) { return }
+        for version in temporaryAlphabetStarts.keys.sorted() {
+            guard let start = temporaryAlphabetStarts[version] else { continue }
+            versionAlphabets[version] = versionAlphabets[version]?.filter { $0.value < start }
+            try writeCount(versionCounter(version), value: Int64(start), global: true)
+        }
+        temporaryAlphabetStarts.removeAll()
     }
 }

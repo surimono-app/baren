@@ -71,6 +71,59 @@ final class MathVersionDeclarationTests: XCTestCase {
         XCTAssertEqual(doc.messages, ["M:42/4/4/4"])
     }
 
+    func testAlphabetNumbersAndFontsAreIndependentForEachVersion() throws {
+        let doc = try compile(#"""
+        \def\trace{\typeout{F:\the\fam/\the\count18/\the\c@mv@normal/\the\c@mv@bold}}
+        """#, #"""
+        $\mathbf{\trace X}\mathsf{\trace a}$
+        {\boldmath $\mathsf{\trace b}\mathbf{\trace Y}$}
+        $\mathbf{\trace Z}$
+        """#)
+        XCTAssertEqual(doc.messages, ["F:4/3/5/4", "F:5/3/6/4", "F:4/3/6/5", "F:5/3/6/6", "F:4/3/6/6"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont),
+                       ["cmbx10", "cmss10", "cmssbx10", "cmbx10", "cmbx10"])
+    }
+
+    func testVersionCopyHasIndependentAlphabetsAndCounter() throws {
+        let doc = try compile(#"""
+        \DeclareMathVersion{other}
+        \let\mv@other\mv@bold
+        \SetMathAlphabet{\mathit}{other}{OT1}{cmss}{m}{n}
+        """#, #"""
+        $\mathit{A}$ {\mathversion{other}$\mathit{B}$} {\boldmath $\mathit{C}$}
+        \typeout{M:\the\c@mv@normal/\the\c@mv@other/\the\c@mv@bold}
+        """#)
+        XCTAssertEqual(doc.messages, ["M:5/5/5"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont), ["cmti10", "cmss10", "cmbxti10"])
+    }
+
+    func testPreambleBoxReleasesAlphabetBeforeSymbolDeclaration() throws {
+        let doc = try compile(#"""
+        \DeclareMathAlphabet{\myroman}{OT1}{cmr}{m}{n}
+        \setbox0=\hbox{$\myroman{\typeout{P:\the\fam}X}$}
+        \typeout{Q:\the\c@mv@normal/\the\count18}
+        \DeclareSymbolFont{more}{OT1}{cmss}{m}{n}
+        """#, #"""
+        \box0$\myroman{\typeout{D:\the\fam/\the\count18/\the\c@mv@bold}Y}$
+        """#)
+        XCTAssertEqual(doc.messages, ["P:4", "Q:4/3", "D:5/4/5"])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont), ["cmr10", "cmr10"])
+    }
+
+    func testLocalFamiliesAreReusedAfterPackingButNotInsideOneFormula() throws {
+        let names = Array("abcdefghijklm").map { "\\test" + String($0) }
+        let declarations = names.map { "\\DeclareMathAlphabet{" + $0 + "}{OT1}{cmr}{m}{n}" }.joined()
+        let full = names.prefix(12).map { $0 + "{x}" }.joined()
+        let doc = try compile(declarations, "$" + full +
+            #"$\typeout{M:\the\c@mv@normal}$\testm{\typeout{L:\the\fam}y}$"#)
+        XCTAssertEqual(doc.messages, ["M:14", "L:14"])
+        XCTAssertThrowsError(try compile(declarations, "$" + full + #"\testm{y}$"#))
+    }
+
+    func testMissingLocallyDefinedResetCannotBeUsedOutsideTheGroup() {
+        XCTAssertThrowsError(try compile(#"\begingroup\DeclareMathVersion{x}\endgroup"#, #"\mathversion{x}$A$"#))
+    }
+
     func testUnsupportedProgramsAndLateOrMissingVersionsStop() {
         XCTAssertThrowsError(try compile("", #"\DeclareMathVersion{extra}$a$"#))
         XCTAssertThrowsError(try compile(#"\DeclareMathVersion{extra}\def\mv@extra{X}"#, #"\mathversion{extra}$a$"#))

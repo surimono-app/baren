@@ -520,6 +520,9 @@ extension EngineJob {
         if case .macro(let normal)? = state.definitions[.control("mv@normal")] {
             mathVersionDefaults = normal.mathVersionProgram
         }
+        if engineProfile.isJapanese {
+            assign(.control("e@mathgroup@top"), .characterConstant(256), global: true)
+        }
         alphabetFaces = kernel.alphabetFaces
         alphabetFamilies = kernel.alphabetFamilies
         alphabetCommands = kernel.alphabetCommands

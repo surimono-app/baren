@@ -435,6 +435,7 @@ extension EngineJob {
                     else { emit(.displayMath(source, start)) }
                 }
                 try endGroup(semi: true)
+                try releaseTemporaryAlphabets()
                 if !delimiter.inline { try push([controlToken("ignorespaces")]) }
                 return
             }

@@ -573,7 +573,7 @@ extension EngineJob {
             let fields = descriptor.split(separator: "/")
             return fields.count == 4 && (Self.isLatinModernFamily(String(fields[1])) ||
                 (parameters.usesComputerModern &&
-                 (NewTXFonts.declarations[String(fields[1])] != nil || fontShapeSpecifications[descriptor] != nil)))
+                 (NewTXFonts.declarations[String(fields[1])] != nil || textShapeSpecification(descriptor) != nil)))
         })
         guard !descriptors.isEmpty else { return }
         let size = state.dimensions["fontsize", default: 655360]

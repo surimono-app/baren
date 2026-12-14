@@ -216,7 +216,10 @@ final class EngineJob {
     var installedVersionProgram: NFSSMathVersion?
     var mathVersionDefaults: NFSSMathVersion?
     var mathVersionNames = ["normal", "bold"]
-    var usedVersionAlphabets: [String: Set<String>] = [:]
+    // Declared symbol families have one index in every version. Dynamically
+    // allocated selectors instead draw from their own version's counter.
+    var versionAlphabets: [String: [String: Int]] = [:]
+    var temporaryAlphabetStarts: [String: Int] = [:]
     var lastRecordedMathSizes: NFSSMathSizes?
     var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
     var symbolFaces = EngineJob.defaultSymbolFaces
@@ -543,7 +546,7 @@ final class EngineJob {
         installedVersionProgram = parent.installedVersionProgram
         mathVersionDefaults = parent.mathVersionDefaults
         mathVersionNames = parent.mathVersionNames
-        usedVersionAlphabets = parent.usedVersionAlphabets
+        versionAlphabets = parent.versionAlphabets
         symbolFaces = parent.symbolFaces
         boldSymbolFaces = parent.boldSymbolFaces
         alphabetFaces = parent.alphabetFaces
