@@ -45,7 +45,7 @@ extension EngineJob {
       \def\f@depth{1sp}}
     \def\@float#1{\baren@float{#1}}
     \def\@dblfloat{\if@twocolumn\expandafter\baren@spanningfloat\else\expandafter\@float\fi}
-    \def\end@float{\par\endgroup\baren@endfloat}
+    \def\end@float{\par\@minipagefalse\endgroup\baren@endfloat}
     \let\end@dblfloat\end@float
     \def\caption{\baren@checkcaption\refstepcounter\@captype\@dblarg{\@caption\@captype}}
     \long\def\@caption#1[#2]#3{\par

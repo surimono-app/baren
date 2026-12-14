@@ -40,6 +40,30 @@ final class FloatLayoutTests: XCTestCase {
         }
     }
 
+    func testFloatWithNoParagraphRestoresCenterSpacing() throws {
+        let source = #"""
+            \noindent A\par\begin{figure}[h]\hbox{X}\end{figure}
+            \makeatletter\if@minipage\typeout{LEAKED}\else\typeout{RESTORED}\fi\makeatother
+            \begin{center}Y\end{center}\noindent B
+            """#
+        let spaced = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        let plain = try compile(source, preamble: #"\topsep=0pt\partopsep=0pt"#)
+        XCTAssertTrue(spaced.document.messages.contains("RESTORED"))
+        let withSpace = try XCTUnwrap(spaced.document.pages.first?.runs.first { $0.text == "Y" })
+        let withoutSpace = try XCTUnwrap(plain.document.pages.first?.runs.first { $0.text == "Y" })
+        XCTAssertEqual(withSpace.ySP - withoutSpace.ySP, 10 * 65_536)
+    }
+
+    func testInitialSpaceBeforeCenterSuppressedInMinipage() throws {
+        let source = #"\noindent A\par\begin{minipage}{100pt}\addvspace{14pt}\begin{center}X\end{center}\end{minipage}\par\noindent B"#
+        let plain = try compile(source.replacingOccurrences(of: #"\addvspace{14pt}"#, with: ""),
+                                preamble: #"\topsep=0pt\partopsep=0pt"#)
+        let spaced = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        XCTAssertEqual(spaced.document.pages.flatMap(\.runs).map(\.text).joined(), "AXB")
+        XCTAssertEqual(spaced.document.pages.flatMap(\.runs).map(\.ySP),
+                       plain.document.pages.flatMap(\.runs).map(\.ySP))
+    }
+
     func testForcedCenterBoundariesStayInsideTheFloatBox() throws {
         let source = #"\noindent A\par\begin{figure}[h]\begin{center}B\end{center}\end{figure}\noindent C"#
         let ordinary = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
