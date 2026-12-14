@@ -11,8 +11,10 @@ test distribution, with SHA-256 checksums.
 
 The fixed PostScript declarations in the driver and regression inputs
 are sequences emitted by the original macros. Baren preserves those bytes
-as constants, parses a finite set of position operations, and independently
-implements the corresponding numerical calculations in Swift. These files
+as constants and parses a finite set of position operations, outline entries
+and page label ranges, along with internal link annotations and their line
+endpoints. Baren implements the numerical calculations and
+navigation checks independently in Swift. These files
 are part of Baren. They do not replace or install the upstream package.
 
 Copyright 1995–2001 Sebastian Rahtz, with portions written by David Carlisle

@@ -45,31 +45,31 @@
   // back to the exact bytes (including the empty name) on each SVG target.
   const rawName = value => typeof value === "string" && value.length <= 2048 &&
     value.length % 2 === 0 && !/[^0-9a-f]/.test(value);
+  function validDriverText(hex) {
+    if (!rawName(hex)) return false;
+    if (!hex.startsWith("feff")) {
+      for (let i = 0; i < hex.length; i += 2) {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16);
+        if (c < 32 || c > 126) return false;
+      }
+      return true;
+    }
+    if (hex.length <= 4 || hex.length % 4) return false;
+    let low = false;
+    for (let i = 4; i < hex.length; i += 4) {
+      const c = Number.parseInt(hex.slice(i, i + 4), 16);
+      if (c < 32 || c === 127 || low !== (c >= 0xdc00 && c <= 0xdfff)) return false;
+      low = c >= 0xd800 && c <= 0xdbff;
+    }
+    return !low;
+  }
   function driverInfo(info) {
     if (info === undefined) return "default";
     if (!info || typeof info !== "object") throw new Error("Invalid hdvips document information");
     const fields = [info.titleHex, info.subjectHex, info.authorHex, info.keywordsHex];
     // Carry only checked hex strings through the DOM, never interpolated TeX
     // or PostScript. Preserve BOM and literal bytes for the PDF writer.
-    const valid = hex => {
-      if (!rawName(hex)) return false;
-      if (!hex.startsWith("feff")) {
-        for (let i = 0; i < hex.length; i += 2) {
-          const c = Number.parseInt(hex.slice(i, i + 2), 16);
-          if (c < 32 || c > 126) return false;
-        }
-        return true;
-      }
-      if (hex.length <= 4 || hex.length % 4) return false;
-      let low = false;
-      for (let i = 4; i < hex.length; i += 4) {
-        const c = Number.parseInt(hex.slice(i, i + 4), 16);
-        if (c < 32 || c === 127 || low !== (c >= 0xdc00 && c <= 0xdfff)) return false;
-        low = c >= 0xd800 && c <= 0xdbff;
-      }
-      return !low;
-    };
-    if (!fields.every(valid) || !fields.some(Boolean)) throw new Error("Invalid hdvips document information");
+    if (!fields.every(validDriverText) || !fields.some(Boolean)) throw new Error("Invalid hdvips document information");
     return "hex:" + fields.join("/");
   }
   function driverTargets(doc, occupiedIDs) {
@@ -129,18 +129,76 @@
         occupiedIDs.add(id);
         if (!targets.has(row.page)) targets.set(row.page, []);
         targets.get(row.page).push({id, row});
-        pending.set(row.nameHex, {expected: row.page, seen: 0});
+        pending.set(row.nameHex, {expected: row.page, seen: 0, id});
       }
+    }
+    const outlines = [], remaining = [];
+    let labels, dataBytes = 0;
+    function outline(item) {
+      const {nameHex, titleHex, count} = item || {};
+      if (!rawName(nameHex) || !nameHex || nameHex.match(/../g).includes("00") || !pending.has(nameHex) ||
+          !titleHex || !validDriverText(titleHex) || !Number.isInteger(count) || Math.abs(count) > 65535 ||
+          outlines.length >= 65535) throw new Error("Invalid hdvips outline entry");
+      dataBytes += nameHex.length + titleHex.length + 32;
+      if (dataBytes > 16 * 1024 * 1024) throw new Error("Excessive hdvips outline data");
+      if (remaining.length) --remaining[remaining.length - 1];
+      if (count) remaining.push(Math.abs(count));
+      if (remaining.length > 64) throw new Error("Excessive hdvips outline depth");
+      while (remaining.at(-1) === 0) remaining.pop();
+      outlines.push({count, nameHex, titleHex});
+    }
+    function pageLabels(entries) {
+      if (labels || !Array.isArray(entries) || !entries.length || entries.length > 4096 ||
+          entries[0]?.index !== 0) throw new Error("Invalid hdvips page labels");
+      let previous = -1;
+      labels = entries.map(row => {
+        const {index, style, start} = row || {};
+        if (!Number.isInteger(index) || index <= previous || index >= doc.pages.length ||
+            !Number.isInteger(start) || start < 1 || start > 2147483647 ||
+            !["D", "R", "r", "A", "a", "blank"].includes(style) ||
+            (style === "blank" && start !== 1)) throw new Error("Invalid hdvips page label");
+        previous = index;
+        return {index, style, start};
+      });
+    }
+    const links = doc.dviHyperrefLinks;
+    if (links !== undefined && (!Array.isArray(links) || !links.length || links.length > 65535)) {
+      throw new Error("Invalid hdvips link table");
+    }
+    let linkIndex = 0;
+    function annotation(item, page) {
+      const link = links?.[linkIndex++];
+      const {nameHex, color, borderWidth, highlight} = item || {};
+      const {leftBP, bottomBP, rightBP, topBP} = link || {};
+      if (!rawName(nameHex) || !nameHex || nameHex.match(/../g).includes("00") || !pending.has(nameHex) ||
+          !Array.isArray(color) || color.length !== 3 || color.some(n => !Number.isFinite(n) || n < 0 || n > 1) ||
+          !Number.isFinite(borderWidth) || borderWidth < 0 || borderWidth > 32 ||
+          !["N", "I", "P", "O"].includes(highlight) || link?.nameHex !== nameHex || link?.page !== page ||
+          ![leftBP, bottomBP, rightBP, topBP].every(x => Number.isFinite(x) && Math.abs(x) <= 4000000) ||
+          leftBP >= rightBP || bottomBP >= topBP) throw new Error("Invalid hdvips link");
+      return {id:pending.get(nameHex).id, page:pending.get(nameHex).expected, data:{nameHex, color, borderWidth, highlight,
+        rectBP:[leftBP, bottomBP, rightBP, topBP]}};
     }
     function consume(r, page) {
       const item = r.dviHyperref;
       if (!item || (item.pageOffset !== undefined && !prefix.has(r)) ||
           (item.documentInfo !== undefined && item.kind !== "packageProlog") ||
+          (item.annotation !== undefined && item.kind !== "annotation") ||
+          (item.outline !== undefined && item.kind !== "outline") ||
+          (item.pageLabels !== undefined && item.kind !== "pageLabels") ||
           Object.hasOwn(r, "dviEmptySpecial") || r.widthSP !== 0 || r.heightSP !== 0 ||
           r.fillRGB != null || r.fillRGBComponents != null) throw new Error("Invalid hdvips carrier");
       unit(r.xSP, "hdvips x"); unit(r.ySP, "hdvips y");
       if (!unpainted.delete(r)) throw new Error("Repeated hdvips paint operation");
-      if (item.kind === "anchor" || item.kind === "border") {
+      if (item.kind === "annotation") {
+        if (item.nameHex !== undefined || item.operand !== undefined) throw new Error("Invalid hdvips annotation");
+        return annotation(item.annotation, page);
+      }
+      if (item.kind === "outline" || item.kind === "pageLabels") {
+        if (item.nameHex !== undefined || item.operand !== undefined) throw new Error("Invalid hdvips navigation");
+        if (item.kind === "outline") outline(item.outline);
+        else pageLabels(item.pageLabels);
+      } else if (item.kind === "anchor" || item.kind === "line" || item.kind === "border") {
         if (!Number.isFinite(item.operand) || Math.abs(item.operand) > 16384 || item.nameHex !== undefined) {
           throw new Error("Invalid hdvips operand");
         }
@@ -156,10 +214,15 @@
         if (item.kind === "prolog" || item.kind === "packageProlog") ++prologs;
       }
     }
-    function finish() {
+    function finish(firstSheet) {
+      if (linkIndex !== (links?.length ?? 0)) throw new Error("Inconsistent hdvips link table");
+      if (remaining.length) throw new Error("Incomplete hdvips outline tree");
       if (unpainted.size || (instructions ? (!prologs || prologs > 1024 || !rows) : rows !== undefined) ||
           [...pending.values()].some(item => item.expected !== item.seen)) {
         throw new Error("Inconsistent hdvips destinations");
+      }
+      if (outlines.length || labels) {
+        firstSheet.setAttribute("data-baren-hdvips-navigation", JSON.stringify({outlines, labels}));
       }
     }
     return {targets, consume, finish, documentInfo};
@@ -260,7 +323,7 @@
       rasters.set(asset, id);
       return id;
     }
-    let clipSerial = 0;
+    let clipSerial = 0, firstSheet;
     doc.pages.forEach((page, idx) => {
       const layoutWidth = paperExtent(page.widthSP, "paper width"), layoutHeight = paperExtent(page.heightSP, "paper height");
       const w = page.mediaWidthSP == null ? layoutWidth : paperExtent(page.mediaWidthSP, "media width");
@@ -270,6 +333,7 @@
       const pageName = sizes.get(sizeKey)?.name ?? ("baren" + sizes.size);
       sizes.set(sizeKey, {name: pageName, w, h});
       const sheet = document.createElement("section");
+      firstSheet ??= sheet;
       sheet.className = "page"; sheet.dataset.barenPage = String(idx + 1);
       sheet.dataset.bitmapOrigin = bitmapOrigin;
       if (driver.documentInfo && idx === 0) sheet.setAttribute("data-baren-hdvips-docinfo", driver.documentInfo);
@@ -286,9 +350,25 @@
         svg.append(make("g", {id, "data-baren-dest-hex":row.nameHex, "data-baren-dest-x-bp":row.xBP,
           "data-baren-dest-y-bp":row.yBP, transform:"translate(" + x + " " + y + ")"}));
       }
+      // Overlay the actual device rectangles after all page ink, without
+      // splitting a selectable line or relying on glyph metrics for links.
+      const hitAreas = [];
+      function addLink({id, page, data}) {
+        const [x0, y0, x1, y1] = data.rectBP;
+        const factor = PT_PER_IN / 72;
+        const href = "#" + id;
+        const a = make("a", {href, "aria-label":"Go to page " + page, "data-baren-hdvips-link":JSON.stringify(data)});
+        a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
+        const stroke = data.borderWidth ? "rgb(" + data.color.map(x => Math.round(x * 255)).join(",") + ")" : "none";
+        a.append(make("rect", {x:x0*factor, y:h-y1*factor, width:(x1-x0)*factor, height:(y1-y0)*factor,
+          fill:"transparent", "pointer-events":"all", stroke, "stroke-width":data.borderWidth*factor,
+          class:"baren-hdvips-hit"}));
+        svg.append(a);
+      }
       function addRule(r) {
         if (Object.hasOwn(r, "dviHyperref")) {
-          driver.consume(r, idx + 1);
+          const hit = driver.consume(r, idx + 1);
+          if (hit) hitAreas.push(hit);
           return;
         }
         if (Object.hasOwn(r, "dviEmptySpecial")) {
@@ -602,16 +682,18 @@
       }
       if (placed.size !== images.length) throw new Error("Missing image in paint order");
       retainEmptyPrintLines();
+      for (const hit of hitAreas) addLink(hit);
       output.append(sheet);
     });
     if (rasters.size !== Object.keys(rasterTable).length) throw new Error("Unused PNG resource");
-    driver.finish();
+    driver.finish(firstSheet);
     let style = document.getElementById("baren-paper-style");
     if (!style) { style = document.createElement("style"); style.id = "baren-paper-style"; document.head.append(style); }
     const css = s => "size:" + s.w/PT_PER_IN + "in " + s.h/PT_PER_IN + "in;margin:0";
     const fontCSS = [...fontStyles.values()].join("\n") +
       ".baren-print-glyph{display:none}@media print{.baren-screen-glyph{display:none}.baren-print-glyph{display:inline}}";
-    const documentCSS = fontCSS + (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
+    const documentCSS = fontCSS + (doc.dviHyperrefLinks ? "@media print{.baren-hdvips-hit{stroke:none}}" : "") +
+      (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
       [...sizes.values()].map(s => "@page " + s.name + "{" + css(s) + "}").join(""));
     style.textContent = documentCSS;
     container.replaceChildren(output);

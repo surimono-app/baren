@@ -21,6 +21,7 @@ final class HyperrefPositionTests: XCTestCase {
     func testLiteralPositionInstructionsAndFieldOrder() throws {
         XCTAssertEqual(try parse("H.S"), .start)
         XCTAssertEqual(try parse("12 H.A"), .anchor(baseline: 12))
+        XCTAssertEqual(try parse("12 H.L"), .line(baseline: 12))
         XCTAssertEqual(try parse("-3.25 H.A"), .anchor(baseline: -3.25))
         XCTAssertEqual(try parse("+.125 H.A"), .anchor(baseline: 0.125))
         XCTAssertEqual(try parse("H.R"), .rectangle)
@@ -59,7 +60,7 @@ final class HyperrefPositionTests: XCTestCase {
 
     func testNonliteralUnsupportedAndIncompleteFormsAreRejected() throws {
         for body in [
-            "H.S H.R", "12 H.L", "H.V", "H.B", "1 2 add H.A", "null H.A",
+            "H.S H.R", "H.L", "1 2 add H.L", "H.V", "H.B", "1 2 add H.A", "null H.A",
             "1e2 H.A", "NaN H.A", "16385 H.A", "1.2.3 H.A", "0.00000000000000000000000000000000000000000000000001 H.A",
             "/HyperBorder{1 2 add PDFToDvips}def",
             "[/View [/Fit] /Dest (x) /DEST pdfmark",

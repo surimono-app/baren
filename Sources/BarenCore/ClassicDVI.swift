@@ -10,6 +10,9 @@ extension PageDocument {
     public func classicDVI() throws -> Data {
         var writer = ClassicDVIWriter()
         let result = try writer.encode(self)
+        guard writer.hyperref?.links == dviHyperrefLinks else {
+            throw BarenError("Classic DVI: hyperref links do not match shipped instructions")
+        }
         guard writer.hyperref?.destinations == dviHyperrefDestinations else {
             throw BarenError("Classic DVI: hyperref destinations do not match shipped instructions")
         }
@@ -21,6 +24,7 @@ extension PageDocument {
         var writer = ClassicDVIWriter()
         _ = try writer.encode(self)
         dviHyperrefDestinations = writer.hyperref?.destinations
+        dviHyperrefLinks = writer.hyperref?.links
     }
 }
 
@@ -446,6 +450,7 @@ private struct ClassicDVIWriter {
                      emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }
+        try hyperref?.finish()
         let post = Int64(data.count)
         data.append(248)
         try word(previous)

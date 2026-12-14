@@ -52,10 +52,17 @@ const result = pages.map((page,index) => {
     }
     const links = Array.from(page.querySelectorAll('a'), a => {
         const r = a.getBoundingClientRect();
-        return {
-            href: a.getAttribute('href') || a.getAttribute('xlink:href') || '',
-            rect: [r.left-box.left, r.top-box.top, r.right-box.left, r.bottom-box.top]
-        };
+        const href = a.getAttribute('href') || a.getAttribute('xlink:href') || '';
+        const link = {href, rect:[r.left-box.left, r.top-box.top, r.right-box.left, r.bottom-box.top]};
+        if (a.hasAttribute('data-baren-hdvips-link')) {
+            const data = JSON.parse(a.getAttribute('data-baren-hdvips-link'));
+            const target = href.startsWith('#') && document.getElementById(href.slice(1));
+            if (!target || !data || target.getAttribute('data-baren-dest-hex') !== data.nameHex) {
+                throw Error('Invalid hdvips fragment target');
+            }
+            link.hdvipsLink = data;
+        }
+        return link;
     });
     const anchors = Array.from(page.querySelectorAll('[id]'), el => {
         const rect = el.getBoundingClientRect();
@@ -79,6 +86,7 @@ const result = pages.map((page,index) => {
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),
+        hdvipsNavigation:JSON.parse(page.getAttribute('data-baren-hdvips-navigation')),
         namedDestinations: (metrics?.anchors || []).map(anchor => anchor.id),
         logicalWidthBP:metrics ? toBP(metrics.widthSP) : box.width*.75,
         logicalHeightBP:metrics ? toBP(metrics.heightSP) : box.height*.75,
@@ -680,6 +688,116 @@ def restore_ligatures(writer, unicode_plan=None):
     return summary
 
 
+def driver_text(field, error):
+    if not isinstance(field, str):
+        raise ValueError(error)
+    if len(field) > 2048 or len(field) % 2 or not re.fullmatch('[0-9a-f]*', field):
+        raise ValueError(error)
+    raw = bytes.fromhex(field)
+    try:
+        if raw.startswith(b'\xfe\xff'):
+            if len(raw) == 2:
+                raise ValueError(error)
+            value = raw[2:].decode('utf-16-be')
+        else:
+            value = raw.decode('ascii')
+    except UnicodeError as exc:
+        raise ValueError(error) from exc
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError(error)
+    return value
+
+
+def install_driver_navigation(writer, pages, report):
+    """Use byte destinations from the same name tree as the shipped DVI."""
+    from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject
+
+    error = 'Invalid hdvips navigation'
+    if any(page.get('hdvipsNavigation') is not None for page in pages[1:]):
+        raise ValueError(error)
+    data = pages[0].get('hdvipsNavigation') if pages else None
+    if data is None:
+        return
+    if not isinstance(data, dict) or set(data) - {'outlines', 'labels'}:
+        raise ValueError(error)
+    outlines = data.get('outlines')
+    if not isinstance(outlines, list) or len(outlines) > 65535 or not (outlines or 'labels' in data):
+        raise ValueError(error)
+    names = {row['nameHex'] for page in pages for row in page.get('driverDestinations', [])}
+    # A stack of (parent, remaining direct children) uses the pdfmark
+    # preorder. Compute visible descendants separately for PDF /Count.
+    stack = []
+    parents = []
+    nodes = []
+    for item in outlines:
+        if not isinstance(item, dict) or set(item) != {'nameHex', 'titleHex', 'count'}:
+            raise ValueError(error)
+        key, count = item['nameHex'], item['count']
+        if (not isinstance(key, str) or not key or key not in names or b'\0' in bytes.fromhex(key)
+                or type(count) is not int or abs(count) > 65535):
+            raise ValueError(error)
+        title = driver_text(item['titleHex'], error)
+        if not title:
+            raise ValueError(error)
+        parent = stack[-1][0] if stack else None
+        entry = writer.add_outline_item(title=title, page_number=None,
+                                        parent=None if parent is None else nodes[parent], is_open=count >= 0)
+        entry.get_object()[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(key))
+        if stack:
+            stack[-1][1] -= 1
+        if count:
+            if len(stack) >= 64:
+                raise ValueError(error)
+            stack.append([len(nodes), abs(count)])
+        while stack and not stack[-1][1]:
+            stack.pop()
+        parents.append(parent)
+        nodes.append(entry)
+    if stack:
+        raise ValueError(error)
+    if nodes:
+        visible = [0] * len(nodes)
+        total = 0
+        for i in reversed(range(len(nodes))):
+            count = visible[i] if outlines[i]['count'] >= 0 else -visible[i]
+            entry = nodes[i].get_object()
+            if count:
+                entry[NameObject('/Count')] = NumberObject(count)
+            else:
+                entry.pop('/Count', None)
+            if parents[i] is None:
+                total += 1 + max(0, count)
+            else:
+                visible[parents[i]] += 1 + max(0, count)
+        writer.get_outline_root()[NameObject('/Count')] = NumberObject(total)
+        report['pdf_hdvips_outlines'] = len(nodes)
+    if 'labels' in data:
+        labels = data['labels']
+        if not isinstance(labels, list) or not 1 <= len(labels) <= 4096:
+            raise ValueError(error)
+        nums = ArrayObject()
+        previous = -1
+        for row in labels:
+            if not isinstance(row, dict) or set(row) != {'index', 'start', 'style'}:
+                raise ValueError(error)
+            index, start, style = row['index'], row['start'], row['style']
+            if (type(index) is not int or not previous < index < len(pages) or (previous < 0 and index)
+                    or type(start) is not int or not 1 <= start <= 2147483647
+                    or style not in ('D', 'r', 'R', 'a', 'A', 'blank') or (style == 'blank' and start != 1)):
+                raise ValueError(error)
+            value = DictionaryObject()
+            if style == 'blank':
+                value[NameObject('/P')] = ByteStringObject(b'')
+            else:
+                value[NameObject('/S')] = NameObject('/' + style)
+                if start != 1:
+                    value[NameObject('/St')] = NumberObject(start)
+            nums.extend((NumberObject(index), value))
+            previous = index
+        writer._root_object[NameObject('/PageLabels')] = DictionaryObject({NameObject('/Nums'): nums})
+        report['pdf_hdvips_label_ranges'] = len(labels)
+
+
 def driver_info_fields(info):
     """Match the named hdvips fields. UTF-16BE requires a BOM and complete scalars."""
     if info == 'default':
@@ -692,20 +810,7 @@ def driver_info_fields(info):
         raise ValueError(error)
     values = []
     for field in fields:
-        if len(field) > 2048 or len(field) % 2 or not re.fullmatch('[0-9a-f]*', field):
-            raise ValueError(error)
-        raw = bytes.fromhex(field)
-        try:
-            if raw.startswith(b'\xfe\xff'):
-                if len(raw) == 2:
-                    raise ValueError(error)
-                value = raw[2:].decode('utf-16-be')
-            else:
-                value = raw.decode('ascii')
-        except UnicodeError as exc:
-            raise ValueError(error) from exc
-        if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError(error)
+        value = driver_text(field, error)
         values.append(value)
     return values
 
@@ -756,6 +861,33 @@ def install_driver_destinations(writer, pages):
         for key in sorted(targets):
             existing.extend(targets[key])
     return count
+
+
+def install_driver_link(writer, index, data, names):
+    """The annotation rectangle is a device measurement, independent of DOM glyph bounds."""
+    from pypdf.annotations import Link
+    from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject
+
+    error = 'Invalid hdvips link annotation'
+    if not isinstance(data, dict) or set(data) != {'nameHex', 'rectBP', 'color', 'borderWidth', 'highlight'}:
+        raise ValueError(error)
+    name, rect, color = data['nameHex'], data['rectBP'], data['color']
+    width, highlight = data['borderWidth'], data['highlight']
+    if (not isinstance(name, str) or not name or name not in names or b'\0' in bytes.fromhex(name)
+            or not isinstance(rect, list) or len(rect) != 4
+            or not all(type(n) in (int, float) and abs(n) <= 4_000_000 for n in rect)
+            or rect[2] <= rect[0] or rect[3] <= rect[1]
+            or not isinstance(color, list) or len(color) != 3
+            or not all(type(n) in (int, float) and 0 <= n <= 1 for n in color)
+            or type(width) not in (int, float) or not 0 <= width <= 32
+            or highlight not in ('N', 'I', 'P', 'O')):
+        raise ValueError(error)
+    annotation = Link(rect=tuple(rect), target_page_index=names[name])
+    written = writer.add_annotation(page_number=index, annotation=annotation)
+    written[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(name))
+    written[NameObject('/C')] = ArrayObject(FloatObject(n) for n in color)
+    written[NameObject('/H')] = NameObject('/' + highlight)
+    written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
 
 
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
@@ -837,6 +969,7 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             else:
                 writer.add_named_destination_array(title, dest.dest_array)
     report['pdf_named_destinations'] = len(names) + install_driver_destinations(writer, pages)
+    install_driver_navigation(writer, pages, report)
     for index, page in enumerate(pages):
         info = page.get('hdvipsDocInfo')
         if info is None:
@@ -856,11 +989,19 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             page[NameObject('/Annots')] = ArrayObject(
                 item for item in page['/Annots'] if item.get_object().get('/Subtype') != '/Link'
             )
-    links = 0
+    driver_names = {item['nameHex']: i for i, page in enumerate(pages) for item in page.get('driverDestinations', [])}
+    links = driver_links = 0
     for index, measured in enumerate(pages):
         left, top = tops[index]
         for link in measured['links']:
             href = link['href']
+            if 'hdvipsLink' in link:
+                if not re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href) or driver_links >= 65535:
+                    raise ValueError('Invalid hdvips link target')
+                install_driver_link(writer, index, link['hdvipsLink'], driver_names)
+                links += 1
+                driver_links += 1
+                continue
             x0, y0, x1, y1 = link['rect']
             if x1 <= x0 or y1 <= y0:
                 continue
@@ -888,6 +1029,8 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         writer.generate_file_identifiers()
     with output.open('wb') as stream:
         writer.write(stream)
+    if driver_links:
+        report['pdf_hdvips_links'] = driver_links
     report['pdf_link_annotations'] = links
     report['pdf_pages'] = len(pages)
 

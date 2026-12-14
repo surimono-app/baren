@@ -354,6 +354,21 @@ final class StandardSectionTests: XCTestCase {
         }
     }
 
+    func testTextQuadInvokesEveryParBeforeItAddsHorizontalGlue() throws {
+        let doc = try compile(#"\parindent=15pt"#, #"""
+            \setbox0=\hbox{X}
+            \s{A}\copy0\quad\copy0\par
+            \s{B}\copy0\hskip1em\copy0\par
+            \everypar{\typeout{start}}\quad\quad\copy0\par
+            """#)
+        let runs = doc.pages.flatMap(\.runs).filter { $0.text == "X" }
+        XCTAssertEqual(runs.count, 5)
+        guard runs.count == 5 else { return }
+        XCTAssertEqual(runs[1].xSP, runs[3].xSP)
+        XCTAssertEqual(runs[1].xSP - runs[0].xSP, 10 * 65_536)
+        XCTAssertEqual(doc.messages, ["start"])
+    }
+
     func testDisplayedHeadingInstallsReplaceableScopedEveryPar() throws {
         let doc = try compile(#"\parindent=15pt\makeatletter"#, #"""
             \s{A}\if@nobreak\typeout{pending}\fi\everypar{X}Body.\par

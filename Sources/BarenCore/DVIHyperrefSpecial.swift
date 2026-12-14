@@ -87,11 +87,12 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
             && lhs.pageOffset == rhs.pageOffset && lhs.documentInfo == rhs.documentInfo
+            && lhs.outline == rhs.outline && lhs.pageLabels == rhs.pageLabels && lhs.annotation == rhs.annotation
     }
 
     public enum Kind: String, Codable, Sendable {
-        case prolog, start, anchor, rectangle, border, destination
-        case packageProlog, distiller
+        case prolog, start, anchor, line, rectangle, border, destination
+        case packageProlog, distiller, outline, pageLabels, annotation
     }
 
     public let kind: Kind
@@ -101,6 +102,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     let pageOffset: HDvipsPageOffset?
     let documentInfo: HDvipsDocumentInfo?
+    let outline: HDvipsOutline?
+    let pageLabels: [HDvipsPageLabel]?
+    let annotation: HDvipsAnnotation?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
     // The DOM bridge distinguishes absence (the default record) from
@@ -115,6 +119,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
             ? try fields.decode(HDvipsPageOffset.self, forKey: .pageOffset) : nil
         documentInfo = fields.contains(.documentInfo)
             ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
+        annotation = fields.contains(.annotation) ? try fields.decode(HDvipsAnnotation.self, forKey: .annotation) : nil
+        outline = fields.contains(.outline) ? try fields.decode(HDvipsOutline.self, forKey: .outline) : nil
+        pageLabels = fields.contains(.pageLabels) ? try fields.decode([HDvipsPageLabel].self, forKey: .pageLabels) : nil
     }
 
     // This fixed group consists of pdfmark setup, the finite document
@@ -122,6 +129,9 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // the checked shipout path can construct it from TeX input.
     init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil,
          info: HDvipsDocumentInfo? = nil, at source: SourcePoint) {
+        outline = nil
+        pageLabels = nil
+        annotation = nil
         documentInfo = info
         pageOffset = offset
         self.source = source
@@ -140,20 +150,55 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        outline = nil
+        pageLabels = nil
+        annotation = nil
         self.source = source
         switch command {
         case nil: kind = .prolog; operand = nil; nameHex = nil
         case .start: kind = .start; operand = nil; nameHex = nil
         case .rectangle: kind = .rectangle; operand = nil; nameHex = nil
         case .anchor(let baseline): kind = .anchor; operand = baseline; nameHex = nil
+        case .line(let baseline): kind = .line; operand = baseline; nameHex = nil
         case .border(let border): kind = .border; operand = border; nameHex = nil
         case .destination(let name): kind = .destination; operand = nil; nameHex = name.hex
         }
     }
 
+    private init(navigation: HDvipsNavigation, at point: SourcePoint) {
+        pageOffset = nil
+        documentInfo = nil
+        operand = nil
+        nameHex = nil
+        source = point
+        annotation = nil
+        switch navigation {
+        case .outline(let entry): kind = .outline; outline = entry; pageLabels = nil
+        case .pageLabels(let entries): kind = .pageLabels; outline = nil; pageLabels = entries
+        }
+    }
+
+    private init(annotation: HDvipsAnnotation, at point: SourcePoint) {
+        pageOffset = nil
+        documentInfo = nil
+        operand = nil
+        nameHex = nil
+        outline = nil
+        pageLabels = nil
+        source = point
+        kind = .annotation
+        self.annotation = annotation
+    }
+
     static func parse(_ payload: String, at point: SourcePoint) throws -> DVIHyperrefSpecial? {
         if payload.utf8.elementsEqual(prolog.utf8) { return DVIHyperrefSpecial(nil, at: point) }
         do {
+            if let navigation = try HDvipsNavigation.parse(payload) {
+                return DVIHyperrefSpecial(navigation: navigation, at: point)
+            }
+            if let link = try HDvipsAnnotation.parse(payload) {
+                return DVIHyperrefSpecial(annotation: link, at: point)
+            }
             guard let command = try HyperrefPositionCommand.parse(payload) else { return nil }
             return DVIHyperrefSpecial(command, at: point)
         } catch {
@@ -164,6 +209,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // Revalidate decoded operands before use. Only the fixed vocabulary
     // below can reach the driver, including on a JSON round trip.
     func command() throws -> HyperrefPositionCommand? {
+        if outline != nil || pageLabels != nil || annotation != nil { throw BarenError("Unexpected hdvips navigation data") }
         if kind != .packageProlog && documentInfo != nil {
             throw BarenError("Unexpected hdvips document information")
         }
@@ -171,6 +217,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         case (.prolog, nil, nil), (.packageProlog, nil, nil), (.distiller, nil, nil): return nil
         case (.start, nil, nil): return .start
         case (.rectangle, nil, nil): return .rectangle
+        case (.line, let value?, nil) where value.isFinite && abs(value) <= 16_384:
+            return .line(baseline: value)
         case (.anchor, let value?, nil) where value.isFinite && abs(value) <= 16_384:
             return .anchor(baseline: value)
         case (.border, let value?, nil) where value.isFinite && abs(value) <= 16_384:
@@ -186,6 +234,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         case nil: return prolog
         case .start: body = "H.S"
         case .rectangle: body = "H.R"
+        case .line(let value): body = DocumentView.dviDecimal(value) + " H.L"
         case .anchor(let value): body = DocumentView.dviDecimal(value) + " H.A"
         case .border(let value): body = "/HyperBorder {" + DocumentView.dviDecimal(value) + " PDFToDvips} def"
         case .destination(let name):

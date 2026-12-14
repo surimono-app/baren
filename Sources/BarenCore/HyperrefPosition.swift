@@ -19,6 +19,7 @@ struct HyperrefStringBytes: Hashable, Sendable {
 enum HyperrefPositionCommand: Equatable, Sendable {
     case start
     case anchor(baseline: Float)
+    case line(baseline: Float)
     case rectangle
     case border(Float)
     case destination(HyperrefDestinationName)
@@ -45,6 +46,9 @@ enum HyperrefPositionCommand: Equatable, Sendable {
         tokens.removeLast()
         if tokens == [atom("H.S")] { return .start }
         if tokens == [atom("H.R")] { return .rectangle }
+        if tokens.count == 2, tokens[1] == atom("H.L") {
+            return .line(baseline: try HyperrefPositionTokens.number(tokens[0]))
+        }
         if tokens.count == 2, tokens[1] == atom("H.A") {
             return .anchor(baseline: try HyperrefPositionTokens.number(tokens[0]))
         }
@@ -129,21 +133,24 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
         let error = BarenError("Invalid hdvips document text")
         let values = [titleHex, subjectHex, authorHex, keywordsHex]
         guard values.contains(where: { !$0.isEmpty }) else { throw error }
-        return try values.map { hex in
-            let value = try HyperrefStringBytes(hex: hex)
-            let bytes = value.bytes
-            if bytes.starts(with: [0xfe, 0xff]) {
-                guard bytes.count > 2, bytes.count.isMultiple(of: 2) else { throw error }
-                let units = stride(from: 2, to: bytes.count, by: 2).map {
-                    UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1])
-                }
-                guard units.allSatisfy({ $0 >= 32 && $0 != 127 }),
-                      String(decoding: units, as: UTF16.self).utf16.elementsEqual(units) else { throw error }
-            } else if !bytes.allSatisfy({ (32...126).contains($0) }) {
-                throw error
+        return try values.map(Self.checkedText)
+    }
+
+    static func checkedText(_ hex: String) throws -> HyperrefStringBytes {
+        let error = BarenError("Invalid hdvips document text")
+        let value = try HyperrefStringBytes(hex: hex)
+        let bytes = value.bytes
+        if bytes.starts(with: [0xfe, 0xff]) {
+            guard bytes.count > 2, bytes.count.isMultiple(of: 2) else { throw error }
+            let units = stride(from: 2, to: bytes.count, by: 2).map {
+                UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1])
             }
-            return value
+            guard units.allSatisfy({ $0 >= 32 && $0 != 127 }),
+                  String(decoding: units, as: UTF16.self).utf16.elementsEqual(units) else { throw error }
+        } else if !bytes.allSatisfy({ (32...126).contains($0) }) {
+            throw error
         }
+        return value
     }
 
     func payload() throws -> String {
@@ -154,12 +161,14 @@ struct HDvipsDocumentInfo: Codable, Equatable, Sendable {
     }
 }
 
-private struct HyperrefPositionTokens {
+struct HyperrefPositionTokens {
     enum Token: Equatable {
         case atom([UInt8]), name([UInt8]), string([UInt8]), delimiter(UInt8)
+        case openDictionary, closeDictionary
     }
     let bytes: [UInt8]
     var cursor = 0
+    var allowDictionary = false
 
     private func space(_ value: UInt8) -> Bool { [0, 9, 10, 12, 13, 32].contains(value) }
     private func delimiter(_ value: UInt8) -> Bool { space(value) || [40, 41, 60, 62, 91, 93, 123, 125, 47, 37].contains(value) }
@@ -170,6 +179,10 @@ private struct HyperrefPositionTokens {
         let first = bytes[cursor]; cursor += 1
         if [91, 93, 123, 125].contains(first) { return .delimiter(first) }
         if first == 40 { return .string(try string()) }
+        if allowDictionary, (first == 60 || first == 62), cursor < bytes.count, bytes[cursor] == first {
+            cursor += 1
+            return first == 60 ? .openDictionary : .closeDictionary
+        }
         if [41, 60, 62, 37].contains(first) {
             throw BarenError("Unsupported PostScript token in hyperref position instruction")
         }
@@ -263,7 +276,7 @@ struct HyperrefPositionState: Equatable, Sendable {
             throw BarenError("Hyperref position requires a finite shipped page context")
         }
         switch command {
-        case .anchor(let value), .border(let value):
+        case .line(let value), .anchor(let value), .border(let value):
             guard value.isFinite, abs(value) <= 16_384 else {
                 throw BarenError("Unsupported hyperref decimal operand")
             }
@@ -282,11 +295,13 @@ struct HyperrefPositionState: Equatable, Sendable {
             lowerLeftY = y + border
             horizontalView = toPDF(x) + 72
             lowerLeftX = x - border
-        case .anchor(let baseline):
+        case .anchor(let baseline), .line(let baseline):
             let points = baseline - 2
             let device = toDevice(points)
             baselinePoints = points; baselineDevice = device
             upperRightY = y - device; upperRightX = x
+            // H.L only writes the upper corner. H.A also sets the view.
+            guard case .anchor = command else { break }
             // Match H.A's operand order; distributing these subtractions
             // changes the binary32 result even for ordinary paper positions.
             verticalView = (paperHeightBP - 72) - (toPDF(y) - points)
