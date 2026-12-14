@@ -673,7 +673,16 @@ public enum Baren {
                 if font.hasPrefix("ec") { return "BarenECDisplay" }
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
             }
-            let groups = Dictionary(grouping: cmNames, by: catalog)
+            var packaged = cmNames
+            if packaged.remove(TXTextRing.font) != nil {
+                for page in document.pages {
+                    for run in page.runs where run.texFont == TXTextRing.font {
+                        guard run.texSlot == TXTextRing.slot else { throw BarenError("Unavailable TX display slot") }
+                    }
+                }
+                used[TXTextRing.font] = String(decoding: try resource("BarenTXRing", "json"), as: UTF8.self)
+            }
+            let groups = Dictionary(grouping: packaged, by: catalog)
             for (database, license) in [("cm-display", "AMS-Fonts-OFL"),
                                         ("BarenCompanionDisplay", "EC-Fonts-License"),
                                         ("BarenECDisplay", "EC-Fonts-License"),

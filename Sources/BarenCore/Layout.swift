@@ -2105,7 +2105,8 @@ struct ParagraphLayout {
             }
             try registerMathDestinations(segment.box, at: point)
             appendFormulaBox(segment.box, opening: opening, closing: closing, at: point,
-                             discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph)
+                             discardableTail: !segment.hasNucleus && canDiscard, sealed: !inParagraph,
+                             singleCharacter: segment.singleCharacter)
             if segment.penalty != nil || segment.discretionary != nil {
                 word.breakPenalty = segment.penalty ?? 0
                 word.discretionary = segment.discretionary
@@ -2116,10 +2117,11 @@ struct ParagraphLayout {
     }
 
     private mutating func appendFormulaBox(_ box: MathBox, opening: Int64, closing: Int64, at point: SourcePoint,
-                                           discardableTail: Bool = false, sealed: Bool = false) {
+                                           discardableTail: Bool, sealed: Bool, singleCharacter: Bool) {
         let width = box.widthSP + opening + closing
         let formula = InlineFormula(box, surround: opening, closingSurround: sealed ? 0 : closing, discardableTail: discardableTail)
-        word.fragments.append(Fragment(isInlineMathBoundary: true, formula: formula, text: "", source: point,
+        word.fragments.append(Fragment(isInlineMathBoundary: true, singleMathCharacter: singleCharacter,
+                                       formula: formula, text: "", source: point,
                                        link: nil, size: size, width: width))
         word.width += width
         word.height = max(word.height, box.ascentSP)
@@ -3228,7 +3230,9 @@ struct ParagraphLayout {
             return false
         }
         let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
-            || mustPackLeaders || hasLivePageOverride
+            // A two-column page owns a single header and footer. Keep
+            // both halves on the normal pairing path until physical output.
+            || mustPackLeaders || (columnWidth == nil && hasLivePageOverride)
         let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -3704,7 +3708,8 @@ struct ParagraphLayout {
         if let beginStandardOutput {
             try beginStandardOutput(StandardOutputEntry(number: pageNumber, marks: texMarks,
                 firstColumn: isFirstColumn, penalty: value, dimensions: dimensions,
-                hasFloatingMaterial: hasFloatingMaterial))
+                hasFloatingMaterial: hasFloatingMaterial,
+                hasLiveColumnFields: columnWidth != nil && ((classHead ?? 0) < 0 || (effectiveOnceHead ?? 0) < 0)))
         } else {
             standardOutputTransitions.append(StandardOutputTransition(penalty: value, ships: false,
                 writes: [], pageDimensions: dimensions))
@@ -5537,13 +5542,22 @@ struct ParagraphLayout {
                     latinCount = 0
                 }
                 if sealedCount > 0 { sealedCount -= 1; continue }
+                // A rule terminates the search even if it paints nothing
+                // (for example the zero-width final strut of a footnote).
+                if fragment.verticalRule != nil && fragment.flexGlue == nil {
+                    lastCandidate = nil
+                    latinCount = 0
+                    continue
+                }
                 if let glyph = fragment.japanese {
                     if glyph.category == 16 || glyph.category == 17 {
                         count += 1
                         lastCandidate = latinCount == 1 ? latinStart : i
                     }
                     latinCount = 0
-                } else if !fragment.text.isEmpty || fragment.encodedGlyph != nil {
+                } else if !fragment.text.isEmpty || fragment.encodedGlyph != nil || fragment.singleMathCharacter {
+                    // Math boundaries do not consume the candidate. A lone
+                    // math character can move it before the opening math.
                     let length = max(1, fragment.text.utf8.count)
                     count += length
                     if latinCount == 0 { latinStart = i }

@@ -185,6 +185,7 @@ struct InlineMathSegment {
     let box: MathBox
     let leading: [TeXGlue]
     let hasNucleus: Bool
+    let singleCharacter: Bool
     let penalty: Int64?
     var discretionary: DiscretionaryLists? = nil
 }
@@ -193,6 +194,7 @@ final class InlineMathBreaks {
     private(set) var segments: [InlineMathSegment] = []
     private var leading: [TeXGlue] = []
     var hasNucleus = false
+    var singleCharacter = false
 
     func collectLeading(_ glue: TeXGlue) -> Bool {
         if hasNucleus { return false }
@@ -201,7 +203,8 @@ final class InlineMathBreaks {
     }
 
     func finish(_ box: MathBox, penalty: Int64?, discretionary: DiscretionaryLists? = nil) {
-        segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus, penalty: penalty, discretionary: discretionary))
+        segments.append(InlineMathSegment(box: box, leading: leading, hasNucleus: hasNucleus,
+                                        singleCharacter: singleCharacter, penalty: penalty, discretionary: discretionary))
         leading = []
         hasNucleus = false
     }
@@ -234,7 +237,7 @@ public enum DisplayMath {
         let breaks = inParagraph ? InlineMathBreaks() : nil
         let last = try convert(source, sizeSP: sizeSP, metrics: metrics, presentation: .inline,
                                parameters: parameters, collectInlineGlue: true, breaks: breaks)
-        guard let breaks else { return [InlineMathSegment(box: last, leading: [], hasNucleus: true, penalty: nil)] }
+        guard let breaks else { return [InlineMathSegment(box: last, leading: [], hasNucleus: true, singleCharacter: false, penalty: nil)] }
         breaks.finish(last, penalty: nil)
         return breaks.segments
     }
@@ -260,6 +263,9 @@ public enum DisplayMath {
         }
         var parser = MathParser(bytes: Array(source.utf8), capturedBoxes: parameters.capturedBoxes, discretionaries: parameters.discretionaries, arrayFormats: parameters.arrayFormats, scannedGlues: parameters.scannedGlues, deferredOperations: parameters.deferredOperations)
         let list = try parser.row(depth: 0, until: .end)
+        // A lone character is an outer character node in pTeX. A box
+        // painting one glyph is not interchangeable with that node.
+        breaks?.singleCharacter = list.count == 1 && list[0].singleGlyph
         return try MathLayout(baseSize: sizeSP, metrics: metrics, parameters: parameters).row(list, style: presentation == .display ? .display : .text, collectInlineGlue: collectInlineGlue, breaks: breaks)
     }
 }

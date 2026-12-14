@@ -10,6 +10,7 @@ struct StandardOutputFontSnapshot {
     let face: BarenFontFace
     let defaults: [String: String]
     let spread: String
+    let normalBaselineRegister: Int?
 }
 
 private struct StandardOutputSize {
@@ -17,12 +18,14 @@ private struct StandardOutputSize {
     let baselineSP: Int64?
     let stock: Bool
     let japanese: Bool
+    let usesJapaneseLengths: Bool
 
-    init(requestSP: Int64?, baselineSP: Int64?, stock: Bool, japanese: Bool = false) {
+    init(requestSP: Int64?, baselineSP: Int64?, stock: Bool, japanese: Bool = false, usesJapaneseLengths: Bool = false) {
         self.requestSP = requestSP
         self.baselineSP = baselineSP
         self.stock = stock
         self.japanese = japanese
+        self.usesJapaneseLengths = usesJapaneseLengths
     }
 }
 
@@ -64,6 +67,45 @@ private struct StandardOutputFontTokens {
     mutating func bracedArgument() -> [TeXSymbol]? {
         guard index < symbols.count, symbols[index] == .character("{", 1) else { return nil }
         return argument()
+    }
+
+    // Restrict numbers to actual decimal tokens. Expanding a register name
+    // or folding spaces before validation could hide an assignment or text.
+    mutating func decimal() -> String? {
+        spaces()
+        var result = ""
+        var point = false
+        var digits = 0
+        while index < symbols.count, case .character(let scalar, 12) = symbols[index] {
+            if (48...57).contains(scalar.value) { digits += 1 }
+            else if scalar == ".", !point { point = true }
+            else { break }
+            guard digits <= 20 else { return nil }
+            result.unicodeScalars.append(scalar)
+            index += 1
+        }
+        return digits > 0 ? result : nil
+    }
+
+    mutating func glueMeasure(fullWidth: Bool) -> Bool {
+        if take(.control("z@")) { return true }
+        guard let amount = decimal(), let value = texDimension(amount + "pt") else { return false }
+        if !fullWidth { return take(.control("p@")) }
+        // Keep the relative adjustment within one em. The two letters
+        // must form one unit without embedded whitespace or active tokens.
+        spaces()
+        guard value <= 65536, index + 1 < symbols.count,
+              symbols[index] == .character("z", 11), symbols[index + 1] == .character("w", 11) else { return false }
+        index += 2
+        return true
+    }
+
+    mutating func glue(_ name: String, fullWidth: Bool = false) -> Bool {
+        guard take(.control(name)), glueMeasure(fullWidth: fullWidth) else { return false }
+        for part in ["@plus", "@minus"] where take(.control(part)) {
+            guard glueMeasure(fullWidth: fullWidth) else { return false }
+        }
+        return true
     }
 
     mutating func finished() -> Bool {
@@ -252,8 +294,13 @@ extension EngineJob {
             defaults[name] = value
         }
         guard let spread = standardOutputFontLiteral("baselinestretch", numeric: true) else { standardOutputFontSnapshot = nil; return }
+        let baselineRegister: Int?
+        if case .skipRegister(let index)? = getMeaning(controlToken("normalbaselineskip")) {
+            baselineRegister = index
+        } else { baselineRegister = nil }
         standardOutputFontSnapshot = StandardOutputFontSnapshot(
-            requestSP: state.font.selectedRequestSP ?? state.font.sizeSP, face: face, defaults: defaults, spread: spread)
+            requestSP: state.font.selectedRequestSP ?? state.font.sizeSP, face: face, defaults: defaults, spread: spread,
+            normalBaselineRegister: baselineRegister)
     }
 
     private func standardOutputSizeArgument(_ symbols: [TeXSymbol]) throws -> Int64? {
@@ -387,6 +434,44 @@ extension EngineJob {
         return try indexedOutputSize(normal, slot: 3)?.requestSP
     }
 
+    // Some Japanese classes use a scaled length register for the type
+    // and a physical Q or H measurement for the leading. Verify the whole
+    // size command including its glue assignments, then check the computed
+    // request against the actual face selected at document entry.
+    private func japaneseLength(_ symbols: [TeXSymbol]) -> Int64? {
+        if let size = standardOutputLiteralDimension(symbols) { return size }
+        var input = StandardOutputFontTokens(symbols: symbols)
+        guard let factor = input.decimal() else { return nil }
+        input.spaces()
+        guard input.index + 1 == symbols.count, let unit = symbols.last else { return nil }
+        switch unit {
+        case .character("Q", 11), .character("H", 11):
+            return texDimension(factor + unit.notation, japaneseUnits: true)
+        case .control(let name):
+            guard case .dimensionRegister(let index)? = getMeaning(controlToken(name)),
+                  index > 140, index <= state.counts[11, default: 0], Self.formatDimensions[index] == nil,
+                  let length = state.numberedDimensions[index], (1...1_073_741_823).contains(length),
+                  let multiplier = texDimension(factor + "pt") else { return nil }
+            return length * multiplier / 65536
+        default: return nil
+        }
+    }
+
+    private func japaneseLengthSize(_ symbols: [TeXSymbol]) -> StandardOutputSize? {
+        var input = StandardOutputFontTokens(symbols: symbols)
+        guard input.take(.control("@setfontsize")), input.argument() == [.control("normalsize")],
+              let request = input.bracedArgument(), let baseline = input.bracedArgument(),
+              let size = japaneseLength(request), size > 0, size < 2048 * 65536,
+              let leading = japaneseLength(baseline), (1...1_073_741_823).contains(leading),
+              isOriginalPrimitive(controlToken("kanjiskip")),
+              input.glue("kanjiskip", fullWidth: true), input.glue("abovedisplayskip"),
+              input.glue("abovedisplayshortskip"), input.glue("belowdisplayshortskip"),
+              input.take(.control("belowdisplayskip")), input.take(.control("abovedisplayskip")),
+              input.take(.control("let")), input.take(.control("@listi")), input.take(.control("@listI")),
+              input.finished() else { return nil }
+        return StandardOutputSize(requestSP: size, baselineSP: leading, stock: true, usesJapaneseLengths: true)
+    }
+
     private func recognizedStandardOutputSize(_ symbols: [TeXSymbol]) throws -> StandardOutputSize? {
         var tokens = StandardOutputFontTokens(symbols: symbols)
         if tokens.finished() { return StandardOutputSize(requestSP: nil, baselineSP: nil, stock: false) }
@@ -403,6 +488,7 @@ extension EngineJob {
            symbols == standardOutputMacroSymbols(expected) {
             return try recognizedJapaneseOutputSize()
         }
+        if engineProfile.isJapanese, let size = japaneseLengthSize(symbols) { return size }
         tokens = StandardOutputFontTokens(symbols: symbols)
         let setsCurrentSize = tokens.take(.control("@setfontsize"))
         if setsCurrentSize {
@@ -719,7 +805,12 @@ extension EngineJob {
               (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
             throw fail("Box callbacks or nonstandard font protection during standard page output are unsupported")
         }
-        guard case .skipRegister(12)? = getMeaning(controlToken("normalbaselineskip")),
+        // A class may allocate a private normal baseline. It must already
+        // exist at document entry, clear of format skips and insertions.
+        guard case .skipRegister(let normalBaseline)? = getMeaning(controlToken("normalbaselineskip")),
+              !size.usesJapaneseLengths || normalBaseline == standardOutputFontSnapshot?.normalBaselineRegister,
+              normalBaseline == 12 || (size.usesJapaneseLengths && normalBaseline > 48 && normalBaseline <= state.counts[12, default: 0] &&
+                  normalBaseline < min(200, state.counts[20, default: 0])),
               case .characterConstant(11)? = getMeaning(controlToken("strutbox")),
               case .dimensionRegister(12)? = getMeaning(controlToken("z@")), state.dimensions["z@"] == 0 else {
             throw fail("Redefined NFSS registers during standard page output are unsupported")

@@ -359,6 +359,16 @@ extension EngineJob {
             EngineJob.explStringConversionDefinitions, EngineJob.explMacroSpecDefinitions,
             EngineJob.commandCopyDefinitions, EngineJob.contentsWriterDefinitions,
             EngineJob.minipageFootnoteDefinitions, EngineJob.nextFloatColumnDefinitions,
+            // Adapted from the LaTeX kernel and OMS encoding (LPPL 1.3c+).
+            // Use the ordinary alignment engine so the label observes the
+            // alignment's local glue and its callbacks run in row order.
+            #"""
+            \def\oalign#1{\leavevmode\vtop{\baselineskip\z@skip\lineskip.25ex%
+              \ialign{##\crcr#1\crcr}}}
+            \def\ooalign{\lineskiplimit-\maxdimen\oalign}
+            \DeclareTextCommand{\textcircled}{OMS}[1]{\hmode@bgroup
+              \ooalign{\hfil\raise.07ex\hbox{\upshape#1}\hfil\crcr\char13 }\egroup}
+            """#,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         for reader in [

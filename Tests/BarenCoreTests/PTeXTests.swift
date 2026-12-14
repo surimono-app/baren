@@ -7,6 +7,123 @@ final class PTeXTests: XCTestCase {
                           fontProfile: .computerModern, engineProfile: .pTeX)
     }
 
+    func testColumnCountAndMixedSpacingFollowTheSelectedFormat() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \textwidth=240pt \columnsep=20pt \parindent=0pt
+        \begin{document}
+        \typeout{INITIAL=\the\col@number,\number\xkanjiskip}
+        \twocolumn[{\typeout{TITLE=\the\col@number,\number\hsize}T\par}]
+        \typeout{TWO=\the\col@number,\number\columnwidth}
+        \noindent 日A本B\par
+        \newpage
+        \noindent 日$x$本\par
+        \onecolumn
+        \typeout{ONE=\the\col@number,\number\columnwidth}
+        \noindent 本\par
+        \end{document}
+        """#
+        for (engine, gap) in [(BarenEngineProfile.pTeX, Int64(157649)), (.upTeX, 157650)] {
+            let doc = try Baren.compile(entry: "paper.tex", files: ["paper.tex": source, "probe.cls": ""],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["INITIAL=1,\(gap)", "TITLE=1,15728640",
+                                          "TWO=2,7208960", "ONE=1,15728640"])
+            XCTAssertEqual(doc.pages.count, 2)
+            let runs = try XCTUnwrap(doc.pages.first).runs.filter { $0.role != "footer" }
+            XCTAssertEqual(runs.map(\.text).joined(), "T日A本B日x本")
+            for (start, finish) in zip(runs, runs.dropFirst()) where start.text == "日" || finish.text == "本" {
+                XCTAssertEqual(finish.xSP - start.xSP - start.advanceSP, gap)
+            }
+        }
+    }
+
+    func testClassSelectsColumnsAfterInstallingTheActiveFormat() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}
+        \typeout{BODY=\the\col@number}
+        A\end{document}
+        """#
+        for engine in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: [
+                "main.tex": source, "probe.cls": #"\twocolumn\typeout{CLASS=\the\col@number}"#
+            ], fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["CLASS=2", "BODY=2"], engine.rawValue)
+        }
+    }
+
+    func testColumnSwitchRespectsAClassCountAliasAndRejectsANonRegister() throws {
+        let doc = try compile(#"""
+        \documentclass{probe}\makeatletter
+        \countdef\col@number=242 \@colnum=7
+        \begin{document}
+        {\twocolumn}\typeout{COLS=\the\count242,\the\@colnum}
+        \noindent 日\par\end{document}
+        """#)
+        XCTAssertTrue(doc.messages.contains("COLS=2,7"), "\(doc.messages)")
+        XCTAssertThrowsError(try compile(#"\documentclass{probe}\makeatletter\def\col@number{X}\twocolumn\begin{document}A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("col@number count register"))
+        }
+    }
+
+    private func outputWithGridSize(_ engine: BarenEngineProfile, change: String = "",
+                                    setup: String = #"\newskip\normalbaselineskip"#) throws -> EngineJob {
+        let cls = #"""
+        \newdimen\gridunit \gridunit=.8pt
+        \#(setup)
+        \def\normalsize{\@setfontsize\normalsize{12\gridunit}{19H}%
+          \kanjiskip\z@\@plus.12zw\@minus.03zw
+          \abovedisplayskip8\p@\@plus2\p@\@minus3\p@
+          \abovedisplayshortskip\z@\@plus1.5\p@
+          \belowdisplayshortskip4\p@\@minus1\p@
+          \belowdisplayskip\abovedisplayskip\let\@listi\@listI}
+        \normalsize\pagestyle{empty}
+        """#
+        let files = ["probe.cls": cls, "main.tex": #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}\#(change)本文\end{document}
+        """#]
+        let job = EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern,
+                            engineProfile: engine)
+        _ = try job.run("main.tex")
+        try job.validateStandardOutputFonts()
+        return job
+    }
+
+    func testJapaneseClassMeasuresAndItsOwnNormalBaselineAreValidated() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let job = try outputWithGridSize(engine)
+            XCTAssertEqual(job.standardOutputFontSnapshot?.requestSP, 629148)
+            let register = try XCTUnwrap(job.standardOutputFontSnapshot?.normalBaselineRegister)
+            XCTAssertGreaterThan(register, 48)
+            XCTAssertEqual(job.glue(.numbered(register)).widthSP, texDimension("19H", japaneseUnits: true))
+        }
+    }
+
+    func testJapaneseClassGridDoesNotPermitChangesOrUnvalidatedSizeCode() throws {
+        for change in [#"\global\gridunit=1pt"#, #"\global\let\kanjiskip\xkanjiskip"#,
+                       #"\global\let\@plus\relax"#, #"\global\skipdef\normalbaselineskip=45"#,
+                       #"\global\skipdef\normalbaselineskip=12"#,
+                       #"\g@addto@macro\normalsize{\message{extra}}"#] {
+            XCTAssertThrowsError(try outputWithGridSize(.pTeX, change: change), change)
+        }
+        XCTAssertThrowsError(try outputWithGridSize(.upTeX, setup: #"\skipdef\normalbaselineskip=45"#))
+    }
+
+    func testLiveJapaneseHeadsCannotMutateTheBaselineOrKanjiGlueBeforeTheFoot() throws {
+        for command in [#"\global\normalbaselineskip=30pt"#, #"\global\kanjiskip=1pt"#] {
+            let style = #"""
+            \twocolumn
+            \def\ps@journal{\def\@oddhead{\#(command)\hfil}%
+              \def\@oddfoot{\the\kanjiskip\hfil\the\normalbaselineskip}}
+            \pagestyle{journal}
+            """#
+            XCTAssertThrowsError(try outputWithGridSize(.pTeX, change: style), command) {
+                XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+            }
+        }
+    }
+
     func testFormatUsesEUCInternalValuesAndKeepsJISFontSlots() throws {
         let doc = try compile(#"""
         \documentclass{probe}\makeatletter

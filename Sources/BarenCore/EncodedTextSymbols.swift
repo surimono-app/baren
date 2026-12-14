@@ -64,6 +64,16 @@ struct EncodedTextSymbol: Sendable {
                                     ot1ItalicCorrection: selected.metrics.italicCorrection(of: slot, at: size),
                                     followingKernSlot: slot)
         }
+        if face == TXTextRing.face {
+            let selected = try StockTextFace.select(face, at: size)
+            guard encoding == .oms, slot == TXTextRing.slot,
+                  let width = selected.metrics.width(of: slot, at: size),
+                  let height = selected.metrics.height(of: slot, at: size),
+                  let depth = selected.metrics.depth(of: slot, at: size) else {
+                throw BarenError("Unavailable TX symbol slot")
+            }
+            return EncodedTextGlyph(font: selected.name, slot: slot, text: text, width: width, height: height, depth: depth)
+        }
         if encoding == .amsa {
             guard slot == 3, case .computerModern(let name) = face,
                   StockTextFace.amsTextNames.contains(name),
@@ -136,7 +146,7 @@ extension EngineJob {
         guard !preamble || !measuredGroups.isEmpty || !storedBoxGroups.isEmpty else { throw fail("Text before begin of document") }
         let font = try selectedTextFont()
         guard (!state.font.face.isCork || name == "textellipsis"),
-              !StockTextFace.amsTextNames.contains(font.name) else {
+              font.name != TXTextRing.font, !StockTextFace.amsTextNames.contains(font.name) else {
             throw fail("Composite text symbols in this font encoding are unsupported")
         }
         if name == "textellipsis" {

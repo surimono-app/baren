@@ -393,7 +393,7 @@ extension EngineJob {
         }
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
-            if once, !inTwoColumns, (state.classHeadID ?? 0) < 0,
+            if once, (!inTwoColumns || engineProfile.isJapanese), (state.classHeadID ?? 0) < 0,
                let id = try liveHeadingOverrideID("ps@" + name) {
                 // A named override on a live class page is a command,
                 // not preformatted running text. Resolve it at physical

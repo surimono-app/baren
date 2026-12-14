@@ -111,6 +111,32 @@ final class InlineMathBreakTests: XCTestCase {
         XCTAssertEqual(lines(try XCTUnwrap(doc.pages.first)), ["日本", "A+B=", "C+D", "語の組版", "E=", "F+G", "本"])
     }
 
+    func testJapaneseWidowDetectionSeesSingleMathCharactersAndZeroWidthStruts() throws {
+        // The pTeX min10 and upTeX upjisr-h advances differ. Both engines
+        // clear the candidate at a rule, including an invisible final strut.
+        for (engine, font) in [(BarenEngineProfile.pTeX, "min10"), (.upTeX, "upjisr-h")] {
+            let source = #"""
+            \documentclass{baren}\pagestyle{empty}
+            \begin{document}
+            \jfont\probe=\#(font) at 10pt\probe
+            \parindent=0pt\hsize=90pt
+            \kanjiskip=0pt plus 1pt minus 1pt \xkanjiskip=2pt plus 1pt minus 1pt
+            \jcharwidowpenalty=500\pretolerance=-1\tolerance=5000
+            \noindent 一二三四五六七八九十\par
+            \noindent 一二三四五六七八九十\penalty10000\vrule height0pt depth2pt width0pt\par
+            \noindent 一二三四五六七八九$h$十\par
+            \noindent 一二三四五六七八九$h$十\penalty10000\vrule height0pt depth2pt width0pt\par
+            \end{document}
+            """#
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                         fontProfile: .computerModern, engineProfile: engine)
+            let first = engine == .pTeX ? ["一二三四五六七八九十"] : ["一二三四五六七八", "九十"]
+            XCTAssertEqual(lines(try XCTUnwrap(doc.pages.first)), first + [
+                "一二三四五六七八九", "十", "一二三四五六七八九h", "十", "一二三四五六七八九", "h十"
+            ], engine.rawValue)
+        }
+    }
+
     func testNaturalStandaloneMathIgnoresPenalties() throws {
         let metrics = try EngineJob.fixedFontMetrics.get()
         let ordinary = try DisplayMath.typeset("A+B=C", sizeSP: 655360, metrics: metrics, presentation: .inline)

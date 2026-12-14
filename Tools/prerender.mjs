@@ -91,6 +91,10 @@ export async function prerenderHTML(inputHTML, options = {}) {
     '<a download="EC-Original.zip" href="data:application/zip;base64,' + ecOriginal.toString("base64") + '">' +
     'Original EC font distribution and license (ZIP)</a></p></details>' : '';
   const cm = {};
+  // Rebuild the display catalog from trusted assets, just as Swift does.
+  if (physicalFonts.delete("txsy")) {
+    cm.txsy = JSON.parse(await readFile(new URL("BarenTXRing.json", resources), "utf8"));
+  }
   let notices = license;
   for (const [file, notice, accepts] of [
     ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|ppl|(?:rm-)?lm)/.test(name)],

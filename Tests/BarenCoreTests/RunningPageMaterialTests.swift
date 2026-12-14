@@ -147,6 +147,189 @@ final class RunningPageMaterialTests: XCTestCase {
         doc.pages.map { $0.runs.filter { $0.role == role }.map(\.text).joined() }
     }
 
+    private func japaneseColumns(_ body: String, preamble: String = "",
+                                 engine: BarenEngineProfile = .pTeX) throws -> PageDocument {
+        let cls = initial + "\n" + #"""
+        \@twosidetrue\twocolumn
+        \def\ps@headings{%
+          \def\@oddhead{奇\hfil\thepage}\def\@evenhead{\thepage\hfil 偶}%
+          \def\@oddfoot{下\hfil\thepage}\def\@evenfoot{\thepage\hfil 末}}
+        \def\ps@front{\def\@oddhead{旧\hfil}\def\@oddfoot{旧\hfil}}
+        \pagestyle{headings}
+        """#
+        let source = #"\documentclass{probe}\makeatletter"# + preamble + #"\begin{document}"#
+            + body + #"\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["probe.cls": cls, "main.tex": source],
+                                 fontProfile: .computerModern, engineProfile: engine)
+    }
+
+    func testJapaneseFieldsWaitForTheSecondColumnAndExpireAfterOnePhysicalPage() throws {
+        let source = #"""
+        \thispagestyle{front}
+        \noindent 甲A\par\newpage
+        \def\ps@front{%
+          \def\@oddhead{\typeout{HEAD=\thepage,\if@firstcolumn1\else2\fi,\the\col@number}表\hfil\thepage}%
+          \def\@oddfoot{底\hfil\thepage}}
+        \noindent 乙B\par\newpage
+        \noindent 丙C\par\newpage
+        \noindent 丁D\par\newpage
+        \noindent 戊E\par\newpage
+        \noindent 己F\par
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(source, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("HEAD=") }, ["HEAD=1,1,2"])
+            XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(doc, "body"), ["甲A乙B", "丙C丁D", "戊E己F"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["底1", "2末", "下3"])
+        }
+    }
+
+    func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
+        let doc = try japaneseColumns(#"""
+        \newcount\seen
+        \def\@oddhead{\global\advance\seen by 1
+          \def\scope{local}\write16{WRITE-H=\thepage}\the\seen\hfil}
+        \def\@oddfoot{\write16{WRITE-F=\thepage}\hfil\ifdefined\scope X\else Y\fi\the\seen}
+        \noindent 左\write16{WRITE-L=\thepage}\newpage
+        \typeout{SEEN=\the\seen}
+        \noindent 右\write16{WRITE-R=\thepage}\newpage
+        \typeout{SEEN=\the\seen}
+        \noindent 次
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["1", "2偶"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["Y1", "2末"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WRITE-") || $0.hasPrefix("SEEN=") },
+                       ["SEEN=0", "WRITE-H=1", "WRITE-L=1", "WRITE-R=1", "WRITE-F=1", "SEEN=1"])
+    }
+
+    private let driver = #"""
+    \protected\def\normalcolor{\let\current@color\default@color\set@color}
+    \def\set@color{\special{color push \current@color}\aftergroup\reset@color}
+    \def\reset@color{\special{color pop}}
+    \def\default@color{ Black}
+    """#
+
+    func testPairedRunningFieldsBalanceTheDriverResetAroundEachBox() throws {
+        let doc = try japaneseColumns(#"""
+        \def\ps@front{%
+          \def\@oddhead{{\def\current@color{rgb 1 0 0}\set@color 表}\hfil\thepage}%
+          \def\@oddfoot{{\def\current@color{rgb 0 1 0}\set@color 底}\hfil\thepage}}
+        \thispagestyle{front}
+        \noindent\special{color push rgb 0 0 1}甲\newpage
+        \noindent 乙\newpage
+        \noindent 丙\newpage
+        \noindent 丁\special{color pop}
+        """#, preamble: driver)
+        func colors(_ role: String) -> [Int?] {
+            doc.pages.flatMap(\.runs).filter { $0.role == role }.map(\.fillRGB)
+        }
+        XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["底1", "2末"])
+        XCTAssertEqual(colors("header"), [0xff0000, 0, 0, 0])
+        XCTAssertEqual(colors("body"), [255, 255, 255, 255])
+        XCTAssertEqual(colors("footer"), [0x00ff00, 0, 0, 0])
+    }
+
+    func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {
+        for change in [#"\aftergroup\relax"#, #"\aftergroup\reset@color"#,
+                       #"\special{color push Red}"#, #"\def\reset@color{}"#] {
+            let fields = #"\def\@oddhead{\hfil A"# + change + "}"
+            XCTAssertThrowsError(try japaneseColumns(fields + #"X\newpage Y"#, preamble: driver), change) {
+                XCTAssertTrue(String(describing: $0).contains("color"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try japaneseColumns(#"X\newpage Y"#,
+            preamble: driver + #"\def\default@color{\message{unexpected}Black}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("color"), String(describing: $0))
+        }
+    }
+
+    func testRestoredFormatBaselineRegisterCannotEscapeTheResetWriteGuard() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter
+        \newskip\alternate \let\original\normalbaselineskip \let\normalbaselineskip\alternate
+        \begin{document}
+        \global\let\normalbaselineskip\original
+        \def\@oddhead{\global\normalbaselineskip=30pt\hfil}
+        \def\@oddfoot{\vbox{\baselineskip\normalbaselineskip\hbox{a}\hbox{b}}\hfil}
+        X\end{document}
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+        }
+    }
+
+    func testARealCircleAlignmentCanBePackedInsideALiveHeader() throws {
+        let doc = try japaneseColumns(#"""
+        \def\@oddhead{{\usefont{OMS}{txsy}{m}{n}\textcircled{\usefont{OT1}{cmr}{m}{n}g}}\hfil}
+        \noindent 甲\newpage 乙
+        """#, preamble: #"""
+        \DeclareFontFamily{OMS}{txsy}{\skewchar\font48 }
+        \DeclareFontShape{OMS}{txsy}{m}{n}{<->txsy}{}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["g◯"])
+        let head = try XCTUnwrap(doc.pages.first).runs.filter { $0.role == "header" }
+        XCTAssertEqual(try XCTUnwrap(head.last).ySP - (try XCTUnwrap(head.first)).ySP, 20233)
+    }
+
+    func testJapaneseLiveFieldsSurviveColumnSwitchesAndLateOverrides() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(#"""
+            \onecolumn\noindent 甲\par\twocolumn
+            \noindent 乙\par\newpage
+            \noindent 丙\par\onecolumn
+            \noindent 丁\par
+            """#, engine: engine)
+            XCTAssertEqual(fieldText(doc, "header"), ["奇1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(doc, "body"), ["甲", "乙丙", "丁"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["下1", "2末", "下3"])
+            let late = try japaneseColumns(#"""
+            \twocolumn[{\noindent 広い題名\par}]
+            \noindent 左\par\newpage
+            \thispagestyle{front}\noindent 右\par\newpage
+            \noindent 次\par
+            """#, engine: engine)
+            XCTAssertEqual(fieldText(late, "header"), ["旧", "2偶"])
+            XCTAssertEqual(fieldText(late, "body"), ["広い題名左右", "次"])
+            XCTAssertEqual(fieldText(late, "footer"), ["旧", "2末"])
+        }
+    }
+
+    func testJapaneseLiveFieldsCountFloatPagesInPhysicalOrder() throws {
+        let preamble = #"""
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \newenvironment{figure*}{\@dblfloat{figure}}{\end@dblfloat}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let stacked = try japaneseColumns(#"""
+            \noindent 第一\par
+            \begin{figure}[p]\centering 図A\end{figure}
+            \clearpage\noindent 第二\par
+            """#, preamble: preamble, engine: engine)
+            XCTAssertEqual(fieldText(stacked, "header"), ["奇1", "2偶"])
+            XCTAssertEqual(fieldText(stacked, "body"), ["第一図A", "第二"])
+            XCTAssertEqual(fieldText(stacked, "footer"), ["下1", "2末"])
+            let spread = try japaneseColumns(#"""
+            \noindent 第一\par
+            \begin{figure*}[p]\centering 両段図B\end{figure*}
+            \clearpage\noindent 第二\par
+            """#, preamble: preamble, engine: engine)
+            XCTAssertEqual(fieldText(spread, "header"), ["奇1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(spread, "body"), ["第一", "両段図B", "第二"])
+            XCTAssertEqual(fieldText(spread, "footer"), ["下1", "2末", "下3"])
+        }
+    }
+
+    func testJapaneseFieldsRejectUnmodeledOutputWrappers() throws {
+        for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
+            XCTAssertThrowsError(try japaneseColumns(#"\noindent 甲\newpage 乙"#,
+                preamble: #"\def\"# + helper + #"{\message{extra}}"#), helper) {
+                XCTAssertTrue(String(describing: $0).contains("two-column output"), String(describing: $0))
+            }
+        }
+    }
+
     func testHeadAndFootArePackedOnTheirOwnPages() throws {
         let doc = try compile(splitFields + #"""
         \begin{document}A\newpage\thispagestyle{plain}B\newpage

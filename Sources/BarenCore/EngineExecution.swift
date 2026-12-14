@@ -365,6 +365,15 @@ extension EngineJob {
         if isPackingRunningHead, saved.count == 1, !(afterGroupTokens[1] ?? []).isEmpty {
             throw fail("Aftergroup at the outer running-head box boundary is unsupported")
         }
+        if isPackingRunningPageMaterial, runningPageColorDepth == saved.count {
+            // Only the driver's matching pops may leave the inner color
+            // group. They must still run before the containing box closes.
+            guard let queue = afterGroupTokens[saved.count], !queue.isEmpty,
+                  queue.allSatisfy({ $0.symbol == .control("reset@color") && !$0.protected && !$0.frozenRelax }),
+                  try hasRunningDVIPSColor() else {
+                throw fail("Unexpected aftergroup or changed color driver in a running field")
+            }
+        }
         if isPackingRunningPageMaterial, runningPageFieldDepth == saved.count,
            !(afterGroupTokens[saved.count] ?? []).isEmpty {
             throw fail("Aftergroup at a live running-field boundary is unsupported")
@@ -549,7 +558,7 @@ extension EngineJob {
                 throw fail("Math character outside a supported math list")
             case .characterConstant(let code):
                 guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a character") }
-                if try writeAMSTextSlot(code, at: t.point) { return }
+                if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) { return }
                 if try writeEulerTextSlot(code, at: t.point) { return }
                 if try writeCorkSlot(code, at: t.point) { return }
                 if code == 32 { try writeLiteralSpace(at: t.point) }
@@ -723,7 +732,7 @@ extension EngineJob {
             assign(target, .japaneseCharacterConstant(code), global: global)
         case "char":
             let code = try integer()
-            if try writeAMSTextSlot(code, at: t.point) { return }
+            if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) { return }
             if try writeEulerTextSlot(code, at: t.point) { return }
             if try writeCorkSlot(code, at: t.point) { return }
             let unicode = engineProfile == .pTeX && code > 255 ? PTeXCharacters.convert(code, using: "toucs") : code

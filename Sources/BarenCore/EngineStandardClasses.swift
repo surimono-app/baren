@@ -543,7 +543,12 @@ extension EngineJob {
         for name in ["columnwidth", "hsize", "linewidth"] {
             try setDimension(name, width, global: true)
         }
-        try writeCount(178, value: two ? 2 : 1, global: true)
+        // The Japanese formats allocate col@number four slots earlier.
+        // The LaTeX slot addresses @colnum (the float quota) there.
+        guard case .countRegister(let columnNumber)? = getMeaning(controlToken("col@number")) else {
+            throw fail("Column switching requires a col@number count register")
+        }
+        try writeCount(columnNumber, value: two ? 2 : 1, global: true)
         assign(.control("if@twocolumn"), .alias(.control(two ? "iftrue" : "iffalse")), global: true)
         tracksColumnShipouts = two
         if two { assign(.control("if@firstcolumn"), .alias(.control("iftrue")), global: true) }
