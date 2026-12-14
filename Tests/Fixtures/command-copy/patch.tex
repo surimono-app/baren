@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\usepackage{etoolbox}
+\makeatletter
+\long\def\instant#1#2#3{\begingroup#2\let\protect\@unexpandable@protect
+  \edef\sendentry{\immediate\write#1{#3}}\sendentry\endgroup}
+\NewCommandCopy\reportentry\addtocontents
+\patchcmd{\reportentry}{\protected@write}{\instant}{\def\Aone{T}}{\def\Aone{F}}
+\patchcmd{\reportentry}{\let\glossary\@gobble}{\let\glossary\@gobble\let\thepage\relax}{\def\Atwo{T}}{\def\Atwo{F}}
+\makeatother
+\begin{document}\noindent \Aone\Atwo\addtocontents{foo}{first}\reportentry{foo}{second\label{omit}\index{drop}\glossary{gone}}\addtocontents{foo}{last}\newpage Z\par\end{document}

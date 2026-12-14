@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter\let\original\addtocontents\long\def\addtocontents#1#2{\original{#1}{W#2}}\makeatother
+\begin{document}\noindent A\addcontentsline{toc}{part}{Entry}\newpage B\par\end{document}

@@ -31,6 +31,33 @@ final class ContentsTests: XCTestCase {
       \edef\sendentry{\immediate\write#1{#3}}\sendentry\endgroup}
     """#
 
+    func testCopiesSuppressEntryCommandsOnlyDuringTheProtectedWrite() throws {
+        let source = #"""
+        \documentclass{baren}
+        \NewCommandCopy\sendentry\addtocontents
+        \begin{document}
+        \def\inline{\label{notananchor}\index{omit}\glossary{discard}}
+        A\addtocontents{foo}{first\inline}\sendentry{foo}{second\inline}
+        \label{kept}\end{document}
+        """#
+        let out = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source])
+        let aux = try XCTUnwrap(out.auxiliary.files["main.aux"])
+        XCTAssertTrue(aux.hasPrefix("\\@writefile{foo}{first}\n\\@writefile{foo}{second}\n"), aux)
+        XCTAssertTrue(aux.contains(#"\newlabel{kept}"#), aux)
+        XCTAssertEqual(out.document.pages.first?.anchors.map(\.id), ["kept"])
+    }
+
+    func testCopiedContentsMacroAcceptsTwoPackagePatchesAndWritesImmediately() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/command-copy")
+        let out = try Baren.compileProject(entry: "patch.tex", root: root, texmf: dist,
+            fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(out.document.pages.map { $0.runs.map(\.text).joined() }, ["TT", "Z"])
+        XCTAssertEqual(out.auxiliary.files["patch.aux"],
+            "\\@writefile{foo}{second}\n\\@writefile{foo}{first}\n\\@writefile{foo}{last}\n")
+    }
+
     func testImmediateContentsAfterTheLastPhysicalPage() throws {
         let source = immediate + #"""
         \AddToHook{enddocument/afterlastpage}{\let\protected@write\instant

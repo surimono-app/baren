@@ -1871,6 +1871,14 @@ final class EngineJob {
             switch meaning {
             case .noexpandRelax, .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
             case .macro(let m):
+                // Preserve the normal list writer for a copy of the
+                // kernel macro too. Patched copies run their actual body.
+                if ordinaryExecution, m.isLong, m.delimiters.count == 2,
+                   m.body.first?.symbol == .control("protected@write"),
+                   try hasKernelMeaning(t, named: "addtocontents") {
+                    try push([TeXToken(symbol: .control("baren@addtocontents"), point: t.point)])
+                    return true
+                }
                 if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
                     if ordinaryExecution, try executeTokenListDefinition(t, macro: m) { return true }

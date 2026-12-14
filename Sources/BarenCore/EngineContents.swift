@@ -8,6 +8,15 @@ struct ContentsRecord {
 }
 
 extension EngineJob {
+    // Adapted from ltsect.dtx. LPPL-1.3c-or-later.
+    // See Notices/LaTeX-command-format.md.
+    static let contentsWriterDefinitions = #"""
+    \long\def\addtocontents#1#2{%
+      \protected@write\@auxout
+          {\let\label\@gobble \let\index\@gobble \let\glossary\@gobble}%
+          {\string\@writefile{#1}{#2}}}
+    """#
+
     func listExtension() throws -> String {
         try validatedListExtension(textArg())
     }
@@ -26,7 +35,7 @@ extension EngineJob {
         // final page, or replace the contents writer itself. Let that writer
         // see the original arguments, before expansion or page selection.
         if try !hasKernelMeaning(controlToken("protected@write"), named: "protected@write")
-            || (line && getMeaning(controlToken("addtocontents")) != nil) {
+            || (line && !hasKernelMeaning(controlToken("addtocontents"), named: "addtocontents")) {
             try forwardContents(line: line)
             return
         }
@@ -38,10 +47,13 @@ extension EngineJob {
         }
         guard refs.writeEnabled else { return }
         let protect = TeXSymbol.control("protect"), page = TeXSymbol.control("thepage")
-        let oldProtect = state.definitions[protect], oldPage = state.definitions[page]
-        defer { state.definitions[protect] = oldProtect; state.definitions[page] = oldPage }
+        let ignored: [TeXSymbol] = [.control("label"), .control("index"), .control("glossary")]
+        let saved = ([protect, page] + ignored).map { ($0, state.definitions[$0]) }
+        defer { for (symbol, value) in saved { state.definitions[symbol] = value } }
         state.definitions[protect] = state.definitions[.control("@unexpandable@protect")]
         state.definitions[page] = .alias(.control("relax"))
+        let gobble = meaningForLet(controlToken("@gobble"))
+        for symbol in ignored { state.definitions[symbol] = gobble }
         let tokens = try expandList(argument, use: .diagnostic)
         try fileOperation(.contents(ContentsRecord(stream: try auxiliaryStream(), ext: ext, level: level, tokens: tokens)), immediate: false, at: source)
     }
