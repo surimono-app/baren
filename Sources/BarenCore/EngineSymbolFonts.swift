@@ -27,6 +27,31 @@ extension EngineJob {
         return macro.body.contains { $0.symbol == .control("baren@mathalphabet") }
     }
 
+    // Packages such as bm allocate a raw group first. Their subsequent
+    // registration appends that same group to every existing version.
+    func bindAllocatedSymbolFont() throws {
+        guard !document, saved.isEmpty else {
+            throw fail("Binding a symbol font requires the top-level preamble")
+        }
+        let target = try register(argument())
+        guard target.hasPrefix("sym"), target.count > 3,
+              case .characterConstant(let index)? = state.definitions[.control(target)],
+              (0..<16).contains(index), index == symbolFaces.count,
+              Int64(index) <= state.counts[18, default: 3],
+              symbolFaces[index] == nil else {
+            throw fail("Expected an unused, sequential four-bit symbol font group")
+        }
+        let name = String(target.dropFirst(3))
+        guard let defaults = mathVersionDefaults, !defaults.entries.contains(where: { entry in
+            if case .symbol(let existing, _) = entry.selector { return existing == name }
+            return false
+        }) else { throw fail("Symbol font name is already registered: " + name) }
+        let face = try readMathFace()
+        symbolFaces[index] = face
+        boldSymbolFaces[index] = face
+        try updateMathVersions(.symbol(name, index), face: face)
+    }
+
     func declareSymbolFont(_ setVersion: Bool) throws {
         guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
         let name = try textArg(), version = setVersion ? try textArg() : "normal"

@@ -145,7 +145,9 @@ extension EngineJob {
         // \new@mathgroup at document entry, but its \newfam alias survives.
         lines.append(#"\count18=3 \let\mathgroup\fam"# +
                      #"\def\new@mathgroup{\e@alloc\mathgroup\chardef{\count18}\m@ne\e@mathgroup@top}"# +
-                     #"\let\newfam\new@mathgroup\@onlypreamble\new@mathgroup"#)
+                     #"\let\newfam\new@mathgroup\@onlypreamble\new@mathgroup"# +
+                     #"\def\new@symbolfont#1#2#3#4#5{\baren@newsymbolfont{#1}{#2}{#3}{#4}{#5}}"# +
+                     #"\@onlypreamble\new@symbolfont"#)
         lines.append(#"\long\def\loop#1\repeat{\def\iterate{#1\relax\expandafter\iterate\fi}\iterate\let\iterate\relax}\let\repeat=\fi"#)
         lines.append(#"""
         \def\check@mathfonts{%

@@ -23,6 +23,35 @@ final class MathVersionDeclarationTests: XCTestCase {
         XCTAssertThrowsError(try compile(#"\count18=15 \newfam\excess"#, "{}x"))
     }
 
+    func testAlreadyAllocatedSymbolFontIsBoundToEachVersionOnce() throws {
+        let doc = try compile(#"""
+        \DeclareMathVersion{other}
+        \new@mathgroup\symextra
+        \def\enc{OT1}\def\family{cmss}\def\series{m}\def\shape{n}
+        \new@symbolfont\symextra\enc\family\series\shape
+        \DeclareSymbolFontAlphabet{\Extra}{extra}
+        \SetSymbolFont{extra}{bold}{OT1}{cmr}{bx}{n}
+        \typeout{F:\number\symextra/\the\count18/\the\c@mv@normal/\the\c@mv@bold/\the\c@mv@other}
+        """#, #"""
+        $\Extra{A}$ {\mathversion{bold}$\Extra{B}$} {\mathversion{other}$\Extra{C}$}
+        """#)
+        XCTAssertTrue(doc.messages.contains("F:4/4/5/5/5"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont), ["cmss10", "cmbx10", "cmss10"])
+    }
+
+    func testPrivateSymbolFontBindingRejectsInvalidAndOverlappingGroups() throws {
+        XCTAssertThrowsError(try compile(#"\newfam\symletters\new@symbolfont\symletters{OT1}{cmr}{m}{n}"#, "$x$")) {
+            XCTAssertTrue(String(describing: $0).contains("already registered"), "\($0)")
+        }
+        for declaration in [#"\chardef\symextra=4"#, #"\let\symextra\symletters"#,
+                            #"\newfam\first\newfam\symextra"#,
+                            #"\newfam\symextra\new@symbolfont\symextra{OT1}{cmr}{m}{n}"#] {
+            XCTAssertThrowsError(try compile(declaration + #"\new@symbolfont\symextra{OT1}{cmss}{m}{n}"#, "$x$")) {
+                XCTAssertTrue(String(describing: $0).contains("unused, sequential"), "\($0)")
+            }
+        }
+    }
+
     func testVersionCanOverrideOnlyOperatorsAndRestoreItsParent() throws {
         let doc = try compile(#"""
         \DeclareMathVersion{roman}
