@@ -192,6 +192,7 @@ final class EngineJob {
     var selectedLatinFonts: [NFSSSelectionKey: NFSSPhysicalFont] = [:]
     var acquiredBodyFonts: [String: FontInstance] = [:]
     var knownNFSSPhysicalFonts: Set<FontInstance> = []
+    var fontIdentifiers = FontIdentifiers()
     var bodyAcquisitionHyphenPolicies: [String: Bool] = [:]
     var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
@@ -534,6 +535,7 @@ final class EngineJob {
         fontHyphenCharacters = parent.fontHyphenCharacters
         acquiredBodyFonts = parent.acquiredBodyFonts
         knownNFSSPhysicalFonts = parent.knownNFSSPhysicalFonts
+        fontIdentifiers = parent.fontIdentifiers
         bodyAcquisitionHyphenPolicies = parent.bodyAcquisitionHyphenPolicies
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
@@ -2162,7 +2164,7 @@ final class EngineJob {
         case "string":
             let token = try take("string operand")
             let spelling: String
-            switch token.symbol {
+            switch fontIdentifiers.printed(token.symbol) {
             case .loaderBoundary: throw fail("Incomplete string operand at loader boundary")
             case .active(let c), .character(let c, _): spelling = String(c)
             case .control(let name), .fontIdentifier(let name, _):

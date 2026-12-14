@@ -44,6 +44,13 @@ extension EngineJob {
         let font = FontInstance(name: name, size: size)
         knownNFSSPhysicalFonts.insert(font)
         try checkPhysicalFontPolicyDuringSubstitution(font)
+        let identifier: String
+        switch selector {
+        case .control(let control): identifier = control.isEmpty ? "FONT" : control
+        case .active(let scalar): identifier = "FONT" + String(scalar)
+        default: throw fail("Expected a font selector")
+        }
+        try registerFontIdentifier(font, named: identifier, explicit: true)
         assign(selector, .textFont(font), global: global)
         try finishAssignment()
     }

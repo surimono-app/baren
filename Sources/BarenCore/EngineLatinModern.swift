@@ -378,6 +378,11 @@ extension EngineJob {
             throw fail("Missing declared font shape: " + descriptor)
         }
         let (expression, size) = try nfssSizeRule(spec, at: size, descriptor: descriptor)
+        func load(_ name: String, at actual: Int64) throws -> NFSSPhysicalFont {
+            let font = FontInstance(name: name, size: actual)
+            try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(size))
+            return initializedNFSSFont(name, size: actual, setup: setup)
+        }
         if let split = expression.firstIndex(of: "*") {
             let mode = expression[..<split]
             let target = String(expression[expression.index(after: split)...])
@@ -391,18 +396,18 @@ extension EngineJob {
                 let whole = String(parts[0])
                 let fraction = parts.count == 2 ? String(parts[1]) : ""
                 let suffix = (whole.count < 2 ? "0" : "") + whole + String((fraction + "00").prefix(2))
-                return initializedNFSSFont(target + suffix, size: size, setup: setup)
+                return try load(target + suffix, at: size)
             }
             if mode == "gen" {
-                return initializedNFSSFont(target + nfssSizeString(size), size: size, setup: setup)
+                return try load(target + nfssSizeString(size), at: size)
             }
             guard mode == "sfixed" || mode == "fixed" else {
                 throw fail("Unsupported NFSS size function: " + String(mode))
             }
             let metrics = try MathFont.declaredMetrics(named: target)
-            return initializedNFSSFont(target, size: metrics.designSizeSP, setup: setup)
+            return try load(target, at: metrics.designSizeSP)
         }
-        return initializedNFSSFont(String(expression), size: size, setup: setup)
+        return try load(String(expression), at: size)
     }
 
     /// Resolve chained size labels and nearest-design substitutions for both Latin and Japanese NFSS faces.

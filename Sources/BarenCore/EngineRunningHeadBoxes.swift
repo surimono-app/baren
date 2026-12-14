@@ -122,6 +122,7 @@ extension EngineJob {
         lastBoxPacking = child.lastBoxPacking
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
+        fontIdentifiers = child.fontIdentifiers
         knownNFSSPhysicalFonts.formUnion(child.knownNFSSPhysicalFonts)
         let active = try selectedTextFont()
         let instance = FontInstance(name: active.name, size: active.size)

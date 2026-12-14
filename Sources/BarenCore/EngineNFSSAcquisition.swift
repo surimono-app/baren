@@ -76,12 +76,13 @@ extension EngineJob {
         return true
     }
 
-    private func directBodyFontRequest() throws -> NFSSBodyFontRequest? {
+    private func directBodyFontRequest(includeStockSelectors: Bool = false) throws -> NFSSBodyFontRequest? {
         guard fontProfile == .computerModern, !engineProfile.isJapanese else { return nil }
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
-        guard isFiniteBodyFontFields(fields) else { return nil }
+        let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
+        guard stockSelector || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -574,6 +575,9 @@ extension EngineJob {
         }
         let physical = try directBodyPhysicalFont(request)
         let font = FontInstance(name: physical.name, size: physical.sizeSP)
+        let key = physical.sizeSP == request.sizeSP ? request.key
+            : request.fields.joined(separator: "/") + "/" + nfssSizeString(physical.sizeSP)
+        try registerFontIdentifier(font, named: key)
         knownNFSSPhysicalFonts.insert(font)
         bodyAcquisitionHyphenPolicies[font.name] = (0...255).contains(fontHyphenCharacters[font, default: 45])
         try rememberNativeBodyFontCache(request.key, font: font)
@@ -630,7 +634,7 @@ extension EngineJob {
     // only callback-free selections so a later body wrapper sees their hits.
     func rememberBodyFontSelection() throws {
         guard !isPackingRunningHead, io.shippingPage == nil,
-              let request = try directBodyFontRequest(), try hasUnchangedBodyFontLoader() else { return }
+              let request = try directBodyFontRequest(includeStockSelectors: true), try hasUnchangedBodyFontLoader() else { return }
         let key = controlToken(request.key)
         // The public selector updates this global key on every selection,
         // including a callback-free selection before a later loader wrapper.
@@ -640,6 +644,13 @@ extension EngineJob {
                   leftSymbol: key.symbol, rightSymbol: .control("relax")) else { return }
         let selected = try selectedTextFont()
         let font = FontInstance(name: selected.name, size: selected.size)
+        if !isFiniteBodyFontFields(request.fields) {
+            // Unchanged stock selections still publish the requested key,
+            // even when the physical descriptor uses a substituted size.
+            // Do not enable the separate loader-callback path for this key.
+            try rememberNativeBodyFontCache(request.key, font: font)
+            return
+        }
         if request.fields[1] == "cmr" {
             // Record only requests for which this finite extractor agrees
             // with the old stock resolver. A cache hit must preserve the
@@ -725,6 +736,9 @@ extension EngineJob {
         let selected = try selectedTextFont()
         let font = FontInstance(name: selected.name, size: selected.size)
         knownNFSSPhysicalFonts.insert(font)
+        if let descriptor = state.font.face.stockNFSSDescriptor, engineProfile.usesPDFTeXPrimitives {
+            try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(font.size))
+        }
         try checkRetainedBodyFontPolicy(font)
     }
 

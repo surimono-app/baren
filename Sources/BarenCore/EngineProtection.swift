@@ -91,12 +91,13 @@ extension EngineJob {
     func spellTokens(_ tokens: [TeXToken], emit: (String, TeXToken.Spelling) -> Void) throws {
         let escape = (0...255).contains(state.escapeCharacter) ? String(Unicode.Scalar(state.escapeCharacter)!) : ""
         for token in tokens {
-            switch token.symbol {
+            switch fontIdentifiers.printed(token.symbol) {
             case .control(let name), .fontIdentifier(let name, _):
                 if name.isEmpty { emit(escape + "csname" + escape + "endcsname ", .single); continue }
                 emit(escape, .single)
                 emit(name, token.spelling)
-                if name.unicodeScalars.count > 1 || name.unicodeScalars.first.map({ state.categories.isControlLetter($0) }) == true {
+                if case .fontIdentifier = token.symbol { emit(" ", .single) }
+                else if name.unicodeScalars.count > 1 || name.unicodeScalars.first.map({ state.categories.isControlLetter($0) }) == true {
                     emit(" ", .single)
                 }
             case .active(let c), .character(let c, _):
