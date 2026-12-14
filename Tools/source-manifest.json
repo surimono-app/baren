@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 38821,
-      "sha256": "308f3cc20a43a793e94492597e084874e92a1afd4bdaef8fb119387fd2d73e4f",
+      "bytes": 41531,
+      "sha256": "0eda0391c016d78d28895b46ab24855f7d28753b5bdd1ef0072afec65540ea2c",
       "mode": "100644"
     },
     {
@@ -5502,6 +5502,12 @@
       "path": "Tests/BarenCoreTests/GroupBodyBatchTests.swift",
       "bytes": 7565,
       "sha256": "2629b2610838b8fe6585fd3f1d66edef52cf5f635bc0771ff00d435a95912f9f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/HTMLDisplayFaceTests.swift",
+      "bytes": 2034,
+      "sha256": "85d31fa018eaf57b391e9a0dbef27ab82bad8cce10768a1e0b6de3aae837521c",
       "mode": "100644"
     },
     {
@@ -35074,8 +35080,8 @@
     },
     {
       "path": "Tools/test_cm_glyph_metadata.py",
-      "bytes": 8956,
-      "sha256": "3a1507cb6b07e37618ddee99f87876a22425fe86fda9104ee77a5ade1e52578d",
+      "bytes": 9618,
+      "sha256": "7189ba9254c8766ab3b9597d56849ecb019358881a51dfc2b04fec601ac1f9ea",
       "mode": "100644"
     },
     {

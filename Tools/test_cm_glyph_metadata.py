@@ -4,6 +4,7 @@ import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
+import unicodedata
 import unittest
 
 from fontTools.ttLib import TTFont
@@ -30,6 +31,19 @@ TYPEWRITER_SHAPES = {
 
 def catalog_bytes(value):
     return (json.dumps(value, separators=(',', ':'), ensure_ascii=True) + '\n').encode()
+
+
+class DisplayCatalogKeyTests(unittest.TestCase):
+    def test_times_catalog_can_be_modified_through_swift_string_keys(self):
+        # The optional ps2pk35 overlay reserializes the original face after
+        # replacing its outlines. Check every object before key normalization.
+        def distinct(pairs):
+            names = [unicodedata.normalize('NFC', k) for k, _ in pairs]
+            self.assertEqual(len(set(names)), len(pairs), names)
+            return dict(pairs)
+
+        path = ROOT / 'Sources/BarenCore/Resources/BarenPSNFSSTimesDisplay.json'
+        self.assertTrue(json.loads(path.read_text(), object_pairs_hook=distinct))
 
 
 class ComputerModernGlyphMetadataTests(unittest.TestCase):
