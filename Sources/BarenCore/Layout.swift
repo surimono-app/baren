@@ -3824,7 +3824,7 @@ struct ParagraphLayout {
         standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: true,
             writes: shipped,
             pageCounterStep: (number: pageNumber, marks: outputMarks, firstColumn: isFirstColumn),
-            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0,
+            pageDimensions: observed, isFirstPhysicalPage: shippedPages == 0, physicalPageIndex: physicalShipoutCount,
             standardFontLocalHookStyle: localFontHookStyle,
             standardParagraphResetStyle: paragraphResetStyle,
             usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,

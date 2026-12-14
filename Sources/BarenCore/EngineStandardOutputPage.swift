@@ -172,8 +172,8 @@ extension EngineJob {
         try executeStandardOutputHook("shipout/before")
         try checkStandardShipoutContinuation()
         if context.transition.isFirstPhysicalPage { try validateFirstPhysicalShipoutHook() }
-        let foregroundDeclarations = try executeStandardOutputLayer("shipout/foreground")
-        let backgroundDeclarations = try executeStandardOutputLayer("shipout/background")
+        let foregroundDeclarations = try executeStandardOutputLayer("shipout/foreground", pageIndex: context.transition.physicalPageIndex)
+        let backgroundDeclarations = try executeStandardOutputLayer("shipout/background", pageIndex: context.transition.physicalPageIndex)
         guard dviPGFPrologs.count + foregroundDeclarations.count + backgroundDeclarations.count <= 1024 else {
             throw fail("Standard PGF prolog declaration limit exceeded")
         }

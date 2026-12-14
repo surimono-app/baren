@@ -82,7 +82,7 @@ enum PDFDrawing: Sendable, Equatable {
         return commands
     }
 
-    private static func decimal(_ word: String) -> Double? {
+    static func decimal(_ word: String) -> Double? {
         var bytes = word.utf8[...]
         if bytes.first == 43 || bytes.first == 45 { bytes = bytes.dropFirst() }
         let parts = bytes.split(separator: 46, omittingEmptySubsequences: false)

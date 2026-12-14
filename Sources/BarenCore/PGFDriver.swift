@@ -71,6 +71,7 @@ struct PGFDriver {
         var dash: [Double] = []
         var cap = 0, join = 0
         var textBoxPainted = false
+        var fillHatch: Int?
     }
     private var objects: [Int: [PGFCommand]] = [:]
     private var state = Graphics()
@@ -94,6 +95,7 @@ struct PGFDriver {
     private var entryInk: RGBComponents?
     private var source = SourcePoint(file: "", line: 0, column: 0)
     private var work = 0
+    private var pendingHatches: [Int: HatchReference] = [:]
 
     // dvips scans all shipped prologs before rendering the first page. In
     // particular a definition in a discarded TeX box never enters the table.
@@ -231,6 +233,7 @@ struct PGFDriver {
             switch special.body {
             case .pageTransform, .pdfImage: break // Resolved after vector paths have been painted.
             case .setup: break
+            case .hatchDeclaration: throw error("Hatch declaration outside a shipout layer")
             case .object: break
             case .resetTextColorProcedures:
                 guard picture, !section, textBoxStage == .text else {
@@ -241,6 +244,7 @@ struct PGFDriver {
                 // stack stay intact, and pgfr restores the saved definitions.
                 state.strokeColor = nil
                 state.fillColor = nil
+                state.fillHatch = nil
             case .origin:
                 if picture, textBoxStage == .text, !section,
                    let parentOrigin = origin, let depth = textBoxSavedDepth {
@@ -326,6 +330,8 @@ struct PGFDriver {
         origin = nil
         page.rules = rules
         page.paths = paths.isEmpty ? nil : paths
+        page.pendingHatches = pendingHatches
+        pendingHatches = [:]
         page.paintOrder = painted
     }
 
@@ -408,7 +414,8 @@ struct PGFDriver {
 
     private mutating func execute(_ commands: [PGFCommand], paths: inout [PagePath]) throws {
         try charge(commands.count)
-        for op in commands {
+        var nextHatch: Int?
+        for (index, op) in commands.enumerated() {
             guard textBoxStage == nil || op == .endTextBox else {
                 throw error("PGF text-box protocol requires section end, section begin and pgfr")
             }
@@ -468,9 +475,9 @@ struct PGFDriver {
                 saved.removeLast()
                 // grestore restores only graphics parameters. A definition
                 // in the PostScript dictionary survives until a VM restore.
-                let stroke = state.strokeColor, fill = state.fillColor
+                let stroke = state.strokeColor, fill = state.fillColor, hatch = state.fillHatch
                 state = prior.state
-                if gsave { state.strokeColor = stroke; state.fillColor = fill }
+                if gsave { state.strokeColor = stroke; state.fillColor = fill; state.fillHatch = hatch }
             case .move(let v): try add(.move, v)
             case .line(let v): try add(.line, v)
             case .curve(let v): try add(.curve, v)
@@ -481,7 +488,13 @@ struct PGFDriver {
                 try add(.line, [x,y+h]); try add(.close, [])
             case .newPath: state.path.removeAll(keepingCapacity: false)
             case .paint(let style):
-                if !state.path.isEmpty { paths.append(try paintedPath(style)) }
+                if !state.path.isEmpty {
+                    paths.append(try paintedPath(style))
+                    if let id = nextHatch {
+                        pendingHatches[paths.count - 1] = .dvips(id)
+                        nextHatch = nil
+                    }
+                }
                 state.path.removeAll(keepingCapacity: false)
             case .clip(let evenOdd):
                 guard state.clips.count < 32 else { throw error("PGF clipping depth limit exceeded") }
@@ -489,8 +502,21 @@ struct PGFDriver {
                 state.clips.append(PagePath.Clip(evenOdd: evenOdd, segments: state.path))
             case .color(let rgb): state.rgb = rgb
             case let .defineColor(stroke, rgb):
-                if stroke { state.strokeColor = rgb } else { state.fillColor = rgb }
+                if stroke { state.strokeColor = rgb }
+                else { state.fillColor = rgb; state.fillHatch = nil }
+            case let .defineHatch(id, rgb):
+                state.fillColor = rgb
+                state.fillHatch = id
             case .useColor(let stroke):
+                if !stroke, let id = state.fillHatch {
+                    // PGF confines the pattern colorspace to this single fill.
+                    guard index > 0, index + 2 < commands.count, commands[index-1] == .save(true),
+                          case .paint(let style) = commands[index+1], style != .stroke,
+                          commands[index+2] == .restore(true), !state.path.isEmpty else {
+                        throw error("Unsupported use of a PGF hatch procedure")
+                    }
+                    nextHatch = id
+                }
                 if let rgb = stroke ? state.strokeColor : state.fillColor { state.rgb = rgb }
             case .width(let width): state.width = width
             case .cap(let cap): state.cap = cap

@@ -309,6 +309,7 @@ final class EngineJob {
     var hdvipsFirstPage: DVIHyperrefSpecial?
     var hdvipsPagePatches: [HDvipsPagePatch] = []
     var dviPGFPrologs: [Int] = []
+    var dviHatches: [Int: (firstPage: Int, cell: HatchPattern)] = [:]
     var firstPhysicalShipoutHookChecked = false
     var documentHooks: [DocumentHookKind: DocumentHook] = [:]
     var document = false

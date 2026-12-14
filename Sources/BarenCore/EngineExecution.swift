@@ -1307,13 +1307,13 @@ extension EngineJob {
                 break
             }
             if isPackingStandardOutputLayer {
-                guard let index = PGFStandardPrologs.index(of: payload) else {
+                guard let declaration = try PGFSpecial.layerDeclaration(payload, at: t.point) else {
                     throw fail("Painted or observable material in a standard shipout layer is unsupported")
                 }
                 // A declaration in a discarded box or an unplaced leader
                 // must never become a document prolog. The layer adapter
                 // records only nodes that reach its final packed list.
-                emit(.pgfSpecial(PGFSpecial(body: .setup(index), source: t.point), t.point))
+                emit(.pgfSpecial(declaration, t.point))
                 break
             }
             if payload.isEmpty {

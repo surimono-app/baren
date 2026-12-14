@@ -3,6 +3,7 @@
 public struct PGFSpecial: Sendable, Equatable {
     enum Body: Sendable, Equatable {
         case setup(Int)
+        indirect case hatchDeclaration(Int, HatchPattern)
         case origin
         case resetTextColorProcedures
         case begin, end
@@ -22,6 +23,17 @@ public struct PGFSpecial: Sendable, Equatable {
         }
     }
     var isPageTransform: Bool { if case .pageTransform = body { return true }; return false }
+
+    static func layerDeclaration(_ payload: String, at source: SourcePoint) throws -> PGFSpecial? {
+        if let index = PGFStandardPrologs.index(of: payload) {
+            return Self(body: .setup(index), source: source)
+        }
+        let text = payload.drop(while: { $0.isWhitespace })
+        guard text.hasPrefix("ps:"),
+              let (id, cell) = try HatchPattern.postScript(PGFParser(source: source).tokens(text.dropFirst(3)))
+        else { return nil }
+        return Self(body: .hatchDeclaration(id, cell), source: source)
+    }
 
     static func parse(_ payload: String, at source: SourcePoint) throws -> PGFSpecial? {
         if let transform = try GraphicsTransformSpecial.parse(payload, at: source) {
@@ -67,6 +79,7 @@ enum PGFCommand: Sendable, Equatable {
     case paint(PagePath.Style), clip(Bool)
     case width(Double), cap(Int), join(Int), miter(Double), dash([Double], Double)
     case color(RGBComponents), useColor(Bool), defineColor(stroke: Bool, rgb: RGBComponents?)
+    case defineHatch(Int, RGBComponents)
     case transform([Double])
     case callback([PGFCommand]), call(Int)
 }
@@ -200,6 +213,16 @@ private struct PGFParser {
                     index += 1
                 }
                 guard let close = words[index...].firstIndex(of: "}") else { throw error("Unclosed PGF procedure") }
+                if word == "/pgffc", close - index == 4,
+                   let id = HatchPattern.number(words[close - 1]) {
+                    let values = words[index..<(close - 1)].compactMap(PDFDrawing.decimal)
+                    guard values.count == 3, close + 1 < words.endIndex, words[close + 1] == "def" else {
+                        throw error("Invalid PGF hatch procedure")
+                    }
+                    op = .defineHatch(id, try rgb(values))
+                    index = close + 2
+                    break
+                }
                 let body = try commands(words[index..<close], inObject: true)
                 index = close + 1
                 if word == "{" { op = .callback(body) }

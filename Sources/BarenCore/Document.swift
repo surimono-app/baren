@@ -149,6 +149,8 @@ public struct BarenPage: Codable, Sendable {
     // can still move them. This records why tracking began, not page contents.
     // An order needed only for anchors is omitted from the final public IR.
     var anchorOnlyPaintOrder = false
+    // Resolved after shipout and media selection, before publishing Page IR.
+    var pendingHatches: [Int: HatchReference] = [:]
 
     enum CodingKeys: String, CodingKey {
         case widthSP, heightSP, mediaWidthSP, mediaHeightSP, runs, rules, anchors, paintOrder, paths, images, dviBoxRanges
@@ -416,6 +418,7 @@ public enum Baren {
                                         dviEmptyCatalogPuts: document.dviEmptyCatalogPuts)
             }
             document = try job.resolveOutputMedia(document)
+            try verifyResolvedPaint(document)
             if let frame { document = try frame.physicalDocument(document) }
             try document.resolveHyperrefDestinations()
             try document.bindImages(job.pdfImages)
@@ -528,7 +531,14 @@ public enum Baren {
 
     #endif
 
+    private static func verifyResolvedPaint(_ document: PageDocument) throws {
+        guard document.pages.allSatisfy({ $0.pendingHatches.isEmpty }) else {
+            throw BarenError("Unresolved hatch fill in output document")
+        }
+    }
+
     public static func json(_ document: PageDocument) throws -> Data {
+        try verifyResolvedPaint(document)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(document)

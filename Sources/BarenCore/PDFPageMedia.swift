@@ -33,6 +33,7 @@ extension EngineJob {
         let namedA4 = acceptsHDvipsPositions && dviPaper == nil && readerPageFrame == nil
             && (hdvipsFirstPage != nil || document.pages.contains { $0.rules.contains { $0.dviHyperref != nil } })
         let paper = usesPDFTeXFormatPaper || namedA4 ? Self.pdfTeXFormatPaper : PDFMediaRegisters()
+        var remainingHatchSegments = 100_000
         let pages = try document.pages.enumerated().map { index, original in
             var page = original
             try attachHDvipsPrefix(to: &page, at: index, count: document.pages.count)
@@ -46,6 +47,22 @@ extension EngineJob {
             }
             page.mediaWidthSP = width == page.widthSP ? nil : width
             page.mediaHeightSP = height == page.heightSP ? nil : height
+            for (offset, reference) in page.pendingHatches.sorted(by: { $0.key < $1.key }) {
+                let cell: HatchPattern
+                switch reference {
+                case .dvips(let id):
+                    guard let definition = dviHatches[id], definition.firstPage <= index else {
+                        throw fail("Missing PGF hatch declaration on this page")
+                    }
+                    cell = definition.cell
+                }
+                guard page.paths?.indices.contains(offset) == true,
+                      let region = page.paths?[offset], region.style != .stroke else {
+                    throw fail("Missing hatch geometry")
+                }
+                page.paths?[offset] = try cell.strokes(in: region, heightSP: height, remaining: &remainingHatchSegments)
+            }
+            page.pendingHatches = [:]
             if page.rules.contains(where: { $0.dviHyperref != nil }) { try page.retainDVIBoxRanges() }
             return page
         }
