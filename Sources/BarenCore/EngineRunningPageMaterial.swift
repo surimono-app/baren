@@ -317,6 +317,12 @@ extension EngineJob {
             }
             try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
         }
+        // The class can restore the format register between document
+        // entry and shipout. Keep the validated storage identity while
+        // packing both fields, even through a temporary local alias.
+        guard case .skipRegister(let baseline)? = getMeaning(controlToken("normalbaselineskip")) else {
+            throw fail("Expected a normal baseline register for running material")
+        }
         let scopeDepth = saved.count
         let persistent = saved[scopeDepth - 1]
         let oldLayout = pageProbe
@@ -334,6 +340,7 @@ extension EngineJob {
         pageProbeIndex = eventStart
         io.shippingPage = page
         activeOutputMarks = marks
+        runningPageBaselineRegister = baseline
         runningPageResetTargets = resetControls
         isPackingRunningPageMaterial = true
         runningPageResetAssignment = nil
@@ -349,6 +356,7 @@ extension EngineJob {
             spanningSettingsDirty = oldSpanningDirty
             isPackingRunningPageMaterial = false
             runningPageResetTargets = []
+            runningPageBaselineRegister = nil
             runningPageFieldDepth = nil
             runningPageResetAssignment = nil
             isMeasuringNativeColumn = false

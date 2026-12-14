@@ -64,7 +64,7 @@ extension EngineJob {
         if case .parameter(let name) = register {
             recordRunningPageResetValue(name, global: global)
         } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
-                  index == standardOutputFontSnapshot?.normalBaselineRegister {
+                  index == runningPageBaselineRegister {
             recordRunningPageResetValue("normalbaselineskip", global: global)
         } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
                   let name = Self.indexedResetSkips[index] {

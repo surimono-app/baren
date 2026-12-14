@@ -245,6 +245,33 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testRestoredFormatBaselineRegisterCannotEscapeTheResetWriteGuard() throws {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter
+        \newskip\alternate \let\original\normalbaselineskip \let\normalbaselineskip\alternate
+        \begin{document}
+        \global\let\normalbaselineskip\original
+        \def\@oddhead{\global\normalbaselineskip=30pt\hfil}
+        \def\@oddfoot{\vbox{\baselineskip\normalbaselineskip\hbox{a}\hbox{b}}\hfil}
+        X\end{document}
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+        }
+    }
+
+    func testARealCircleAlignmentCanBePackedInsideALiveHeader() throws {
+        let doc = try japaneseColumns(#"""
+        \def\@oddhead{{\usefont{OMS}{txsy}{m}{n}\textcircled{\usefont{OT1}{cmr}{m}{n}g}}\hfil}
+        \noindent 甲\newpage 乙
+        """#, preamble: #"""
+        \DeclareFontFamily{OMS}{txsy}{\skewchar\font48 }
+        \DeclareFontShape{OMS}{txsy}{m}{n}{<->txsy}{}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["g◯"])
+        let head = try XCTUnwrap(doc.pages.first).runs.filter { $0.role == "header" }
+        XCTAssertEqual(try XCTUnwrap(head.last).ySP - (try XCTUnwrap(head.first)).ySP, 20233)
+    }
+
     func testJapaneseFieldsRejectUnmodeledOutputWrappers() throws {
         for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
             XCTAssertThrowsError(try japaneseColumns(#"\noindent 甲\newpage 乙"#,

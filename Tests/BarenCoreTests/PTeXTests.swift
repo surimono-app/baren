@@ -110,6 +110,20 @@ final class PTeXTests: XCTestCase {
         XCTAssertThrowsError(try outputWithGridSize(.upTeX, setup: #"\skipdef\normalbaselineskip=45"#))
     }
 
+    func testLiveJapaneseHeadsCannotMutateTheBaselineOrKanjiGlueBeforeTheFoot() throws {
+        for command in [#"\global\normalbaselineskip=30pt"#, #"\global\kanjiskip=1pt"#] {
+            let style = #"""
+            \twocolumn
+            \def\ps@journal{\def\@oddhead{\#(command)\hfil}%
+              \def\@oddfoot{\the\kanjiskip\hfil\the\normalbaselineskip}}
+            \pagestyle{journal}
+            """#
+            XCTAssertThrowsError(try outputWithGridSize(.pTeX, change: style), command) {
+                XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+            }
+        }
+    }
+
     func testFormatUsesEUCInternalValuesAndKeepsJISFontSlots() throws {
         let doc = try compile(#"""
         \documentclass{probe}\makeatletter
