@@ -357,6 +357,7 @@ extension EngineJob {
                       controlToken("f@size"), controlToken("f@baselineskip"),
                       controlToken("fi"),
                       controlToken("baren@selectfontafterrequest")])
+            if engineProfile.isJapanese, pageProfileActive { try scheduleJapaneseSeries() }
             return
         }
         if try beginBodyFontAcquisition() { return }

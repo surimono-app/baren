@@ -64,7 +64,7 @@ extension EngineJob {
            name == "pdfmatch" || name == "pdflastmatch" ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
         if engineProfile.isJapanese && pageProfileActive,
-           ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
+           ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
         return Self.builtins.contains(name) || (fontProfile == .computerModern && EncodedTextSymbol.commandNames.contains(name))
     }
 
@@ -1164,15 +1164,12 @@ extension EngineJob {
         case "bfseries", "mdseries", "itshape", "slshape", "scshape", "upshape", "normalfont":
             try selectTextDeclaration(name)
             if name == "normalfont" { try useNamedHook(name) }
-            if engineProfile.isJapanese && pageProfileActive {
-                if name == "normalfont" {
-                    requestKanjiField("family", value: "mc")
-                    requestKanjiField("shape", value: "n")
-                }
-                if name == "bfseries" || name == "mdseries" || name == "normalfont" {
-                    requestKanjiField("series", value: name == "bfseries" ? "bx" : "m")
-                    try selectJapaneseClassFonts()
-                }
+            if name == "normalfont", engineProfile.isJapanese, pageProfileActive {
+                requestKanjiField("family", value: "mc")
+                requestKanjiField("shape", value: "n")
+                requestKanjiField("series", value: "m")
+                assign(.control("delayed@k@adjustment"), getMeaning(controlToken("@empty")) ?? .undefined, global: false)
+                try selectJapaneseClassFonts()
             }
         case "DeclareFixedFont" where engineProfile.isJapanese && pageProfileActive:
             try declareFixedJapaneseFont()
@@ -1183,13 +1180,13 @@ extension EngineJob {
                 throw fail("Unknown roman font encoding: " + encoding)
             }
             setTextField("encoding", encoding)
-        case "kanjiencoding", "kanjifamily", "kanjiseries", "kanjishape":
+        case "kanjiencoding", "kanjifamily", "kanjishape":
             guard engineProfile.isJapanese && pageProfileActive else { throw fail("Japanese NFSS requires a Japanese document class") }
             let value = try textArg()
             if name == "kanjiencoding", !engineProfile.isKanjiEncoding(value) {
                 throw fail("Unknown Japanese font encoding: " + value)
             }
-            requestKanjiField(String(name.dropFirst(5)), value: name == "kanjiseries" ? normalizedSeries(value) : value)
+            requestKanjiField(String(name.dropFirst(5)), value: value)
         case "prepare@family@series@update@kanji" where engineProfile.isJapanese && pageProfileActive:
             _ = try textArg()
             requestKanjiField("family", value: try textArg())
@@ -1450,6 +1447,9 @@ extension EngineJob {
         case "DeclareFontEncoding": try declareFontEncoding()
         case "DeclareFontFamily": try declareFontFamily()
         case "DeclareFontShape": try declareFontShape()
+        case "fontseries" where engineProfile.isJapanese && pageProfileActive:
+            try checkOmittedBodyFontHelpers(["baren@jpfontseries"])
+            try push([controlToken("baren@jpfontseries")])
         case "fontencoding","fontfamily","fontseries","fontshape": try requestFontField(String(name.dropFirst(4)))
         case "try@load@fontshape": try loadFontShape()
         case "selectfont": try selectFont()

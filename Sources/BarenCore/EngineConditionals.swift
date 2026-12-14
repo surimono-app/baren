@@ -369,6 +369,7 @@ extension EngineJob {
             \DeclareTextCommand{\textcircled}{OMS}[1]{\hmode@bgroup
               \ooalign{\hfil\raise.07ex\hbox{\upshape#1}\hfil\crcr\char13 }\egroup}
             """#,
+            EngineJob.japaneseSeriesDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         for reader in [

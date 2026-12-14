@@ -6,6 +6,71 @@ final class JapaneseClassTests: XCTestCase {
         try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, "probe.cls": body], engineProfile: profile).messages
     }
 
+    func testJapaneseAndRomanSeriesRemainSeparateUntilSelection() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \def\report#1{\typeout{S-#1=\f@series/\k@series}}
+        \begin{document}
+        \report{N}{\fontseries{bx}\report{pending}\selectfont\report{B}
+        {\kanjiseries{m}\selectfont\report{L}}
+        \romanseries{m}\selectfont\report{K}}\report{end}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let messages = try run(source, profile: profile)
+            XCTAssertEqual(messages.filter { $0.hasPrefix("S-") },
+                           ["S-N=m/m", "S-pending=m/m", "S-B=bx/bx", "S-L=bx/m", "S-K=m/bx", "S-end=m/m"])
+        }
+    }
+
+    func testJapaneseSeriesRequestsExpandOnSelectionAndSurviveOtherAlphabetUseFont() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \def\report#1{\typeout{S-#1=\f@series/\k@series}}
+        \begin{document}
+        \def\weight{m}\fontseries\weight\def\weight{bx}\selectfont\report{B}
+        \fontseries{m}\kanjiseries{bx}\usefont{OT1}{cmr}{m}{n}\report{K}
+        \fontseries{bx}\usefont{\k@encoding}{mc}{m}{n}\report{L}
+        \fontseries{bx}\normalfont\report{reset}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let messages = try run(source, profile: profile)
+            XCTAssertEqual(messages.filter { $0.hasPrefix("S-") },
+                           ["S-B=bx/bx", "S-K=m/bx", "S-L=bx/m", "S-reset=m/m"])
+        }
+    }
+
+    func testJapaneseDeclarationsApplyTheFamilyWeightAfterTheSharedRequest() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \def\report{\typeout{S-\f@series/\k@family/\k@series}}
+        \begin{document}
+        {\bfseries\report\mdseries\report}
+        {\def\bfseries@mc{m}\bfseries\report}
+        {\gtfamily\def\bfseries@gt{m}\bfseries\report}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let messages = try run(source, profile: profile)
+            XCTAssertEqual(messages.filter { $0.hasPrefix("S-") },
+                           ["S-bx/mc/bx", "S-m/mc/m", "S-bx/mc/m", "S-bx/gt/m"])
+        }
+    }
+
+    func testJapaneseSeriesSelectThePhysicalHorizontalAndVerticalFontsTogether() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \def\report{\typeout{P-\fontname\jfont/\fontname\tfont}}
+        \begin{document}
+        {\fontseries{bx}\selectfont\report\romanseries{m}\selectfont\report}
+        \report\end{document}
+        """#
+        let messages = try run(source).filter { $0.hasPrefix("P-") }
+        let gothic = "P-upjisg-h at 9.6222pt/upjisg-v at 9.6222pt"
+        XCTAssertEqual(messages, [gothic, gothic, "P-upjisr-h at 9.6222pt/upjisr-v at 9.6222pt"])
+    }
+
     func testJapaneseFloatPlacementUsesItsOwnFormatRegisters() throws {
         let input = #"""
         \documentclass{probe}\makeatletter
