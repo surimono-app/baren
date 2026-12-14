@@ -26,6 +26,7 @@ struct TeXMacro {
     var body: TeXMacroBody {
         didSet {
             isDocumentCommandWrapper = false
+            mathVersionProgram = nil
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
             conditionalEdges = nil
@@ -41,6 +42,9 @@ struct TeXMacro {
     var documentArguments: [DocumentArgument]?
     // Mandatory-only wrappers also delegate to a separate " code" command.
     var isDocumentCommandWrapper = false
+    // Like the other body indexes, this follows value copies and is
+    // invalidated when the tokens change. It does not affect meaning.
+    var mathVersionProgram: NFSSMathVersion?
     // TeX match tokens retain the character used to declare each parameter.
     // An empty array denotes the usual all-# spelling without allocating it.
     var parameterMarkers: [TeXSymbol] = []
@@ -209,6 +213,13 @@ final class EngineJob {
     // A version request is local. NFSS changes the physical family registers
     // globally only when glb@settings executes (also on group restoration).
     var appliedMathVersion = "normal"
+    var installedVersionProgram: NFSSMathVersion?
+    var mathVersionDefaults: NFSSMathVersion?
+    var mathVersionNames = ["normal", "bold"]
+    // Declared symbol families have one index in every version. Dynamically
+    // allocated selectors instead draw from their own version's counter.
+    var versionAlphabets: [String: [String: Int]] = [:]
+    var temporaryAlphabetStarts: [String: Int] = [:]
     var lastRecordedMathSizes: NFSSMathSizes?
     var lastMathFontSettings: (size: Int64, parameters: MathParameters)?
     var symbolFaces = EngineJob.defaultSymbolFaces
@@ -532,6 +543,15 @@ final class EngineJob {
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
         appliedMathVersion = parent.appliedMathVersion
+        installedVersionProgram = parent.installedVersionProgram
+        mathVersionDefaults = parent.mathVersionDefaults
+        mathVersionNames = parent.mathVersionNames
+        versionAlphabets = parent.versionAlphabets
+        symbolFaces = parent.symbolFaces
+        boldSymbolFaces = parent.boldSymbolFaces
+        alphabetFaces = parent.alphabetFaces
+        alphabetFamilies = parent.alphabetFamilies
+        alphabetCommands = parent.alphabetCommands
         lastMathFontSettings = parent.lastMathFontSettings
         lastRecordedMathSizes = parent.lastRecordedMathSizes
         lastBoxPacking = parent.lastBoxPacking

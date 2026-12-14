@@ -569,6 +569,8 @@ extension EngineJob {
             case "mark", "marks": verticalBoxLevels[level].nodes.append(.mark(try readMark(name), token.point))
             case "penalty": verticalBoxLevels[level].nodes.append(.penalty(Int64(try integer())))
             case "prevdepth": verticalBoxLevels[level].previousDepth = try scanDimension()
+            case "yoko" where engineProfile.isJapanese:
+                guard try lastNodeType() == -1 else { throw fail("Use \\yoko at top of list") }
             case "relax", "par": break
             default:
                 let isText = [3, 11, 12, 16, 17, 18, 19].contains(token.symbol.category)

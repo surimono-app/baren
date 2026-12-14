@@ -150,7 +150,7 @@ extension EngineJob {
         defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
         state.font.selectedRequestSP = requested
         state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
-        appliedMathVersion = state.mathVersion
+        try activateMathVersion()
         try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
         // Run the live hook through the ordinary scanner. Avoid manufacturing
         // a frame for the stock empty register, without assuming its number.
@@ -573,7 +573,7 @@ extension EngineJob {
             let fields = descriptor.split(separator: "/")
             return fields.count == 4 && (Self.isLatinModernFamily(String(fields[1])) ||
                 (parameters.usesComputerModern &&
-                 (NewTXFonts.declarations[String(fields[1])] != nil || fontShapeSpecifications[descriptor] != nil)))
+                 (NewTXFonts.declarations[String(fields[1])] != nil || textShapeSpecification(descriptor) != nil)))
         })
         guard !descriptors.isEmpty else { return }
         let size = state.dimensions["fontsize", default: 655360]

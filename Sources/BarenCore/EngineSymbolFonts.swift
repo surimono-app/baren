@@ -31,7 +31,7 @@ extension EngineJob {
         guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
         let name = try textArg(), version = setVersion ? try textArg() : "normal"
         let face = try readMathFace()
-        guard ["normal","bold"].contains(version) else { throw fail("Unknown math version: " + version) }
+        guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
         let index: Int
         if let previous = try? mathFamily(named: name) { index = previous }
         else if setVersion { throw fail("Unknown symbol font: " + name) }
@@ -41,6 +41,7 @@ extension EngineJob {
         }
         if version == "normal" { symbolFaces[index] = face }
         if !setVersion || version == "bold" { boldSymbolFaces[index] = face }
+        try updateMathVersions(.symbol(name, index), face: face, only: setVersion ? version : nil)
     }
 
     func declareMathAlphabet(_ command: String) throws {
@@ -61,12 +62,15 @@ extension EngineJob {
                     throw fail("Math alphabet already defined: " + name)
                 }
             }
-            alphabetFaces.removeValue(forKey: name)
+            if alphabetFaces.removeValue(forKey: name) != nil {
+                try updateMathVersions(.alphabet(name), face: nil)
+                for version in mathVersionNames { versionAlphabets[version]?.removeValue(forKey: name) }
+            }
             alphabetFamilies[name] = family
         } else {
             let version = command == "SetMathAlphabet" ? try textArg() : "normal"
             let face = try readMathFace()
-            guard ["normal","bold"].contains(version) else { throw fail("Unknown math version: " + version) }
+            guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
             if command == "SetMathAlphabet" && alphabetFaces[name] == nil {
                 if alphabetFamilies[name] != nil {
                     throw fail("SetMathAlphabet on a symbol-font alphabet is unsupported: " + name)
@@ -75,10 +79,7 @@ extension EngineJob {
             }
             if command == "SetMathAlphabet" {
                 alphabetFaces[name, default: [:]][version] = face
-                if let index = alphabetFamilies[name] {
-                    if version == "normal" { symbolFaces[index] = face }
-                    else { boldSymbolFaces[index] = face }
-                }
+                try updateMathVersions(.alphabet(name), face: face, only: version)
                 return
             }
             let wasAvailable = availableForDefinition(target)
@@ -86,16 +87,9 @@ extension EngineJob {
                 throw fail("Math alphabet already defined: " + name)
             }
             let preserveWrapper = !wasAvailable && alphabetFaces[name] != nil
-            if alphabetFaces[name] != nil, let index = alphabetFamilies[name] {
-                // An independently allocated alphabet may already have been
-                // used in a preamble box. Rebind that family without changing
-                // another alphabet that shares a declared symbol font.
-                symbolFaces[index] = face
-                boldSymbolFaces[index] = face
-            } else {
-                alphabetFamilies.removeValue(forKey: name)
-            }
+            alphabetFamilies.removeValue(forKey: name)
             alphabetFaces[name] = ["normal": face, "bold": face]
+            try updateMathVersions(.alphabet(name), face: face)
             // Redeclaring an independent alphabet changes its font versions.
             // The original format leaves a user-replaced public wrapper intact.
             if preserveWrapper { return }
@@ -110,17 +104,14 @@ extension EngineJob {
         let index: Int
         var forwarded: [TeXToken] = []
         if let allocated = alphabetFamilies[name] { index = allocated }
-        else if let versions = alphabetFaces[name], let normal = versions["normal"] {
-            // The first dynamic allocation reads an argument before running
-            // the selector. The document hook forwards it without restoring
-            // its outer braces when the opening command isn't bgroup.
+        else if let allocated = versionAlphabets[appliedMathVersion]?[name] { index = allocated }
+        else if alphabetFaces[name] != nil {
+            // The first activation of each version forwards the argument
+            // when an old-style declaration has replaced the group opener.
             if document, try !hasKernelMeaning(controlToken("math@bgroup"), named: "math@bgroup") {
                 forwarded = try argument(allowParagraph: false)
             }
-            index = try allocateMathGroup()
-            symbolFaces[index] = normal
-            boldSymbolFaces[index] = versions["bold"] ?? normal
-            alphabetFamilies[name] = index
+            index = try allocateVersionAlphabet(name)
             // The first use can allocate a family after the size hook ran.
             // Install its three names immediately, before scanning the body.
             if engineProfile.usesPDFTeXPrimitives, fontProfile == .computerModern,
@@ -134,7 +125,7 @@ extension EngineJob {
         } else { throw fail("Undefined math alphabet: " + name) }
         // pLaTeX nests the Japanese and Latin alphabet commands. Each one
         // selects its own family register inside the argument group.
-        let encoding = symbolFaces[index]?.split(separator: "/").first
+        let encoding = try versionFaces()[index]?.split(separator: "/").first
         let register = encoding.map { engineProfile.isKanjiEncoding(String($0)) } == true ? "jfam" : "fam"
         try push([controlToken("math@bgroup"), controlToken(register)] + symbolList(String(index), point)
                  + [controlToken("relax"), controlToken("math@egroup")] + forwarded)

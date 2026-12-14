@@ -23,7 +23,7 @@ public enum BarenEngineProfile: String, Codable, Sendable {
 }
 
 enum UpTeXCharacters {
-    static let primitives: Set<String> = ["epTeXinputencoding", "ifydir", "iftdir", "ifddir", "ifmdir", "ifybox", "iftbox", "ifdbox", "ifmbox", "ifjfont", "iftfont", "jfam", "xspcode", "inhibitxspcode","prebreakpenalty","postbreakpenalty","jcharwidowpenalty", "autoxspacing", "noautoxspacing", "inhibitglue", "xkanjiskip", "autospacing", "noautospacing", "jfont", "tfont", "kanjiskip", "kcatcode", "kansujichar", "kansuji", "jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis"]
+    static let primitives: Set<String> = ["epTeXinputencoding", "yoko", "ifydir", "iftdir", "ifddir", "ifmdir", "ifybox", "iftbox", "ifdbox", "ifmbox", "ifjfont", "iftfont", "jfam", "xspcode", "inhibitxspcode","prebreakpenalty","postbreakpenalty","jcharwidowpenalty", "autoxspacing", "noautoxspacing", "inhibitglue", "xkanjiskip", "autospacing", "noautospacing", "jfont", "tfont", "kanjiskip", "kcatcode", "kansujichar", "kansuji", "jis", "kuten", "euc", "sjis", "ucs", "toucs", "tojis"]
     static let digits = [12295, 19968, 20108, 19977, 22235, 20116, 20845, 19971, 20843, 20061]
 
     // Rows consist of a lower bound, a group ID, and its initialization value.

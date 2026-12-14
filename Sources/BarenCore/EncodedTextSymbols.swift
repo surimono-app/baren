@@ -3,7 +3,7 @@ import BarenParagraph
 /// NFSS chooses the encoding for each text command independently of the
 /// surrounding OT1 font. The encoding and slot determine the physical glyph.
 public enum StockTextEncoding: Equatable, Sendable {
-    case oml, oms, ts1, amsa, euler
+    case oml, oms, ts1, amsa, euler, lms, newTXLettersA
     case newTXCompanion(font: String, sizeSP: Int64)
 }
 
@@ -55,6 +55,19 @@ struct EncodedTextSymbol: Sendable {
     }
 
     func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+        if encoding == .lms || encoding == .newTXLettersA {
+            guard case .computerModern(let name) = face,
+                  (encoding == .lms ? NewTXFonts.symbolFonts.contains(name) : name == "ntxmia"),
+                  NewTXFonts.character(in: name, slot: slot) == text,
+                  let metrics = try NewTXFonts.lookup(name),
+                  let width = metrics.width(of: slot, at: size),
+                  let height = metrics.height(of: slot, at: size),
+                  let depth = metrics.depth(of: slot, at: size) else {
+                throw BarenError("Unavailable NewTX math font or slot")
+            }
+            return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height,
+                                    depth: depth, ot1ItalicCorrection: metrics.italicCorrection(of: slot, at: size))
+        }
         if case let .newTXCompanion(name, companionSize) = encoding {
             guard case .computerModern(let surrounding) = face, NewTXFonts.termes.contains(surrounding),
                   NewTXFonts.companion.contains(name), (1..<(1 << 27)).contains(companionSize),
