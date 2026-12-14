@@ -3776,6 +3776,7 @@ struct ParagraphLayout {
             usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
             headOnlyStyle: headOnly,
             indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
+            runningParagraphTarget: effectiveStyle == .headings ? packedRunningHeads[index]?.paragraphTarget : nil,
             styleOverride: effectiveOnceHead == nil ? onceStyleCommand : nil,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }

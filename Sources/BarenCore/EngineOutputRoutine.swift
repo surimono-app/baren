@@ -156,6 +156,7 @@ struct StandardOutputTransition {
     enum HeadOnlyStyle { case compact, program(Int) }
     var headOnlyStyle: HeadOnlyStyle? = nil
     var indexedRunningReset: IndexedRunningReset? = nil
+    var runningParagraphTarget: RunningParagraphProgram? = nil
     var styleOverride: (style: PageStyle, command: String, resetsTopSkip: Bool)? = nil
     var overrideFolioSize: Int64? = nil
     var directShipout = false

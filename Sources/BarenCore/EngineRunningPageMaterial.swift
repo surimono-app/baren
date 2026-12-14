@@ -11,6 +11,7 @@ struct IndexedRunningReset: Sendable {
 // belong between them, even though both fields are packed before shipout.
 struct RunningPageMaterial: Sendable {
     var indexedReset: IndexedRunningReset? = nil
+    var paragraphTarget: RunningParagraphProgram? = nil
     let header: BarenPage
     var footer: BarenPage? = nil
     var footerHeight: Int64 = 0
@@ -197,7 +198,10 @@ extension EngineJob {
         if let command = livePageOverrides[id] {
             try installLivePageOverride(command, outputDepth: outputDepth)
         }
-        try validateStandardOutputFonts()
+        let paragraphTarget = try namedHooks["selectfont"].flatMap {
+            try runningParagraphProgram($0)
+        }
+        try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
         guard standardOutputRelax("@typeset@protect") else {
             throw fail("Suppressed font resets in live running material are unsupported")
         }
@@ -238,8 +242,19 @@ extension EngineJob {
         }
         let fieldNames = ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot", "@thehead", "@thefoot", "if@twoside"]
         let fieldMeanings = fieldNames.map { getMeaning(controlToken($0)) }
-        let resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
+        var resetControls = indexed ? Self.runningPageResetControls.union(Self.indexedRunningResetControls)
                                     : Self.runningPageResetControls
+        if let target = paragraphTarget {
+            guard !indexed, isOriginalPrimitive(controlToken("noexpand")) else {
+                throw fail("Unsupported paragraph reset in indexed or modified running fields")
+            }
+            // Even a global assignment equal to the outer definition would
+            // overwrite the local relaxation shared by the physical fields.
+            resetControls.insert(target.name)
+            resetControls.formUnion(["noexpand", "par@updaterelative", "parindent@update", "parskip@update",
+                                     "parfillskip@update", "scr@parindent", "scr@parskip", "scr@parfillskip",
+                                     "f@parindent", "f@parskip", "f@parfillskip"])
+        }
         let resetNames = resetControls.sorted()
         let resetMeanings = resetNames.map { getMeaning(controlToken($0)) }
         func requireUnchangedFields() throws {
@@ -258,7 +273,7 @@ extension EngineJob {
                     throw fail("A running-page reset helper changed during physical page packaging")
                 }
             }
-            try validateStandardOutputFonts()
+            try validateStandardOutputFonts(runningParagraphTarget: paragraphTarget)
         }
         let scopeDepth = saved.count
         let persistent = saved[scopeDepth - 1]
@@ -324,10 +339,15 @@ extension EngineJob {
                     "@resetactivechars", "let", "@@if@newlist", "if@newlist", "@newlistfalse",
                     "@arrayparboxrestore", "let", "\\", "@normalcr"])
             }
+            // The font hook observes the paragraph box reset and can change
+            // resulting lengths. Both fields inherit that local result.
+            if paragraphTarget != nil {
+                reset += controls(["let", "protect", "noexpand", "@parboxrestore"])
+            }
             reset += controls(["let", "protect", "relax", "let", "label", "@gobble",
                 "let", "index", "@gobble", "let", "glossary", "@gobble",
                 "normalfont", "normalsize", "normalsfcodes"])
-            if !indexed { reset += controls(["@parboxrestore"]) }
+            if !indexed && paragraphTarget == nil { reset += controls(["@parboxrestore"]) }
             reset += controls(["normalcolor", "lineskip"])
             reset += symbolList("0pt", source) + controls(["lineskiplimit"])
             reset += symbolList("0pt", source) + controls(["baselineskip"])
@@ -401,7 +421,8 @@ extension EngineJob {
         }
         let (headerPage, headerWrites) = try render(header, role: "header")
         let (footerPage, footerWrites) = try render(footer, role: "footer")
-        return RunningPageMaterial(indexedReset: indexedReset, header: headerPage, footer: footerPage, footerHeight: footer.height,
+        return RunningPageMaterial(indexedReset: indexedReset, paragraphTarget: paragraphTarget,
+            header: headerPage, footer: footerPage, footerHeight: footer.height,
             headerWrites: headerWrites, footerWrites: footerWrites)
     }
 }

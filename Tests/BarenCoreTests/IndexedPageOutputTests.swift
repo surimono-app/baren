@@ -330,6 +330,18 @@ final class IndexedPageOutputTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("NEW=") }, Array(repeating: "NEW=no", count: 3))
     }
 
+    func testIndexedRunningFieldsRejectAdditionalParagraphProgram() throws {
+        XCTAssertThrowsError(try runningDocument {
+            $0.replacingOccurrences(of: #"\tolerance=700"#, with: #"""
+            \tolerance=700
+            \def\fresh{\iftrue\let\fresh\relax\fi\parindent=17pt\relax}
+            \AddToHook{selectfont}{\fresh}
+            """#)
+        }) { error in
+            XCTAssertTrue(String(describing: error).contains("Unsupported paragraph reset in indexed"), String(describing: error))
+        }
+    }
+
     func testIndexedRunningFieldsCheckTheSkipReadDuringTheReset() throws {
         XCTAssertThrowsError(try runningDocument {
             $0.replacingOccurrences(of: #"\pagestyle{headings}"#,

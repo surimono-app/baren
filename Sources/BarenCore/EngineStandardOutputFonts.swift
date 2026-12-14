@@ -520,7 +520,8 @@ extension EngineJob {
         return standardOutputMacroSymbols(value)?.isEmpty == true
     }
 
-    private func validateStandardOutputFontHook(_ name: String, forPageReset: Bool = false) throws {
+    private func validateStandardOutputFontHook(_ name: String, forPageReset: Bool = false,
+                                                runningParagraphTarget: RunningParagraphProgram? = nil) throws {
         // A paragraph reset can require a second validation. Clear the
         // previous decision even if the live hook has since become empty.
         if forPageReset, name == "selectfont" { standardOutputPageContext?.localParagraphUpdate = nil }
@@ -538,6 +539,15 @@ extension EngineJob {
         }
         guard registered.nextContributions.isEmpty else {
             throw fail("A next-use " + name + " hook during standard page output is unsupported")
+        }
+        if name == "selectfont" {
+            let packed = forPageReset ? standardOutputPageContext?.transition.runningParagraphTarget : nil
+            if let target = runningParagraphTarget ?? packed {
+                guard try runningParagraphProgram(registered) == target else {
+                    throw fail("A running-page paragraph update changed before shipout")
+                }
+                if !forPageReset { return }
+            }
         }
         if contributions.allSatisfy({ $0.tokens.isEmpty }) { return }
         if name == "selectfont", contributions.allSatisfy({ item in
@@ -671,7 +681,8 @@ extension EngineJob {
     // Validation can also run while probing material. Only the actual page
     // reset may commit a selector returned by this function.
     @discardableResult
-    func validateStandardOutputFonts(forPageReset: Bool = false) throws -> String? {
+    func validateStandardOutputFonts(forPageReset: Bool = false,
+                                     runningParagraphTarget: RunningParagraphProgram? = nil) throws -> String? {
         for name in ["selectfont", "normalfont", "fontsize", "fontencoding", "UseHook"] {
             try requireStandardOutputFontControl(name)
             guard getMeaning(controlToken(name + " ")) == nil else {
@@ -823,7 +834,8 @@ extension EngineJob {
             throw fail("A redefined font-encoding update during standard page output is unsupported")
         }
         try validateStandardOutputFontHook("normalfont")
-        try validateStandardOutputFontHook("selectfont", forPageReset: forPageReset)
+        try validateStandardOutputFontHook("selectfont", forPageReset: forPageReset,
+                                             runningParagraphTarget: runningParagraphTarget)
         return finalSelector
     }
 }

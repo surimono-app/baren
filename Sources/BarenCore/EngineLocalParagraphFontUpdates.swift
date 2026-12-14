@@ -1,6 +1,19 @@
 // Structural checks for local paragraph updates in a selectfont hook.
 // The relative-update patterns adapt KOMA-Script 3.43 (LPPL).
 // See Notices/LaTeX-command-format.md.
+// The packed fields and the page reset must see the same local program,
+// even when a wrapper redefines a control without changing its name.
+struct RunningParagraphProgram: Equatable, Sendable {
+    struct Definition: Equatable, Sendable {
+        let body: [TeXSymbol]
+        let isLong: Bool
+        let isProtected: Bool
+    }
+    let name: String
+    let definition: Definition
+    let relativeInputs: [Definition?]
+}
+
 extension EngineJob {
     // Tokenize the protocol once, independently of the input's category
     // codes. It is the actual document program that runs at page output.
@@ -81,11 +94,10 @@ extension EngineJob {
     }
 
     // Accept a single hook which locally disables itself before setting
-    // paragraph lengths. Running fields could observe the temporary values
-    // in the enclosing output box, so require a verified empty page style.
-    func localParagraphFontHook(_ hook: DocumentHook) throws -> String? {
-        guard let context = standardOutputPageContext, context.transition.standardFontLocalHookStyle == .empty,
-              !isPackingRunningPageMaterial, !isPackingRunningHead, !engineProfile.isJapanese,
+    // paragraph lengths. The live running fields execute this code inside
+    // their own groups. Page output rechecks the same target after packing.
+    func localParagraphProgram(_ hook: DocumentHook) throws -> String? {
+        guard !isPackingRunningHead, !engineProfile.isJapanese,
               fontProfile == .computerModern, standardOutputRelax("@typeset@protect"),
               state.globalDefinitions == 0, !globalNext, !longNext, !protectedNext, !outerNext,
               afterAssignmentToken == nil, namedHooks["normalfont"]?.hasContributions != true,
@@ -95,10 +107,6 @@ extension EngineJob {
               isOriginalPrimitive(controlToken("fi")), isOriginalPrimitive(controlToken("iftrue")),
               isOriginalPrimitive(controlToken("relax")),
               try hasKernelMeaning(controlToken("normalcolor"), named: "normalcolor") else { return nil }
-        if let request = context.transition.styleOverride {
-            guard request.style == .empty,
-                  try hasKernelMeaning(controlToken(request.command), named: "ps@empty") else { return nil }
-        } else if !context.transition.usesLiveEmptyFields || !hasStandardOutputStockRunningMaterial(.empty) { return nil }
         let actions = hook.contributions(labels: hook.names, reversed: false).filter { !$0.tokens.isEmpty }
         guard actions.count == 1, !actions[0].usesArguments, actions[0].tokens.count == 1,
               let token = actions[0].tokens.first, !token.protected, !token.frozenRelax, !token.alignmentEnd,
@@ -121,6 +129,38 @@ extension EngineJob {
                 }
             }
         }
+        return name
+    }
+
+    func runningParagraphProgram(_ hook: DocumentHook) throws -> RunningParagraphProgram? {
+        func definition(_ name: String) -> RunningParagraphProgram.Definition? {
+            let meaning = getMeaning(controlToken(name))
+            guard case .macro(let macro)? = meaning, let body = standardOutputMacroSymbols(meaning) else { return nil }
+            return .init(body: body, isLong: macro.isLong, isProtected: macro.isProtected)
+        }
+        guard let name = try localParagraphProgram(hook), let program = definition(name) else { return nil }
+        var inputs: [RunningParagraphProgram.Definition?] = []
+        if program.body.last == .control("par@updaterelative") {
+            for key in ["scr@parindent", "scr@parskip", "scr@parfillskip", "f@parindent", "f@parskip", "f@parfillskip"] {
+                let value = definition(key)
+                guard value != nil || getMeaning(controlToken(key)) == nil else { return nil }
+                inputs.append(value)
+            }
+        }
+        return RunningParagraphProgram(name: name, definition: program, relativeInputs: inputs)
+    }
+
+    func localParagraphFontHook(_ hook: DocumentHook) throws -> String? {
+        guard let transition = standardOutputPageContext?.transition,
+              !isPackingRunningPageMaterial, let name = try localParagraphProgram(hook) else { return nil }
+        if let packed = transition.runningParagraphTarget {
+            return try runningParagraphProgram(hook) == packed ? name : nil
+        }
+        guard transition.standardFontLocalHookStyle == .empty else { return nil }
+        if let request = transition.styleOverride {
+            guard request.style == .empty,
+                  try hasKernelMeaning(controlToken(request.command), named: "ps@empty") else { return nil }
+        } else if !transition.usesLiveEmptyFields || !hasStandardOutputStockRunningMaterial(.empty) { return nil }
         return name
     }
 }
