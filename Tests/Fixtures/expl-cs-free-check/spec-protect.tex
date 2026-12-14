@@ -1,0 +1,13 @@
+\documentclass{article}
+\ExplSyntaxOn
+\edef\runner{\noexpand\protect\expandafter\noexpand\csname helper\space\endcsname}
+\tl_set:Nx\l_tmpa_tl{\cs_replacement_spec:N\runner}
+\tl_set:Nx\l_tmpb_tl{\token_to_str:N\protect\c_space_tl\token_to_str:N\helper\c_space_tl\c_space_tl}
+\tl_if_eq:NNTF\l_tmpa_tl\l_tmpb_tl{\typeout{BAREN-CHECKER:same}}{\typeout{BAREN-CHECKER:different}}
+\begingroup
+\escapechar=-1
+\typeout{BAREN-CHECKER:noescape=[\cs_replacement_spec:N\runner]}
+\endgroup
+\typeout{BAREN-CHECKER:escape=[\cs_replacement_spec:N\runner]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

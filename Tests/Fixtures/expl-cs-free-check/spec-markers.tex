@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\arrow#1->#2;{macro:#2->#1}
+\typeout{BAREN-CHECKER:split=[\cs_parameter_spec:N\arrow]/[\cs_replacement_spec:N\arrow]}
+\def\runx{\never}
+\let\saved\cs_replacement_spec:N
+\def\cs_replacement_spec:N#1{new}
+\typeout{BAREN-CHECKER:copy=[\saved\runx]/[\cs_replacement_spec:N\runx]}
+\typeout{BAREN-CHECKER:kernel=\ifdefined\s__kernel_stop Y\else N\fi}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

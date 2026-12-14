@@ -1,0 +1,11 @@
+\documentclass{article}
+\ExplSyntaxOn
+\protected\long\def\sample:w pre#1,#2\relax{\Other{#2}~#1->##}
+\typeout{BAREN-CHECKER:prefix=[\cs_prefix_spec:N\sample:w]}
+\typeout{BAREN-CHECKER:params=[\cs_parameter_spec:N\sample:w]}
+\typeout{BAREN-CHECKER:repl=[\cs_replacement_spec:N\sample:w]}
+\typeout{BAREN-CHECKER:macro=\token_if_macro:NTF\sample:w{yes}{no}}
+\edef\captured{\cs_replacement_spec:N\sample:w}
+\typeout{BAREN-CHECKER:captured=[\captured]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

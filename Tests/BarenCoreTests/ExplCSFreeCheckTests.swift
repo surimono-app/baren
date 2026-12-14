@@ -23,13 +23,19 @@ final class ExplCSFreeCheckTests: XCTestCase {
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
         let expected = try XCTUnwrap(reference.cases[name])
         XCTAssertEqual(expected.exit, 0, name)
-        for profile in [BarenEngineProfile.standard, .dvi] {
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
             let result = try Baren.compileProject(entry: "main.tex",
                 files: ["main.tex": input(name), "probe.cls": ""], engineProfile: profile)
             XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("BAREN-CHECKER:") },
                            expected.trace, name)
         }
     }
+
+    func testProtectedParameterAndReplacementText() throws { try compare("spec-parameters.tex") }
+    func testMeaningLookupDoesNotCreateMissingNames() throws { try compare("spec-meaning.tex") }
+    func testNonMacrosReturnTheScanStopToken() throws { try compare("spec-nonmacro.tex") }
+    func testProtectedNamesKeepTheirTrailingSpaces() throws { try compare("spec-protect.tex") }
+    func testFirstArrowAndCopiedSpecifier() throws { try compare("spec-markers.tex") }
 
     func testCurrentFreePredicateCanAllowReplacement() throws { try compare("checker-current-free.tex") }
     func testCurrentStopMeaningDeterminesAvailability() throws { try compare("checker-current-scan-stop.tex") }

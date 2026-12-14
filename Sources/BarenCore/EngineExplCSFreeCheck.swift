@@ -6,6 +6,41 @@ extension EngineJob {
     \ExplSyntaxOn
     \let\token_to_str:N\string
     \let\token_to_meaning:N\meaning
+    % Split the current meaning as characters. Delimiters from detokenize
+    % must have category 12, including the letters of "macro:".
+    \let\cs_meaning:N\meaning
+    \long\def\cs_meaning:c#1{
+      \if_cs_exist:w#1\cs_end:\exp_after:wN\use_i:nn
+      \else:\exp_after:wN\use_ii:nn\fi:
+      {\exp_args:Nc\cs_meaning:N{#1}}{\tl_to_str:n{undefined}}}
+    \let\token_to_meaning:c\cs_meaning:c
+    \use:e{
+      \exp_not:n{\long\def\__token_if_macro_p:w#1}
+      \tl_to_str:n{ma}\exp_not:n{#2}\tl_to_str:n{:}\exp_not:n{#3\s__token_stop}}
+      {\str_if_eq:nnTF{#2}{cro}}
+    \use:e{
+      \exp_not:n{\long\def\token_if_macro:NTF#1}
+      {\exp_not:n{\exp_after:wN\__token_if_macro_p:w\token_to_meaning:N#1}
+        \tl_to_str:n{ma:}\exp_not:N\s__token_stop}}
+    \long\def\token_if_macro:NT#1#2{\token_if_macro:NTF#1{#2}{}}
+    \long\def\token_if_macro:NF#1#2{\token_if_macro:NTF#1{}{#2}}
+    \long\def\token_if_macro_p:N#1{\token_if_macro:NTF#1\c_true_bool\c_false_bool}
+    \use:e{
+      \exp_not:n{\long\def\__kernel_prefix_arg_replacement:wN#1}
+      \tl_to_str:n{macro:}\exp_not:n{#2->#3\s__kernel_stop#4}}
+      {#4{#1}{#2}{#3}}
+    \long\def\cs_prefix_spec:N#1{
+      \token_if_macro:NTF#1{
+        \exp_after:wN\__kernel_prefix_arg_replacement:wN
+          \token_to_meaning:N#1\s__kernel_stop\use_i:nnn}{\scan_stop:}}
+    \long\def\cs_parameter_spec:N#1{
+      \token_if_macro:NTF#1{
+        \exp_after:wN\__kernel_prefix_arg_replacement:wN
+          \token_to_meaning:N#1\s__kernel_stop\use_ii:nnn}{\scan_stop:}}
+    \long\def\cs_replacement_spec:N#1{
+      \token_if_macro:NTF#1{
+        \exp_after:wN\__kernel_prefix_arg_replacement:wN
+          \token_to_meaning:N#1\s__kernel_stop\use_iii:nnn}{\scan_stop:}}
     \let\tex_romannumeral:D\romannumeral
     \long\def\cs_to_str:N{
       \tex_romannumeral:D
