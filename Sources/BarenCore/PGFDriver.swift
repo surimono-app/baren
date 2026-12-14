@@ -100,9 +100,11 @@ struct PGFDriver {
 
     // dvips scans all shipped prologs before rendering the first page. In
     // particular a definition in a discarded TeX box never enters the table.
-    static func resolve(_ pages: inout [BarenPage]) throws {
+    /// Keep image provenance for the following placement pass only. Other
+    /// paths must never gain access to an image-only transformation.
+    static func resolve(_ pages: inout [BarenPage]) throws -> [Int: Set<Int>] {
         var driver = PGFDriver()
-        guard pages.contains(where: { $0.rules.contains { $0.pgf != nil } }) else { return }
+        guard pages.contains(where: { $0.rules.contains { $0.pgf != nil } }) else { return [:] }
         for page in pages {
             for item in page.paintOrder ?? [] where item.kind == "rule" {
                 if let special = page.rules[item.index].pgf, case let .object(id, commands) = special.body {
@@ -113,7 +115,13 @@ struct PGFDriver {
                 }
             }
         }
-        for index in pages.indices { try driver.paint(&pages[index]) }
+        var indices: [Int: Set<Int>] = [:]
+        for index in pages.indices {
+            var images: Set<Int> = []
+            try driver.paint(&pages[index], imagePaths: &images)
+            if !images.isEmpty { indices[index] = images }
+        }
+        return indices
     }
 
     private func error(_ text: String) -> EngineDiagnostic { EngineDiagnostic(point: source, reason: text) }
@@ -122,7 +130,7 @@ struct PGFDriver {
         guard work <= 500_000 else { throw error("PGF drawing work limit exceeded") }
         try JobDeadline.check()
     }
-    private mutating func paint(_ page: inout BarenPage) throws {
+    private mutating func paint(_ page: inout BarenPage, imagePaths: inout Set<Int>) throws {
         // PDF q/Q save the physical ink independently of pdfTeX's logical
         // colour stack. Changes to stack 0 can outlive the saved PDF state.
         var savedPDFInk: [RGBComponents?] = []
@@ -240,6 +248,7 @@ struct PGFDriver {
                 guard let commands = image.vectorPlacement else { throw error("Unexpected raster image in drawing pass") }
                 let count = paths.count
                 try drawPDF(commands, at: marker, paths: &paths)
+                imagePaths.formUnion(count..<paths.count)
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             case .setup: break
             case .hatchDeclaration: throw error("Hatch declaration outside a shipout layer")

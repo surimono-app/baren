@@ -271,7 +271,7 @@ final class RotationTests: XCTestCase {
         XCTAssertNotNil(ordinary.paintOrder)
         XCTAssertTrue(ordinary.anchorOnlyPaintOrder)
         var unrotated = [ordinary]
-        try PageRotation.resolve(&unrotated)
+        try PageRotation.resolve(&unrotated, imagePaths: [:])
         XCTAssertNil(unrotated[0].paintOrder)
         XCTAssertTrue(unrotated[0].rules.isEmpty)
         XCTAssertTrue(unrotated[0].runs.isEmpty)
@@ -290,7 +290,7 @@ final class RotationTests: XCTestCase {
         outer.paintOrder?.append(PaintStep(kind: "rule", index: outer.rules.count))
         outer.rules.append(PageRule(xSP: 100, ySP: 200, widthSP: 0, heightSP: 0, pgf: restore))
         var pages = [outer]
-        try PageRotation.resolve(&pages)
+        try PageRotation.resolve(&pages, imagePaths: [:])
         XCTAssertEqual(pages[0].anchors[0].xSP, 160)
         XCTAssertEqual(pages[0].anchors[0].ySP, 160)
         XCTAssertTrue(pages[0].rules.isEmpty)

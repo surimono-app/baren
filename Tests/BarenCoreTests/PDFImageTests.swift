@@ -71,14 +71,15 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
-    private func vectorForm(_ body: String) throws -> PageDocument {
+    private func vectorForm(_ body: String, stroke: Bool = false) throws -> PageDocument {
         let source = #"""
         \documentclass{baren}\pagestyle{empty}
         \begin{document}
         \immediate\write18{repstopdf --outfile=tile-eps-converted-to.pdf tile.eps}
         \pdfximage{tile-eps-converted-to.pdf}
         """# + "\n" + body + "\n" + #"\end{document}"#
-        let eps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: -2 3 40 31\n0 setgray -2 3 42 28 rectfill\n%%EOF"
+        let operation = stroke ? "1 setlinewidth -2 3 42 28 rectstroke" : "-2 3 42 28 rectfill"
+        let eps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: -2 3 40 31\n0 setgray \(operation)\n%%EOF"
         return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "tile.eps": eps],
                                         engineProfile: .pdfTeX).document
     }
@@ -122,6 +123,73 @@ final class PDFImageTests: XCTestCase {
         XCTAssertEqual(paths[0].clips[1].segments[0].pointsSP, [x - unit, y + 2 * unit])
         XCTAssertEqual(paths[0].segments.first?.pointsSP, [x - unit, y + 2 * unit])
         XCTAssertEqual(paths[1].segments.first?.pointsSP, [x - 2 * unit, y - unit])
+    }
+
+    func testVectorImageMatrixAppliesOnlyToTheImageAndBothCrops() throws {
+        let doc = try vectorForm(#"""
+        \setbox0=\hbox{\kern-2pt\lower3pt\hbox{\pdfrefximage1}}
+        \wd0=12pt\ht0=5pt\dp0=0pt\pdfxform0
+        \setbox0=\hbox to0pt{\pdfrefxform2\hss}
+        \noindent\pdfsave\pdfsetmatrix{2 0 0 3}\copy0\pdfrestore\box0 Z
+        """#)
+        let z = try XCTUnwrap(doc.pages.first?.runs.first)
+        let paths = try XCTUnwrap(doc.pages.first?.paths)
+        XCTAssertEqual(paths.map { $0.clips.count }, [2, 2])
+        let unit: Int64 = 65_536, x = z.xSP, y = z.ySP
+        XCTAssertEqual(paths[0].clips[0].segments[2].pointsSP, [x + 24 * unit, y - 15 * unit])
+        XCTAssertEqual(paths[0].clips[1].segments[0].pointsSP, [x - 4 * unit, y + 9 * unit])
+        XCTAssertEqual(paths[0].segments.first?.pointsSP, [x - 4 * unit, y + 9 * unit])
+        XCTAssertEqual(paths[1].segments.first?.pointsSP, [x - 2 * unit, y + 3 * unit])
+        XCTAssertEqual(doc.pages[0].paintOrder?.map(\.kind), ["path", "path", "run"])
+        XCTAssertNil(doc.pages[0].images)
+    }
+
+    func testVectorStrokeAndFillUseSeparateImageMatrixConstraints() throws {
+        let job = #"""
+        \setbox0=\hbox to0pt{\pdfrefximage1\hss}
+        \noindent\pdfsave\pdfsetmatrix{1.2 1.6 -1.6 1.2}\copy0\pdfrestore\box0
+        """#
+        let doc = try vectorForm(job, stroke: true)
+        let paths = try XCTUnwrap(doc.pages.first?.paths)
+        XCTAssertEqual(paths.map(\.style), [.stroke, .stroke])
+        XCTAssertEqual(paths[0].widthSP, paths[1].widthSP * 2)
+        let p = paths[1].segments[0].pointsSP, right = paths[1].segments[1].pointsSP
+        let width = Double(right[0] - p[0])
+        XCTAssertEqual(paths[0].segments[1].pointsSP,
+                       [p[0] + Int64((width * 1.2).rounded()), p[1] - Int64((width * 1.6).rounded())])
+        let stretched = job.replacingOccurrences(of: "1.2 1.6 -1.6 1.2", with: "2 0 0 3")
+        XCTAssertThrowsError(try vectorForm(stretched, stroke: true)) { error in
+            XCTAssertTrue(String(describing: error).contains("Non-uniform scaling"), "\(error)")
+        }
+        XCTAssertThrowsError(try vectorForm(job.replacingOccurrences(of: "1.2 1.6 -1.6 1.2",
+                                                                     with: "0.00000001 0 0 2"))) { error in
+            XCTAssertTrue(String(describing: error).contains("Collapsed"), "\(error)")
+        }
+    }
+
+    func testReflectedVectorStrokeRespectsOuterScaleAndPageOrder() throws {
+        let doc = try vectorForm(#"""
+        \noindent\pdfliteral{q 0 g 0 0 10 10 re f Q}A\newpage
+        \setbox0=\hbox to0pt{\pdfrefximage1\hss}
+        \noindent\pdfsave\pdfsetmatrix{2 0 0 2}%
+        \pdfsave\pdfsetmatrix{-1 0 0 1}\copy0\pdfrestore\pdfrestore\box0
+        """#, stroke: true)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages[0].paths?.count, 1)
+        let paths = try XCTUnwrap(doc.pages.last?.paths)
+        XCTAssertEqual(paths[0].widthSP, paths[1].widthSP * 2)
+        let base = paths[1].segments[0].pointsSP[0], end = paths[1].segments[1].pointsSP[0]
+        XCTAssertEqual(paths[0].segments[1].pointsSP[0], base - 2 * (end - base))
+    }
+
+    func testAnImageDoesNotAuthorizeArbitraryDrawingInAnImageMatrix() throws {
+        XCTAssertThrowsError(try vectorForm(#"""
+        \setbox0=\hbox to0pt{\pdfrefximage1\hss}
+        \noindent\pdfsave\pdfsetmatrix{2 0 0 3}\box0
+        \pdfliteral{q 0 g 0 0 10 10 re f Q}\pdfrestore
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Only images"), "\(error)")
+        }
     }
 
     func testVectorFormRejectsNestedOrMixedMaterial() throws {

@@ -68,6 +68,11 @@ test('pdfTeX converts a bounded EPS in memory and never accepts arbitrary stream
     assert.equal(crop.clips.length, 2);
     const left = clip => clip.segments[0].pointsSP[0];
     assert.equal(left(crop.clips[0]) - left(crop.clips[1]), 2 * 65536);
+    const scaled = await run(source.replace(String.raw`\pdfrefximage\pdflastximage`,
+      String.raw`\setbox0=\hbox to0pt{\pdfrefximage\pdflastximage\hss}\pdfsave\pdfsetmatrix{2 0 0 3}\box0\pdfrestore`));
+    const corners = path => path.segments[2].pointsSP.map((v, i) => v - path.segments[0].pointsSP[i]);
+    const [width, height] = corners(document.pages[0].paths[0]);
+    assert.deepEqual(corners(scaled.document.pages[0].paths[0]), [2 * width, 3 * height]);
     await assert.rejects(run(source.replace('repstopdf', 'other')), /Shell write stream is unavailable/);
   });
 
