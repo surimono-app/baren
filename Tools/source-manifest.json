@@ -976,8 +976,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 50359,
-      "sha256": "2f8e915e580d4bd3c5dacb89bc7f48c68561f103f11e31efb4614bc223113388",
+      "bytes": 51370,
+      "sha256": "40cf60dd136f19f09bec25a026e638f1ce553f95e71e77a62749996d171cbba4",
       "mode": "100644"
     },
     {
@@ -1006,8 +1006,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 21092,
-      "sha256": "1d6f44ab322abb3833678526f1c186fc0fb6d260a21913d6317b72765fe8b71c",
+      "bytes": 21535,
+      "sha256": "578554fc9a610edd7b123245f6ae87a1018c72cc310e3ed961fd11a73784faf3",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 38189,
-      "sha256": "91a9befab986ef3872d14876025f50336d8d2f3b1b46c70eeb57083b8cbb8f1f",
+      "bytes": 38410,
+      "sha256": "07c77475e1f7d74cf269ee730c12614cf6fb5fb483acb8eaf246e450186b3ce0",
       "mode": "100644"
     },
     {
@@ -2622,6 +2622,12 @@
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
       "bytes": 12850,
       "sha256": "d3e79fd9bdd132872dfbddd859b9a2e48fee5310056fcca4257ec84d3792da51",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/ReaderPaperWarning.swift",
+      "bytes": 3816,
+      "sha256": "63da6ccc28f0643938dd82da2836a2683bb865d1cf79049952b81aa230f52b74",
       "mode": "100644"
     },
     {
@@ -6288,6 +6294,12 @@
       "path": "Tests/BarenCoreTests/ReaderPageLayoutTests.swift",
       "bytes": 10707,
       "sha256": "4290986ed010d44a8b366a6ba38dabb8a16e812bf15c9404e6f100f92fcd37a0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ReaderPaperWarningTests.swift",
+      "bytes": 7023,
+      "sha256": "2bc6b4ef86460ef95dc10f4c189967d4e32d16f71442c1ec85ceb25f5c3231fa",
       "mode": "100644"
     },
     {

@@ -361,6 +361,13 @@ func run(_ args: [String]) throws {
     }
     let doc = compiled.document
     for msg in doc.messages { FileHandle.standardError.write(Data((msg + "\n").utf8)) }
+    if let warnings = doc.readerPaperWarnings, let first = warnings.first {
+        let pages = Set(warnings.map(\.page)).count
+        let message = "baren: Reader glyph origins outside the paper on \(pages) page(s). " +
+            "First affected page: \(first.page) (\(first.role), \(first.edge.rawValue) edge). " +
+            "See readerPaperWarnings in the page data.\n"
+        FileHandle.standardError.write(Data(message.utf8))
+    }
     if cmd == "build" {
         try writeBuild(compiled, to: output, pdf: wantPDF, dvi: wantDVI, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin ?? .metafont)
         print(output.appendingPathComponent("index.html").path)
