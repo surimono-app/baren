@@ -12,6 +12,10 @@ Baren maintains the modified definitions and is the contact for changes and bug 
 
 The original backend used as a test input is separately documented in [LaTeX3/README.md](LaTeX3/README.md), with its complete original source snapshot.
 
+## Legacy class size commands
+
+The `\@setsize` definition in `EngineStandardClasses.swift` follows `ltfssini.dtx` in the referenced LaTeX base release. Baren routes it through the live `\@setfontsize` selection with the requested size and baseline skip. The obsolete third parameter stays unexpanded.
+
 ## Indexed normal sizes in class output
 
 The indexed size, spacing, running head and one-page style patterns in `EngineStandardOutputFonts.swift`, `EnginePageStyle.swift` and `EngineStandardPageStyle.swift`, the small class and the `one-page.tex` test in `Tests/Fixtures/indexed-page-output/`, and the running head and first-page probes in `IndexedPageOutputTests.swift` adapt definitions from `amsclass.dtx` (amscls 2.20.6, 2020-05-29). Copyright 1995, 1999, 2004, 2009–2020 American Mathematical Society. These adaptations retain the [LaTeX Project Public License 1.3c or later](LPPL-1.3c.tex). The American Mathematical Society maintains the [original package and source](https://ctan.org/pkg/amscls). Baren maintains the token recognizer and the separate test class. The recognizer checks the active selector, assignments, registers and size alternatives before selecting the page font.
