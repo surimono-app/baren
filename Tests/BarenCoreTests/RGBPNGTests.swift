@@ -1,0 +1,153 @@
+import Foundation
+import XCTest
+@testable import BarenCore
+
+final class RGBPNGTests: XCTestCase {
+    // Independently encoded zlib streams. The small RGB tile uses the
+    // five filters in order, with its stream split into five-byte chunks.
+    private let pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AAECAwAOAActojPsAAAAAElFTkSuQmCC"
+    private let tile = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAIAAADg0arLAAAABUlEQVR4AWNg4LL0aQQAAAAFSURBVJVSN3FkabEoYwAAAAVJREFUDE3KV1d8zyh6AAAABUlEQVRXZwoFA4mnpYEAAAAFSURBVOZVG7fbvT3rlAAAAAVJREFU7dvHAmJo94YMAAAABUlEQVSrqwMAkVRfdMEAAAADSURBVDAJ1fraNiAAAAAASUVORK5CYII="
+    private let black = "iVBORw0KGgoAAAANSUhEUgAAAMAAAABICAIAAAAvXW3lAAAAPklEQVR4nO3BAQ0AAADCoPdP7ewBFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3okgAAQui7tsAAAAASUVORK5CYII="
+
+    private func bytes(_ s: String) throws -> [UInt8] {
+        Array(try XCTUnwrap(Data(base64Encoded: s)))
+    }
+
+    func testStoredFixedAndDynamicStreamsAndAllRowFilters() throws {
+        let one = try RGBPNG(bytes(pixel))
+        XCTAssertEqual(one.pixels, [1, 2, 3])
+        XCTAssertEqual(one.width, 1)
+        XCTAssertEqual(one.height, 1)
+        let test = try RGBPNG(bytes(tile))
+        XCTAssertEqual(test.pixels, (0..<30).map { UInt8(truncatingIfNeeded: $0 * 13 + ($0 / 6) * 7) })
+        XCTAssertEqual(test.scanlineBytes, 35)
+        let image = try RGBPNG(bytes(black))
+        XCTAssertEqual(image.pixels, [UInt8](repeating: 0, count: 192 * 72 * 3))
+        XCTAssertEqual(image.scanlineBytes, 41544)
+    }
+
+    func testNaturalGeometryAndIndependentAxisDensities() throws {
+        func check(_ chunk: String, _ fallback: Int64, _ width: Int64, _ height: Int64,
+                   file: StaticString = #filePath, line: UInt = #line) throws {
+            var data = try bytes(black)
+            data.insert(contentsOf: try bytes(chunk), at: 33)
+            let image = try RGBPNG(data, fallbackDPI: fallback)
+            let size = try image.dimensions()
+            XCTAssertEqual(size.width, width, file: file, line: line)
+            XCTAssertEqual(size.height, height, file: file, line: line)
+        }
+        try check("", 72, 12630098, 4736287)
+        try check("", 0, 12630098, 4736287)
+        try check("", 96, 9472573, 3552215)
+        try check("AAAACXBIWXMAAA7EAAAdhwFQHw/0", 150, 9472573, 1776108)  // 3780 and 7559 per metre
+        try check("AAAACXBIWXMAAA7XAAAO2AH2HiNz", 150, 9472573, 3515594)  // 3799 and 3800 per metre
+        try check("AAAACXBIWXMAAAAAAAAAAAHqZRak", 72, 12630098, 4736287)
+        try check("AAAACXBIWXMAAAABAAAAAgBkCJcV", 72, 12630098, 4736287)
+        try check("", -1, 12630098, 4736287)
+        try check("", 400000, 13876, 5204)
+        try check("AAAACXBIWXMAAAAAAAAOxAFPbSnk", 101, 9003634, 3376363)
+        try check("AAAACXBIWXMAAAABAAAAAQE4IvRA", 101, 9003634, 3376363)
+        try check("AAAACXBIWXMALcbAAAAOxAGTO+pm", 90, 10104078, 3789029)
+        try check("AAAACXBIWXMAAA7EAAAdhwFQHw/0", -1, 9472573, 1776108)
+    }
+
+    func testChunkStructureChecksumsAndLengths() throws {
+        let data = try bytes(pixel)
+        for length in data.indices {
+            XCTAssertThrowsError(try RGBPNG(Array(data.prefix(length))), "prefix length " + String(length))
+        }
+        for index in data.indices {
+            var corrupt = data
+            corrupt[index] ^= 1
+            XCTAssertThrowsError(try RGBPNG(corrupt), "byte " + String(index))
+        }
+        let header = Array(data[8..<33])
+        XCTAssertThrowsError(try RGBPNG(data + [0]))
+        XCTAssertThrowsError(try RGBPNG(Array(data.prefix(33)) + header + Array(data.dropFirst(33))))
+        XCTAssertThrowsError(try RGBPNG(Array(data.prefix(33)) + Array(data.suffix(12))))
+        let density = try bytes("AAAACXBIWXMAAA7EAAAdhwFQHw/0")
+        XCTAssertThrowsError(try RGBPNG(Array(data.dropLast(12)) + density + Array(data.suffix(12))))
+        var duplicate = data
+        duplicate.insert(contentsOf: density + density, at: 33)
+        XCTAssertThrowsError(try RGBPNG(duplicate))
+    }
+
+    func testMalformedAndUnsupportedPNGHaveValidChunkChecksums() throws {
+        for (fixture, message) in [
+            ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNlZGIGAAAiAAw7fcc7AAAAAElFTkSuQmCC", "Invalid PNG scanline filter"),
+            ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADklEQVR4nGNgZGJmAGIAADQADXMjh/AAAAAASUVORK5CYII=", "Invalid or oversized PNG block"),
+            ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAAHncGNIAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", "non-interlaced 8-bit RGB"),
+            ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAABnRSTlMAAAAAAABupgeRAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", "Unsupported PNG chunk"),
+            ("iVBORw0KGgoAAAANSUhEUn////8AAAACCAIAAACpwNYkAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", "Invalid or oversized PNG dimensions"),
+            ("iVBORw0KGgoAAAANSUhEUgAAAAP/////CAIAAABGKLsXAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", "Invalid or oversized PNG dimensions")
+        ] {
+            XCTAssertThrowsError(try RGBPNG(bytes(fixture))) {
+                XCTAssertTrue(String(describing: $0).contains(message), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try RGBPNG(bytes(black), remaining: 41543))
+        XCTAssertNoThrow(try RGBPNG(bytes(black), remaining: 41544))
+    }
+
+    func testRestrictedWindowAndReservedHuffmanSymbols() throws {
+        // Fixed block: 'A', 256 copies at distance 1, three at distance
+        // 257. Reducing CINFO to zero makes only the last match invalid.
+        var normal = try PNGInflate([120, 156, 115, 28, 233, 0, 24, 0, 0, 169, 253, 66, 5])
+        XCTAssertEqual(try normal.decode(expected: 260), [UInt8](repeating: 65, count: 260))
+        var small = try PNGInflate([8, 29, 115, 28, 233, 0, 24, 0, 0, 169, 253, 66, 5])
+        XCTAssertThrowsError(try small.decode(expected: 260)) {
+            XCTAssertTrue(String(describing: $0).contains("back-reference"))
+        }
+        let blocks: [([UInt8], String)] = [
+            ([27, 3], "Invalid or oversized PNG block"),
+            ([27, 7], "Invalid or oversized PNG block"),
+            ([115, 4, 62], "Invalid PNG distance code"),
+            ([115, 4, 126], "Invalid PNG distance code"),
+            ([245, 0, 0], "Invalid PNG Huffman alphabet size"),
+            ([5, 0, 2, 36], "Invalid PNG code length repeat"),
+            ([5, 0, 128, 228, 255, 31], "Excess PNG code lengths"),
+            ([5, 0, 128, 228, 127, 27], "Missing PNG end-of-block code"),
+            ([5, 0, 0, 9, 0], "Incomplete PNG Huffman table")
+        ]
+        for (block, message) in blocks {
+            var stream = try PNGInflate([120, 156] + block + [0, 0, 0, 1])
+            XCTAssertThrowsError(try stream.decode(expected: 260)) {
+                XCTAssertTrue(String(describing: $0).contains(message), String(describing: $0))
+            }
+        }
+    }
+
+    func testInflateChecksTheEnclosingDeadline() throws {
+        var stream = try PNGInflate([120, 156, 115, 28, 233, 0, 24, 0, 0, 169, 253, 66, 5])
+        XCTAssertThrowsError(try Baren.withTimeLimit(milliseconds: 5) {
+            Thread.sleep(forTimeInterval: 0.015)
+            _ = try stream.decode(expected: 260)
+            XCTFail("The decoder returned after its deadline")
+        }) {
+            XCTAssertTrue(String(describing: $0).contains("time limit exceeded"))
+        }
+    }
+
+    func testZlibChecksEvenWhenContainerIsNotUsed() throws {
+        let data = try bytes(pixel)
+        let stored = Array(data[41..<(data.count - 16)])
+        func decode(_ data: [UInt8], _ size: Int = 4) throws -> [UInt8] {
+            var stream = try PNGInflate(data)
+            return try stream.decode(expected: size)
+        }
+        XCTAssertEqual(try decode(stored), [0, 1, 2, 3])
+        for index in [0, 1, 3, 5, 7, stored.count - 1] {
+            var bytes = stored
+            bytes[index] ^= 1
+            XCTAssertThrowsError(try decode(bytes))
+        }
+        XCTAssertThrowsError(try decode(stored + [0]))
+        XCTAssertThrowsError(try decode(stored, 3))
+        XCTAssertThrowsError(try decode(stored, 5))
+        XCTAssertThrowsError(try decode(stored, ProjectInputs.jobLimit + 1))
+        // Empty history for a match, reserved block type, overfull table.
+        for bytes: [UInt8] in [[3, 2, 0], [7], [5, 0, 146, 4]] {
+            XCTAssertThrowsError(try decode([120, 156] + bytes + [0, 0, 0, 1]))
+        }
+    }
+}

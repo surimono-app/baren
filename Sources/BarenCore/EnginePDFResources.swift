@@ -56,19 +56,23 @@ extension EngineJob {
     // Resolve the closing brace during expansion, preserving protected
     // commands and token-register contents as in an expanded token list.
     func expandedPDFText() throws -> String {
-        var opening = try expandedOperand("opening brace of PDF content")
+        try spellTokens(expandedPDFTokens())
+    }
+
+    func expandedPDFTokens(deferBranchAt depth: Int? = nil) throws -> [TeXToken] {
+        var opening = try expandedOperand("opening brace of PDF content", deferBranchAt: depth)
         while primitiveName(opening) == "relax" {
-            opening = try expandedOperand("opening brace of PDF content")
+            opening = try expandedOperand("opening brace of PDF content", deferBranchAt: depth)
         }
         let isLeftBrace: Bool
         if case .alias(let original)? = getMeaning(opening) { isLeftBrace = original.category == 1 }
-        else { isLeftBrace = opening.symbol.category == 1 || primitiveName(opening) == "bgroup" }
-        guard isLeftBrace else {
+        else { isLeftBrace = opening.symbol.category == 1 }
+        guard isLeftBrace || primitiveName(opening) == "bgroup" else {
             throw fail("Expected braced PDF content")
         }
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
-        return try spellTokens(expandedListBody(use: .expandedText, balanced: true))
+        return try expandedListBody(use: .expandedText, balanced: true)
     }
 
     func scanPDFObject(immediate: Bool, at source: SourcePoint) throws {

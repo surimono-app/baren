@@ -10,11 +10,17 @@ extension EngineJob {
     }
 
     func primitiveInputPath(_ name: String) throws -> String? {
+        try primitiveInputCandidate(name)?.candidate
+    }
+
+    func primitiveInputCandidate(_ name: String) throws -> (candidate: String, input: ResolvedInput)? {
         let first = defaultPrimitiveInputPath(name)
-        let candidates = first == name ? [name] : [first, name]
+        // A valid raw name can exhaust the virtual path budget before
+        // the default suffix is appended. Still try the original name.
+        let candidates = first == name || first.utf8.count > 1024 ? [name] : [first, name]
         for candidate in candidates {
             do {
-                if try virtualSource(candidate) != nil { return candidate }
+                if let input = try virtualSource(candidate) { return (candidate, input) }
             } catch let error as BarenError { throw fail(error.description) }
         }
         return nil
