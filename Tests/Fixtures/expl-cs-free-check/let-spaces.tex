@@ -1,0 +1,16 @@
+\documentclass{article}
+\ExplSyntaxOn
+\let\Pad=~\c_space_token
+\let\First\Pad\c_space_token Q
+\let\Tight=\Pad Z
+\let\Equal==
+\let\Which\Equal\relax
+\let\Next=\Pad\c_space_token
+\typeout{BAREN-CHECKER:one=[\meaning\Pad]/[\meaning\First]/[\meaning\Tight]}
+\typeout{BAREN-CHECKER:eq=[\meaning\Equal]/[\meaning\Which]}
+\typeout{BAREN-CHECKER:exact=[\meaning\Next]}
+\def\assign{\let\Fast\Pad\Pad X\let\Exact=\Pad\Pad}
+\assign
+\typeout{BAREN-CHECKER:macro=[\meaning\Fast]/[\meaning\Exact]}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

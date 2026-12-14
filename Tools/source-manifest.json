@@ -1342,8 +1342,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 114494,
-      "sha256": "e5164f6cb62e6c774703952f5bf3adbff42957e506aedd42773a9a497c5040cf",
+      "bytes": 114706,
+      "sha256": "ad8db0c1317f1518751f26083029fc8aff49f2693325e9874b262a93e5da00d7",
       "mode": "100644"
     },
     {
@@ -5170,8 +5170,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplCSFreeCheckTests.swift",
-      "bytes": 3729,
-      "sha256": "1eb9d0aef965136c7b6b41568ac6d9778b5aeafc86ff9c41c78eb3ca47dfd223",
+      "bytes": 3829,
+      "sha256": "cf1dd074a0ddaf7cc93f55a8b0641d374c3edbc37835e21b9f98cf36b4ace6f4",
       "mode": "100644"
     },
     {
@@ -13108,8 +13108,14 @@
     },
     {
       "path": "Tests/Fixtures/expl-cs-free-check/expected.json",
-      "bytes": 6096,
-      "sha256": "2003123c26af74476bd94f8298c5a10db127655c17893eebb808b08c6cff25a0",
+      "bytes": 6520,
+      "sha256": "41b5e76f2f60f0bbf27f751629518c5c76ea45b70fe67e97691dd347ce5fc55b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-cs-free-check/let-spaces.tex",
+      "bytes": 548,
+      "sha256": "82abab03cb3cbe98199f5f1174263278a4ce10ac9c3250e106e2551395b8df94",
       "mode": "100644"
     },
     {

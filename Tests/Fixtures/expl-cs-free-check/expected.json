@@ -177,6 +177,17 @@
         "BAREN-CHECKER:escape=[\\protect \\helper  ]"
       ],
       "errors": []
+    },
+    "let-spaces.tex": {
+      "sha256": "82abab03cb3cbe98199f5f1174263278a4ce10ac9c3250e106e2551395b8df94",
+      "exit": 0,
+      "trace": [
+        "BAREN-CHECKER:one=[blank space  ]/[the letter Q]/[the letter Z]",
+        "BAREN-CHECKER:eq=[the character =]/[the character =]",
+        "BAREN-CHECKER:exact=[blank space  ]",
+        "BAREN-CHECKER:macro=[the letter X]/[blank space  ]"
+      ],
+      "errors": []
     }
   }
 }

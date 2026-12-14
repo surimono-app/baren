@@ -32,6 +32,7 @@ final class ExplCSFreeCheckTests: XCTestCase {
     }
 
     func testProtectedParameterAndReplacementText() throws { try compare("spec-parameters.tex") }
+    func testLetSkipsImplicitSpacesAndOnlyOneAfterEquals() throws { try compare("let-spaces.tex") }
     func testMeaningLookupDoesNotCreateMissingNames() throws { try compare("spec-meaning.tex") }
     func testNonMacrosReturnTheScanStopToken() throws { try compare("spec-nonmacro.tex") }
     func testProtectedNamesKeepTheirTrailingSpaces() throws { try compare("spec-protect.tex") }
