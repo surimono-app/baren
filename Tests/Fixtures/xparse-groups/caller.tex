@@ -1,0 +1,6 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\OuterG{G{#2}m}{\typeout{BAREN-OPT:#1/#2}}
+\OuterG Z
+\OuterG{W} Y
+\begin{document}\pagestyle{empty}A\end{document}

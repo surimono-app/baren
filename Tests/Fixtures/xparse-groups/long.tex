@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\Check{+g}{\typeout{BAREN-OPT:arg=[\detokenize{#1}]}}
+\let\Saved\Check
+\Check{a\par b}
+\Saved\relax
+\Saved{c\par d}
+\begin{document}\pagestyle{empty}A\end{document}

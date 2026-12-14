@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "reference": {
+    "engine": "pdfTeX 1.40.26 / TeX Live 2025/dev Debian",
+    "format": "LaTeX2e 2024-11-01 patch level 2, l3kernel 2025-01-18",
+    "sources": {
+      "tex/latex/l3kernel/expl3-code.tex": "7e765c50730451ddf9f1d4dec8a167ba6a3af567325caacb6a74cde3e1e1cab7",
+      "tex/latex/base/latex.ltx": "8420904f06764a8cc2ec81e13215c22fec8e599c269160dcc02ad84507851f32",
+      "tex/latex/l3packages/xparse/xparse.sty": "5d83ee3681fb6be3ec03e459a861d7da3afec24dba9cdfcc5d6c8a80bc4e6f47",
+      "tex/latex/l3packages/xparse/xparse-2020-10-01.sty": "71ddc289909092a971bba501eff806e9b07a5747fe0c1466b942f8cced8c9157",
+      "tex/latex/l3packages/xparse/xparse-generic.tex": "19e492759f1381a25f6abfbe05d4797329de2a6480b84a005c25e6cf4be5f840"
+    }
+  },
+  "cases": {
+    "caller.tex": {
+      "sha256": "51bf8450848a7dee75717039304dc631e33be202040facd7dd400fca95086bee",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:Z/Z",
+        "BAREN-OPT:W/Y"
+      ],
+      "errors": []
+    },
+    "chain.tex": {
+      "sha256": "ea76f527e330f5df0b209db2f6a11ec59988c91b19e168c981a623d1f1f224e0",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:one|C:one|T:C:one",
+        "BAREN-OPT:two|city|T:city",
+        "BAREN-OPT:three||country",
+        "BAREN-OPT:four|{deep}|"
+      ],
+      "errors": []
+    },
+    "defaults.tex": {
+      "sha256": "462913929c9ebae5e1dce5a4675617f1204c7d59448218b6cbeb5c383bf20137",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX cmd Error: Circular dependency in defaults of command '\\LoopTest'."
+      ]
+    },
+    "expandable.tex": {
+      "sha256": "637025ffc9a0d2fa5f1277900965eec6f4a32d7416d4d6959f1bd7429b218fd3",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX cmd Error: Invalid argument type 'G' in \\Bad."
+      ]
+    },
+    "long.tex": {
+      "sha256": "f8417815c9b01a8336232c1bafd5c2676aee11d0fc916572e78a93e5bde90ee7",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:arg=[a\\par b]",
+        "BAREN-OPT:arg=[-NoValue-]",
+        "BAREN-OPT:arg=[c\\par d]"
+      ],
+      "errors": []
+    },
+    "missing-package.tex": {
+      "sha256": "e872498066a043f6ae44011a5f01c2a22ae93969da9f283f2f2c76c617d0b8c7",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! LaTeX cmd Error: Invalid argument type 'g' in command '\\Bad' (requires"
+      ]
+    },
+    "mixed.tex": {
+      "sha256": "b0ebebf4c5355b44f7e5525ab0dc6200bae3b0c9dd1de04e9402f17f16044495",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:one=[default]*/[opt]",
+        "BAREN-OPT:two=[a\\par b]-/[value]",
+        "BAREN-OPT:three=[]*/absent",
+        "BAREN-OPT:four=[default]-/absent"
+      ],
+      "errors": []
+    },
+    "sentinel.tex": {
+      "sha256": "5da42cd8795a0fe9377e4258dcfd4576cb6331f5650d3b8103c61bd1dc199bfb",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:M|M",
+        "BAREN-OPT:V[]|M",
+        "BAREN-OPT:V[-NoValue-]|V[{second}]",
+        "BAREN-OPT:V[a]|V[b]"
+      ],
+      "errors": []
+    },
+    "short.tex": {
+      "sha256": "dc50b8b3bf9881cebf9999f9599ee8404d423cde4056d6db6ca987382b7ea182",
+      "exit": 1,
+      "trace": [],
+      "errors": [
+        "! Paragraph ended before \\Bad  was complete."
+      ]
+    },
+    "spaces.tex": {
+      "sha256": "e6037a16990ef58966b1e8c6ccfebd0c503408eb26d744256d46def0169ef6d2",
+      "exit": 0,
+      "trace": [
+        "BAREN-OPT:one=[fallback]",
+        "BAREN-OPT:tail=[ N]",
+        "BAREN-OPT:two=[B]",
+        "BAREN-OPT:tail=[ Z]",
+        "BAREN-OPT:three=[\\bgroup ]",
+        "BAREN-OPT:tail=[\\egroup ]",
+        "BAREN-OPT:four=[fallback]",
+        "BAREN-OPT:tail=[\\emptygroup ]",
+        "BAREN-OPT:five=[{a}b]",
+        "BAREN-OPT:tail=[ {d}]"
+      ],
+      "errors": []
+    }
+  }
+}

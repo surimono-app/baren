@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\Addr{mG{C:#1}G{T:#2}}{\typeout{BAREN-OPT:#1|#2|#3}}
+\Addr{one}\relax
+\Addr{two} {city}\relax
+\Addr{three}{}{country}
+\Addr{four}{{deep}}{}\relax
+\begin{document}\pagestyle{empty}A\end{document}

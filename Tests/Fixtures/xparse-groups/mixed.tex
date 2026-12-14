@@ -1,0 +1,8 @@
+\documentclass{article}
+\usepackage{xparse}
+\NewDocumentCommand\Mixed{m+G{default}so}{\typeout{BAREN-OPT:#1=[\detokenize{#2}]\IfBooleanTF{#3}{*}{-}/\IfNoValueTF{#4}{absent}{[#4]}}}
+\Mixed{one} * [opt]
+\Mixed{two} {a\par b} [value]
+\Mixed{three} {}*\relax
+\Mixed{four} \relax
+\begin{document}\pagestyle{empty}A\end{document}

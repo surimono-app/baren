@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 47103,
-      "sha256": "673c77aee2a0e1dbb6905fa1500541c45f84ea42cc79fc6c064b720881c2f21b",
+      "bytes": 47358,
+      "sha256": "87634e40f13c50cf5ee2a97b563c7f18024ff96c6edea1ff9ae7e14212633e07",
       "mode": "100644"
     },
     {
@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentCommands.swift",
-      "bytes": 11908,
-      "sha256": "4e9d0d81cc90cb336798c611a05c661e47eb3b51edebaea57a257b0609fb36a9",
+      "bytes": 14221,
+      "sha256": "6a358f7337fd48cfe4a6938f05c32897280b8d2716cef556b8b48253df93a162",
       "mode": "100644"
     },
     {
@@ -5038,8 +5038,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/DocumentCommandTests.swift",
-      "bytes": 9052,
-      "sha256": "8f5cbbf84f821b78b3da84f0d773a9200c71a7dc1167852cc77c0f9e69691dee",
+      "bytes": 12455,
+      "sha256": "675f90a8eb993f901a41526b5a093b42aa93dc7f4e284396672c0bed9c8465ee",
       "mode": "100644"
     },
     {
@@ -35079,6 +35079,72 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/xparse-groups/caller.tex",
+      "bytes": 178,
+      "sha256": "51bf8450848a7dee75717039304dc631e33be202040facd7dd400fca95086bee",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/chain.tex",
+      "bytes": 258,
+      "sha256": "ea76f527e330f5df0b209db2f6a11ec59988c91b19e168c981a623d1f1f224e0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/defaults.tex",
+      "bytes": 160,
+      "sha256": "462913929c9ebae5e1dce5a4675617f1204c7d59448218b6cbeb5c383bf20137",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/expandable.tex",
+      "bytes": 143,
+      "sha256": "637025ffc9a0d2fa5f1277900965eec6f4a32d7416d4d6959f1bd7429b218fd3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/expected.json",
+      "bytes": 3768,
+      "sha256": "c3e751f1adb5e73cde06b4f4bcc7dc1cb085b318a8bffa6e21b8763aa9354fe1",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/long.tex",
+      "bytes": 228,
+      "sha256": "f8417815c9b01a8336232c1bafd5c2676aee11d0fc916572e78a93e5bde90ee7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/missing-package.tex",
+      "bytes": 106,
+      "sha256": "e872498066a043f6ae44011a5f01c2a22ae93969da9f283f2f2c76c617d0b8c7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/mixed.tex",
+      "bytes": 324,
+      "sha256": "b0ebebf4c5355b44f7e5525ab0dc6200bae3b0c9dd1de04e9402f17f16044495",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/sentinel.tex",
+      "bytes": 277,
+      "sha256": "5da42cd8795a0fe9377e4258dcfd4576cb6331f5650d3b8103c61bd1dc199bfb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/short.tex",
+      "bytes": 140,
+      "sha256": "dc50b8b3bf9881cebf9999f9599ee8404d423cde4056d6db6ca987382b7ea182",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/xparse-groups/spaces.tex",
+      "bytes": 372,
+      "sha256": "e6037a16990ef58966b1e8c6ccfebd0c503408eb26d744256d46def0169ef6d2",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/README.md",
       "bytes": 10608,
       "sha256": "bab8f358649b787c20b369dc3254e9ab982ae3e62f8b59e06226a40751def58b",
@@ -36174,6 +36240,12 @@
       "path": "Tools/verify_vertical_whatsits.py",
       "bytes": 3799,
       "sha256": "5ea55b17f1560854b9ea364d77e4d82b3b21e8a341ebcf1949c3d4c679500430",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_xparse_groups.py",
+      "bytes": 1704,
+      "sha256": "25006a3d4706f5c4d015efb039718cde4d3c306672b8854218f6c3e786ccbe6c",
       "mode": "100644"
     },
     {
