@@ -47,6 +47,10 @@ extension EngineJob {
             guard let quad = font.metrics.quad(at: font.size) else { throw fail("Cannot measure the current math quad") }
             return "\\kern " + String(quad * (command == "quad" ? 1 : 2)) + "sp "
         case "penalty": return "\\penalty " + String(try integer()) + " "
+        case "/":
+            // In a math list the italic-correction primitive inserts a
+            // zero kern. Its presence still separates adjacent noads.
+            return "\\kern 0sp "
         case "kern":
             mathLastKernSP = try readDimension()
             return "\\kern " + String(mathLastKernSP) + "sp "
