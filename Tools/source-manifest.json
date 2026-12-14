@@ -705,6 +705,12 @@
       "mode": "100644"
     },
     {
+      "path": "Notices/NewTX-display.json",
+      "bytes": 5249,
+      "sha256": "b878f8049f67a3a0c1286f58a114d4e71abd8d9d1e50756cdf71dc2c74c2c755",
+      "mode": "100644"
+    },
+    {
       "path": "Notices/NewTX-metrics.json",
       "bytes": 2677,
       "sha256": "0bea28ff916ead0b4681a653f733c8f375912399a6a4a11c4e9ba5beb140020d",
@@ -712,8 +718,8 @@
     },
     {
       "path": "Notices/NewTX.md",
-      "bytes": 2789,
-      "sha256": "c8978957b9aa515a3352e2b5809fc57a6f8eba2cc6bdb0874e278f9a4201c63f",
+      "bytes": 4371,
+      "sha256": "53eeebedb407c78e44f9166368c21658d3803e7933944afaa7f1534823e6cd18",
       "mode": "100644"
     },
     {
@@ -37299,6 +37305,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/build_newtx_display.py",
+      "bytes": 5247,
+      "sha256": "be3aa61bfaf667a263e5399dc66d5338510bb70270e80964c5945a388a823110",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_newtx_metrics.py",
       "bytes": 2376,
       "sha256": "75b43b51b2e4417771e3670f28d8b77fd6b85f58ebbcc40fd858f4c4d51480b9",
@@ -37437,6 +37449,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/newtx_catalog.py",
+      "bytes": 690,
+      "sha256": "9229f3bc8bc12fb0b17afcb0356bd0756058ca9fde60cc2bb7681fc07a30da8d",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/newtx_vf.py",
       "bytes": 3636,
       "sha256": "c7ea1268d1eb5473c3cfd34d98b3d977ae2c68852133e9547c022c5ba41d09de",
@@ -37548,6 +37566,12 @@
       "path": "Tools/test_hdvips_pdf.py",
       "bytes": 17867,
       "sha256": "0406535b4ebd08aa3b45b9ff8592fc2a75ed13dc7589c274231d62c286dc0f70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_newtx_display.py",
+      "bytes": 1589,
+      "sha256": "eb08ae4d500d6666baf42a6fec0aa26557561b5ad0149937354331ddd9bf22c4",
       "mode": "100644"
     },
     {

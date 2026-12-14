@@ -41,3 +41,31 @@ python3 Tools/generate_packed_resources.py --check
 To regenerate the metric file, omit `--check` on the first command. Check any
 change in the original source manifest, length and digest before regenerating
 the packed resources. A source mismatch is an error.
+
+## Optional local display data
+
+The metric archive does not carry glyphs. To prepare a local display
+catalog, add [txfonts.tar.xz](https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/archive/txfonts.tar.xz)
+(revision 15878) to the same extracted tree. Its map and `txsyc.pfb`
+are needed by the `ntxsyc` virtual font. See [TX fonts](https://ctan.org/pkg/txfonts)
+for the original package. [NewTX-display.json](NewTX-display.json) pins
+the additional paths and SHA-256 values. The builder reads those files and
+the 24 metric inputs. It does not download or install anything.
+
+```sh
+python3 Tools/build_newtx_display.py /path/to/texmf --output /path/to/newtx-local.json
+```
+
+Tested with fontTools 4.57.0 and 4.69.1. Choose a new output path outside
+the source tree. Both versions produced 3,136,599 bytes with SHA-256
+`b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b`. A mismatch stops
+generation. The builder checks the physical font and encoding named by the
+map. For each supported single-glyph VF packet it resolves the font, slot
+and horizontal movement in 12.20 units. It converts Type 1 geometry to SVG
+paths and locally named OpenType variants for selectable text.
+
+**Keep this catalog local.** The source fonts carry separate notices, including
+GUST, GPL and other terms. The generated catalog and HTML using it contain
+font data. Check the original package and individual font notices before
+sharing generated documents or bundling assets in an application. The
+catalog is not part of Baren's source distribution or its MIT license.
