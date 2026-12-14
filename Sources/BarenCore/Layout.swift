@@ -2462,15 +2462,20 @@ struct ParagraphLayout {
             let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
             let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
                 + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
-            // A line carried across a break can itself overfill the next
-            // column. With no earlier cut and exactly one hbox, TeX's
-            // vert_break reaches the end of the insertion, leaving nothing
-            // to defer. The next legal page break is already overfull.
-            let wholeLine = first && note.migratedFromLine && !boxes.isEmpty && bestCandidate == nil
+            guard columnFootnotes.first?.splitAfterBox == nil else {
+                throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+            }
+            // A lone hbox has no cut before the end. TeX retains it, marks
+            // the insertion class as split and lets the next legal break
+            // compete with earlier ones. A following skip can add shrink.
+            let fits = added <= available - used + shrink
+            let wholeLine = first && note.migratedFromLine && !boxes.isEmpty
                 && used > available + shrink && holdingInserts <= 0 && columnWidth == nil
                 && customOutputAt == nil && note.isLoneHorizontalBox
-            if classHeight <= note.limit && (added <= available - used + shrink || wholeLine) {
-                columnFootnotes.append(note)
+            if classHeight <= note.limit && (fits || wholeLine) {
+                var admitted = note
+                admitted.splitAfterBox = fits ? nil : boxes.count
+                columnFootnotes.append(admitted)
                 footnoteReserve += added
                 if !needPage {
                     pageGoal -= added
@@ -2733,13 +2738,14 @@ struct ParagraphLayout {
             }
             flex.shrink += skip.shrink.amountSP
         }
+        let insertionPenalty: Int64 = notes.first?.splitAfterBox == nil ? 0 : -PageBreakCost.forbidden
         if point.cut.boxes == 0 {
             return PageBreakCost.score(total: point.trailingWidth, goal: goal,
-                                       flex: flex, penalty: point.penalty)
+                                       flex: flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
         }
         let box = boxes[point.cut.boxes - 1]
         return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: goal,
-                                   flex: box.cumulativeFlex + flex, penalty: point.penalty)
+                                   flex: box.cumulativeFlex + flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
     }
 
     private mutating func remember(_ point: PageBreakPoint) -> Int64 {
@@ -2755,6 +2761,9 @@ struct ParagraphLayout {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
+            if penalty < -PageBreakCost.forbidden, let note = columnFootnotes.first, note.splitAfterBox != nil {
+                throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
+            }
             let generation = nativeOutputReturnGeneration
             var width = pendingVerticalWidth
             let flex = pendingVerticalFlex
@@ -3422,6 +3431,19 @@ struct ParagraphLayout {
             pendingVerticalFlex = savedVerticalFlex
             contributedSpacing = savedSpacing
             processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
+            // The fresh column reserved the whole note before its lines
+            // were rebased. Measure its caller in the new frame before
+            // replaying any breakpoints that include this insertion.
+            if let note = carriedNotes.first, let original = note.splitAfterBox {
+                let position = original - cut.boxes
+                guard position > 0, position <= boxes.count, columnFootnotes.count == 1 else {
+                    throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
+                }
+                let line = boxes[position - 1]
+                let used = total(at: line) + min(line.depth, activeMaxDepth)
+                let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
+                columnFootnotes[0].splitAfterBox = used > pageGoal + shrink ? position : nil
+            }
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
             for var candidate in remainingPoints {
                 candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)

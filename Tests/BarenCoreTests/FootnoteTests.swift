@@ -66,6 +66,21 @@ final class FootnoteTests: XCTestCase {
         }
     }
 
+    func testEndOfInsertionPenaltyAffectsOnlyFiniteNonForcedBreaks() throws {
+        // The tall line and its note still fit on the first page once the
+        // later glue is allowed to shrink. At -100 the ordinary candidate
+        // wins even against the subsequent forced break. With 0 it loses.
+        for (penalty, expected) in [(-100, ["EABX", "D", "F"]), (0, ["EABDX", "F"])] {
+            let output = try compileInsertions(#"""
+            \pagestyle{empty}\textheight=30pt\onecolumn
+            \noindent E\par\noindent\rule{0pt}{80pt}A\note{X}B\par
+            \nobreak\vskip0pt minus200pt\penalty\#(penalty)\relax
+            \noindent D\par\penalty-10000\noindent F
+            """#)
+            XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, expected)
+        }
+    }
+
     func testSeparatorIsEvaluatedAtEachShipout() throws {
         let output = try compileInsertions(#"""
         A\note{X}\def\footnoterule{\hrule width27pt height1pt}\newpage

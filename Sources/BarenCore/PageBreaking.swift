@@ -108,13 +108,15 @@ enum PageBreakCost {
         return (ratio * ratio * ratio + 131_072) / 262_144
     }
 
-    static func score(total: Int64, goal: Int64, flex: PageFlex, penalty: Int64) -> Int64 {
+    static func score(total: Int64, goal: Int64, flex: PageFlex, penalty: Int64,
+                      insertionPenalty: Int64 = 0) -> Int64 {
         let bad: Int64
         if total < goal { bad = flex.infinite ? 0 : badness(goal - total, available: flex.stretch) }
         else if total - goal > flex.shrink { return awful }
         else { bad = badness(total - goal, available: flex.shrink) }
         if penalty <= -forbidden { return penalty }
-        return bad == 10_000 ? 100_000 : bad + penalty
+        // TeX adds insert_penalties only for a finite, non-forced break.
+        return bad == 10_000 ? 100_000 : bad + penalty + insertionPenalty
     }
 }
 
