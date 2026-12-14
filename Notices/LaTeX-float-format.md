@@ -10,4 +10,4 @@ The upstream copyright statement is Copyright (C) 1993–2025 The LaTeX Project 
 - [Referenced LaTeX2e release](https://github.com/latex3/latex2e/tree/release-2024-11-01-PL2/base)
 - [LPPL 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/) and [retained license text](LPPL-1.3c.tex)
 
-The standard footnote, superscript, and box-interface macros in `EngineFootnotes.swift` also contain ports from LaTeX base. Japanese-format footnotes derive from pLaTeX and retain its BSD 3-Clause terms. Their original copyright and license statements are in [pLaTeX-footnotes.txt](pLaTeX-footnotes.txt).
+The standard footnote, superscript, and box-interface macros in `EngineFootnotes.swift` also contain ports from LaTeX base. The local `minipage` insertion text is adapted from `ltboxes.dtx` and its alphabetic mark from `ltfloat.dtx`. Japanese-format footnotes derive from pLaTeX and retain its BSD 3-Clause terms. Their original copyright and license statements are in [pLaTeX-footnotes.txt](pLaTeX-footnotes.txt).

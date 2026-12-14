@@ -1,6 +1,6 @@
 // LaTeX-derived definitions retain LPPL-1.3c-or-later; pLaTeX-derived definitions retain BSD-3-Clause.
 // See Notices/LaTeX-float-format.md and Notices/pLaTeX-footnotes.txt for provenance.
-// Footnote front ends of ltfloat.dtx and the pLaTeX format. The original
+// Footnote front ends of ltfloat.dtx, ltboxes.dtx and the pLaTeX format. The original
 // insertion remains explicit in the token stream for the page builder.
 public struct ColumnFootnote: Sendable {
     var page: BarenPage
@@ -227,6 +227,21 @@ extension EngineJob {
       \@footnotetext}
     \def\@mpfn{footnote}
     \def\thempfn{\thefootnote}
+    \def\thempfootnote{{\itshape\@alph\c@mpfootnote}}
+    \long\def\@mpfootnotetext#1{%
+      \global\setbox\@mpfootins\vbox{%
+        \unvbox\@mpfootins
+        \reset@font\footnotesize
+        \hsize\columnwidth
+        \@parboxrestore
+        \def\@currentcounter{mpfootnote}%
+        \protected@edef\@currentlabel{%
+          \csname p@mpfootnote\endcsname\@thefnmark}%
+        \color@begingroup
+          \@makefntext{%
+            \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+          \par
+        \color@endgroup}}
 
     \long\def\baren@jp@makefnmark{%
       \ifydir\hbox{}\hbox{\@textsuperscript{\normalfont\@thefnmark}}\hbox{}%

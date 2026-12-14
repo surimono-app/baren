@@ -628,8 +628,8 @@
     },
     {
       "path": "Notices/LaTeX-float-format.md",
-      "bytes": 1578,
-      "sha256": "b9312bd353b66a02671af138c0fdcf4af49751469f9014c3fb9d0d4e0e71745c",
+      "bytes": 1688,
+      "sha256": "fd1d7e2968a6ee7d135b951c79b356b2306dd4b789b6c218a2bfdf96c419fad1",
       "mode": "100644"
     },
     {
@@ -1654,8 +1654,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFootnotes.swift",
-      "bytes": 11958,
-      "sha256": "d315547899baa40ccb79f1cf95d261f8c62bfcd5e031bb1ad7427f8308adce6b",
+      "bytes": 12508,
+      "sha256": "da989f077a30bac76fb9ead7fb61cb9e7221a67fb7919a37103a6ad31063ba06",
       "mode": "100644"
     },
     {
@@ -5976,6 +5976,12 @@
       "path": "Tests/BarenCoreTests/MessageCatalogTests.swift",
       "bytes": 1775,
       "sha256": "c61fb09e39555d1c1b14828e9dc400d1049c5f6b7a27f30c204ae1ad5cd13dc5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MinipageFootnoteTests.swift",
+      "bytes": 4119,
+      "sha256": "45c1034757584c1453a0c3a6385254f253184f56197aac9d3f43b3750e053788",
       "mode": "100644"
     },
     {
@@ -22599,6 +22605,198 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/minipage-footnotes/README.md",
+      "bytes": 964,
+      "sha256": "203ed234eea860863d76472f0ac634290c6ca50c7efe7802e801386d7c1ff9c3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/box.tex",
+      "bytes": 161,
+      "sha256": "0ade8fe061a85ae36fcf223b573ef4d2cd624f86275dab4e51220e76d8221330",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/control.tex",
+      "bytes": 126,
+      "sha256": "8ba59af51c0fb354af0d53e132d6ca463fa38e0bbc8e95cc3b0bda7adf4890ed",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/empty.tex",
+      "bytes": 137,
+      "sha256": "da628dd20bff12b05a6de95dae426c3550a9321b64079211cfe19f4aa38d44e7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/expected.json",
+      "bytes": 137880,
+      "sha256": "9168d0ad9856161df66238ccc11ed4c2e3ae9433d59bbc653419f11c303db2e7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/footouter.tex",
+      "bytes": 165,
+      "sha256": "31c4bbc74e16d9d5eb71f7b7b91522af9159d3e63d92d142a5339a22cc0395da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/long.tex",
+      "bytes": 228,
+      "sha256": "ebe8dcd7648554297342fc04202a52b04fd2b97d6931e0d3ad8cbe257f569af5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/mark.tex",
+      "bytes": 159,
+      "sha256": "4be6fe376a57940626140476d807d589ddfac3fac0838c470ef5556425f649a9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/message.tex",
+      "bytes": 161,
+      "sha256": "3fdf12501debebec274c8cb31bbea7e154259c917081e84e09ca5f469b6ecba2",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/multiple.tex",
+      "bytes": 197,
+      "sha256": "98d8014f20865143999cf514b685e9e5a26afbbb7967e1af9937131d7b387451",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/badmark.tex",
+      "bytes": 147,
+      "sha256": "d7cf379bac7a2381255191fce4d5e24479652f59f4e72ccc0d17c061e339f308",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/dup.tex",
+      "bytes": 203,
+      "sha256": "7d82bca61b60499492d438529b89e563fa89da7f1e94a5376c8cc4880b09e496",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/tabtest.tex",
+      "bytes": 160,
+      "sha256": "32a9943f5424f0f22c26f2d36fb19f5a59510ee69bb129afea9e64f849da3c25",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/negative/undefined.tex",
+      "bytes": 157,
+      "sha256": "13d1856a1be2ca72e700571bd80648c0c8e6bbb994d63ab5cee54dd62b4ff065",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/nested.tex",
+      "bytes": 197,
+      "sha256": "8e69d9c6fdf6fc857b7b9cb0f084115550aa848d94f2f92847dfc7bdd2cc77db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/optional.tex",
+      "bytes": 146,
+      "sha256": "0a2d15bd8d6a627ce5f24f7960757dce8e150c43319dbd90d7367d8a7afb537c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/pair.tex",
+      "bytes": 161,
+      "sha256": "c7980e8a4c5d4c66934c9f8f3d79f5ed50b3a493ae222a17658c01e4e539bbb0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/plain.tex",
+      "bytes": 143,
+      "sha256": "f7082125c447f654c6b700608d740f841d73429150ce37f007ba1cf6f31663ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ragged.tex",
+      "bytes": 148,
+      "sha256": "5bc17d9c2ef45a81c7fb80b37391e02dbbaf9cabd83d56cfb6c64b76f3f4099b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/redefine.tex",
+      "bytes": 191,
+      "sha256": "379fb44031f4581e83dd697c68a9be0b356e440aad4fff92804ca63fb6c39582",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-explicit.tex",
+      "bytes": 167,
+      "sha256": "87c846aad5b9200bebdc03d657f60ead0bb80357b6a781b3cc59dd808c6f3cbb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-local.tex",
+      "bytes": 163,
+      "sha256": "0973e9e951c4462a50e3ad4274fb822b7aa7514b7d1d6aecff93a7372b8c4050",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-nested.tex",
+      "bytes": 200,
+      "sha256": "71cd1b52af7159babccda96f385d1be2f1272c84c1d64f072e4cd1c26dfeee55",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-normal.tex",
+      "bytes": 163,
+      "sha256": "e09ed6adc781d43ab0d6324f5b7727f939a6c031f50bbb27646fc1f0bdd428fa",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-numeric.tex",
+      "bytes": 211,
+      "sha256": "c6c28504e51dc1914529b892e6f81e5c7c3f88c3d635ba0fa06dc6362803385a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-optional.tex",
+      "bytes": 166,
+      "sha256": "6e9b3c32f9130937f4e1cc747d3cbce07ac7782a3f80ad9e4d1b4eacc8cbcb6e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/ref-pageref.tex",
+      "bytes": 167,
+      "sha256": "6f2ebce6f3b38837bc5bd14aff82b8d38d7402d941ba9af27e6c3b0ca6be173d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/rule.tex",
+      "bytes": 197,
+      "sha256": "48f48c52d8ee8422097999beeb3865e839879af5b0511e2efba84960d03fdba0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/shifted.tex",
+      "bytes": 168,
+      "sha256": "107db00fb1da152d5fee75fe4434157abbaf3e37219e9e6ab8d5c12b1c6bc56b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/text.tex",
+      "bytes": 149,
+      "sha256": "d5a98947e20646e6a6a672da5a2c940cd16b206026aa3a7c967f6af6350ada2a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/title.tex",
+      "bytes": 162,
+      "sha256": "fe293a3838ae5ed709cf2b12c88c8f0deb7e93e2c050f27a502e9af5b1eeee61",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/minipage-footnotes/trace.tex",
+      "bytes": 176,
+      "sha256": "166cc1a8848053302d5a77ff1708610a9b87b3555f3ac364851114edd22f341a",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/native-column-footnotes/selection.tex",
       "bytes": 599,
       "sha256": "0c95d3b5e8eebb8189821de7f99b51d24338af65adc5020ebad7fbf5d0c05bfc",
@@ -36018,6 +36216,12 @@
       "path": "Tools/verify_math_version_setup.py",
       "bytes": 1575,
       "sha256": "a608ad92a8f72ebe8a9d98c563e071f0723a0834470dda1e7f21315f96281cfd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_minipage_footnotes.py",
+      "bytes": 2834,
+      "sha256": "2ee6425d55b263c11e03d1554f9b9b87422a1dba10631b8c16fbac2ced1eabc6",
       "mode": "100644"
     },
     {
