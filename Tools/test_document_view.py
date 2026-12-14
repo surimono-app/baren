@@ -2,6 +2,8 @@
 import importlib.util
 import io
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -62,6 +64,43 @@ class DocumentViewParserTests(unittest.TestCase):
                      '/PageMode /UseNone /PageMode /UseThumbs', 'x' * 4096):
             with self.subTest(body=body[:60]), self.assertRaises(ValueError):
                 parse_docview('ps:SDict begin [ ' + body + ' /DOCVIEW pdfmark end')
+
+
+class StaticPaperTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'node is required to execute the WebKit callback')
+    def test_measurement_uses_page_sp_and_keeps_legacy_css_fallback(self):
+        # Execute the actual browser callback. The CSS width and height are
+        # deliberately rounded, as in WebKit's quantized layout rectangles.
+        program = r"""
+const assert = require('node:assert/strict');
+const measure = new Function('document', 'requestAnimationFrame', 'inspectSelection',
+                             require('node:fs').readFileSync(0, 'utf8'));
+async function read(sheet) {
+    const page = {getBoundingClientRect:() => ({width:396.84375, height:559.359375}),
+        getAttribute:key => key === 'data-baren-sheet-sp' ? sheet : null,
+        querySelectorAll:() => []};
+    const dom = {fonts:[], images:[], documentElement:{dataset:{}}, getElementById:() => null,
+        querySelectorAll:query => query === '[data-baren-page]' ? [page] : [],
+        head:{append() {}}, createElement:() => ({})};
+    return JSON.parse(await measure(dom, done => done(), false)).pages[0];
+}
+(async () => {
+    const q = await read("27597261 39158276 19579138 27597261");
+    const bp = n => n/65536*72/72.27;
+    assert.equal(q.logicalWidthBP, bp(27597261));
+    assert.equal(q.logicalHeightBP, bp(39158276));
+    assert.equal(q.mediaWidthBP, bp(19579138));
+    assert.equal(q.mediaHeightBP, bp(27597261));
+    assert.equal((await read(null)).mediaWidthBP, 396.84375 * .75);
+    const limit = await read("262144000 262144000 262144000 262144000");
+    assert.equal(limit.mediaWidthBP, bp(4000 * 65536));
+    for (const s of ["","1 2 3","1.5 2 3 4","1 2 0 4","1 2 3 -4","1 2 3 4 5",
+                     "1 2 3 262144001","1 2 3 NaN","1e2 3 4 5","1  2 3 4"]) {
+        await assert.rejects(read(s), /Invalid Baren sheet dimensions/);
+    }
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        subprocess.run(['node', '-e', program], input=bridge.MEASURE_PAGES, text=True, check=True, timeout=15)
 
 
 class DocumentViewPDFTests(unittest.TestCase):

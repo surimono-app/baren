@@ -84,7 +84,18 @@ const result = pages.map((page,index) => {
         return {nameHex:el.getAttribute('data-baren-dest-hex'),
                 xBP:bp('data-baren-dest-x-bp'), yBP:bp('data-baren-dest-y-bp')};
     });
-    const metrics = ir?.units === 'sp' ? ir.pages?.[index] : null;
+    let metrics = ir?.units === 'sp' ? ir.pages?.[index] : null;
+    const sheet = page.getAttribute('data-baren-sheet-sp');
+    if (!metrics && sheet !== null) {
+        // Match render.js paperExtent: four positive integers of at most 4000 pt in sp.
+        if (sheet.length > 39) throw Error('Invalid Baren sheet dimensions');
+        const dims = sheet.split(' ').map(Number);
+        if (dims.length !== 4 || dims.join(' ') !== sheet ||
+            dims.some(n => !Number.isSafeInteger(n) || n <= 0 || n > 4000 * 65536))
+            throw Error('Invalid Baren sheet dimensions');
+        const [widthSP, heightSP, mediaWidthSP, mediaHeightSP] = dims;
+        metrics = {widthSP, heightSP, mediaWidthSP, mediaHeightSP};
+    }
     const toBP = sp => sp / 65536 * 72 / 72.27;
     return {width:box.width, height:box.height, text, links, anchors, driverDestinations,
         hdvipsDocInfo:page.getAttribute('data-baren-hdvips-docinfo'),

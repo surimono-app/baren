@@ -1000,8 +1000,8 @@
     },
     {
       "path": "Sources/BarenCLI/Resources/webkit_pdf.py",
-      "bytes": 55610,
-      "sha256": "97e2fdc87a56dde256febc01cd3861c8acd010cf95de708805b5827fe49bf792",
+      "bytes": 56273,
+      "sha256": "637d6b580afddcb1453188fc5a5bd76621de8f764b00dd42f2381d39b1122e10",
       "mode": "100755"
     },
     {
@@ -35182,8 +35182,8 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 9920,
-      "sha256": "7f1b95566d3eb1a37bf132ed66073d18fd2d2fbbaec2ff1ef56f470469b87e9f",
+      "bytes": 10552,
+      "sha256": "8db5e111d613b946644b057085514925a1893df524c22f4719be0297d4ccb709",
       "mode": "100755"
     },
     {
@@ -35224,8 +35224,8 @@
     },
     {
       "path": "Tools/test_document_view.py",
-      "bytes": 7295,
-      "sha256": "4859b6ef29c47e94678818e77a92145bafb23815cec02fd79a4d21455bdd0734",
+      "bytes": 9390,
+      "sha256": "c4d95cec626ce305cc666a2084b3243bfc9ef93d6d77e325b6e209fc73967cf8",
       "mode": "100644"
     },
     {
@@ -35308,8 +35308,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 52414,
-      "sha256": "8ff85e4f5230e06258d11774b8d9ce61f8bd0e8f07be2d6be3b89e274213a218",
+      "bytes": 53122,
+      "sha256": "ba6e2ab38e755c06cdf19267007d7e4ea23b9056ac1ccd7baa69ffd10d3574c4",
       "mode": "100644"
     },
     {
