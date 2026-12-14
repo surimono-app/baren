@@ -204,6 +204,32 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('hdvips URI links keep the literal target and reject mixed or unsafe fields', async () => {
+  const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
+  const sample = (uri, override = {}) => {
+    const annotation = {nameHex:'', uri, color:[0, 1, 1], borderWidth:1, highlight:'I'};
+    const area = {nameHex:'', uri, page:1, leftBP:7, bottomBP:48, rightBP:19, topBP:72, ...override};
+    return {version:1, units:'sp', pages:[{widthSP:100*pt, heightSP:120*pt, runs:[],
+      rules:[mark({kind:'prolog'}), mark({kind:'start'}), mark({kind:'rectangle'}),
+        mark({kind:'annotation', annotation})]}], dviHyperrefDestinations:[], dviHyperrefLinks:[area]};
+  };
+  for (const uri of ['https://example.org/a%20b?x=two&b=3#c', 'http://localhost:8080/a_~',
+                     'mailto:name.test+two@example.org', 'HTTPS://EXAMPLE.ORG', 'http://example.org/%C3%A9']) {
+    const html = await prerenderHTML(wrap(sample(uri)));
+    assert.ok(html.includes('<a href="' + uri.replaceAll('&', '&amp;') + '"'));
+    assert.ok(html.includes('data-baren-hdvips-link='));
+    await assert.rejects(prerenderHTML(wrap(sample(uri, {uri:'https://other.example/'}))), /Invalid hdvips link/);
+    await assert.rejects(prerenderHTML(wrap(sample(uri, {nameHex:'61'}))), /Invalid hdvips link/);
+  }
+  for (const uri of ['', 'javascript:alert(1)', 'file:///a', 'https://u@host', 'https:///missing', 'http://:80',
+                     'http://0x7f.1', 'https://2130706433/', 'https://1.2.3.4/', 'https://a.0xff/',
+                    'https://a:0', 'http://a:65536', 'mailto:missing', 'mailto:a@b?cc=c', 'mailto:a..b@c',
+                     'http://a/#a b', 'https://a/%0d', 'https://a/%7F', 'https://a/%5C', 'https://a/%', 'https://a/%+1',
+                     'https://a/é', 'https://a/' + 'b'.repeat(1025), null, 1, {}]) {
+    await assert.rejects(prerenderHTML(wrap(sample(uri))), /Invalid hdvips link/);
+  }
+});
+
 test('hdvips link areas retain the device rectangle and reference the final generated id', async () => {
   const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const annotation = {nameHex:'61', color:[1, 0, 0], borderWidth:1, highlight:'I'};

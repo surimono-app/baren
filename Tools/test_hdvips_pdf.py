@@ -11,6 +11,43 @@ spec.loader.exec_module(bridge)
 
 
 class HDvipsBridgeTests(unittest.TestCase):
+    def test_literal_uri_actions_keep_the_physical_hit_box(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / 'original.pdf'
+            target = Path(folder) / 'final.pdf'
+            writer = PdfWriter()
+            writer.add_blank_page(width=210, height=120)
+            with raw.open('wb') as stream:
+                writer.write(stream)
+            for uri in ['https://example.org/a%20b?x=two&b=3#c', 'http://localhost:8080/a_~',
+                        'mailto:name.test+two@example.org', 'HTTPS://EXAMPLE.ORG', 'http://example.org/%C3%A9']:
+                payload = dict(nameHex='', uri=uri, highlight='I', borderWidth=1, rectBP=[70.375, 3, 90, 17], color=[0, 1, 1])
+                record = dict(href=uri, rect=[0, 0, 1, 1], hdvipsLink=payload)
+                report = dict(pages=[dict(width=280, height=160, links=[record], anchors=[])])
+                bridge.finalize_logical_pdf(raw, target, report)
+                self.assertEqual(report['pdf_hdvips_links'], 1)
+                reader = PdfReader(target)
+                link = reader.pages[0]['/Annots'][0].get_object()
+                self.assertNotIn('/Dest', link)
+                self.assertEqual(link['/A']['/S'], '/URI')
+                self.assertEqual(link['/A']['/URI'], uri)
+                self.assertEqual(link['/Rect'], payload['rectBP'])
+                self.assertEqual(link['/C'], [0, 1, 1])
+                self.assertEqual(link['/Border'], [0, 0, 1])
+                record['href'] = 'https://other.example/'
+                with self.assertRaisesRegex(ValueError, 'Invalid hdvips link target'):
+                    bridge.finalize_logical_pdf(raw, target, report)
+        for uri in ['', 'javascript:alert(1)', 'file:///a', 'https://u@host', 'https:///missing', 'http://:80',
+                    'http://0x7f.1', 'https://2130706433/', 'https://1.2.3.4/', 'https://a.0xff/',
+                    'https://a:0', 'http://a:65536', 'mailto:missing', 'mailto:a@b?cc=c', 'mailto:a..b@c',
+                    'http://a/#a b', 'https://a/%0d', 'https://a/%7F', 'https://a/%5C', 'https://a/%', 'https://a/%+1',
+                    'https://a/é', 'https://a/' + 'b'*1025, None, 1, {}]:
+            with self.subTest(uri=uri), self.assertRaisesRegex(ValueError, 'Invalid hdvips link'):
+                bridge.install_driver_link(writer, 0, dict(payload, uri=uri), {})
+        with self.assertRaisesRegex(ValueError, 'Invalid hdvips link'):
+            bridge.install_driver_link(writer, 0, dict(payload, nameHex='61'), {'61': 0})
+
     def test_driver_and_ordinary_destinations_share_a_sorted_binary_tree(self):
         from pypdf import PdfReader, PdfWriter
         from pypdf.generic import NullObject
