@@ -6226,8 +6226,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NewTXMetricsTests.swift",
-      "bytes": 2186,
-      "sha256": "ff4414b40be1050634b7ce135a504bfc3e661203d0a65b1c0bd72ef3b29b75d6",
+      "bytes": 3477,
+      "sha256": "e1dd5348f99112ff8106c43ba721f76006d9f3d9d6bffd21e610927bb0c5cd98",
       "mode": "100644"
     },
     {
@@ -37324,8 +37324,8 @@
     },
     {
       "path": "Tools/build_newtx_display.py",
-      "bytes": 5247,
-      "sha256": "be3aa61bfaf667a263e5399dc66d5338510bb70270e80964c5945a388a823110",
+      "bytes": 5442,
+      "sha256": "66b594986bc5462198355784b32c40a783baa447afd31801178bc29ddb3665ba",
       "mode": "100644"
     },
     {
@@ -37588,8 +37588,8 @@
     },
     {
       "path": "Tools/test_newtx_display.py",
-      "bytes": 3546,
-      "sha256": "cbb7d81493d34cef958b3d7d8840fb23a6bec74b744cb63ac6112940672329c9",
+      "bytes": 4670,
+      "sha256": "b56c2940fec99b38fec938fa82b3726e5905d36de4be4035c7944ee73618ff2c",
       "mode": "100644"
     },
     {

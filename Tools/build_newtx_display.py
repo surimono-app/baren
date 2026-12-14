@@ -50,9 +50,12 @@ def physical_font(paths, lines, name):
     font = T1Font(str(paths[match[4]]))
     if font["FontName"] != match[2]:
         raise ValueError("PostScript name mismatch for " + name)
+    if list(font["FontMatrix"]) != [0.001, 0, 0, 0.001, 0, 0]:
+        raise ValueError("Unsupported FontMatrix for " + name)
     vector = encoding(paths[match[3]]) if match[3] else font["Encoding"]
     info = font["FontInfo"]
     notice = " ".join(str(info[k]) for k in ("Copyright", "Notice") if k in info)
+    # This particular PFB omits a notice in its FontInfo dictionary.
     if name == "txex-bar" and not notice:
         notice = "txex-bar.pfb (2023) by Michael Sharpe, from NewTX 1.756."
     if len(vector) != 256 or not notice:

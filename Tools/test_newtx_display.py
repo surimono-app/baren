@@ -1,8 +1,10 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import struct
 import unittest
 
 from build_newtx_display import checked_sources, physical_font
+from build_newtx_metrics import metric_record
 from render_pages import export, local_display
 from unittest.mock import patch
 from newtx_catalog import BYTE_COUNT, checked_catalog, load_catalog
@@ -19,6 +21,26 @@ class NewTXDisplayTests(unittest.TestCase):
             path.write_bytes(b"truncated")
             with self.assertRaisesRegex(ValueError, "mismatched"):
                 checked_sources(root)
+
+    def testNumericRecordOmitsOnlyDescriptiveWordsAndLengths(self):
+        fields = [10, 3, 65, 65] + [0] * 8
+        def metric(header):
+            return struct.pack(">12H", *header) + b"checksum" + b"desc" + b"body"
+        raw = metric(fields)
+        self.assertEqual(metric_record(raw), raw[4:24] + b"checksumbody")
+        for i, value in [(0, 11), (1, 1), (2, 66), (3, 256), (5, 1)]:
+            changed = fields.copy()
+            changed[i] = value
+            with self.subTest(field=i), self.assertRaisesRegex(ValueError, "Invalid metric"):
+                metric_record(metric(changed))
+        with self.assertRaisesRegex(ValueError, "Truncated"):
+            metric_record(raw[:31])
+
+    def testNonstandardOutlineScaleIsRejected(self):
+        font = {"FontName": "Demo", "FontMatrix": [0.005, 0, 0, 0.005, 0, 0]}
+        with patch("build_newtx_display.T1Font", return_value=font):
+            with self.assertRaisesRegex(ValueError, "FontMatrix"):
+                physical_font({"demo.pfb": "test"}, {"demo": {"demo Demo <demo.pfb"}}, "demo")
 
     def testFontMapCannotSupplyAnUnrepresentedTransformation(self):
         with self.assertRaisesRegex(ValueError, "Unsupported font map"):

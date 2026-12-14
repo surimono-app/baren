@@ -30,6 +30,20 @@ final class NewTXMetricsTests: XCTestCase {
         }
     }
 
+    func testParametersKernAndLigatureMatchTenPointTeX() throws {
+        let metrics = try NewTXFonts.metrics.get()
+        XCTAssertEqual(metrics["ntxsy"]?.mathParameter(22, at: 655360), 168427)
+        XCTAssertEqual(metrics["ntxexx"]?.mathParameter(8, at: 655360), 36700)
+        XCTAssertEqual(metrics["ntxexx"]?.mathParameter(13, at: 655360), 65536)
+        let face = try XCTUnwrap(metrics["ntx-Regular-tlf-ot1"])
+        guard case .kern(let value) = face.pairAction(after: 65, before: 86) else {
+            return XCTFail("Missing AV kern")
+        }
+        XCTAssertEqual(TeXFontMetrics.scaleFixWord(value, sizeSP: 655360), -85197)
+        XCTAssertEqual(face.pairAction(after: 102, before: 105), .ligature(operation: 0, replacement: 12))
+        XCTAssertEqual(face.width(of: 12, at: 655360), 364380)
+    }
+
     func testRejectsMissingTrailingAndMalformedData() {
         let original = PackageResources.BarenNewTXMetrics_bin
         XCTAssertThrowsError(try NewTXFonts.decode([]))
@@ -37,6 +51,16 @@ final class NewTXMetricsTests: XCTestCase {
         XCTAssertThrowsError(try NewTXFonts.decode(original + [1]))
         var input = original
         guard let i = input.firstIndex(of: 10) else { return XCTFail("Missing metric signature") }
+        let nameLength = Int(original[i + 1])
+        let size = Int(original[i + 2]) * 256 + Int(original[i + 3])
+        let record = original[(i + 1)..<(i + 4 + nameLength + size)]
+        XCTAssertThrowsError(try NewTXFonts.decode(original + record))
+        for invalidLength in [24, 29] {
+            input[i + 2] = 0
+            input[i + 3] = UInt8(invalidLength)
+            XCTAssertThrowsError(try NewTXFonts.decode(input))
+        }
+        input = original
         input[i + 4] = 0
         XCTAssertThrowsError(try NewTXFonts.decode(input))
     }
