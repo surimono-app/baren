@@ -2,11 +2,6 @@
 // token list runs. Physical pages are only those explicitly shipped by it.
 extension EngineJob {
     func applyNativeCustomOutput(_ column: NativeColumnMaterial) throws -> NativeCustomOutput {
-        // A replacement output routine can observe LaTeX's special float
-        // penalties before the standard placement decision is made.
-        if column.nodes.contains(where: { if case .inTextFloat = $0 { return true }; return false }) {
-            throw fail("In-text floats with a custom output routine are unsupported")
-        }
         let source = state.customOutputAt ?? point
         guard column.unsupportedReasons.isEmpty else {
             throw fail("Incomplete native column material: " + column.unsupportedReasons.joined(separator: "; "), at: source)
@@ -31,6 +26,8 @@ extension EngineJob {
                 throw fail("Missing native column stream operation", at: source)
             }
         }
+        let inText = column.inTextFloatRegisters
+        let release = try expectedInTextRelease(inText)
         let oldLayout = pageProbe
         let oldIndex = pageProbeIndex
         let firstEvent = events.count
@@ -72,11 +69,24 @@ extension EngineJob {
         }
         let nodes = try column.install(in: &measurement, allocateID: allocateBoxID,
                                        packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+        try beginWaitingColumn(column, in: &measurement, emptyWrite: emptyWrite, at: source)
         var floatRegisters: [Int] = []
         if let queues = column.floatQueues {
             nativeCustomStandardOutput?.acceptsFloatPages = true
-            let boxes = try column.installFloats(queues.inPlacementOrder, in: &measurement, allocateID: allocateBoxID,
-                                                         packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+            let boxes: [StoredHorizontalBox]
+            if let selection = customClearPageSelection, selection.active {
+                guard selection.selected, column.outputPenalty == -10_001,
+                      queues.inPlacementOrder.map(\.register.number) == selection.items.map(\.register.number) else {
+                    throw fail("The waiting registers do not match the selected clear-page queue", at: source)
+                }
+                try validateCustomWaitingQueues(selection, beforeSelection: false, at: source)
+                boxes = selection.boxes
+                floatRegisters = selection.items.map(\.register.number)
+            } else {
+                boxes = try column.installFloats(queues.inPlacementOrder, in: &measurement, allocateID: allocateBoxID,
+                                                 packFloat: packNativeFloatBox, emptyWrite: emptyWrite)
+                floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
+            }
             let packed = try boxes.flatMap { try measurement.nativeColumnDestinations(in: $0) }
             guard packed == column.destinations else {
                 throw fail("The deferred float destinations do not match the packed boxes", at: source)
@@ -84,7 +94,6 @@ extension EngineJob {
             // Withhold each source definition once, not again on every
             // physical page when the selection loop splits a queue.
             withholdColumnDestinations(column.destinations)
-            floatRegisters = try exposeDeferredFloats(queues, boxes: boxes)
         }
         pageProbe = measurement
         let original = try packVerticalNodes(nodes, to: .to(column.goal), maxDepth: column.maximumDepth, at: source)
@@ -112,10 +121,22 @@ extension EngineJob {
                   nativeCustomStandardOutput?.used == true else {
                 throw fail("Deferred floats were not consumed by the clear-page output routine", at: source)
             }
+            if let selection = customClearPageSelection, selection.active {
+                try validateReleasedWaitingRegisters(selection, at: source)
+                selection.consumed = true
+            }
         }
-        if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
+        if !column.waitingFloats.isEmpty {
+            guard let selection = customClearPageSelection, selection.checks == 2,
+                  nativeCustomStandardOutput?.used == true, returned.verticalList?.isEmpty == true else {
+                throw fail("Waiting floats require a complete text column and next-column selection", at: source)
+            }
+            try validateCustomWaitingQueues(selection, beforeSelection: false, at: source)
+            selection.selected = true
+        } else if nativeCustomStandardOutput?.enteredColumn == true, column.floatQueues == nil {
             try requireEmptyCustomTextQueues(at: source)
         }
+        try checkInTextRelease(release, registers: inText)
         try validateWithheldColumnDestinations()
         guard saved.count == scopeDepth, !inMathMode, state.globalDefinitions == 0,
               afterAssignmentToken == nil else {
@@ -154,7 +175,7 @@ extension EngineJob {
         }
         var supportedDimensions: Set<String> = ["vsize", "maxdepth"]
         if column.floatQueues != nil || nativeCustomStandardOutput?.enteredColumn == true {
-            guard state.dimensions["@colroom"] == state.dimensions["@colht"] else {
+            guard !column.waitingFloats.isEmpty || state.dimensions["@colroom"] == state.dimensions["@colht"] else {
                 throw fail("The output routine did not restore the column room", at: source)
             }
             // The single-column @opcol program resets these allocation
@@ -165,7 +186,7 @@ extension EngineJob {
         let originalFont = oldState.font
         guard state.dimensions.filter({ !supportedDimensions.contains($0.key) })
                 == oldState.dimensions.filter({ !supportedDimensions.contains($0.key) }),
-              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              preservesOuterGlues(from: oldState), state.paragraph == oldState.paragraph,
               state.pagePenalties == oldState.pagePenalties,
               state.explicitPDFMedia.width == oldState.explicitPDFMedia.width,
               state.explicitPDFMedia.height == oldState.explicitPDFMedia.height,
@@ -192,6 +213,21 @@ extension EngineJob {
             verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
             standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil,
             returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
+    }
+
+    // The suspended paragraph owns named layout parameters and the format's
+    // skips through \@dblfpbot (48). A class can also allocate a length to
+    // remember a measurement across shipouts. Its live value belongs to the
+    // interpreter, just like a private count. Keep the insertion range out
+    // of this exception, including any allocation made inside the routine.
+    private func preservesOuterGlues(from before: TeXState) -> Bool {
+        if state.glues == before.glues { return true }
+        let last = min(before.counts[12, default: 0], state.counts[12, default: 0])
+        let firstInsert = min(200, before.counts[20, default: 0], state.counts[20, default: 0])
+        for key in Set(state.glues.keys).union(before.glues.keys) where state.glues[key] != before.glues[key] {
+            guard case .numbered(let n) = key, n > 48, n <= last, n < firstInsert else { return false }
+        }
+        return true
     }
 
     func requireEmptyCustomTextQueues(at source: SourcePoint) throws {

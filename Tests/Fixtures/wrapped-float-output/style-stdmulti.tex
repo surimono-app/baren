@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\ps@outer{\ps@empty\def\@oddhead{Rail\hfil\thepage}\def\@oddfoot{\hfil Outside}}
+\def\ps@inner{\ps@empty\def\@oddfoot{\hfil\thepage\hfil}}
+\def\ps@other{\ps@empty\def\@oddhead{Head\hfil\thepage}}
+\pagestyle{outer}
+\begin{document}
+\write16{WF:PRIOR:X}\clearpage\write16{WF:PRIOR:Y}\clearpage\write16{WF:KEEP:Y}\noindent X\par\begin{figure}[ht]\noindent Y\end{figure}\noindent Z
+\end{document}

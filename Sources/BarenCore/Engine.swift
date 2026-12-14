@@ -425,6 +425,7 @@ final class EngineJob {
     var isMeasuringNativeColumn = false
     // A custom routine executes against a detached physical-output layout.
     var nativeCustomStandardOutput: NativeCustomStandardOutputContext?
+    var customClearPageSelection: CustomClearPageSelection?
     var isRunningNativeCustomOutput = false
 
     static let layoutDefaults: [String: Int64] = [

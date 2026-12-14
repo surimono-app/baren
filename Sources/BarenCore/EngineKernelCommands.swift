@@ -6,6 +6,10 @@ extension EngineJob {
     // scanning preceding glue unless that scan has been terminated.
     // For a retained skip the outer builder owns the depth cancellation.
     static let addPenaltyDefinitions = #"""
+    \def\baren@starredadjust#1{%
+      \@bsphack
+      \vadjust{\@restorepar\hrule height\z@\nobreak\vskip#1\relax\vskip\z@skip}%
+      \@esphack}
     \let\baren@nativelistpenalty\addpenalty
     \protected\def\addpenalty#1{%
       \ifhmode\ifinner\@LRmoderr\else\par\fi\fi

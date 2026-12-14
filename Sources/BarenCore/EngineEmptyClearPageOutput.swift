@@ -219,9 +219,9 @@ extension EngineJob {
       \@floatplacement}
     \def\@startcolumn{%
       \global\@colroom\@colht
-      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \ifx\@deferlist\@empty\else\baren@checkwaitingcolumn\fi
       \@tryfcolumn\@deferlist
-      \ifx\@deferlist\@empty\else\baren@unexposedfloatlist{@deferlist}\fi
+      \ifx\@deferlist\@empty\else\baren@checkwaitingcolumn\fi
       \if@fcolmade\else
         \begingroup
           \let\reserved@b\@deferlist
@@ -285,7 +285,11 @@ extension EngineJob {
         guard !explicitOutput.clearingEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
         }
-        if state.customOutputAt == nil {
+        if state.customOutputAt == nil, customClearPageSelection != nil {
+            // The output register still contains the stock program but
+            // @startcolumn is live. Preserve both of its output groups.
+            explicitOutput.capturesNativeEmptyPage = true
+        } else if state.customOutputAt == nil {
             // Finish earlier paragraph output before choosing the empty
             // tail or transferring all pending single-column float boxes.
             let customSelection = try Self.floatColumnHelpers.contains {
@@ -378,7 +382,7 @@ extension EngineJob {
                 throw fail("A redefined " + name + " inside custom clearpage is unsupported")
             }
         }
-        for name in ["m@ne", "@Mi", "@dbltopnum"] {
+        for name in ["m@ne", "@Mi"] {
             guard try hasKernelMeaning(controlToken(name), named: name) else {
                 throw fail("A redefined " + name + " inside custom clearpage is unsupported")
             }
@@ -386,10 +390,24 @@ extension EngineJob {
         // A full-width column heading asks clearpage to create an additional
         // empty horizontal box before newpage. This adapter has not captured
         // that earlier custom page and must not collapse its two callbacks.
-        guard state.counts[180, default: 0] != -1 else {
+        guard case .countRegister(let dblTop)? = getMeaning(controlToken("@dbltopnum")),
+              dblTop == (engineProfile.isJapanese ? 176 : 180) else {
+            throw fail("A redefined @dbltopnum inside custom clearpage is unsupported")
+        }
+        guard state.counts[dblTop, default: 0] != -1 else {
             throw fail("A pending double-column heading in custom clearpage is unsupported")
         }
         try advanceLayoutProbe()
+        if let selection = customClearPageSelection, selection.active {
+            guard selection.selected, pageProbe?.canTransferDeferredFloats == true,
+                  let layout = pageProbe else { throw fail("A waiting float queue cannot reach the clear-page output") }
+            if let issue = layout.deferredFloatTransferProblem { throw issue }
+            let names = layout.deferredFloatDestinations
+            guard refs.writtenLabels.isDisjoint(with: names), refs.repeatedWithoutWrite.isDisjoint(with: names) else {
+                throw fail("A repeated label preceding its deferred float destination is unsupported", at: source)
+            }
+            transferFloats = true
+        }
         guard transferFloats || pageProbe?.canCaptureEmptyCustomClearPage == true, !explicitOutput.hasPending else {
             let detail = pageProbe?.emptyCustomClearPageBlocker ?? "a pending custom contribution list"
             throw EngineDiagnostic(point: source, reason: "Custom clearpage with pending page material is unsupported: " + detail)

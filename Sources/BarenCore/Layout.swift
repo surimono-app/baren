@@ -433,6 +433,7 @@ struct ParagraphLayout {
     var endStandardOutput: (() throws -> Void)?
     var abortStandardOutput: (() -> Void)?
     var needsNativeColumnOutput: ((FloatQueueOccupancy) throws -> Bool)?
+    var needsLiveColumnStart: (() throws -> Bool)?
     var applyNativeColumnOutput: ((NativeColumnMaterial, (NativeColumnOutput) throws -> Void) throws -> Void)?
     var applyNativeCustomOutput: ((NativeColumnMaterial) throws -> NativeCustomOutput)?
     private var returnedOutputContributions: [NativeOutputContribution] = []
@@ -594,6 +595,28 @@ struct ParagraphLayout {
         return order.map { $0 + " (" + String(counts[$0, default: 0]) + ")" }.joined(separator: ", ")
     }
 
+    // Before the first page box, pendingMarks owns the vertical marks.
+    // The native column list is a second view of those same operations.
+    // A transfer to box 255 moves both views. Leaving the recorded marks
+    // behind can make a later float replay a write from a clearpage.
+    private mutating func detachPendingMarks() {
+        guard !pendingMarks.isEmpty else { return }
+        if boxes.isEmpty, needPage || pages.isEmpty {
+            // Empty-column transfers validate the entire pending prefix.
+            // A carried prefix can also have non-discardable native nodes.
+            // Keep insertions and destinations under their own ownership.
+            nativeColumnNodes.removeAll { node in
+                guard case .mark(let mark, _) = node else { return false }
+                switch mark {
+                case .pageMark(.tex), .write, .savePosition, .color, .positionedSpecial,
+                     .pgf, .dviPaper, .documentView: return true
+                default: return false
+                }
+            }
+        }
+        pendingMarks.removeAll(keepingCapacity: true)
+    }
+
     mutating func takeEmptyCustomOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
         var nodes: [PackedVerticalNode] = []
         for mark in pendingMarks {
@@ -611,13 +634,13 @@ struct ParagraphLayout {
             default: throw BarenError("Unsupported mark in an empty custom-output prefix")
             }
         }
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         return nodes
     }
 
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {
         let values = pendingMarks.compactMap { if case .pageMark(.tex(let value)) = $0 { return value }; return nil }
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         return values
     }
 
@@ -833,7 +856,9 @@ struct ParagraphLayout {
     private var capturingColumnHeading: SourcePoint?
     @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
-    var releaseStockFloatRegisters: (([NativeFloatRegister]) throws -> Void)?
+    var requireStockFloatOutput: ((Bool, Bool, SourcePoint) throws -> Void)?
+    var admitInTextFloatRegister: ((NativeFloatRegister, [NativeFloatRegister]) throws -> Void)?
+    var releaseStockFloatRegisters: (([NativeFloatRegister], [NativeFloatRegister]) throws -> Void)?
     var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?
     private var inTextRegisters: [NativeFloatRegister] = []
     private var spanningTop: [TypesetFloat] = []
@@ -1083,6 +1108,12 @@ struct ParagraphLayout {
                 }
                 return
             case .removeLastPenalty: return // The actual contribution tail is not a penalty.
+            case .beginFloat where pendingNativeSourceContributions[pendingNativeSourceIndex...]
+                .allSatisfy({ $0.verticalSkipGlue != nil }):
+                try drainPendingNativeSourceContributions()
+                guard pendingNativeSourceTail == nil else {
+                    throw BarenError("A float cannot start before pending native source glue")
+                }
             case .nonDiscardableSpace, .directShipout, .beginCenter, .endCenter,
                  .beginSection, .endSection, .heading, .header,
                  .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath,
@@ -3096,6 +3127,15 @@ struct ParagraphLayout {
            NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
             originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
+        if !inTextRegisters.isEmpty {
+            let selected = originalNodes.compactMap { node -> Int? in
+                if case .inTextFloat(let box) = node { return box.register.number }
+                return nil
+            }
+            if selected != inTextRegisters.map(\.number) {
+                originalNodes.append(.unsupported("An in-text float outside the selected column is unsupported"))
+            }
+        }
         // Transfer only the selected source destinations to the output
         // routine. Material after the cut is still pending.
         let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
@@ -3121,7 +3161,8 @@ struct ParagraphLayout {
         // operations. Never expose a partial selection of either group.
         var margins: NativeFloatQueues?
         var waiting: [NativeFloatBox] = []
-        if useLiveColumn, !useCustomOutput, hasUnplacedFloats, columnWidth == nil,
+        let customWaiting = useCustomOutput && point.bottomFill && topFloats.isEmpty && bottomFloats.isEmpty
+        if (useLiveColumn && !useCustomOutput) || customWaiting, hasUnplacedFloats, columnWidth == nil,
            openFloat == nil, lineFloats.isEmpty, spanningTop.isEmpty, firstColumn == nil,
            columnFootnotes.isEmpty || transfersNotes {
             func register(_ item: TypesetFloat) throws -> NativeFloatBox {
@@ -3180,7 +3221,7 @@ struct ParagraphLayout {
         }
         let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
             || mustPackLeaders || hasLivePageOverride
-        let useCustomOutput = customOutputAt != nil && applyNativeCustomOutput != nil
+        let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
                 useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
@@ -3351,6 +3392,9 @@ struct ParagraphLayout {
             try setDimension("maxdepth", customOutput.maximumDepth)
             verticalPageSize = customOutput.verticalPageSize
             customOutputAt = customOutput.customOutputAt
+            // The live make-column program already returned the registers.
+            // Do not release them again or charge their height to a later page.
+            resetInTextFloats()
             // fire_up changes the page list, not the surrounding vertical
             // nest's prev_depth. The routine has its own internal sentinel.
             previousDepthOverride = savedPreviousDepth
@@ -3633,7 +3677,7 @@ struct ParagraphLayout {
             }
         case .holdingInserts(let value): holdingInserts = value
         case .marks(let value): texMarks = value
-        case .detachedPendingMarks: pendingMarks.removeAll(keepingCapacity: true)
+        case .detachedPendingMarks: detachPendingMarks()
         }
         if global {
             for index in enclosingLayouts.indices {
@@ -3797,7 +3841,8 @@ struct ParagraphLayout {
             }
         }
         if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
-            try releaseStockFloatRegisters(inTextRegisters + (topFloats + bottomFloats).compactMap(\.placement.register))
+            let margins = (topFloats + bottomFloats).compactMap(\.placement.register)
+            try releaseStockFloatRegisters(inTextRegisters + margins, inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
         if hasBody, nativeColumnDimensions == nil { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
@@ -3946,12 +3991,16 @@ struct ParagraphLayout {
         columnLimits = columnWidth == nil ? nextLimits : nextLimits?.forColumn(height: bodyColumnHeight)
         topFloats.removeAll(keepingCapacity: true)
         bottomFloats.removeAll(keepingCapacity: true)
-        inTextKinds.removeAll(keepingCapacity: true)
-        inTextRegisters.removeAll(keepingCapacity: true)
-        inTextFloatHeight = 0
+        resetInTextFloats()
         topReserve = 0
         bottomReserve = 0
         reconsiderFloats = true
+    }
+
+    private mutating func resetInTextFloats() {
+        inTextKinds.removeAll(keepingCapacity: true)
+        inTextRegisters.removeAll(keepingCapacity: true)
+        inTextFloatHeight = 0
     }
 
     private mutating func ensurePage(preparingFloats: Bool = true) throws {
@@ -6165,6 +6214,15 @@ struct ParagraphLayout {
                         switch node {
                         case let .glue(glue):
                             try insertVerticalGlue(glue)
+                        case let .zeroHeightRule(id):
+                            // The adjustment does not change prev_depth
+                            // for the next baseline in the paragraph.
+                            let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+                            let rule = StoredHorizontalBox(id: id, mathDirection: false, material: id, writes: [],
+                                representedVerticalNodeType: 3, hasRunningRuleWidth: true,
+                                width: 0, height: 0, depth: 0)
+                            try appendReturnedOutputBox(rule, writes: [:], at: point)
+                            previousDepthOverride = previous
                         case let .penalty(penalty):
                             // LaTeX reserves values below -10000 for its special
                             // output protocol (holdpg, clearpage and insertions).
@@ -6668,11 +6726,11 @@ extension ParagraphLayout {
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         resetColumnFloats()
         deferredFloats.removeAll(keepingCapacity: true)
         let output = try applyNativeCustomOutput(column)
-        guard output.returnedMaterial.isEmpty, output.customOutputAt == nil,
+        guard output.returnedMaterial.isEmpty, output.customOutputAt == customOutputAt,
               let frame = output.standardFrameLayout, !output.pages.isEmpty else {
             throw EngineDiagnostic(point: source, reason: "Unsupported returned material in deferred float output")
         }
@@ -7058,6 +7116,22 @@ extension ParagraphLayout {
         let limits = columnLimits ?? p.nextColumn
         let blocked = deferredFloats.contains { $0.placement.type == p.type }
         let atBottom = bottomFloats.contains { $0.placement.type == p.type }
+        let liveStart = try needsLiveColumnStart?() == true
+        if customOutputAt != nil || liveStart, applyNativeCustomOutput != nil {
+            guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
+                throw EngineDiagnostic(point: box.source, reason: "Custom float placement requires a single-column register without pending insertions")
+            }
+            try requireStockFloatOutput(preceding != nil, verticalCall, box.source)
+        }
+        if p.register != nil {
+            // A nonempty page is first held by the kernel. The following
+            // dummy box triggers the placement output even at page top.
+            if preceding != nil {
+                standardOutputTransitions.append(StandardOutputTransition(penalty: -10_004, ships: false, writes: []))
+            }
+            standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
+                                                                      ships: false, writes: []))
+        }
         let count = topFloats.count + bottomFloats.count + inTextKinds.count
         let available = currentColumnRoom - footnoteReserve
         if blocked || (!flexible && count >= limits.totalCount) {
@@ -7105,7 +7179,10 @@ extension ParagraphLayout {
         // kernel's addtocurcol does before appending the float box.
         cancelHeadingIndentSuppression()
         inTextKinds.append(p.type)
-        if let register = p.register { inTextRegisters.append(register) }
+        if let register = p.register {
+            try admitInTextFloatRegister?(register, inTextRegisters)
+            inTextRegisters.append(register)
+        }
         // The kernel adds the box and both intextsep skips to
         // @textfloatsheight before admitting the next float in this column.
         inTextFloatHeight += box.height + 2 * p.inTextSep.widthSP
@@ -7578,7 +7655,7 @@ extension ParagraphLayout {
             y += box.height + (spanning ? 1 : 0)
             pendingIO[page, default: []].append(contentsOf: box.writes)
         }
-        try releaseStockFloatRegisters?(group.compactMap(\.placement.register))
+        try releaseStockFloatRegisters?(group.compactMap(\.placement.register), [])
         let taken = Set(selected)
         deferredFloats = deferredFloats.enumerated().compactMap { taken.contains($0.offset) ? nil : $0.element }
         try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true)

@@ -6,6 +6,19 @@ final class JapaneseClassTests: XCTestCase {
         try TeXEngine.evaluate(entry: "main.tex", files: ["main.tex": source, "probe.cls": body], engineProfile: profile).messages
     }
 
+    func testJapaneseFloatPlacementUsesItsOwnFormatRegisters() throws {
+        let input = #"""
+        \documentclass{probe}\makeatletter
+        \typeout{SLOTS:\meaning\@dbltopnum/\meaning\@currtype/\meaning\@fpstype/\meaning\c@topnumber}
+        \begin{document}A\end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            let messages = try run(input, profile: profile)
+            XCTAssertEqual(messages.filter { $0.hasPrefix("SLOTS:") },
+                           [#"SLOTS:\count176/\count179/\count180/\count181"#])
+        }
+    }
+
     func testFormatComparisonUsesTheRequestedFormatDate() throws {
         let body = #"""
         \NeedsTeXFormat{pLaTeX2e}[2023/02/14]

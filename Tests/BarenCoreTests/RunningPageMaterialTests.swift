@@ -225,6 +225,28 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.messages.filter { $0 == "AFTER-PAGE" }.count, 4)
     }
 
+    func testNamedOverrideUsesTheActualPageAtWrappedOutputAndRestoresItsParent() throws {
+        let doc = try compile(splitFields + #"""
+        \makeatletter
+        \def\ps@opening{\typeout{STAMP:early}\ps@empty}
+        \edef\KeepOutput{\the\output}\output={\KeepOutput}
+        \begin{document}
+        \noindent A\newpage\thispagestyle{opening}
+        \def\ps@opening{\typeout{STAMP:\thepage}\ps@empty\def\@oddfoot{Start\hfil\thepage}}
+        \noindent B\newpage\noindent C\end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("STAMP:") }, ["STAMP:2"])
+        XCTAssertEqual(fieldText(doc, "header"), ["H1", "", "H3"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1", "Start2", "F3"])
+    }
+
+    func testLiveNamedOverrideRejectsLateParametersAndRenderedSetup() throws {
+        for definition in [#"\def\ps@opening#1{}"#, #"\def\ps@opening{X}"#, #"\let\ps@opening\relax"#] {
+            let prefix = #"\makeatletter\def\ps@opening{\ps@empty}\begin{document}\thispagestyle{opening}"#
+            XCTAssertThrowsError(try compile(splitFields + prefix + definition + #" A\end{document}"#), definition)
+        }
+    }
+
     func testPlainOverrideRejectsChangedArgumentsAndRenderedSetup() throws {
         for body in [#"\def\ps@plain#1{}"#, #"\def\ps@plain{X}"#, #"\let\ps@plain\relax"#] {
             XCTAssertThrowsError(try compile(livePlain + #"\begin{document}\thispagestyle{plain}\makeatletter"#

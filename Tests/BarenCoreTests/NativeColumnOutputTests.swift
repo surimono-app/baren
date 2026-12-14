@@ -113,6 +113,48 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testEmptyPagePrefixMovesOnceBeforeAnInTextFloat() throws {
+        let doc = try inTextColumn(#"""
+        \write16{OWN:FIRST}\clearpage
+        \write16{OWN:SECOND}\clearpage
+        \write16{OWN:BODY}\noindent A\par
+        \begin{figure}[ht]\noindent B\write16{OWN:FLOAT}\end{figure}
+        \write16{OWN:LAST}\noindent C
+        """#, before: #"\edef\KeepOutput{\the\output}\output={\KeepOutput}"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("OWN:") },
+                       ["OWN:FIRST", "OWN:SECOND", "OWN:BODY", "OWN:FLOAT", "OWN:LAST"])
+    }
+
+    func testExplicitPageStarredSpaceMaintainsThePreviousBoxDepth() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\pagestyle{empty}
+        \begin{document}
+        \edef\KeepOutput{\the\output}
+        \output={\shipout\box255}\hbox{Ag}\vspace*{8pt}\hbox{B}\penalty-10000
+        \output=\expandafter{\KeepOutput}
+        \end{document}
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "AgB")
+        XCTAssertEqual(try XCTUnwrap(runs.last).ySP - XCTUnwrap(runs.first).ySP, 20 * 65536)
+    }
+
+    func testLeadingStarredSpacePrecedesAnInTextFloatInWrappedOutput() throws {
+        let before = #"\edef\KeepOutput{\the\output}\output={\KeepOutput}"#
+        let body = #"\begin{figure}[ht]\noindent B\end{figure}\noindent C"#
+        var positions: [[Int64]] = []
+        for amount in [0, 13] {
+            let document = try inTextColumn(#"\vspace*{\#(amount)pt}"# + body, before: before)
+            let runs = try XCTUnwrap(document.pages.first).runs
+            XCTAssertEqual(document.pages.count, 1)
+            XCTAssertEqual(runs.map(\.text).joined(), "BC")
+            positions.append(runs.map(\.ySP))
+        }
+        XCTAssertEqual(positions[1], positions[0].map { $0 + 13 * 65536 })
+    }
+
     private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
         try inTextProject(body, action: action, before: before).document
     }
@@ -135,6 +177,28 @@ final class NativeColumnOutputTests: XCTestCase {
         \end{document}
         """#
         return try compileProbe(source)
+    }
+
+    func testInTextRegistersAndPenaltiesAreVisibleBeforeAndAfterMakeColumn() throws {
+        let doc = try inTextColumn(#"""
+        \def\probe{\typeout{Q:[\meaning\@midlist] [\the\outputpenalty] [\the\deadcycles]}}
+        \noindent A\par \begin{figure}[ht]\noindent B\end{figure}\probe
+        \noindent C\par \begin{figure}[ht]\noindent D\end{figure}\probe
+        \noindent E\par \newpage
+        \typeout{V:[\ifx\@midlist\@empty Y\else N\fi] [\ifvoid\bx@A V\else F\fi]}F
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Q:") || $0.hasPrefix("V:") }, [
+            #"Q:[macro:->\@elt \bx@A ] [-10003] [3]"#,
+            #"Q:[macro:->\@elt \bx@A \@elt \bx@B ] [-10003] [5]"#,
+            "V:[Y] [V]",
+        ])
+    }
+
+    func testAnEditedInTextListCannotBeSilentlyReplacedAtShipout() throws {
+        XCTAssertThrowsError(try inTextColumn(#"""
+        \noindent A\par\begin{figure}[h]\noindent B\end{figure}
+        \global\let\@midlist\@empty\noindent C
+        """#)) { XCTAssertTrue(String(describing: $0).contains("Changed in-text float list"), "\($0)") }
     }
 
     func testDestinationsKeepTheirHorizontalAndVerticalOriginsWhenRepacked() throws {
@@ -700,6 +764,249 @@ final class NativeColumnOutputTests: XCTestCase {
         """#
         XCTAssertThrowsError(try compile(source)) { error in
             XCTAssertTrue(String(describing: error).contains("redefined topfigrule"), String(describing: error))
+        }
+    }
+
+    private var wrappedWaitingColumn: String {
+        #"""
+        \textheight=96pt
+        \let\originalStart\@startcolumn
+        \def\@startcolumn{%
+          \typeout{WF:before=[\meaning\@deferlist]}%
+          \originalStart
+          \typeout{WF:top=[\meaning\@toplist]}%
+          \typeout{WF:room=\the\@colroom}}
+        \edef\savedOutput{\the\output}\output{\savedOutput}
+        """#
+    }
+    private var hereThenWaiting: String {
+        #"""
+        \noindent A\par
+        \begin{figure}[ht]\noindent B\rule{2pt}{8pt}\write16{WF:B=\thepage}\end{figure}
+        \begin{figure}[ht]\noindent C\rule{2pt}{48pt}\write16{WF:C=\thepage}\label{C}\end{figure}
+        \typeout{WF:dead=\the\deadcycles,p=\the\outputpenalty}
+        """#
+    }
+
+    func testWaitingColumnExposesTheLiveBoxAndDelaysItsWriteUntilClearpage() throws {
+        let output = try inTextProject(hereThenWaiting, before: wrappedWaitingColumn)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"])
+        XCTAssertEqual(pages.map { $0.anchors.map(\.id) }, [[], ["C"]])
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("WF:") }, [
+            "WF:dead=5,p=-10003", "WF:B=1", #"WF:before=[macro:->\@elt \bx@B ]"#,
+            #"WF:top=[macro:->\@elt \bx@B ]"#, "WF:room=28.0pt", "WF:C=2"
+        ])
+        XCTAssertEqual(output.auxiliary.files["main.aux"], "\\newlabel{C}{{}{2}{}{}{}}\n")
+    }
+
+    func testWaitingQueueChangesAndAnUnpairedNewpageRemainExplicit() throws {
+        for action in [#"\global\setbox\bx@B\vbox{X}"#, #"\global\ht\bx@B=1pt"#,
+                       #"\global\let\@deferlist\@empty"#, #"\xdef\@deferlist{\@deferlist\@deferlist}"#,
+                       #"\global\advance\count\bx@B by 1\relax"#] {
+            XCTAssertThrowsError(try inTextColumn(hereThenWaiting, action: action, before: wrappedWaitingColumn)) {
+                XCTAssertTrue(String(describing: $0).contains("waiting float"), String(describing: $0))
+            }
+        }
+        for change in [#"\def\@startcolumn{}"#, #"\def\@scolelt#1{}"#,
+                       #"\let\start\@startcolumn\def\@startcolumn{\start\global\let\@toplist\@empty}"#,
+                       #"\let\start\@startcolumn\def\@startcolumn{\start\global\advance\@colroom 1pt}"#] {
+            XCTAssertThrowsError(try inTextColumn(hereThenWaiting, before: wrappedWaitingColumn + change))
+        }
+        XCTAssertThrowsError(try inTextColumn(hereThenWaiting + #"\newpage Z"#, before: wrappedWaitingColumn))
+    }
+
+    func testStandardOutputAlsoExecutesAChangedNextColumnProgram() throws {
+        let plain = wrappedWaitingColumn.replacingOccurrences(
+            of: #"\edef\savedOutput{\the\output}\output{\savedOutput}"#, with: "")
+        XCTAssertNotEqual(plain, wrappedWaitingColumn)
+        let result = try inTextProject(hereThenWaiting, before: plain)
+        let saved = try inTextProject(hereThenWaiting, before: wrappedWaitingColumn)
+        XCTAssertEqual(result.document.messages, saved.document.messages)
+        XCTAssertEqual(result.auxiliary.files, saved.auxiliary.files)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(result.document.pages), try encoder.encode(saved.document.pages))
+        let probes = result.document.messages.filter { $0.hasPrefix("WF:before") }
+        XCTAssertEqual(probes, [#"WF:before=[macro:->\@elt \bx@B ]"#])
+        // A global restore in the first group must not lose the
+        // register transfer or its pending write in the second one.
+        let once = plain.replacingOccurrences(of: #"\originalStart"# + "\n",
+            with: #"\originalStart\global\let\@startcolumn\originalStart"# + "\n")
+        XCTAssertNotEqual(once, plain)
+        let reset = try inTextProject(hereThenWaiting, before: once)
+        XCTAssertEqual(reset.document.messages, result.document.messages)
+        XCTAssertEqual(reset.auxiliary.files, result.auxiliary.files)
+        XCTAssertEqual(try encoder.encode(reset.document.pages), try encoder.encode(result.document.pages))
+        let text = try inTextColumn(#"\noindent X\newpage\noindent Y"#, before: plain)
+        XCTAssertEqual(text.messages.filter { $0.hasPrefix("WF:before") },
+                       ["WF:before=[macro:->]", "WF:before=[macro:->]"])
+    }
+
+    func testNextColumnUsesTheDefinitionAtEachPageBreak() throws {
+        let before = #"\let\start\@startcolumn\def\notify{\typeout{CALL:\thepage}\start}"#
+        let later = try inTextColumn(#"X\newpage\gdef\@startcolumn{\notify}Y"#, before: before)
+        let earlier = try inTextColumn(#"X\newpage\global\let\@startcolumn\start Y"#,
+                                      before: before + #"\let\@startcolumn\notify"#)
+        XCTAssertEqual(later.messages.filter { $0.hasPrefix("CALL:") }, ["CALL:3"])
+        XCTAssertEqual(earlier.messages.filter { $0.hasPrefix("CALL:") }, ["CALL:2"])
+        let live = before + #"\let\@startcolumn\notify"#
+        XCTAssertThrowsError(try inTextColumn(#"\let\if@twocolumn\iftrue A\clearpage"#, before: live)) {
+            XCTAssertTrue(String(describing: $0).contains("single native class column"), "\($0)")
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\cleardoublepage B"#, before: live + #"\@twosidetrue"#)) {
+            XCTAssertTrue(String(describing: $0).contains("blank verso with a changed @startcolumn"), "\($0)")
+        }
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\par\insert\footins{\hbox{F}}"#, before: live)) {
+            XCTAssertTrue(String(describing: $0).contains("ownership handoff"), "\($0)")
+        }
+    }
+
+    func testLateNextColumnAndSpecialOutputChangesAreNotDropped() throws {
+        let changed = #"\def\@startcolumn{\typeout{LATE}}"#
+        for assignment in [changed, #"\global"# + changed] {
+            XCTAssertThrowsError(try inTextColumn("A", action: assignment)) {
+                XCTAssertTrue(String(describing: $0).contains("Changing @startcolumn inside"), "\($0)")
+            }
+        }
+        for wrapper in ["@opcol", "@outputpage"] {
+            let before = #"\let\Saved\\#(wrapper)\def\\#(wrapper){\Saved\#(changed)}"#
+            XCTAssertThrowsError(try inTextColumn("A", before: before)) {
+                XCTAssertTrue(String(describing: $0).contains("Changing @startcolumn inside"), "\($0)")
+            }
+        }
+        let observe = #"""
+        \let\start\@startcolumn\def\@startcolumn{\start}
+        \let\specialout\@specialoutput\def\@specialoutput{\typeout{WATCH}\specialout}
+        """#
+        XCTAssertThrowsError(try inTextColumn(here, before: observe)) {
+            XCTAssertTrue(String(describing: $0).contains("Changed @specialoutput"), "\($0)")
+        }
+    }
+
+    func testWaitingFloatsCannotBypassAPendingInsertion() throws {
+        let pending = hereThenWaiting.replacingOccurrences(of: #"\noindent A\par"#,
+            with: #"\noindent A\par\insert\footins{\hbox{F}}"#)
+        XCTAssertThrowsError(try inTextColumn(pending, before: wrappedWaitingColumn)) {
+            XCTAssertTrue(String(describing: $0).contains("pending insertions"), String(describing: $0))
+        }
+    }
+
+    func testWrappedHerePlacementUsesLiveMakeColumnAndReleasesItsRegister() throws {
+        let original = try inTextColumn(here)
+        let saved = #"\edef\keep{\the\output}"#
+        for wrapper in [
+            saved + #"\output{\keep}"#,
+            #"\newtoks\keep\keep=\output\output{\the\keep}"#,
+            saved + #"""
+            \def\above{2}\def\below{-4}
+            \def\dispatch{\ifnum\outputpenalty=\above\keep\typeout{WRONG}%
+              \else\ifnum\outputpenalty=\below\unvbox255\else\keep\fi\fi}
+            \output={\dispatch}
+            """#,
+            saved + #"\output{\ifnum\outputpenalty=-10000 \typeout{PAGE}\fi\keep}"#,
+        ] {
+            let doc = try inTextColumn(here, before: wrapper)
+            XCTAssertEqual(doc.pages.count, 1)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AgFloatBg")
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.xSP), original.pages.flatMap(\.runs).map(\.xSP))
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.ySP), original.pages.flatMap(\.runs).map(\.ySP))
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("MID:") }, [#"MID:macro:->\@elt \bx@A "#])
+            XCTAssertTrue(doc.messages.contains("AFTER:macro:->"))
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FLOAT:") }, ["FLOAT:one"])
+            XCTAssertFalse(doc.messages.contains("WRONG"))
+            XCTAssertEqual(doc.messages.filter { $0 == "PAGE" }.count, wrapper.contains("PAGE") ? 1 : 0)
+        }
+    }
+
+    func testObservableSpecialOutputFailsAtTheActualPlacement() throws {
+        let saved = #"\edef\keep{\the\output}"#
+        for (value, body) in [("-10004", here), ("-10003", here),
+                             ("-10002", #"\noindent Ag \begin{figure}[h]Float\end{figure} Bg"#)] {
+            let wrapper = saved + #"\output{\ifnum\outputpenalty=\#(value) \typeout{SPECIAL}\fi\keep}"#
+            XCTAssertThrowsError(try inTextColumn(body, before: wrapper)) {
+                XCTAssertTrue(String(describing: $0).contains("special float penalties"), "\($0)")
+            }
+        }
+        // A new page discards the first penalty. No hold callback runs.
+        let withoutHold = #"\output{\ifnum\outputpenalty=-10004 \typeout{HOLD}\fi\keep}"#
+        let top = try inTextColumn(#"\begin{figure}[h]\noindent A\end{figure}\noindent B"#,
+                                   before: saved + withoutHold)
+        XCTAssertFalse(top.messages.contains("HOLD"))
+        XCTAssertEqual(top.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+    }
+
+    func testCustomOutputCannotDropOrDuplicateAnInTextRegister() throws {
+        let wrapper = #"\edef\keep{\the\output}\output{\keep}"#
+        for action in [#"\global\let\@midlist\@empty"#, #"\xdef\@midlist{\@midlist\@midlist}"#] {
+            XCTAssertThrowsError(try inTextColumn(here, action: action, before: wrapper)) {
+                XCTAssertTrue(String(describing: $0).contains("release the in-text floats"), "\($0)")
+            }
+        }
+    }
+
+    func testChangedSpecialHandlersAndNonemptyReinsertionCallbacksRemainExplicit() throws {
+        let wrapper = #"\edef\keep{\the\output}\output{\keep}"#
+        for change in [#"\def\@specialoutput{\typeout{SPECIAL}}"#, #"\def\@addtocurcol{\typeout{ADD}}"#,
+                       #"\def\@reinserts{\typeout{INSERT}}"#, #"\def\@reinserts{\ifvoid\footins\typeout{VOID}\fi}"#] {
+            XCTAssertThrowsError(try inTextColumn(here, before: change + wrapper))
+        }
+        let inert = #"""
+        \newinsert\aside
+        \def\other{\ifvoid\aside\else\insert\aside{\unvbox\aside}\fi}
+        \def\@reinserts{\ifvoid\footins\else\insert\footins{\unvbox\footins}\fi
+          \other\ifvbox\@kludgeins\insert\@kludgeins{\unvbox\@kludgeins}\fi}
+        """#
+        XCTAssertEqual(try inTextColumn(here, before: inert + wrapper).messages.filter { $0 == "FLOAT:one" },
+                       ["FLOAT:one"])
+    }
+
+    func testASecondWrappedColumnStartsWithFreshPlacementRegisters() throws {
+        let doc = try inTextColumn(#"""
+        \def\trace{\typeout{Q:[\meaning\@midlist][\the\outputpenalty][\the\deadcycles]}}
+        \noindent A\par\begin{figure}[ht]\noindent B\end{figure}\trace
+        \newpage\trace\begin{figure}[ht]\noindent B\end{figure}\trace\noindent C
+        """#, before: #"\edef\keep{\the\output}\output{\keep}"#)
+        XCTAssertEqual(doc.pages.map { $0.runs.map(\.text).joined() }, ["AB", "BC"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Q:") }, [
+            #"Q:[macro:->\@elt \bx@A ][-10003][3]"#,
+            "Q:[macro:->][-10000][0]",
+            #"Q:[macro:->\@elt \bx@B ][-10003][1]"#,
+        ])
+    }
+
+    func testOnlyTheContainingLineAdmitsAnInlineFloat() throws {
+        let doc = try inTextColumn(#"""
+        \def\trace{\typeout{Q:[\meaning\@midlist][\the\outputpenalty][\the\deadcycles]}}
+        \noindent A \trace\begin{figure}[ht]\noindent B\end{figure}\trace C\par\trace
+        """#, before: #"\edef\keep{\the\output}\output{\keep}"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Q:") }, [
+            "Q:[macro:->][-10001][1]", "Q:[macro:->][-10001][1]",
+            #"Q:[macro:->\@elt \bx@A ][-10002][3]"#,
+        ])
+    }
+
+    func testChangedPlacementHelpersAndUnknownInsertionsStop() throws {
+        let wrapper = #"\edef\keep{\the\output}\output{\keep}"#
+        for name in ["addpenalty", "@next", "unskip", "lastbox"] {
+            let changed = #"\def\\#(name){\typeout{SPECIAL}}"#
+            XCTAssertThrowsError(try inTextColumn(here, before: changed + wrapper)) {
+                XCTAssertTrue(String(describing: $0).contains("Changed " + name), "\($0)")
+            }
+        }
+        let insert = #"\newinsert\aside\def\@reinserts{\ifvoid\aside\else\typeout{ASIDE}\fi}"#
+        XCTAssertThrowsError(try inTextColumn(#"\noindent A\insert\aside{X}\par"# + here,
+                                             before: insert + wrapper)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported insertion class"), "\($0)")
+        }
+        // A top figure of the same type cannot precede the figure
+        // already placed here. It waits for the clear-page selection.
+        let top = #"\par\begin{figure}[t]\noindent F\end{figure}X"#
+        let delayed = try inTextColumn(here + top, before: wrapper)
+        XCTAssertEqual(delayed.pages.map { $0.runs.map(\.text).joined() }, ["AgFloatBgX", "F"])
+        let bottom = #"\par\begin{figure}[b]\noindent F\end{figure}X"#
+        XCTAssertThrowsError(try inTextColumn(here + bottom, before: wrapper)) {
+            XCTAssertTrue(String(describing: $0).contains("separate ownership handoff"), "\($0)")
         }
     }
 

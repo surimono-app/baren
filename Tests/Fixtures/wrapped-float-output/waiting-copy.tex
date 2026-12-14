@@ -1,0 +1,19 @@
+\documentclass{article}\makeatletter\pagestyle{empty}
+\textheight=96pt
+\let\originalStart\@startcolumn
+\def\@startcolumn{%
+  \typeout{WF:before=[\meaning\@deferlist]}%
+  \originalStart
+  \typeout{WF:top=[\meaning\@toplist]}%
+  \typeout{WF:bottom=[\meaning\@botlist]}%
+  \typeout{WF:waiting=[\meaning\@deferlist]}%
+  \typeout{WF:room=\the\@colroom}%
+}
+\edef\savedOutput{\the\output}\output{\savedOutput}
+\let\orig\@makecol\def\@makecol{\global\setbox0\copy\bx@B\orig}
+\begin{document}\noindent A\par
+\begin{figure}[ht]\noindent B\rule{2pt}{8pt}\write16{WF:B=\thepage}\end{figure}
+\begin{figure}[ht]\noindent C\rule{2pt}{48pt}\write16{WF:C=\thepage}\end{figure}
+
+\clearpage\noindent Z
+\end{document}

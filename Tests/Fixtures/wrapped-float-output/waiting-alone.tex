@@ -1,0 +1,18 @@
+\documentclass{article}\makeatletter\pagestyle{empty}
+\textheight=96pt
+\let\originalStart\@startcolumn
+\def\@startcolumn{%
+  \typeout{WF:before=[\meaning\@deferlist]}%
+  \originalStart
+  \typeout{WF:top=[\meaning\@toplist]}%
+  \typeout{WF:bottom=[\meaning\@botlist]}%
+  \typeout{WF:waiting=[\meaning\@deferlist]}%
+  \typeout{WF:room=\the\@colroom}%
+}
+\edef\savedOutput{\the\output}\output{\savedOutput}
+
+\begin{document}\noindent A\rule{2pt}{58pt}\par
+\begin{figure}[ht]\noindent C\rule{2pt}{48pt}\write16{WF:C=\thepage}\end{figure}
+
+\clearpage\noindent Z
+\end{document}

@@ -1,0 +1,10 @@
+\documentclass{article}
+\makeatletter
+\def\ps@outer{\ps@empty\def\@oddhead{Rail\hfil\thepage}\def\@oddfoot{\hfil Outside}}
+\def\ps@inner{\ps@empty\def\@oddfoot{\hfil\thepage\hfil}}
+\def\ps@other{\ps@empty\def\@oddhead{Head\hfil\thepage}}
+\pagestyle{outer}
+\edef\KeepOutput{\the\output}\output={\KeepOutput}
+\begin{document}
+\write16{WF:PRIOR:one}\mark{q}\clearpage\thispagestyle{inner}\noindent A\par\begin{figure}[ht]\noindent B\write16{WF:FLOAT:\thepage}\end{figure}\noindent C
+\end{document}

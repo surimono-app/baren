@@ -75,9 +75,9 @@ extension EngineJob {
         return nextStoredBoxID
     }
 
-    func appendStoredBox(_ box: StoredHorizontalBox, at source: SourcePoint) throws {
+    func appendStoredBox(_ box: StoredHorizontalBox, at source: SourcePoint, captureOutput: Bool = true) throws {
         knownBoxMaterials[box.material] = box
-        if try captureExplicitOutputBox(box, at: source) { return }
+        if captureOutput, try captureExplicitOutputBox(box, at: source) { return }
         try prepareExplicitOutputText(at: source)
         // Each occurrence has its own shipout. The unexpanded write tokens
         // belong to the stored box until it enters the page (possibly twice).

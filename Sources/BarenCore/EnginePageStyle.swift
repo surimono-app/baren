@@ -220,7 +220,8 @@ extension EngineJob {
         if localShipoutPageDepth != nil, let local = state.counts[0] { return local }
         if let shipped = io.shippingPage { return shipped }
         try advancePageProbe()
-        return pageProbe!.pageNumber
+        guard let pageProbe else { throw fail("Page counter unavailable outside a live layout or shipout") }
+        return pageProbe.pageNumber
     }
 
     func advancePageProbe() throws {
@@ -267,13 +268,25 @@ extension EngineJob {
                 guard let self else { throw BarenError("Float deferral outside its document") }
                 try self.deferNativeFloatRegister(register, at: source)
             }
-            pageProbe?.releaseStockFloatRegisters = { [weak self] registers in
+            pageProbe?.requireStockFloatOutput = { [weak self] held, vertical, source in
                 guard let self else { throw BarenError("Float output outside its document") }
-                try self.releaseNativeFloatRegisters(registers)
+                try self.requireStockFloatOutput(held: held, vertical: vertical, at: source)
+            }
+            pageProbe?.admitInTextFloatRegister = { [weak self] register, previous in
+                guard let self else { throw BarenError("Float placement outside its document") }
+                try self.admitInTextFloatRegister(register, after: previous)
+            }
+            pageProbe?.releaseStockFloatRegisters = { [weak self] registers, inText in
+                guard let self else { throw BarenError("Float output outside its document") }
+                try self.releaseNativeFloatRegisters(registers, inText: inText)
             }
             pageProbe?.needsNativeColumnOutput = { [weak self] queues in
                 guard let self else { throw BarenError("Page output outside its document") }
                 return try self.needsLiveNativeColumnOutput(queues)
+            }
+            pageProbe?.needsLiveColumnStart = { [weak self] in
+                guard let self else { throw BarenError("Column start outside its document") }
+                return try self.needsLiveColumnStart()
             }
             pageProbe?.applyNativeCustomOutput = { [weak self] column in
                 guard let self else { throw BarenError("Page output outside its document") }
@@ -376,6 +389,14 @@ extension EngineJob {
         }
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
+            if once, !inTwoColumns, (state.classHeadID ?? 0) < 0,
+               let id = try liveHeadingOverrideID("ps@" + name) {
+                // A named override on a live class page is a command,
+                // not preformatted running text. Resolve it at physical
+                // output, in the same group as its two fields.
+                emit(.classRunningHead(id, once: true))
+                return
+            }
             if once {
                 // Keep the control itself for a late check. A class may
                 // redefine this style between selection and shipout.
