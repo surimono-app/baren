@@ -126,6 +126,38 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages.last?.runs.map(\.text).joined(), "G")
     }
 
+    func testJapaneseFootnotesFollowBottomFloatsAndBottomFill() throws {
+        let cls = #"""
+        \ProvidesClass{probe}
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \def\footnoterule{\kern-2pt\hrule width20pt height1pt\kern1pt}
+        """#
+        let src = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \textwidth=345pt\textheight=120pt\onecolumn\parindent=0pt\baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\raggedbottom
+        \begin{document}
+        A\par
+        \begin{figure}[b]\noindent P\write16{ORDER:P}\par\end{figure}
+        C\insert\footins{\hbox{X}\write16{ORDER:X}\hbox{Y}}\par F\par G
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pTeX, .upTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": src, "probe.cls": cls],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.pages.count, 1)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            XCTAssertEqual(runs.map(\.text).joined(), profile.isJapanese ? "ACFGPXY" : "ACFGXYP")
+            let p = try XCTUnwrap(runs.first { $0.text == "P" })
+            let x = try XCTUnwrap(runs.first { $0.text == "X" })
+            XCTAssertEqual(p.ySP < x.ySP, profile.isJapanese)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ORDER:") },
+                           profile.isJapanese ? ["ORDER:P", "ORDER:X"] : ["ORDER:X", "ORDER:P"])
+        }
+    }
+
     func testActualSplitIsNotReplacedByMovingTheWholeNote() throws {
         for height in [70, 80] {
             XCTAssertThrowsError(try compileInsertions(#"""

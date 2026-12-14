@@ -262,7 +262,7 @@ extension EngineJob {
     private func installPageProbeIfNeeded() throws {
         if pageProbe == nil {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true,
-                                                  trackDVIBoxes: acceptsHDvipsPositions)
+                                                  trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
             attachBoxPackingObserver()
             var entryScope: StandardOutputEntryScope?
             pageProbe?.deferStockFloatRegister = { [weak self] register, source in

@@ -263,6 +263,7 @@ struct ParagraphLayout {
     let metrics: TeXFontMetrics
     var fontProfile: BarenFontProfile = .bundled
     private var trackDVIBoxes = false
+    private var japaneseOutput = false
 
     // A preamble may start the builder before package selection is final.
     mutating func startDVIBoxTracking() { trackDVIBoxes = true }
@@ -316,7 +317,7 @@ struct ParagraphLayout {
     private var outputFootnoteSkip: TeXGlue? { placesFootnotes ? packedSeparator.skip ?? footnoteSkip : nil }
     private var outputFootnoteHeight: Int64 {
         guard placesFootnotes, let last = columnFootnotes.last else { return 0 }
-        let lastDepth = bottomFloats.isEmpty ? min(last.unboxedDepth, activeMaxDepth) : 0
+        let lastDepth = bottomFloats.isEmpty || japaneseOutput ? min(last.unboxedDepth, activeMaxDepth) : 0
         return footnoteReserve - (footnoteSkip?.widthSP ?? 0) + (outputFootnoteSkip?.widthSP ?? 0) + packedSeparator.height - lastDepth
     }
     private var pageGoal = 155 * sp
@@ -924,12 +925,14 @@ struct ParagraphLayout {
 
     static func bundled() throws -> ParagraphLayout { try bundledStart.get() }
 
-    static func start(profile: BarenFontProfile, compactHandout: Bool = false, trackDVIBoxes: Bool = false) throws -> ParagraphLayout {
+    static func start(profile: BarenFontProfile, compactHandout: Bool = false, trackDVIBoxes: Bool = false,
+                      japaneseOutput: Bool = false) throws -> ParagraphLayout {
         var layout = try profile == .bundled
             ? bundled()
             : ParagraphLayout(metrics: StockTextFace.select(.regular, at: 10 * sp).metrics)
         layout.fontProfile = profile
         layout.trackDVIBoxes = trackDVIBoxes
+        layout.japaneseOutput = japaneseOutput
         layout.compactHandout = compactHandout
         return layout
     }
@@ -3100,11 +3103,16 @@ struct ParagraphLayout {
             all = all + above.flex + below.flex
             beforeBody = topFlex + above.flex
             if let skip = outputFootnoteSkip {
-                // The explicit newpage fill is before the notes and the
-                // tiny raggedbottom fill is after them.
-                let prefix = topFlex + above.flex + bodyFlex
+                // pLaTeX combines floats and inserts \@textbottom before
+                // unboxing \footins. LaTeX appends both after the notes.
+                var prefix = topFlex + above.flex + bodyFlex
+                if japaneseOutput {
+                    prefix = prefix + below.flex
+                    if raggedBottom { prefix.fil += 7 }
+                }
+                let margins = japaneseOutput ? above.height + below.height : 0
                 let set = PageGlueSet(delta: delta, flex: all)
-                packedFootnoteTop = try origin + columnTopGlue.widthSP + body + skip.widthSP + set.offset(prefix)
+                packedFootnoteTop = try origin + columnTopGlue.widthSP + body + margins + skip.widthSP + set.offset(prefix)
                 if delta != 0 { packedInsertionGlue = (set, prefix) }
             }
         }
@@ -3925,6 +3933,9 @@ struct ParagraphLayout {
             verticalPageSize = nil
         }
         if !floatOnly && !outputStarted { try startStandardOutput(at: breakPoint, dimensions: observed) }
+        if hasBody, nativeColumnDimensions == nil, japaneseOutput {
+            try placeMarginalFloats(at: index, breakPoint: breakPoint)
+        }
         if placesFootnotes {
             guard var y = packedFootnoteTop else { throw BarenError("Missing footnote packing position") }
             pages[index].appendContents(of: packedSeparator.page, x: left, y: y)
@@ -3941,7 +3952,9 @@ struct ParagraphLayout {
             try releaseStockFloatRegisters(inTextRegisters + margins, inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
-        if hasBody, nativeColumnDimensions == nil { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
+        if hasBody, nativeColumnDimensions == nil, !japaneseOutput {
+            try placeMarginalFloats(at: index, breakPoint: breakPoint)
+        }
         // Float-only columns use @makefcolumn, not @makecol. They retain
         // the surrounding output entry and do not reset maxdepth.
         if !floatOnly, nativeColumnDimensions == nil, let restoreStandardOutputMaximumDepth {
@@ -7028,7 +7041,7 @@ extension ParagraphLayout {
     /// Both float bodies and full-width introductions are inner vertical lists.
     /// The page builder for the outer columns resumes after measuring the box.
     private func internalVerticalBox(width: Int64) throws -> ParagraphLayout {
-        var child = try Self.start(profile: fontProfile)
+        var child = try Self.start(profile: fontProfile, japaneseOutput: japaneseOutput)
         child.enclosingLayouts = [self]
         child.observeBoxPacking = observeBoxPacking
         child.classDocument = true
@@ -7399,16 +7412,21 @@ extension ParagraphLayout {
         let below = try FloatListMetrics(bottomBoxes, active: floatGlues)
         let last = breakPoint.flatMap { $0.cut.boxes > 0 ? boxes[$0.cut.boxes - 1] : nil }
         let pageTop = top - firstBaselineOffset
-        let bodyHeight = packedBodyHeight(last, at: breakPoint, ifEmpty: 0) + outputFootnoteHeight
+        let bodyHeight = packedBodyHeight(last, at: breakPoint, ifEmpty: 0)
         var bodyFlex = (last?.cumulativeFlex ?? PageFlex()) + (breakPoint?.trailingFlex ?? PageFlex())
         if breakPoint?.bottomFill == true { bodyFlex.fil += sp }
-        if let skip = outputFootnoteSkip { try bodyFlex.add(skip) }
-        var all = above.flex + bodyFlex + below.flex
+        var noteFlex = PageFlex()
+        if let skip = outputFootnoteSkip {
+            try noteFlex.add(skip)
+            for note in columnFootnotes { try note.addUnboxedGlue(to: &noteFlex) }
+        }
+        var all = above.flex + bodyFlex + below.flex + noteFlex
         if raggedBottom { all.fil += 7 }
         var topFlex = PageFlex()
         try topFlex.add(columnTopGlue)
         all = all + topFlex
-        let adjustment = PageGlueSet(delta: packedColumnHeight - columnTopGlue.widthSP - above.height - bodyHeight - below.height, flex: all)
+        let adjustment = PageGlueSet(delta: packedColumnHeight - columnTopGlue.widthSP - above.height
+            - bodyHeight - outputFootnoteHeight - below.height, flex: all)
 
         var position = pageTop + columnTopGlue.widthSP, prefix = topFlex
         for (i, box) in topBoxes.enumerated() {
@@ -7420,6 +7438,10 @@ extension ParagraphLayout {
         placed.appendContents(of: body, x: 0, y: above.height)
         position = pageTop + columnTopGlue.widthSP + above.height + bodyHeight
         prefix = topFlex + above.flex + bodyFlex
+        if !japaneseOutput {
+            position += outputFootnoteHeight
+            prefix = prefix + noteFlex
+        }
         for (i, box) in bottomBoxes.enumerated() {
             let gap = i == 0 ? below.textGap : below.floatGap
             position += gap.widthSP
