@@ -44,12 +44,46 @@ def stock_display(assets, names=None):
         if requested == []:
             continue
         data = json.loads((assets/(database+".json")).read_text())
+        if requested is not None:
+            for name in requested:
+                if name not in data:
+                    raise ValueError("Unsupported TeX font or slot: " + name)
         fonts.update(data if requested is None else {name: data[name] for name in requested})
         notices.append((assets/license_name).read_text())
     return fonts, "\n\n".join(notices)
 
 
-def export(document, assets=ASSETS, *, bitmap_origin="metafont"):
+def local_display(document, names, path):
+    # The producer of a PageDocument cannot supply a file name or a font.
+    if path is not None:
+        if __package__:
+            from .newtx_catalog import load_catalog
+        else:
+            from newtx_catalog import load_catalog
+        catalog = load_catalog(path)
+    local = {name for name in names if name.startswith(("ntx", "rm-qhv", "ts1-qtm"))}
+    if not local:
+        return {}, ""
+    if path is None:
+        raise ValueError("NewTX display catalog required. See Notices/NewTX.md")
+    missing = local.difference(catalog["faces"])
+    if missing:
+        raise ValueError("Missing NewTX display face " + min(missing))
+    fonts = {name: catalog["faces"][name] for name in sorted(local)}
+    for page in document["pages"]:
+        for run in page["runs"]:
+            name = run.get("texFont")
+            if name not in fonts:
+                continue
+            face = fonts[name]
+            slot = run.get("texSlot")
+            if (type(slot) is not int or not 0 <= slot < len(face["paths"]) or face["paths"][slot] is None
+                    or (not face["paths"][slot] and run.get("text") not in face["slots"][slot])):
+                raise ValueError("Unavailable NewTX display slot in " + name)
+    return fonts, "\n\n" + catalog["notice"]
+
+
+def export(document, assets=ASSETS, *, bitmap_origin="metafont", newtx_catalog=None):
     if document.get("version") != 1 or document.get("units") != "sp" or not document.get("pages"):
         raise ValueError("Unsupported or empty Baren PageDocument")
     if bitmap_origin not in ("metafont", "dvipdfmx"):
@@ -75,7 +109,9 @@ def export(document, assets=ASSETS, *, bitmap_origin="metafont"):
     if "italic" in faces:
         names.add("cmti10")
     notice = (assets / "CMU-Fonts-OFL.txt").read_text()
-    cm = {}
+    cm, local_notice = local_display(document, names, newtx_catalog)
+    notice += local_notice
+    names.difference_update(cm)
     japanese_fonts = {run["japaneseFont"] for page in document["pages"] for run in page["runs"] if run.get("japaneseFont")}
     for metrics, family, marker in (({"jis", "min5", "min6", "min7", "min8", "min9", "min10", "upjisr-h","ujlreq","ujlreq-jidori"},"BarenJPMincho","__BAREN_JP_FONT__"),
                                     ({"jisg", "goth5", "goth6", "goth7", "goth8", "goth9", "goth10", "upjisg-h","ujlreqg","ujlreqg-jidori"},"BarenJPGothic","__BAREN_JP_GOTHIC__")):
@@ -86,7 +122,8 @@ def export(document, assets=ASSETS, *, bitmap_origin="metafont"):
     if japanese_fonts:
         notice += "\n\n" + (assets / "HaranoAji-OFL.txt").read_text()
     if names:
-        cm, stock_notice = stock_display(assets, sorted(names))
+        packaged, stock_notice = stock_display(assets, sorted(names))
+        cm.update(packaged)
         notice += "\n\n" + stock_notice
     html = html.replace("__BAREN_FONT_ARCHIVES__", font_archives(assets, names))
     html = html.replace("__BAREN_CM_DISPLAY__", json.dumps(cm, separators=(",", ":")).replace("<", r"\u003c"))
@@ -98,5 +135,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("input",type=Path); ap.add_argument("-o","--output",type=Path,required=True)
     ap.add_argument("--bitmap-origin", choices=("metafont", "dvipdfmx"), default="metafont")
+    ap.add_argument("--newtx-catalog", type=Path, action="append", default=[], help="Local NewTX display data")
     args = ap.parse_args()
-    args.output.write_text(export(json.loads(args.input.read_text()), bitmap_origin=args.bitmap_origin), encoding="utf-8")
+    if len(args.newtx_catalog) > 1:
+        ap.error("Supply one --newtx-catalog")
+    catalog = args.newtx_catalog[0] if args.newtx_catalog else None
+    if catalog and args.output.exists() and args.output.samefile(catalog):
+        ap.error("NewTX catalog and output refer to the same file")
+    result = export(json.loads(args.input.read_text()), bitmap_origin=args.bitmap_origin, newtx_catalog=catalog)
+    args.output.write_text(result, encoding="utf-8")

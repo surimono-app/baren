@@ -173,6 +173,9 @@ struct StockTextFace {
         // These are the discrete size specifications in ot1cmr.fd. A missing
         // optical size must be diagnosed before claiming stock-font fidelity.
         if case .computerModern(let name) = face {
+            if let metrics = try NewTXFonts.lookup(name) {
+                return StockTextFace(name: name, metrics: metrics)
+            }
             guard let physical = try catalog.get()[name] else { throw BarenError("Missing stock TFM: " + name) }
             return physical
         }
@@ -230,6 +233,9 @@ struct StockTextFace {
         if cork, let slot = CorkText.slot(for: scalar) { byte = slot }
         else if (32...126).contains(scalar.value) { byte = UInt8(scalar.value) }
         else { throw BarenError("Unsupported physical text input in " + name) }
+        guard !NewTXFonts.math.contains(name), !NewTXFonts.companion.contains(name) else {
+            throw BarenError("NewTX non-text fonts require an explicitly supported slot")
+        }
         guard name != TXTextRing.font else { throw BarenError("TX symbols require an explicitly supported slot") }
         guard !Self.amsTextNames.contains(name) else {
             throw BarenError("AMSa text requires an explicitly supported symbol slot")

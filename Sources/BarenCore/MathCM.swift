@@ -107,6 +107,7 @@ struct MathFont {
     }
 
     static func declaredMetrics(named name: String) throws -> TeXFontMetrics {
+        if let metrics = try NewTXFonts.lookup(name) { return metrics }
         if name.hasPrefix("cm") || ECTextFonts.names.contains(name) || EulerRomanText.names.contains(name) {
             if let math = try catalog.get()[name] { return math }
             if let text = try StockTextFace.catalog.get()[name] { return text.metrics }
@@ -123,7 +124,8 @@ struct MathFont {
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {
             return String(Unicode.Scalar(slot))
         }
-        guard ["rm-lm", "cmr", "cmbx", "cmti", "cmss"].contains(where: { name.hasPrefix($0) }) else { return "" }
+        guard NewTXFonts.ot1.contains(name) ||
+                ["rm-lm", "cmr", "cmbx", "cmti", "cmss"].contains(where: { name.hasPrefix($0) }) else { return "" }
         let literal: String
         switch slot {
         case 0...10: literal = ["Γ", "Δ", "Θ", "Λ", "Ξ", "Π", "Σ", "Υ", "Φ", "Ψ", "Ω"][Int(slot)]

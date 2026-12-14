@@ -700,8 +700,26 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 64480,
-      "sha256": "34e590a1f54c3c9802a441056d057ed5ab260995370ff424cf00a72667f988d4",
+      "bytes": 64843,
+      "sha256": "b2e6436763bf4a53c216aa702f25aa787fa7d586ef035dbca83e463dd99dde28",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/NewTX-display.json",
+      "bytes": 5249,
+      "sha256": "b878f8049f67a3a0c1286f58a114d4e71abd8d9d1e50756cdf71dc2c74c2c755",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/NewTX-metrics.json",
+      "bytes": 2677,
+      "sha256": "0bea28ff916ead0b4681a653f733c8f375912399a6a4a11c4e9ba5beb140020d",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/NewTX.md",
+      "bytes": 5424,
+      "sha256": "effd05e1cf7923d52bf8dcde20be1762a65a67ac4efec18a55cfd9b24a5a431e",
       "mode": "100644"
     },
     {
@@ -976,8 +994,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 6630,
-      "sha256": "aaed9e416f672d35a4df9bfbf74e2ca8d6b6058ad1b63fe79894d35b712dda04",
+      "bytes": 6655,
+      "sha256": "f56c526f8f38b2b0e413f190276b9f532c199c7714a58209afb0d1cb3751cb37",
       "mode": "100644"
     },
     {
@@ -1012,8 +1030,8 @@
     },
     {
       "path": "Sources/BarenCLI/main.swift",
-      "bytes": 21535,
-      "sha256": "578554fc9a610edd7b123245f6ae87a1018c72cc310e3ed961fd11a73784faf3",
+      "bytes": 21994,
+      "sha256": "973959a133981765f35abd4274f5cc394983267726626d65b0fd0eee19e74879",
       "mode": "100644"
     },
     {
@@ -1090,8 +1108,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 23528,
-      "sha256": "144a69dab969a8810ea10e8963de19b29d3e57f8a312cadfef1b933961b8187a",
+      "bytes": 23561,
+      "sha256": "bf9d156f51e54130ea5352623740a545467e37de207efb9d7840aab0a87b1a6b",
       "mode": "100644"
     },
     {
@@ -1161,9 +1179,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/DisplayCatalogDigest.swift",
+      "bytes": 3205,
+      "sha256": "1801393a4c86015eb88ef9f01dcb874b7de41c83f2aa17db0f074202995152a4",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 43018,
-      "sha256": "80954fedcaaa2f6022ef63984dc5980013927f3dc6fa1c960ecd4aded2167d54",
+      "bytes": 43878,
+      "sha256": "9b632cfee8492f8537a461dee1d3ff10fc55ed16a680a91daf876d5f8e873181",
       "mode": "100644"
     },
     {
@@ -1198,14 +1222,14 @@
     },
     {
       "path": "Sources/BarenCore/EncodedTextSymbols.swift",
-      "bytes": 8814,
-      "sha256": "1b69ede7347afb889cd45bc290a913f06e5beb9e43cd325413fd1ef12403d4fe",
+      "bytes": 9756,
+      "sha256": "e671f9968dfb0662473ff5c212ec1f99ab3b41942a381bb63284d8ae74a3c2c5",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 131530,
-      "sha256": "01fe2b9013e17de1f5717d11ef022f2042a4ef10c7669934e88cf1497a7f5d75",
+      "bytes": 132464,
+      "sha256": "15e38649b8c764268b0b845c1c84555399791ff4c6780c2d60996ee656b8b0e0",
       "mode": "100644"
     },
     {
@@ -1660,8 +1684,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontDeclarations.swift",
-      "bytes": 12779,
-      "sha256": "adf812b47ac0f93350086d435e1cd88b9896755d16dfec97d34ead55ad564cdb",
+      "bytes": 12835,
+      "sha256": "31e16a23adfdd9ef57ab223bfa73183ef8baf72346f46dd1f1fcc18a5b75f65d",
       "mode": "100644"
     },
     {
@@ -1678,8 +1702,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 21037,
-      "sha256": "0ea9a54c17b208209aa677eacbf3dae906d24b691b076835f415c61da1737459",
+      "bytes": 21176,
+      "sha256": "0b6e955102bae9dd5ea1b74c53d0cddfee0ed4eae254c18d04c5f1feaa1b4471",
       "mode": "100644"
     },
     {
@@ -1798,8 +1822,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 30742,
-      "sha256": "0e9e6c6b65b96fb0968788c6b4aab389bd0e5359c761b1f8645320f3a3177a05",
+      "bytes": 31756,
+      "sha256": "88cdd57a8dfb81513f87df5effe537a2c16c547207e1787d0624271f4c2ff846",
       "mode": "100644"
     },
     {
@@ -1846,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathDeclarations.swift",
-      "bytes": 5726,
-      "sha256": "d150a73945c19b49883c5663d5818bdead0ec8f4a38cc93da591e2b8a2c7d5d8",
+      "bytes": 6716,
+      "sha256": "45bf1c9864f7a89fb252a77762d8b597077046eb4e6db744e160910339e7a2c5",
       "mode": "100644"
     },
     {
@@ -2488,8 +2512,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 434493,
-      "sha256": "0d45b756c9d3e33db52b6e5c5c316d62295e98541e4fdbe197b806263f09deca",
+      "bytes": 434515,
+      "sha256": "eb779d742e98256127dffaca0da780b365533344c435434b8f81c42fefe83f27",
       "mode": "100644"
     },
     {
@@ -2530,8 +2554,8 @@
     },
     {
       "path": "Sources/BarenCore/MathCM.swift",
-      "bytes": 12947,
-      "sha256": "472ee976d64c1fd5dc09dd048afe80c29520bf966234018c3882508d309b75b8",
+      "bytes": 13068,
+      "sha256": "9ef39ad55519f47ce41ecccf8164dde1c356677dd11d11aa223599f31b833488",
       "mode": "100644"
     },
     {
@@ -2574,6 +2598,18 @@
       "path": "Sources/BarenCore/NativeParagraphLineMaterial.swift",
       "bytes": 3256,
       "sha256": "2855d19250e98c2c36b20315adf1275ac9694c9997592cf3c7db09968ef0c467",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/NewTXDisplayCatalog.swift",
+      "bytes": 2338,
+      "sha256": "906b0b3bdc01a240cec30f470b0cd219f3aa0d5d2c84c9b0a64b79e44a78ebab",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/NewTXMetrics.swift",
+      "bytes": 3349,
+      "sha256": "1e3e4b3e27dd6fb6ea4b366dc20f2519f23dc78910ac7eb690667274bcae144e",
       "mode": "100644"
     },
     {
@@ -2680,8 +2716,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1432745,
-      "sha256": "6bebeb1af075ef682e574cc9c2588c93d8d130e6b97ad8c7f62ce984fccc7ce0",
+      "bytes": 1567808,
+      "sha256": "b40b059d54e9d3223d9ae0b952392b8610306eca27fa9b6dbf2479152ffae76a",
       "mode": "100644"
     },
     {
@@ -2796,6 +2832,12 @@
       "path": "Sources/BarenCore/Resources/BarenLatinModernDisplay.json",
       "bytes": 12745737,
       "sha256": "d12f6299f6d335b177b8f4594dabb7d3bbbbe5058c77c49718035c506e66c0a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
+      "bytes": 94095,
+      "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c",
       "mode": "100644"
     },
     {
@@ -4696,8 +4738,8 @@
     },
     {
       "path": "Sources/BarenCore/TextFontProfile.swift",
-      "bytes": 13859,
-      "sha256": "8f6199afa93ad9cec112f2b63977e18f785da9ef3b7a97fb2c97d7cdf672734d",
+      "bytes": 14190,
+      "sha256": "06f76bdb15f1a9809f8254c811da2d8de85d0f7c9d5521ae37722770be4f3263",
       "mode": "100644"
     },
     {
@@ -4786,8 +4828,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 4826,
-      "sha256": "f3c226b54bdce536824c72dd7e1a3e52a0a855c9bbb6b8a94743f1c37541655b",
+      "bytes": 4963,
+      "sha256": "b4f622409fc7b11d9c2624534c894a660ebc58a13035e289d1271e4400ab8ca3",
       "mode": "100644"
     },
     {
@@ -5980,8 +6022,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathAccentDeclarationTests.swift",
-      "bytes": 3163,
-      "sha256": "5dc09bdca055bd0a483b4a2b3fea7d81eb251a88f8884cc3a66b72372e7a83b7",
+      "bytes": 4418,
+      "sha256": "e4713d20a6d9576cff420b78e042a5c4185e7903043f77663416a9e4a6ffb20d",
       "mode": "100644"
     },
     {
@@ -6174,6 +6216,30 @@
       "path": "Tests/BarenCoreTests/NativeShiftedParagraphTests.swift",
       "bytes": 4734,
       "sha256": "27b3f7f52f5b11f71d2a3f7ac73cb0c565977d79fa4439f1866bdde116b503c5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NewTXDeclarationTests.swift",
+      "bytes": 3694,
+      "sha256": "92dd1c84bd2a401af1f847e0c61e1c96f8842e07e2246f7daea127d925184238",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NewTXDisplayCatalogTests.swift",
+      "bytes": 1115,
+      "sha256": "ca022f8ca63672db412f97baae5e2102bb58041bcea1abf29b50ecbf6202751a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NewTXMetricsTests.swift",
+      "bytes": 3477,
+      "sha256": "e1dd5348f99112ff8106c43ba721f76006d9f3d9d6bffd21e610927bb0c5cd98",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NewTXPhysicalTests.swift",
+      "bytes": 2554,
+      "sha256": "51bedfb98916ef280543f942c682634ec981b3134bf6b8759062810c28019aed",
       "mode": "100644"
     },
     {
@@ -37269,6 +37335,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/build_newtx_display.py",
+      "bytes": 5442,
+      "sha256": "66b594986bc5462198355784b32c40a783baa447afd31801178bc29ddb3665ba",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/build_newtx_metrics.py",
+      "bytes": 2376,
+      "sha256": "75b43b51b2e4417771e3670f28d8b77fd6b85f58ebbcc40fd858f4c4d51480b9",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/build_playground.py",
       "bytes": 7739,
       "sha256": "ede3047320b1ec94ba7b1cb0ee6345b719549dbe49b27ed901976fffbce6348e",
@@ -37401,6 +37479,18 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/newtx_catalog.py",
+      "bytes": 690,
+      "sha256": "9229f3bc8bc12fb0b17afcb0356bd0756058ca9fde60cc2bb7681fc07a30da8d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/newtx_vf.py",
+      "bytes": 3636,
+      "sha256": "c7ea1268d1eb5473c3cfd34d98b3d977ae2c68852133e9547c022c5ba41d09de",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/observe_landscape_output.py",
       "bytes": 7324,
       "sha256": "d73a81aa3a6c3a542fac811c7bd15fdc122dc039507ffb0519af79dac16bbfbe",
@@ -37420,14 +37510,14 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 10758,
-      "sha256": "12a3e3a28163e0ccf519355a1758acd182d44c536f50160dd95f24ce2e01bbec",
+      "bytes": 13504,
+      "sha256": "35a6520769f874a11860d06cecb33d355fcc5876a8e565853190525de62307c6",
       "mode": "100755"
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 6104,
-      "sha256": "71834a8e46f070e66cf0bb7e28c4f83c4f919d158fdd9dc6a5e33620e710a190",
+      "bytes": 8223,
+      "sha256": "775d776655bd5b127dfa8440a234fde93f1413c3ab73c689ef4e4d914a796887",
       "mode": "100644"
     },
     {
@@ -37509,6 +37599,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tools/test_newtx_display.py",
+      "bytes": 5036,
+      "sha256": "4b45d3430071b928f969f3c3bc39495970f23846ecd4681bed46ba9575e886e5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_newtx_vf.py",
+      "bytes": 2000,
+      "sha256": "7e46ff9cd9774568fd1597720b665dd405e7468524f1b7a786f4e70d7704ea06",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/test_packed_resources.py",
       "bytes": 4085,
       "sha256": "8e1db63672c455038a7446112b8d288f39be4e35285bb0a6fb83d32f86406f14",
@@ -37552,8 +37654,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 53690,
-      "sha256": "5d722591cbcbad8c8b492d91f74735338d0d2d0863bdbf221cee3485c3d0f90f",
+      "bytes": 54392,
+      "sha256": "b2614ff279c249a82383fe034d6e15abe2c10b2092e52b235e1f9bc038b91b97",
       "mode": "100644"
     },
     {
@@ -38106,6 +38208,12 @@
       "path": "Tools/verify_native_shifted_paragraphs.py",
       "bytes": 4048,
       "sha256": "253b927c1c2447097eb4879df3b480e16a1be21245a9beb341b824eefee7580a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_newtx_export.py",
+      "bytes": 4105,
+      "sha256": "828c2edff2df477c6f207b37257ffaa236785f256d50e91737adb4e2e5946a77",
       "mode": "100644"
     },
     {

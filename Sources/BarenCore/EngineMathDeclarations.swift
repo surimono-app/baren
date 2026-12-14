@@ -45,21 +45,39 @@ extension EngineJob {
         guard target.count == 1, let name = target[0].symbol.name, !name.isEmpty else {
             throw fail("Expected a math accent control sequence")
         }
-        let cls = try declaredMathClass(argument())
-        let family = try mathFamily(named: textArg())
+        let type = try argument()
+        let cls = try declaredMathClass(type)
+        let familyName = try textArg()
+        let family = try mathFamily(named: familyName)
         guard (0...15).contains(family) else { throw fail("Math accent family exceeds four bits") }
         let slot = try scanArgument(argument()) { try eightBitCharacterCode() }
         let symbol = target[0].symbol
         let hidden = controlToken(name + " ")
-        // LaTeX keeps the primitive and its digits in the hidden robust
-        // command. Only an existing accent can be replaced in that slot.
-        if !availableForDefinition(hidden.symbol) {
-            guard case .macro(let previous)? = getMeaning(hidden),
-                  previous.body.first?.symbol == .control("mathaccent") else {
+        // The format searches the printed meaning of the robust command.
+        // amsmath installs \mathaccentV in place of the kernel primitive.
+        let replacing = !availableForDefinition(hidden.symbol)
+        if replacing {
+            guard try meaning(of: hidden).contains("mathaccent") else {
                 throw fail("Math accent implementation is already defined: " + name)
             }
         } else if !availableForDefinition(symbol) {
             throw fail("Math accent is already defined: " + name)
+        }
+        let setter = controlToken("set@mathaccent")
+        if isDefined(setter.symbol) {
+            // Keep a package's setter on the input stack. Pass the symbol
+            // register, the control sequence, the original class argument
+            // and two hex digits. Its own \xdef and \MakeRobust take effect.
+            let hex = String(slot, radix: 16, uppercase: true)
+            let digits = symbolList((slot < 16 ? "0" : "") + hex, point)
+            let open = TeXToken(symbol: .character("{", 1), point: point)
+            let close = TeXToken(symbol: .character("}", 2), point: point)
+            beginGroup(.semiSimple, semi: true)
+            if replacing { assign(hidden.symbol, .undefined, global: false) }
+            var tokens = [setter, controlToken("sym" + familyName), target[0], open]
+            tokens += type + [close, open] + digits + [close, controlToken("endgroup")]
+            try push(tokens)
+            return
         }
         let value = cls << 12 | family << 8 | slot
         let code = String(value, radix: 16, uppercase: true)

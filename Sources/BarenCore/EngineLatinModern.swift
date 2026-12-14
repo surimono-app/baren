@@ -49,7 +49,8 @@ extension EngineJob {
 
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
         isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "cmtt" ||
-            family == "msa" || family == "eur" || family == TXTextRing.font
+            family == "msa" || family == "eur" || family == TXTextRing.font ||
+            NewTXFonts.declarations[family] != nil
     }
 
     static func isStockTextFamily(_ family: String) -> Bool {
@@ -62,6 +63,12 @@ extension EngineJob {
     }
 
     func declaredTextFace(_ physical: String, family: String) throws -> BarenFontFace {
+        if let supported = NewTXFonts.declarations[family] {
+            guard supported["OT1"]?.contains(physical) == true else {
+                throw fail("Unavailable NewTX text font mapping: " + family + "/" + physical)
+            }
+            return .computerModern(physical)
+        }
         if family == TXTextRing.font || physical == TXTextRing.font {
             guard family == TXTextRing.font, physical == TXTextRing.font else {
                 throw fail("Unavailable TX symbol font mapping")
@@ -327,6 +334,17 @@ extension EngineJob {
         // same key does not. See latex.ltx's do@subst@correction.
         if seen.isEmpty, let cached = selectedLatinFonts[key] { return cached }
         let result = try resolveLatinFont(descriptor, at: size, seen: seen)
+        let fields = descriptor.split(separator: "/")
+        // Validate the result of substitutions as well as direct requests.
+        if fields.count == 4 {
+            let families = NewTXFonts.declarations[String(fields[1])]
+            if families != nil || NewTXFonts.names.contains(result.name) {
+                guard fontProfile == .computerModern,
+                      families?[String(fields[0])]?.contains(result.name) == true else {
+                    throw fail("Unavailable NewTX font mapping: " + descriptor + " -> " + result.name)
+                }
+            }
+        }
         knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
         try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
         // NFSS keeps an already loaded encoding/family/series/shape/size
@@ -554,7 +572,8 @@ extension EngineJob {
         let descriptors = Set(selected.values.filter { descriptor in
             let fields = descriptor.split(separator: "/")
             return fields.count == 4 && (Self.isLatinModernFamily(String(fields[1])) ||
-                (parameters.usesComputerModern && fontShapeSpecifications[descriptor] != nil))
+                (parameters.usesComputerModern &&
+                 (NewTXFonts.declarations[String(fields[1])] != nil || fontShapeSpecifications[descriptor] != nil)))
         })
         guard !descriptors.isEmpty else { return }
         let size = state.dimensions["fontsize", default: 655360]

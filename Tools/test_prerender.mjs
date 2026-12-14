@@ -16,6 +16,17 @@ const doc = {version: 1, units: 'sp', pages: [
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
 
+test('NewTX fonts require a verified local catalog even for previously exported HTML', async () => {
+  const input = structuredClone(doc);
+  Object.assign(input.pages[0].runs[0], {text:'A', texFont:'ntx-Regular-tlf-ot1', texSlot:65});
+  input.newTXCatalog = import.meta.url;
+  const untrusted = '<script>window.BarenCM={"ntx-Regular-tlf-ot1":{}}</script>' + wrap(input);
+  await assert.rejects(prerenderHTML(untrusted), /NewTX display catalog required/);
+  const options = {newTXCatalog:new URL(import.meta.url)};
+  await assert.rejects(prerenderHTML(untrusted, options), /Unexpected NewTX/);
+  await assert.rejects(prerenderHTML(wrap(doc), options), /Unexpected NewTX/);
+});
+
 test('embedded pages exchange host print settings through the DOM and restore the original CSS', async () => {
   const element = () => ({
     children:[], dataset:{}, style:{}, setAttribute(){},
@@ -781,7 +792,7 @@ test('the TX text ring uses the bundled path and no other TX symbol slots', asyn
 
 test('unsupported physical fonts and slot numbers report deterministic diagnostics', async () => {
   for (const [texFont, texSlot, text] of [['unknown', 12, 'x'], ['cmex10', 128, 'x'],
-                                         ['__proto__', 0, 'x']]) {
+                                         ['__proto__', 0, 'x'], ['constructor', 0, 'x']]) {
     await assert.rejects(prerenderHTML(wrap(glyphDocument([{...wordRun, text, texFont, texSlot}]))),
                          /Unsupported (TeX font or slot|logical text)/);
   }

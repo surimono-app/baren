@@ -5,6 +5,10 @@
     "LICENSE",
     "Notices/README.md",
     "Notices/CM-math-metrics.md",
+    "Notices/NewTX.md",
+    "Notices/NewTX-metrics.json",
+    "Notices/PSNFSS-Times/GUST-FONT-LICENSE.txt",
+    "Notices/LPPL-1.3c.tex",
     "Notices/EC/README.md",
     "Notices/Japanese-class-fonts.md",
     "Notices/PSNFSS-Times/README-PSNFSS.txt",
@@ -137,6 +141,12 @@
       "symbol": "BarenCompanionMetrics_bin",
       "bytes": 147456,
       "sha256": "2a2f76a26206a87701c97bc55a9c2f951c74459dbabec695073d03680b286b17"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
+      "symbol": "BarenNewTXMetrics_bin",
+      "bytes": 94095,
+      "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c"
     },
     {
       "path": "Sources/BarenCore/Resources/barenbold.tfm",

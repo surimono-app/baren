@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Materialize Baren's SVG pages and @page rules without a browser or network. */
-import {readFile, writeFile, mkdtemp, rm, rename, stat} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {open, readFile, writeFile, mkdtemp, rm, rename, stat} from "node:fs/promises";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import vm from "node:vm";
@@ -65,6 +66,52 @@ class Element {
   }
 }
 
+async function readNewTX(path) {
+  // Read at most one extra byte. The path must come from the caller, never
+  // from manuscript data or font scripts in a previously exported page.
+  const file = await open(path, "r");
+  const length = 3136599;
+  const data = Buffer.alloc(length + 1);
+  let total = 0;
+  try {
+    while (total < data.length) {
+      const {bytesRead} = await file.read(data, total, data.length - total, null);
+      if (!bytesRead) break;
+      total += bytesRead;
+    }
+  } finally {
+    await file.close();
+  }
+  const bytes = data.subarray(0, total);
+  if (total !== length || createHash("sha256").update(bytes).digest("hex") !==
+      "b27011d8cfa9896ebddf21bef96951240d15e43581f7bc33f3f8b8801b2b802b") {
+    throw new Error("Unexpected NewTX display catalog. See Notices/NewTX.md");
+  }
+  return JSON.parse(bytes.toString("utf8"));
+}
+
+function addNewTX(cm, document, physicalFonts, catalog) {
+  const local = [...physicalFonts].filter(name => /^(?:ntx|rm-qhv|ts1-qtm)/.test(name));
+  if (!local.length) return "";
+  if (!catalog) throw new Error("NewTX display catalog required. See Notices/NewTX.md");
+  for (const name of local) {
+    if (!Object.hasOwn(catalog.faces, name)) throw new Error("Missing NewTX display face " + name);
+    cm[name] = catalog.faces[name];
+    physicalFonts.delete(name);
+  }
+  for (const page of document.pages) {
+    for (const {texFont, texSlot, text} of page.runs) {
+      if (!Object.hasOwn(catalog.faces, texFont)) continue;
+      const face = catalog.faces[texFont];
+      if (!Number.isInteger(texSlot) || texSlot < 0 || texSlot >= face.paths.length ||
+          face.paths[texSlot] == null || (!face.paths[texSlot] && !Object.hasOwn(face.slots[texSlot], text))) {
+        throw new Error("Unavailable NewTX display slot in " + texFont);
+      }
+    }
+  }
+  return "\n" + catalog.notice;
+}
+
 export async function prerenderHTML(inputHTML, options = {}) {
   // Only the PageDocument is read from the input. Its \u003c escapes, made by
   // both the Swift and Python exporters, keep embedded '</script>' in JSON data.
@@ -90,12 +137,13 @@ export async function prerenderHTML(inputHTML, options = {}) {
   const fontArchives = ecOriginal ? '<details class="screen-only"><summary>Font sources</summary><p>' +
     '<a download="EC-Original.zip" href="data:application/zip;base64,' + ecOriginal.toString("base64") + '">' +
     'Original EC font distribution and license (ZIP)</a></p></details>' : '';
-  const cm = {};
+  const cm = Object.create(null);
   // Rebuild the display catalog from trusted assets, just as Swift does.
   if (physicalFonts.delete("txsy")) {
     cm.txsy = JSON.parse(await readFile(new URL("BarenTXRing.json", resources), "utf8"));
   }
-  let notices = license;
+  const local = options.newTXCatalog == null ? null : await readNewTX(options.newTXCatalog);
+  let notices = license + addNewTX(cm, pageDocument, physicalFonts, local);
   for (const [file, notice, accepts] of [
     ["cm-display.json", "AMS-Fonts-OFL.txt", name => !/^(?:ec|tc|ptm|ppl|(?:rm-)?lm)/.test(name)],
     ["BarenCompanionDisplay.json", "EC-Fonts-License.txt", name => name.startsWith("tc")],
@@ -107,7 +155,10 @@ export async function prerenderHTML(inputHTML, options = {}) {
     const requested = [...physicalFonts].filter(accepts);
     if (!requested.length) continue;
     const catalog = JSON.parse(await readFile(new URL(file, resources), "utf8"));
-    for (const name of requested) cm[name] = catalog[name];
+    for (const name of requested) {
+      if (!Object.hasOwn(catalog, name)) throw new Error("Unsupported TeX font or slot: " + name);
+      cm[name] = catalog[name];
+    }
     notices += "\n" + await readFile(new URL(notice, resources), "utf8");
   }
   let template = baseTemplate;
@@ -179,9 +230,14 @@ export async function prerenderHTML(inputHTML, options = {}) {
 }
 
 async function main(args) {
-  if (![3, 5].includes(args.length) || args[1] !== "-o" ||
-      (args.length === 5 && args[3] !== "--bitmap-origin")) {
-    throw new Error("Usage: node Tools/prerender.mjs INPUT.html -o OUTPUT.html [--bitmap-origin metafont|dvipdfmx]");
+  const options = {};
+  const usage = "Usage: node Tools/prerender.mjs INPUT.html -o OUTPUT.html [--bitmap-origin metafont|dvipdfmx] [--newtx-catalog FILE]";
+  if (args.length < 3 || args[1] !== "-o") throw new Error(usage);
+  for (let i = 3; i < args.length; i += 2) {
+    if (!args[i + 1]) throw new Error(usage);
+    if (args[i] === "--bitmap-origin" && options.bitmapOrigin == null) options.bitmapOrigin = args[i + 1];
+    else if (args[i] === "--newtx-catalog" && options.newTXCatalog == null) options.newTXCatalog = args[i + 1];
+    else throw new Error(usage);
   }
   const [source, , target] = args;
   const existing = await stat(target).catch(err => {
@@ -192,7 +248,13 @@ async function main(args) {
   if (existing && existing.ino === input.ino && existing.dev === input.dev) {
     throw new Error("Input and output refer to the same file");
   }
-  const result = await prerenderHTML(await readFile(source, "utf8"), {bitmapOrigin: args[4]});
+  if (existing && options.newTXCatalog) {
+    const sourceFont = await stat(options.newTXCatalog);
+    if (sourceFont.ino === existing.ino && sourceFont.dev === existing.dev) {
+      throw new Error("NewTX catalog and output refer to the same file");
+    }
+  }
+  const result = await prerenderHTML(await readFile(source, "utf8"), options);
   const temporary = await mkdtemp(path.join(path.dirname(path.resolve(target)), ".baren-static-"));
   try {
     const filename = path.join(temporary, "output.html");

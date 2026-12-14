@@ -5681,7 +5681,7 @@ struct ParagraphLayout {
             }
         }
         word.fragments.append(Fragment(encodedGlyph: glyph, role: role, font: face.font, text: "",
-                                       source: point, link: nil, size: size, width: glyph.width))
+                                       source: point, link: nil, size: glyph.explicitSize ?? size, width: glyph.width))
         word.width += glyph.width
         word.height = max(word.height, glyph.height)
         word.depth = max(word.depth, glyph.depth)

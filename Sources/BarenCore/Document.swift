@@ -617,6 +617,14 @@ public enum Baren {
     }
 
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws -> String {
+        try html(document, newTX: nil, psnfssTimes: psnfssTimes, bitmapOrigin: bitmapOrigin)
+    }
+
+    /// Use a caller-supplied local catalog for NewTX glyphs. No font files
+    /// are located or opened on behalf of a TeX input.
+    public static func html(_ document: PageDocument, newTX: NewTXDisplayCatalog?,
+                            psnfssTimes: PSNFSSTimesPrintCatalog? = nil,
+                            bitmapOrigin: BarenBitmapOrigin = .metafont) throws -> String {
         // A caller may have decoded and edited the link table. Recompute
         // its device rectangles from the actual paint order before handing
         // a hit area to the DOM, even for repeated links to the same name.
@@ -674,6 +682,13 @@ public enum Baren {
                 return font.hasPrefix("tc") ? "BarenCompanionDisplay" : "cm-display"
             }
             var packaged = cmNames
+            let local = packaged.intersection(NewTXFonts.names)
+            if !local.isEmpty {
+                guard let newTX else { throw BarenError("NewTX display catalog required. See Notices/NewTX.md") }
+                used = try newTX.displayFaces(local, in: document)
+                notice += "\n\n" + newTX.notice
+                packaged.subtract(local)
+            }
             if packaged.remove(TXTextRing.font) != nil {
                 for page in document.pages {
                     for run in page.runs where run.texFont == TXTextRing.font {
