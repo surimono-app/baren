@@ -3,6 +3,7 @@
 public enum OuterAdjustmentNode: Sendable {
     case penalty(Int64)
     case glue(TeXGlue)
+    case zeroHeightRule(Int)
 }
 
 extension EngineJob {
@@ -36,8 +37,11 @@ extension EngineJob {
                 case let .glue(glue, nil):
                     if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
                     material?.append(.glue(glue))
+                case let .rule(nil, 0, 0, source):
+                    if material == nil { material = penalties.map(OuterAdjustmentNode.penalty) }
+                    material?.append(zeroHeightAdjustmentRule(at: source))
                 default:
-                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue", at: point)
+                    throw fail("Outer paragraph vertical adjustments support only penalties and plain glue, or zero-height running rules", at: point)
                 }
             }
             if let material { emit(.outerParagraphMaterial(box.id, material, point)) }

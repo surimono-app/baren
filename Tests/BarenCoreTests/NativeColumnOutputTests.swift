@@ -113,6 +113,34 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testExplicitPageStarredSpaceMaintainsThePreviousBoxDepth() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\pagestyle{empty}
+        \begin{document}
+        \edef\KeepOutput{\the\output}
+        \output={\shipout\box255}\hbox{Ag}\vspace*{8pt}\hbox{B}\penalty-10000
+        \output=\expandafter{\KeepOutput}
+        \end{document}
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "AgB")
+        XCTAssertEqual(try XCTUnwrap(runs.last).ySP - XCTUnwrap(runs.first).ySP, 20 * 65536)
+    }
+
+    func testLeadingStarredSpacePrecedesAnInTextFloatInWrappedOutput() throws {
+        let before = #"\edef\KeepOutput{\the\output}\output={\KeepOutput}"#
+        let body = #"\begin{figure}[ht]\noindent B\end{figure}\noindent C"#
+        var positions: [[Int64]] = []
+        for amount in [0, 13] {
+            let document = try inTextColumn(#"\vspace*{\#(amount)pt}"# + body, before: before)
+            let runs = try XCTUnwrap(document.pages.first).runs
+            XCTAssertEqual(document.pages.count, 1)
+            XCTAssertEqual(runs.map(\.text).joined(), "BC")
+            positions.append(runs.map(\.ySP))
+        }
+        XCTAssertEqual(positions[1], positions[0].map { $0 + 13 * 65536 })
+    }
+
     private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
         try inTextProject(body, action: action, before: before).document
     }

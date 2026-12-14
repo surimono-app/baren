@@ -1085,6 +1085,12 @@ struct ParagraphLayout {
                 }
                 return
             case .removeLastPenalty: return // The actual contribution tail is not a penalty.
+            case .beginFloat where pendingNativeSourceContributions[pendingNativeSourceIndex...]
+                .allSatisfy({ $0.verticalSkipGlue != nil }):
+                try drainPendingNativeSourceContributions()
+                guard pendingNativeSourceTail == nil else {
+                    throw BarenError("A float cannot start before pending native source glue")
+                }
             case .nonDiscardableSpace, .directShipout, .beginCenter, .endCenter,
                  .beginSection, .endSection, .heading, .header,
                  .displayMath, .spacedDisplayMath, .configuredDisplayMath, .beginDisplayMath,
@@ -6184,6 +6190,15 @@ struct ParagraphLayout {
                         switch node {
                         case let .glue(glue):
                             try insertVerticalGlue(glue)
+                        case let .zeroHeightRule(id):
+                            // The adjustment does not change prev_depth
+                            // for the next baseline in the paragraph.
+                            let previous = previousDepthOverride ?? previousLine?.depth ?? -1000 * sp
+                            let rule = StoredHorizontalBox(id: id, mathDirection: false, material: id, writes: [],
+                                representedVerticalNodeType: 3, hasRunningRuleWidth: true,
+                                width: 0, height: 0, depth: 0)
+                            try appendReturnedOutputBox(rule, writes: [:], at: point)
+                            previousDepthOverride = previous
                         case let .penalty(penalty):
                             // LaTeX reserves values below -10000 for its special
                             // output protocol (holdpg, clearpage and insertions).

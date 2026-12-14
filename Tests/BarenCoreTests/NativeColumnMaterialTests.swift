@@ -145,8 +145,66 @@ final class NativeColumnMaterialTests: XCTestCase {
         XCTAssertEqual(first.packedHeight, second.packedHeight)
     }
 
-    func testStarredSpaceRemainsExplicitlyIncomplete() throws {
-        let (columns, _) = try capture(#"\vspace*{2pt}\noindent A\par"#)
-        XCTAssertFalse(try XCTUnwrap(columns.first).unsupportedReasons.isEmpty)
+    func testStarredSpaceRestoresDepthAndIgnoresAFollowingSecondSpace() throws {
+        let (_, vertical) = try capture(#"\noindent Ag\par\vspace*{8pt}\noindent C\par"#)
+        let lines = vertical.pages.flatMap(\.runs)
+        XCTAssertEqual(try XCTUnwrap(lines.last).ySP - XCTUnwrap(lines.first).ySP, 20 * 65536)
+        let (_, plain) = try capture(#"\noindent Ag Bg\par"#)
+        let (_, adjusted) = try capture(#"\noindent Ag \vspace*{8pt} Bg\par"#)
+        XCTAssertEqual(try XCTUnwrap(adjusted.pages.last?.runs.last).xSP, try XCTUnwrap(plain.pages.last?.runs.last).xSP)
+    }
+
+    func testStarredSpaceMigratesAfterItsLinePreservingDescenderDepth() throws {
+        let (columns, document) = try capture(#"\noindent Ag\vspace*{8pt}Bg\par\noindent C\par"#)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty, "\(column.unsupportedReasons)")
+        let i = try XCTUnwrap(column.nodes.firstIndex { if case .line = $0 { return true }; return false })
+        guard column.nodes.count > i + 4, case .box(let rule) = column.nodes[i+1],
+              case .penalty(10_000) = column.nodes[i+2], case .glue(let skip, _) = column.nodes[i+3],
+              case .glue(let end, _) = column.nodes[i+4] else {
+            return XCTFail("Missing adjustment after the first line")
+        }
+        XCTAssertTrue(rule.box.hasRunningRuleWidth)
+        XCTAssertEqual(rule.box.representedVerticalNodeType, 3)
+        XCTAssertEqual(skip.widthSP, 8 * 65536)
+        XCTAssertEqual(end, TeXGlue())
+        let runs = document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "AgBgC")
+        let first = try XCTUnwrap(runs.first).ySP
+        XCTAssertTrue(runs.dropLast().allSatisfy { $0.ySP == first })
+        XCTAssertEqual(try XCTUnwrap(runs.last).ySP - first, 20 * 65536)
+    }
+
+    func testStarredSpaceStaysOnTheSourceLineOfAPackedParagraph() throws {
+        let (_, document) = try capture(#"\setbox4=\vbox{\hsize=50pt A\vspace*{4pt}B\par C}\noindent\box4\par"#)
+        let runs = document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "ABC")
+        let first = try XCTUnwrap(runs.first).ySP
+        XCTAssertTrue(runs.dropLast().allSatisfy { $0.ySP == first })
+        XCTAssertEqual(try XCTUnwrap(runs.last).ySP - first, 16 * 65536)
+    }
+
+    func testStarredSpaceRetainsItsRulePenaltyAndGlueAtPageTop() throws {
+        let (columns, document) = try capture(#"\vspace*{2pt plus1pt minus.5pt}\noindent A\par"#)
+        let column = try XCTUnwrap(columns.first)
+        XCTAssertTrue(column.unsupportedReasons.isEmpty, "\(column.unsupportedReasons)")
+        let i = try XCTUnwrap(column.nodes.firstIndex {
+            if case .box(let item) = $0 { return item.box.representedVerticalNodeType == 3 }
+            return false
+        })
+        guard i > 0, column.nodes.count > i + 3, case .glue(let top, _) = column.nodes[i-1],
+              case .box(let item) = column.nodes[i], case .penalty(10_000) = column.nodes[i+1],
+              case .glue(let skip, _) = column.nodes[i+2], case .glue(let end, _) = column.nodes[i+3] else {
+            return XCTFail("Incomplete starred vertical space")
+        }
+        XCTAssertEqual(top.widthSP, 10 * 65536)
+        XCTAssertEqual(item.box.height, 0)
+        XCTAssertEqual(item.box.depth, 0)
+        XCTAssertTrue(item.box.hasRunningRuleWidth)
+        XCTAssertEqual(skip.widthSP, 2 * 65536)
+        XCTAssertEqual(skip.stretch.amountSP, 65536)
+        XCTAssertEqual(skip.shrink.amountSP, 32768)
+        XCTAssertEqual(end, TeXGlue())
+        XCTAssertTrue(document.pages.flatMap(\.rules).isEmpty)
     }
 }

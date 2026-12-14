@@ -157,6 +157,10 @@ extension EngineJob {
                 if name == "par" { break }
                 if name == "vspace" {
                     let starred = try takeStar()
+                    if starred, !usesBuiltinDocumentClass {
+                        try push([controlToken("baren@starredadjust")] + braceKeyArgument(try argument()))
+                        continue
+                    }
                     let spacing = try scanArgument(argument()) { try readGlue() }
                     trailingSpace.append((starred, spacing, token.point))
                     continue
@@ -337,6 +341,38 @@ extension EngineJob {
         if try captureExplicitOutput(contents, at: point) { return }
         let outerDepth = pageProbe?.currentPreviousDepth ?? (-1000 * 65536)
         try appendUnboxedVerticalNodes(contents, restoringPreviousDepth: outerDepth, at: point)
+    }
+
+    func zeroHeightAdjustmentRule(at point: SourcePoint) -> OuterAdjustmentNode {
+        let rule = horizontalRuleBox(width: nil, height: 0, depth: 0, at: point)
+        knownBoxMaterials[rule.material] = rule
+        return .zeroHeightRule(rule.id)
+    }
+
+    // The vertical form of \@vspacer contributes an actual rule and
+    // a no-break penalty. A later \unvbox must still see both, even
+    // though the zero-height rule itself has no ink.
+    func appendStarredVerticalSpace(_ space: TeXGlue, restoring depth: Int64, at source: SourcePoint) throws {
+        // A rule at the start of an ordinary paragraph page must not
+        // switch to the standalone explicit-box builder. An existing
+        // explicit page, however, already owns the contribution list.
+        if explicitOutput.hasPending || explicitOutput.tracksListTail {
+            let nodes: [PackedVerticalNode] = [.rule(width: nil, height: 0, depth: 0, point: source),
+                                              .penalty(10_000), .glue(space), .glue(TeXGlue())]
+            if try captureExplicitOutput(nodes, at: source) {
+                // Unlike unboxing a whole list, the final vskip invokes
+                // the page builder before the next source operation.
+                _ = try buildExplicitOutput(at: source)
+                return
+            }
+        }
+        let rule = horizontalRuleBox(width: nil, height: 0, depth: 0, at: source)
+        emit(.setPreviousDepth(-1000 * 65536, source))
+        try appendStoredBox(rule, at: source, captureOutput: false)
+        emit(.penalty(10_000, source))
+        emit(.addVerticalGlue(space))
+        emit(.addVerticalGlue(TeXGlue()))
+        emit(.setPreviousDepth(depth, source))
     }
 
     func appendUnboxedVerticalNodes(_ contents: [PackedVerticalNode], restoringPreviousDepth outerDepth: Int64,
