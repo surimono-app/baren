@@ -2462,7 +2462,14 @@ struct ParagraphLayout {
             let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
             let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
                 + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
-            if classHeight <= note.limit, added <= available - used + shrink {
+            // A line carried across a break can itself overfill the next
+            // column. With no earlier cut and exactly one hbox, TeX's
+            // vert_break reaches the end of the insertion, leaving nothing
+            // to defer. The next legal page break is already overfull.
+            let wholeLine = first && note.migratedFromLine && !boxes.isEmpty && bestCandidate == nil
+                && used > available + shrink && holdingInserts <= 0 && columnWidth == nil
+                && customOutputAt == nil && note.isLoneHorizontalBox
+            if classHeight <= note.limit && (added <= available - used + shrink || wholeLine) {
                 columnFootnotes.append(note)
                 footnoteReserve += added
                 if !needPage {

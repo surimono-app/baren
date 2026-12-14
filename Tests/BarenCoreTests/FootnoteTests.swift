@@ -44,6 +44,28 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages[0].runs.first { $0.text == "A" }?.ySP, pages[0].runs.first { $0.text == "B" }?.ySP)
     }
 
+    func testIndivisibleFootnoteStaysWithItsOverfullCarriedLine() throws {
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=30pt\onecolumn
+        \noindent E\par\noindent\rule{0pt}{80pt}A\note{X}B\par\noindent C
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "body" }.map(\.text).joined() }, ["E", "AB", "C"])
+        XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "footnote" }.map(\.text).joined() }, ["", "X", ""])
+    }
+
+    func testOverfullCarriedLineCannotHideASplitOrAnotherInsertion() throws {
+        for note in [#"\insert\footins{\hbox{X}\vskip4pt}"#, #"\insert\footins{\hbox{X}\hbox{Y}}"#,
+                     #"\note{X}\note{Y}"#, #"\dimen\footins=1pt\note{X}"#] {
+            XCTAssertThrowsError(try compileInsertions(#"""
+            \pagestyle{empty}\textheight=30pt\onecolumn
+            \noindent E\par\noindent\rule{0pt}{80pt}A\#(note)B\par\noindent C
+            """#), note) {
+                XCTAssertTrue(String(describing: $0).contains("splitting or deferral"), String(describing: $0))
+            }
+        }
+    }
+
     func testSeparatorIsEvaluatedAtEachShipout() throws {
         let output = try compileInsertions(#"""
         A\note{X}\def\footnoterule{\hrule width27pt height1pt}\newpage
