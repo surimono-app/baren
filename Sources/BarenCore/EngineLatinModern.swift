@@ -270,6 +270,17 @@ extension EngineJob {
             var settings = NFSSFamilySetup()
             while let token = try nextExpanded() {
                 if token.symbol.category == 10 { continue }
+                if primitiveName(token) == "providecommand" {
+                    // A family can supply a local default before invoking a
+                    // package hook. The definition expires after extraction.
+                    guard font != nil, state.globalDefinitions == 0,
+                          !isPackingRunningHead, !isPackingRunningPageMaterial,
+                          afterAssignmentToken == nil else {
+                        throw fail("Unsupported NFSS family command declaration in this scope")
+                    }
+                    try newcommand("providecommand", global: false)
+                    continue
+                }
                 if primitiveName(token) == "fontdimen" {
                     guard let font, !isPackingRunningHead, !isPackingRunningPageMaterial,
                           afterAssignmentToken == nil else {

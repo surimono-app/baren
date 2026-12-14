@@ -1798,8 +1798,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 29101,
-      "sha256": "e52895b674de29b30519560e9d34ca3ff1f68aebc07eb9d61da36cb570036e82",
+      "bytes": 29761,
+      "sha256": "9becf2a97dc463d77e07e846e44ee398cdff520553086800de3f19ca0a6c510a",
       "mode": "100644"
     },
     {
@@ -6082,8 +6082,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPhysicalSetupTests.swift",
-      "bytes": 4526,
-      "sha256": "bbba1ecf1c92c9307a48b0c5267edc91a75ae466df0d99f93f610cb4a11caafb",
+      "bytes": 5874,
+      "sha256": "b22eb41234ca93fac6618a61803566550874405eae5ee2245439817059fef87b",
       "mode": "100644"
     },
     {

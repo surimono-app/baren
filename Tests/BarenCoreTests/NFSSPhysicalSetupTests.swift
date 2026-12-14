@@ -85,6 +85,34 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         }
     }
 
+    func testLocalDefaultAndLateBoundProgramSeeTheScaledInstance() throws {
+        let doc = try compile(#"""
+        \def\setting{\fontdimen2\font=.35em }
+        \DeclareFontFamily{OT1}{cmss}{\providecommand{\missing}{}\missing\providecommand{\setting}{}\setting}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->s*[.91]cmss10}{}
+        \def\select#1{\fontsize{#1}{14}\usefont{OT1}{cmss}{m}{n}%
+          \typeout{P-\fontname\font/\number\fontdimen2\font/\ifdefined\missing bad\else local\fi}C D}
+        \begin{document}
+        \noindent\select{11}\def\setting{\fontdimen2\font=2pt}\select{13}\select{11}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("P-") }, [
+            "P-cmss10 at 10.01004pt/229610/local",
+            "P-cmss10 at 11.83005pt/131072/local",
+            "P-cmss10 at 10.01004pt/229610/local"
+        ])
+    }
+
+    func testUnknownCommandsInsideProvidedProgramsStillStop() {
+        XCTAssertThrowsError(try compile(#"""
+        \DeclareFontFamily{OT1}{cmss}{\providecommand*\missing{\noSuchSetup}\missing}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+        \begin{document}\usefont{OT1}{cmss}{m}{n}X\end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("noSuchSetup"), String(describing: error))
+        }
+    }
+
     func testMalformedScalesCannotSelectTheUnscaledFace() {
         for spec in ["s*[0]cmss10", "s*[.]cmss10", "s*[.1.1]cmss10", "s*[1", "*[1]",
                      "s*[9999999999999999]cmss10", "s*[204.8]cmss10", "s*[-1]cmss10"] {
