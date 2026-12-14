@@ -4768,8 +4768,8 @@
     },
     {
       "path": "Sources/BarenCore/VerticalSplit.swift",
-      "bytes": 5010,
-      "sha256": "68a4cb9a92efcda2c8324c7fde8d41611e4380a7bc2ca0d7c9f7605397167894",
+      "bytes": 5415,
+      "sha256": "fb1bf7c97c674c2e7335dc1e4d7157bb5b95464ef543c647f7cbe9a8bed66ea4",
       "mode": "100644"
     },
     {
@@ -6930,6 +6930,12 @@
       "path": "Tests/BarenCoreTests/UnusedOptionListTests.swift",
       "bytes": 902,
       "sha256": "656293e59ef7ffc94b9e2dc174ee5e070ef22fadacf2cdf06c7afc355ecc865c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/VerticalBreakSelectionTests.swift",
+      "bytes": 1294,
+      "sha256": "dac962c5b1ad7c0d3c4845647c236785f46ac81481cacd828dddaca05770047f",
       "mode": "100644"
     },
     {
