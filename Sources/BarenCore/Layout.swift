@@ -790,6 +790,17 @@ struct ParagraphLayout {
     private var replayedColumnTops = 0
     private var columnTopGlue = TeXGlue()
     private var raggedBottom = false
+    // A repeated pTeX direction command is legal at the head of a list.
+    // Inspect the live list so a removed kern and a zero-width node differ.
+    var atHorizontalBoxStart: Bool {
+        horizontalMode && !horizontalBoxes.isEmpty && word.fragments.isEmpty
+            && !word.hasLeadingGap && word.additionalLeading.isEmpty && !word.leadingEndsInKern
+            && word.verticalAdjustments.isEmpty && word.packedSpans.isEmpty && lastHorizontalGlue == nil
+    }
+    var atPageStart: Bool {
+        canCaptureExplicitOutput && pendingMarks.isEmpty && enclosingLayouts.isEmpty
+    }
+
     var currentSpaceFactor: Int? { horizontalMode ? spaceFactor : nil }
     private var horizontalMode = false
     private var resumesAfterDisplay = false

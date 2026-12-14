@@ -1070,6 +1070,17 @@ extension EngineJob {
         case "kanjiskip" where engineProfile.isJapanese, "xkanjiskip" where engineProfile.isJapanese:
             try scanOptionalEquals()
             storeGlue(.parameter(name), try readGlue(), global: global)
+        case "yoko" where engineProfile.isJapanese:
+            // The supported page and box lists are already horizontal.
+            guard !inMathMode, !scanningInternalVerticalList else { throw fail("Improper \\yoko") }
+            try advanceLayoutProbe()
+            if inRestrictedHorizontalBox {
+                guard pageProbe?.atHorizontalBoxStart == true else { throw fail("Use \\yoko at top of list") }
+            } else {
+                guard verticalBoxLevels.isEmpty, pageProbe?.atPageStart == true else {
+                    throw fail("Use \\yoko at top of page")
+                }
+            }
         case "epTeXinputencoding":
             guard engineProfile.isJapanese else { throw fail("Undefined control sequence " + symbol.notation) }
             // Project inputs have already been decoded as Unicode by the host.
