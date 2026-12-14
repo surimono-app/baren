@@ -577,8 +577,8 @@ extension EngineJob {
     \long\def\exp_args:No#1#2{\expandafter#1\expandafter{#2}}
     \long\def\exp_args:Nc#1#2{\expandafter#1\csname#2\endcsname}
     \protected\long\def\exp_args:Nxx#1#2#3{\use:x{\noexpand#1{#2}{#3}}}
-    \protected\long\def\tl_if_eq:nnTF#1#2{\begingroup\tl_set:Nn\baren@tlleft{#1}\tl_set:Nn\baren@tlright{#2}\ifx\baren@tlleft\baren@tlright\endgroup\expandafter\@firstoftwo\else\endgroup\expandafter\@secondoftwo\fi}
-    \protected\long\def\tl_if_eq:nnT#1#2#3{\tl_if_eq:nnTF{#1}{#2}{#3}{}}
+    % Protected token-list comparisons are installed with the equality module.
+
     \protected\def\clist_map_variable:nNn{\baren@mapclistvar}
     \cs_generate_variant:Nn\tl_trim_spaces:n{o}
     \cs_generate_variant:Nn\clist_map_inline:nn{V}

@@ -99,7 +99,7 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 `EngineExplQuark.swift` adapts quark creation and comparison, recursion delimiters, and scan-marker registration from `l3quark.dtx`, `l3basics.dtx`, and `l3tl.dtx`. The definitions retain ordinary TeX assignments and token delimiters. Duplicate scan-marker diagnostics use Baren's error reporting. These adaptations retain LPPL 1.3c or later.
 
-`EngineExplTokenListMapping.swift` adapts function and inline token-list mapping, its break points, callbacks, and item counting from `l3tl.dtx`, `l3prg.dtx`, and `l3basics.dtx`. The definitions retain LPPL 1.3c or later.
+`EngineExplTokenListMapping.swift` adapts function and inline token-list mapping, its break points, callbacks, item counting, and protected head and tail results from `l3tl.dtx`, `l3prg.dtx`, and `l3basics.dtx`. The definitions retain LPPL 1.3c or later.
 
 `EngineExplBoxes.swift` adapts the box registers, primitive aliases, inspection, copying, use, unpacking, clearing, construction and horizontal overlaps from `l3box.dtx`, the conditional definitions from `l3prg.dtx`, and the zero dimension from `l3skip.dtx`. These definitions retain LPPL 1.3c or later.
 
@@ -111,7 +111,7 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 `EngineExplFiles.swift` adapts file-name queries, input, current-file stacks, and file-list recording from `l3file.dtx`. Baren supplies its own bounded virtual file lookup and parsing operations. These adapted macro definitions retain LPPL 1.3c or later. Token-list key actions in `EngineKeys.swift` are Baren's implementation of the corresponding `l3keys.dtx` property behavior and are compared with unmodified upstream fixtures.
 
-`EngineExplClist.swift` and `EngineExplClistMutation.swift` adapt comma-list clearing, assignment, concatenation, insertion, empty tests, and the simple-item removal path from `l3clist.dtx` and `l3tl.dtx`. Baren supplies bounded token normalization and item-wrapping operations. `EngineExplEquality.swift` adapts control-sequence meaning comparisons from `l3basics.dtx` and protected token-list Nn/cn comparisons from `l3tl.dtx`; the shared conditional return definitions in `EngineExplSyntax.swift` follow `l3prg.dtx`. `EngineExplKeyQueries.swift` adapts the conditional wrappers from `l3keys.dtx` and `l3prg.dtx`, using Baren's key lookup implementation. These adapted definitions retain LPPL 1.3c or later.
+`EngineExplClist.swift` and `EngineExplClistMutation.swift` adapt comma-list clearing, assignment, concatenation, insertion, empty tests, and the simple-item removal path from `l3clist.dtx` and `l3tl.dtx`. Baren supplies bounded token normalization and item-wrapping operations. `EngineExplEquality.swift` adapts control-sequence meaning comparisons from `l3basics.dtx` and protected token-list Nn, cn and nn comparisons and their variants from `l3tl.dtx`; the shared conditional return definitions in `EngineExplSyntax.swift` follow `l3prg.dtx`. `EngineExplKeyQueries.swift` adapts the conditional wrappers from `l3keys.dtx` and `l3prg.dtx`, using Baren's key lookup implementation. These adapted definitions retain LPPL 1.3c or later.
 
 `EngineExplMessages.swift` and `EngineExplWarnings.swift` adapt error/warning argument preparation and message-catalog lookup from `l3msg.dtx`. Errors use Baren's diagnostic mechanism; warnings use its bounded transcript. Terminal wrapping and message redirection are outside the implemented interface. The adapted definitions retain LPPL 1.3c or later.
 

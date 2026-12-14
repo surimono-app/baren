@@ -22,6 +22,19 @@ extension EngineJob {
         \prg_return_false:
       \fi:}
     \prg_generate_conditional_variant:Nnn\tl_if_eq:Nn{c}{TF,T,F}
+    \tl_new:N\l__tl_internal_a_tl
+    \prg_new_protected_conditional:Npnn\tl_if_eq:nn#1#2{T,F,TF}{
+      \group_begin:
+        \tl_set:Nn\l__tl_internal_a_tl{#1}
+        \tl_set:Nn\l__tl_internal_b_tl{#2}
+        \exp_after:wN
+      \group_end:
+      \if_meaning:w\l__tl_internal_a_tl\l__tl_internal_b_tl
+        \prg_return_true:
+      \else:
+        \prg_return_false:
+      \fi:}
+    \prg_generate_conditional_variant:Nnn\tl_if_eq:nn{nV,ne,nx,V,e,ee,x,xx}{TF,T,F}
     \ExplSyntaxOff
     """#
 }

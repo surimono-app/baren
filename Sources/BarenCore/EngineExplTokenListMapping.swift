@@ -41,6 +41,21 @@ extension EngineJob {
       \prg_break_point:Nn\tl_map_break:{\int_gdecr:N\g__kernel_prg_map_int}}
     \protected\long\def\tl_map_inline:Nn{\exp_args:No\tl_map_inline:nn}
     \cs_generate_variant:Nn\tl_map_inline:Nn{c}
+
+    % Protect the result against further expansion in an edef. The tail
+    % definition captures the first expansion of the blank test at load time.
+    \long\def\tl_head:n#1{
+      \__kernel_exp_not:w\tex_expanded:D{{\if_false:{\fi:\__tl_head_aux:n#1{}}}}}
+    \long\def\__tl_head_aux:n#1{
+      \__kernel_exp_not:w{#1}
+      \exp_after:wN\use_none:n\exp_after:wN{\if_false:}\fi:}
+    \cs_generate_variant:Nn\tl_head:n{V,v,f}
+    \long\def\tl_head:N{\exp_args:No\tl_head:n}
+    \exp_args:Nno\use:n{\cs_new:Npn\tl_tail:n#1}{
+      \exp_after:wN\__kernel_exp_not:w
+        \tl_if_blank:nTF{#1}{{}}{\exp_after:wN{\use_none:n#1}}}
+    \cs_generate_variant:Nn\tl_tail:n{V,v,f}
+    \long\def\tl_tail:N{\exp_args:No\tl_tail:n}
     \ExplSyntaxOff
     """#
 }
