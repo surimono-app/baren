@@ -220,7 +220,8 @@ extension EngineJob {
         if localShipoutPageDepth != nil, let local = state.counts[0] { return local }
         if let shipped = io.shippingPage { return shipped }
         try advancePageProbe()
-        return pageProbe!.pageNumber
+        guard let pageProbe else { throw fail("Page counter unavailable outside a live layout or shipout") }
+        return pageProbe.pageNumber
     }
 
     func advancePageProbe() throws {
@@ -384,6 +385,14 @@ extension EngineJob {
         }
         guard let style else {
             guard case .macro? = getMeaning(setup) else { throw fail("Unsupported page style: " + name) }
+            if once, !inTwoColumns, (state.classHeadID ?? 0) < 0,
+               let id = try liveHeadingOverrideID("ps@" + name) {
+                // A named override on a live class page is a command,
+                // not preformatted running text. Resolve it at physical
+                // output, in the same group as its two fields.
+                emit(.classRunningHead(id, once: true))
+                return
+            }
             if once {
                 // Keep the control itself for a late check. A class may
                 // redefine this style between selection and shipout.

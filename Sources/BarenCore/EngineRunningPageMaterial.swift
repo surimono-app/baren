@@ -196,6 +196,11 @@ extension EngineJob {
             throw fail("Live running material requires an ordinary single-column output scope")
         }
         if let command = livePageOverrides[id] {
+            // Wrapped output detaches the layout before resolving the style.
+            // Its setup can already expand the page counter (e.g. in a write).
+            let previousPage = io.shippingPage
+            io.shippingPage = page
+            defer { io.shippingPage = previousPage }
             try installLivePageOverride(command, outputDepth: outputDepth)
         }
         let paragraphTarget = try namedHooks["selectfont"].flatMap {
