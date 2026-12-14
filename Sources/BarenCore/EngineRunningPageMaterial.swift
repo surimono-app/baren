@@ -20,6 +20,7 @@ struct RunningPageMaterial: Sendable {
     var footerHeight: Int64 = 0
     var headerWrites: [Int] = []
     var footerWrites: [Int] = []
+    var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
 }
 
 extension EngineJob {
@@ -479,8 +480,24 @@ extension EngineJob {
             }
         }
         let restored = saved[scopeDepth - 1]
-        guard fontParameters == oldFontParameters, fontHyphenCharacters == oldHyphenCharacters else {
+        guard fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent font changes in live running material are unsupported")
+        }
+        // A family setup can run on the first use of a font in a field.
+        // Font parameters survive TeX grouping. Recover just the validated
+        // interword assignments before discarding the measurement events.
+        var spacingUpdates: [FontInstance: [Int: Int64]] = [:]
+        if fontParameters != oldFontParameters {
+            var expected = oldFontParameters
+            for event in events[eventStart...] {
+                guard case let .textFontParameter(name, size, number, value) = event else { continue }
+                let font = FontInstance(name: name, size: size)
+                expected[font, default: [:]][number] = value
+                spacingUpdates[font, default: [:]][number] = value
+            }
+            guard expected == fontParameters else {
+                throw fail("Untracked font change in live running material")
+            }
         }
         guard layoutDimensions(restored) == layoutDimensions(persistent),
               layoutGlues(restored) == layoutGlues(persistent),
@@ -525,6 +542,6 @@ extension EngineJob {
         let (footerPage, footerWrites) = try render(footer, role: "footer")
         return RunningPageMaterial(fieldReset: fieldReset, paragraphTarget: paragraphTarget,
             header: headerPage, footer: footerPage, footerHeight: footer.height,
-            headerWrites: headerWrites, footerWrites: footerWrites)
+            headerWrites: headerWrites, footerWrites: footerWrites, spacingUpdates: spacingUpdates)
     }
 }

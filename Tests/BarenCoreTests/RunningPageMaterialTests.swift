@@ -232,6 +232,35 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testRunningFamilySpacingReachesTheFooterAndFollowingBody() throws {
+        let family = #"""
+        \DeclareFontFamily{OT1}{cmss}{\fontdimen2\font=5pt }
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+        \def\sample{\fontsize{12}{18}\usefont{OT1}{cmss}{m}{n}%
+          \typeout{GAP=\number\fontdimen2\font}}
+        """#
+        let body = #"""
+        \def\ps@front{\def\@oddhead{\sample H I\hfil}\def\@oddfoot{\sample F G\hfil}}
+        \thispagestyle{front}
+        \noindent A\newpage\noindent B\clearpage
+        \noindent{\sample C D}\newpage\noindent{\sample E J}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: family, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("GAP=") }, Array(repeating: "GAP=327680", count: 4))
+            for (page, first, second) in [(0, "H", "I"), (0, "F", "G"), (1, "C", "D"), (1, "E", "J")] {
+                let runs = doc.pages[page].runs
+                let left = try XCTUnwrap(runs.first { $0.text == first })
+                let right = try XCTUnwrap(runs.first { $0.text == second })
+                XCTAssertEqual(right.xSP - left.xSP - left.advanceSP, 5 * 65536)
+            }
+        }
+        for invalid in [#"\fontdimen2\font=1pt"#, #"\fontdimen6\font=1pt"#, #"\hyphenchar\font=0"#] {
+            let changed = body.replacingOccurrences(of: #"\sample H"#, with: #"\sample "# + invalid + " H")
+            XCTAssertThrowsError(try japaneseColumns(changed, preamble: family), invalid)
+        }
+    }
+
     func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
         let doc = try japaneseColumns(#"""
         \newcount\seen

@@ -3858,6 +3858,12 @@ struct ParagraphLayout {
                 composed.appendContents(of: footer, x: left, y: baseline)
                 if pageStyleInk != nil { composed.appendColor(.pop) }
             }
+            // The field lists were measured separately and the current
+            // page is already packed. Both the live and replay layouts
+            // must use these font dimensions from here on.
+            for (font, changes) in running.spacingUpdates {
+                for (number, value) in changes { setFontParameter(value, number: number, for: font) }
+            }
             writes = running.headerWrites + writes + running.footerWrites
             pages[index] = composed
         } else if (onceStyle ?? pageStyle) == .headings {

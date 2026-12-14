@@ -318,7 +318,11 @@ extension EngineJob {
                     continue
                 }
                 if primitiveName(token) == "fontdimen" {
-                    guard let font, !isPackingRunningHead, !isPackingRunningPageMaterial,
+                    // An isolated head has no way to export persistent
+                    // state. Live Japanese fields carry spacing changes
+                    // back to the page builder with their packed ink.
+                    guard let font, !isPackingRunningHead,
+                          !isPackingRunningPageMaterial || (engineProfile.isJapanese && runningPageFieldDepth != nil),
                           afterAssignmentToken == nil else {
                         throw fail("Unsupported NFSS spacing assignment in this scope")
                     }
