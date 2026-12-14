@@ -1,0 +1,7 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{BAREN-INFO:~#1.}
+\msg_redirect_module:nnn{probe}{info}{none}
+\msg_info:nne{probe}{test}{\UnknownHiddenArgument}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

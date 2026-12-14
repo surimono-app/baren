@@ -1,0 +1,19 @@
+\documentclass{article}
+\ExplSyntaxOn
+\msg_new:nnn{probe}{test}{BAREN-INFO:~#1.}
+\cs_set_eq:NN\saved_info:nnn\msg_info:nnn
+\msg_info:nnn{probe}{test}{first}
+\group_begin:
+  \msg_redirect_module:nnn{probe}{info}{none}
+  \saved_info:nnn{probe}{test}{hidden}
+  \msg_info:nnn{probe}{test}{\notDefined}
+  \group_begin:
+    \msg_redirect_module:nnn{probe}{info}{}
+    \msg_redirect_module:nnn{probe}{info}{}
+    \saved_info:nnn{probe}{test}{inside}
+  \group_end:
+  \msg_info:nnn{probe}{test}{hidden-again}
+\group_end:
+\saved_info:nnn{probe}{test}{last}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

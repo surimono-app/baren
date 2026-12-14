@@ -1264,8 +1264,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 32571,
-      "sha256": "3f9d232652ebe0d839c67ceacde57eae8b7adaf8334cc548a98052fd6b6f46d0",
+      "bytes": 32613,
+      "sha256": "7c90aa90599c725df5f5e899cab7e3d782a6dc0eb5d20586d0e3c2ecf0c2022f",
       "mode": "100644"
     },
     {
@@ -1492,8 +1492,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplMessageInfo.swift",
-      "bytes": 1420,
-      "sha256": "962823708180f91a2dfbae4003e0676d0a0130c5d3974856068c9846bb463ea3",
+      "bytes": 2941,
+      "sha256": "038cfcdaa1fc1df6fa219ead138ce4b2cc3aa7c2a920367ccaa5b3c188069884",
       "mode": "100644"
     },
     {
@@ -5344,8 +5344,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplMessageInfoTests.swift",
-      "bytes": 3078,
-      "sha256": "b14ab61da72f665b54f22c85e2b32f9c0f3e1bf092a60e6fe4476a1da782cca8",
+      "bytes": 4264,
+      "sha256": "723d1778f8ab7efbf9eca5390daec1442258f071720e345d16fbcb8e5c16e1c5",
       "mode": "100644"
     },
     {
@@ -15976,14 +15976,38 @@
     },
     {
       "path": "Tests/Fixtures/expl-message-info/expected.json",
-      "bytes": 2053,
-      "sha256": "990afd31587f4c6af20857e85be10d7f414c582984e58483c43d47a13f4900d1",
+      "bytes": 3625,
+      "sha256": "3de8d6d12bb81bf2b2fc9aaa103f77d28fa05f83a14256d0543f858d1bc4f9a7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/hidden-expanded.tex",
+      "bytes": 240,
+      "sha256": "f86f72c67897d41849063be62dda0d6228ee67e0c8102ea63e400d483cc83351",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/hidden-unknown.tex",
+      "bytes": 218,
+      "sha256": "c86d7878e9d6987dd76c39856e8ada1e3c2d68ec0c175dc2c3c1e93cd0458c94",
       "mode": "100644"
     },
     {
       "path": "Tests/Fixtures/expl-message-info/log-arguments.tex",
       "bytes": 411,
       "sha256": "02e9a4dced70b52bc157a861d8b596f4471830665f91a7533d00ecda330bb6d4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/module-hierarchy.tex",
+      "bytes": 785,
+      "sha256": "22e3dde17e58494928ed01d1196dda8019e075f840353b3ce42abe614aaf2bce",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/module-scope.tex",
+      "bytes": 611,
+      "sha256": "af29c7fe01aad6a327d461dc7c5d6733512d009bb1c4b538250b3f97d48e8457",
       "mode": "100644"
     },
     {
@@ -15996,6 +16020,18 @@
       "path": "Tests/Fixtures/expl-message-info/unknown-message.tex",
       "bytes": 131,
       "sha256": "225fc29dbe9ffdf851a94982326a7d054eb64ed4e0c38a2c6eb885ac22edb331",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/unsupported-module-class.tex",
+      "bytes": 192,
+      "sha256": "f2c5f3280d9a049c2a4fb1a1e29f890d656ecb74c3538d4982cd76dcae6bbb97",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-message-info/unsupported-module-target.tex",
+      "bytes": 192,
+      "sha256": "31d1af3760371523710134327f71b82cc7100733a1cd6fe9d8827126f7936a6c",
       "mode": "100644"
     },
     {
@@ -35596,8 +35632,8 @@
     },
     {
       "path": "Tools/verify_expl_message_info.py",
-      "bytes": 3401,
-      "sha256": "5289c5ac16f43c3a6631e72e9d32a8728c557868d2eb5e34103f56cf6784044c",
+      "bytes": 3751,
+      "sha256": "95eec4e16ee59c20ddbd11d744c9f75b4a6d3208849d09bfc1e7b4759076a20f",
       "mode": "100644"
     },
     {

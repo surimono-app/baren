@@ -23,7 +23,7 @@ final class ExplMessageInfoTests: XCTestCase {
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
         let expected = try XCTUnwrap(reference.cases[name])
         XCTAssertEqual(expected.exit, 0, name)
-        for profile in [BarenEngineProfile.standard, .dvi] {
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
             let result = try Baren.compileProject(entry: "main.tex",
                 files: ["main.tex": input(name), "probe.cls": ""], engineProfile: profile)
             XCTAssertEqual(result.document.messages.filter { $0.hasPrefix("BAREN-INFO-TRACE:") },
@@ -42,8 +42,33 @@ final class ExplMessageInfoTests: XCTestCase {
     func testCurrentCatalogAndLocalTemplateScope() throws { try compare("catalog-scope.tex") }
     func testProtectedAndSavedCallsUseCurrentBase() throws { try compare("protected-and-aliases.tex") }
 
+    func testModuleHierarchyIncludesThePathButNotTheMessageLeaf() throws {
+        try compare("module-hierarchy.tex")
+    }
+
+    func testModuleOverridesAreLocalAndUseTheLiveRoute() throws {
+        try compare("module-scope.tex")
+    }
+
+    func testHidingInfoDoesNotBypassLookupOrExpandedArguments() throws {
+        for (name, reason) in [
+            ("hidden-unknown.tex", "Unknown message 'missing' for module 'probe'"),
+            ("hidden-expanded.tex", #"Undefined control sequence \UnknownHiddenArgument"#),
+            ("unsupported-module-target.tex", "Unsupported expl3 message redirection target"),
+            ("unsupported-module-class.tex", "Unsupported expl3 message redirection class")
+        ] {
+            let text = try input(name)
+            for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+                XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
+                    files: ["main.tex": text, "probe.cls": ""], engineProfile: profile)) { error in
+                    XCTAssertTrue(String(describing: error).contains(reason), "\(name): \(error)")
+                }
+            }
+        }
+    }
+
     func testUnknownMessageRemainsAnError() throws {
-        for profile in [BarenEngineProfile.standard, .dvi] {
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
             XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
                 files: ["main.tex": input("unknown-message.tex"), "probe.cls": ""], engineProfile: profile)) { error in
                 XCTAssertTrue(String(describing: error).contains("Unknown message 'missing' for module 'probe'"))
@@ -51,7 +76,7 @@ final class ExplMessageInfoTests: XCTestCase {
         }
     }
 
-    func testRedirectionRemainsAnExplicitUnsupportedBoundary() throws {
+    func testPerNameRedirectionRemainsAnExplicitUnsupportedBoundary() throws {
         XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
             files: ["main.tex": input("unsupported-redirection.tex"), "probe.cls": ""])) { error in
             XCTAssertTrue(String(describing: error).contains("msg_redirect_name:nnn"))
