@@ -10,13 +10,45 @@ struct PDFPageResources {
 
     enum Object {
         case empty
+        case patterns([Int: Int])
         case uncoloredRGBPattern(String)
     }
+
+    struct Header {
+        var major: Int64
+        var minor: Int64
+        var compressObjects: Bool
+    }
+
+    // The first real PDF write fixes the format. Reserving object numbers
+    // alone does not. pgf writes at most three page dictionaries, so all
+    // compressible entries can share the same implicit object stream.
+    var header: Header?
+    var objectStreamCount: Int { header?.compressObjects == true && !objects.isEmpty ? 1 : 0 }
 
     var reserved = 0
     var lastObject = 0
     var references: [Kind: Int] = [:]
     var objects: [Int: Object] = [:]
+    var hatches: [Int: HatchPattern] = [:]
+    var hatchUses = Set<Int>()
+
+    // PGF writes its page dictionaries at the end. Validate even a
+    // selection that was restored before any paint took place.
+    var resolved: Bool {
+        guard objects.count == reserved else { return false }
+        if hatches.isEmpty { return hatchUses.isEmpty }
+        guard let space = references[.colorSpace],
+              case .uncoloredRGBPattern("/pgfprgb") = objects[space],
+              let table = references[.pattern], case .patterns(let entries) = objects[table] else { return false }
+        return Set(entries.values) == Set(hatches.keys) && hatchUses.isSubset(of: entries.keys)
+    }
+
+    func cell(_ name: Int) -> HatchPattern? {
+        guard let id = references[.pattern], case .patterns(let entries) = objects[id],
+              let number = entries[name] else { return nil }
+        return hatches[number]
+    }
 
     mutating func install(_ text: String) -> Bool {
         guard references.isEmpty, let words = PDFWords.read(text) else { return false }
@@ -40,6 +72,21 @@ struct PDFPageResources {
         guard let fields = PDFWords.read(text) else { return false }
         if fields == ["<<", ">>"] {
             objects[id] = .empty
+            return true
+        }
+        if references[.pattern] == id, fields.first == "<<", fields.last == ">>" {
+            var pairs = fields.dropFirst().dropLast()
+            var names: [Int: Int] = [:]
+            while !pairs.isEmpty {
+                guard pairs.count >= 4, names.count < 256 else { return false }
+                let name = pairs.removeFirst(), token = pairs.removeFirst()
+                guard name.first == "/", let key = HatchPattern.number(String(name.dropFirst())),
+                      names[key] == nil, let object = Int(token), String(object) == token,
+                      hatches[object] != nil, pairs.removeFirst() == "0", pairs.removeFirst() == "R"
+                else { return false }
+                names[key] = object
+            }
+            objects[id] = .patterns(names)
             return true
         }
         guard references[.colorSpace] == id, fields.count == 7,
@@ -75,11 +122,26 @@ extension EngineJob {
         return try expandedListBody(use: .expandedText, balanced: true)
     }
 
+    func checkPDFHeader(at source: SourcePoint) throws {
+        let params = state.pdfIntegerParameters
+        let major = params.majorVersion, minor = params.minorVersion
+        guard major >= 1, (0...9).contains(minor) else { throw fail("Invalid PDF version", at: source) }
+        if let header = pdfResources.header {
+            guard header.major == major, header.minor == minor else {
+                throw fail("PDF version changed after output started", at: source)
+            }
+        } else {
+            let compressed = (major > 1 || minor >= 5) && params.objectCompression > 0
+            pdfResources.header = .init(major: major, minor: minor, compressObjects: compressed)
+        }
+    }
+
     func scanPDFObject(immediate: Bool, at source: SourcePoint) throws {
         // Restrict numbering to the initial reservations. Once output starts
         // the writer can also allocate objects for fonts, pages and images.
         // An open action allocates writer objects while being scanned.
-        if !immediate, preamble, pdfImages.count == 0, pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
+        if !immediate, preamble, pdfImages.count == 0, pdfResources.hatches.isEmpty,
+           pdfCatalogView?.destination == nil, pdfResources.references.isEmpty,
            pdfResources.reserved < PDFPageResources.Kind.allCases.count, try glueKeyword("reserveobjnum") {
             if let next = try nextExpanded(), !isScannedSpace(next) { try putBackExpanded(next) }
             pdfResources.reserved += 1
@@ -92,8 +154,22 @@ extension EngineJob {
             guard pdfResources.resolve(id, text) else {
                 throw fail("Unsupported PDF page resource object \(id)", at: source)
             }
-            // useobjnum updates the last number after scanning the body,
-            // without allocating an object or changing the high-water mark.
+            try checkPDFHeader(at: source)
+            // This is the reserved dictionary number. A new object stream
+            // consumes its own internal number without changing pdflastobj.
+            pdfResources.lastObject = id
+            return
+        }
+        if immediate, try glueKeyword("stream"), try glueKeyword("attr") {
+            guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode,
+                  pdfResources.references[.pattern] != nil, pdfResources.references[.colorSpace] != nil,
+                  pdfResources.hatches.count < 256,
+                  let cell = try HatchPattern.pdf(attributes: expandedPDFText(), stream: expandedPDFText()) else {
+                throw fail("Unsupported PDF tiling pattern stream", at: source)
+            }
+            try checkPDFHeader(at: source)
+            let id = try nextPDFAssetID(at: source, pattern: true)
+            pdfResources.hatches[id] = cell
             pdfResources.lastObject = id
             return
         }

@@ -1,5 +1,6 @@
 enum HatchReference: Sendable {
     case dvips(Int)
+    case pdf(Int)
 }
 
 /// Uncolored, axis-aligned tiling cells with a bounded set of straight
@@ -58,6 +59,13 @@ struct HatchPattern: Equatable, Sendable {
         guard !lines.isEmpty, take(pdf ? ["S", "Q"] : ["pgfstr", "restore"]), words.isEmpty else { return nil }
         self.left = left; self.bottom = bottom; self.right = right; self.top = top
         self.xStep = xStep; self.yStep = yStep; self.width = width; self.lines = lines
+    }
+
+    static func pdf(attributes: String, stream: String) -> Self? {
+        let suffix = ["/Resources", "<<", "/Pattern", "<<", ">>", ">>"]
+        guard let fields = PDFWords.read(attributes), let paint = PDFWords.read(stream),
+              fields.suffix(suffix.count).elementsEqual(suffix) else { return nil }
+        return Self(fields: (["<<"] + fields.dropLast(suffix.count))[...], paint: paint[...], pdf: true)
     }
 
     static func postScript(_ words: [String]) -> (Int, Self)? {

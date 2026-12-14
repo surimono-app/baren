@@ -1290,7 +1290,9 @@ extension EngineJob {
                 throw fail("A PDF drawing literal requires a horizontal list", at: t.point)
             }
             let payload = try expandedPDFText()
-            let body = PGFSpecial.Body.pdfLiteral(try PDFDrawing.parse(payload, at: t.point))
+            let commands = try PDFDrawing.parse(payload, at: t.point)
+            for case .hatch(let id, _) in commands { pdfResources.hatchUses.insert(id) }
+            let body = PGFSpecial.Body.pdfLiteral(commands)
             emit(.pgfSpecial(PGFSpecial(body: body, source: t.point), t.point))
         case "pdfcolorstack" where engineProfile == .pdfTeX:
             emit(.colorSpecial(try pdfColorStackSpecial(at: t.point), t.point))

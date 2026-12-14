@@ -72,6 +72,7 @@ struct PGFDriver {
         var cap = 0, join = 0
         var textBoxPainted = false
         var fillHatch: Int?
+        var pdfHatch: Int?
     }
     private var objects: [Int: [PGFCommand]] = [:]
     private var state = Graphics()
@@ -159,12 +160,14 @@ struct PGFDriver {
                     guard state.path.isEmpty else { throw error("PDF ink inside a path is unsupported") }
                     state.strokeColor = color
                     state.fillColor = color
+                    state.pdfHatch = nil
                 } else if picture { state.rgb = color }
                 else { entryInk = color }
                 continue
             }
             if step.kind == "run" {
                 if picture || !pdfStack.isEmpty {
+                    guard state.pdfHatch == nil else { throw error("PDF hatch on text is unsupported") }
                     guard page.runs[step.index].link == nil else {
                         throw error("Links inside a PGF text box are unsupported")
                     }
@@ -214,6 +217,7 @@ struct PGFDriver {
                     throw error("DVI metadata during an incomplete nested PGF picture")
                 }
                 if picture || !pdfStack.isEmpty {
+                    guard state.pdfHatch == nil else { throw error("PDF hatch on a rule is unsupported") }
                     guard marker.rotationAnchorID == nil, marker.documentView == nil,
                           marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
@@ -386,7 +390,11 @@ struct PGFDriver {
                 try execute([.clip(evenOdd)], paths: &paths)
                 pdfClipPending = true
             case let .color(ink, stroke):
-                if stroke { state.strokeColor = ink } else { state.fillColor = ink }
+                if stroke { state.strokeColor = ink }
+                else { state.fillColor = ink; state.pdfHatch = nil }
+            case let .hatch(id, ink):
+                state.fillColor = ink
+                state.pdfHatch = id
             case .geometry(let op):
                 try execute([op], paths: &paths)
                 pdfClipPending = false
@@ -400,6 +408,7 @@ struct PGFDriver {
                 if style != .stroke {
                     state.rgb = state.fillColor
                     paths.append(try paintedPath(style))
+                    if let id = state.pdfHatch { pendingHatches[paths.count - 1] = .pdf(id) }
                 }
                 if style == .stroke || thenStroke {
                     state.rgb = state.strokeColor

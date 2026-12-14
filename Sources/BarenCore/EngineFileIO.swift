@@ -130,6 +130,9 @@ extension EngineJob {
     }
 
     func applyShippedIO(_ nodes: [ShippedTeXOperation]) throws {
+        // Both direct and standard physical shipouts reach this point,
+        // including pages with no deferred writes.
+        if engineProfile == .pdfTeX { try checkPDFHeader(at: point) }
         guard !nodes.isEmpty else { return }
         let oldPoint = point
         let oldMarks = activeOutputMarks

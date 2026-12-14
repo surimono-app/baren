@@ -6,6 +6,7 @@ enum PDFDrawing: Sendable, Equatable {
     case paint(PagePath.Style, thenStroke: Bool)
     case clip(evenOdd: Bool)
     case color(RGBComponents, stroke: Bool)
+    case hatch(Int, RGBComponents)
 
     static func parse(_ text: String, at source: SourcePoint) throws -> [PDFDrawing] {
         func error(_ reason: String) -> EngineDiagnostic {
@@ -70,6 +71,15 @@ enum PDFDrawing: Sendable, Equatable {
                 guard let pattern = dash, values[0] >= 0 else { throw error("Invalid PDF dash pattern") }
                 op = .geometry(.dash(pattern, values[0]))
                 dash = nil
+            case ("/pgfprgb", 0):
+                guard i + 5 < tokens.count, tokens[i] == "cs", tokens[i+4].first == "/",
+                      let name = HatchPattern.number(String(tokens[i+4].dropFirst())), tokens[i+5] == "scn",
+                      let r = decimal(tokens[i+1]), let g = decimal(tokens[i+2]), let b = decimal(tokens[i+3]),
+                      let ink = EngineJob.pdfInk([r, g, b]) else {
+                    throw error("Invalid uncolored PDF hatch selection")
+                }
+                op = .hatch(name, ink)
+                i += 6
             case ("g", 1), ("G", 1), ("rg", 3), ("RG", 3), ("k", 4), ("K", 4):
                 guard let rgb = EngineJob.pdfInk(values) else { throw error("Invalid PDF drawing color") }
                 op = .color(rgb, stroke: word == "G" || word == "RG" || word == "K")

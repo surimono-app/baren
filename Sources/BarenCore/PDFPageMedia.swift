@@ -55,6 +55,9 @@ extension EngineJob {
                         throw fail("Missing PGF hatch declaration on this page")
                     }
                     cell = definition.cell
+                case .pdf(let id):
+                    guard let pattern = pdfResources.cell(id) else { throw fail("Missing PDF hatch resource") }
+                    cell = pattern
                 }
                 guard page.paths?.indices.contains(offset) == true,
                       let region = page.paths?[offset], region.style != .stroke else {

@@ -1120,7 +1120,7 @@ final class EngineJob {
             if try expandOne(token, ordinaryExecution: true) { continue }
             try execute(token)
         }
-        guard pdfResources.objects.count == pdfResources.reserved else {
+        guard pdfResources.resolved else {
             throw fail("Unresolved PDF page resource object")
         }
         guard !explicitOutput.hasPending else { throw fail("Unprocessed custom output material at end of document") }
