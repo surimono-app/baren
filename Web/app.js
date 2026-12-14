@@ -302,7 +302,7 @@
     setTimeout(() => URL.revokeObjectURL(url),1000);
   }
   function validName(name) {
-    return typeof name === "string" && name.length <= 255 && /^[A-Za-z0-9_./-]+\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst)$/.test(name) && name.split("/").every(part => part && part !== "." && part !== "..");
+    return typeof name === "string" && name.length <= 255 && /^[A-Za-z0-9_./-]+\.(tex|sty|cls|clo|def|cfg|fd|ldf|ltx|txt|aux|toc|ind|bbl|bib|bst|eps)$/.test(name) && name.split("/").every(part => part && part !== "." && part !== "..");
   }
   function projectFiles(data) {
     if (!data || !validName(data.entry) || !data.entry.endsWith(".tex") || !data.files || typeof data.files !== "object" || Array.isArray(data.files)) throw Error("Provide project JSON with a .tex entry file.");
@@ -348,7 +348,7 @@
       if (!["pdflatex","latex","uplatex","platex","xelatex","lualatex"].includes(data.latexEngine)) throw Error("Check the declared LaTeX engine.");
     }
     if (mode === "local" && ((data.latexEngine && data.latexEngine !== "pdflatex") || (data.engineProfile && data.engineProfile !== "standard"))) throw Error("Local reference mode accepts pdfLaTeX projects only.");
-    if (data.engineProfile != null && !["standard","dvi","ptex","uptex"].includes(data.engineProfile)) throw Error("Choose a supported engine profile.");
+    if (data.engineProfile != null && !["standard","pdftex","dvi","ptex","uptex"].includes(data.engineProfile)) throw Error("Choose a supported engine profile.");
     if (data.generateBibliography != null && typeof data.generateBibliography !== "boolean") throw Error("generateBibliography must be a Boolean.");
     if (data.generateBibliography && mode !== "swift") throw Error("Open projects with bibliography generation in Swift / WASM mode.");
     if (data.generateIndex != null && typeof data.generateIndex !== "boolean") throw Error("generateIndex must be a Boolean.");
@@ -369,7 +369,7 @@
   ui.open.onchange = () => fileAction(ui.open, async (files, valid) => {
     const s = state(), staged = copy(s.files), byteFiles = copy(s.byteFiles), fileTimes = copy(s.fileTimes);
     for (const file of files) {
-      if (!validName(file.name) || file.size > 1048576) throw Error("Select a TeX source, class, package, or auxiliary file no larger than 1 MiB.");
+      if (!validName(file.name) || file.size > 1048576) throw Error("Select a TeX source, class, package, auxiliary file or EPS image no larger than 1 MiB.");
       if (Object.hasOwn(staged,file.name) || Object.hasOwn(byteFiles,file.name)) throw Error("A source file already has this name: "+file.name);
       const data = new Uint8Array(await file.arrayBuffer());
       if (Number.isSafeInteger(file.lastModified)) {

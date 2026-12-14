@@ -235,7 +235,12 @@ struct PGFDriver {
             source = special.source
             try charge(1)
             switch special.body {
-            case .pageTransform, .pdfImage: break // Resolved after vector paths have been painted.
+            case .pageTransform: break // Resolved after vector paths have been painted.
+            case .pdfImage(let image):
+                guard let commands = image.vector else { throw error("Unexpected raster image in drawing pass") }
+                let count = paths.count
+                try drawPDF(commands, at: marker, paths: &paths)
+                for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             case .setup: break
             case .hatchDeclaration: throw error("Hatch declaration outside a shipout layer")
             case .object: break

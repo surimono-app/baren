@@ -80,3 +80,40 @@ struct ConvertedEPS {
         return result
     }
 }
+
+extension EngineJob {
+    /// Decode only the default epstopdf package request. Stream 18 never
+    /// launches a program. Paths are data in the job's own virtual tree.
+    func convertEPSRequest(_ text: String, at point: SourcePoint) throws {
+        guard text.utf8.count <= 2048 else { throw fail("Shell write stream is unavailable", at: point) }
+        let words = text.split(separator: " ")
+        guard words.count == 3,
+              words[0] == "repstopdf" || words[0] == "epstopdf",
+              words[2].hasSuffix(".eps"), words[2].count > 4,
+              words[2].utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0)
+                  || (97...122).contains($0) || [45, 46, 47, 95].contains($0) }),
+              words[2].first != "-", words[1] == "--outfile=" + words[2].dropLast(4) + "-eps-converted-to.pdf" else {
+            throw fail("Shell write stream is unavailable", at: point)
+        }
+        let source = String(words[2])
+        let destination = try ProjectInputs.relativePath(String(words[1].dropFirst(10)))
+        try checkVirtualPathSpelling(destination)
+        if io.convertedEPS[destination] != nil { return }
+        guard try virtualSource(destination) == nil, io.files.count + io.convertedEPS.count < 256 else {
+            throw fail("Cannot create virtual EPS conversion: " + destination, at: point)
+        }
+        let (artwork, input) = try readProjectEPS(source, at: point)
+        let image = try ConvertedEPS(artwork, at: point)
+        let size = image.pdf.utf8.count
+        guard io.byteCount <= ProjectInputs.jobLimit - size else {
+            throw fail("Virtual output limit exceeded: " + destination, at: point)
+        }
+        try spend(size)
+        io.byteCount += size
+        io.epsPaths.insert(destination)
+        io.pathSpellings[destination] = destination
+        // A derived file has the same logical timestamp as its source.
+        // This makes the update check stable across passes and hosts.
+        io.convertedEPS[destination] = (image, input.modificationTime, input.path)
+    }
+}

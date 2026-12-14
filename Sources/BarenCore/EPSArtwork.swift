@@ -140,6 +140,14 @@ extension EngineJob {
         }
         let viewport = ["llx","lly","urx","ury"].compactMap { options[$0] }
         guard viewport.count == 4 else { throw fail("Missing EPS viewport", at: point) }
+        let (eps, _) = try readProjectEPS(name, at: point)
+        // dvips measures rwi and rhi in tenths of a big point.
+        let commands = try eps.placed(viewport, width: options["rwi"].map { $0 / 10 },
+                                      height: options["rhi"].map { $0 / 10 }, clip: clip, at: point)
+        return PGFSpecial(body: .eps(commands), source: point)
+    }
+
+    func readProjectEPS(_ name: String, at point: SourcePoint) throws -> (EPSArtwork, ResolvedInput) {
         let path = try ProjectInputs.relativePath(name)
         guard io.files[path] == nil, io.inherited[path] == nil,
               let input = try virtualSource(name), !input.isDistribution else {
@@ -151,12 +159,9 @@ extension EngineJob {
         }
         sourceBytes += size
         try spend(size)
-        if seenInputs.insert(input.path).inserted { inputs.append(input.path) }
+        recordInput(input.path)
         let eps = try EPSArtwork(input.text, at: point)
         io.epsPaths.insert(path)
-        // dvips measures rwi and rhi in tenths of a big point.
-        let commands = try eps.placed(viewport, width: options["rwi"].map { $0 / 10 },
-                                      height: options["rhi"].map { $0 / 10 }, clip: clip, at: point)
-        return PGFSpecial(body: .eps(commands), source: point)
+        return (eps, input)
     }
 }

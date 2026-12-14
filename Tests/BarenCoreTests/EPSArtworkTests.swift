@@ -66,6 +66,96 @@ final class EPSArtworkTests: XCTestCase {
         ], fontProfile: .computerModern, engineProfile: profile, readerLayout: reader)
     }
 
+    private let conversion = #"\immediate\write18{repstopdf --outfile=band-eps-converted-to.pdf band.eps}"#
+    private let inclusion = #"\pdfximage cropbox {band-eps-converted-to.pdf}\pdfrefximage\pdflastximage"#
+
+    func testImmediatePDFConversionUsesNaturalBoxAndOrderedVectorContent() throws {
+        let prefix = conversion + #"\pdfximage page 1 cropbox {band-eps-converted-to.pdf}"#
+        let doc = try compile(prefix + #"A\pdfrefximage\pdflastximage B"#, profile: .pdfTeX)
+        let page = doc.pages[0], paths = try XCTUnwrap(page.paths)
+        let after = try XCTUnwrap(page.runs.last)
+        XCTAssertEqual(page.runs.map(\.text), ["A", "B"])
+        XCTAssertEqual(page.paintOrder?.map(\.kind), ["run", "path", "path", "run"])
+        XCTAssertEqual(paths.map(\.style), [.fill, .stroke])
+        XCTAssertEqual(paths[0].rgbComponents, try RGBComponents(red: 0.21, green: 0.375, blue: 0.75))
+        XCTAssertEqual(paths[1].rgb, 0)
+        XCTAssertEqual(paths[1].widthSP, sp(1.25))
+        XCTAssertEqual(paths[0].clips.count, 1)
+        XCTAssertEqual(paths[0].clips.first?.segments.first?.pointsSP, [after.xSP - sp(48), after.ySP])
+        XCTAssertEqual(paths[0].segments.first?.pointsSP, [after.xSP - sp(48) + sp(2), after.ySP - sp(3)])
+        XCTAssertNil(page.images)
+        XCTAssertNil(doc.rasterImages)
+    }
+
+    func testGeneratedImageCanBeMeasuredAndReusedWithoutPublishingAnAuxiliaryPDF() throws {
+        let name = "band-eps-converted-to.pdf"
+        let src = #"\documentclass{baren}\pagestyle{empty}\begin{document}"# + conversion + conversion +
+            #"\typeout{RESULT=\pdffilemoddate{band-eps-converted-to.pdf}/\pdffilesize{band-eps-converted-to.pdf}}"# +
+            #"\noindent\setbox0=\hbox{"# + inclusion + #"}\typeout{BOX=\number\wd0,\number\ht0,\number\dp0}"# +
+            #"\copy0\box0\end{document}"#
+        let output = try Baren.compileProject(entry: "main.tex", files: ["main.tex": src, "band.eps": body],
+            byteFiles: [:], fileTimes: ["band.eps": .init(seconds: 0)], engineProfile: .pdfTeX)
+        let point = SourcePoint(file: "band.eps", line: 1, column: 1)
+        let size = try ConvertedEPS(EPSArtwork(body, at: point), at: point).pdf.utf8.count
+        XCTAssertTrue(output.document.messages.contains("RESULT=D:19700101000000Z/\(size)"))
+        XCTAssertTrue(output.document.messages.contains("BOX=3157524,1578762,0"))
+        XCTAssertEqual(output.document.pages.first?.paths?.count, 4)
+        XCTAssertNil(output.auxiliary.files[name])
+    }
+
+    func testDerivedTimestampTracksTheSourceInPortableProjectsAndTheCache() throws {
+        let cmd = #"\def\command{repstopdf --outfile=band-eps-converted-to.pdf band.eps}\immediate\write18{\command}"#
+        let src = #"\documentclass{baren}\begin{document}"# + cmd +
+            #"\typeout{DATE=\pdffilemoddate{band-eps-converted-to.pdf}}A\end{document}"#
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let eps = root.appendingPathComponent("band.eps")
+        try Data(src.utf8).write(to: root.appendingPathComponent("main.tex"))
+        try Data(body.utf8).write(to: eps)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_200)], ofItemAtPath: eps.path)
+        let packet = try Baren.portableProject(entry: "main.tex", root: root, engineProfile: .pdfTeX)
+        let snapshot = try XCTUnwrap(packet.fileTimes)
+        XCTAssertEqual(snapshot.count, 1)
+        XCTAssertEqual(snapshot["band.eps"]?.seconds, 1_609_459_200)
+        XCTAssertNil(packet.files["band-eps-converted-to.pdf"])
+        let replay = try Baren.compileProject(entry: packet.entry, files: packet.files, byteFiles: [:],
+            fileTimes: snapshot, engineProfile: .pdfTeX)
+        var cache = BarenCompilationCache()
+        let first = try cache.compileProject(entry: packet.entry, root: root, engineProfile: .pdfTeX)
+        XCTAssertEqual(first.document.messages, replay.document.messages)
+        XCTAssertEqual(first.document.inputs, ["main.tex", "band.eps"])
+        _ = try cache.compileProject(entry: packet.entry, root: root, engineProfile: .pdfTeX)
+        XCTAssertTrue(cache.reusedLastCompilation)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_201)], ofItemAtPath: eps.path)
+        let later = try cache.compileProject(entry: packet.entry, root: root, engineProfile: .pdfTeX)
+        XCTAssertFalse(cache.reusedLastCompilation)
+        XCTAssertNotEqual(first.document.messages, later.document.messages)
+        XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent("band-eps-converted-to.pdf").path))
+    }
+
+    func testConversionRejectsOtherRequestsAndCannotOverwriteInputs() throws {
+        for command in [
+            "repstopdf --outfile=other.pdf band.eps",
+            "repstopdf --outfile=band-eps-converted-to.pdf band.eps more",
+            "repstopdf --outfile=../band-eps-converted-to.pdf ../band.eps",
+            "epstopdf --outfile=-band-eps-converted-to.pdf -band.eps",
+            "epstopdf --outfile=band-eps-converted-to.pdf absent.eps",
+            "something else"
+        ] {
+            XCTAssertThrowsError(try compile(#"\immediate\write18{"# + command + "}A", profile: .pdfTeX), command)
+        }
+        XCTAssertThrowsError(try compile(conversion + "A", profile: .dvi))
+        XCTAssertThrowsError(try compile(conversion.replacingOccurrences(of: #"\immediate"#, with: "") + "A", profile: .pdfTeX))
+        XCTAssertThrowsError(try compile(conversion + "A", body.replacingOccurrences(of: "rectstroke", with: "stroke"), profile: .pdfTeX))
+        XCTAssertThrowsError(try compile(conversion + #"\immediate\openout1=band-eps-converted-to.pdf A"#, profile: .pdfTeX))
+        XCTAssertThrowsError(try compile(conversion + #"\immediate\openout1=band.eps A"#, profile: .pdfTeX))
+        let src = #"\documentclass{baren}\begin{document}"# + conversion + #"A\end{document}"#
+        XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex", files: [
+            "main.tex": src, "band.eps": body, "band-eps-converted-to.pdf": "present"
+        ], engineProfile: .pdfTeX))
+    }
+
     private func sp(_ bp: Double) -> Int64 { Int64((bp * 72.27 / 72 * 65536).rounded()) }
 
     func testArtworkPaintsAtItsOwnOriginInOrderAndExportsOnlyTypedGeometry() throws {

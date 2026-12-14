@@ -45,6 +45,9 @@ final class TeXFileState {
     var inherited: [String: String] = [:]
     var pathSpellings: [String: String] = [:]
     var epsPaths: Set<String> = []
+    // Derived images are private to this pass. They do not become
+    // auxiliary text or inputs in a portable project.
+    var convertedEPS: [String: (image: ConvertedEPS, time: BarenFileTime?, source: String)] = [:]
     var byteCount = 0
     var logOnly: [String] = []
     var transcriptBytes = 0
@@ -99,9 +102,19 @@ extension EngineJob {
         } catch let error as BarenError { throw fail(error.description) }
     }
 
+    // Charge all reads to the job, including virtual files. For generated
+    // images only the underlying project input is an external dependency.
+    func recordInput(_ name: String) {
+        let path = io.convertedEPS[name]?.source ?? name
+        if seenInputs.insert(path).inserted { inputs.append(path) }
+    }
+
     func virtualSource(_ name: String) throws -> ResolvedInput? {
         let path = try ProjectInputs.relativePath(name)
         try checkVirtualPathSpelling(path)
+        if let item = io.convertedEPS[path] {
+            return ResolvedInput(path: path, file: .text(item.image.pdf), origin: path, modificationTime: item.time)
+        }
         if let text = io.files[path] ?? io.inherited[path] {
             io.pathSpellings[path] = path
             return ResolvedInput(path: path, file: .text(text), origin: path)
@@ -205,7 +218,8 @@ extension EngineJob {
     func appendOutput(_ text: String, to name: String) throws {
         try checkVirtualPathSpelling(name)
         let count = text.utf8.count
-        guard io.files[name] != nil || io.files.count < 256 else { throw fail("Virtual output file count exceeds 256") }
+        guard io.convertedEPS[name] == nil else { throw fail("Cannot overwrite a converted EPS image: " + name) }
+        guard io.files[name] != nil || io.files.count + io.convertedEPS.count < 256 else { throw fail("Virtual output file count exceeds 256") }
         guard (io.files[name]?.utf8.count ?? 0) + count <= ProjectInputs.fileLimit,
               io.byteCount + count <= ProjectInputs.jobLimit else { throw fail("Virtual output limit exceeded: " + name) }
         io.files[name, default: ""].append(text)
@@ -252,7 +266,7 @@ extension EngineJob {
             guard !io.writers.contains(where: { $0.key != number && $0.value == path }) else {
                 throw fail("Two output streams cannot hold the same virtual file: " + path)
             }
-            guard io.files[path] != nil || io.files.count < 256 else { throw fail("Virtual output file count exceeds 256") }
+            guard io.files[path] != nil || io.files.count + io.convertedEPS.count < 256 else { throw fail("Virtual output file count exceeds 256") }
             if let ext = path.split(separator: ".").last.map(String.init),
                path == listFilename(ext), ext != "aux",
                case .characterConstant(let stream)? = state.definitions[.control("tf@" + ext)], stream == number {
@@ -340,12 +354,19 @@ extension EngineJob {
             operation = try .close(streamNumber())
         case "write":
             let number = try integer()
-            guard number != 18 else { throw fail("Shell write stream is unavailable") }
+            guard number != 18 || (immediate && engineProfile == .pdfTeX) else {
+                throw fail("Shell write stream is unavailable")
+            }
             let opening = try expandedOperand("opening brace of write")
             try expect(opening, 1, "opening brace of write")
             // Both immediate and deferred writes first scan an unexpanded
             // token list. Expansion is a separate read even for \immediate.
-            operation = try .write(number, groupBody(storing: true))
+            let tokens = try groupBody(storing: true)
+            if number == 18 {
+                try convertEPSRequest(diagnosticText(tokens: tokens, typeout: false), at: source)
+                return nil
+            }
+            operation = .write(number, tokens)
         default: throw fail("Expected openout, write or closeout")
         }
         return try fileOperation(operation, immediate: immediate, at: source, emitNode: emitNode)
@@ -357,7 +378,7 @@ extension EngineJob {
         guard let input = try virtualSource(path) else { io.readers.removeValue(forKey: number); return }
         sourceBytes += input.file.byteCount
         guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
-        if seenInputs.insert(input.path).inserted { inputs.append(input.path) }
+        recordInput(input.path)
         func endOfLine(_ c: Character) -> Bool { c == "\n" || c == "\r" || c == "\r\n" }
         let source = input.file.forTeX()
         var lines = source.text.split(omittingEmptySubsequences: false, whereSeparator: endOfLine)

@@ -43,6 +43,28 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 
 const wasmPath = process.env.BAREN_WASM;
 
+test('pdfTeX converts a bounded EPS in memory and never accepts arbitrary stream 18 commands',
+  {skip: !wasmPath}, async () => {
+    const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+    const eps = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 30 10\n0 setgray 0 0 30 10 rectfill\n%%EOF';
+    const source = String.raw`\documentclass{baren}\pagestyle{empty}
+\begin{document}
+\def\command{repstopdf --outfile=bar-eps-converted-to.pdf bar.eps}
+\immediate\write18{\command}
+\typeout{FILE=\pdffilemoddate{bar-eps-converted-to.pdf}}
+\noindent A\pdfximage{bar-eps-converted-to.pdf}\pdfrefximage\pdflastximage B\end{document}`;
+    const run = text => BarenWASI.compileProject(module, {
+      entry:'main.tex', files:{'main.tex':text,'bar.eps':eps}, engineProfile:'pdftex',
+      fileTimes:{'bar.eps':{seconds:1609459200,utcOffset:0}}
+    });
+    const {document,auxiliary} = await run(source);
+    assert.ok(document.messages.includes('FILE=D:20210101000000Z'));
+    assert.deepEqual(document.inputs, ['main.tex','bar.eps']);
+    assert.deepEqual(document.pages[0].paintOrder.map(step => step.kind), ['run','path','run']);
+    assert.equal(auxiliary.files['bar-eps-converted-to.pdf'], undefined);
+    await assert.rejects(run(source.replace('repstopdf', 'other')), /Shell write stream is unavailable/);
+  });
+
 test('file dates come from captured input metadata on WASI', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const project = {entry: 'main.tex', files: {

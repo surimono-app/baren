@@ -1095,7 +1095,7 @@ final class EngineJob {
         let byteCount = input.file.byteCount
         sourceBytes += byteCount
         guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded") }
-        if seenInputs.insert(path).inserted { inputs.append(path) }
+        recordInput(path)
         if loadedTeXSources.insert(path).inserted {
             uniqueSourceBytes += byteCount
             stepLimit = Self.baseStepLimit + min(Self.maximumStepLimit - Self.baseStepLimit,
@@ -2162,17 +2162,18 @@ final class EngineJob {
                 guard let time = input.modificationTime, let date = time.pdfString else {
                     throw fail("No modification time for virtual input: " + input.path)
                 }
+                let path = io.convertedEPS[input.path]?.source ?? input.path
                 if io.captureInputs {
-                    if let previous = io.fileTimes[input.path], previous != time {
-                        throw fail("Input modification time changed: " + input.path)
+                    if let previous = io.fileTimes[path], previous != time {
+                        throw fail("Input modification time changed: " + path)
                     }
-                    io.fileTimes[input.path] = time
+                    io.fileTimes[path] = time
                 }
                 if case let .recording(_, dependencies) = project {
-                    if let previous = dependencies.fileTimes[input.path], previous != time {
+                    if let previous = dependencies.fileTimes[path], previous != time {
                         dependencies.invalidate()
                     }
-                    dependencies.fileTimes[input.path] = time
+                    dependencies.fileTimes[path] = time
                 }
                 try push(symbolList(date, p))
             }
