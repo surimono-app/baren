@@ -9,6 +9,7 @@ final class DVIHyperrefShipout {
     private var page = 0
     private var state = HyperrefPositionState()
     private var table = HyperrefDestinationTable()
+    private var navigation = HDvipsNavigationState()
     private let anchors: Set<[UInt8]>
     private var byteCount = 0
 
@@ -72,6 +73,8 @@ final class DVIHyperrefShipout {
             case .rectangle: operation = "H.R"
             case .border: operation = "HyperBorder"
             case .destination: operation = "DEST"
+            case .outline: operation = "OUT"
+            case .pageLabels: operation = "PageLabels"
             case .prolog, .packageProlog, .distiller: operation = "hdvips"
             }
             throw EngineDiagnostic(point: first.source, reason: operation + " requires a shipped hdvips prolog")
@@ -99,6 +102,7 @@ final class DVIHyperrefShipout {
     func emit(_ node: DVIHyperrefSpecial) throws -> String {
         do {
             guard let geometry else { throw BarenError("Hyperref position outside shipout") }
+            if let payload = try navigation.emit(node) { return try budget(payload) }
             let command = try node.command()
             if let command {
                 let point = try motion.currentPoint(on: geometry)
@@ -112,12 +116,20 @@ final class DVIHyperrefShipout {
                 }
             }
             let encoded = node.kind == .distiller ? DVIHyperrefSpecial.distiller : DVIHyperrefSpecial.payload(command)
-            byteCount += encoded.utf8.count
-            guard byteCount <= 16 * 1024 * 1024 else { throw BarenError("Hyperref position byte limit exceeded") }
-            return encoded
+            return try budget(encoded)
         } catch {
             throw EngineDiagnostic(point: node.source, reason: String(describing: error))
         }
+    }
+
+    private func budget(_ encoded: String) throws -> String {
+        byteCount += encoded.utf8.count
+        guard byteCount <= 16 * 1024 * 1024 else { throw BarenError("Hyperref position byte limit exceeded") }
+        return encoded
+    }
+
+    func finish() throws {
+        try navigation.finish(pages: page, destinations: table)
     }
 
     var destinations: [DVIHyperrefDestination] {

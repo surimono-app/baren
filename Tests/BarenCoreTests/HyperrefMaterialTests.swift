@@ -27,6 +27,97 @@ final class HyperrefMaterialTests: XCTestCase {
                                         fontProfile: .computerModern, engineProfile: profile, readerLayout: layout).document
     }
 
+    func testOutlineTreeAndPageLabelsFollowShippedMaterial() throws {
+        let doc = try compile(#"""
+        \setup
+        \def\entry#1#2#3{\special{ps:SDict begin [/Count #1/Dest (#2) cvn/Title (#3) /OUT pdfmark end}}
+        \setbox0=\hbox{\entry{1}{unused}{Dropped}}
+        \setbox2=\hbox{\entry{-1}{two}{Parent}\entry{0}{one}{Child}}
+        \noindent\copy2\ptarget{one}A
+        \special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[0<</S/r>>1<</S/D /St 12>>]>>>> /PUT pdfmark end}
+        \newpage\noindent\box2\ptarget{two}B
+        """#)
+        let markers = doc.pages.flatMap { $0.rules.compactMap(\.dviHyperref) }
+        XCTAssertEqual(markers.compactMap { $0.outline?.count }, [-1, 0, -1, 0])
+        XCTAssertEqual(markers.compactMap { $0.outline?.titleHex }, ["506172656e74", "4368696c64", "506172656e74", "4368696c64"])
+        let labels = try XCTUnwrap(markers.compactMap(\.pageLabels).first)
+        XCTAssertEqual(labels.map(\.index), [0, 1])
+        XCTAssertEqual(labels.map(\.style), [.roman, .decimal])
+        XCTAssertEqual(labels.map(\.start), [1, 12])
+        let dvi = try doc.classicDVI()
+        let copy = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(doc))
+        XCTAssertEqual(try copy.classicDVI(), dvi)
+        XCTAssertNotNil(dvi.range(of: Data(#"/Count -1/Dest (\164\167\157) cvn/Title (\120\141\162\145\156\164)"#.utf8)))
+        XCTAssertNotNil(dvi.range(of: Data("/Nums[0<</S/r>>1<</S/D /St 12>>]".utf8)))
+    }
+
+    func testLiteralOutlinesAndLabelsAreRevalidatedAtExport() throws {
+        let point = SourcePoint(file: "main.tex", line: 8, column: 2)
+        func parse(_ s: String) throws -> DVIHyperrefSpecial {
+            try XCTUnwrap(DVIHyperrefSpecial.parse("ps:SDict begin [" + s + " pdfmark end", at: point))
+        }
+        let utf16 = try parse(#"/Count -0/Dest (a\050b) cvn/Title (\376\377\060\102) /OUT"#)
+        XCTAssertEqual(utf16.outline?.nameHex, "612862")
+        XCTAssertEqual(utf16.outline?.titleHex, "feff3042")
+        for args in ["0<</S/R>>1<</S/A>>2<</S/a>>", "0<</P()>>"] {
+            let mark = try parse(" {Catalog} <</PageLabels<</Nums[" + args + "]>>>> /PUT")
+            var nav = HDvipsNavigationState()
+            let text = try XCTUnwrap(nav.emit(mark))
+            XCTAssertEqual(try DVIHyperrefSpecial.parse(text, at: point), mark)
+        }
+        let base = try compile(#"\setup\noindent\special{ps:SDict begin [/Count -0/Dest (a) cvn/Title (A) /OUT pdfmark end}\ptarget{a}X"#)
+        let json = String(decoding: try JSONEncoder().encode(base), as: UTF8.self)
+        for (field, value) in [(#""titleHex":"41""#, #""titleHex":"feffd844""#),
+                               (#""count":0"#, #""count":-9223372036854775808"#),
+                               (#""nameHex":"61""#, #""nameHex":"00""#),
+                               (#""kind":"outline""#, #""kind":"outline","operand":1"#),
+                               (#""kind":"outline""#, #""kind":"outline","pageLabels":[]"#)] {
+            let changed = json.replacingOccurrences(of: field, with: value)
+            XCTAssertNotEqual(changed, json)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: Data(changed.utf8)).classicDVI())
+        }
+    }
+
+    func testDecodedPageLabelRangesCannotChangeTheDriverVocabulary() throws {
+        let doc = try compile(#"\setup\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[0<</S/D>>1<</S/R>>]>>>> /PUT pdfmark end}A\newpage B"#)
+        let raw = try JSONSerialization.jsonObject(with: JSONEncoder().encode(doc))
+        let pages = try XCTUnwrap((raw as? [String: Any])?["pages"] as? [[String: Any]])
+        let rules = try XCTUnwrap(pages.first?["rules"] as? [[String: Any]])
+        let index = try XCTUnwrap(rules.firstIndex { ($0["dviHyperref"] as? [String: Any])?["kind"] as? String == "pageLabels" })
+        let first: [String: Any] = ["index": 0, "style": "D", "start": 1]
+        let invalid: [[[String: Any]]] = [[], [first, first], [["index": 1, "style": "D", "start": 1]],
+            [first, ["index": 2, "style": "D", "start": 1]], [["index": 0, "style": "blank", "start": 2]],
+            [["index": 0, "style": "D", "start": 0]], [["index": 0, "style": "D/Bad", "start": 1]]]
+        for values in invalid {
+            var record = try XCTUnwrap(raw as? [String: Any])
+            var edited = pages, rows = rules
+            var data = try XCTUnwrap(rows[index]["dviHyperref"] as? [String: Any])
+            data["pageLabels"] = values
+            rows[index]["dviHyperref"] = data
+            edited[0]["rules"] = rows
+            record["pages"] = edited
+            let encoded = try JSONSerialization.data(withJSONObject: record)
+            XCTAssertThrowsError(try JSONDecoder().decode(PageDocument.self, from: encoded).classicDVI())
+        }
+        XCTAssertThrowsError(try HyperrefPositionCommand.parse("ps:SDict begin << /X (H.S) >> end"))
+        XCTAssertNil(try HDvipsNavigation.parse("!" + String(repeating: "/OUTPUT", count: 20_000)))
+    }
+
+    func testMalformedNavigationAndUnshippedTargetsAreDiagnostics() {
+        let valid = "/Count -1/Dest (a) cvn/Title (Root) /OUT"
+        for cmd in [valid, "/Count 0/Dest (b) cvn/Title (Missing) /OUT",
+                    "/Count 1 add/Dest (a) cvn/Title (X) /OUT", "/Count 0/Dest (a) cvn/Title (X) /OUT pop",
+                    "/Count 0/Dest (a) cvn/Title (X)/Action (bad) /OUT"] {
+            XCTAssertThrowsError(try compile(#"\setup\noindent\ptarget{a}\special{ps:SDict begin [\#(cmd) pdfmark end}A"#))
+        }
+        for nums in ["", "1<</S/D>>", "0<</S/d>>", "0<</S/r /St 0>>", "0<</P(X)>>",
+                     "0<</S/D>>0<</S/R>>", "0<</S/D>>1<</S/R>>", "0<</S/D /Bad 1>>"] {
+            XCTAssertThrowsError(try compile(#"\setup\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[\#(nums)]>>>> /PUT pdfmark end}A"#))
+        }
+        let entry = #"\special{ps:SDict begin [ {Catalog} <</PageLabels<</Nums[0<</S/D>>]>>>> /PUT pdfmark end}"#
+        XCTAssertThrowsError(try compile(#"\setup"# + entry + entry + "A"))
+    }
+
     func testFormulaDestinationsAreResolvedInTheShippedListOnly() throws {
         let doc = try compile(#"\setup\noindent A$a\mathchoice{\ptarget{omit}}{\ptarget{eq}}{}{}=b$C"#)
         let target = try XCTUnwrap(doc.dviHyperrefDestinations?.first)

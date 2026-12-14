@@ -446,6 +446,7 @@ private struct ClassicDVIWriter {
                      emptyCatalogPutCount: catalogPutCounts[index + 1, default: 0])
             previous = start
         }
+        try hyperref?.finish()
         let post = Int64(data.count)
         data.append(248)
         try word(previous)

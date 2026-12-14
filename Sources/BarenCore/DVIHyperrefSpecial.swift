@@ -87,11 +87,12 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     public static func == (lhs: DVIHyperrefSpecial, rhs: DVIHyperrefSpecial) -> Bool {
         lhs.kind == rhs.kind && lhs.operand == rhs.operand && lhs.nameHex == rhs.nameHex && lhs.source == rhs.source
             && lhs.pageOffset == rhs.pageOffset && lhs.documentInfo == rhs.documentInfo
+            && lhs.outline == rhs.outline && lhs.pageLabels == rhs.pageLabels
     }
 
     public enum Kind: String, Codable, Sendable {
         case prolog, start, anchor, rectangle, border, destination
-        case packageProlog, distiller
+        case packageProlog, distiller, outline, pageLabels
     }
 
     public let kind: Kind
@@ -101,6 +102,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
 
     let pageOffset: HDvipsPageOffset?
     let documentInfo: HDvipsDocumentInfo?
+    let outline: HDvipsOutline?
+    let pageLabels: [HDvipsPageLabel]?
     var isPagePrefix: Bool { kind == .packageProlog || kind == .distiller }
 
     // The DOM bridge distinguishes absence (the default record) from
@@ -115,6 +118,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
             ? try fields.decode(HDvipsPageOffset.self, forKey: .pageOffset) : nil
         documentInfo = fields.contains(.documentInfo)
             ? try fields.decode(HDvipsDocumentInfo.self, forKey: .documentInfo) : nil
+        outline = fields.contains(.outline) ? try fields.decode(HDvipsOutline.self, forKey: .outline) : nil
+        pageLabels = fields.contains(.pageLabels) ? try fields.decode([HDvipsPageLabel].self, forKey: .pageLabels) : nil
     }
 
     // This fixed group consists of pdfmark setup, the finite document
@@ -122,6 +127,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // the checked shipout path can construct it from TeX input.
     init(pagePrefix first: Bool, offset: HDvipsPageOffset? = nil,
          info: HDvipsDocumentInfo? = nil, at source: SourcePoint) {
+        outline = nil
+        pageLabels = nil
         documentInfo = info
         pageOffset = offset
         self.source = source
@@ -140,6 +147,8 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     init(_ command: HyperrefPositionCommand?, at source: SourcePoint) {
         pageOffset = nil
         documentInfo = nil
+        outline = nil
+        pageLabels = nil
         self.source = source
         switch command {
         case nil: kind = .prolog; operand = nil; nameHex = nil
@@ -151,9 +160,24 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
         }
     }
 
+    private init(navigation: HDvipsNavigation, at point: SourcePoint) {
+        pageOffset = nil
+        documentInfo = nil
+        operand = nil
+        nameHex = nil
+        source = point
+        switch navigation {
+        case .outline(let entry): kind = .outline; outline = entry; pageLabels = nil
+        case .pageLabels(let entries): kind = .pageLabels; outline = nil; pageLabels = entries
+        }
+    }
+
     static func parse(_ payload: String, at point: SourcePoint) throws -> DVIHyperrefSpecial? {
         if payload.utf8.elementsEqual(prolog.utf8) { return DVIHyperrefSpecial(nil, at: point) }
         do {
+            if let navigation = try HDvipsNavigation.parse(payload) {
+                return DVIHyperrefSpecial(navigation: navigation, at: point)
+            }
             guard let command = try HyperrefPositionCommand.parse(payload) else { return nil }
             return DVIHyperrefSpecial(command, at: point)
         } catch {
@@ -164,6 +188,7 @@ public final class DVIHyperrefSpecial: Codable, Equatable, Sendable {
     // Revalidate decoded operands before use. Only the fixed vocabulary
     // below can reach the driver, including on a JSON round trip.
     func command() throws -> HyperrefPositionCommand? {
+        if outline != nil || pageLabels != nil { throw BarenError("Unexpected hdvips navigation data") }
         if kind != .packageProlog && documentInfo != nil {
             throw BarenError("Unexpected hdvips document information")
         }

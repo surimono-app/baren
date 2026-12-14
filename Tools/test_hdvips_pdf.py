@@ -54,6 +54,63 @@ class HDvipsBridgeTests(unittest.TestCase):
                 self.assertEqual(tuple(map(float, view[2:4])), (x, y))
                 self.assertIsInstance(view[4], NullObject)
 
+    def test_outline_tree_reuses_driver_byte_names_and_label_ranges(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw, target = Path(folder) / 'raw.pdf', Path(folder) / 'result.pdf'
+            source = PdfWriter()
+            for _ in range(3):
+                source.add_blank_page(width=210, height=120)
+            with raw.open('wb') as stream:
+                source.write(stream)
+            def entry(title, count, key='61'):
+                return dict(nameHex=key, count=count, titleHex='feff' + title.encode('utf-16-be').hex())
+            outline = [entry('One', 2), entry('あ', -1, '62'), entry('Leaf', 0), entry('Sibling', 0), entry('End', 0)]
+            labels = [dict(index=0, style='r', start=1), dict(index=1, style='D', start=10),
+                      dict(index=2, style='blank', start=1)]
+            pages = [dict(width=280, height=160, links=[], anchors=[]) for _ in range(3)]
+            pages[0].update(hdvipsNavigation=dict(outlines=outline, labels=labels),
+                            driverDestinations=[dict(nameHex='61', xBP=4, yBP=55)])
+            pages[1].update(driverDestinations=[dict(nameHex='62', xBP=8, yBP=12)])
+            report = dict(pages=pages)
+            bridge.finalize_logical_pdf(raw, target, report)
+            self.assertEqual(report['pdf_hdvips_outlines'], 5)
+            self.assertEqual(report['pdf_hdvips_label_ranges'], 3)
+            pdf = PdfReader(target)
+            catalog = pdf.trailer['/Root']
+            root = catalog['/Outlines']
+            first = root['/First']
+            child = first['/First']
+            self.assertEqual(root['/Count'], 4)
+            self.assertEqual(first['/Count'], 2)
+            self.assertEqual(child['/Count'], -1)
+            self.assertEqual(child['/Title'], 'あ')
+            self.assertEqual(child['/Dest'], 'b')
+            self.assertNotIn('/A', child)
+            self.assertEqual(child['/Next']['/Title'], 'Sibling')
+            self.assertEqual(first['/Next']['/Title'], 'End')
+            self.assertEqual(pdf.get_destination_page_number(pdf.named_destinations['b']), 1)
+            nums = catalog['/PageLabels']['/Nums']
+            self.assertEqual(nums[1]['/S'], '/r')
+            self.assertEqual(nums[3]['/St'], 10)
+            self.assertIn('/P', nums[5])
+
+    def test_navigation_rejects_unshipped_and_invalid_records(self):
+        from pypdf import PdfWriter
+        entry = dict(nameHex='61', titleHex='41', count=0)
+        label = dict(index=0, style='D', start=1)
+        for obj in [dict(outlines=[]), dict(outlines=[dict(entry, nameHex='62')]),
+                    dict(outlines=[dict(entry, titleHex='feffd800')]), dict(outlines=[dict(entry, count=1)]),
+                    dict(outlines=[dict(entry, count=True)]), dict(outlines=[dict(entry, action='x')]),
+                    dict(outlines=[dict(entry, count=1)] * 65 + [entry]),
+                    dict(outlines=[], labels=[dict(label, style='D/Bad')]),
+                    dict(outlines=[], labels=[dict(label, start=0)]),
+                    dict(outlines=[], labels=[dict(label, index=1)]),
+                    dict(outlines=[], labels=[label, label])]:
+            with self.subTest(data=obj), self.assertRaisesRegex(ValueError, 'Invalid hdvips navigation'):
+                bridge.install_driver_navigation(PdfWriter(), [dict(hdvipsNavigation=obj,
+                                                     driverDestinations=[dict(nameHex='61')])], {})
+
     def test_document_fields_remain_text(self):
         from pypdf import PdfReader, PdfWriter
         with tempfile.TemporaryDirectory() as folder:
