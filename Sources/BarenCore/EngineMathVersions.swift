@@ -62,6 +62,11 @@ extension EngineJob {
         var macro = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
         macro.mathVersionProgram = program
         assign(.control("mv@" + version), .macro(macro), global: true)
+        // A declaration after a preamble box schedules a fresh setup. The
+        // packed box retains its old glyphs, even when a family is reused.
+        if installedVersionProgram != nil, appliedMathVersion == version {
+            setTokenMacro("glb@currsize", [], global: true)
+        }
     }
 
     private func refreshVersionList() throws {
@@ -90,6 +95,11 @@ extension EngineJob {
 
     func initializeMathVersions() throws {
         let families = Self.mathFamilies.sorted { $0.value < $1.value }
+        let independent = ["mathbf", "mathsf", "mathit", "mathtt"]
+        guard state.counts[10, default: 0] >= 138, Set(independent) == Set(alphabetFaces.keys),
+              Set(families.map(\.value)) == Set(symbolFaces.keys), Set(symbolFaces.keys) == Set(boldSymbolFaces.keys) else {
+            throw fail("Inconsistent kernel math groups or count registers")
+        }
         for (version, register) in [("normal", 137), ("bold", 138)] {
             let faces = version == "normal" ? symbolFaces : boldSymbolFaces
             var program = NFSSMathVersion()
@@ -97,7 +107,7 @@ extension EngineJob {
                 guard let face = faces[index] else { throw fail("Incomplete initial symbol fonts") }
                 program.put(.symbol(name, index), face: face)
             }
-            for name in ["mathbf", "mathsf", "mathit", "mathtt"] {
+            for name in independent {
                 guard let face = alphabetFaces[name]?[version] else { throw fail("Incomplete initial math alphabet") }
                 program.put(.alphabet(name), face: face)
             }
@@ -170,9 +180,17 @@ extension EngineJob {
         }
     }
 
+    // Only \glb@settings executes the current meaning of \mv@... .
+    // A later \let does not replace the installed fonts or selectors until
+    // the next size/version setup, including a surrounding group's restore.
+    func activateMathVersion() throws {
+        appliedMathVersion = state.mathVersion
+        installedVersionProgram = mathVersionDefaults == nil ? nil : try versionProgram(appliedMathVersion)
+    }
+
     func versionFaces() throws -> [Int: String] {
         guard mathVersionDefaults != nil else { return appliedMathVersion == "normal" ? symbolFaces : boldSymbolFaces }
-        let program = try versionProgram(appliedMathVersion)
+        let program = try installedVersionProgram ?? versionProgram(appliedMathVersion)
         var faces: [Int: String] = [:]
         for entry in program.entries {
             switch entry.selector {

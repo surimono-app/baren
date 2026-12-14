@@ -213,6 +213,7 @@ final class EngineJob {
     // A version request is local. NFSS changes the physical family registers
     // globally only when glb@settings executes (also on group restoration).
     var appliedMathVersion = "normal"
+    var installedVersionProgram: NFSSMathVersion?
     var mathVersionDefaults: NFSSMathVersion?
     var mathVersionNames = ["normal", "bold"]
     var usedVersionAlphabets: [String: Set<String>] = [:]
@@ -539,6 +540,7 @@ final class EngineJob {
     func inheritTeXState(from parent: EngineJob) {
         state = parent.state
         appliedMathVersion = parent.appliedMathVersion
+        installedVersionProgram = parent.installedVersionProgram
         mathVersionDefaults = parent.mathVersionDefaults
         mathVersionNames = parent.mathVersionNames
         usedVersionAlphabets = parent.usedVersionAlphabets

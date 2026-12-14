@@ -150,7 +150,7 @@ extension EngineJob {
         defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
         state.font.selectedRequestSP = requested
         state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
-        appliedMathVersion = state.mathVersion
+        try activateMathVersion()
         try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
         // Run the live hook through the ordinary scanner. Avoid manufacturing
         // a frame for the stock empty register, without assuming its number.

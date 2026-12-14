@@ -55,6 +55,22 @@ final class MathVersionDeclarationTests: XCTestCase {
         XCTAssertEqual(doc.messages, ["M:5", "M:5"])
     }
 
+    func testInstalledFamiliesSurviveLocalProgramChangesUntilTheNextSetup() throws {
+        let doc = try compile("", #"""
+        $a$ {\let\mv@normal\mv@bold $b$} {\let\mv@normal\relax $c$}
+        {\let\mv@normal\mv@bold\mathversion{normal}$d$} $e$
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont),
+                       ["cmmi10", "cmmi10", "cmmi10", "cmmib10", "cmmi10"])
+        XCTAssertThrowsError(try compile("", #"$a$\let\mv@normal\relax\mathversion{normal}$b$"#))
+    }
+
+    func testReservedCountersDoNotCollideWithNewRegisters() throws {
+        let doc = try compile(#"\newcount\myCount\myCount=42 \DeclareMathVersion{more}"#,
+                              #"$a$\typeout{M:\the\myCount/\the\c@mv@normal/\the\c@mv@bold/\the\c@mv@more}"#)
+        XCTAssertEqual(doc.messages, ["M:42/4/4/4"])
+    }
+
     func testUnsupportedProgramsAndLateOrMissingVersionsStop() {
         XCTAssertThrowsError(try compile("", #"\DeclareMathVersion{extra}$a$"#))
         XCTAssertThrowsError(try compile(#"\DeclareMathVersion{extra}\def\mv@extra{X}"#, #"\mathversion{extra}$a$"#))
