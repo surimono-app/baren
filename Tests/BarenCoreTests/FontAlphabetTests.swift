@@ -8,6 +8,22 @@ final class FontAlphabetTests: XCTestCase {
                                  fontProfile: .computerModern, engineProfile: engine)
     }
 
+    func testCenteredTabularUsesTheSelectedMathAxisInsteadOfTheTextSize() throws {
+        let body = #"""
+        \fontsize{10}{20}\selectfont
+        \def\measure#1{\setbox0=\hbox{\begin{tabular}[#1]{@{}ll@{}}和&A\end{tabular}}%
+          \typeout{M-#1=\number\ht0/\number\dp0}}
+        \measure{c}\measure{t}\measure{b}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for (size, expected) in [("12", "851968/458752"), ("9", "802816/507904")] {
+                let doc = try compile(body, engine: engine, preamble: #"\DeclareMathSizes{10}{\#(size)}{8}{6}"#)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("M-") },
+                               ["M-c=" + expected, "M-t=917500/393220", "M-b=917500/393220"])
+            }
+        }
+    }
+
     func testJapaneseAndRomanRequestsCanBeNestedIndependently() throws {
         for (engine, encoding) in [(BarenEngineProfile.pTeX, "JY1"), (.upTeX, "JY2")] {
             let doc = try compile(#"""
