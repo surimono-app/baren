@@ -194,6 +194,7 @@ final class EngineJob {
     var acquiredBodyFonts: [String: FontInstance] = [:]
     var knownNFSSPhysicalFonts: Set<FontInstance> = []
     var fontIdentifiers = FontIdentifiers()
+    var pdfLastMatch: [ArraySlice<UInt8>?] = []
     var bodyAcquisitionHyphenPolicies: [String: Bool] = [:]
     var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
@@ -537,6 +538,7 @@ final class EngineJob {
         acquiredBodyFonts = parent.acquiredBodyFonts
         knownNFSSPhysicalFonts = parent.knownNFSSPhysicalFonts
         fontIdentifiers = parent.fontIdentifiers
+        pdfLastMatch = parent.pdfLastMatch
         bodyAcquisitionHyphenPolicies = parent.bodyAcquisitionHyphenPolicies
         hasDefinedOuterMacro = hasDefinedOuterMacro || parent.hasDefinedOuterMacro
     }
@@ -2096,6 +2098,11 @@ final class EngineJob {
             return true
         case "scantokens":
             try scanPseudoInput(deferBranchAt: depth); return true
+        case "pdfmatch" where engineProfile.usesPDFTeXPrimitives:
+            let status = try pdfMatch(deferBranchAt: depth)
+            try push(symbolList(String(status), p)); return true
+        case "pdflastmatch" where engineProfile.usesPDFTeXPrimitives:
+            try push(pdfMatchTokens(at: p, deferBranchAt: depth)); return true
         case "pdfstrcmp" where engineProfile.usesPDFTeXPrimitives:
             let lhs = try pdfStringOperand(deferBranchAt: depth)
             let rhs = try pdfStringOperand(deferBranchAt: depth)

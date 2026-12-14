@@ -61,6 +61,7 @@ extension EngineJob {
         if engineProfile.usesPDFTeXPrimitives,
            name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" ||
            name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
+           name == "pdfmatch" || name == "pdflastmatch" ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }

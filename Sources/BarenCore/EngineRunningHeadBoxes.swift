@@ -123,6 +123,7 @@ extension EngineJob {
         fontHyphenCharacters = child.fontHyphenCharacters
         selectedLatinFonts = child.selectedLatinFonts
         fontIdentifiers = child.fontIdentifiers
+        pdfLastMatch = child.pdfLastMatch
         knownNFSSPhysicalFonts.formUnion(child.knownNFSSPhysicalFonts)
         let active = try selectedTextFont()
         let instance = FontInstance(name: active.name, size: active.size)
