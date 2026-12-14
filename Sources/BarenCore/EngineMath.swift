@@ -91,6 +91,29 @@ extension EngineJob {
 
     // Both a chardef and \char consult the current mathcode. A mathchardef
     // instead stores the class/family/slot directly and bypasses this lookup.
+    // LaTeX's rule is a natural hbox (ltboxes.dtx), including in math.
+    // Keep the original dimension tokens until that box is entered: its
+    // everyhbox hook and local register values can affect the dimensions.
+    private func queueMathRule(at source: SourcePoint) throws {
+        func control(_ name: String) -> TeXToken { TeXToken(symbol: .control(name), point: source) }
+        let open = TeXToken(symbol: .character("{", 1), point: source)
+        let close = TeXToken(symbol: .character("}", 2), point: source)
+        let lift = try option() ?? [control("z@")]
+        let width = try argument()
+        let height = try argument()
+        var tokens = [control("hbox"), open]
+        for (register, operand) in [("@tempdima", lift), ("@tempdimb", width), ("@tempdimc", height)] {
+            tokens.append(contentsOf: [control("setlength"), control(register), open])
+            tokens.append(contentsOf: operand)
+            tokens.append(close)
+        }
+        tokens.append(contentsOf: [control("advance"), control("@tempdimc"), control("@tempdima"),
+                                   control("vrule"), control("@width"), control("@tempdimb"),
+                                   control("@height"), control("@tempdimc"), control("@depth"),
+                                   TeXToken(symbol: .character("-", 12), point: source), control("@tempdima"), close])
+        try push(tokens)
+    }
+
     private func mathCharacterFragment(_ character: Int) throws -> String {
         let code = state.mathCodes[character] ?? Self.formatMathCode(character)
         if code == 0x8000 {
@@ -397,6 +420,10 @@ extension EngineJob {
             }
 
             var fragment: String
+            if name == "rule" {
+                try queueMathRule(at: token.point)
+                continue
+            }
             if name == "special" {
                 guard deferredOperations.count < 65_536 else { throw fail("Deferred math operation limit exceeded") }
                 let payload = try specialPayload(at: token)
