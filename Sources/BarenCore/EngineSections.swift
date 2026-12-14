@@ -11,6 +11,55 @@ public struct SectionLayout: Sendable {
 }
 
 extension EngineJob {
+    // Adapted from ltsect.dtx. Packages save the original controls with \let
+    // and invoke those copies from wrappers after inspecting the title.
+    static let sectionCompositorDefinitions = #"""
+    \def\@sect#1#2#3#4#5#6[#7]#8{%
+      \ifnum #2>\c@secnumdepth
+        \let\@svsec\@empty
+      \else
+        \refstepcounter{#1}%
+        \protected@edef\@svsec{\@seccntformat{#1}\relax}%
+      \fi
+      \@tempskipa #5\relax
+      \ifdim \@tempskipa>\z@
+        \begingroup
+          #6{%
+            \@hangfrom{\hskip #3\relax\@svsec}%
+              \interlinepenalty \@M #8\@@par}%
+        \endgroup
+        \csname #1mark\endcsname{#7}%
+        \addcontentsline{toc}{#1}{%
+          \ifnum #2>\c@secnumdepth \else
+            \protect\numberline{\csname the#1\endcsname}%
+          \fi
+          #7}%
+      \else
+        \def\@svsechd{%
+          #6{\hskip #3\relax
+          \@svsec #8}%
+          \csname #1mark\endcsname{#7}%
+          \addcontentsline{toc}{#1}{%
+            \ifnum #2>\c@secnumdepth \else
+              \protect\numberline{\csname the#1\endcsname}%
+            \fi
+            #7}}%
+      \fi
+      \@xsect{#5}}
+    \def\@ssect#1#2#3#4#5{%
+      \@tempskipa #3\relax
+      \ifdim \@tempskipa>\z@
+        \begingroup
+          #4{%
+            \@hangfrom{\hskip #1}%
+              \interlinepenalty \@M #5\@@par}%
+        \endgroup
+      \else
+        \def\@svsechd{#4{\hskip #1\relax #5}}%
+      \fi
+      \@xsect{#3}}
+    """#
+
     func startSection(at source: SourcePoint, finishPending: Bool = true) throws {
         guard document else { throw fail("Section before document body") }
         // A second heading starts a paragraph to typeset the pending run-in
@@ -59,8 +108,9 @@ extension EngineJob {
         }
         // A class may replace the stock section compositor, including its
         // punctuation, mark and contents writes. Preserve its original arguments.
-        let compositor = controlToken(starred ? "@ssect" : "@sect")
-        if isDefined(compositor.symbol) {
+        let compositorName = starred ? "@ssect" : "@sect"
+        let compositor = controlToken(compositorName)
+        if try !hasKernelMeaning(compositor, named: compositorName) {
             let args = (starred ? [] : [nameTokens, levelTokens]) + [indentTokens, beforeTokens, afterTokens, style]
             var call = [compositor] + args.flatMap { [open] + $0 + [close] }
             if !starred {
