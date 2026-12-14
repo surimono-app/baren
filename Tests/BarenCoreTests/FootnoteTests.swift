@@ -63,6 +63,146 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "footnote" }.map(\.text).joined() }, ["", "X", ""])
     }
 
+    func testEarlierBreakMovesMultilineFootnoteWithItsLine() throws {
+        for columns in [#"\onecolumn"#, #"\twocolumn"#] {
+            let output = try compileInsertions(#"""
+            \pagestyle{empty}\textheight=59pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\#(columns)
+            A\par B\par C\par D\par
+            g\insert\footins{\hbox{X}\write16{CARRIED:\thepage}\hbox{Y}}\par F\par G
+            """#)
+            let pages = output.document.pages
+            let paired = columns == #"\twocolumn"#
+            XCTAssertEqual(pages.count, paired ? 1 : 2)
+            let runs = pages.flatMap(\.runs)
+            XCTAssertEqual(runs.filter { $0.role == "body" }.map(\.text).joined(), "ABCDgFG")
+            XCTAssertEqual(runs.filter { $0.role == "footnote" }.map(\.text).joined(), "XY")
+            let d = try XCTUnwrap(runs.first { $0.text == "D" })
+            let g = try XCTUnwrap(runs.first { $0.text == "g" })
+            let x = try XCTUnwrap(runs.first { $0.text == "X" })
+            XCTAssertEqual(x.xSP, g.xSP)
+            XCTAssertGreaterThan(x.ySP, g.ySP)
+            if paired { XCTAssertGreaterThan(g.xSP, d.xSP) }
+            else { XCTAssertTrue(pages[0].runs.allSatisfy { $0.role != "footnote" }) }
+            XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("CARRIED:") },
+                           [paired ? "CARRIED:1" : "CARRIED:2"])
+        }
+    }
+
+    func testSplitDepthLimitDoesNotClipTheUnboxedFootnoteDepth() throws {
+        func positions(_ depth: Int) throws -> [Int64] {
+            let output = try compileInsertions(#"""
+            \pagestyle{empty}\textheight=59pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\twocolumn
+            A\par B\par C\par D\par
+            g\insert\footins{\splitmaxdepth=\#(depth)pt\hbox{p}\hbox{q}}\par F\par G
+            """#)
+            let notes = output.document.pages.flatMap(\.runs).filter { $0.role == "footnote" }
+            XCTAssertEqual(notes.map(\.text), ["p", "q"])
+            return notes.map(\.ySP)
+        }
+        XCTAssertEqual(try positions(0), try positions(4))
+    }
+
+    func testUnboxedFootnoteGlueSharesTheColumnRoundingAccumulator() throws {
+        // Relative to g in the right column, observed with pLaTeX and
+        // upLaTeX. The flexible skip in the note and the skips above it
+        // must share a ratio. The last line G moves to the next page.
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=59pt\parindent=0pt
+        \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\twocolumn
+        A\par B\par C\par D\par
+        g\insert\footins{\hbox{X}\vskip3pt plus1pt minus1pt\hbox{Y}}\par F\par G
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.count, 2)
+        let runs = try XCTUnwrap(pages.first).runs
+        let g = try XCTUnwrap(runs.first { $0.text == "g" })
+        XCTAssertEqual(runs.filter { ["F", "X", "Y"].contains($0.text) }.map { $0.ySP - g.ySP },
+                       [887467, 2127189, 3211264])
+        XCTAssertEqual(pages.last?.runs.map(\.text).joined(), "G")
+    }
+
+    func testUnboxedInsertionsShareOneRatioAcrossNotes() throws {
+        // Two separate insertions. Each note begins at the cumulative
+        // adjustment left by its predecessor. A and X are in column one.
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=102pt\parindent=0pt
+        \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\twocolumn
+        A\par B\insert\footins{\hbox{X}\vskip2pt plus2pt minus1pt\hbox{Y}}\par
+        C\insert\footins{\hbox{U}\vskip5pt plus3pt minus1pt\hbox{V}}\par D\par E\par F
+        """#)
+        let runs = try XCTUnwrap(output.document.pages.first).runs
+        XCTAssertEqual(runs.map(\.text).joined(), "ABCDXYUVEF")
+        let start = try XCTUnwrap(runs.first).ySP
+        XCTAssertEqual(runs.filter { ["X", "Y", "U", "V"].contains($0.text) }.map { $0.ySP - start },
+                       [3473408, 4421496, 4869324, 6029312])
+    }
+
+    func testInfiniteShrinkInFootnotesIsDiagnosedDuringStockOutput() throws {
+        // Even when the entire note fits, the LaTeX kernel \vsplit
+        // used to extract marks fails here with -halt-on-error.
+        for mode in [#"\onecolumn"#, #"\twocolumn"#] {
+            XCTAssertThrowsError(try compileInsertions(#"""
+            \pagestyle{empty}\textheight=150pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\#(mode)
+            A\insert\footins{\hbox{X}\vskip6pt minus1fil\hbox{Y}}\par C\par D
+            """#)) {
+                XCTAssertTrue(String(describing: $0).contains("Infinite shrink in an unboxed insertion"), "\($0)")
+            }
+        }
+    }
+
+    func testJapaneseFootnotesFollowBottomFloatsAndBottomFill() throws {
+        let cls = #"""
+        \ProvidesClass{probe}
+        \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \def\footnoterule{\kern-2pt\hrule width20pt height1pt\kern1pt}
+        """#
+        let src = #"""
+        \documentclass{probe}\pagestyle{empty}
+        \textwidth=345pt\textheight=120pt\onecolumn\parindent=0pt\baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\raggedbottom
+        \begin{document}
+        A\par
+        \begin{figure}[b]\noindent P\write16{ORDER:P}\par\end{figure}
+        C\insert\footins{\hbox{X}\write16{ORDER:X}\hbox{Y}}\par F\par G
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .pTeX, .upTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": src, "probe.cls": cls],
+                                        fontProfile: .computerModern, engineProfile: profile)
+            XCTAssertEqual(doc.pages.count, 1)
+            let runs = try XCTUnwrap(doc.pages.first).runs
+            XCTAssertEqual(runs.map(\.text).joined(), profile.isJapanese ? "ACFGPXY" : "ACFGXYP")
+            let p = try XCTUnwrap(runs.first { $0.text == "P" })
+            let x = try XCTUnwrap(runs.first { $0.text == "X" })
+            XCTAssertEqual(p.ySP < x.ySP, profile.isJapanese)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("ORDER:") },
+                           profile.isJapanese ? ["ORDER:P", "ORDER:X"] : ["ORDER:X", "ORDER:P"])
+        }
+    }
+
+    func testActualSplitIsNotReplacedByMovingTheWholeNote() throws {
+        for height in [70, 80] {
+            XCTAssertThrowsError(try compileInsertions(#"""
+            \pagestyle{empty}\textheight=\#(height)pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\twocolumn
+            A\par B\par C\par D\par g\insert\footins{\hbox{X}\hbox{Y}}\par F\par G
+            """#)) { error in
+                XCTAssertTrue(String(describing: error).contains("splitting or deferral"), String(describing: error))
+            }
+        }
+    }
+
     func testOverfullCarriedLineCannotHideASplitOrAnotherInsertion() throws {
         for note in [#"\insert\footins{\hbox{X}\vskip4pt}"#, #"\insert\footins{\hbox{X}\hbox{Y}}"#,
                      #"\note{X}\note{Y}"#, #"\dimen\footins=1pt\note{X}"#] {

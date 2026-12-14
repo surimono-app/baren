@@ -9,6 +9,7 @@ public struct PositionedRegisterBox: Sendable {
     let width, height, depth, shift: Int64
     let writes: [Int: Int]
     var takesEnclosingWidth = false
+    var insertionNode: Int?
     var suppressLeaderWrites = false
     var boxNode = false
     var lastboxShift: Int64 = 0
@@ -406,7 +407,8 @@ extension EngineJob {
         emit(.setPreviousDepth(outerDepth, point))
     }
 
-    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false) throws -> StoredHorizontalBox {
+    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false,
+                         insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
         let first = try expandedOperand("opening brace of vbox")
@@ -623,15 +625,17 @@ extension EngineJob {
             guard verticalBoxLevels[level].nodes.count <= 65536 else { throw fail("Vertical box material limit exceeded") }
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
+        if kind == .insertion { insertionDepth?(limit) }
         return try packVerticalNodes(verticalBoxLevels[level].nodes, to: requested, maxDepth: limit, at: first.point,
                                      topAligned: kind == .vtop, closingGroup: true, observesPacking: kind != .output,
-                                     isAdjustment: adjustment)
+                                     isAdjustment: adjustment, isInsertion: kind == .insertion)
     }
 
     func packVerticalNodes(_ list: [PackedVerticalNode], to requested: HorizontalBoxWidth,
                            maxDepth: Int64, at source: SourcePoint,
                            topAligned: Bool = false, closingGroup: Bool = false,
-                           observesPacking: Bool = true, isAdjustment: Bool = false) throws -> StoredHorizontalBox {
+                           observesPacking: Bool = true, isAdjustment: Bool = false,
+                           isInsertion: Bool = false) throws -> StoredHorizontalBox {
         var total: Int64 = 0, width: Int64 = 0, depth: Int64 = 0
         var elasticity = LineElasticity()
         for node in list {
@@ -681,7 +685,8 @@ extension EngineJob {
         var adjustment = LineGlueAdjustment(shortfallSP: packedHeight - natural, elasticity: elasticity)
         var y: Int64 = -height
         var parts: [PositionedRegisterBox] = []
-        for node in list {
+        for (index, node) in list.enumerated() {
+            let before = parts.count
             switch node {
             case .box(let child):
                 y += child.height
@@ -721,6 +726,7 @@ extension EngineJob {
                 parts.append(try positioned(carrier, shift: y, stored: true))
             case .penalty, .mark, .previousDepth: break
             }
+            if isInsertion, parts.count > before { parts[before].insertionNode = index }
         }
         if closingGroup { try endGroup(semi: false) }
         let id = allocateBoxID()

@@ -132,7 +132,7 @@ extension EngineJob {
         let oldGeometry = explicitGeometry
         let oldSpanningDirty = spanningSettingsDirty
         let oldGroupDepth = saved.count
-        pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: false)
+        pageProbe = try ParagraphLayout.start(profile: fontProfile, japaneseOutput: engineProfile.isJapanese)
         attachBoxPackingObserver()
         pageProbeIndex = firstEvent
         isPackingStandardOutputLayer = true
