@@ -420,6 +420,15 @@ extension EngineJob {
             guard !first || reset else {
                 throw fail("Changed helper in a first-page class style")
             }
+            // Some Japanese classes use the name "empty" for a title
+            // or abstract page with its own corner marks. Keep the selected
+            // control (including an alias) live until both columns are ready.
+            if style == .empty, !reset, engineProfile.isJapanese, (state.classHeadID ?? 0) < 0,
+               try !hasKernelMeaning(setup, named: "ps@empty"),
+               let id = try liveHeadingOverrideID(command) {
+                emit(.classRunningHead(id, once: true))
+                return
+            }
             // A one-page headings program can introduce its own footer even
             // if the persistent page style has no running fields at all.
             if style == .plain, !reset, let id = state.classHeadID, id == liveStyleWithPlainID {

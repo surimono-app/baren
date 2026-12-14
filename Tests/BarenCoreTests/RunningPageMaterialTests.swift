@@ -297,6 +297,43 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testJapaneseStockSloppyStaysProtectedDuringTheArrayReset() throws {
+        let setup = #"""
+        \def\ps@empty{\def\@oddhead{\the\tolerance\hfil}\def\@oddfoot{\the\hfuzz\hfil}}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let body = #"\tolerance=237 \hfuzz=3pt \thispagestyle{empty}\noindent A\newpage B"#
+            let doc = try japaneseColumns(body, preamble: setup, engine: engine)
+            XCTAssertEqual(fieldText(doc, "header"), ["237"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["3.0pt"])
+        }
+    }
+
+    func testJapaneseClassCanPutMaterialOnAnEmptyNamedPage() throws {
+        let setup = #"""
+        \def\ps@empty{\def\@oddhead{旧\hfil}\let\@evenhead\@oddhead
+            \def\@oddfoot{注\hfil}\let\@evenfoot\@oddfoot\let\@mkboth\@gobbletwo}
+        \let\ps@outer\ps@empty
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for name in ["empty", "outer"] {
+                let body = #"""
+                \thispagestyle{\#(name)}
+                \noindent A\newpage
+                \def\ps@\#(name){\def\@oddhead{\typeout{LIVE=\thepage}表\hfil\thepage}%
+                    \def\@oddfoot{記\hfil\thepage}\let\@mkboth\@gobbletwo}
+                \noindent B\newpage\noindent C\newpage D
+                """#
+                let doc = try japaneseColumns(body, preamble: setup + fieldParagraphReset, engine: engine)
+                XCTAssertEqual(doc.messages.filter { $0.hasPrefix("LIVE=") }, ["LIVE=1"])
+                XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶"])
+                XCTAssertEqual(fieldText(doc, "footer"), ["記1", "2末"])
+            }
+        }
+        let broken = #"\thispagestyle{empty}\def\ps@empty{\noSuchCommand}A\newpage B"#
+        XCTAssertThrowsError(try japaneseColumns(broken, preamble: setup))
+    }
+
     func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
         let doc = try japaneseColumns(#"""
         \newcount\seen

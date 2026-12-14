@@ -267,7 +267,9 @@ extension EngineJob {
         let indexed = try hasIndexedRunningHeads()
         let equations = try (indexed || engineProfile.isJapanese) && hasLocalEquationReset()
         let sloppy = try runningSloppyReset()
-        let replayParagraph = indexed || (engineProfile.isJapanese && (equations || sloppy != .standard))
+        // In the stock program protect=noexpand suppresses robust sloppy.
+        // The simplified float reset would instead overwrite live tolerance.
+        let replayParagraph = indexed || engineProfile.isJapanese
         let fieldReset: RunningFieldReset?
         if replayParagraph {
             for helper in ["@resetactivechars", "@newlistfalse", "@normalcr"] {
@@ -291,7 +293,8 @@ extension EngineJob {
             }
             // A one-page style is installed inside the output group. Its
             // selected ID need not be the document's persistent heading ID.
-            guard id == state.classHeadID || (!indexed && livePageOverrides[id] != nil) else {
+            let plain = state.pageStyle == .plain && liveStyleWithPlainID == id
+            guard id == state.classHeadID || (!indexed && (plain || livePageOverrides[id] != nil)) else {
                 throw fail("Running style changed before page packaging")
             }
             fieldReset = RunningFieldReset(classHeadID: state.classHeadID, indexed: indexed,
