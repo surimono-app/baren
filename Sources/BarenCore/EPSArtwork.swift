@@ -1,6 +1,7 @@
 // Interpret a bounded, declarative subset of EPS in the virtual project.
 // Neither the program nor its filename reaches the output interpreter.
 struct EPSArtwork {
+    let boundingBox: [Double]
     private let drawing: [PDFDrawing]
 
     init(_ text: String, at source: SourcePoint) throws {
@@ -78,9 +79,10 @@ struct EPSArtwork {
                 operands.removeAll(keepingCapacity: true)
             }
         }
-        guard box != nil, ended, operands.isEmpty, rectangles > 0 else {
+        guard let box, ended, operands.isEmpty, rectangles > 0 else {
             throw error("Incomplete EPS drawing")
         }
+        boundingBox = box
         drawing = commands
     }
 

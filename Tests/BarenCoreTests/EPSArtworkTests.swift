@@ -16,6 +16,48 @@ final class EPSArtworkTests: XCTestCase {
     %%EOF
     """
 
+    func testVirtualPDFKeepsBoundsDrawingAndCrossReferences() throws {
+        let point = SourcePoint(file: "band.eps", line: 1, column: 1)
+        let art = try EPSArtwork(body, at: point)
+        let image = try ConvertedEPS(art, at: point)
+        XCTAssertEqual(image.widthSP, 3_157_524)
+        XCTAssertEqual(image.heightSP, 1_578_762)
+        XCTAssertEqual(image.commands, try art.placed([-6,-3,42,21], width: 48, height: 24, clip: true, at: point))
+        let bytes = image.pdf
+        XCTAssertTrue(bytes.hasPrefix("%PDF-1.4\n"))
+        XCTAssertTrue(bytes.contains("/MediaBox [0 0 48 24]"))
+        XCTAssertFalse(bytes.contains("Narrow band"))
+        let stream = try XCTUnwrap(bytes.range(of: "\nstream\n"))
+        let end = try XCTUnwrap(bytes.range(of: "\nendstream"))
+        let content = String(bytes[stream.upperBound..<end.lowerBound])
+        XCTAssertTrue(bytes.contains("/Length \(content.utf8.count) >>"))
+        XCTAssertEqual(try PDFDrawing.parse(content, at: point), image.commands)
+        let rows = bytes.split(separator: "\n")
+        let start = try XCTUnwrap(rows.firstIndex(of: "xref"))
+        let endPointer = try XCTUnwrap(rows.firstIndex(of: "startxref"))
+        let offset = try XCTUnwrap(Int(rows[endPointer + 1]))
+        XCTAssertTrue(bytes.dropFirst(offset).hasPrefix("xref\n0 5\n"))
+        for i in 1...4 {
+            let pos = try XCTUnwrap(Int(rows[start + 2 + i].prefix(10)))
+            XCTAssertTrue(bytes.dropFirst(pos).hasPrefix("\(i) 0 obj\n"))
+        }
+    }
+
+    func testConvertedSizeUsesPDFTeXRoundingAndRejectsUnsupportedBoxes() throws {
+        let point = SourcePoint(file: "band.eps", line: 1, column: 1)
+        func image(_ box: String) throws -> ConvertedEPS {
+            try ConvertedEPS(EPSArtwork(body.replacingOccurrences(of: "-6 -3 42 21", with: box), at: point), at: point)
+        }
+        let full = try image("0 0 120 60")
+        XCTAssertEqual(full.widthSP, 7_893_811)
+        XCTAssertEqual(full.heightSP, 3_946_906)
+        XCTAssertEqual(try image("12 7 13 9").widthSP, 65_782)
+        XCTAssertThrowsError(try image("0 0 1.5 2"))
+        XCTAssertThrowsError(try image("0 0 16384 2"))
+        XCTAssertThrowsError(try image("-65536 0 65536 2"))
+        XCTAssertThrowsError(try image("0 0 999999999999999999999999 2"))
+    }
+
     private func compile(_ fragment: String, _ eps: String? = nil, profile: BarenEngineProfile = .dvi,
                          reader: ReaderPageLayout? = nil) throws -> PageDocument {
         try Baren.compile(entry: "main.tex", files: [
