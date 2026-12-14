@@ -150,6 +150,8 @@ extension EngineJob {
             return pageProbe?.previousParagraphLines ?? 0
         case "inputlineno": return inputLineNumber
         case "eTeXversion": return 2
+        // pdfTeX 1.40.26 exposes an internal integer and a separate expandable revision.
+        case "pdftexversion" where engineProfile.usesPDFTeXPrimitives: return 140
         case "ptexversion" where engineProfile == .pTeX: return 4
         case "ptexminorversion" where engineProfile == .pTeX, "uptexversion" where engineProfile == .pTeX: return 1
         case "epTeXversion" where engineProfile == .pTeX: return 230214

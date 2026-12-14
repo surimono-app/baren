@@ -2119,6 +2119,8 @@ final class EngineJob {
             try pushExpansion(generalText(deferBranchAt: depth)); return true
         case "ptexrevision" where engineProfile == .pTeX, "uptexrevision" where engineProfile == .pTeX:
             try push(symbolList(name == "ptexrevision" ? ".1" : ".30", p)); return true
+        case "pdftexrevision" where engineProfile.usesPDFTeXPrimitives:
+            try push(symbolList("26", p)); return true
         case "eTeXrevision":
             try push(symbolList(".6", p)); return true
         case "jobname":
