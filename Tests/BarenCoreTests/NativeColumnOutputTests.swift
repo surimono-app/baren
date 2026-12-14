@@ -53,6 +53,66 @@ final class NativeColumnOutputTests: XCTestCase {
             "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
             "probe.cls": initial], fontProfile: .computerModern)
     }
+    func testUnboxedZeroHeightRuleStillReturnsFromNativeOutput() throws {
+        let doc = try compile(#"""
+        \documentclass{article}
+        \pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\unvbox255}
+        \begin{document}
+        \noindent A\par\hrule height0pt
+        \newpage\output\SavedOutput
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "A")
+        XCTAssertTrue(doc.pages.flatMap(\.rules).isEmpty)
+    }
+
+    func testRunningRulesShareTheFinalWidthWithUnboxedFootnotes() throws {
+        for (separator, expected) in [(#"\hrule"#, [55, 55, 55, 55]),
+                                      (#"\hrule width76pt height0pt"#, [76, 76, 76])] {
+            let doc = try compile(#"""
+            \documentclass{article}\pagestyle{empty}
+            \begin{document}
+            \def\footnoterule{\#(separator)}
+            \hrule\hbox to24pt{A\hfil}\insert\footins{\hrule\hbox to55pt{B\hfil}}\hrule
+            \end{document}
+            """#)
+            XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP), expected.map { Int64($0) * 65536 })
+        }
+    }
+
+    func testRepackingAnInsertionKeepsItsPendingWriteExactlyOnce() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\pagestyle{empty}
+        \begin{document}
+        \def\footnoterule{}
+        \hrule\hbox to78pt{A\hfil}
+        \insert\footins{\hrule\write16{NOTE}\hbox to55pt{B\hfil}}\hrule
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP), Array(repeating: 78 * 65536, count: 3))
+        XCTAssertEqual(doc.messages.filter { $0 == "NOTE" }, ["NOTE"])
+    }
+
+    func testNestedFloatKeepsItsWidthWhenTheColumnIsWider() throws {
+        for (float, body) in [(32, 71), (60, 35)] {
+            let doc = try compile(#"""
+            \documentclass{article}\pagestyle{empty}
+            \makeatletter
+            \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+            \newenvironment{figure}{\@float{figure}}{\end@float}
+            \begin{document}
+            \begin{figure}[t]\hrule\hbox to\#(float)pt{A\hfil}\hrule\end{figure}
+            \hrule\hbox to\#(body)pt{B\hfil}\hrule
+            \end{document}
+            """#)
+            let column = max(float, body)
+            XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP),
+                           [float, float, column, column].map { Int64($0) * 65536 })
+        }
+    }
+
     private func inTextColumn(_ body: String, action: String = "", before: String = "") throws -> PageDocument {
         try inTextProject(body, action: action, before: before).document
     }

@@ -10,6 +10,7 @@ struct TypesetFloat {
     // Keep the original vbox alongside the page used by the stock placer.
     // A live output helper must consume the original nodes, not painted fragments.
     var nativeBox: NativeFloatBox? = nil
+    let naturalWidth: Int64
 }
 
 extension BarenPage {

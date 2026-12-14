@@ -188,8 +188,8 @@ struct NativeColumnMaterial {
                 if let reason = material.shiftError { throw BarenError(reason) }
                 if material.shift != 0 { box.horizontalShift = material.shift }
                 if box.representedVerticalNodeType == 3 {
-                    result.append(.rule(width: box.width, height: box.height, depth: box.depth,
-                                        point: material.source))
+                    result.append(.rule(width: box.hasRunningRuleWidth ? nil : box.width,
+                                        height: box.height, depth: box.depth, point: material.source))
                 } else {
                     result.append(.box(box))
                 }

@@ -33,10 +33,43 @@ final class HorizontalRuleTests: XCTestCase {
                        explicit.pages.flatMap(\.rules).map { [$0.xSP, $0.ySP, $0.widthSP, $0.heightSP] })
     }
 
-    func testUnsupportedEnclosingWidthsAndRestrictedHorizontalModeAreDiagnosed() throws {
-        XCTAssertThrowsError(try compile(#"\hrule height1pt X"#)) { error in
-            XCTAssertTrue(String(describing: error).contains("running-width horizontal rule"))
-        }
+    func testRunningRulesInheritTheWidestBoxOrFixedRule() throws {
+        let document = try compile(#"""
+        \hrule height2pt depth1pt
+        \hbox to 29pt{A\hfil}\hrule height3pt
+        \hbox to 53pt{B\hfil}\hrule
+        """#)
+        let rules = document.pages.flatMap(\.rules)
+        XCTAssertEqual(rules.map(\.widthSP), Array(repeating: 53 * 65536, count: 3))
+        XCTAssertEqual(rules.first?.heightSP, 3 * 65536)
+        let empty = try compile(#"\hrule height2pt\hrule width30pt height0pt\hrule\hbox{X}"#)
+        XCTAssertEqual(empty.pages.flatMap(\.rules).map(\.widthSP), [30 * 65536, 30 * 65536])
+    }
+
+    func testUnboxedRulesInheritTheReceivingListWidth() throws {
+        let doc = try compile(#"""
+        \setbox0=\vbox{\hrule height3pt\hbox to20pt{A\hfil}\hrule}
+        \unvcopy0\hbox to60pt{B\hfil}\unvbox0\hrule
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.rules).map(\.widthSP), Array(repeating: 60 * 65536, count: 5))
+    }
+
+    func testOnlyRunningRulesLeaveNoInk() throws {
+        let doc = try compile(#"\hrule height3pt\hrule height1pt depth2pt"#)
+        XCTAssertTrue(doc.pages.flatMap(\.rules).isEmpty)
+        XCTAssertFalse(doc.pages.contains { $0.paintOrder?.contains { $0.kind == "rule" } == true })
+    }
+
+    func testPageBreakSeparatesEnclosingWidths() throws {
+        let doc = try compile(#"""
+        \hrule height1pt\hbox to20pt{A\hfil}\hrule
+        \newpage
+        \hbox to68pt{B\hfil}\hrule height2pt
+        """#)
+        XCTAssertEqual(doc.pages.map { $0.rules.map(\.widthSP) }, [[20 * 65536, 20 * 65536], [68 * 65536]])
+    }
+
+    func testRestrictedHorizontalModeIsDiagnosed() throws {
         XCTAssertThrowsError(try compile(#"\hbox{X\hrule width10pt height0pt}"#)) { error in
             XCTAssertTrue(String(describing: error).contains("restricted horizontal mode"))
         }

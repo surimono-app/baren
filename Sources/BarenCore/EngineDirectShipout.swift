@@ -70,7 +70,7 @@ extension EngineJob {
     func shipExplicitStoredBox(at source: SourcePoint) throws {
         try checkDirectShipoutContext(at: source)
         let operand = try expandedOperand("box after shipout")
-        let box: StoredHorizontalBox
+        var box: StoredHorizontalBox
         let consumedRegister: Int?
         switch primitiveName(operand) {
         case "box", "copy":
@@ -98,18 +98,37 @@ extension EngineJob {
         // interpreter. Any other first-page hook remains an explicit boundary.
         let firstPage = pageProbe?.physicalShipoutCount == 0 && !firstPhysicalShipoutHookChecked
         if pageProbe?.physicalShipoutCount == 0 { try validateFirstPhysicalShipoutHook() }
-        if firstPage {
-            if !dviHeaderFiles.isEmpty || !firstPageDVIMaterial.isEmpty {
-                try observeFirstPageBoxRepacking(box)
-            } else if !usesBuiltinDocumentClass {
-                let backend = controlToken("c_sys_backend_str")
-                if !isDefined(backend.symbol) || primitiveName(backend) == "relax" {
-                    // The compact format's default loader does not initialize
-                    // an external class's backend unless package code asks for
-                    // it. Its absent first-page wrapper cannot be mistaken for
-                    // a shipout that preserves the preceding explicit pack.
-                    lastBoxPacking = .unavailable("uninitialized backend first-page packing")
-                }
+        let declaredFirstPage = firstPage && (!dviHeaderFiles.isEmpty || !firstPageDVIMaterial.isEmpty)
+        // External LaTeX classes use the dvips opening special even if the
+        // compact loader did not need to initialize the backend explicitly.
+        let implicitDvips = firstPage && pageProfileActive && !usesBuiltinDocumentClass &&
+            (engineProfile == .standard || engineProfile == .dvi)
+        // The graphics driver installs a background hook on every page.
+        // Even its inactive page-color branch forces the kernel wrapper.
+        let pdfBackground = engineProfile == .pdfTeX && loadedTeXSources.contains("pdftex.def")
+        if pdfBackground {
+            guard primitiveName(controlToken("ifGPT@pagecolor")) == "iffalse" else {
+                throw fail("Direct shipout with an active or unknown page color is unsupported", at: source)
+            }
+        }
+        if declaredFirstPage || implicitDvips || pdfBackground {
+            if let list = box.verticalList {
+                // The zero-sized background precedes the unpacked list. A
+                // trailing kern clears its depth. Pack to the current total,
+                // so both the glue setting and running widths are recomputed.
+                // The source register of a copy and nested boxes stay intact.
+                box = try packVerticalNodes(list + [.kern(0)], to: .to(box.height + box.depth),
+                    maxDepth: 0, at: source)
+            } else {
+                lastBoxPacking = .unavailable("first-page horizontal shipout wrapping")
+            }
+        }
+        if firstPage && !declaredFirstPage && !pdfBackground && !usesBuiltinDocumentClass {
+            let backend = controlToken("c_sys_backend_str")
+            if !isDefined(backend.symbol) || primitiveName(backend) == "relax" {
+                // The compact loader cannot certify the badness observation
+                // of a first-page hook that it did not execute.
+                lastBoxPacking = .unavailable("uninitialized backend first-page packing")
             }
         }
         var destinations: [Int: String]?

@@ -578,10 +578,8 @@ extension EngineJob {
                 explicitOutput.depth = box.depth
                 clampExplicitOutputDepth()
                 explicitOutput.page.append(item)
-            case let .rule(width, height, depth, _):
-                guard width != nil else {
-                    throw EngineDiagnostic(point: source, reason: "Running-width rules in custom output pages are unsupported")
-                }
+            case let .rule(_, height, depth, _):
+                // Width is resolved by vpack only after the page cut.
                 if !explicitOutput.hasBox {
                     let skip = beginExplicitOutputPage(firstHeight: height)
                     guard work.count + explicitOutput.page.count + 2 <= 65_536 else { throw fail("Custom output contribution limit exceeded") }

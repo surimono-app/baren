@@ -1371,7 +1371,7 @@ struct ParagraphLayout {
                 observeVerticalNode(1)
                 pendingVerticalFlex = PageFlex()
                 contributedSpacing = (0, 0)
-                boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex))
+                boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))
                 previousDepthOverride = nil
                 previousLine = (cursor, 0, 0)
                 hasBody = true
@@ -1466,7 +1466,7 @@ struct ParagraphLayout {
                 let start = currentCut()
                 cursor = firstBaseline(height: 0)
                 boxes.append(PageBox(start: start, baseline: cursor, height: 0, depth: 0,
-                                     cumulativeFlex: try topFlex()))
+                                     cumulativeFlex: try topFlex(), widthContribution: 0))
                 previousLine = (cursor, 0, 0)
                 hasBody = true
                 glueBreakAllowed = false
@@ -1675,14 +1675,17 @@ struct ParagraphLayout {
             word.width += width
             word.height = max(word.height, height ?? 0)
             word.depth = max(word.depth, depth ?? 0)
-        case let .inlineRule(width, height, raise, point):
+        case let .inlineRule(requested, height, raise, point):
+            let width = requested ?? 0
             if !horizontalMode { try consume(.leaveVerticalMode(point)) }
             lastHorizontalGlue = nil
             spaceFactor = 1000
             ignoreFollowingSpaces = false
             let top = height + raise
             var box = MathBox(widthSP: width, ascentSP: max(0, top), descentSP: max(0, -raise))
-            if width > 0 && height > 0 {
+            // A running outer rule keeps its exact place among color, link
+            // and write nodes while its page and width are still unknown.
+            if (width > 0 || requested == nil) && height > 0 {
                 box.addRule(MathRule(xSP: 0, ySP: -top, widthSP: width, heightSP: height))
             }
             word.fragments.append(Fragment(formula: InlineFormula(box, surround: 0), text: "", source: point,
@@ -2302,7 +2305,8 @@ struct ParagraphLayout {
         }
         drawMath(math, x: x, baseline: baseline, at: point)
         boxes.append(PageBox(start: boxStart, baseline: baseline, height: math.ascentSP,
-                             depth: math.descentSP, cumulativeFlex: flex))
+                             depth: math.descentSP, cumulativeFlex: flex,
+                             widthContribution: x - left + math.widthSP))
         hasBody = true
     }
 
@@ -2878,6 +2882,63 @@ struct ParagraphLayout {
         return body + (point?.trailingWidth ?? 0) - cancelledDepth
     }
 
+    // Resolve after the chosen cut (and any vertical glue movement). The
+    // carried suffix keeps its slots until its own enclosing list closes.
+    @discardableResult
+    private mutating func resolveOuterRules(in count: Int, on page: Int, minimum: Int64 = 0) throws -> Int64 {
+        let selected = boxes.prefix(count)
+        let width = selected.reduce(minimum) { max($0, $1.widthContribution ?? 0) }
+        var invisible = Set<Int>()
+        for box in selected where box.widthContribution == nil {
+            // Each flattened rule is the only fragment in a stored box.
+            // Earlier color/position events precede currentCut(), and the
+            // measured rule itself has no leading whatsit.
+            let index = box.start.rules
+            guard pages[page].rules.indices.contains(index) else {
+                throw BarenError("Missing outer rule in selected vertical material")
+            }
+            let rule = pages[page].rules[index]
+            guard rule.widthSP == 0, rule.heightSP > 0, rule.heightSP == box.height + box.depth else {
+                throw BarenError("Mismatched outer rule in selected vertical material")
+            }
+            if width == 0 {
+                invisible.insert(index)
+            } else {
+                pages[page].rules[index] = PageRule(xSP: rule.xSP, ySP: rule.ySP, widthSP: width,
+                    heightSP: rule.heightSP, fillRGB: rule.fillRGB,
+                    fillRGBComponents: rule.fillRGBComponents, dviBox: rule.dviBox)
+            }
+        }
+        // A vbox containing only running rules has zero width. Keep its
+        // vertical extent but drop the reserved slots, including in the
+        // paint order when other nonpainting specials share the page.
+        if !invisible.isEmpty {
+            var indices: [Int: Int] = [:]
+            var retained: [PageRule] = []
+            for (index, rule) in pages[page].rules.enumerated() where !invisible.contains(index) {
+                indices[index] = retained.count
+                retained.append(rule)
+            }
+            pages[page].rules = retained
+            pages[page].paintOrder = pages[page].paintOrder?.compactMap { step in
+                guard step.kind == "rule" else { return step }
+                return indices[step.index].map { PaintStep(kind: "rule", index: $0) }
+            }
+        }
+        return width
+    }
+
+    // Repaint only the direct running rules of an unboxed insertion.
+    // The pending operations still belong to the original occurrence.
+    private mutating func resolveInsertionRules(to width: Int64) throws {
+        for index in columnFootnotes.indices {
+            guard let insertion = columnFootnotes[index].insertion, insertion.box.width != width,
+                  storedBoxes[insertion.box.material]?.runningWidths.isEmpty == false else { continue }
+            let page = try insertion.page(in: self, width: width)
+            columnFootnotes[index].page = page
+        }
+    }
+
     private mutating func packPage(at point: PageBreakPoint, withBottomFill: Bool) throws {
         let cut = point.cut
         if let makeColumnTopGlue {
@@ -3205,6 +3266,24 @@ struct ParagraphLayout {
         pages[index].rules.removeSubrange(cut.rules...)
         pages[index].anchors.removeSubrange(cut.anchors...)
         pendingIO[index]?.removeSubrange(cut.writes...)
+        // Native output packs the original rule nodes itself. Only the
+        // stock painter consumes the provisional ink for this column.
+        if nativeOutput == nil && customOutput == nil {
+            // The standard routine unboxes the body and insertions, and
+            // appends the selected margin floats as boxes. They all count
+            // toward the final width, without resizing a float's contents.
+            var minimum = topFloats.reduce(Int64(0)) { max($0, $1.naturalWidth) }
+            minimum = bottomFloats.reduce(minimum) { max($0, $1.naturalWidth) }
+            if placesFootnotes {
+                minimum = max(minimum, packedSeparator.fixedWidth)
+                for note in columnFootnotes { minimum = max(minimum, note.insertion?.box.width ?? measure) }
+            }
+            let width = try resolveOuterRules(in: cut.boxes, on: index, minimum: minimum)
+            if placesFootnotes {
+                packedSeparator.resolveWidth(width)
+                try resolveInsertionRules(to: width)
+            }
+        }
         let savedVerticalWidth = pendingVerticalWidth
         let savedOutputDepth = pendingOutputDepth
         let savedVerticalFlex = pendingVerticalFlex
@@ -6041,7 +6120,15 @@ struct ParagraphLayout {
             if excess > 0 && warnings.count < 100 {
                 warnings.append("Overfull line on page \(pages.count), \(excess) sp")
             }
-            boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth, cumulativeFlex: flex))
+            let extent: Int64
+            if let outerBox {
+                extent = outerBox.width + outerBox.horizontalShift + (nativeOuterStoredBox?.shift ?? 0)
+            } else {
+                extent = flushingOuterVerticalBox ? lastWidth : lineMeasure.indentSP + lineMeasure.widthSP
+            }
+            let running = outerBox?.hasRunningRuleWidth == true && height + depth > 0
+            boxes.append(PageBox(start: boxStart, baseline: cursor, height: height, depth: depth,
+                                 cumulativeFlex: flex, widthContribution: running ? nil : extent))
             glueBreakAllowed = true
             hasBody = true
             previousDepthOverride = nil
@@ -6343,7 +6430,21 @@ extension ParagraphLayout {
             : boxes.last!.baseline + boxes.last!.depth + pendingVerticalWidth + box.height
         let flex = try first ? topFlex() : boxes.last!.cumulativeFlex + pendingVerticalFlex
         let start = currentCut()
-        var content = try storedBoxPage(box, role: "body", allowNavigation: true)
+        let running = box.hasRunningRuleWidth && box.height + box.depth > 0
+        var content: BarenPage
+        if running {
+            // An output routine can unbox its page and return the rule
+            // ahead of untouched source contributions. Its provisional vbox
+            // has zero width, so reserve ink directly at the new baseline.
+            guard box.representedVerticalNodeType == 3, box.writes.isEmpty else {
+                throw EngineDiagnostic(point: source, reason: "Invalid returned horizontal rule")
+            }
+            content = BarenPage(widthSP: 0, heightSP: 0)
+            content.rules.append(PageRule(xSP: 0, ySP: -box.height,
+                                          widthSP: 0, heightSP: box.height + box.depth))
+        } else {
+            content = try storedBoxPage(box, role: "body", allowNavigation: true)
+        }
         for anchor in content.anchors {
             guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
                 throw EngineDiagnostic(point: source, reason: "Empty or duplicate destination in a returned output box")
@@ -6371,8 +6472,8 @@ extension ParagraphLayout {
             nativeColumnNodes.append(.box(NativeStoredBoxMaterial(box: box,
                 pendingOperations: operations, source: source, writeMapping: writes)))
         }
-        boxes.append(PageBox(start: start, baseline: baseline, height: box.height,
-            depth: box.depth, cumulativeFlex: flex))
+        boxes.append(PageBox(start: start, baseline: baseline, height: box.height, depth: box.depth,
+                             cumulativeFlex: flex, widthContribution: running ? nil : box.width + box.horizontalShift))
         pendingVerticalWidth = 0
         pendingOutputDepth = 0
         lastVerticalGlue = nil
@@ -6799,6 +6900,7 @@ extension ParagraphLayout {
         outer.rawStoredBoxes = rawStoredBoxes
         outer.storedBoxes = storedBoxes
         outer.storedFragmentCount = storedFragmentCount
+        try resolveOuterRules(in: boxes.count, on: 0)
         outer.columnHeading = (pages[0], height, pendingIO[0] ?? [], runningMarks[0] ?? [])
         for anchor in pages[0].anchors {
             guard outer.anchorNames.insert(anchor.id).inserted else { throw BarenError("Duplicate anchor in full-width column heading: " + anchor.id) }
@@ -6837,8 +6939,9 @@ extension ParagraphLayout {
         }
         enclosing.anchorNames.formUnion(anchorNames)
         enclosing.warnings += warnings
+        let naturalWidth = try resolveOuterRules(in: boxes.count, on: 0)
         var box = TypesetFloat(material: pages[0], height: height, placement: placement, noBreak: noBreak,
-                               writes: pendingIO[0] ?? [], source: source)
+                               writes: pendingIO[0] ?? [], source: source, naturalWidth: naturalWidth)
         if retainsFloatNodes, let register = placement.register {
             let count = nativeColumnNodes.reduce(0) { n, node in
                 switch node {
@@ -6995,7 +7098,8 @@ extension ParagraphLayout {
         pendingIO[page, default: []].append(contentsOf: box.writes)
         let bottom = y + box.height
         boxes.append(PageBox(start: cut, baseline: bottom, height: box.height, depth: 0,
-                             cumulativeFlex: flex, preservedPreviousDepth: previousDepthOverride ?? preceding?.outerPreviousDepth ?? previousLine?.depth))
+                             cumulativeFlex: flex, widthContribution: box.naturalWidth,
+                             preservedPreviousDepth: previousDepthOverride ?? preceding?.outerPreviousDepth ?? previousLine?.depth))
         hasBody = true
         // A here-float consumes the heading's no-break state just as the
         // kernel's addtocurcol does before appending the float box.
@@ -7292,7 +7396,7 @@ extension ParagraphLayout {
             if recordsNativeColumnNodes { nativeColumnNodes.append(.glue(nativeTopSkip(height: 0))) }
         }
         if recordsNativeColumnNodes { nativeColumnNodes.append(.emptyVBox) }
-        boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex))
+        boxes.append(PageBox(start: cut, baseline: baseline, height: 0, depth: 0, cumulativeFlex: flex, widthContribution: 0))
         pendingVerticalWidth = 0
         pendingVerticalFlex = PageFlex()
         pendingOutputDepth = 0

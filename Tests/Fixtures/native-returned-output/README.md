@@ -50,12 +50,17 @@ is reset by the document class; it does not establish composed-suffix coverage.
 Separate cases cover actual composed lines and box writes, kern/glue cuts,
 list-tail observations, saved positions, empty boxes and dead-cycle rejection.
 
+Cases 32 through 37 cover a returned rule receiving no width, a wider box
+following it, an unboxed page with a rule, a duplicate, direct shipout, and
+a rule appended after an unboxed page. Only the final enclosing vertical
+list determines the visible width. Case 32 retains the exact bytes of the
+old running-width boundary and includes the second page without ink.
+
 ## Remaining boundaries
 
-Unrepresented suffix material, floating material and insertions, running-width
-returned rules, nonpositive page goals, and outer vertical `lastpenalty`
-queries require further ownership or
-page-builder work. They remain explicit errors. Passing these inputs does not
+Unrepresented suffix material, floating material and insertions, nonpositive
+page goals, and outer vertical `lastpenalty` queries require further ownership
+or page-builder work. They remain explicit errors. Passing these inputs does not
 certify arbitrary output routines, complete `longtable` or `multicol`
 manuscripts, or all document classes.
 

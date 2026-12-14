@@ -8,12 +8,12 @@ extension EngineJob {
             case .box(let box):
                 result.append(.box(box, writes: try copyStoredOperations(box.writes, stored: false), source))
             case let .rule(width, height, depth, point):
-                guard let width else {
-                    throw fail("A running-width rule returned by a custom native output routine is unsupported", at: point)
-                }
+                // The receiving vertical list owns the width. Keep nil
+                // distinct from an explicit zero through further returns.
                 var box = try packVerticalNodes([.rule(width: width, height: height, depth: depth, point: point)],
                     to: .natural, maxDepth: 1_073_741_823, at: point, observesPacking: false)
                 box.representedVerticalNodeType = 3
+                box.hasRunningRuleWidth = width == nil
                 result.append(.box(box, writes: [:], point))
             case .glue(let glue, let leader): result.append(.glue(glue, leader: leader))
             case .kern(let amount): result.append(.kern(amount))

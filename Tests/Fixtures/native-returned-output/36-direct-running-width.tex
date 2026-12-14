@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\box255}
+\begin{document}\hrule height1pt\hbox to62pt{R\hfil}\hrule\newpage
+\output\SavedOutput\end{document}

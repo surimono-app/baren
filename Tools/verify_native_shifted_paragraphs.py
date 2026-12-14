@@ -15,7 +15,6 @@ BOUNDARIES = {
     'negative/outer-move.tex': 'Horizontal box movement outside a packed vertical list is unsupported',
     'negative/outer-unbox.tex': 'A horizontally shifted box on the outer vertical list is unsupported',
     'negative/persistent-geometry.tex': 'Persistent layout changes in a custom native output routine are unsupported',
-    'negative/running-width-rule.tex': 'A running-width rule returned by a custom native output routine is unsupported',
     'negative/constructor-nested-shipout.tex': 'Nested direct shipout while constructing its operand is unsupported',
     'negative/constructor-global-everyhbox.tex': 'Direct shipout with nonempty box callbacks is unsupported',
 }
@@ -50,7 +49,7 @@ if __name__ == '__main__':
                               'rules and output reentry keep their original order and ownership. '
                               'Direct hbox and vbox operands use real packing, including fractional '
                               'target width, deferred writes and aftergroup ordering. '
-                              'Outer box movement, running-width returned rules, display alignment '
+                              'Outer box movement, display alignment '
                               'shifts, nested direct shipout, nonempty box callbacks, other direct '
                               'box constructors and arbitrary output routines are not certified by this family.')
         if args.latex_engine == 'latex':
