@@ -59,7 +59,7 @@ extension EngineJob {
     func endsTextRunWhenExecuted(_ token: TeXToken) -> Bool {
         let name: String?
         switch getMeaning(token) {
-        case .textFont?, .japaneseFont?, .mathCharacterConstant?, .dimensionRegister?,
+        case .noexpandRelax?, .textFont?, .japaneseFont?, .mathCharacterConstant?, .dimensionRegister?,
              .countRegister?, .skipRegister?, .muSkipRegister?, .tokenRegister?: return true
         case .characterConstant?, .japaneseCharacterConstant?: return false
         case .alias(let original)?: name = original.name

@@ -68,7 +68,9 @@ extension EngineJob {
             case .loaderBoundary: throw fail("Incomplete meaning operand")
             }
         }
+        if actsAsRelaxAfterNoexpand(token) { return meaningEscape + "relax" }
         switch getMeaning(token) {
+        case .noexpandRelax: return meaningEscape + "relax"
         case .textFont(let font): return try "select font " + physicalFontDescription(font)
         case .japaneseFont(let font): return "select font " + japaneseFontDescription(font)
         case .undefined: return "undefined"

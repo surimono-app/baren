@@ -36,7 +36,7 @@ extension EngineJob {
     func changeTokenCase(upper: Bool) throws {
         let opening = try expandedOperand("opening brace of case conversion")
         try expect(opening, 1, "opening brace of case conversion")
-        let converted = try groupBody().map { token -> TeXToken in
+        let converted = try groupBody(storing: true).map { token -> TeXToken in
             let code: Unicode.Scalar
             switch token.symbol {
             case .character(let c, _), .active(let c): code = c

@@ -17,7 +17,7 @@ extension EngineJob {
         guard opening.symbol.category == 1 || primitiveName(opening) == "bgroup" else {
             throw fail("Expected opening brace of general text")
         }
-        return try groupBody()
+        return try groupBody(storing: true)
     }
 
     // Private key outside TeX's numbered register range.
@@ -153,7 +153,7 @@ extension EngineJob {
         // As in raw(), charge its return before looking at the value.
         try returnEmptyTokenFrames()
         if index >= 0, !global, let prefix = try expandedRegisterPrefix() {
-            let result = try groupBody(startingWith: prefix)
+            let result = try groupBody(startingWith: prefix, storing: true)
             storeTokenList(index, result, global: false)
             return
         }
@@ -166,7 +166,7 @@ extension EngineJob {
             guard token.symbol.category == 1 || primitiveName(token) == "bgroup" else {
                 throw fail("Expected opening brace or token register")
             }
-            let body = try groupBody()
+            let body = try groupBody(storing: true)
             // TeX wraps a nonempty output routine scanned as general text.
             // Copying an existing token list does not introduce another group.
             if index == Self.outputRegister && !body.isEmpty {

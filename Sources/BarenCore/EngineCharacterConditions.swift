@@ -176,7 +176,7 @@ extension EngineJob {
         case "ifcsname": truth = isDefined(try scanControlName(deferBranchAt: depth).symbol)
         case "ifdefined":
             let operand = try singleInputToken(take("ifdefined operand"))
-            truth = isDefined(operand.symbol)
+            truth = actsAsRelaxAfterNoexpand(operand) || isDefined(operand.symbol)
         case "ifnum", "ifpdfabsnum":
             let currentDepth = conditions.count
             let lhs = try integer(deferBranchAt: currentDepth)

@@ -94,17 +94,16 @@ extension EngineJob {
     // marker consumed by get_x_token. Use this only for actual scanner
     // backtracking; expression-precedence lookahead is not another TeX read.
     func putBackExpanded(_ token: TeXToken) throws {
-        var token = token
-        token.protected = false
-        try push([token])
+        try push([token.storedToken])
     }
 
     func putBackExpanded(_ tokens: [TeXToken]) throws {
-        try push(tokens.map { value in
-            var token = value
-            token.protected = false
-            return token
-        })
+        try push(tokens.map(\.storedToken))
+    }
+
+    func meaningForLet(_ token: TeXToken) -> TeXMeaning {
+        if actsAsRelaxAfterNoexpand(token) { return .noexpandRelax }
+        return getMeaning(token) ?? (isDefined(token.symbol) ? .alias(token.symbol) : .undefined)
     }
 
     private static let suppressedExpandableNames: Set<String> = [
