@@ -6112,8 +6112,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathVersionDeclarationTests.swift",
-      "bytes": 12381,
-      "sha256": "682eb0549460df735ed26ed3ff0aa7017bedfd63bef61dc191c6ac330acda256",
+      "bytes": 12536,
+      "sha256": "400483cc02fd99b36968f3ca65be89e6e0c981a2357ecf4990739369f5d2b78d",
       "mode": "100644"
     },
     {
