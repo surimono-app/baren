@@ -82,19 +82,6 @@ enum PackedVerticalNode: Sendable {
 }
 
 extension EngineJob {
-    // The outer-page center event cannot describe an internal vertical list:
-    // it would change the page builder while the box is still being packed.
-    // Use the kernel's list macros here so topsep/partopsep, paragraph mode,
-    // everypar, end-of-list state and local assignments remain observable.
-    private func expandPackedCenter(_ name: String) throws {
-        if name == "center" {
-            try push([controlToken("trivlist"), controlToken("centering"),
-                      controlToken("item"), controlToken("relax")])
-        } else {
-            try push([controlToken("endtrivlist")])
-        }
-    }
-
     func updateStrut(baseline: Int64) {
         // TeX first rounds each decimal coefficient to 16.16, and then
         // multiplies by the current baselineskip. Width-zero rules paint no ink.
@@ -164,7 +151,7 @@ extension EngineJob {
             }
             if horizontalBoxGroups.count == outerHBoxes {
                 if let name, name == "center" || name == "endcenter" {
-                    try expandPackedCenter(name)
+                    try expandCenterList(name)
                     continue
                 }
                 if name == "par" { break }
@@ -426,7 +413,7 @@ extension EngineJob {
             try checkRunningHeadToken(token)
             switch name {
             case "center", "endcenter":
-                try expandPackedCenter(name)
+                try expandCenterList(name)
             case "null":
                 // The LaTeX kernel defines \null as an ordinary empty hbox.
                 try push([controlToken("hbox")] + braceKeyArgument([]))

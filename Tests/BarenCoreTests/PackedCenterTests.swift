@@ -66,6 +66,79 @@ final class PackedCenterTests: XCTestCase {
         XCTAssertEqual(document.messages.last, "BAREN-CONSUMED=0/0/0")
     }
 
+    func testOuterCenterRemovesIndentOnlyForAnImmediateContinuation() throws {
+        for (prefix, delta) in [("", 15), (#"\indent "#, 15), (#"\noindent "#, 15),
+                                (#"\par "#, 0), ("\n\n", 0), (#"\relax\par "#, 0)] {
+            let output = try evaluate(#"""
+            \documentclass{article}\pagestyle{empty}\begin{document}
+            A\par\begin{center}B\end{center}\#(prefix)C\par D\end{document}
+            """#)
+            let runs = output.document.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "ABCD", prefix)
+            let indentedX = try XCTUnwrap(runs.first?.xSP)
+            XCTAssertEqual(runs.first { $0.text == "C" }?.xSP, indentedX - Int64(delta) * 65536, prefix)
+            XCTAssertEqual(runs.last?.xSP, indentedX, prefix)
+        }
+    }
+
+    func testDirectAndEmptyCenterBoundaries() throws {
+        let paired = try evaluate(#"""
+        \documentclass{article}\pagestyle{empty}\begin{document}
+        A\par\center B\endcenter\newpage C\end{document}
+        """#)
+        XCTAssertEqual(paired.document.pages.map { $0.runs.map(\.text).joined() }, ["AB", "C"])
+        let empty = try evaluate(#"""
+        \documentclass{article}\pagestyle{empty}\begin{document}
+        A\par\begin{center}\end{center}B\par C\end{document}
+        """#)
+        XCTAssertEqual(empty.document.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        for body in [#"\end{center}"#, #"\hbox{\begin{center}A\end{center}}"#] {
+            XCTAssertThrowsError(try evaluate(#"""
+            \documentclass{article}\pagestyle{empty}\begin{document}
+            \#(body)\end{document}
+            """#), body)
+        }
+    }
+
+    func testCenterContinuationSurvivesNestedGroups() throws {
+        for group in [#"{\begin{center}B\end{center}}"#,
+                      #"\begingroup\begin{center}B\end{center}\endgroup "#] {
+            let output = try evaluate(#"""
+            \documentclass{article}\pagestyle{empty}\begin{document}
+            A\par\#(group)C\par D\end{document}
+            """#)
+            let runs = output.document.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.text).joined(), "ABCD", group)
+            let indentedX = try XCTUnwrap(runs.first?.xSP)
+            XCTAssertEqual(runs.first { $0.text == "C" }?.xSP, indentedX - 15 * 65536, group)
+            XCTAssertEqual(runs.last?.xSP, indentedX, group)
+        }
+    }
+
+    func testCenterReplacesOuterEveryParAndRestoresClubPenalty() throws {
+        let output = try evaluate(#"""
+        \documentclass{article}\pagestyle{empty}\begin{document}
+        A\par\clubpenalty=123\everypar{J}
+        \begin{center}B\the\clubpenalty\end{center}C\the\clubpenalty\par D\the\clubpenalty
+        \end{document}
+        """#)
+        XCTAssertEqual(output.document.pages.flatMap(\.runs).map(\.text).joined(), "AB150C123D150")
+    }
+
+    func testPageBreakConsumesPendingCenterContinuation() throws {
+        for command in [#"\newpage"#, #"\clearpage"#, #"\cleardoublepage"#] {
+            let output = try evaluate(#"""
+            \documentclass{article}\pagestyle{empty}\begin{document}
+            A\par\begin{center}B\end{center}\#(command) C\par D\end{document}
+            """#)
+            let pages = output.document.pages
+            XCTAssertEqual(pages.map { $0.runs.map(\.text).joined() }, ["AB", "CD"], command)
+            let indent = try XCTUnwrap(pages.first?.runs.first?.xSP)
+            XCTAssertEqual(pages.last?.runs.first?.xSP, indent, command)
+            XCTAssertEqual(pages.last?.runs.last?.xSP, indent, command)
+        }
+    }
+
     func testPackedCenterDoesNotChangeFollowingParagraphIndent() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\begin{document}

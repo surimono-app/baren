@@ -1378,9 +1378,9 @@ struct ParagraphLayout {
                 glueBreakAllowed = true
             }
         case let .centered(value): centered = value
-        case let .beginCenter(top, extra, penalty, atTop):
-            // The entry penalty can end a paragraph. Decide whether to add
-            // partopsep from the mode before the flush and keep glue orders.
+        case let .beginCenter(top, extra, atTop):
+            // For the built-in class, decide whether to add partopsep from
+            // the mode before the flush and keep glue orders.
             let fromVertical = !horizontalMode
             try flush()
             guard let spacing = fromVertical ? top.adding(extra) : top else {
@@ -1392,15 +1392,13 @@ struct ParagraphLayout {
             horizontalMode = false
             try drainPendingNativeSourceContributions()
             if !holdHeadingBreak && !atTop {
-                if let penalty { try insertParagraphPenalty(penalty) }
                 try addVerticalSpace(spacing)
             }
-        case let .endCenter(penalty):
+        case .endCenter:
             guard let spacing = listSpacing.popLast() else { throw BarenError("Closing an unopened center environment") }
             try flush()
             horizontalMode = false
             try drainPendingNativeSourceContributions()
-            if let penalty, !holdHeadingBreak { try insertParagraphPenalty(penalty) }
             try addVerticalSpace(spacing)
         case let .beginTabular(padding, height, depth, point):
             let shape = MathArrayFormat(columns: ["c"], colSep: padding, strutHeight: height,

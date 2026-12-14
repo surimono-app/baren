@@ -13,21 +13,37 @@ extension EngineJob {
         try writeIntegerParameter("finalhyphendemerits", 0, global: false)
     }
 
-    func beginCenter() throws {
-        let atTop = sameMeaning(controlToken("if@minipage"), controlToken("iftrue"))
-        emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32)),
-                          penalty: try centerPenalty("@beginparpenalty"), atTop: atTop))
-        try centerParagraphs()
+    // Run the same LaTeX list code in the outer vertical list and a packed
+    // box. In particular, \item installs its own everypar, and \endtrivlist
+    // arranges for the next \par or paragraph start to end the continuation.
+    func expandCenterList(_ name: String) throws {
+        if name == "center" {
+            try push([controlToken("trivlist"), controlToken("centering"),
+                      controlToken("item"), controlToken("relax")])
+        } else {
+            try push([controlToken("endtrivlist")])
+        }
     }
 
-    // Read each end of the list at the time it runs. The class or the
-    // contents of the environment may have changed the register locally.
-    func centerPenalty(_ name: String) throws -> Int64? {
-        guard pageProfileActive, !usesBuiltinDocumentClass else { return nil }
-        guard case .countRegister(let index)? = getMeaning(controlToken(name)) else {
-            throw fail("Expected a paragraph penalty register at center boundary: " + name)
+    func outerCenterBoundary(_ name: String) throws {
+        if pageProfileActive, !usesBuiltinDocumentClass {
+            guard !inRestrictedHorizontalBox, tabularCellDepth == nil else {
+                throw fail("A center environment in restricted horizontal mode is unsupported")
+            }
+            // Verify this before the list inserts any penalty or skip. A
+            // source suffix retained by a custom output cannot be reordered.
+            try advanceLayoutProbe()
+            guard pageProbe?.hasPendingNativeSourceContributions != true else {
+                throw fail("This vertical operation with pending native source contributions is unsupported")
+            }
+            try expandCenterList(name)
+        } else if name == "center" {
+            let atTop = sameMeaning(controlToken("if@minipage"), controlToken("iftrue"))
+            emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32)), atTop: atTop))
+            try centerParagraphs()
+        } else {
+            emit(.endCenter)
         }
-        return state.counts[index, default: 0]
     }
 
     enum TabularBoundary { case column, row(Int64?), table }
