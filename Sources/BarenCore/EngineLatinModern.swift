@@ -450,12 +450,13 @@ extension EngineJob {
                     let factor = physical[physical.index(after: physical.startIndex)..<end]
                     physical = physical[physical.index(after: end)...]
                     if !factor.isEmpty {
-                        guard factor.utf8.count <= 64, factor.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 }),
+                        guard factor.utf8.count <= 64, factor.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 || $0 == 44 }),
                               factor.utf8.contains(where: { (48...57).contains($0) }),
-                              factor.utf8.filter({ $0 == 46 }).count <= 1 else {
+                              factor.utf8.filter({ $0 == 46 || $0 == 44 }).count <= 1 else {
                             throw fail("Invalid NFSS font scale")
                         }
-                        scaled = try internalUnit(String(factor), size: size)
+                        let coefficient = String(factor.map { $0 == "," ? "." : $0 })
+                        scaled = try internalUnit(coefficient, size: size)
                     }
                 }
                 guard !physical.isEmpty, scaled > 0, scaled < 1 << 27 else {

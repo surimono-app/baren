@@ -235,8 +235,20 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         }
     }
 
+    func testTeXDecimalCommaScalesBeforeMeasuring() throws {
+        let doc = try compile(#"""
+        \DeclareFontFamily{OT1}{cmss}{}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->s*[0,91]cmss10}{}
+        \begin{document}
+        \fontsize{11}{14}\usefont{OT1}{cmss}{m}{n}\typeout{F-\fontname\font}AB
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F-") }, ["F-cmss10 at 10.01004pt"])
+    }
+
     func testMalformedScalesCannotSelectTheUnscaledFace() {
-        for spec in ["s*[0]cmss10", "s*[.]cmss10", "s*[.1.1]cmss10", "s*[1", "*[1]",
+        for spec in ["s*[0]cmss10", "s*[.]cmss10", "s*[.1.1]cmss10", "s*[,1.1]cmss10",
+                     "s*[1", "*[1]",
                      "s*[9999999999999999]cmss10", "s*[204.8]cmss10", "s*[-1]cmss10"] {
             XCTAssertThrowsError(try compile(#"""
             \DeclareFontFamily{OT1}{cmss}{}
