@@ -213,6 +213,7 @@ public struct PageDocument: Codable, Sendable {
     public internal(set) var dviEmptyCatalogPuts: [Int]? = nil
     /// Only present for the pinned dvips protocol on a shipped DVI page.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
+    public internal(set) var dviHyperrefLinks: [DVIHyperrefLink]? = nil
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
     /// Reader-only physical placement warnings. Omitted when none were found.
     public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
@@ -616,6 +617,14 @@ public enum Baren {
     }
 
     public static func html(_ document: PageDocument, psnfssTimes: PSNFSSTimesPrintCatalog?, bitmapOrigin: BarenBitmapOrigin) throws -> String {
+        // A caller may have decoded and edited the link table. Recompute
+        // its device rectangles from the actual paint order before handing
+        // a hit area to the DOM, even for repeated links to the same name.
+        if document.dviHyperrefLinks != nil || document.pages.contains(where: { page in
+            page.rules.contains { $0.dviHyperref?.kind == .annotation }
+        }) {
+            _ = try document.classicDVI()
+        }
         var template = String(decoding: try resource("page", "html"), as: UTF8.self)
         if bitmapOrigin != .metafont {
             template = template.replacingOccurrences(

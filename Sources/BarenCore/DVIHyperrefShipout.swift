@@ -10,6 +10,9 @@ final class DVIHyperrefShipout {
     private var state = HyperrefPositionState()
     private var table = HyperrefDestinationTable()
     private var navigation = HDvipsNavigationState()
+    private var annotations: [DVIHyperrefLink] = []
+    private var references: [(HyperrefDestinationName, SourcePoint)] = []
+    var links: [DVIHyperrefLink]? { annotations.isEmpty ? nil : annotations }
     private let anchors: Set<[UInt8]>
     private var byteCount = 0
 
@@ -56,7 +59,8 @@ final class DVIHyperrefShipout {
             }
         }
         guard let first else {
-            if document.dviHyperrefDefaultA4 != nil || document.dviHyperrefDestinations != nil {
+            if document.dviHyperrefDefaultA4 != nil || document.dviHyperrefDestinations != nil ||
+                document.dviHyperrefLinks != nil {
                 throw BarenError("Hyperref metadata without shipped position instructions")
             }
             return nil
@@ -70,9 +74,11 @@ final class DVIHyperrefShipout {
             switch first.kind {
             case .start: operation = "H.S"
             case .anchor: operation = "H.A"
+            case .line: operation = "H.L"
             case .rectangle: operation = "H.R"
             case .border: operation = "HyperBorder"
             case .destination: operation = "DEST"
+            case .annotation: operation = "ANN"
             case .outline: operation = "OUT"
             case .pageLabels: operation = "PageLabels"
             case .prolog, .packageProlog, .distiller: operation = "hdvips"
@@ -102,6 +108,18 @@ final class DVIHyperrefShipout {
     func emit(_ node: DVIHyperrefSpecial) throws -> String {
         do {
             guard let geometry else { throw BarenError("Hyperref position outside shipout") }
+            if node.kind == .annotation || node.annotation != nil {
+                guard node.kind == .annotation, let annotation = node.annotation, node.nameHex == nil,
+                      node.operand == nil, node.pageOffset == nil, node.documentInfo == nil,
+                      node.outline == nil, node.pageLabels == nil, annotations.count < 65_535 else {
+                    throw BarenError("Invalid or excessive hdvips annotations")
+                }
+                let name = try annotation.checkedName()
+                let link = try DVIHyperrefLink(annotation, state: state, geometry: geometry, page: page)
+                annotations.append(link)
+                references.append((name, node.source))
+                return try budget(annotation.payload())
+            }
             if let payload = try navigation.emit(node) { return try budget(payload) }
             let command = try node.command()
             if let command {
@@ -130,6 +148,9 @@ final class DVIHyperrefShipout {
 
     func finish() throws {
         try navigation.finish(pages: page, destinations: table)
+        for (name, point) in references where table.values[name] == nil {
+            throw EngineDiagnostic(point: point, reason: "Missing hdvips link destination")
+        }
     }
 
     var destinations: [DVIHyperrefDestination] {

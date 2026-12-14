@@ -54,6 +54,44 @@ class HDvipsBridgeTests(unittest.TestCase):
                 self.assertEqual(tuple(map(float, view[2:4])), (x, y))
                 self.assertIsInstance(view[4], NullObject)
 
+    def test_link_rectangles_stay_in_driver_units_when_the_dom_has_different_bounds(self):
+        from pypdf import PdfReader, PdfWriter
+        with tempfile.TemporaryDirectory() as folder:
+            raw, target = Path(folder) / 'raw.pdf', Path(folder) / 'links.pdf'
+            writer = PdfWriter()
+            for _ in range(2):
+                sheet = writer.add_blank_page(width=210, height=120)
+                sheet.mediabox.lower_left = (12, 5)
+                sheet.mediabox.upper_right = (222, 125)
+            with raw.open('wb') as stream:
+                writer.write(stream)
+            payload = dict(nameHex='61', highlight='I', borderWidth=1, rectBP=[70.375, 3, 90, 17], color=[1, 0, 0])
+            record = dict(href='#baren-hdvips-1', rect=[0, 0, 1, 1], hdvipsLink=payload)
+            pages = [dict(width=280, height=160, links=[record], anchors=[]),
+                     dict(width=280, height=160, links=[], anchors=[dict(id='baren-hdvips-1', x=8, y=17)],
+                          driverDestinations=[dict(nameHex='61', xBP=40, yBP=75)])]
+            report = dict(pages=pages)
+            bridge.finalize_logical_pdf(raw, target, report)
+            self.assertEqual(report['pdf_link_annotations'], 1)
+            self.assertEqual(report['pdf_hdvips_links'], 1)
+            pdf = PdfReader(target)
+            link = pdf.pages[0]['/Annots'][0].get_object()
+            self.assertNotIn('/A', link)
+            self.assertEqual(link['/Dest'], 'a')
+            self.assertEqual(link['/H'], '/I')
+            self.assertEqual(link['/Rect'], payload['rectBP'])
+            self.assertEqual(list(pdf.pages[0].mediabox), [0, 0, 210, 120])
+            record['href'] = 'https://example.org/'
+            with self.assertRaisesRegex(ValueError, 'Invalid hdvips link target'):
+                bridge.finalize_logical_pdf(raw, target, report)
+            self.assertEqual(link['/C'], [1, 0, 0])
+            self.assertEqual(link['/Border'], [0, 0, 1])
+            self.assertEqual(pdf.get_destination_page_number(pdf.named_destinations['a']), 1)
+        for fields in [dict(nameHex='62'), dict(highlight='P /URI'), dict(borderWidth=-1), dict(action='bad'),
+                       dict(color=[1, -1, 0]), dict(rectBP=[1, 0, 1, 2]), dict(rectBP=[0, 0, 2, float('inf')])]:
+            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, 'Invalid hdvips link'):
+                bridge.install_driver_link(writer, 0, dict(payload, **fields), {'61': 1})
+
     def test_outline_tree_reuses_driver_byte_names_and_label_ranges(self):
         from pypdf import PdfReader, PdfWriter
         with tempfile.TemporaryDirectory() as folder:

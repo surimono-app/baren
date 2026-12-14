@@ -19,6 +19,7 @@ struct HyperrefStringBytes: Hashable, Sendable {
 enum HyperrefPositionCommand: Equatable, Sendable {
     case start
     case anchor(baseline: Float)
+    case line(baseline: Float)
     case rectangle
     case border(Float)
     case destination(HyperrefDestinationName)
@@ -45,6 +46,9 @@ enum HyperrefPositionCommand: Equatable, Sendable {
         tokens.removeLast()
         if tokens == [atom("H.S")] { return .start }
         if tokens == [atom("H.R")] { return .rectangle }
+        if tokens.count == 2, tokens[1] == atom("H.L") {
+            return .line(baseline: try HyperrefPositionTokens.number(tokens[0]))
+        }
         if tokens.count == 2, tokens[1] == atom("H.A") {
             return .anchor(baseline: try HyperrefPositionTokens.number(tokens[0]))
         }
@@ -272,7 +276,7 @@ struct HyperrefPositionState: Equatable, Sendable {
             throw BarenError("Hyperref position requires a finite shipped page context")
         }
         switch command {
-        case .anchor(let value), .border(let value):
+        case .line(let value), .anchor(let value), .border(let value):
             guard value.isFinite, abs(value) <= 16_384 else {
                 throw BarenError("Unsupported hyperref decimal operand")
             }
@@ -291,11 +295,13 @@ struct HyperrefPositionState: Equatable, Sendable {
             lowerLeftY = y + border
             horizontalView = toPDF(x) + 72
             lowerLeftX = x - border
-        case .anchor(let baseline):
+        case .anchor(let baseline), .line(let baseline):
             let points = baseline - 2
             let device = toDevice(points)
             baselinePoints = points; baselineDevice = device
             upperRightY = y - device; upperRightX = x
+            // H.L only writes the upper corner. H.A also sets the view.
+            guard case .anchor = command else { break }
             // Match H.A's operand order; distributing these subtractions
             // changes the binary32 result even for ordinary paper positions.
             verticalView = (paperHeightBP - 72) - (toPDF(y) - points)

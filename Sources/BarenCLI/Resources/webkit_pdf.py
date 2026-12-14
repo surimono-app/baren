@@ -52,10 +52,17 @@ const result = pages.map((page,index) => {
     }
     const links = Array.from(page.querySelectorAll('a'), a => {
         const r = a.getBoundingClientRect();
-        return {
-            href: a.getAttribute('href') || a.getAttribute('xlink:href') || '',
-            rect: [r.left-box.left, r.top-box.top, r.right-box.left, r.bottom-box.top]
-        };
+        const href = a.getAttribute('href') || a.getAttribute('xlink:href') || '';
+        const link = {href, rect:[r.left-box.left, r.top-box.top, r.right-box.left, r.bottom-box.top]};
+        if (a.hasAttribute('data-baren-hdvips-link')) {
+            const data = JSON.parse(a.getAttribute('data-baren-hdvips-link'));
+            const target = href.startsWith('#') && document.getElementById(href.slice(1));
+            if (!target || !data || target.getAttribute('data-baren-dest-hex') !== data.nameHex) {
+                throw Error('Invalid hdvips fragment target');
+            }
+            link.hdvipsLink = data;
+        }
+        return link;
     });
     const anchors = Array.from(page.querySelectorAll('[id]'), el => {
         const rect = el.getBoundingClientRect();
@@ -856,6 +863,33 @@ def install_driver_destinations(writer, pages):
     return count
 
 
+def install_driver_link(writer, index, data, names):
+    """The annotation rectangle is a device measurement, independent of DOM glyph bounds."""
+    from pypdf.annotations import Link
+    from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject
+
+    error = 'Invalid hdvips link annotation'
+    if not isinstance(data, dict) or set(data) != {'nameHex', 'rectBP', 'color', 'borderWidth', 'highlight'}:
+        raise ValueError(error)
+    name, rect, color = data['nameHex'], data['rectBP'], data['color']
+    width, highlight = data['borderWidth'], data['highlight']
+    if (not isinstance(name, str) or not name or name not in names or b'\0' in bytes.fromhex(name)
+            or not isinstance(rect, list) or len(rect) != 4
+            or not all(type(n) in (int, float) and abs(n) <= 4_000_000 for n in rect)
+            or rect[2] <= rect[0] or rect[3] <= rect[1]
+            or not isinstance(color, list) or len(color) != 3
+            or not all(type(n) in (int, float) and 0 <= n <= 1 for n in color)
+            or type(width) not in (int, float) or not 0 <= width <= 32
+            or highlight not in ('N', 'I', 'P', 'O')):
+        raise ValueError(error)
+    annotation = Link(rect=tuple(rect), target_page_index=names[name])
+    written = writer.add_annotation(page_number=index, annotation=annotation)
+    written[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(name))
+    written[NameObject('/C')] = ArrayObject(FloatObject(n) for n in color)
+    written[NameObject('/H')] = NameObject('/' + highlight)
+    written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
+
+
 def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
     """Keep WebKit's page streams; restore page boundaries and navigable links."""
     try:
@@ -955,11 +989,19 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
             page[NameObject('/Annots')] = ArrayObject(
                 item for item in page['/Annots'] if item.get_object().get('/Subtype') != '/Link'
             )
-    links = 0
+    driver_names = {item['nameHex']: i for i, page in enumerate(pages) for item in page.get('driverDestinations', [])}
+    links = driver_links = 0
     for index, measured in enumerate(pages):
         left, top = tops[index]
         for link in measured['links']:
             href = link['href']
+            if 'hdvipsLink' in link:
+                if not re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href) or driver_links >= 65535:
+                    raise ValueError('Invalid hdvips link target')
+                install_driver_link(writer, index, link['hdvipsLink'], driver_names)
+                links += 1
+                driver_links += 1
+                continue
             x0, y0, x1, y1 = link['rect']
             if x1 <= x0 or y1 <= y0:
                 continue
@@ -987,6 +1029,8 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         writer.generate_file_identifiers()
     with output.open('wb') as stream:
         writer.write(stream)
+    if driver_links:
+        report['pdf_hdvips_links'] = driver_links
     report['pdf_link_annotations'] = links
     report['pdf_pages'] = len(pages)
 

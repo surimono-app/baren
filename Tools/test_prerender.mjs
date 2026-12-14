@@ -204,6 +204,42 @@ test('invalid PNG payloads, placements and missing paint operations are rejected
   await assert.rejects(render({...leaf,images:[],paintOrder:[]}), /Unused PNG/);
 });
 
+test('hdvips link areas retain the device rectangle and reference the final generated id', async () => {
+  const mark = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
+  const annotation = {nameHex:'61', color:[1, 0, 0], borderWidth:1, highlight:'I'};
+  const area = {nameHex:'61', page:1, leftBP:7, bottomBP:48, rightBP:19, topBP:72};
+  const sample = {version:1, units:'sp', pages:[
+    {widthSP:100*pt, heightSP:120*pt, runs:[], anchors:[{id:'baren-hdvips-1', xSP:1, ySP:1}],
+     rules:[mark({kind:'prolog'}), mark({kind:'start'}), mark({kind:'line', operand:12}),
+       mark({kind:'annotation', annotation})]},
+    {widthSP:100*pt, heightSP:120*pt, runs:[], rules:[mark({kind:'start'}), mark({kind:'rectangle'}),
+      mark({kind:'destination', nameHex:'61'})]}
+  ], dviHyperrefDestinations:[{page:2, nameHex:'61', xBP:10, yBP:30}], dviHyperrefLinks:[area]};
+  const html = await prerenderHTML(wrap(sample));
+  assert.match(html, /<a href="#baren-hdvips-2"/);
+  assert.match(html, /class="baren-hdvips-hit"/);
+  assert.match(html, /stroke="rgb\(255,0,0\)"/);
+  const data = html.match(/data-baren-hdvips-link="([^"]+)"/)[1].replaceAll('&quot;', '"');
+  assert.deepEqual(JSON.parse(data), {...annotation, rectBP:[7,48,19,72]});
+  for (const change of [
+    doc => delete doc.dviHyperrefLinks,
+    doc => delete doc.pages[0].rules[2].dviHyperref.operand,
+    doc => doc.pages[0].rules[2].dviHyperref.operand = 20000,
+    doc => doc.dviHyperrefLinks.push(area),
+    doc => doc.dviHyperrefLinks[0].leftBP = 19,
+    doc => doc.dviHyperrefLinks[0].page = 2,
+    doc => doc.dviHyperrefLinks[0].nameHex = '62',
+    doc => doc.pages[0].rules[3].dviHyperref.annotation.highlight = 'N/Bad',
+    doc => doc.pages[0].rules[3].dviHyperref.annotation.borderWidth = -1,
+    doc => doc.pages[0].rules[3].dviHyperref.annotation.color = [0, 0, 1.2],
+    doc => doc.pages[0].rules[3].dviHyperref.pageLabels = []
+  ]) {
+    const bad = structuredClone(sample);
+    change(bad);
+    await assert.rejects(prerenderHTML(wrap(bad)), /hdvips/i);
+  }
+});
+
 test('hdvips exports checked outlines and page labels in shipout order', async () => {
   const carrier = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const outline = (count, titleHex) => carrier({kind:'outline', outline:{count, nameHex:'61', titleHex}});
