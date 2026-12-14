@@ -88,22 +88,85 @@ final class TXTextRingTests: XCTestCase {
         XCTAssertEqual(circles.first?.xSP, runs.dropFirst().first?.xSP)
     }
 
-    func testCircledTextPreservesRegistersAndRejectsUnsupportedSetups() throws {
+    func testCircledTextUsesTheActiveAlignmentAndPreservesRegisters() throws {
         let doc = try compile(#"""
         \setbox0=\hbox{Q}\setbox2=\hbox{R}
         \usefont{OMS}{txsy}{m}{n}
         \textcircled{\copy0\copy2}\box0\box2
         """#)
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "QR◯QR")
-        for prefix in [#"\def\ooalign{X}"#, #"\everyhbox{X}"#, #"\let\raise\lower"#] {
-            XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}"# + prefix + #"\textcircled{}"#)) {
-                XCTAssertTrue(String(describing: $0).contains("setup in circled text"), String(describing: $0))
-            }
-        }
+        let changed = try compile(#"""
+        \usefont{OMS}{txsy}{m}{n}
+        {\def\ooalign#1{\usefont{OT1}{cmr}{m}{n}R}\textcircled{}}
+        {\let\raise\lower\textcircled{\usefont{OT1}{cmr}{m}{n}g}}
+        """#)
+        let runs = changed.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "Rg◯")
+        guard runs.count == 3 else { return }
+        XCTAssertEqual(runs[1].ySP - runs[2].ySP, 20233)
         XCTAssertThrowsError(try compile(#"\textcircled{A}"#))
-        XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}\textcircled{\global\everyhbox{X}}"#)) {
-            XCTAssertTrue(String(describing: $0).contains("Changed circle row"), String(describing: $0))
+        XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}\textcircled{\global\everyhbox{X}}"#))
+    }
+
+    func testCircledTextUsesLiveAlignmentGlueAndRunsChangesInRowOrder() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \#(declarations)
+        \begin{document}
+        \def\probe#1{\setbox0=\hbox{\textcircled{#1}}%
+          \typeout{TC=\number\wd0,\number\ht0,\number\dp0}%
+          \noindent{\usefont{OT1}{cmr}{m}{n}A\box0B}\par}
+        \usefont{OMS}{txsy}{m}{n}
+        \probe{\typeout{IN=\number\baselineskip,\number\lineskip,\number\lineskiplimit,\number\tabskip}%
+          \usefont{OT1}{cmr}{m}{n}\vbox{\hbox{a}\hbox{b}}}
+        \probe{\usefont{OT1}{cmr}{m}{n}i}
+        \probe{\kern1sp}
+        \probe{\usefont{OT1}{cmr}{m}{n}g\aftergroup\hfill}
+        \probe{\usefont{OT1}{cmr}{m}{n}g\global\baselineskip=12pt}
+        \let\oldhfil\hfil
+        \probe{\usefont{OT1}{cmr}{m}{n}\global\let\hfil\relax g}
+        \global\let\hfil\oldhfil
+        \probe{\global\everycr{\noalign{\kern1pt}}}
+        \global\everycr{}
+        \end{document}
+        """#
+        for engine in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                        fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["IN=0,72253,-1073741823,0",
+                "TC=564920,302401,101580", "TC=564920,457921,101580", "TC=564920,20233,101580",
+                "TC=564920,302401,101580", "TC=564920,302401,888012", "TC=564920,302401,101580",
+                "TC=564920,20233,232652"], engine.rawValue)
+            let runs = doc.pages.flatMap(\.runs)
+            let rings = runs.filter { $0.texFont == "txsy" }
+            let labels = runs.filter { $0.text == "g" }
+            XCTAssertEqual(rings.count, 7)
+            XCTAssertEqual(labels.count, 3)
+            guard rings.count == 7, labels.count == 3 else { continue }
+            XCTAssertEqual(runs.first { $0.text == "a" }?.ySP, runs.first { $0.text == "b" }?.ySP)
+            XCTAssertEqual(try XCTUnwrap(runs.first { $0.text == "i" }).xSP - rings[1].xSP, 191438)
+            XCTAssertEqual(zip(labels, rings.dropFirst(3)).map { $0.xSP - $1.xSP }, [0, 118620, 237239])
+            XCTAssertEqual(rings[4].ySP - labels[1].ySP, 786432 + 20233)
+            XCTAssertEqual(rings[6].ySP - (try XCTUnwrap(runs.last)).ySP, 65536)
         }
+    }
+
+    func testMathTextWarningRetainsTheActualCircleAndRaisedLabel() throws {
+        let doc = try compile(#"""
+        \usefont{OMS}{txsy}{m}{n}
+        $\textcircled{}$ $\textcircled{\usefont{OT1}{cmr}{m}{n}g}$
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "◯g◯")
+        let label = try XCTUnwrap(runs.first { $0.text == "g" })
+        let ring = try XCTUnwrap(runs.last)
+        XCTAssertEqual(label.xSP - ring.xSP, 118620)
+        XCTAssertEqual(ring.ySP - label.ySP, 20233)
+        XCTAssertEqual(doc.messages.filter { $0.contains("invalid in math mode") }.count, 2)
+        let horizontal = Int32(ring.xSP - label.xSP - label.advanceSP)
+        let right = withUnsafeBytes(of: horizontal.bigEndian) { Array($0) }
+        let dvi = try doc.classicDVI()
+        XCTAssertNotNil(dvi.range(of: Data([146] + right + [160, 0, 0, 79, 9, 13])))
     }
 
     func testMissingSlotsAndOtherEncodingsDoNotBecomeCircles() throws {
