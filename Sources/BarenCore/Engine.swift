@@ -199,7 +199,6 @@ final class EngineJob {
     var nfssBodyAcquisition: NFSSBodyAcquisition?
     var fontHyphenCharacters: [FontInstance: Int] = [:]
     var emittedFontHyphenation: [BarenFontFace: Bool] = [:]
-    var latinFamilySetups: [String: NFSSFamilySetup] = [:]
     var declaredMathSizes: [Int64: NFSSMathSizes] = [:]
     var fontShapeSpecifications: [String: String] = [:]
     var loadingFontFamilies: Set<String> = []

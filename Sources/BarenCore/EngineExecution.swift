@@ -1017,12 +1017,7 @@ extension EngineJob {
         case "hyphenchar": try assignBodyFontHyphenCharacter()
         case "fontdimen":
             let (number, font) = try textFontParameter(deferBranchAt: nil)
-            guard [2, 3, 4, 7].contains(number) else { throw fail("Only interword space font parameters can be assigned") }
-            let key = FontInstance(name: font.name, size: font.size)
-            let value = try scanDimension()
-            guard fontParameters.count < 4096 || fontParameters[key] != nil else { throw fail("Too many modified font instances") }
-            fontParameters[key, default: [:]][number] = value
-            emit(.textFontParameter(font.name, font.size, number, value))
+            try assignInterwordParameter(number, for: FontInstance(name: font.name, size: font.size))
         case "nullfont":
             textGroupBoundary()
             state.font.isNull = true

@@ -70,7 +70,6 @@ extension EngineJob {
             Self.isStockMathFamily(encoding: encoding, family: family) {
             let key = encoding + "+" + family
             latinFamilySetupTokens[key] = setup
-            latinFamilySetups.removeValue(forKey: key)
         }
         setTokenMacro(encoding + "+" + family, setup, global: true)
     }

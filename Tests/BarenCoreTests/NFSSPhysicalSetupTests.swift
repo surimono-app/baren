@@ -47,6 +47,44 @@ final class NFSSPhysicalSetupTests: XCTestCase {
                        [491520, 491520, 737280, 737280, 491520, 491520])
     }
 
+    func testFamilyProgramRunsAfterSelectingEachNewPhysicalSelector() throws {
+        let doc = try compile(#"""
+        \def\spacing{\fontdimen2\font=.25em
+          \fontdimen3\font=.2em \fontdimen4\font=.1em \fontdimen7\font=.125em}
+        \DeclareFontFamily{OT1}{cmss}{\spacing}
+        \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+        \DeclareFontShape{OT1}{cmss}{m}{sl}{<->ssub*cmss/m/n}{}
+        \def\select#1#2{\fontsize{#1}{17}\usefont{OT1}{cmss}{m}{#2}%
+         \typeout{P-\fontname\font/\number\fontdimen2\font/\number\fontdimen3\font/\number\fontdimen4\font/\number\fontdimen7\font}A B}
+        \begin{document}
+        \noindent{\select{10}{n}\fontdimen2\font=6pt}\select{12}{n}\select{10}{sl}\select{10}{n}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("P-") }, [
+            "P-cmss10/163840/131070/65540/81920",
+            "P-cmss10 at 12.0pt/196608/157284/78648/98304",
+            "P-cmss10/163840/131070/65540/81920",
+            "P-cmss10/163840/131070/65540/81920"
+        ])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.count, 8)
+        guard runs.count == 8 else { return }
+        let widths = stride(from: 0, to: 8, by: 2).map { index in
+            runs[index + 1].xSP - runs[index].xSP - runs[index].advanceSP
+        }
+        XCTAssertEqual(widths, [163840, 196608, 163840, 163840])
+    }
+
+    func testSpacingCannotAffectAnUnrelatedFontOrChangeTheQuad() {
+        for invalid in [#"\fontdimen2\nullfont=3pt"#, #"\fontdimen6\font=3pt"#, #"\fontdimen2\font=7qu"#] {
+            XCTAssertThrowsError(try compile(#"""
+            \DeclareFontFamily{OT1}{cmss}{\#(invalid)}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+            \begin{document}\usefont{OT1}{cmss}{m}{n}A B\end{document}
+            """#), invalid)
+        }
+    }
+
     func testMalformedScalesCannotSelectTheUnscaledFace() {
         for spec in ["s*[0]cmss10", "s*[.]cmss10", "s*[.1.1]cmss10", "s*[1", "*[1]",
                      "s*[9999999999999999]cmss10", "s*[204.8]cmss10", "s*[-1]cmss10"] {
