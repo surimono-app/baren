@@ -3,7 +3,7 @@ import XCTest
 
 final class ExplBoxTests: XCTestCase {
     private func compile(_ input: String) throws -> PageDocument {
-        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\baselineskip=12pt\ExplSyntaxOn "# + input
+        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\baselineskip=12pt\ExplSyntaxOn"# + "\n" + input
             + #"\typeout{SIZE=\number\wd0/\number\ht0/\number\dp0}\box0\ExplSyntaxOff\end{document}"#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
@@ -135,5 +135,49 @@ final class ExplBoxTests: XCTestCase {
         """#)
         XCTAssertEqual(page.messages, [#"ZERO=\dimen14"#, "SIZE=937531/447828/0"])
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "ABCDE")
+    }
+
+    func testGlobalMoveClearsOnlyLocalSource() throws {
+        let page = try compile(#"""
+        \hbox_set:Nn\l_tmpa_box{A}
+        {\hbox_set:Nn\l_tmpa_box{B}\box_gset_eq_drop:NN\g_tmpb_box\l_tmpa_box
+        \box_if_empty:NT\l_tmpa_box{\typeout{MOVE=VOID}}}
+        \setbox0=\hbox{\box_use:N\l_tmpa_box\box_use:N\g_tmpb_box}
+        """#)
+        XCTAssertEqual(page.messages, ["MOVE=VOID", "SIZE=955736/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+    }
+
+    func testGlobalVerticalAssignmentAndUnpack() throws {
+        let page = try compile(#"""
+        \box_gclear_new:N\g_tmpa_box
+        {\vbox_gset:Nn\g_tmpa_box{\hbox{A}\kern2pt\hbox{B}}}
+        \setbox0=\vbox{\box_use:N\g_tmpa_box\vbox:n{\hbox{C}}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=491521/2151764/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+    }
+
+    func testZeroWidthBoxKeepsItsMaterial() throws {
+        let page = try compile(#"""
+        \setbox0=\hbox{\hbox_to_zero:n{ABC}}
+        \typeout{OVERLAP=\number\wd0}
+        """#)
+        XCTAssertEqual(page.messages, ["OVERLAP=0", "SIZE=0/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+    }
+
+    func testFreshAllocationsLeaveKernelRegistersUntouched() throws {
+        let page = try compile(#"""
+        \newbox\mine \newdimen\size
+        \setbox\mine=\hbox{X}\size=1pt
+        \ifdim\c_zero_dim=0pt\typeout{ZERO=OK}\fi
+        \ifvoid\c_empty_box\typeout{EMPTY=OK}\fi
+        \ifnum\count11>14\typeout{DIMENS=OK}\fi
+        \ifnum\count14>16\typeout{BOXES=OK}\fi
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, ["ZERO=OK", "EMPTY=OK", "DIMENS=OK", "BOXES=OK", "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
     }
 }

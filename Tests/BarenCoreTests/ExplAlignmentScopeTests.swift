@@ -3,7 +3,7 @@ import XCTest
 
 final class ExplAlignmentScopeTests: XCTestCase {
     private func compile(_ input: String) throws -> PageDocument {
-        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\baselineskip=12pt\ExplSyntaxOn "# + input
+        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\baselineskip=12pt\ExplSyntaxOn"# + "\n" + input
             + #"\typeout{SIZE=\number\wd0/\number\ht0/\number\dp0}\box0\ExplSyntaxOff\end{document}"#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
@@ -68,6 +68,27 @@ final class ExplAlignmentScopeTests: XCTestCase {
         \def\Try#1&#2\Stop{#2#1}
         \setbox0=\vbox{\halign{#&#\cr
           P\Try A&B\Stop&C\cr}}
-        """#))
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains("Forbidden alignment template end"))
+        }
+    }
+
+    func testSafeGroupWithinNoAlign() throws {
+        let page = try compile(#"""
+        \setbox0=\vbox{\halign{#&#\cr A&B\cr
+        \noalign{\group_align_safe_begin:\hbox{P}\group_align_safe_end:}
+         C&D\cr}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=992144/2020692/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "ABPCD")
+    }
+
+    func testSafeGroupWithinNestedAlignment() throws {
+        let page = try compile(#"""
+        \setbox0=\vbox{\halign{#&#\cr
+        P\vbox{\halign{#&#\cr X\group_align_safe_begin:\group_align_safe_end:&Y\cr}}&Q\cr}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=1938778/447828/127431"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "PXYQ")
     }
 }

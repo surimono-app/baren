@@ -3,7 +3,7 @@ import XCTest
 
 final class ExplTokenListMappingTests: XCTestCase {
     private func compile(_ input: String) throws -> PageDocument {
-        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\ExplSyntaxOn "# + input
+        let source = #"\documentclass{baren}\pagestyle{empty}\begin{document}\ExplSyntaxOn"# + "\n" + input
             + #"\typeout{SIZE=\number\wd0/\number\ht0/\number\dp0}\box0\ExplSyntaxOff\end{document}"#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
@@ -129,5 +129,58 @@ final class ExplTokenListMappingTests: XCTestCase {
         """#)) { error in
             XCTAssertTrue(String(describing: error).contains("Undefined parameter"))
         }
+    }
+
+    func testIntegerBreakScopeRestoresMapDepth() throws {
+        let page = try compile(#"""
+        \tl_map_inline:nn{AB}{\int_step_inline:nn{3}{\tl_map_break:}}
+        \typeout{RESTORE=\number\g__kernel_prg_map_int}
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, ["RESTORE=0", "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testParagraphTokenRemainsASingleItem() throws {
+        let page = try compile(#"""
+        \def\output{}
+        \tl_map_inline:nn{A\par B}{\edef\output{\output[\detokenize{#1}]}}
+        \typeout{LONG=\output}
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, [#"LONG=[A][\par ][B]"#, "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testNestedDefinitionReceivesDoubledParameters() throws {
+        let page = try compile(#"""
+        \def\doit#1{\tl_map_inline:nn{#1}{\def\pair####1{##1####1}\pair X}}
+        \setbox0=\hbox{\doit{AB}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=1938778/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AXBX")
+    }
+
+    func testTokenListBreakRestoresCommaListMapper() throws {
+        let page = try compile(#"""
+        \def\output{}
+        \tl_map_inline:nn{AB}{\clist_map_inline:nn{1,2}{\edef\output{\output#1##1}\tl_map_break:}}
+        \typeout{RESTORE=\number\g__kernel_prg_map_int}
+        \setbox0=\hbox{\output}
+        """#)
+        XCTAssertEqual(page.messages, ["RESTORE=0", "SIZE=819202/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A1")
+    }
+
+    func testTokenListBreakRestoresSequenceMapper() throws {
+        let page = try compile(#"""
+        \seq_clear:N\l_tmpa_seq\seq_put_right:Nn\l_tmpa_seq{1}\seq_put_right:Nn\l_tmpa_seq{2}
+        \def\output{}
+        \tl_map_inline:nn{AB}{\seq_map_inline:Nn\l_tmpa_seq{\edef\output{\output#1##1}\tl_map_break:}}
+        \typeout{RESTORE=\number\g__kernel_prg_map_int}
+        \setbox0=\hbox{\output}
+        """#)
+        XCTAssertEqual(page.messages, ["RESTORE=0", "SIZE=819202/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A1")
     }
 }

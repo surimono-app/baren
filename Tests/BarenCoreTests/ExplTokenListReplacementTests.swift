@@ -151,4 +151,63 @@ final class ExplTokenListReplacementTests: XCTestCase {
         XCTAssertEqual(page.messages, ["OUT=A{XY}C", "SIZE=1947879/447828/0"])
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AXYC")
     }
+
+    func testGlobalNamedVariantsSurviveGroups() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{ABACADAB}
+        {\tl_greplace_once:cnn{l_tmpa_tl}{A}{X}}
+        {\tl_gremove_once:Nn\l_tmpa_tl{B}}
+        {\tl_gremove_all:cn{l_tmpa_tl}{A}}
+        \typeout{GLOBAL=\l_tmpa_tl}
+        \setbox0=\hbox{\l_tmpa_tl}
+        """#)
+        XCTAssertEqual(page.messages, ["GLOBAL=XCDB", "SIZE=1911470/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "XCDB")
+    }
+
+    func testPatternAndInputMayContainInternalMarkers() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{\q__tl_mark A\q__tl_nil B\q__tl_mark}
+        \tl_replace_all:Nnn\l_tmpa_tl{\q__tl_nil}{C}
+        \tl_replace_all:Nnn\l_tmpa_tl{\q__tl_mark}{X}
+        \typeout{OUT=\l_tmpa_tl}
+        \setbox0=\hbox{\l_tmpa_tl}
+        """#)
+        XCTAssertEqual(page.messages, ["OUT=XACBX", "SIZE=2393889/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "XACBX")
+    }
+
+    func testSearchForTheMarkToken() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{\?A\q__tl_mark B}
+        \tl_replace_all:Nnn\l_tmpa_tl{\q__tl_mark}{X}
+        \tl_replace_all:Nnn\l_tmpa_tl{\?}{Z}
+        \typeout{OUT=\l_tmpa_tl}
+        \setbox0=\hbox{\l_tmpa_tl}
+        """#)
+        XCTAssertEqual(page.messages, ["OUT=ZAXB", "SIZE=1847755/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "ZAXB")
+    }
+
+    func testSameScalarWithDifferentCategoryDoesNotMatch() throws {
+        let page = try compile(#"""
+        \tl_set:Ne\l_tmpa_tl{A\token_to_str:N :B}
+        \tl_replace_all:Nnn\l_tmpa_tl{:}{X}
+        \typeout{OUT=\l_tmpa_tl}
+        \setbox0=\hbox{\l_tmpa_tl}
+        """#)
+        XCTAssertEqual(page.messages, ["OUT=A:B", "SIZE=1137781/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A:B")
+    }
+
+    func testRepeatedPairsAreReplacedOnceEach() throws {
+        let page = try compile(#"""
+        \tl_set:Nn\l_tmpa_tl{\#(String(repeating: "AB", count: 2048))}
+        \tl_replace_all:Nnn\l_tmpa_tl{AB}{Z}
+        \typeout{SIZE2=\tl_count:N\l_tmpa_tl}
+        \setbox0=\hbox{Z}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE2=2048", "SIZE=400498/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "Z")
+    }
 }

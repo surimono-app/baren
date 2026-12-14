@@ -5104,8 +5104,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplAlignmentScopeTests.swift",
-      "bytes": 3091,
-      "sha256": "fbf071797d503f7632bd35caf688c567df4d014bc34268887ac3530253dfde8d",
+      "bytes": 3994,
+      "sha256": "a933b2cde9027553c1c9aef52050db1ffbeaba4a45b67cf3c4a4a1b1a1f181fe",
       "mode": "100644"
     },
     {
@@ -5128,8 +5128,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplBoxTests.swift",
-      "bytes": 6177,
-      "sha256": "abffeb64921f8aa883d690584376336aaf92d452de79c7fc1ee067abf6374599",
+      "bytes": 8064,
+      "sha256": "8e4e5ab2c09583fe179e7f6eb1230d7d04b550b070f960ddb9ce04e1c024b8bc",
       "mode": "100644"
     },
     {
@@ -5410,14 +5410,14 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplTokenListMappingTests.swift",
-      "bytes": 5860,
-      "sha256": "d4efe63d9427c89b0443bfd9e5c7ffd9b37363e16c913d8072f1b181cbf21668",
+      "bytes": 8161,
+      "sha256": "89bd0538536f6af3bf7d8f68401bd1d00471c094663cf984f7718b0a7e65568b",
       "mode": "100644"
     },
     {
       "path": "Tests/BarenCoreTests/ExplTokenListReplacementTests.swift",
-      "bytes": 6056,
-      "sha256": "02638cc038db007b663978dc79dd995b5cf0f19a67facad426e0c723cb4f767f",
+      "bytes": 8471,
+      "sha256": "accfe23a7faaec86096d5e64263e48da7d1098839358ffc433f1069110199ca7",
       "mode": "100644"
     },
     {
