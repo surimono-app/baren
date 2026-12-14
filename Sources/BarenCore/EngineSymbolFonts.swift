@@ -19,6 +19,7 @@ extension EngineJob {
         guard (-1..<15).contains(current) else { throw fail("No remaining eight-bit TeX math families") }
         let next = Int(current + 1)
         try writeCount(18, value: Int64(next), global: true)
+        try writeCount(21, value: Int64(next), global: false)
         return next
     }
 
@@ -30,7 +31,7 @@ extension EngineJob {
     // Packages such as bm allocate a raw group first. Their subsequent
     // registration appends that same group to every existing version.
     func bindAllocatedSymbolFont() throws {
-        guard !document, saved.isEmpty else {
+        guard canUsePreambleCommands, saved.isEmpty else {
             throw fail("Binding a symbol font requires the top-level preamble")
         }
         let target = try register(argument())
@@ -42,7 +43,8 @@ extension EngineJob {
             throw fail("Expected an unused, sequential four-bit symbol font group")
         }
         let name = String(target.dropFirst(3))
-        guard let defaults = mathVersionDefaults, !defaults.entries.contains(where: { entry in
+        guard let defaults = mathVersionDefaults else { throw fail("Uninitialized math versions") }
+        guard !defaults.entries.contains(where: { entry in
             if case .symbol(let existing, _) = entry.selector { return existing == name }
             return false
         }) else { throw fail("Symbol font name is already registered: " + name) }
@@ -58,9 +60,16 @@ extension EngineJob {
         let face = try readMathFace()
         guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
         let index: Int
-        if let previous = try? mathFamily(named: name) { index = previous }
-        else if setVersion { throw fail("Unknown symbol font: " + name) }
-        else {
+        if !availableForDefinition(.control("sym" + name)) {
+            // A raw chardef or a let alias has a number, but no entry
+            // under this name in the kernel's symbol font list.
+            index = try mathFamily(named: name)
+            if let defaults = mathVersionDefaults,
+               !defaults.entries.contains(where: { $0.selector == .symbol(name, index) }) {
+                throw fail("Unknown symbol font: " + name)
+            }
+        } else {
+            guard !setVersion else { throw fail("Unknown symbol font: " + name) }
             index = try allocateMathGroup()
             assign(.control("sym" + name), .characterConstant(index), global: true)
         }
