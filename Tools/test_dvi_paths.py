@@ -1,7 +1,92 @@
 """Check that the export observer rejects incomplete or extra PostScript."""
+from pathlib import Path
+import shutil
+import tempfile
 import unittest
 
-from dvi_paths import parse_path, PREFIX
+from dvi_import import ONE_INCH_SP
+from dvi_paths import parse_path, PREFIX, VectorDVI, verify_vector_export
+from test_dvi_import import PAPER, TFM_DIR, font_record, synthetic
+
+
+class ExportedGlyphMatrixTests(unittest.TestCase):
+    start = b'ps: gsave currentpoint currentpoint translate [0.8 -0.6 0.6 0.8 0 0] concat neg exch neg exch translate'
+    stop = b'ps: currentpoint grestore moveto'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.file = self.root / 'oblique.dvi'
+        metrics = self.root / 'fonts/tfm'
+        metrics.mkdir(parents=True)
+        shutil.copyfile(TFM_DIR / 'barenroman.tfm', metrics / 'barenroman.tfm')
+
+    @staticmethod
+    def special(s):
+        return bytes([239, len(s)]) + s
+
+    def write(self, body, size=655360):
+        commands = self.special(b'papersize=360pt,180pt') + bytes([171]) + body
+        self.file.write_bytes(synthetic(commands, prefont=font_record(size=size)))
+        return VectorDVI(self.file, self.root, [PAPER])
+
+    def test_baseline_direction_anchor_and_natural_advance(self):
+        driver = self.write(self.special(self.start) + b'A' + self.special(self.stop) + b'B')
+        pages = driver.run()
+        first, second = pages[0]['runs']
+        self.assertEqual((first['xSP'], first['ySP']), (ONE_INCH_SP, ONE_INCH_SP))
+        self.assertEqual(first['glyphMatrix'], {'x': 0.8, 'y': -0.6})
+        self.assertNotIn('glyphMatrix', second)
+        self.assertEqual(second['xSP'], ONE_INCH_SP + first['advanceSP'])
+        self.assertEqual(second['ySP'], ONE_INCH_SP)
+        document = {'pages': pages}
+        self.assertEqual(verify_vector_export(self.file, document, self.root), 0)
+        for matrix in (None, {'x': 0.8, 'y': 0.6}, {'x': 0.80001, 'y': -0.6}):
+            if matrix is None:
+                first.pop('glyphMatrix')
+            else:
+                first['glyphMatrix'] = matrix
+            with self.subTest(matrix=matrix), self.assertRaisesRegex(ValueError, 'paint changed'):
+                verify_vector_export(self.file, document, self.root)
+
+    def test_oblique_coefficient_and_size_boundaries(self):
+        for fields, x, y in ((b'1 1 -1 1', 1, 1),
+                             (b'-0.8 0.6 -0.6 -0.8', -0.8, 0.6),
+                             (b'1 1e-05 -1e-05 1', 1, 1e-5)):
+            start = self.start.replace(b'0.8 -0.6 0.6 0.8', fields)
+            with self.subTest(fields=fields):
+                data = self.special(start) + b'A' + self.special(self.stop)
+                self.assertEqual(self.write(data).run()[0]['runs'][0]['glyphMatrix'], {'x': x, 'y': y})
+
+        # A baseline of length 4/3 reaches the exclusive size limit at 3*2^25.
+        start = self.start.replace(b'0.8 -0.6 0.6 0.8', b'0.8 1.0666666666666667 -1.0666666666666667 0.8')
+        data = self.special(start) + b'A' + self.special(self.stop)
+        limit = 3 << 25
+        self.assertEqual(self.write(data, limit - 1).run()[0]['runs'][0]['sizeSP'], limit - 1)
+        with self.assertRaisesRegex(ValueError, 'oblique glyph dimensions'):
+            self.write(data, limit).run()
+
+    def test_invalid_transform_and_glyph_extent(self):
+        for bad in (
+            b'0 -1 1 0 0 0', b'1 0 0 1 0 0', b'1 1 1 1 0 0', b'0.8 -0.6 0.6 -0.8 0 0',
+            b'1 1.1 -1.1 1 0 0', b'1e-7 1e-7 -1e-7 1e-7 0 0', b'0.8 -0.6 0.6 0.8 0 1',
+            b'nan 1 -1 nan 0 0', b'1e309 1 -1 1e309 0 0', b'1 1 -1 1 0 0 0', b'1 1 0 0'
+        ):
+            changed = self.start.replace(b'0.8 -0.6 0.6 0.8 0 0', bad)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.write(self.special(changed) + b'A' + self.special(self.stop)).run()
+
+    def test_scope_must_contain_exactly_one_set_character(self):
+        start, stop = self.special(self.start), self.special(self.stop)
+        paint = self.special(b'color rgb 1 0 0')
+        rotate = self.special(b'ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate')
+        for body in (start, start + b'A', start + stop, start + b'AB' + stop, start + b'A' + stop + stop,
+                     start + b'\x85A' + stop, start + b'\x8f\0A' + stop, start + b'A\x8a' + stop,
+                     start + paint + b'A' + stop, start + b'A' + paint + stop, start + start + b'A' + stop + stop,
+                     rotate + start + b'A' + stop + stop, start + b'A' + self.special(self.stop + b' showpage')):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                self.write(body).run()
 
 
 class ExportedPathTests(unittest.TestCase):
