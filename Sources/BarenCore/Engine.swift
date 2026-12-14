@@ -100,6 +100,9 @@ enum TeXMeaning {
     case tokenRegister(Int)
     case macro(TeXMacro)
     case alias(TeXSymbol)
+    // A let of a noexpanded control has relax's command, but TeX's
+    // no_expand_flag makes this meaning distinct in an ifx comparison.
+    case noexpandRelax
     case undefined
 }
 
@@ -795,13 +798,18 @@ final class EngineJob {
         }
     }
 
-    func groupBody(allowParagraph: Bool = true, startingWith prefix: [TeXToken] = []) throws -> [TeXToken] {
+    // A raw balanced scan preserves input metadata. Argument and definition
+    // storage consumes any one-read suppression before later substitution.
+    // An append prefix comes from a stored macro or token register. It has
+    // already been scanned, so avoid walking that entire prefix again.
+    func groupBody(allowParagraph: Bool = true, startingWith prefix: [TeXToken] = [],
+                   storing: Bool = false) throws -> [TeXToken] {
         var literal = ArgumentSpelling()
-        return try groupBody(allowParagraph: allowParagraph, startingWith: prefix, literal: &literal)
+        return try groupBody(allowParagraph: allowParagraph, startingWith: prefix, literal: &literal, storing: storing)
     }
 
     private func groupBody(allowParagraph: Bool, startingWith prefix: [TeXToken],
-                           literal: inout ArgumentSpelling) throws -> [TeXToken] {
+                           literal: inout ArgumentSpelling, storing: Bool = true) throws -> [TeXToken] {
         let oldDepth = restrictedScanDepth
         restrictedScanDepth = oldDepth + 1
         defer { restrictedScanDepth = oldDepth }
@@ -910,7 +918,7 @@ final class EngineJob {
                     }
                     if depth == 1 { literal.delimiters?.observe(token, at: list.count) }
                     literal.append(token)
-                    list.append(token)
+                    list.append(storing ? token.storedToken : token)
                 }
                 if cursor > start {
                     frame.cursor = cursor
@@ -933,7 +941,7 @@ final class EngineJob {
             if depth == 0 { return list }
             if depth == 1 { literal.delimiters?.observe(t, at: list.count) }
             literal.append(t)
-            list.append(t)
+            list.append(storing ? t.storedToken : t)
             guard list.count < 250_000 else { throw fail("TeX group is too large") }
         }
     }
@@ -1006,8 +1014,9 @@ final class EngineJob {
         }
         if first.symbol.category == 2 { throw fail("Unexpected end of group while scanning argument") }
         let token = try singleInputToken(first)
+        // The literal proof observes the input before suppression is consumed.
         literal.append(token)
-        return [token]
+        return [token.storedToken]
     }
     func option() throws -> [TeXToken]? {
         restrictedScanDepth += 1
@@ -1015,10 +1024,10 @@ final class EngineJob {
         var t = try raw(stopAtLoaderEnd: true)
         while t?.symbol.category == 10 { t = try raw(stopAtLoaderEnd: true) }
         guard let first = t else { return nil }
-        guard first.symbol.literal == "[" else { try push([first]); return nil }
+        guard first.symbol.literal == "[" else { try putBackExpanded(first); return nil }
         var list: [TeXToken] = [], depth = 0
         while true {
-            let next = try take("optional argument")
+            let next = try take("optional argument").storedToken
             if depth == 0 && next.symbol.literal == "]" { return list }
             if next.symbol.category == 1 { depth += 1 }
             if next.symbol.category == 2 { depth -= 1 }
@@ -1751,7 +1760,7 @@ final class EngineJob {
             }
             let token = try take("delimited macro argument")
             guard found.count < argumentLimit else { throw fail("Runaway delimited macro argument") }
-            found.append(token)
+            found.append(token.storedToken)
             if depth == 0 {
                 // A failed candidate makes its pending tokens part of
                 // the argument. They were never individually certified.
@@ -1840,7 +1849,7 @@ final class EngineJob {
         defer { expansionDepth -= 1 }
         if let meaning = getMeaning(t) {
             switch meaning {
-            case .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
+            case .noexpandRelax, .textFont, .japaneseFont, .mathCharacterConstant, .characterConstant, .japaneseCharacterConstant, .dimensionRegister, .countRegister, .skipRegister, .muSkipRegister, .tokenRegister: return false
             case .macro(let m):
                 if ordinaryExecution, try executeUnexpandedMacroAppend(t, macro: m) { return true }
                 do {
@@ -2079,8 +2088,14 @@ final class EngineJob {
             let oldDepth = restrictedScanDepth
             restrictedScanDepth = 0
             defer { restrictedScanDepth = oldDepth }
+            // Keep the one-read marker on its own frame. It cannot enter
+            // a verified replacement or a bulk-copied argument segment.
             var t = try take("noexpand operand")
-            t.protected = true; try push([t]); return true
+            switch t.symbol {
+            case .control, .active: t.protected = true
+            default: break
+            }
+            try push([t]); return true
         case "expandafter":
             let (first, next) = try takeOperandPair() ??
                 (take("expandafter first operand"), take("expandafter second operand"))
@@ -2090,9 +2105,9 @@ final class EngineJob {
             if try !expandOne(next, deferBranchAt: depth) {
                 if !next.protected, !next.frozenRelax, !isDefined(next.symbol) {
                     try recover(fail("Undefined control sequence " + next.symbol.notation, at: next.point))
-                } else { try push([next]) }
+                } else { try putBackExpanded(next) }
             }
-            try push([first]); return true
+            try putBackExpanded(first); return true
         case "meaning":
             let oldDepth = restrictedScanDepth
             restrictedScanDepth = 0
@@ -2201,7 +2216,7 @@ final class EngineJob {
                 if next < frame.tokenCount, count < Self.cancellationInterval,
                    !hasDefinedOuterMacro, steps + 1 < stepLimit {
                     let end = frame.token(at: next)
-                    if end.symbol == .control("endcsname"), !end.protected, !end.frozenRelax,
+                    if end.symbol == .control("endcsname"), !end.protected, !end.storedAfterNoexpand, !end.frozenRelax,
                        !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,
                        isOriginalPrimitive(end) {
                         frame.cursor = next + 1
@@ -2302,6 +2317,9 @@ final class EngineJob {
         return s.literal != nil
     }
     func sameMeaning(_ a: TeXToken, _ b: TeXToken) -> Bool {
+        if actsAsRelaxAfterNoexpand(a) || actsAsRelaxAfterNoexpand(b) {
+            return sameMeaning(meaningForLet(a), meaningForLet(b), leftSymbol: a.symbol, rightSymbol: b.symbol)
+        }
         if !isDefined(a.symbol) && !isDefined(b.symbol) { return true }
         return sameMeaning(getMeaning(a), getMeaning(b), leftSymbol: a.symbol, rightSymbol: b.symbol)
     }
@@ -2310,6 +2328,11 @@ final class EngineJob {
     // comparison, including macro flags, parameter delimiters and token kinds.
     func sameMeaning(_ left: TeXMeaning?, _ right: TeXMeaning?,
                      leftSymbol: TeXSymbol, rightSymbol: TeXSymbol) -> Bool {
+        if case .noexpandRelax? = left {
+            if case .noexpandRelax? = right { return true }
+            return false
+        }
+        if case .noexpandRelax? = right { return false }
         if case .textFont(let x)? = left {
             if case .textFont(let y)? = right { return x == y }; return false
         }

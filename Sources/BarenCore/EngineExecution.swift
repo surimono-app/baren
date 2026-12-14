@@ -186,7 +186,7 @@ extension EngineJob {
         var pieces = try macroParameterParts(template, markers: &parameterMarkers)
         if let braceDelimiter { pieces[pieces.count - 1].append(braceDelimiter) }
         let expanding = command == "edef" || command == "xdef"
-        var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try groupBody()
+        var body = expanding ? try expandedListBody(use: .macroReplacement, balanced: true) : try groupBody(storing: true)
         if let braceDelimiter { body.append(braceDelimiter) }
         var macro = TeXMacro(prefix: pieces[0], delimiters: Array(pieces.dropFirst()), body: body, optionalFirst: nil, isLong: isLong, isProtected: isProtected, isOuter: isOuter, parameterMarkers: parameterMarkers)
         try macro.validateDefinition(in: self)
@@ -575,6 +575,7 @@ extension EngineJob {
                 try finishAssignment()
                 return
             case .alias(let original): symbol = original
+            case .noexpandRelax: symbol = .control("relax")
             case .macro, .undefined: if t.protected { return }
             }
         }
@@ -932,7 +933,7 @@ extension EngineJob {
                 lookahead = try singleInputToken(take("futurelet lookahead"))
                 guard !lookahead.alignmentEnd else { throw fail("Inspecting alignment template completion is unsupported") }
             }
-            assign(target, getMeaning(lookahead) ?? (isDefined(lookahead.symbol) ? .alias(lookahead.symbol) : .undefined), global: global)
+            assign(target, meaningForLet(lookahead), global: global)
             // Back up in the same immutable replacement when neither token
             // was split and the frame remains live. Keeping its span lets a
             // following argument reader see the original group boundaries.
@@ -941,9 +942,10 @@ extension EngineJob {
                frames.count < 512, allocated <= 5_000_000 - 2, source.optionExecution == nil,
                primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
                source.cursor == savedStart + 2, source.cursor < source.tokenCount,
+               !first.protected, !lookahead.protected,
                first.spelling != .utf8Scalar && lookahead.spelling != .utf8Scalar {
                 source.cursor = savedStart
-            } else { try push([first, lookahead]) }
+            } else { try putBackExpanded([first, lookahead]) }
         case "let":
             let target: TeXSymbol
             var next: TeXToken
@@ -959,15 +961,15 @@ extension EngineJob {
                 if next.symbol.category == 10 { next = try take("let source") }
             }
             next = try singleInputToken(next)
-            assign(target, getMeaning(next) ?? (isDefined(next.symbol) ? .alias(next.symbol) : .undefined),global:global)
+            assign(target, meaningForLet(next), global: global)
         case "global": globalNext = true; longNext = isLong; protectedNext = isProtected; outerNext = isOuter
         case "long": longNext = true; globalNext = explicitGlobal; protectedNext = isProtected; outerNext = isOuter
         case "protected": protectedNext = true; globalNext = explicitGlobal; longNext = isLong; outerNext = isOuter
         case "outer": outerNext = true; protectedNext = isProtected; globalNext = explicitGlobal; longNext = isLong
         case "aftergroup":
-            let token = try take("token after group")
+            let token = try take("token after group").storedToken
             if !saved.isEmpty { afterGroupTokens[saved.count, default: []].append(token) }
-        case "afterassignment": afterAssignmentToken = try take("token after assignment")
+        case "afterassignment": afterAssignmentToken = try take("token after assignment").storedToken
         case "MakeRobust": try makeRobust()
         case "begingroup","bgroup":
             guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }

@@ -45,7 +45,7 @@ extension EngineJob {
         try JobDeadline.check()
         textGroupBoundary()
         frame.cursor += 5
-        let tokens = try groupBody(startingWith: prefix)
+        let tokens = try groupBody(startingWith: prefix, storing: true)
         storeTokenList(register, tokens, global: false)
         try finishAssignment()
         return true

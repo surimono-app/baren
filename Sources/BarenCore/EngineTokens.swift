@@ -283,6 +283,26 @@ struct TeXToken: Sendable {
     var point: SourcePoint
     var protected = false
     var frozenRelax = false
+    // Storage removes the expansion effect. It does not certify an operand
+    // as an untouched terminator for the literal control-name reader.
+    private(set) var storedAfterNoexpand = false
+
+    // A noexpand marker changes the command for one read. TeX stores only
+    // the token identity in an argument, a replacement or backed-up input.
+    var storedToken: TeXToken {
+        // Only control sequences (including active characters) can carry
+        // this transient command. Leave inert and frozen input untouched.
+        guard protected, !frozenRelax else { return self }
+        switch symbol {
+        case .control, .active:
+            var token = self
+            token.protected = false
+            token.storedAfterNoexpand = true
+            return token
+        default: return self
+        }
+    }
+
     // In standard text a raw UTF-8 scalar can stand for several ordinary
     // input bytes. A ^^ reduction or a byte already separated by the lexer
     // is a single byte, even when it has the same Unicode.Scalar value.

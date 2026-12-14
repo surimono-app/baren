@@ -182,7 +182,7 @@ extension EngineJob {
             // The expandable upstream scanner sees an undelimited argument.
             // A single-token group therefore tests like the enclosed token.
             if expandable && t.symbol.category == 1 {
-                let contents = try groupBody()
+                let contents = try groupBody(storing: true)
                 if contents.count == 1 && contents[0].symbol == expected { return true }
                 try push(spaces + braceKeyArgument(contents))
                 return false

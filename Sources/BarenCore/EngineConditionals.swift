@@ -352,6 +352,7 @@ extension EngineJob {
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
             leaderFills, shipout, textFamilies, lineBreaks, EngineJob.explBoxDefinitions,
             EngineJob.explTokenListMappingDefinitions, EngineJob.explSequenceListDefinitions,
+            EngineJob.explTokenLookaheadDefinitions, EngineJob.sectionCompositorDefinitions,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         for reader in [

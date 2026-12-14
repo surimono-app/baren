@@ -15,6 +15,101 @@ final class StandardSectionTests: XCTestCase {
         ])
     }
 
+    private let sectionWrappers = #"""
+        \makeatletter
+        \let\savedSect\@sect
+        \let\savedStar\@ssect
+        \def\@sect#1#2#3#4#5#6[#7]#8{%
+          \typeout{HOOK=#1/#2/#7/#8}%
+          \savedSect{#1}{#2}{#3}{#4}{#5}{#6}[{#7}]{X#8}}
+        \def\@ssect#1#2#3#4#5{%
+          \typeout{STAR=#5}%
+          \savedStar{#1}{#2}{#3}{#4}{Y#5}}
+        \def\secmark#1{\typeout{MARK=#1}}
+        \def\r{\@startsection{sec}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+        \makeatother
+        """#
+
+    func testSavedCompositorReceivesShortTitleAndMarksAfterTypesetting() throws {
+        let doc = try compile(sectionWrappers, #"""
+            \s[Short]{Long}Body.\par\s*{Plain}Next.\par
+            \s{Last}Final.\par\typeout{COUNT=\thesec}
+            """#)
+        XCTAssertEqual(doc.messages, ["HOOK=sec/1/Short/Long", "MARK=Short", "STAR=Plain",
+                                       "HOOK=sec/1/Last/Last", "MARK=Last", "COUNT=2"])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.role == "heading" }.map(\.text).joined(), "1XLongYPlain2XLast")
+        XCTAssertEqual(runs.filter { $0.role == "body" }.map(\.text).joined(), "Body.Next.Final.")
+    }
+
+    func testWrappedSectionRetainsProtectedClosingBracketAndRespectsNumberDepth() throws {
+        let doc = try compile(sectionWrappers,
+            #"\setcounter{secnumdepth}{0}\s[{Short]}]{Long}Body.\par\typeout{COUNT=\thesec}"#)
+        XCTAssertEqual(doc.messages, ["HOOK=sec/1/Short]/Long", "MARK=Short]", "COUNT=0"])
+        XCTAssertEqual(doc.pages[0].runs.map(\.text).joined(), "XLongBody.")
+    }
+
+    func testSavedRunInCompositorDefersMarkUntilFollowingParagraph() throws {
+        let doc = try compile(sectionWrappers, #"""
+            \r[Short]{Long}\typeout{PENDING=\thesec}Text.\par
+            \r*{Plain}Next.\par\typeout{COUNT=\thesec}
+            """#)
+        XCTAssertEqual(doc.messages, ["HOOK=sec/1/Short/Long", "PENDING=1", "MARK=Short",
+                                       "STAR=Plain", "COUNT=1"])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.role == "heading" }.map(\.text).joined(), "1XLongYPlain")
+        XCTAssertEqual(runs.filter { $0.role == "body" }.map(\.text).joined(), "Text.Next.")
+    }
+
+    func testUndefinedCompositorCannotSilentlyFallBackToTheDefault() {
+        for (control, invocation) in [("@sect", #"\s{Title}"#), ("@ssect", #"\s*{Title}"#)] {
+            XCTAssertThrowsError(try compile(#"\makeatletter\let\"# + control + #"\undefined\makeatother"#,
+                                             invocation + "Body.")) { error in
+                XCTAssertTrue(String(describing: error).contains(control), "\(error)")
+            }
+        }
+    }
+
+    func testForwardingOrRestoringTheCompositorPreservesBreaksAndPositions() throws {
+        let base = #"""
+            \textheight=54pt \textwidth=100pt \parskip=0pt
+            \makeatletter
+            \let\secmark\@gobble
+            \let\savedSect\@sect\let\savedStar\@ssect
+            \def\r{\@startsection{sec}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+            """#
+        let forward = #"\def\@sect{\savedSect}\def\@ssect{\savedStar}"#
+        let restore = #"\let\@sect\savedSect\let\@ssect\savedStar"#
+        let body = #"""
+            A\par\s[Short]{Title}First paragraph.\par
+            \s*{Plain}Second paragraph.\par\r{Run}Final paragraph.\par
+            """#
+        func positions(_ setup: String) throws -> [[String]] {
+            let doc = try compile(base + setup + #"\makeatother"#, body)
+            return doc.pages.map { page in
+                page.runs.map { "\($0.text) \($0.role) \($0.xSP) \($0.ySP) \($0.advanceSP)" }
+            }
+        }
+        let original = try positions("")
+        XCTAssertGreaterThan(original.count, 1)
+        XCTAssertEqual(try positions(forward), original)
+        XCTAssertEqual(try positions(forward + restore), original)
+    }
+
+    func testWrappedContentsUseShortTitleAndEvaluateRunInDepthWhenWritten() throws {
+        let writer = #"""
+            \makeatletter
+            \def\addcontentsline#1#2#3{\typeout{TOC=#1/#2/#3}}
+            \makeatother
+            """#
+        let doc = try compile(sectionWrappers + writer, #"""
+            \s[Short]{Long}Body.\par
+            \r[Run]{Head}\setcounter{secnumdepth}{0}Text.\par
+            """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TOC=") },
+                       [#"TOC=toc/sec/\numberline{1}Short"#, "TOC=toc/sec/Run"])
+    }
+
     func testDisplayedSectionPreservesThePreviousSkipAcrossItsPenalty() throws {
         func heading(_ before: String) throws -> Int64 {
             let doc = try compile(#"\parskip=0pt"#, #"\noindent Ag"# + before + #"\s*{Title}After"#)
