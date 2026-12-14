@@ -27,7 +27,7 @@ extension EngineJob {
     static let runningPageResetControls: Set<String> = [
         "protect", "@typeset@protect", "set@typeset@protect", "label", "index", "glossary", "@gobble",
         "normalfont", "normalfont ", "reset@font", "normalsize", "normalsize ", "normalsfcodes",
-        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax",
+        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip",
         "lineskip", "lineskiplimit", "baselineskip", "hbox", "vbox", "vfil", "box", "dp",
         "hb@xt@", "headheight", "textwidth", "footskip",
         // The adapted @parboxrestore in EngineFloats initializes these
@@ -71,7 +71,7 @@ extension EngineJob {
         "parindent", "hsize", "linewidth", "@totalleftmargin", "lineskiplimit",
         "emergencystretch", "hfuzz", "vfuzz", "tolerance", "everypar",
         "parskip", "leftskip", "rightskip", "parfillskip", "baselineskip", "lineskip",
-        "normalbaselineskip", "abovedisplayskip", "abovedisplayshortskip",
+        "normalbaselineskip", "kanjiskip", "abovedisplayskip", "abovedisplayshortskip",
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 

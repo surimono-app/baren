@@ -63,7 +63,8 @@ extension EngineJob {
     func storeGlue(_ register: GlueRegister, _ value: TeXGlue, global: Bool) {
         if case .parameter(let name) = register {
             recordRunningPageResetValue(name, global: global)
-        } else if register == .numbered(12) {
+        } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
+                  index == standardOutputFontSnapshot?.normalBaselineRegister {
             recordRunningPageResetValue("normalbaselineskip", global: global)
         } else if isPackingRunningPageMaterial, global, case .numbered(let index) = register,
                   let name = Self.indexedResetSkips[index] {

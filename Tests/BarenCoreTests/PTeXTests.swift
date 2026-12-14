@@ -66,6 +66,50 @@ final class PTeXTests: XCTestCase {
         }
     }
 
+    private func outputWithGridSize(_ engine: BarenEngineProfile, change: String = "",
+                                    setup: String = #"\newskip\normalbaselineskip"#) throws -> EngineJob {
+        let cls = #"""
+        \newdimen\gridunit \gridunit=.8pt
+        \#(setup)
+        \def\normalsize{\@setfontsize\normalsize{12\gridunit}{19H}%
+          \kanjiskip\z@\@plus.12zw\@minus.03zw
+          \abovedisplayskip8\p@\@plus2\p@\@minus3\p@
+          \abovedisplayshortskip\z@\@plus1.5\p@
+          \belowdisplayshortskip4\p@\@minus1\p@
+          \belowdisplayskip\abovedisplayskip\let\@listi\@listI}
+        \normalsize\pagestyle{empty}
+        """#
+        let files = ["probe.cls": cls, "main.tex": #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}\#(change)本文\end{document}
+        """#]
+        let job = EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern,
+                            engineProfile: engine)
+        _ = try job.run("main.tex")
+        try job.validateStandardOutputFonts()
+        return job
+    }
+
+    func testJapaneseClassMeasuresAndItsOwnNormalBaselineAreValidated() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let job = try outputWithGridSize(engine)
+            XCTAssertEqual(job.standardOutputFontSnapshot?.requestSP, 629148)
+            let register = try XCTUnwrap(job.standardOutputFontSnapshot?.normalBaselineRegister)
+            XCTAssertGreaterThan(register, 48)
+            XCTAssertEqual(job.glue(.numbered(register)).widthSP, texDimension("19H", japaneseUnits: true))
+        }
+    }
+
+    func testJapaneseClassGridDoesNotPermitChangesOrUnvalidatedSizeCode() throws {
+        for change in [#"\global\gridunit=1pt"#, #"\global\let\kanjiskip\xkanjiskip"#,
+                       #"\global\let\@plus\relax"#, #"\global\skipdef\normalbaselineskip=45"#,
+                       #"\global\skipdef\normalbaselineskip=12"#,
+                       #"\g@addto@macro\normalsize{\message{extra}}"#] {
+            XCTAssertThrowsError(try outputWithGridSize(.pTeX, change: change), change)
+        }
+        XCTAssertThrowsError(try outputWithGridSize(.upTeX, setup: #"\skipdef\normalbaselineskip=45"#))
+    }
+
     func testFormatUsesEUCInternalValuesAndKeepsJISFontSlots() throws {
         let doc = try compile(#"""
         \documentclass{probe}\makeatletter
