@@ -60,6 +60,49 @@ extension EngineJob {
       \@xsect{#3}}
     """#
 
+    // The kernel first enables indentation and then, for a negative skip,
+    // calls the false setter. Packages may alias the latter to the former
+    // or wrap either one. Preserve the fast path for an unmodified kernel.
+    private func selectFollowingIndent(negative: Bool) throws -> Bool {
+        let enable = controlToken("@afterindenttrue")
+        let disable = controlToken("@afterindentfalse")
+        if afterAssignmentToken == nil, state.globalDefinitions == 0,
+           try hasKernelMeaning(enable, named: "@afterindenttrue"),
+           try !negative || hasKernelMeaning(disable, named: "@afterindentfalse") {
+            state.indentAfterHeading = !negative
+            assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
+            return !negative
+        }
+        let depth = saved.count, branches = conditions.count, first = events.count
+        guard suspendedInputs.count < 16 else { throw fail("Section indentation actions nested too deeply") }
+        try scanArgument(negative ? [enable, disable] : [enable]) {
+            while let token = try nextExpanded(ordinaryExecution: true) {
+                if token.symbol.category == 10 { continue }
+                try execute(token)
+                guard saved.count >= depth, conditions.count >= branches else {
+                    throw fail("Unbalanced section indentation action")
+                }
+            }
+        }
+        guard saved.count == depth, conditions.count == branches,
+              !globalNext, !longNext, !outerNext, !protectedNext else {
+            throw fail("Incomplete section indentation action")
+        }
+        for event in events[first...] {
+            switch event {
+            case .changeFollowingIndent, .textBoundary: break
+            default: throw fail("Material in a section indentation action is unsupported")
+            }
+        }
+        let flag = controlToken("if@afterindent")
+        let indent = sameMeaning(flag, controlToken("iftrue"))
+        guard indent || sameMeaning(flag, controlToken("iffalse")) else {
+            throw fail("Unsupported section indentation conditional")
+        }
+        state.indentAfterHeading = indent
+        return indent
+    }
+
     func startSection(at source: SourcePoint, finishPending: Bool = true) throws {
         guard document else { throw fail("Section before document body") }
         // A second heading starts a paragraph to typeset the pending run-in
@@ -83,12 +126,11 @@ extension EngineJob {
         let afterTokens = try argument()
         let after = try scanArgument(afterTokens) { try readGlue() }
         let style = try argument()
+        let negative = before.widthSP < 0
+        let followingIndent = try selectFollowingIndent(negative: negative)
         let starred = try takeStar()
         let short = starred ? nil : try option()
         let title = try argument()
-        let negative = before.widthSP < 0
-        state.indentAfterHeading = !negative
-        assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
         let spacing = negative ? TeXGlue(widthSP: -before.widthSP,
             stretch: .init(amountSP: -before.stretch.amountSP, order: before.stretch.order),
             shrink: .init(amountSP: -before.shrink.amountSP, order: before.shrink.order)) : before
@@ -98,7 +140,7 @@ extension EngineJob {
         if after.widthSP > 0 {
             let indent = try plainDimension(indentTokens)
             emit(.beginSection(SectionLayout(indent: indent, before: spacing, after: after,
-                 penalty: penalty, indentNext: !negative, point: source)))
+                 penalty: penalty, indentNext: followingIndent, point: source)))
         } else {
             emit(.paragraph)
             if !sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {
