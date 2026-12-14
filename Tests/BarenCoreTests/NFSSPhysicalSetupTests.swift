@@ -201,6 +201,23 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         }
     }
 
+    func testProvidedNamesInExtractionUseTheLiveEscapePrefix() throws {
+        func select(_ name: String, preamble: String = "") throws -> PageDocument {
+            try compile(#"""
+            \#(preamble)
+            \DeclareFontFamily{OT1}{cmss}{\providecommand{\#(name)}{}\#(name)}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+            \begin{document}\usefont{OT1}{cmss}{m}{n}X\end{document}
+            """#)
+        }
+        XCTAssertThrowsError(try select(#"\shbox"#)) { error in
+            XCTAssertTrue(String(describing: error).contains("hbox"), String(describing: error))
+        }
+        XCTAssertThrowsError(try select(#"\xendfoo"#))
+        XCTAssertNoThrow(try select(#"\endfoo"#))
+        XCTAssertNoThrow(try select(#"\ahbox"#, preamble: #"\def\ahbox{}"#))
+    }
+
     func testUnknownCommandsInsideProvidedProgramsStillStop() {
         XCTAssertThrowsError(try compile(#"""
         \DeclareFontFamily{OT1}{cmss}{\providecommand*\missing{\noSuchSetup}\missing}

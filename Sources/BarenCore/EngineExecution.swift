@@ -243,18 +243,31 @@ extension EngineJob {
         }
         return literals?.finish(at: body.count)
     }
-    func newcommand(_ command: String, global: Bool, allowOptionalFirst: Bool = true) throws {
+    func newcommand(_ command: String, global: Bool, inFamilySetup: Bool = false) throws {
         let short = try takeStar()
         let target = TeXSymbol.control(try register(argument()))
         let exists = !availableForDefinition(target)
-        if command != "renewcommand" && (command != "providecommand" || !exists) { try checkDefinableName(target) }
+        if command != "renewcommand" && (command != "providecommand" || !exists) {
+            // provide@command tests the complete name. When it delegates
+            // to new@command, @ifdefinable drops the first token of the
+            // string, even if define@newfont suppressed the escape prefix.
+            if inFamilySetup, let name = target.name {
+                let checked = TeXSymbol.control(String(name.unicodeScalars.dropFirst()))
+                guard availableForDefinition(checked) else {
+                    throw fail("Control sequence already defined: " + checked.notation)
+                }
+                try checkDefinableName(checked)
+            } else {
+                try checkDefinableName(target)
+            }
+        }
         if command == "newcommand" && exists { throw fail("Control sequence already defined: " + target.notation) }
         if command == "renewcommand" && !exists { throw fail("Undefined control sequence: " + target.notation) }
         let m = try commandBody(isLong: !short)
         if command == "providecommand" && exists { return }
         // In an NFSS extraction the escape prefix is empty, so the
         // generated optional-argument helper would alias its wrapper.
-        guard allowOptionalFirst || m.optionalFirst == nil else {
+        guard !inFamilySetup || m.optionalFirst == nil else {
             throw fail("Unsupported optional argument in NFSS family command")
         }
         if command == "DeclareRobustCommand" {

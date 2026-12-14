@@ -284,7 +284,7 @@ extension EngineJob {
                           afterAssignmentToken == nil else {
                         throw fail("Unsupported NFSS family command declaration in this scope")
                     }
-                    try newcommand("providecommand", global: false, allowOptionalFirst: false)
+                    try newcommand("providecommand", global: false, inFamilySetup: true)
                     continue
                 }
                 if primitiveName(token) == "fontdimen" {
