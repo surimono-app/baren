@@ -640,8 +640,8 @@
     },
     {
       "path": "Notices/LaTeX-kernel-math.md",
-      "bytes": 2368,
-      "sha256": "dbe0760fa490881393b18aa97a3dccd307b5e40a2fd888655bdd2d003d5576eb",
+      "bytes": 2505,
+      "sha256": "47a18763d45894e72af74c498a577be4aa0eeaf952999a7ccf60d32e7f4643fe",
       "mode": "100644"
     },
     {
@@ -1360,8 +1360,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 116555,
-      "sha256": "835b54233ae320b71e02fca40018187efd4e8362ca2e2ec67233d4313f31cf13",
+      "bytes": 116633,
+      "sha256": "1f6d3d8e197e7a558febcead9f2c438bc7e23da58e2b206bc1963fd610294891",
       "mode": "100644"
     },
     {
@@ -1702,8 +1702,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineGlobalDefinitions.swift",
-      "bytes": 3671,
-      "sha256": "ac48b7958efc6af8d592508a070a444cf2bde68c01b29450c44aedb60014f624",
+      "bytes": 3692,
+      "sha256": "e040020fc3e7ff0a7d2b604e71340f1743fd6eca37a10acca472e2d41cf1a42e",
       "mode": "100644"
     },
     {
@@ -1846,8 +1846,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMathDeclarations.swift",
-      "bytes": 3989,
-      "sha256": "7274984d57046866c6598878827180862edb4c76c2d54ebe47cae2cfc647e65c",
+      "bytes": 5726,
+      "sha256": "d150a73945c19b49883c5663d5818bdead0ec8f4a38cc93da591e2b8a2c7d5d8",
       "mode": "100644"
     },
     {
@@ -5976,6 +5976,12 @@
       "path": "Tests/BarenCoreTests/MacroSpliceBorrowTests.swift",
       "bytes": 13566,
       "sha256": "616e31a60a4d060e0de762833f82ddf362074ea31171b9001d34cec8285d6443",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/MathAccentDeclarationTests.swift",
+      "bytes": 3163,
+      "sha256": "5dc09bdca055bd0a483b4a2b3fea7d81eb251a88f8884cc3a66b72372e7a83b7",
       "mode": "100644"
     },
     {

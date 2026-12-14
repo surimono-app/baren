@@ -25,7 +25,7 @@ extension EngineJob {
             "centering", "center", "baren@begintabular", "baren@explon", "baren@exploff",
             "DeclareFontEncoding", "DeclareFontFamily", "DeclareFontShape", "DeclareFontSubstitution",
             "DeclareFixedFont", "DeclareSymbolFont", "SetSymbolFont", "DeclareMathAlphabet", "SetMathAlphabet",
-            "DeclareSymbolFontAlphabet", "DeclareMathSizes", "DeclareMathSymbol", "DeclareMathDelimiter",
+            "DeclareSymbolFontAlphabet", "DeclareMathSizes", "DeclareMathSymbol", "DeclareMathAccent", "DeclareMathDelimiter",
             "fontencoding", "fontfamily", "fontseries", "fontshape", "selectfont", "fontsize", "baren@fontrequest",
             "glb@settings", "try@load@fontshape", "prepare@family@series@update@kanji",
             "bfseries", "mdseries", "itshape", "slshape", "scshape", "upshape", "normalfont", "rmfamily", "sffamily", "ttfamily",
