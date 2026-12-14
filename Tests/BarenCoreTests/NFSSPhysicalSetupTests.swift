@@ -52,6 +52,35 @@ final class NFSSPhysicalSetupTests: XCTestCase {
                        [648802, 648802, 655360, 655360, 993964, 993964, 648802, 648802])
     }
 
+    func testFolioAndMarkUseIndependentScales() throws {
+        // A grouped folio selects the compact adapter. The stock
+        // template runs as a box program, with the same requested size.
+        for (folio, late) in [(#"\thepage"#, false), (#"{\thepage}"#, false), (#"{\thepage}"#, true)] {
+            let style = #"\pagestyle{headings}"#
+            let doc = try compile(#"""
+            \DeclareFontFamily{OT1}{cmss}{}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->s*[.875]cmss10}{}
+            \DeclareFontShape{OT1}{cmss}{m}{sl}{<->s*[.95]cmssi10}{}
+            \renewcommand{\familydefault}{cmss}
+            \makeatletter
+            \def\ps@headings{\def\@oddhead{{\slshape\rightmark}\hfil\#(folio)}}
+            \makeatother
+            \#(late ? "" : style)
+            \begin{document}
+            \#(late ? style : "")
+            \markright{XYZ}
+            \noindent ABC
+            \end{document}
+            """#)
+            let runs = doc.pages.flatMap(\.runs)
+            let heads = runs.filter { $0.role == "header" }
+            XCTAssertEqual(heads.map(\.text).joined(), "XYZ1")
+            XCTAssertEqual(Set(heads.filter { $0.text != "1" }.map(\.sizeSP)), [622590])
+            XCTAssertEqual(heads.first { $0.text == "1" }?.sizeSP, 573440)
+            XCTAssertEqual(Set(runs.filter { $0.role == "body" }.map(\.sizeSP)), [573440])
+        }
+    }
+
     func testDifferentShapesCanUseTheSameTFMWithDifferentScales() throws {
         let doc = try compile(#"""
         \DeclareFontFamily{OT1}{cmss}{}

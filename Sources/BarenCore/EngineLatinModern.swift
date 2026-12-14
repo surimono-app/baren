@@ -518,17 +518,26 @@ extension EngineJob {
         throw fail("No NFSS size in " + descriptor + " for " + printScaled(size))
     }
 
-    func runningFont(at size: Int64, slanted: Bool = false) throws -> BarenFontFace {
+    func selectSlantedRunningFont() throws {
+        let slanted = try runningFont(at: normalRunningRequestSP, slanted: true)
+        if let size = slanted.sizeSP, size != normalRunningSize {
+            emit(.sizedSlantedRunningFont(slanted.face, sizeSP: size))
+        } else {
+            emit(.slantedRunningFont(slanted.face))
+        }
+    }
+
+    func runningFont(at size: Int64, slanted: Bool = false) throws -> (face: BarenFontFace, sizeSP: Int64?) {
         let family = try textValue([controlToken("familydefault")])
         let encoding = try textValue([controlToken("encodingdefault")])
         let series = try textValue([controlToken("seriesdefault")])
         let shape = try slanted ? "sl" : textValue([controlToken("shapedefault")])
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
         guard Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern && textShapeSpecification(descriptor) != nil) else {
-            return slanted ? .slanted : .regular
+            return (slanted ? .slanted : .regular, nil)
         }
         let physical = try latinPhysicalFont(descriptor, at: size)
-        return try declaredTextFace(physical.name, family: family)
+        return try (declaredTextFace(physical.name, family: family), physical.sizeSP)
     }
 
     func addDeclaredMathFonts(to parameters: inout MathParameters) throws {

@@ -203,6 +203,7 @@ final class EngineJob {
     var fontShapeSpecifications: [String: String] = [:]
     var loadingFontFamilies: Set<String> = []
     var normalRunningSize: Int64 = 655360
+    var normalRunningRequestSP: Int64 = 655360
     var standardOutputFontSnapshot: StandardOutputFontSnapshot?
     var normalRunningFrenchSpacing = false
     // A version request is local. NFSS changes the physical family registers

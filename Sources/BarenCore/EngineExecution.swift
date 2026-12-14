@@ -1516,6 +1516,9 @@ extension EngineJob {
                 assign(.control("document@default@language"), .characterConstant(Int(state.paragraph.language)), global: false)
             }
             normalRunningSize = size
+            // Each shape applies its scale to the NFSS request, never to
+            // the previous shape's already scaled physical size.
+            normalRunningRequestSP = state.font.face.hasDeclaredSize ? (state.font.selectedRequestSP ?? size) : size
             normalRunningFrenchSpacing = state.spaceFactorCodes[46] == 1000
             // The kernel snapshots the current spacing command at document
             // entry only when normalsfcodes has exactly the meaning of @empty.
@@ -1525,8 +1528,8 @@ extension EngineJob {
                 assign(.control("normalsfcodes"), getMeaning(controlToken(spacing)) ?? .undefined, global: false)
             }
             emit(.normalFontSize(size))
-            emit(.normalRunningFont(try runningFont(at: size)))
-            if state.pageStyle == .headings { emit(.slantedRunningFont(try runningFont(at: size, slanted: true))) }
+            emit(.normalRunningFont(try runningFont(at: normalRunningRequestSP).face))
+            if state.pageStyle == .headings { try selectSlantedRunningFont() }
         case "end":
             if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()

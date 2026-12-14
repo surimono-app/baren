@@ -829,6 +829,7 @@ struct ParagraphLayout {
     private var nonhyphenatingFonts: Set<BarenFontFace> = []
     private var normalRunningFont: BarenFontFace = .regular
     private var slantedRunningFont: BarenFontFace = .slanted
+    private var slantedRunningSize: Int64?
     private var outerFolioPrefix: String?
     private var onceOuterFolioPrefix: String?
     private var plainRunningFont: BarenFontFace?
@@ -1622,7 +1623,12 @@ struct ParagraphLayout {
         case let .fontHyphenation(face, allowed):
             if allowed { nonhyphenatingFonts.remove(face) } else { nonhyphenatingFonts.insert(face) }
         case let .normalRunningFont(face): normalRunningFont = face
-        case let .slantedRunningFont(face): slantedRunningFont = face
+        case let .slantedRunningFont(face):
+            slantedRunningFont = face
+            slantedRunningSize = nil
+        case let .sizedSlantedRunningFont(face, sizeSP):
+            slantedRunningFont = face
+            slantedRunningSize = sizeSP
         case let .beginColumnHeading(point):
             guard capturingColumnHeading == nil, openFloat == nil, enclosingLayouts.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Nested full-width column heading")
@@ -3781,8 +3787,10 @@ struct ParagraphLayout {
             let text = isVerso ? lastRunningMark.left ?? RunningHeadText() : firstRight
             var heads: [GlyphRun] = []
             let y = top - firstBaselineOffset - headSeparation
-            for (mark, font, right) in [(RunningHeadText(text: folio), normalRunningFont, !isVerso), (text, slantedRunningFont, isVerso)] where !mark.isEmpty {
-                heads += try runningText(mark, atRight: right, font: font, size: footerSize, baseline: y, role: "header")
+            let fields = [(RunningHeadText(text: folio), normalRunningFont, footerSize, !isVerso),
+                          (text, slantedRunningFont, slantedRunningSize ?? footerSize, isVerso)]
+            for (mark, font, size, right) in fields where !mark.isEmpty {
+                heads += try runningText(mark, atRight: right, font: font, size: size, baseline: y, role: "header")
             }
             pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: pageStyleInk)
         } else if (onceStyle ?? pageStyle) == .plain {
@@ -6616,6 +6624,7 @@ extension ParagraphLayout {
         frame.onceHeadError = onceHeadError
         frame.normalRunningFont = normalRunningFont
         frame.slantedRunningFont = slantedRunningFont
+        frame.slantedRunningSize = slantedRunningSize
         frame.outerFolioPrefix = outerFolioPrefix
         frame.onceOuterFolioPrefix = onceOuterFolioPrefix
         frame.plainRunningFont = plainRunningFont
