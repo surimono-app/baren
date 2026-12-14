@@ -72,6 +72,34 @@ final class TextFontIdentifierTests: XCTestCase {
         XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "xAB")
     }
 
+    func testAnIndependentAlphabetNamesTheFontOnFirstUseAndAtLaterSizes() throws {
+        let result = try run(#"""
+        \font\b=cmbx10 \font\s=cmbx7 \font\t=cmbx5
+        $x$\typeout{A=\expandafter\string\the\b}
+        $\mathbf{x\typeout{B=\expandafter\string\the\b}}$
+        \typeout{C=\expandafter\string\the\s/\expandafter\string\the\t}
+        \font\another=cmbx10 $\mathbf{y}$
+        {\bfseries\typeout{D=\expandafter\string\the\font}}
+        \font\largeface=cmbx12 {\fontsize{12}{14}\selectfont $x$}
+        \typeout{E=\expandafter\string\the\largeface/\expandafter\string\the\textfont4}
+        $x$\typeout{F=\expandafter\string\the\textfont4}
+        """#)
+        XCTAssertEqual(result.document.messages, [
+            #"A=\b"#, #"B=\OT1/cmr/bx/n/10"#, #"C=\OT1/cmr/bx/n/7/\OT1/cmr/bx/n/5"#,
+            #"D=\another"#, #"E=\OT1/cmr/bx/n/12/\OT1/cmr/bx/n/12"#, #"F=\another"#
+        ])
+    }
+
+    func testDifferentAlphabetsUseTheirOwnPhysicalNames() throws {
+        let result = try run(#"""
+        \font\fooa=cmti10 \font\foob=cmbx10 \font\fooc=cmss10
+        $\mathit{x}\mathbf{y}\mathsf{z}$
+        \typeout{F=\expandafter\string\the\fooa/\expandafter\string\the\foob/\expandafter\string\the\fooc}
+        """#)
+        XCTAssertEqual(result.document.messages,
+                       [#"F=\OT1/cmr/m/it/10/\OT1/cmr/bx/n/10/\OT1/cmss/m/n/10"#])
+    }
+
     func testMathSetupNamesThePhysicalFontBeforeHooksEvenWithoutARegisterQuery() throws {
         let hook = #"\makeatletter\every@math@size{\typeout{HOOK=\expandafter\string\the\scriptfont0}}"#
         let trace = #"""

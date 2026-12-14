@@ -43,9 +43,9 @@ extension EngineJob {
 
     // NFSS loads all three sizes while installing the family, before
     // every@math@size. Reading a register later must be side-effect free.
-    func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters) throws {
+    func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters, only: Int? = nil) throws {
         guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
-        for family in 0...15 {
+        for family in 0...15 where only == nil || only == family {
             guard let face = parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family],
                   parameters.declaredFonts[face] == nil else { continue }
             // The .fd loader already recorded declared selectors, including
