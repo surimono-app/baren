@@ -51,12 +51,21 @@ final class ExplMessageInfoTests: XCTestCase {
     }
 
     func testHidingInfoDoesNotBypassLookupOrExpandedArguments() throws {
-        for (name, reason) in [
+        try rejectModuleCases([
             ("hidden-unknown.tex", "Unknown message 'missing' for module 'probe'"),
-            ("hidden-expanded.tex", #"Undefined control sequence \UnknownHiddenArgument"#),
+            ("hidden-expanded.tex", #"Undefined control sequence \UnknownHiddenArgument"#)
+        ])
+    }
+
+    func testUnsupportedRedirectionClassAndTargetRemainErrors() throws {
+        try rejectModuleCases([
             ("unsupported-module-target.tex", "Unsupported expl3 message redirection target"),
             ("unsupported-module-class.tex", "Unsupported expl3 message redirection class")
-        ] {
+        ])
+    }
+
+    private func rejectModuleCases(_ cases: [(String, String)]) throws {
+        for (name, reason) in cases {
             let text = try input(name)
             for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
                 XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",

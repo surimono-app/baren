@@ -16,5 +16,9 @@
 \msg_info:nnn{probe/sub}{test}{inherits}
 \msg_redirect_module:nnn{probe}{info}{}
 \msg_info:nnn{probe/sub}{test}{visible}
+\msg_new:nnn{probe}{sub}{BAREN-INFO:~#1.}
+\msg_redirect_module:nnn{probe/sub}{info}{none}
+\msg_info:nnn{probe}{sub}{leaf}
+\msg_info:nnn{probe/sub}{test}{hidden-leaf-sibling}
 \ExplSyntaxOff
 \begin{document}\pagestyle{empty}A\end{document}
