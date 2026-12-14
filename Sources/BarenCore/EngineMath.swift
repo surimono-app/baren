@@ -174,7 +174,7 @@ extension EngineJob {
                                       usesComputerModern: fontProfile == .computerModern,
                                       delimiterFactor: state.delimiterFactor,
                                       delimiterShortfallSP: state.dimensions["delimitershortfall"]!,
-                                      familyFaces: appliedMathVersion == "normal" ? symbolFaces : boldSymbolFaces)
+                                      familyFaces: try versionFaces())
         if fontProfile == .computerModern, let request = state.font.selectedRequestSP,
            let selected = state.dimensions["fontsize"] {
             // A scaled or fixed text face does not change the NFSS sizes

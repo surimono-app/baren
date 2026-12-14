@@ -436,6 +436,7 @@ extension EngineJob {
         }
         // These definitions belong to the external pdfTeX class adapter.
         // Keep the pre-class, compact and Japanese command sets unchanged.
+        try kernel.initializeMathVersions()
         let base = kernel.state
         let tables = TeXReader(file: "<Baren text tables>", text: EngineJob.textTabularDefinitions)
         kernel.frames.append(TeXFrame(tables, restoreAt: nil))
@@ -516,6 +517,9 @@ extension EngineJob {
     func installKernelConditionals() throws {
         state = try Self.initialFormat.get()
         let kernel = try Self.kernelConditionals.get()
+        if case .macro(let normal)? = state.definitions[.control("mv@normal")] {
+            mathVersionDefaults = normal.mathVersionProgram
+        }
         alphabetFaces = kernel.alphabetFaces
         alphabetFamilies = kernel.alphabetFamilies
         alphabetCommands = kernel.alphabetCommands

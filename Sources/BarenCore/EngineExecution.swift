@@ -40,7 +40,7 @@ extension EngineJob {
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
         "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@copydocumentwrapper","baren@documentbool","baren@ifdocumentcommand","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@definetypedkey","baren@templateregex","baren@setmetakeys","baren@knownkeydefault","baren@executepreparedknownkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
-        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
+        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathVersion","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
         "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
@@ -884,6 +884,7 @@ extension EngineJob {
             let index = try integer()
             state.mathFamily = index
             if global { for i in saved.indices { saved[i].mathFamily = index } }
+        case "DeclareMathVersion": try declareMathVersion()
         case "mathversion":
             let version = try textArg()
             // The next nested formula uses the new version. amsbsy suppresses
@@ -891,7 +892,7 @@ extension EngineJob {
             if inMathMode, try !hasKernelMeaning(controlToken("@nomath"), named: "@gobble") {
                 throw fail("Invalid math version switch: " + version)
             }
-            guard ["normal","bold"].contains(version) else { throw fail("Invalid math version switch: " + version) }
+            guard mathVersionNames.contains(version) else { throw fail("Invalid math version switch: " + version) }
             state.mathVersion = version
             setTokenMacro("math@version", symbolList(version, point))
             setTokenMacro("glb@currsize", [], global: true)
