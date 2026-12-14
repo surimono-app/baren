@@ -25,8 +25,8 @@ final class CommandCopyTests: XCTestCase {
             .appendingPathComponent("Fixtures/command-copy")
         let expected = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: root.appendingPathComponent("expected.json")))
-        XCTAssertEqual(expected.cases.count, 79)
-        XCTAssertEqual(expected.cases.values.filter { $0.exit != 0 }.count, 6)
+        XCTAssertEqual(expected.cases.count, 83)
+        XCTAssertEqual(expected.cases.values.filter { $0.exit != 0 }.count, 7)
         for name in expected.cases.keys.sorted() {
             let original = try XCTUnwrap(expected.cases[name])
             func compile() throws -> PageDocument {

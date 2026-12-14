@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcommand\foo[1][d]{(#1)}\let\bar\foo\MakeRobust\foo
+\begin{document}\noindent \bar[x]\par\end{document}

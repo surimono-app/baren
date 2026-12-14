@@ -18,6 +18,7 @@ BOUNDARIES = {
     'negative/badname.tex': 'Expected a control sequence or active character',
     'negative/literal.tex': 'Expected a horizontal box, box or copy in box assignment',
     'negative/nobrace.tex': r'Undefined control sequence \betaT',
+    'negative/letopt.tex': r'Undefined control sequence \\foo',
 }
 
 

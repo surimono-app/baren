@@ -4901,7 +4901,7 @@
     {
       "path": "Tests/BarenCoreTests/CommandCopyTests.swift",
       "bytes": 2590,
-      "sha256": "92507febfa7cf1862786513c88552f96c99e4323f46ed3a3c1d1e4fad75bde82",
+      "sha256": "e4bef676b818f49bd4a4cfb11c6e31ead58644dd82556d9f9c8628e1b4c9682a",
       "mode": "100644"
     },
     {
@@ -9556,8 +9556,8 @@
     },
     {
       "path": "Tests/Fixtures/command-copy/expected.json",
-      "bytes": 129883,
-      "sha256": "41817c1e6a38919a1529056a91909e68693ee899f9028b32ecfe303d0e0cf1a3",
+      "bytes": 133122,
+      "sha256": "9e61afa0d2c8396810f5b23b0c6d96db0ee36e7116c6359738f5eabd0dbd779f",
       "mode": "100644"
     },
     {
@@ -9657,6 +9657,18 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/command-copy/ifxalias.tex",
+      "bytes": 158,
+      "sha256": "d5f28a4a190fc5b570038b42476471ea22959be20e14f5675c7765345392f565",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/ifxmatch.tex",
+      "bytes": 214,
+      "sha256": "b527adee811c011f5781c6483f692285f163057cc83b5f3fe9fa834548fdcbe0",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/command-copy/impost.tex",
       "bytes": 303,
       "sha256": "4006493826f62b5e0f94b17b2bfe8c8cfec4a95b6602611644359315d2c193f0",
@@ -9666,6 +9678,12 @@
       "path": "Tests/Fixtures/command-copy/imposterxp.tex",
       "bytes": 259,
       "sha256": "e746d93d915c2e36c4c06b465570fec8e43cb13d225547cab07c18e2c3aee762",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/letfrom.tex",
+      "bytes": 162,
+      "sha256": "9e8187aac44e661c3dab7508cc8a0567aaf534a98c5f1bfb7eff9adb764c3262",
       "mode": "100644"
     },
     {
@@ -9696,6 +9714,12 @@
       "path": "Tests/Fixtures/command-copy/negative/dup.tex",
       "bytes": 138,
       "sha256": "4f00391b601589d906acd487e34f2cac9f0b62393a0ef8e9dedccd554f76c7f4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/command-copy/negative/letopt.tex",
+      "bytes": 149,
+      "sha256": "ddf3b23fe849c4d4f19557324ce6a1809ea574a7f6b01af80633c4f2ef9f46eb",
       "mode": "100644"
     },
     {
@@ -36286,8 +36310,8 @@
     },
     {
       "path": "Tools/verify_command_copy.py",
-      "bytes": 2957,
-      "sha256": "f2a255aba78fe8f128ff2fe9b32825159a821af0031192617e71add389f5ed51",
+      "bytes": 3021,
+      "sha256": "1f48af8ed49cee6b9de68003d102a8df84785336d8b974b162a1878363cfaa6a",
       "mode": "100644"
     },
     {
