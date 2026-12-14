@@ -272,6 +272,55 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(head.last).ySP - (try XCTUnwrap(head.first)).ySP, 20233)
     }
 
+    func testJapaneseLiveFieldsSurviveColumnSwitchesAndLateOverrides() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(#"""
+            \onecolumn\noindent 甲\par\twocolumn
+            \noindent 乙\par\newpage
+            \noindent 丙\par\onecolumn
+            \noindent 丁\par
+            """#, engine: engine)
+            XCTAssertEqual(fieldText(doc, "header"), ["奇1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(doc, "body"), ["甲", "乙丙", "丁"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["下1", "2末", "下3"])
+            let late = try japaneseColumns(#"""
+            \twocolumn[{\noindent 広い題名\par}]
+            \noindent 左\par\newpage
+            \thispagestyle{front}\noindent 右\par\newpage
+            \noindent 次\par
+            """#, engine: engine)
+            XCTAssertEqual(fieldText(late, "header"), ["旧", "2偶"])
+            XCTAssertEqual(fieldText(late, "body"), ["広い題名左右", "次"])
+            XCTAssertEqual(fieldText(late, "footer"), ["旧", "2末"])
+        }
+    }
+
+    func testJapaneseLiveFieldsCountFloatPagesInPhysicalOrder() throws {
+        let preamble = #"""
+        \newcounter{figure}\def\ftype@figure{1}\def\fps@figure{tbp}\def\ext@figure{lof}
+        \newenvironment{figure}{\@float{figure}}{\end@float}
+        \newenvironment{figure*}{\@dblfloat{figure}}{\end@dblfloat}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let stacked = try japaneseColumns(#"""
+            \noindent 第一\par
+            \begin{figure}[p]\centering 図A\end{figure}
+            \clearpage\noindent 第二\par
+            """#, preamble: preamble, engine: engine)
+            XCTAssertEqual(fieldText(stacked, "header"), ["奇1", "2偶"])
+            XCTAssertEqual(fieldText(stacked, "body"), ["第一図A", "第二"])
+            XCTAssertEqual(fieldText(stacked, "footer"), ["下1", "2末"])
+            let spread = try japaneseColumns(#"""
+            \noindent 第一\par
+            \begin{figure*}[p]\centering 両段図B\end{figure*}
+            \clearpage\noindent 第二\par
+            """#, preamble: preamble, engine: engine)
+            XCTAssertEqual(fieldText(spread, "header"), ["奇1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(spread, "body"), ["第一", "両段図B", "第二"])
+            XCTAssertEqual(fieldText(spread, "footer"), ["下1", "2末", "下3"])
+        }
+    }
+
     func testJapaneseFieldsRejectUnmodeledOutputWrappers() throws {
         for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
             XCTAssertThrowsError(try japaneseColumns(#"\noindent 甲\newpage 乙"#,
