@@ -196,7 +196,12 @@
   };
   ui.source.oninput = () => {
     if (mode === "proof") return;
-    state().files[state().selected] = ui.source.value; changed();
+    const s = state();
+    s.files[s.selected] = ui.source.value;
+    if (s.fileTimes && Object.hasOwn(s.fileTimes, s.selected)) {
+      s.fileTimes[s.selected] = {seconds: Math.floor(Date.now() / 1000), utcOffset: 0};
+    }
+    changed();
   };
   const pendingFaces = new Map();
   async function loadFaces(doc) {
@@ -222,7 +227,7 @@
   async function execute() {
     if (!canRun() || state().readerInvalid || active || (mode === "swift" && loading)) return;
     const s = state(), currentMode = mode, rev = s.revision;
-    const project = {entry:s.entry,files:copy(s.files),byteFiles:s.byteFiles,origins:s.origins,distributionFiles:s.distributionFiles,fontProfile:s.fontProfile,engineProfile:s.engineProfile,latexEngine:s.latexEngine,readerLayout:s.readerLayout,generateBibliography:s.generateBibliography,generateIndex:s.generateIndex,indexStyle:s.indexStyle,maxPasses:s.maxPasses};
+    const project = {entry:s.entry,files:copy(s.files),byteFiles:s.byteFiles,origins:s.origins,fileTimes:s.fileTimes && copy(s.fileTimes),distributionFiles:s.distributionFiles,fontProfile:s.fontProfile,engineProfile:s.engineProfile,latexEngine:s.latexEngine,readerLayout:s.readerLayout,generateBibliography:s.generateBibliography,generateIndex:s.generateIndex,indexStyle:s.indexStyle,maxPasses:s.maxPasses};
     const job = {}; active = job;
     const started = performance.now();
     const finish = async result => {
@@ -326,6 +331,15 @@
     for (const [name, origin] of Object.entries(origins)) {
       if (!hasInput(name) || typeof origin !== "string") throw Error("Invalid source origin: "+name);
     }
+    const fileTimes = data.fileTimes ?? {};
+    if (typeof fileTimes !== "object" || Array.isArray(fileTimes)) throw Error("Check the input timestamps.");
+    for (const [name, value] of Object.entries(fileTimes)) {
+      if (!hasInput(name) || !Number.isSafeInteger(value?.seconds) || value.seconds < -62135596800 ||
+          value.seconds > 253402300799 || !Number.isInteger(value.utcOffset) ||
+          Math.abs(value.utcOffset) >= 86400 || value.utcOffset % 60 !== 0) {
+        throw Error("Invalid input timestamp: "+name);
+      }
+    }
     const distributionFiles = data.distributionFiles ?? [];
     if (!Array.isArray(distributionFiles) || distributionFiles.length > 256 || distributionFiles.some(name => typeof name !== "string" || !hasInput(name)) || new Set(distributionFiles).size !== distributionFiles.length) throw Error("Check the distribution input list.");
 
@@ -343,7 +357,7 @@
     if ((data.generateIndex || data.indexStyle != null) && mode !== "swift") throw Error("Open projects with index generation in Swift / WASM mode.");
     if (data.readerLayout != null && !validReaderLayout(data.readerLayout)) throw Error("Check the paper dimensions, margins, and text scale.");
     if (data.readerLayout != null && mode !== "swift") throw Error("Open projects with a reader layout in Swift / WASM mode.");
-    return {entry:data.entry,files:copy(data.files),byteFiles:bytes.length ? copy(byteFiles) : undefined,origins:Object.keys(origins).length ? copy(origins) : undefined,distributionFiles:distributionFiles.length ? [...distributionFiles] : undefined,fontProfile:data.fontProfile,engineProfile:data.engineProfile,latexEngine:data.latexEngine,readerLayout:data.readerLayout,generateBibliography:data.generateBibliography,generateIndex:data.generateIndex,indexStyle:data.indexStyle,maxPasses:data.maxPasses};
+    return {entry:data.entry,files:copy(data.files),fileTimes:Object.keys(fileTimes).length ? copy(fileTimes) : undefined,byteFiles:bytes.length ? copy(byteFiles) : undefined,origins:Object.keys(origins).length ? copy(origins) : undefined,distributionFiles:distributionFiles.length ? [...distributionFiles] : undefined,fontProfile:data.fontProfile,engineProfile:data.engineProfile,latexEngine:data.latexEngine,readerLayout:data.readerLayout,generateBibliography:data.generateBibliography,generateIndex:data.generateIndex,indexStyle:data.indexStyle,maxPasses:data.maxPasses};
   }
   async function fileAction(input, task) {
     const s = state(), revision = s.revision, id = loadId;
@@ -353,11 +367,14 @@
     } catch (error) { if (s === state()) report(error.message,true); }
   }
   ui.open.onchange = () => fileAction(ui.open, async (files, valid) => {
-    const s = state(), staged = copy(s.files), byteFiles = copy(s.byteFiles);
+    const s = state(), staged = copy(s.files), byteFiles = copy(s.byteFiles), fileTimes = copy(s.fileTimes);
     for (const file of files) {
       if (!validName(file.name) || file.size > 1048576) throw Error("Select a TeX source, class, package, or auxiliary file no larger than 1 MiB.");
       if (Object.hasOwn(staged,file.name) || Object.hasOwn(byteFiles,file.name)) throw Error("A source file already has this name: "+file.name);
       const data = new Uint8Array(await file.arrayBuffer());
+      if (Number.isSafeInteger(file.lastModified)) {
+        fileTimes[file.name] = {seconds: Math.floor(file.lastModified / 1000), utcOffset: 0};
+      }
       try { staged[file.name] = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(data); }
       catch {
         if (mode !== "swift") throw Error("Open non-UTF-8 source in Swift / WASM mode.");
@@ -366,20 +383,20 @@
         byteFiles[file.name] = btoa(binary);
       }
     }
-    const checked = projectFiles({entry:s.entry,files:staged,byteFiles,origins:s.origins,distributionFiles:s.distributionFiles});
-    if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed(); }
+    const checked = projectFiles({entry:s.entry,files:staged,byteFiles,origins:s.origins,fileTimes,distributionFiles:s.distributionFiles});
+    if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.fileTimes = checked.fileTimes; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed(); }
   });
   ui.import.onchange = () => fileAction(ui.import, async ([file], valid) => {
     if (file.size > 12*1048576) throw Error("Project JSON must not exceed 12 MiB.");
     const files = projectFiles(JSON.parse(await file.text()));
-    if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
+    if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().fileTimes = files.fileTimes; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
   });
   ui.module.onchange = () => fileAction(ui.module, async ([file], valid) => {
     if (file.size > 128*1048576) throw Error("Wasm modules must not exceed 128 MiB.");
     const buffer = await file.arrayBuffer();
     if (valid()) { stop(false); await loadModule(buffer,file.name,false); }
   });
-  ui.export.onclick = () => save("baren-project.json",{entry:state().entry,files:state().files,byteFiles:state().byteFiles,origins:state().origins,distributionFiles:state().distributionFiles,fontProfile:state().fontProfile,engineProfile:state().engineProfile,latexEngine:state().latexEngine,readerLayout:state().readerLayout,generateBibliography:state().generateBibliography,generateIndex:state().generateIndex,indexStyle:state().indexStyle,maxPasses:state().maxPasses});
+  ui.export.onclick = () => save("baren-project.json",{entry:state().entry,files:state().files,byteFiles:state().byteFiles,fileTimes:state().fileTimes,origins:state().origins,distributionFiles:state().distributionFiles,fontProfile:state().fontProfile,engineProfile:state().engineProfile,latexEngine:state().latexEngine,readerLayout:state().readerLayout,generateBibliography:state().generateBibliography,generateIndex:state().generateIndex,indexStyle:state().indexStyle,maxPasses:state().maxPasses});
   ui.aux.onclick = () => { if (!ui.aux.disabled && state().auxiliary) save("auxiliary.json",state().auxiliary); };
   ui.save.onclick = () => { if (!ui.save.disabled) save("pages.json",state().doc); };
   ui.print.onclick = () => { if (!ui.print.disabled) window.print(); };

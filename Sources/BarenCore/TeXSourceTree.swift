@@ -146,7 +146,7 @@ struct TeXSourceTree {
         guard let file = try ProjectInputs.readDisk(candidates[0], root: root) else {
             throw BarenError("Indexed TeX source disappeared: " + candidates[0])
         }
-        return ResolvedInput(path: name, file: file.file, origin: "texmf-dist/" + file.path, isDistribution: true)
+        return ResolvedInput(path: name, file: file.file, origin: "texmf-dist/" + file.path, isDistribution: true, modificationTime: file.modificationTime)
     }
 }
 #endif

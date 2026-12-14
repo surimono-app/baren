@@ -2157,6 +2157,26 @@ final class EngineJob {
             let rhs = try pdfStringOperand(deferBranchAt: depth)
             let value = lhs == rhs ? 0 : lhs.lexicographicallyPrecedes(rhs) ? -1 : 1
             try push(symbolList(String(value), p)); return true
+        case "pdffilemoddate" where engineProfile.usesPDFTeXPrimitives:
+            if let input = try pdfFileInput(deferBranchAt: depth) {
+                guard let time = input.modificationTime, let date = time.pdfString else {
+                    throw fail("No modification time for virtual input: " + input.path)
+                }
+                if io.captureInputs {
+                    if let previous = io.fileTimes[input.path], previous != time {
+                        throw fail("Input modification time changed: " + input.path)
+                    }
+                    io.fileTimes[input.path] = time
+                }
+                if case let .recording(_, dependencies) = project {
+                    if let previous = dependencies.fileTimes[input.path], previous != time {
+                        dependencies.invalidate()
+                    }
+                    dependencies.fileTimes[input.path] = time
+                }
+                try push(symbolList(date, p))
+            }
+            return true
         case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
             if let file = try pdfFileInput(deferBranchAt: depth) {
                 try push(symbolList(String(file.file.byteCount), p))

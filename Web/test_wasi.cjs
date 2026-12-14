@@ -43,6 +43,20 @@ test('captures stdout and stderr separately, including UTF-8 split across writes
 
 const wasmPath = process.env.BAREN_WASM;
 
+test('file dates come from captured input metadata on WASI', {skip: !wasmPath}, async () => {
+  const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const project = {entry: 'main.tex', files: {
+    'main.tex': String.raw`\documentclass{baren}\begin{document}\typeout{FILE=[\pdffilemoddate{a.eps}][\pdffilemoddate{missing}]}A\end{document}`,
+    'a.eps': 'data'
+  }};
+  await assert.rejects(BarenWASI.compileProject(module, project), /No modification time/);
+  const fileTimes = {'a.eps': {seconds: 1609459200, utcOffset: 32400}};
+  const result = await BarenWASI.compileProject(module, {...project, fileTimes});
+  assert.ok(result.document.messages.includes("FILE=[D:20210101090000+09'00'][]"));
+  await assert.rejects(BarenWASI.compileProject(module, {...project, fileTimes: {'absent': fileTimes['a.eps']}}),
+    /Invalid input modification time/);
+});
+
 test('classic DVI preserves native bytes for Latin, JIS and Unicode fonts', {skip: !wasmPath}, async () => {
   const module = await WebAssembly.compile(fs.readFileSync(wasmPath));
   const {spawnSync} = require('node:child_process');

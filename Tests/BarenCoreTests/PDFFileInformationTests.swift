@@ -10,6 +10,90 @@ final class PDFFileInformationTests: XCTestCase {
                                         engineProfile: profile).document
     }
 
+    func testModificationDateUsesPortableSnapshotAndTeXSearch() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \def\f{file}\let\stamp\pdffilemoddate
+        \edef\m{\stamp{"\f.bin"}}
+        \typeout{PROBE=[\m][\stamp{absent.bin}][\stamp{}]}
+        \def\pdffilemoddate#1{overridden}
+        \typeout{PROBE=[\stamp{./two words}][\pdffilemoddate{file.bin}]}
+        A\end{document}
+        """#
+        for engine in [BarenEngineProfile.standard, .pdfTeX, .dvi] {
+            let job = try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "two words.tex": ""],
+                byteFiles: ["file.bin": Data([255])],
+                fileTimes: ["file.bin": .init(seconds: 1_609_459_200),
+                            "two words.tex": .init(seconds: 1_767_225_600, utcOffset: 9 * 3600)],
+                engineProfile: engine)
+            XCTAssertEqual(job.document.messages.filter { $0.hasPrefix("PROBE=") },
+                           ["PROBE=[D:20210101000000Z][][]", "PROBE=[D:20260101090000+09'00'][overridden]"])
+        }
+        for engine in [BarenEngineProfile.upTeX, .pTeX] {
+            let doc = try run(#"\ifdefined\pdffilemoddate\else\typeout{PROBE=undefined}\fi"#, profile: engine)
+            XCTAssertTrue(doc.messages.contains("PROBE=undefined"))
+        }
+    }
+
+    func testNoInferredDatesOrUnboundMetadata() throws {
+        XCTAssertThrowsError(try run(#"\edef\d{\pdffilemoddate{x.eps}}"#, ["x.eps": Data()])) {
+            XCTAssertTrue(String(describing: $0).contains("No modification time"))
+        }
+        XCTAssertThrowsError(try run(#"\edef\d{\pdffilemoddate{../outside}}"#))
+        let t = BarenFileTime(seconds: 0)
+        let assets = ["file.bin": "", "é": ""]
+        for times in [["absent": t], ["file.bin": t, "./file.bin": t], ["e\u{301}": t],
+                      ["file.bin": .init(seconds: .max)], ["file.bin": .init(seconds: 0, utcOffset: .min)]] {
+            XCTAssertThrowsError(try ProjectInputs(files: assets, fileTimes: times))
+        }
+    }
+
+    func testModificationTimeParticipatesInCacheOnlyWhenUsed() throws {
+        let input = #"\documentclass{baren}\begin{document}\typeout{DATE=\pdffilemoddate{read.bin}}A\end{document}"#
+        var cache = BarenCompilationCache()
+        func runCache(_ read: Int64, _ other: Int64) throws -> [String] {
+            try cache.compileProject(entry: "main.tex", files: ["main.tex": input, "read.bin": "", "unused": ""],
+                byteFiles: [:], fileTimes: ["read.bin": .init(seconds: read), "unused": .init(seconds: other)]).document.messages
+        }
+        XCTAssertTrue(try runCache(0, 0).contains("DATE=D:19700101000000Z"))
+        XCTAssertTrue(try runCache(0, 1).contains("DATE=D:19700101000000Z"))
+        XCTAssertTrue(cache.reusedLastCompilation)
+        XCTAssertTrue(try runCache(1, 1).contains("DATE=D:19700101000001Z"))
+        XCTAssertFalse(cache.reusedLastCompilation)
+    }
+
+    func testDiskExportAndStopKeepOnlyRequestedFileTimes() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let entry = root.appendingPathComponent("main.tex"), asset = root.appendingPathComponent("a.bin")
+        try Data([1, 3, 5]).write(to: asset)
+        try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_200)], ofItemAtPath: asset.path)
+        let src = #"\documentclass{baren}\begin{document}\typeout{DATE=\pdffilemoddate{a.bin}}A\end{document}"#
+        try Data(src.utf8).write(to: entry)
+        var cache = BarenCompilationCache()
+        _ = try cache.compileProject(entry: "main.tex", root: root)
+        _ = try cache.compileProject(entry: "main.tex", root: root)
+        XCTAssertTrue(cache.reusedLastCompilation)
+        try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_201)], ofItemAtPath: asset.path)
+        _ = try cache.compileProject(entry: "main.tex", root: root)
+        XCTAssertFalse(cache.reusedLastCompilation)
+        try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_609_459_200)], ofItemAtPath: asset.path)
+        let pkt = try Baren.portableProject(entry: "main.tex", root: root)
+        let times = try XCTUnwrap(pkt.fileTimes)
+        XCTAssertEqual(times.count, 1)
+        XCTAssertEqual(times["a.bin"]?.seconds, 1_609_459_200)
+        let job = try Baren.compileProject(entry: pkt.entry, files: pkt.files, byteFiles: pkt.byteFiles ?? [:],
+                                           origins: pkt.origins, fileTimes: times)
+        XCTAssertTrue(job.document.messages.contains("DATE=" + (try XCTUnwrap(times["a.bin"]?.pdfString))))
+        try Data(src.replacingOccurrences(of: #"A\end"#, with: #"\nonexistentTestMacro\end"#).utf8).write(to: entry)
+        let (request, reason) = try StoppedProject.capture(entry: "main.tex", root: root)
+        XCTAssertEqual(request.project.fileTimes, times)
+        try files.removeItem(at: asset)
+        XCTAssertEqual(try request.replay(), reason)
+    }
+
     func testSizeUsesActualBytesAndDistinguishesMissingFromZero() throws {
         let assets = ["blob.bin": Data([0, 128, 191, 255, 13, 10]), "empty.bin": Data(),
                       "bom.txt": Data([239, 187, 191, 65]), "slug.txt": Data("橋".utf8)]

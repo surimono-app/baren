@@ -38,6 +38,7 @@ final class TeXFileState {
     var captured: [String: TeXInputFile] = [:]
     var origins: [String: String] = [:]
     var distributionFiles: Set<String> = []
+    var fileTimes: [String: BarenFileTime] = [:]
     var readers: [Int: Reader] = [:]
     var writers: [Int: String] = [:]
     var files: [String: String] = [:]
@@ -116,7 +117,7 @@ extension EngineJob {
         io.pathSpellings[path] = path
         if engineProfile == .pTeX {
             let decoded = try PTeXSourceEncoding.decode(input.file, path: input.path)
-            return ResolvedInput(path: input.path, file: decoded, origin: input.origin, isDistribution: input.isDistribution)
+            return ResolvedInput(path: input.path, file: decoded, origin: input.origin, isDistribution: input.isDistribution, modificationTime: input.modificationTime)
         }
         return input
     }

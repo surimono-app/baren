@@ -25,6 +25,7 @@ public struct BarenCompilationCache: Sendable {
         let clock: EngineClock?
         let pdfTime: PDFCreationTime?
         let inputs: [String: InputObservation]
+        let fileTimes: [String: BarenFileTime]
         let output: CompilationOutput
     }
     private var previous: Entry?
@@ -47,7 +48,7 @@ public struct BarenCompilationCache: Sendable {
     /// provenance. Changes to an observed file's bytes, origin or distribution
     /// status invalidate the cached result, just as they do for filesystem input.
     public mutating func compileProject(entry: String, files: [String: String], byteFiles: [String: Data],
-                                        origins: [String: String] = [:], distributionFiles: [String] = [],
+                                        origins: [String: String] = [:], distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
                                         maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
                                         engineProfile: BarenEngineProfile = .standard,
                                         readerLayout: ReaderPageLayout? = nil, generateBibliography: Bool = false,
@@ -56,7 +57,7 @@ public struct BarenCompilationCache: Sendable {
                       readerLayout: readerLayout, generateBibliography: generateBibliography,
                       generateIndex: generateIndex, indexStyle: indexStyle)
         return try compile(key, project: ProjectInputs(files: files, byteFiles: byteFiles,
-                                                      origins: origins, distributionFiles: distributionFiles))
+                                                      origins: origins, distributionFiles: distributionFiles, fileTimes: fileTimes))
     }
 
     #if !os(WASI)
@@ -85,6 +86,10 @@ public struct BarenCompilationCache: Sendable {
                 try JobDeadline.check()
                 do {
                     let now = try project.readIfPresent(name)
+                    if let now, let time = previous.fileTimes[now.path], now.modificationTime != time {
+                        unchanged = false
+                        break
+                    }
                     if !expected.matches(now) { unchanged = false; break }
                 } catch is CancellationError {
                     throw CancellationError()
@@ -110,7 +115,7 @@ public struct BarenCompilationCache: Sendable {
         // Date-independent documents remain reusable across minute boundaries.
         if observed.cacheable, !observed.readClock || clock == EngineClock.start(),
            !observed.readPDFTime || pdfTime == PDFCreationTime.start() {
-            previous = Entry(key: key, clock: observed.readClock ? clock : nil, pdfTime: observed.readPDFTime ? pdfTime : nil, inputs: observed.files, output: output)
+            previous = Entry(key: key, clock: observed.readClock ? clock : nil, pdfTime: observed.readPDFTime ? pdfTime : nil, inputs: observed.files, fileTimes: observed.fileTimes, output: output)
         } else {
             previous = nil
         }
@@ -147,6 +152,7 @@ final class InputDependencies {
     private(set) var cacheable = true
     var readClock = false
     var readPDFTime = false
+    var fileTimes: [String: BarenFileTime] = [:]
     private var bytes = 0
 
     // A failed physical read is different from a successful "not found".
