@@ -33,6 +33,14 @@ extension EngineJob {
             lines.append("\\mathchardef\\" + name + "=" + String(symbol.code) + "\\relax")
         }
         lines.append(#"\DeclareRobustCommand\stackrel[2]{\mathrel{\mathop{#2}\limits^{#1}}}"#)
+        // Protected macros preserve the old meaning under \let when a
+        // package redeclares a delimiter. The character | stays single.
+        for pair in MathDelimiterCode.formatDelimiters {
+            let kind = MathDelimiterCode.atomClass(for: pair.name)
+            let code = String(pair.value, radix: 16, uppercase: true)
+            lines.append("\\protected\\def\\" + pair.name + "{\\delimiter\"" + String(kind.rawValue) + code + " }")
+        }
+        lines.append(#"\let\|\Vert"#)
         return lines.joined(separator: "\n")
     }()
 
