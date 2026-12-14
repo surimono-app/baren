@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{O{Q}m}{X#1#2}\let\oldaccent\~\DeclareCommandCopy~\alphaS\RenewDocumentCommand\alphaS{m}{Y#1}
+\begin{document}\noindent ~{Z}~[A]{B}\alphaS{W}\ifx\~\oldaccent T\else F\fi\par\end{document}

@@ -40,7 +40,9 @@ extension EngineJob {
 
         let parameters = try parseDocumentArguments(spec, expandable: expandable)
         try validateBody(body, parameters: parameters.count)
-        let code = controlToken((target.name ?? target.notation) + " code")
+        // With the format escape character, cs_to_str:N drops the
+        // single unescaped character of an active command.
+        let code = controlToken((target.name ?? "") + " code")
         // Kernel wrappers with only equally long mandatory arguments pass
         // the input stream straight to the code macro. Other wrappers save
         // their scanner with the public command, including after a \\let.
@@ -59,8 +61,9 @@ extension EngineJob {
                 forwarded += braceKeyArgument([mark] + symbolList(String(index + 1), point))
             }
         }
-        let wrapper = TeXMacro(prefix: [], delimiters: [], body: forwarded, optionalFirst: nil, isProtected: !expandable,
+        var wrapper = TeXMacro(prefix: [], delimiters: [], body: forwarded, optionalFirst: nil, isProtected: !expandable,
                                documentArguments: uniformMandatory ? nil : parameters)
+        wrapper.isDocumentCommandWrapper = true
         assign(target, .macro(wrapper), global: false)
     }
 

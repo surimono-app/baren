@@ -25,6 +25,7 @@ struct TeXMacro {
     var delimiters: [[TeXToken]]
     var body: TeXMacroBody {
         didSet {
+            isDocumentCommandWrapper = false
             appendUnexpandedTokenCount = nil
             literalAppendBodyIsSafe = false
             conditionalEdges = nil
@@ -38,6 +39,8 @@ struct TeXMacro {
     var isProtected = false
     var isOuter = false
     var documentArguments: [DocumentArgument]?
+    // Mandatory-only wrappers also delegate to a separate " code" command.
+    var isDocumentCommandWrapper = false
     // TeX match tokens retain the character used to declare each parameter.
     // An empty array denotes the usual all-# spelling without allocating it.
     var parameterMarkers: [TeXSymbol] = []
@@ -2048,6 +2051,15 @@ final class EngineJob {
                 : (missing ? "@firstoftwo" : "@secondoftwo")
             try push([controlToken(selected)])
             return true
+        case "baren@ifdocumentcommand":
+            let input = try argument()
+            guard input.count == 1 else { throw fail("Expected a single command token") }
+            if case .macro(let macro)? = getMeaning(input[0]), macro.isDocumentCommandWrapper {
+                try push([controlToken("@firstoftwo")])
+            } else {
+                try push([controlToken("@secondoftwo")])
+            }
+            return true
         case "baren@documentbool":
             let arg = try argument()
             guard arg.count == 1 else { throw fail("Expected a document command Boolean") }
@@ -2409,6 +2421,7 @@ final class EngineJob {
                 && x.parameterMarkers == y.parameterMarkers
                 && x.delimiters.map(symbols) == y.delimiters.map(symbols)
                 && x.optionalFirst.map(symbols) == y.optionalFirst.map(symbols)
+                && x.isDocumentCommandWrapper == y.isDocumentCommandWrapper
                 && x.documentArguments == y.documentArguments
         }
         if case .macro(_)? = left { return false }

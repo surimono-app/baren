@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter\newcommand\alphaS{W}\def\go{\ifdefined\betaT\def\observed{Y}\else\def\observed{N}\fi}\afterassignment\go\NewCommandCopy\betaT\alphaS\makeatother
+\begin{document}\noindent \observed\betaT\par\end{document}

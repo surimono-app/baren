@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{X#1}\NewCommandCopy\betaT\alphaS\NewDocumentCommand\gammaU{m}{X#1}
+\begin{document}\noindent \ifx\alphaS\gammaU F\else T\fi\ifx\alphaS\betaT F\else T\fi\par\end{document}

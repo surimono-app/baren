@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter\def\@declarecommandcopylisthook{}\NewDocumentCommand\alphaS{s m}{\IfBooleanTF{#1}{A}{B}#2}\NewCommandCopy\betaT\alphaS\RenewDocumentCommand\alphaS{s m}{\IfBooleanTF{#1}{X}{Y}#2}\makeatother
+\begin{document}\noindent \betaT*{W}\par\end{document}

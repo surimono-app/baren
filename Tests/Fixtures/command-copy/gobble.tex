@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\NewDocumentCommand\alphaS{m}{X#1}\edef\atest{\noexpand\alphaS}\let\test\alphaS\let\alias\test\NewCommandCopy\betaT\alphaS
+\begin{document}\noindent \ifx\test\alphaS T\else F\fi\ifx\alphaS\betaT F\else T\fi\betaT{W}\par\end{document}

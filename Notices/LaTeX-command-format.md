@@ -12,6 +12,20 @@ Baren maintains the modified definitions and is the contact for changes and bug 
 
 The original backend used as a test input is separately documented in [LaTeX3/README.md](LaTeX3/README.md), with its complete original source snapshot.
 
+## Copying commands
+
+The definitions in `EngineCommandCopy.swift` are adapted from the LaTeX base
+command and document-command protocols in the release above. The generated
+`latex.ltx` lines 1160–1161, 1373, 1434–1470, 1484–1541, 1569–1611, 1625–1646, and
+2906 onward are the references. These definitions remain under LPPL 1.3c
+or later. The hook checks Baren's compiled document-command wrappers
+before inspecting ordinary macro replacement tokens. A Swift continuation
+copies the scanner after TeX has copied the implementation with a local
+assignment. The kernel otherwise dispatches the robust, optional, and
+package-specific copies through its token list. The optional form of
+`MakeRobust` in `EngineProtection.swift` also moves the callable inner
+macro to the protected command’s private name.
+
 ## Legacy class size commands
 
 The `\@setsize` definition in `EngineStandardClasses.swift` follows `ltfssini.dtx` in the referenced LaTeX base release. Baren routes it through the live `\@setfontsize` selection with the requested size and baseline skip. The obsolete third parameter stays unexpanded.

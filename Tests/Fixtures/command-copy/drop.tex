@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\newcommand\alphaS[2][A]{#1#2}\NewCommandCopy\betaT\alphaS\expandafter\let\csname\string\alphaS\endcsname\relax
+\begin{document}\noindent \betaT{T}\betaT[D]{Z}\par\end{document}

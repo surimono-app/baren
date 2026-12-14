@@ -36,7 +36,24 @@ extension EngineJob {
         let target = TeXSymbol.control(name)
         guard isDefined(target), !availableForDefinition(target) else { throw fail("Cannot make undefined command robust: " + target.notation) }
         if isDefined(.control(name + " ")), !availableForDefinition(.control(name + " ")) { return }
-        installRobust(target, meaning: state.definitions[target] ?? .alias(target), global: true)
+        var meaning = state.definitions[target] ?? .alias(target)
+        // An optional command owns a second macro named by \string.
+        // Move it to the hidden robust command as in the kernel's
+        // \@kernel@rename@newcommand. A \let alias is not its owner.
+        if case .macro(let macro) = meaning, macro.prefix.isEmpty, macro.delimiters.isEmpty,
+           !macro.isLong, !macro.isOuter, macro.body.count >= 3,
+           macro.body[0].symbol == .control("@protected@testopt"),
+           macro.body[1].symbol == target, macro.body[2].symbol == .control("\\" + name) {
+            let original = macro.body[2]
+            let inner = controlToken("\\" + name + " ")
+            var tokens = try macro.body.tokens(in: self)
+            tokens[1] = controlToken(name + " ")
+            tokens[2] = inner
+            assign(inner.symbol, meaningForLet(original), global: true)
+            assign(original.symbol, .undefined, global: true)
+            meaning = .macro(TeXMacro(prefix: [], delimiters: [], body: tokens, optionalFirst: nil))
+        }
+        installRobust(target, meaning: meaning, global: true)
     }
 
     func diagnosticText(typeout: Bool, expandWhileScanning: Bool = false) throws -> String {
@@ -107,7 +124,7 @@ extension EngineJob {
     }
 
     private static let suppressedExpandableNames: Set<String> = [
-        "tabular","endtabular","detokenize","pdfcreationdate","pdffilesize","unexpanded","scantokens","eTeXrevision","baren@propitem","baren@propin","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentbool","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@expnnv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux",
+        "tabular","endtabular","detokenize","pdfcreationdate","pdffilesize","unexpanded","scantokens","eTeXrevision","baren@propitem","baren@propin","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentbool","baren@ifdocumentcommand","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@expnnv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux",
         "ifydir","iftdir","ifmdir","baren@keyvalerror","baren@keyexists","baren@clistsanitize","baren@clistwrap",
         "string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifdefined","ifnum","ifx",
         "fontname","jobname","ifeof","ifdim","ifcase","ifodd","or","else","fi","number","the","arabic","roman","Roman",

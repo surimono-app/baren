@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter\def\alphaS{A}\def\criterion#1{\ifx#1\alphaS\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}\def\handle#1#2{\def#1{C}}\g@addto@macro\@declarecommandcopylisthook{{\criterion\handle}}\NewCommandCopy\betaT\alphaS\makeatother
+\begin{document}\noindent \betaT\alphaS\par\end{document}

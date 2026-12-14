@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\long\def\alphaS#1:#2;{#2#1}\NewCommandCopy{\betaT}{\alphaS}
+\begin{document}\noindent \ifx\alphaS\betaT T\else F\fi\betaT A:B;\par\end{document}

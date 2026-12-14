@@ -1,0 +1,4 @@
+\documentclass{article}
+\pagestyle{empty}
+\DeclareRobustCommand\alphaS[1][A]{X#1}\NewCommandCopy\other\alphaS\NewCommandCopy\betaT\other\DeclareRobustCommand\other[1][B]{Y#1}
+\begin{document}\noindent \betaT[Z]\other\betaT\par\end{document}
