@@ -76,6 +76,65 @@ final class HyperrefMaterialTests: XCTestCase {
         XCTAssertEqual(mark.color, [1, 0, 0])
     }
 
+    func testURIActionSurvivesCopyAndReencodingWithoutAnInternalDestination() throws {
+        let uri = "https://example.org/a(b)?x=1"
+        let action = "/Action <</Subtype/URI/URI(" + uri + ")>>"
+        let mark = annotation.replacingOccurrences(of: "/Dest (a) cvn", with: action)
+        XCTAssertNotEqual(mark, annotation)
+        let doc = try compile(#"""
+        \setup\setbox0=\hbox{\hs A\raise 8pt\hbox{\hr}\special{ps:SDict begin \#(mark) end}}
+        \noindent\copy0\kern12pt\box0
+        """#)
+        let links = try XCTUnwrap(doc.dviHyperrefLinks)
+        XCTAssertEqual(links.map(\.uri), [uri, uri])
+        XCTAssertEqual(links.map(\.nameHex), ["", ""])
+        XCTAssertLessThan(links[0].rightBP, links[1].leftBP)
+        XCTAssertEqual(doc.dviHyperrefDestinations, [])
+        let dvi = try doc.classicDVI()
+        XCTAssertNotNil(dvi.range(of: Data(#"/Action <</Subtype/URI/URI(\150\164\164\160\163\072"#.utf8)))
+        let encoded = try JSONEncoder().encode(doc)
+        let decoded = try JSONDecoder().decode(PageDocument.self, from: encoded)
+        XCTAssertEqual(try decoded.classicDVI(), dvi)
+        _ = try Baren.html(decoded)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var altered = try XCTUnwrap(json["dviHyperrefLinks"] as? [[String: Any]])
+        altered[0]["uri"] = "https://other.example/"
+        json["dviHyperrefLinks"] = altered
+        let changed = try JSONDecoder().decode(PageDocument.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertThrowsError(try changed.classicDVI())
+        XCTAssertThrowsError(try Baren.html(changed))
+    }
+
+    func testOnlyLiteralURIActionIsAccepted() throws {
+        let source = SourcePoint(file: "uri.tex", line: 1, column: 7)
+        let action = "/Action <</Subtype/URI/URI(https://example.org/)>>"
+        let text = "ps:SDict begin " + annotation.replacingOccurrences(of: "/Dest (a) cvn", with: action) + " end"
+        for uri in ["https://example.org/a%20b?x=two&b=3#c", "http://localhost:8080/a_~",
+                    "mailto:name.test+two@example.org", "HTTPS://EXAMPLE.ORG", "http://example.org/%C3%A9"] {
+            let raw = text.replacingOccurrences(of: "https://example.org/", with: uri)
+            let item = try XCTUnwrap(DVIHyperrefSpecial.parse(raw, at: source)?.annotation)
+            XCTAssertEqual(item.uri, uri)
+            XCTAssertEqual(try HDvipsAnnotation.parse(item.payload()), item)
+        }
+        let escaped = #"ps:SDict begin [/Action <</Subtype/URI/URI(https\072//example.org/\(x\))>>/Subtype /Link/H /I/Color [0 1 1]/Border [0 0 1]BorderArrayPatch H.B /ANN pdfmark end"#
+        XCTAssertEqual(try HDvipsAnnotation.parse(escaped)?.uri, "https://example.org/(x)")
+        for bad in ["", "file:///a", "javascript:alert(1)", "https://u@host", "https:///missing", "http://:80",
+                    "http://0x7f.1", "https://2130706433/", "https://1.2.3.4/", "https://a.0xff/",
+                    "https://a:0", "http://a:65536", "mailto:missing", "mailto:a@b?cc=c", "mailto:a..b@c",
+                    "http://a/#a b", "https://a/%0d", "https://a/%7F", "https://a/%5C", "https://a/%", "https://a/%+1",
+                    "https://a/é", "https://a/" + String(repeating: "b", count: 1025)] {
+            XCTAssertFalse(HDvipsAnnotation.acceptsURI(bad), bad)
+            let raw = text.replacingOccurrences(of: "https://example.org/", with: bad)
+            XCTAssertThrowsError(try DVIHyperrefSpecial.parse(raw, at: source), bad)
+        }
+        for (from, to) in [("/Subtype/URI", "/Subtype/Launch"), ("/URI(", "/F("), (">>", "/Next 1>>"),
+                           (">>", ">> pop"), ("/H /I", "/Dest (x) cvn"), ("/H /I", action)] {
+            let raw = text.replacingOccurrences(of: from, with: to)
+            XCTAssertNotEqual(raw, text)
+            XCTAssertThrowsError(try DVIHyperrefSpecial.parse(raw, at: source), raw)
+        }
+    }
+
     func testInvalidLinkFormsAndMissingGeometryDoNotProduceClickableOutput() throws {
         let source = SourcePoint(file: "link.tex", line: 1, column: 7)
         let text = "ps:SDict begin " + annotation + " end"

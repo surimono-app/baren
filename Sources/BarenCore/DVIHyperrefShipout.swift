@@ -114,10 +114,10 @@ final class DVIHyperrefShipout {
                       node.outline == nil, node.pageLabels == nil, annotations.count < 65_535 else {
                     throw BarenError("Invalid or excessive hdvips annotations")
                 }
-                let name = try annotation.checkedName()
+                let name = try annotation.checkedDestination()
                 let link = try DVIHyperrefLink(annotation, state: state, geometry: geometry, page: page)
                 annotations.append(link)
-                references.append((name, node.source))
+                if let name { references.append((name, node.source)) }
                 return try budget(annotation.payload())
             }
             if let payload = try navigation.emit(node) { return try budget(payload) }

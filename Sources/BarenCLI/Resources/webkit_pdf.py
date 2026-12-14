@@ -57,7 +57,9 @@ const result = pages.map((page,index) => {
         if (a.hasAttribute('data-baren-hdvips-link')) {
             const data = JSON.parse(a.getAttribute('data-baren-hdvips-link'));
             const target = href.startsWith('#') && document.getElementById(href.slice(1));
-            if (!target || !data || target.getAttribute('data-baren-dest-hex') !== data.nameHex) {
+            if (data && 'uri' in data) {
+                if (data.nameHex !== '' || data.uri !== href) throw Error('Invalid hdvips URI target');
+            } else if (!target || !data || target.getAttribute('data-baren-dest-hex') !== data.nameHex) {
                 throw Error('Invalid hdvips fragment target');
             }
             link.hdvipsLink = data;
@@ -863,18 +865,45 @@ def install_driver_destinations(writer, pages):
     return count
 
 
+def valid_driver_uri(value):
+    """Validate a literal address, without repairing or normalizing untrusted data."""
+    if not isinstance(value, str) or len(value) > 1024 or re.search(r'[^\x21-\x7e]', value):
+        return False
+
+    def host(name):
+        if re.search(r'(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)$', name, re.I):
+            return False
+        return len(name) <= 253 and all(
+            re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label, re.I)
+            for label in name.split('.')
+        )
+
+    mail = re.fullmatch(r'mailto:([a-z0-9._+-]{1,64})@([a-z0-9.-]+)', value, re.I)
+    if mail:
+        local = mail[1]
+        return host(mail[2]) and not (local.startswith('.') or local.endswith('.') or '..' in local)
+    web = re.fullmatch(r"https?://([a-z0-9.-]+)(?::([0-9]{1,5}))?([/?#][a-z0-9\-._~:/?#@!$&'()*+,;=%]*)?", value, re.I)
+    return bool(web and host(web[1]) and (not web[2] or 1 <= int(web[2]) <= 65535)
+                and not re.search(r'%(?![0-9a-f]{2})|%(?:[01][0-9a-f]|7f|5c)', web[3] or '', re.I))
+
+
 def install_driver_link(writer, index, data, names):
     """The annotation rectangle is a device measurement, independent of DOM glyph bounds."""
     from pypdf.annotations import Link
     from pypdf.generic import ArrayObject, ByteStringObject, FloatObject, NameObject
 
     error = 'Invalid hdvips link annotation'
-    if not isinstance(data, dict) or set(data) != {'nameHex', 'rectBP', 'color', 'borderWidth', 'highlight'}:
+    fields = {'nameHex', 'rectBP', 'color', 'borderWidth', 'highlight'}
+    if not isinstance(data, dict) or set(data) not in (fields, fields | {'uri'}):
         raise ValueError(error)
     name, rect, color = data['nameHex'], data['rectBP'], data['color']
+    if 'uri' in data:
+        if name != '' or not valid_driver_uri(data['uri']):
+            raise ValueError(error)
+    elif not isinstance(name, str) or not name or name not in names or b'\0' in bytes.fromhex(name):
+        raise ValueError(error)
     width, highlight = data['borderWidth'], data['highlight']
-    if (not isinstance(name, str) or not name or name not in names or b'\0' in bytes.fromhex(name)
-            or not isinstance(rect, list) or len(rect) != 4
+    if (not isinstance(rect, list) or len(rect) != 4
             or not all(type(n) in (int, float) and abs(n) <= 4_000_000 for n in rect)
             or rect[2] <= rect[0] or rect[3] <= rect[1]
             or not isinstance(color, list) or len(color) != 3
@@ -882,9 +911,11 @@ def install_driver_link(writer, index, data, names):
             or type(width) not in (int, float) or not 0 <= width <= 32
             or highlight not in ('N', 'I', 'P', 'O')):
         raise ValueError(error)
-    annotation = Link(rect=tuple(rect), target_page_index=names[name])
+    annotation = (Link(rect=tuple(rect), url=data['uri']) if 'uri' in data
+                  else Link(rect=tuple(rect), target_page_index=names[name]))
     written = writer.add_annotation(page_number=index, annotation=annotation)
-    written[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(name))
+    if 'uri' not in data:
+        written[NameObject('/Dest')] = ByteStringObject(bytes.fromhex(name))
     written[NameObject('/C')] = ArrayObject(FloatObject(n) for n in color)
     written[NameObject('/H')] = NameObject('/' + highlight)
     written[NameObject('/Border')] = ArrayObject(FloatObject(n) for n in (0, 0, width))
@@ -996,7 +1027,10 @@ def finalize_logical_pdf(raw_pdf, output, report, *, pdf_date=None):
         for link in measured['links']:
             href = link['href']
             if 'hdvipsLink' in link:
-                if not re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href) or driver_links >= 65535:
+                payload = link['hdvipsLink']
+                valid_target = (payload['uri'] == href if isinstance(payload, dict) and 'uri' in payload
+                                else isinstance(href, str) and re.fullmatch(r'#baren-hdvips-[1-9][0-9]*', href))
+                if not valid_target or driver_links >= 65535:
                     raise ValueError('Invalid hdvips link target')
                 install_driver_link(writer, index, link['hdvipsLink'], driver_names)
                 links += 1

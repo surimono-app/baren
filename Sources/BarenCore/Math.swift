@@ -146,6 +146,7 @@ public struct MathParameters: Equatable, Sendable {
     var displayIndentOverrideSP: Int64?
     var declaredSkewSlots: [String: UInt8] = [:]
     var declaredFonts: [String: NFSSMathFonts] = [:]
+    var localTextFontZero: FontInstance?
     public var familyFaces: [Int: String]
     public var thinMuGlue, mediumMuGlue, thickMuGlue: TeXGlue
     public var thinMu: Int64 {

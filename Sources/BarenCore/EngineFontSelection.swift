@@ -147,6 +147,21 @@ extension EngineJob {
         return (name, try Self.metrics(for: state.font.face, regular: Self.fixedFontMetrics.get()), size)
     }
 
+    func assignMathTextFontZero(at point: SourcePoint) throws {
+        guard try integer() == 0 else { throw fail("Only textfont family zero is supported", at: point) }
+        try scanOptionalEquals()
+        let operand = try expandedOperand("current text font")
+        guard primitiveName(operand) == "font", fontProfile == .computerModern else {
+            throw fail("Expected the current Computer Modern text font", at: operand.point)
+        }
+        let selected = try selectedTextFont()
+        guard ["cmtt8", "cmtt9", "cmtt10", "cmtt12"].contains(selected.name) else {
+            throw fail("Textfont assignment requires a stock upright typewriter font", at: operand.point)
+        }
+        state.localMathTextFontZero = FontInstance(name: selected.name, size: selected.size)
+        try finishAssignment()
+    }
+
     func selectedMathFamily(_ register: String, depth: Int?) throws -> MathFont? {
         try mathFamilySelection(register, depth: depth)?.font
     }
@@ -154,6 +169,10 @@ extension EngineJob {
     func mathFamilySelection(_ register: String, depth: Int?) throws -> (font: MathFont, name: String)? {
         let index = try integer(deferBranchAt: depth)
         guard (0...15).contains(index) else { throw fail("Invalid math family register") }
+        if register == "textfont", index == 0, let assigned = state.localMathTextFontZero {
+            let font = MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
+            return (font, "OT1/cmtt/m/n/" + nfssSizeString(assigned.size))
+        }
         let active = try inMathMode
             ? (size: state.dimensions["fontsize", default: 655360], parameters: currentMathFontParameters())
             : lastMathFontSettings

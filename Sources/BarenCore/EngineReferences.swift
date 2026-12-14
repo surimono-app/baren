@@ -56,6 +56,21 @@ extension EngineJob {
     \let\@multiplelabels\relax
     """#
 
+    static let savedSetRefDefinitions = #"""
+    % Packages save this dispatcher before replacing it. Its two-field
+    % compatibility padding also belongs to the saved (unlinked) path.
+    \def\@setref#1#2#3{%
+      \ifx#1\relax
+        \protect\G@refundefinedtrue
+        \nfss@text{\reset@font\bfseries ??}%
+        \@latex@warning{Reference `#3' on page \thepage \space undefined}%
+      \else
+        \expandafter#2#1\@empty\@empty\@empty\null
+      \fi}
+    \long\def\@firstoffive#1#2#3#4#5{#1}
+    \long\def\@secondoffive#1#2#3#4#5{#2}
+    """#
+
     func beginReferences() throws {
         refs.openedDocumentAuxiliary = true
         if refs.writeEnabled { io.writers[1] = io.auxPath }

@@ -7,6 +7,49 @@ final class MathDeclarationsTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
 
+    func testMathItalicCorrectionLeavesAZeroKernInAnOtherwiseEmptyScript() throws {
+        let italicCorrection = try compile(#"{\ttfamily$\fam0\textfont0\font a\mathchar45\sb{\/}b$}"#)
+        let explicit = try compile(#"{\ttfamily$\fam0\textfont0\font a\mathchar45_{\kern0pt}b$}"#)
+        let actual = italicCorrection.pages[0].runs.filter { $0.role == "math" }
+        let expected = explicit.pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(actual.map(\.text).joined(), "a-b")
+        XCTAssertEqual(actual.map(\.xSP), expected.map(\.xSP))
+        XCTAssertEqual(actual.map(\.ySP), expected.map(\.ySP))
+    }
+
+    func testSavedMathItalicCorrectionSeparatesLigaturesAndFontKerns() throws {
+        let ligature = try compile(#"$\mathrm{ff}$"#)
+        let separated = try compile(#"\let\saved\/\def\/{X}$\mathrm{f\saved f}$"#)
+        let joined = ligature.pages[0].runs.filter { $0.role == "math" }
+        let split = separated.pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(joined.map(\.text), ["ff"])
+        XCTAssertEqual(split.map(\.text), ["f", "f"])
+        let kerned = try compile(#"$\mathrm{AT}$"#).pages[0].runs.filter { $0.role == "math" }
+        let plain = try compile(#"$\mathrm{A\/T}$"#).pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(kerned.map { $0.xSP - kerned[0].xSP }, [0, 436907])
+        XCTAssertEqual(plain.map { $0.xSP - plain[0].xSP }, [0, 491521])
+    }
+
+    func testTypewriterAlphabetExposesTheLogicalTextOfItsOT1Slots() throws {
+        let doc = try compile(#"$\mathtt{\mathchar"703C\mathchar"707E\mathchar"7027}$"#)
+        let runs = doc.pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(runs.map(\.text), ["<", "~", "’"])
+        XCTAssertEqual(runs.map(\.texSlot), [60, 126, 39])
+        XCTAssertEqual(runs.compactMap(\.texFont), Array(repeating: "cmtt10", count: 3))
+    }
+
+    func testFormatScriptAliasesKeepTheirCategoryAndWorkAfterCatcodeChanges() throws {
+        let doc = try compile(#"\ifx\sp^\ifx\sb_\message{aliases}\fi\fi\catcode`\^=12 \catcode`\_=12 $X\sb{1}\sp{2}$"#)
+        XCTAssertTrue(doc.messages.contains("aliases"))
+        let actual = doc.pages[0].runs.filter { $0.role == "math" }
+        let expected = try compile(#"$X_{1}^{2}$"#).pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(actual.count, 3)
+        XCTAssertEqual(actual.map(\.texSlot), expected.map(\.texSlot))
+        XCTAssertEqual(actual.map(\.xSP), expected.map(\.xSP))
+        XCTAssertEqual(actual.map(\.ySP), expected.map(\.ySP))
+        XCTAssertEqual(actual.map(\.sizeSP), expected.map(\.sizeSP))
+    }
+
     func testMathAndDelimiterTablesRespectGroupsAndAfterassignment() throws {
         let doc = try compile(preamble: #"\DeclareMathSymbol{\alternate}{\mathord}{letters}{"00}"#,
             #"\typeout{BEFORE=\meaning\alternate/\the\mathcode`A}\def\done{\message{AFTER}}{\afterassignment\done\mathcode`!="2202\relax\delcode`?=\delcode`( A$x!\alternate\left?x\right)$}\message{END=\the\delcode`?}"#)

@@ -113,7 +113,7 @@ struct MathFont {
 
     func textForAlphabetSlot(_ slot: UInt8) -> String {
         if EulerRomanText.names.contains(name) { return EulerRomanText.characters[Int(slot)] ?? "" }
-        if ECTextFonts.names.contains(name) {
+        if ECTextFonts.names.contains(name) || name.hasPrefix("cmtt") {
             return StockTextGlyph(slot: slot, text: String(Unicode.Scalar(slot)), width: 0).logicalText(in: name)
         }
         if ["lmsy", "lmbsy", "cmsy", "cmbsy"].contains(where: { name.hasPrefix($0) }) && (65...90).contains(slot) {
@@ -152,6 +152,9 @@ struct MathFont {
 
 extension MathLayout {
     func font(family: Int, style: MathStyle) throws -> MathFont {
+        if family == 0, style == .text || style == .display, let assigned = parameters.localTextFontZero {
+            return MathFont(name: assigned.name, metrics: try MathFont.declaredMetrics(named: assigned.name), size: assigned.size)
+        }
         let suffix: String
         switch style {
         case .display, .text: suffix = "10"

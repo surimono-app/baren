@@ -33,6 +33,17 @@
     return rgb == null ? "currentColor" : "#" + rgb.toString(16).padStart(6, "0");
   };
   const sameInk = (a, b) => ink(a.fillRGB, a.fillRGBComponents) === ink(b.fillRGB, b.fillRGBComponents);
+  // Literal hdvips URI actions, using the same ASCII grammar as HDvipsAnnotation.
+  const driverURI = s => {
+    if (typeof s !== "string" || s.length > 1024 || /[^\x21-\x7e]/.test(s)) return false;
+    const host = h => h.length <= 253 && !/(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)$/i.test(h) && h.split(".").every(l =>
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(l));
+    const mail = /^mailto:([a-z0-9._+-]{1,64})@([a-z0-9.-]+)$/i.exec(s);
+    if (mail) return host(mail[2]) && !/^\.|\.$|\.\./.test(mail[1]);
+    const web = /^https?:\/\/([a-z0-9.-]+)(?::([0-9]{1,5}))?([/?#][a-z0-9\-._~:/?#@!$&'()*+,;=%]*)?$/i.exec(s);
+    return !!web && host(web[1]) && (!web[2] || (+web[2] > 0 && +web[2] <= 65535)) &&
+      !/%(?![0-9a-f]{2})|%(?:[01][0-9a-f]|7f|5c)/i.test(web[3] || "");
+  };
   const linkURL = (s) => {
     if (typeof s !== "string" || /[\x00-\x1f\x7f]/.test(s)) return null;
     // PageDocument stores the literal TeX anchor name. Escape it exactly once
@@ -168,15 +179,18 @@
     let linkIndex = 0;
     function annotation(item, page) {
       const link = links?.[linkIndex++];
-      const {nameHex, color, borderWidth, highlight} = item || {};
+      const {nameHex, uri, color, borderWidth, highlight} = item || {};
       const {leftBP, bottomBP, rightBP, topBP} = link || {};
-      if (!rawName(nameHex) || !nameHex || nameHex.match(/../g).includes("00") || !pending.has(nameHex) ||
+      const target = uri === undefined
+        ? rawName(nameHex) && nameHex && !nameHex.match(/../g).includes("00") && pending.get(nameHex)
+        : nameHex === "" && driverURI(uri) && {};
+      if (!target || uri !== link?.uri ||
           !Array.isArray(color) || color.length !== 3 || color.some(n => !Number.isFinite(n) || n < 0 || n > 1) ||
           !Number.isFinite(borderWidth) || borderWidth < 0 || borderWidth > 32 ||
           !["N", "I", "P", "O"].includes(highlight) || link?.nameHex !== nameHex || link?.page !== page ||
           ![leftBP, bottomBP, rightBP, topBP].every(x => Number.isFinite(x) && Math.abs(x) <= 4000000) ||
           leftBP >= rightBP || bottomBP >= topBP) throw new Error("Invalid hdvips link");
-      return {id:pending.get(nameHex).id, page:pending.get(nameHex).expected, data:{nameHex, color, borderWidth, highlight,
+      return {id:target.id, page:target.expected, data:{nameHex, uri, color, borderWidth, highlight,
         rectBP:[leftBP, bottomBP, rightBP, topBP]}};
     }
     function consume(r, page) {
@@ -356,8 +370,9 @@
       function addLink({id, page, data}) {
         const [x0, y0, x1, y1] = data.rectBP;
         const factor = PT_PER_IN / 72;
-        const href = "#" + id;
-        const a = make("a", {href, "aria-label":"Go to page " + page, "data-baren-hdvips-link":JSON.stringify(data)});
+        const href = data.uri ?? "#" + id;
+        const label = data.uri ?? "Go to page " + page;
+        const a = make("a", {href, "aria-label":label, "data-baren-hdvips-link":JSON.stringify(data)});
         a.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", href);
         const stroke = data.borderWidth ? "rgb(" + data.color.map(x => Math.round(x * 255)).join(",") + ")" : "none";
         a.append(make("rect", {x:x0*factor, y:h-y1*factor, width:(x1-x0)*factor, height:(y1-y0)*factor,

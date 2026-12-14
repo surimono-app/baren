@@ -11,6 +11,54 @@ final class MathFontIdentifierTests: XCTestCase {
         ], fontProfile: .computerModern)
     }
 
+    func testLocalTextFamilyChangesMathGlyphsButNotScriptFontsOrLaterFormulas() throws {
+        let result = try compile(#"""
+        \def\done{\typeout{DONE}}{\ttfamily$\fam0\afterassignment\done\textfont0=\font
+        \typeout{LOCAL:\fontname\textfont0/\fontname\scriptfont0}A_1\mathchar46B$}%
+        \typeout{AFTER:\fontname\textfont0}$12$
+        """#)
+        XCTAssertEqual(result.document.messages, ["DONE", "LOCAL:cmtt10/cmr7", "AFTER:cmr10"])
+        let runs = result.document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "A1.B12")
+        XCTAssertEqual(runs.compactMap(\.texFont), ["cmtt10", "cmr7", "cmtt10", "cmtt10", "cmr10", "cmr10"])
+    }
+
+    func testNestedSizeChangeInstallsFamilyZeroGlobally() throws {
+        let result = try compile(#"""
+        {\ttfamily$\fam0\textfont0\font\typeout{OUTER:\fontname\textfont0}A%
+        \hbox{\fontsize{9pt}{11pt}\selectfont$\typeout{INNER:\fontname\textfont0}1$}%
+        \typeout{AFTER:\fontname\textfont0}AB$}
+        """#)
+        XCTAssertEqual(result.document.messages, ["OUTER:cmtt10", "INNER:cmr9", "AFTER:cmr10"])
+        XCTAssertEqual(result.document.pages.flatMap(\.runs).compactMap(\.texFont),
+                       ["cmr10", "cmr9", "cmr10", "cmr10"])
+    }
+
+    func testDisplayTypewriterUsesItsPhysicalFontThroughANestedFormulaOfTheSameSize() throws {
+        let result = try compile(#"""
+        {\ttfamily$$\fam0\textfont0\font A\hbox{$12$}B\mathchar126\mathchar60$$}
+        """#)
+        let runs = result.document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "A12B~<")
+        XCTAssertEqual(runs.compactMap(\.texFont), Array(repeating: "cmtt10", count: 6))
+    }
+
+    func testUnsupportedTextFontChangesStopAtTheAssignment() throws {
+        let cases = [
+            (#"{\ttfamily$\textfont1\font A$}"#, "Only textfont family zero"),
+            (#"{\ttfamily$X\textfont0\font A$}"#, "Only a local textfont assignment"),
+            (#"{\ttfamily$ {\textfont0\font A}$}"#, "Only a local textfont assignment"),
+            (#"{\ttfamily$\global\textfont0\font A$}"#, "Invalid assignment after global prefix"),
+            (#"$\textfont0\font X$"#, "requires a stock upright typewriter font"),
+            (#"{\ttfamily$\textfont0\nullfont A$}"#, "Expected the current Computer Modern text font")
+        ]
+        for (input, diagnostic) in cases {
+            XCTAssertThrowsError(try compile(input), input) { error in
+                XCTAssertTrue(String(describing: error).contains(diagnostic), "\(error)")
+            }
+        }
+    }
+
     func testSelectedSizesAreExecutableAndCanBeSaved() throws {
         let result = try compile(#"""
         \typeout{BEFORE:\expandafter\string\the\textfont0}

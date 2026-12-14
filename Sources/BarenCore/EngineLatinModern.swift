@@ -149,6 +149,12 @@ extension EngineJob {
 
     func recordMathFontSettings(_ parameters: MathParameters) throws {
         let size = state.dimensions["fontsize", default: 655360]
+        // NFSS installs family registers globally, including when restoring
+        // the surrounding size after a differently sized nested formula.
+        if state.localMathTextFontZero != nil {
+            state.localMathTextFontZero = nil
+            for i in saved.indices { saved[i].localMathTextFontZero = nil }
+        }
         lastMathFontSettings = (size, parameters)
         if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
         let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
