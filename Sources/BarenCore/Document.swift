@@ -41,12 +41,14 @@ public struct GlyphRun: Codable, Sendable {
     /// Counterclockwise quarter turns of the physical glyph about its baseline
     /// origin. Advances and glyph offsets remain in the glyph's local axes.
     public internal(set) var quarterTurns: QuarterTurn? = nil
+    /// Non-axis PGF glyph orientation, mutually exclusive with quarterTurns.
+    public internal(set) var glyphMatrix: GlyphMatrix? = nil
     var dviBox: DVIBoxIdentity? = nil
 
     enum CodingKeys: String, CodingKey {
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
         case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
-        case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns
+        case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix
     }
 }
 
@@ -541,6 +543,52 @@ public enum Baren {
         return try Data(contentsOf: url)
     }
 
+    /// Only the outer dictionary uses Swift keys. Within a face, JavaScript
+    /// indexes glyphs by exact scalar sequence. Bridging those objects through
+    /// [String: Any] can merge e.g. U+2126 and U+03A9 on Linux.
+    static func bundledDisplayFaces(_ data: Data, selecting names: Set<String>) throws -> [String: String] {
+        let malformed = BarenError("Malformed bundled glyph data")
+        guard let catalog = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              catalog.values.allSatisfy({ $0 is [String: Any] }) else { throw malformed }
+
+        // The input is validated JSON with an object per face. Copy just the
+        // selected objects verbatim, ignoring braces inside JSON strings.
+        var selected: [String: String] = [:]
+        var seen = Set<String>()
+        var depth = 0, objectStart = 0
+        var quoted: Int?, name: String?
+        var escaped = false
+        let decoder = JSONDecoder()
+        for (index, byte) in zip(data.indices, data) {
+            if let start = quoted {
+                if escaped { escaped = false }
+                else if byte == 0x5C { escaped = true }
+                else if byte == 0x22 {
+                    if depth == 1 {
+                        name = try decoder.decode(String.self, from: data[start...index])
+                    }
+                    quoted = nil
+                }
+            } else if byte == 0x22 {
+                quoted = index
+            } else if byte == 0x7B {
+                if depth == 1 { objectStart = index }
+                depth += 1
+            } else if byte == 0x7D {
+                depth -= 1
+                if depth == 1 {
+                    guard let key = name, seen.insert(key).inserted else { throw malformed }
+                    if names.contains(key) {
+                        selected[key] = String(decoding: data[objectStart...index], as: UTF8.self)
+                    }
+                    name = nil
+                }
+            }
+        }
+        guard seen == Set(catalog.keys) else { throw malformed }
+        return selected
+    }
+
     public static func html(_ document: PageDocument) throws -> String {
         try html(document, psnfssTimes: nil)
     }
@@ -598,7 +646,7 @@ public enum Baren {
             notice += "\n\n" + String(decoding: try resource("HaranoAji-OFL", "txt"), as: UTF8.self)
         }
         if !cmNames.isEmpty {
-            var used: [String: Any] = [:]
+            var used: [String: String] = [:]
             func catalog(_ font: String) -> String {
                 if PSNFSSTimesFace(rawValue: font) != nil { return "BarenPSNFSSTimesDisplay" }
                 if PSNFSSPalatinoFace(rawValue: font) != nil { return "BarenPSNFSSPalatinoDisplay" }
@@ -615,25 +663,33 @@ public enum Baren {
                                         ("BarenPSNFSSPalatinoDisplay", "BarenPSNFSSPalatino-License")] {
                 guard let names = groups[database] else { continue }
                 let data = try resource(database, "json")
-                guard let all = try JSONSerialization.jsonObject(with: data) as? [String:Any] else {
-                    throw BarenError("Malformed bundled glyph data: " + database)
-                }
+                // Only the local Times overlay needs mutable faces. Its keys
+                // are checked for canonical collisions by test_cm_glyph_metadata.
                 if database == "BarenPSNFSSTimesDisplay", let psnfssTimes {
+                    guard let all = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                        throw BarenError("Malformed bundled glyph data: " + database)
+                    }
                     for name in names {
                         guard let original = all[name] as? [String: Any] else {
                             throw BarenError("Missing PSNFSS Times display face: " + name)
                         }
-                        used[name] = try psnfssTimes.displayFace(name, original: original)
+                        let face = try psnfssTimes.displayFace(name, original: original)
+                        let bytes = try JSONSerialization.data(withJSONObject: face, options: [.sortedKeys, .withoutEscapingSlashes])
+                        used[name] = String(decoding: bytes, as: UTF8.self)
                     }
                     notice += "\n\n" + psnfssTimes.notice
                 } else {
-                    for name in names { used[name] = all[name] }
+                    let faces = try bundledDisplayFaces(data, selecting: Set(names))
+                    try used.merge(faces) { _, _ in throw BarenError("Duplicate TeX display face") }
                     notice += "\n\n" + String(decoding: try resource(license, "txt"), as: UTF8.self)
                 }
             }
             guard used.count == cmNames.count else { throw BarenError("Unknown TeX display font in page document") }
-            let bytes = try JSONSerialization.data(withJSONObject: used, options: [.sortedKeys, .withoutEscapingSlashes])
-            cm = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+            let encoder = JSONEncoder()
+            let members = try used.sorted { $0.key < $1.key }.map { name, face in
+                String(decoding: try encoder.encode(name), as: UTF8.self) + ":" + face
+            }
+            cm = ("{" + members.joined(separator: ",") + "}").replacingOccurrences(of: "<", with: "\\u003c")
         }
         let script = String(decoding: try resource("render", "js"), as: UTF8.self)
         let json = String(decoding: try self.json(document), as: UTF8.self)

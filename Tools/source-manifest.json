@@ -1084,8 +1084,8 @@
     },
     {
       "path": "Sources/BarenCore/ClassicDVI.swift",
-      "bytes": 22689,
-      "sha256": "0185c7f245da8a6534fdc82b1af6924ed97971324cb8e65bfbc9b5a77d9663c0",
+      "bytes": 23279,
+      "sha256": "c3faefd4605f00df989a174d42e40c4834301b3f576cb3e2e0bdfabb8752666e",
       "mode": "100644"
     },
     {
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 38669,
-      "sha256": "eb8e417f9b435428360252a93789b9e34922803e8d66e9ca58e1dbb4fb99f504",
+      "bytes": 41531,
+      "sha256": "0eda0391c016d78d28895b46ab24855f7d28753b5bdd1ef0072afec65540ea2c",
       "mode": "100644"
     },
     {
@@ -2205,9 +2205,15 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/GlyphMatrix.swift",
+      "bytes": 2505,
+      "sha256": "bd8b3b265f7fa04bf987d69c5aede35f43186fe52b8093e67d40a8b311de9944",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/GraphicsScale.swift",
-      "bytes": 7994,
-      "sha256": "d215cf8cba93283b6101b550dbaf9373608f7248340c4a59ca452a27348865cb",
+      "bytes": 8148,
+      "sha256": "4c8936d82f3a19c165258474f28163342329b6354a63a7983b3ee5d69fc1d4fb",
       "mode": "100644"
     },
     {
@@ -2518,8 +2524,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 28727,
-      "sha256": "689ef2bd7dc3fefbb834cd561cebe1635d845f4b19ae7e86afdee0e2a7bc431f",
+      "bytes": 30773,
+      "sha256": "ca5428851580a2f9d990d25530c50c156afc051c246004362acfa99486861f08",
       "mode": "100644"
     },
     {
@@ -2584,8 +2590,8 @@
     },
     {
       "path": "Sources/BarenCore/PageBreaking.swift",
-      "bytes": 6599,
-      "sha256": "be7076a810db612fa9db23092802965f97d966f79ecb590a2fe133ffc4ba9b6e",
+      "bytes": 6625,
+      "sha256": "da01b422cbe619c4521be57e051ae95fc73d70906218477385377aa17e9316c9",
       "mode": "100644"
     },
     {
@@ -2632,8 +2638,8 @@
     },
     {
       "path": "Sources/BarenCore/ReaderPageLayout.swift",
-      "bytes": 12907,
-      "sha256": "c3d17eb597fdcf07ca9abf1bc035d9f731325f52c93523f33b7485887c0055b2",
+      "bytes": 13028,
+      "sha256": "f00ea5729eec8c09a3560eeebf640c40d89fdd410400c972185aa37b7fe3da41",
       "mode": "100644"
     },
     {
@@ -4516,8 +4522,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 37520,
-      "sha256": "19dd7980d73044493813b48c965d0a4d6c82451917e604727e548c77228de55b",
+      "bytes": 38548,
+      "sha256": "96a8c89c6bef7c3894698312bfa9c343b4e4ddbca5739f624836d0254268c923",
       "mode": "100644"
     },
     {
@@ -5499,6 +5505,12 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/BarenCoreTests/HTMLDisplayFaceTests.swift",
+      "bytes": 2034,
+      "sha256": "85d31fa018eaf57b391e9a0dbef27ab82bad8cce10768a1e0b6de3aae837521c",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/BarenCoreTests/HookOrderingTests.swift",
       "bytes": 4184,
       "sha256": "b770b490d04b05d1648556bb682230da382f31c8fa2ea1ead3f286a66b6cc0fa",
@@ -6112,8 +6124,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PGFTextBoxTests.swift",
-      "bytes": 18361,
-      "sha256": "50f387e9d3119354faa115b8f2ba21bd24c3cc6a46e441a3b58970dd79750409",
+      "bytes": 25488,
+      "sha256": "0c11880d1805eb8d8baf43355a27bc56f606dafdb789c4869e13011c7e63aa19",
       "mode": "100644"
     },
     {
@@ -35068,8 +35080,8 @@
     },
     {
       "path": "Tools/test_cm_glyph_metadata.py",
-      "bytes": 8956,
-      "sha256": "3a1507cb6b07e37618ddee99f87876a22425fe86fda9104ee77a5ade1e52578d",
+      "bytes": 9618,
+      "sha256": "7189ba9254c8766ab3b9597d56849ecb019358881a51dfc2b04fec601ac1f9ea",
       "mode": "100644"
     },
     {
@@ -35164,8 +35176,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 45214,
-      "sha256": "3fca3a8da274201ec561f2fe42e96d45ef00579a011aa0c9b6daaed60783f374",
+      "bytes": 46621,
+      "sha256": "5e98e07831585734631b6183aaf924386a6f355d7e219a6071f8cc7cb5d0cdef",
       "mode": "100644"
     },
     {

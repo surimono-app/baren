@@ -230,6 +230,123 @@ final class PGFTextBoxTests: XCTestCase {
         XCTAssertEqual(second.paths, first.paths?.map { $0.mapDimensions { $0 * 2 } })
     }
 
+    func testObliqueLabelsTransformEachOriginAndKeepTheDriverCoefficients() throws {
+        let source = "P" + picture("AB", transform: "[.8 .6 -.6 .8 5 8] concat") + "Q"
+        let flat = try compile("P" + picture("AB") + "Q").pages[0]
+        let doc = try compile(source)
+        let page = doc.pages[0]
+        let matrix = GlyphMatrix(x: 0.8, y: -0.6)
+        XCTAssertEqual(page.runs.map(\.glyphMatrix), [nil, matrix, matrix, nil])
+        XCTAssertEqual(page.runs.map(\.quarterTurns), [nil, nil, nil, nil])
+        XCTAssertEqual(page.runs.map(\.text), ["P", "A", "B", "Q"])
+        for i in [0,3] {
+            XCTAssertEqual(page.runs[i].xSP, flat.runs[i].xSP)
+            XCTAssertEqual(page.runs[i].ySP, flat.runs[i].ySP)
+        }
+        let pivot = flat.runs[1]
+        for i in 1...2 {
+            let dx = Double(flat.runs[i].xSP - pivot.xSP)
+            let px = Int64((0.8 * dx + 5 * (72.27 / 72 * 65536)).rounded())
+            let py = Int64((-0.6 * dx - 8 * (72.27 / 72 * 65536)).rounded())
+            XCTAssertEqual(page.runs[i].xSP, pivot.xSP + px)
+            XCTAssertEqual(page.runs[i].ySP, pivot.ySP + py)
+            XCTAssertEqual(page.runs[i].advanceSP, flat.runs[i].advanceSP)
+        }
+        let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertEqual(dvi.components(separatedBy: "[0.8 -0.6 0.6 0.8 0 0] concat").count, 3)
+        XCTAssertEqual(dvi.components(separatedBy: "currentpoint grestore moveto").count, 3)
+        let decoded = try JSONDecoder().decode(PageDocument.self, from: JSONEncoder().encode(doc))
+        XCTAssertEqual(decoded.pages[0].runs.map(\.glyphMatrix), page.runs.map(\.glyphMatrix))
+        XCTAssertEqual(try decoded.classicDVI(), try doc.classicDVI())
+    }
+
+    func testObliquePDFAndPostScriptGlyphsShareTheSamePageCoordinates() throws {
+        let ps = start + draw("[0.96576 0.25937 -0.25937 0.96576 50.99507 35.19339] concat")
+            + suspend + draw("0 setgray") + #"\rlap{U}"# + resume + end + "B"
+        let pdf = #"\pdfliteral{q 0.96576 0.25937 -0.25937 0.96576 50.99507 35.19339 cm 0 g}\rlap{U}\pdfliteral{Q}B"#
+        let expected = GlyphMatrix(x: 0.96576, y: -0.25937)
+        for percent in [80,137,200] {
+            let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: percent)
+            let a = try compile(ps, reader: reader).pages[0]
+            let b = try compile(pdf, profile: .pdfTeX, reader: reader).pages[0]
+            XCTAssertEqual(a.runs.map(\.text), ["U", "B"])
+            XCTAssertEqual(a.runs.map(\.glyphMatrix), [expected,nil])
+            XCTAssertEqual(a.runs.map(\.glyphMatrix), b.runs.map(\.glyphMatrix))
+            XCTAssertEqual(a.runs.map(\.xSP), b.runs.map(\.xSP))
+            XCTAssertEqual(a.runs.map(\.ySP), b.runs.map(\.ySP))
+            XCTAssertEqual(a.runs.first?.fillRGB, 0)
+        }
+    }
+
+    func testOuterTurnComposesWithShrunkObliqueTextWithoutScalingTheFontTwice() throws {
+        let label = picture("AB", transform: "[.4 .3 -.3 .4 0 0] concat")
+        let flat = try compile(picture("AB")).pages[0]
+        let sloped = try compile(label).pages[0]
+        let turn = #"\special{ps: gsave currentpoint currentpoint translate 90 neg rotate neg exch neg exch translate}"#
+        let doc = try compile(turn + label + #"\special{ps: currentpoint grestore moveto}Z"#)
+        let page = doc.pages[0]
+        XCTAssertEqual(page.runs.map(\.glyphMatrix), [
+            GlyphMatrix(x: -0.3, y: -0.4), GlyphMatrix(x: -0.3, y: -0.4), nil])
+        XCTAssertNil(page.runs[0].quarterTurns)
+        let dx = Double(flat.runs[1].xSP - flat.runs[0].xSP)
+        XCTAssertEqual(sloped.runs[1].xSP - sloped.runs[0].xSP, Int64((0.4 * dx).rounded()))
+        XCTAssertEqual(sloped.runs[1].ySP - sloped.runs[0].ySP, Int64((-0.3 * dx).rounded()))
+        XCTAssertEqual(page.runs[1].xSP - page.runs[0].xSP, Int64((-0.3 * dx).rounded()))
+        XCTAssertEqual(page.runs[1].ySP - page.runs[0].ySP, Int64((-0.4 * dx).rounded()))
+        XCTAssertEqual(page.runs[1].sizeSP, flat.runs[1].sizeSP)
+        let dvi = String(decoding: try doc.classicDVI(), as: UTF8.self)
+        XCTAssertTrue(dvi.contains("[-0.3 -0.4 0.4 -0.3 0 0] concat"))
+    }
+
+    func testSuspendedTextColorDoesNotChangeOtherGraphicsStates() throws {
+        let label = start + draw("1 0 0 setrgbcolor") + suspend + "A" + resume
+            + suspend + draw(".25 setgray") + "B" + resume
+            + draw("0 0 moveto 8 0 lineto pgfstr") + end + "C"
+        let page = try compile(label).pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000,0x404040,nil])
+        XCTAssertEqual(page.paths?.first?.rgb, 0xff0000)
+        for op in ["1 0 0 setrgbcolor 0 0 moveto", "2 pgfw", "pgfs", "pgfr"] {
+            XCTAssertThrowsError(try compile(start + suspend + draw(op) + "A" + resume + end), op)
+        }
+        XCTAssertThrowsError(try compile(draw("0 setgray") + "A"))
+    }
+
+    func testUnflushedDVIPSColorIsRejectedAfterTextBoxPaint() throws {
+        let rotate = "[.8 .6 -.6 .8 2 3] concat"
+        for label in ["A" + draw(".25 setgray") + "B", draw("1 0 0 setrgbcolor") + "A" + draw("0 setgray")] {
+            XCTAssertThrowsError(try compile(picture(label, transform: rotate))) { error in
+                XCTAssertTrue(String(describing: error).contains("PostScript color after PGF text-box material"))
+            }
+        }
+        XCTAssertThrowsError(try compile(picture(#"\vrule width1pt height1pt"# + draw("0 setgray")))) { error in
+            XCTAssertTrue(String(describing: error).contains("PostScript color after PGF text-box material"))
+        }
+        let nested = start + suspend + "N" + resume + end
+        let outer = try compile(picture(nested + draw(".25 setgray") + "A")).pages[0]
+        XCTAssertEqual(outer.runs.map(\.fillRGB), [0, 0x404040])
+        XCTAssertThrowsError(try compile(picture("P" + nested + draw("0 setgray") + "Q")))
+        let page = try compile(picture(draw(".25 setgray") + "AB", transform: rotate)).pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGB), [0x404040, 0x404040])
+    }
+
+    func testObliqueBoxesRejectUnrepresentedMarksAndDoNotAbsorbShear() throws {
+        let rotate = "[.8 .6 -.6 .8 0 0] concat"
+        XCTAssertThrowsError(try compile(picture(#"A\vrule width1pt height2pt"#, transform: rotate)))
+        for matrix in ["[.8 .6 -.60001 .8 0 0]", "[.8 .6 .6 -.8 0 0]", "[.8 .6 -.6 .81 0 0]"] {
+            XCTAssertThrowsError(try compile(picture("X", transform: matrix + " concat")))
+        }
+        var page = try compile("A").pages[0]
+        func forged(_ page: BarenPage) -> PageDocument {
+            PageDocument(version: 1, units: "sp", producer: "test", pages: [page], inputs: [], messages: [])
+        }
+        page.runs[0].glyphMatrix = GlyphMatrix(x: 0, y: 0)
+        XCTAssertThrowsError(try forged(page).classicDVI())
+        page.runs[0].glyphMatrix = GlyphMatrix(x: 0.8, y: 0.6)
+        page.runs[0].quarterTurns = .left
+        XCTAssertThrowsError(try forged(page).classicDVI())
+    }
+
     func testOtherMatricesAndClippedTextRemainExplicitBoundaries() throws {
         for transform in ["[2 0 0 2 0 0] concat", "[0 1 -.99999 0 0 0] concat", "[-1 0 0 1 0 0] concat", "[1 0 1 1 0 0] concat"] {
             XCTAssertThrowsError(try compile(start + draw(transform) + suspend + "A" + resume + end)) {
