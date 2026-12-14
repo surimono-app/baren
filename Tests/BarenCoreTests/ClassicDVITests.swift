@@ -2,6 +2,16 @@ import XCTest
 @testable import BarenCore
 
 final class ClassicDVITests: XCTestCase {
+    func testClassicDVIOutputRequiresAnExplicitDVIProfileAndTeXFonts() throws {
+        for engine in [BarenEngineProfile.dvi, .pTeX, .upTeX] {
+            XCTAssertNoThrow(try engine.validateClassicDVIOutput(fontProfile: .computerModern))
+            XCTAssertThrowsError(try engine.validateClassicDVIOutput(fontProfile: .bundled))
+        }
+        for engine in [BarenEngineProfile.standard, .pdfTeX] {
+            XCTAssertThrowsError(try engine.validateClassicDVIOutput(fontProfile: .computerModern))
+        }
+    }
+
     func testExplicitClassicProfileAndLegacyDefault() throws {
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: .latex), .dvi)
         XCTAssertEqual(try BarenEngineProfile.resolve(latexEngine: nil), .standard)
@@ -24,6 +34,56 @@ final class ClassicDVITests: XCTestCase {
         XCTAssertNotNil(data.range(of: header))
         // Width absence is a diagnostic, not a zero-width successful glyph.
         XCTAssertNil(try TextCompanion.physicalWidth(of: 255, in: "tcrm0800", at: 524288))
+    }
+
+    private func japaneseDocument(_ body: String, font: String = "upjisr-h",
+                                  profile: BarenEngineProfile = .upTeX) throws -> PageDocument {
+        let input = #"\jfont\j=\#(font) at 10pt \j\hbox{\#(body)}\end"#
+        return try Baren.compile(entry: "main.tex", files: ["main.tex": input],
+                                 fontProfile: .computerModern, engineProfile: profile)
+    }
+
+    func testHorizontalJapaneseFontsShipTheirJISOrUnicodeSet2Codes() throws {
+        let up = try japaneseDocument("日本")
+        let p = try japaneseDocument("日本", font: "min10", profile: .pTeX)
+        let unicode = try up.classicDVI(), jis = try p.classicDVI()
+        XCTAssertNotNil(unicode.range(of: Data([129, 0x65, 0xe5, 129, 0x67, 0x2c])))
+        XCTAssertNotNil(jis.range(of: Data([129, 0x46, 0x7c, 129, 0x4b, 0x5c])))
+        XCTAssertNotNil(unicode.range(of: Data([0, 8] + Array("upjisr-h".utf8))))
+        XCTAssertNotNil(jis.range(of: Data([0, 5] + Array("min10".utf8))))
+        XCTAssertNil(jis.range(of: Data("upjisr-h".utf8)))
+        let low = try japaneseDocument("§").classicDVI()
+        XCTAssertNotNil(low.range(of: Data([129, 0, 167])))
+    }
+
+    func testJapaneseDVIKeepsTheVFOriginAndJFMAdvance() throws {
+        let document = try japaneseDocument("（日", font: "upjisg-h")
+        let runs = try XCTUnwrap(document.pages.first?.runs)
+        XCTAssertEqual(runs.first?.inkOffsetSP, -327680)
+        XCTAssertEqual(runs.first?.advanceSP, 327680)
+        // An incorrect shift to the ink origin would require a right move.
+        let data = try document.classicDVI()
+        XCTAssertNotNil(data.range(of: Data([129, 0xff, 0x08, 129, 0x65, 0xe5])))
+    }
+
+    func testJapaneseDVIRefusesUnverifiedFontsAndInconsistentCharacters() throws {
+        let doc = try japaneseDocument("日", font: "jisg", profile: .pTeX)
+        func encode(_ mutate: (inout GlyphRun) -> Void) throws {
+            var page = try XCTUnwrap(doc.pages.first)
+            var run = try XCTUnwrap(page.runs.first)
+            mutate(&run)
+            page.runs[0] = run
+            let result = PageDocument(version: doc.version, units: doc.units, producer: doc.producer,
+                                      pages: [page], inputs: doc.inputs, messages: doc.messages)
+            _ = try result.classicDVI()
+        }
+        XCTAssertThrowsError(try encode { $0.japaneseFont = "unknown" })
+        XCTAssertThrowsError(try encode { $0.japaneseFont = "jisg-v" })
+        XCTAssertThrowsError(try encode { $0.japaneseDVICharacter = 0x65e5 })
+        XCTAssertThrowsError(try encode { $0.japaneseDVICharacter = nil })
+        XCTAssertThrowsError(try encode { $0.texSlot = 65 })
+        XCTAssertThrowsError(try encode { $0.inkOffsetSP = nil })
+        XCTAssertThrowsError(try encode { $0.quarterTurns = .left })
     }
 
     func testDVIEncodingPreservesPaintOrderAndRejectsRecordsItCannotRepresent() throws {

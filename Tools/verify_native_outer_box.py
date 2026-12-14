@@ -46,7 +46,7 @@ if __name__ == '__main__':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)
         else:
             report['nativeDVIReexport'] = {'status': 'not-applicable',
-                'reason': 'Classic DVI export is available only for the latex profile'}
+                'reason': 'This comparison reexports classic DVI only for the latex profile'}
     report['candidateLatexEngine'] = args.latex_engine
     report['originalEngineOutput'] = 'dvi'
     report['directPDFPhysicalAcceptanceGranted'] = False

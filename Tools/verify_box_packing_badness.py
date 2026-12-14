@@ -202,7 +202,7 @@ def verify_packing(cli, dist, wasm, work, latex_engine):
         verify_reexport(report, cli, dist, work, expected)
     else:
         report['nativeDVIReexport'] = {'status': 'not-applicable',
-            'reason': 'Classic DVI export is available only for the latex profile'}
+            'reason': 'This comparison reexports classic DVI only for the latex profile'}
     enforce_boundary_diagnostic_parity(report)
     report['allChecksPass'] = report['allChecksPass'] and report['executionProfileProbe']['allChecksPass']
     return report

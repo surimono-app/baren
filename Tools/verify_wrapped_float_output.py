@@ -142,7 +142,7 @@ if __name__ == '__main__':
                             destinations_by_case=wrapped_destinations(expected, work, args.texmf_dist.resolve()))
         else:
             report['nativeDVIReexport'] = {'status': 'not-applicable',
-                'reason': 'Classic DVI export is available only for the latex profile'}
+                'reason': 'This comparison reexports classic DVI only for the latex profile'}
     report['candidateLatexEngine'] = args.latex_engine
     report['originalEngineOutput'] = 'dvi'
     report['directPDFPhysicalAcceptanceGranted'] = False

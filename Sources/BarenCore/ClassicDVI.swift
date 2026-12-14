@@ -5,7 +5,7 @@ import Foundation
 #endif
 
 extension PageDocument {
-    /// DVI v2 shipout of encoded glyphs, rules and typed dvips paths.
+    /// DVI v2 shipout of encoded glyphs, horizontal JFMs, rules and typed dvips paths.
     /// A driver operation with no equivalent in this writer is a diagnostic.
     public func classicDVI() throws -> Data {
         var writer = ClassicDVIWriter()
@@ -78,6 +78,12 @@ private struct ClassicDVIWriter {
         if let metrics = try physicalMetrics(font.name) {
             checksum = metrics.checksum
             designSize = metrics.designSizeSP
+        } else if JapaneseFontSelection.supportedNames.contains(font.name) {
+            let face = JapaneseFontSelection(name: font.name, sizeSP: font.size)
+            guard !face.vertical else { throw error("vertical Japanese font in horizontal DVI") }
+            let metrics = try face.metrics()
+            checksum = metrics.checksum
+            designSize = metrics.designSizeSP
         } else if let header = TextCompanion.dviHeaders[font.name] {
             checksum = header.checksum
             designSize = header.designSizeSP
@@ -137,8 +143,38 @@ private struct ClassicDVIWriter {
         ink = next
     }
 
+    private mutating func japaneseRun(_ glyph: GlyphRun, name: String) throws {
+        let face = JapaneseFontSelection(name: name, sizeSP: glyph.sizeSP)
+        guard JapaneseFontSelection.supportedNames.contains(name), !face.vertical,
+              glyph.sizeSP > 0, glyph.sizeSP < 1 << 27,
+              glyph.texFont == nil, glyph.texSlot == nil, glyph.glyphOffsetsSP == nil,
+              glyph.glyphMatrix == nil, (glyph.quarterTurns ?? .zero) == .zero,
+              glyph.link == nil, glyph.text.unicodeScalars.count == 1,
+              let scalar = glyph.text.unicodeScalars.first else {
+            throw error("unsupported horizontal Japanese glyph")
+        }
+        let unicode = Int(scalar.value)
+        let code = face.metricCode(unicode)
+        guard let slot = UInt16(exactly: code),
+              glyph.japaneseDVICharacter == (face.usesJIS ? code : nil),
+              glyph.inkOffsetSP != nil, face.inkOffset(for: unicode) != nil else {
+            throw error("invalid or unverified Japanese DVI character in " + name)
+        }
+        let dimensions = try face.metrics().dimensions(of: code, at: glyph.sizeSP)
+        try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
+        try select(Font(name: name, size: glyph.sizeSP))
+        // The selected VF applies the ink offset and outline scale. Position
+        // the character at its JFM origin, never at the displaced outline.
+        try move(glyph.xSP, glyph.ySP)
+        // pTeX and upTeX both use set2 here, even below character 256.
+        data.append(contentsOf: [129, UInt8(slot >> 8), UInt8(truncatingIfNeeded: slot)])
+        x += dimensions.widthSP
+        hyperref?.motion.advanceGlyph(widthSP: dimensions.widthSP)
+    }
+
     mutating func run(_ glyph: GlyphRun) throws {
-        guard glyph.japaneseFont == nil,
+        if let name = glyph.japaneseFont { return try japaneseRun(glyph, name: name) }
+        guard glyph.japaneseDVICharacter == nil, glyph.outlineSizeSP == nil,
               let font = glyph.texFont, let slot = glyph.texSlot else {
             throw error("expected an encoded Computer Modern glyph")
         }
@@ -380,6 +416,7 @@ private struct ClassicDVIWriter {
             var nextBox = 0
             var stack: [(last: Int, x: Int64, y: Int64, motion: Dvips600Motion)] = []
             for (index, step) in order.enumerated().dropFirst(prefixCount) {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
                 while nextBox < boxes.count, boxes[nextBox].first == index {
                     let box = boxes[nextBox]
                     guard let hyperref, index <= box.last, box.last <= (stack.last?.last ?? order.count - 1),
@@ -414,8 +451,14 @@ private struct ClassicDVIWriter {
                   paintedPaths.count == paths.count else { throw error("incomplete paint order") }
         } else {
             guard page.dviBoxRanges == nil else { throw error("DVI boxes require explicit paint order") }
-            for item in page.rules { try rule(item) }
-            for item in page.runs { try run(item) }
+            for (index, item) in page.rules.enumerated() {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                try rule(item)
+            }
+            for (index, item) in page.runs.enumerated() {
+                if index.isMultiple(of: 1024) { try JobDeadline.check() }
+                try run(item)
+            }
         }
         try setInk(nil, components: nil)
         data.append(140)
@@ -450,6 +493,7 @@ private struct ClassicDVIWriter {
         data.append(0)
         var previous: Int64 = -1
         for (index, item) in document.pages.enumerated() {
+            try JobDeadline.check()
             let start = Int64(data.count)
             try page(item, number: index + 1, previous: previous, headers: index == 0 ? headers : [],
                      pgfPrologs: index == 0 ? pgfPrologs : [], documentView: index == 0 ? documentView : nil,
