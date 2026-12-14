@@ -135,6 +135,29 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         }
     }
 
+    func testNewSubstitutionReextractsItsTargetButRepeatedSelectionKeepsIt() throws {
+        // See sub@sfcnt and do@subst@correction. Re-extraction updates
+        // the direct selector too, as observed with pLaTeX and upLaTeX.
+        for (first, next, last, expected) in [
+            ("n", "sl", "n", ["F-n:cmss10", "F-sl:cmss10 at 5.0pt", "F-n:cmss10 at 5.0pt"]),
+            ("sl", "n", "sl", ["F-sl:cmss10", "F-n:cmss10", "F-sl:cmss10"])
+        ] {
+            let doc = try compile(#"""
+            \DeclareFontFamily{OT1}{cmss}{}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->cmss10}{}
+            \DeclareFontShape{OT1}{cmss}{m}{sl}{<->ssub*cmss/m/n}{}
+            \newcommand\showface[1]{\usefont{OT1}{cmss}{m}{#1}\typeout{F-#1:\fontname\font}AB}
+            \begin{document}
+            \noindent\showface{\#(first)}
+            \DeclareFontShape{OT1}{cmss}{m}{n}{<->s*[.5]cmss10}{}
+            \showface{\#(next)}
+            \showface{\#(last)}
+            \end{document}
+            """#)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F-") }, expected)
+        }
+    }
+
     func testLocalDefaultAndLateBoundProgramSeeTheScaledInstance() throws {
         let doc = try compile(#"""
         \def\setting{\fontdimen2\font=.35em }

@@ -316,8 +316,9 @@ extension EngineJob {
 
     func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = []) throws -> NFSSPhysicalFont {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
-        // A new substitution key re-extracts the target even if its own
-        // selector was used before. A repeat of the same key does not.
+        // A new substitution key re-extracts and replaces the target
+        // selector even if its own key was used before. A repeat of the
+        // same key does not. See latex.ltx's do@subst@correction.
         if seen.isEmpty, let cached = selectedLatinFonts[key] { return cached }
         let result = try resolveLatinFont(descriptor, at: size, seen: seen)
         knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
