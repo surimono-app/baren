@@ -15,6 +15,34 @@ final class LatinModernTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex":source, "ot1lmr.fd": roman ?? self.roman], fontProfile: .computerModern)
     }
 
+    func testFallbackRatiosApplyOncePerUnlistedRequest() throws {
+        let src = #"""
+        \documentclass{baren}\makeatletter
+        \def\sample#1{\fontsize{#1}{15pt}\selectfont
+            $x_{i_j}\typeout{M:\tf@size/\sf@size/\ssf@size}$}
+        \begin{document}
+        \typeout{M:\defaultscriptratio/\defaultscriptscriptratio}
+        \sample{11}\def\defaultscriptratio{.8}\def\defaultscriptscriptratio{.6}
+        \sample{10}\sample{11}\sample{11.5}
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": src], fontProfile: .computerModern)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("M:") }, [
+            "M:.7/.5", "M:11/7.69997/5.5", "M:10/7/5", "M:11/7.69997/5.5", "M:11.5/9.20003/6.90007"
+        ])
+    }
+
+    func testExplicitMathSizesTakePrecedenceOverFallbackRatios() throws {
+        let src = #"""
+        \documentclass{baren}\makeatletter\DeclareMathSizes{11}{11}{8}{6}
+        \def\defaultscriptratio{.8}\def\defaultscriptscriptratio{.6}
+        \begin{document}\fontsize{11}{15pt}\selectfont
+        $x_{i_j}\typeout{M:\tf@size/\sf@size/\ssf@size}$\end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": src], fontProfile: .computerModern)
+        XCTAssertTrue(doc.messages.contains("M:11/8/6"))
+    }
+
     func testReadsPhysicalFontNamesAndUsesHalfOpenRanges() throws {
         let doc = try compile(#"A{\bfseries B}{\fontsize{10.99}{13}\selectfont C}{\fontsize{11}{13}\selectfont D}E"#)
         let runs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
