@@ -5,7 +5,7 @@
 // pdfLaTeX. A count alias has to share storage with e.g. \count193, including
 // assignment, grouping, expansion and arithmetic on either spelling.
 extension EngineJob {
-    static let standardClassDefinitions: String = {
+    static let standardClassDefinitions: (beforeTemplates: String, fromTemplates: String) = {
         var source = #"""
         % The pinned format starts with English hyphenation. Language-name
         % metadata is an ordinary macro, independent of the language register.
@@ -376,7 +376,7 @@ extension EngineJob {
                 source += "\\def\\the\(bare){\\@arabic\\\(name)}\\def\\p@\(bare){}\\def\\cl@\(bare){}"
             }
         }
-        return [
+        let beforeTemplates = [
             source,
             floatDefinitions,
             floatAllocationDefinitions,
@@ -414,6 +414,8 @@ extension EngineJob {
             explIntegerChainComparisonDefinitions,
             explKeyValueParserDefinitions,
             templateParserSupportDefinitions,
+        ].joined(separator: "\n")
+        let fromTemplates = [
             templateDeclarationDefinitions,
             templateRuntimeSupportDefinitions,
             templateCodeDefinitions,
@@ -427,6 +429,7 @@ extension EngineJob {
             referenceSocketDefinitions,
             formatInitializationDefinitions,
         ].joined(separator: "\n")
+        return (beforeTemplates, fromTemplates)
     }()
 
     func cancelHeadingEveryPar() {

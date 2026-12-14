@@ -102,17 +102,9 @@ final class TemplateDeclarationTests: XCTestCase {
         }
     }
 
-    func testTokenReplacementKeepsExplicitUnsupportedBoundaries() throws {
-        let cases = [
-            "unsupported-token-replacement.tex": "outside template colon normalization",
-            "unsupported-colon-hook.tex": "pending assignment hook"
-        ]
-        for (name, reason) in cases {
-            XCTAssertThrowsError(try Baren.compileProject(entry: "main.tex",
-                files: ["main.tex": input(name), "probe.cls": ""])) { error in
-                XCTAssertTrue(String(describing: error).contains(reason), String(describing: error))
-            }
-        }
+    func testTokenReplacementAndPendingAssignmentCompareWithOriginal() throws {
+        try compare("unsupported-token-replacement.tex")
+        try compare("unsupported-colon-hook.tex")
     }
 
     // Keep the previously unsupported input and its original observation

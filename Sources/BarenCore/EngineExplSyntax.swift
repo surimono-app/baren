@@ -104,24 +104,6 @@ extension EngineJob {
         try push([controlToken(matches ? "@firstoftwo" : "@secondoftwo")])
     }
 
-    func mapTokenListInline() throws {
-        let input = try argument(), body = try argument()
-        try validateBody(body, parameters: 1)
-        let mapped = try scanArgument(input) {
-            var calls: [TeXToken] = []
-            while let token = try raw() {
-                if token.symbol.category == 10 { continue }
-                try push([token])
-                let item = try argument()
-                let call = try replacingParameters(in: body, arguments: [item])
-                guard calls.count + call.count <= 250_000 else { throw fail("Token-list map exceeds token limit") }
-                calls.append(contentsOf: call)
-            }
-            return calls
-        }
-        try push(mapped)
-    }
-
     func requireFreeExplControl(_ token: TeXToken) throws {
         let symbol = try definitionTarget(token)
         if isDefined(symbol) && primitiveName(token) != "relax" {
@@ -188,7 +170,7 @@ extension EngineJob {
     \long\def\baren@strhead#1~{\baren@strfirst#1{~}}
     \long\def\baren@strfirst#1#2\baren@strstop{#1}
     \def\str_head:N#1{\expandafter\str_head:n\expandafter{#1}}
-    \protected\def\tl_map_inline:Nn#1{\expandafter\tl_map_inline:nn\expandafter{#1}}
+
     \long\def\str_if_eq:eeTF#1#2{\expanded{\noexpand\str_if_eq:nnTF{#1}{#2}}}
     \long\def\str_if_eq:eeT#1#2#3{\str_if_eq:eeTF{#1}{#2}{#3}{}}
     \long\def\str_if_eq:eeF#1#2{\str_if_eq:eeTF{#1}{#2}{}}
@@ -230,7 +212,7 @@ extension EngineJob {
     \cs_generate_variant:Nn\tl_to_str:n{V}
     \protected\def\ExpandArgs#1{\csname exp_args:N#1\endcsname}
     \let\exp_args:Nnnv\baren@expnnv
-    \protected\def\tl_map_inline:nn{\baren@maptl}
+
     \protected\def\clist_map_inline:nn{\baren@mapclist}
     \protected\long\def\tl_put_left:Nn#1#2{\edef#1{\unexpanded{#2}\unexpanded\expandafter{#1}}}
     \protected\long\def\tl_gput_right:Nn#1#2{\xdef#1{\unexpanded\expandafter{#1}\unexpanded{#2}}}
@@ -595,8 +577,8 @@ extension EngineJob {
     \long\def\exp_args:No#1#2{\expandafter#1\expandafter{#2}}
     \long\def\exp_args:Nc#1#2{\expandafter#1\csname#2\endcsname}
     \protected\long\def\exp_args:Nxx#1#2#3{\use:x{\noexpand#1{#2}{#3}}}
-    \protected\long\def\tl_if_eq:nnTF#1#2{\begingroup\tl_set:Nn\baren@tlleft{#1}\tl_set:Nn\baren@tlright{#2}\ifx\baren@tlleft\baren@tlright\endgroup\expandafter\@firstoftwo\else\endgroup\expandafter\@secondoftwo\fi}
-    \protected\long\def\tl_if_eq:nnT#1#2#3{\tl_if_eq:nnTF{#1}{#2}{#3}{}}
+    % Protected token-list comparisons are installed with the equality module.
+
     \protected\def\clist_map_variable:nNn{\baren@mapclistvar}
     \cs_generate_variant:Nn\tl_trim_spaces:n{o}
     \cs_generate_variant:Nn\clist_map_inline:nn{V}
