@@ -316,6 +316,22 @@ final class ControlNameFragmentTests: XCTestCase {
         }
     }
 
+    func testStoredSuppressionIsNotAnUntouchedTerminator() throws {
+        var marked = stop
+        marked.protected = true
+        let macro = try prepared(chars("prefix") + first, args: [[marked]])
+        let frame = try XCTUnwrap(macro.frames.last)
+        let saved = frame.token(at: frame.tokenCount - 1)
+        XCTAssertEqual(saved.symbol, stop.symbol)
+        XCTAssertFalse(saved.protected)
+        XCTAssertTrue(saved.storedAfterNoexpand)
+        XCTAssertFalse(stop.storedAfterNoexpand)
+        let before = macro.steps
+        XCTAssertEqual(try macro.scanControlName(deferBranchAt: nil).symbol, .control("prefix"))
+        XCTAssertEqual(macro.steps - before, 2)
+        XCTAssertEqual(macro.point, stop.point)
+    }
+
     func testMarkedTerminatorsStillGoThroughTheIndividualReader() throws {
         var protected = stop, frozen = stop, alignment = stop, spelled = stop
         protected.protected = true

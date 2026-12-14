@@ -2216,7 +2216,7 @@ final class EngineJob {
                 if next < frame.tokenCount, count < Self.cancellationInterval,
                    !hasDefinedOuterMacro, steps + 1 < stepLimit {
                     let end = frame.token(at: next)
-                    if end.symbol == .control("endcsname"), !end.protected, !end.frozenRelax,
+                    if end.symbol == .control("endcsname"), !end.protected, !end.storedAfterNoexpand, !end.frozenRelax,
                        !end.alignmentEnd, end.alignmentRead == 0, end.spelling == .single,
                        isOriginalPrimitive(end) {
                         frame.cursor = next + 1

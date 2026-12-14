@@ -283,6 +283,9 @@ struct TeXToken: Sendable {
     var point: SourcePoint
     var protected = false
     var frozenRelax = false
+    // Storage removes the expansion effect. It does not certify an operand
+    // as an untouched terminator for the literal control-name reader.
+    private(set) var storedAfterNoexpand = false
 
     // A noexpand marker changes the command for one read. TeX stores only
     // the token identity in an argument, a replacement or backed-up input.
@@ -294,6 +297,7 @@ struct TeXToken: Sendable {
         case .control, .active:
             var token = self
             token.protected = false
+            token.storedAfterNoexpand = true
             return token
         default: return self
         }
