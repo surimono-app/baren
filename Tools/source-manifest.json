@@ -1198,8 +1198,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 129826,
-      "sha256": "b5d0e5e06430a1d498ef92917a93b6862020953d5595b5f4e0ad1be759851625",
+      "bytes": 130011,
+      "sha256": "11ed67c07b65a219676a47b364c065b96a3f35f80c9efc7cc005589c566e8381",
       "mode": "100644"
     },
     {
@@ -1672,8 +1672,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFormatRegisters.swift",
-      "bytes": 6599,
-      "sha256": "4edf138463c23719dba3985db436d4316d1b341469f445e52d4d81bf3c967e7b",
+      "bytes": 6926,
+      "sha256": "8bb059278943c5f9427820046074510e8f6c714e4109bb0f3fc39c32f7274f0d",
       "mode": "100644"
     },
     {
@@ -6148,8 +6148,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OutputFormatRegisterTests.swift",
-      "bytes": 4859,
-      "sha256": "7182fefea6043d251741444f42d5240573de74077b752fb8cc0f258066fa74ce",
+      "bytes": 6947,
+      "sha256": "5e84160c6c07de500f0ac1579cb3c69dca2faaf21c023dc197a1ea889666536c",
       "mode": "100644"
     },
     {
@@ -27120,6 +27120,18 @@
       "path": "Tests/Fixtures/output-format-registers/main.tex",
       "bytes": 1875,
       "sha256": "882acdb7c2ae9100c8168ea807b48bc057690fc5523e46bac50b4a45bcba34a7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/output-format-registers/wrapped-clear.tex",
+      "bytes": 349,
+      "sha256": "6616781e6181f7191b0fb8e3c9cfcc9583b658e80f399c080ba372a8e047202a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/output-format-registers/wrapped-clear.txt",
+      "bytes": 268,
+      "sha256": "b4306bfd129da753deeb5315f75e8a4bfc22391093e4b27df19649c5413533bb",
       "mode": "100644"
     },
     {

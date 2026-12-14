@@ -3,6 +3,40 @@ import XCTest
 @testable import BarenCore
 
 final class OutputFormatRegisterTests: XCTestCase {
+    func testPreambleColumnDimensionsAndTabRegistersMatchTheFormat() throws {
+        let source = #"""
+        \makeatletter
+        \typeout{REG:\the\vsize/\the\@colht/\the\@colroom}
+        \documentclass{baren}\makeatletter
+        {\@colht=45pt\@colroom=36pt\typeout{REG:\the\dimen134/\the\dimen135}}
+        \typeout{REG:\the\dimen134/\the\dimen135}
+        \typeout{REG:\meaning\@nxttabmar/\meaning\@curtabmar/\meaning\@curtab/\meaning\@hightab/\meaning\@tabpush}
+        \typeout{REG:\the\@nxttabmar/\the\@curtabmar/\the\@curtab/\the\@hightab/\the\@tabpush}
+        \count157=4 {\advance\@curtab\@ne\typeout{REG:\the\count157}}
+        \typeout{REG:\the\@curtab}
+        \@nxttabmar=1\@curtabmar=2\@hightab=5\@tabpush=6
+        \typeout{REG:\the\count155/\the\count156/\the\count157/\the\count158/\the\count159}
+        \begin{document}A\end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source])
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("REG:") }, [
+            "REG:1000.0pt/1000.0pt/1000.0pt", "REG:45.0pt/36.0pt", "REG:1000.0pt/1000.0pt",
+            #"REG:\count155/\count156/\count157/\count158/\count159"#,
+            "REG:0/0/0/0/0", "REG:5", "REG:4", "REG:1/2/4/5/6"
+        ])
+    }
+
+    func testWrappedClearPageBeforeDocumentUsesFormatRoomThenClassHeight() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Fixtures/output-format-registers")
+        let expected = try String(contentsOf: root.appendingPathComponent("wrapped-clear.txt"), encoding: .utf8)
+            .split(separator: "\n").map(String.init)
+        let out = try Baren.compileProject(entry: "wrapped-clear.tex", root: root,
+            texmf: ReferenceTeX.current.distribution(), fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(out.document.messages.filter { $0.hasPrefix("BAROUT:") }, expected)
+        XCTAssertEqual(out.document.pages.map { $0.runs.map(\.text).joined() }, ["ABC"])
+    }
+
     func testOutputFormatAliasesAndScopedPlacementMatchPinnedLaTeX() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/output-format-registers")

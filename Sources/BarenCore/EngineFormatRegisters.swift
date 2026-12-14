@@ -32,6 +32,11 @@ extension EngineJob {
         state.counts[19] = 2
         state.definitions[.control("g__kernel_target_int")] = .countRegister(133)
         state.counts[133] = 0
+        // Tab-stop registers allocated by the pinned format. Array
+        // preamble callbacks can also address them by number.
+        for (offset, name) in ["@nxttabmar", "@curtabmar", "@curtab", "@hightab", "@tabpush"].enumerated() {
+            state.definitions[.control(name)] = .countRegister(155 + offset)
+        }
         state.definitions[.control("l@nohyphenation")] = .characterConstant(2)
         state.definitions[.control("@raw@classoptionslist")] = .alias(.control("relax"))
         state.definitions[.control("l_keys_choice_int")] = .countRegister(39)

@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\edef\KeepOutput{\the\output}
+\output={\typeout{BAROUT:A=\the\outputpenalty,C=\the\@colroom,H=\the\@colht,T=\the\textheight,V=\the\vsize,B=\the\baselineskip}\ifnum\outputpenalty=2 \errmessage{pfbreak}\else\KeepOutput\fi}
+\onecolumn
+\makeatother
+\begin{document}\noindent ABC\par\end{document}
