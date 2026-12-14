@@ -300,7 +300,8 @@ final class PGFTextBoxTests: XCTestCase {
     }
 
     func testSuspendedTextColorDoesNotChangeOtherGraphicsStates() throws {
-        let label = start + draw("1 0 0 setrgbcolor") + suspend + "A" + draw(".25 setgray") + "B" + resume
+        let label = start + draw("1 0 0 setrgbcolor") + suspend + "A" + resume
+            + suspend + draw(".25 setgray") + "B" + resume
             + draw("0 0 moveto 8 0 lineto pgfstr") + end + "C"
         let page = try compile(label).pages[0]
         XCTAssertEqual(page.runs.map(\.fillRGB), [0xff0000,0x404040,nil])
@@ -309,6 +310,24 @@ final class PGFTextBoxTests: XCTestCase {
             XCTAssertThrowsError(try compile(start + suspend + draw(op) + "A" + resume + end), op)
         }
         XCTAssertThrowsError(try compile(draw("0 setgray") + "A"))
+    }
+
+    func testUnflushedDVIPSColorIsRejectedAfterTextBoxPaint() throws {
+        let rotate = "[.8 .6 -.6 .8 2 3] concat"
+        for label in ["A" + draw(".25 setgray") + "B", draw("1 0 0 setrgbcolor") + "A" + draw("0 setgray")] {
+            XCTAssertThrowsError(try compile(picture(label, transform: rotate))) { error in
+                XCTAssertTrue(String(describing: error).contains("PostScript color after PGF text-box material"))
+            }
+        }
+        XCTAssertThrowsError(try compile(picture(#"\vrule width1pt height1pt"# + draw("0 setgray")))) { error in
+            XCTAssertTrue(String(describing: error).contains("PostScript color after PGF text-box material"))
+        }
+        let nested = start + suspend + "N" + resume + end
+        let outer = try compile(picture(nested + draw(".25 setgray") + "A")).pages[0]
+        XCTAssertEqual(outer.runs.map(\.fillRGB), [0, 0x404040])
+        XCTAssertThrowsError(try compile(picture("P" + nested + draw("0 setgray") + "Q")))
+        let page = try compile(picture(draw(".25 setgray") + "AB", transform: rotate)).pages[0]
+        XCTAssertEqual(page.runs.map(\.fillRGB), [0x404040, 0x404040])
     }
 
     func testObliqueBoxesRejectUnrepresentedMarksAndDoNotAbsorbShear() throws {

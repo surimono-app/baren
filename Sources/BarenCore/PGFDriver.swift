@@ -70,6 +70,7 @@ struct PGFDriver {
         var width = 1.0, miterLimit = 10.0, dashPhase = 0.0
         var dash: [Double] = []
         var cap = 0, join = 0
+        var textBoxPainted = false
     }
     private var objects: [Int: [PGFCommand]] = [:]
     private var state = Graphics()
@@ -174,6 +175,7 @@ struct PGFDriver {
                         page.runs[step.index] = try textBoxTransform().glyph(run)
                     }
                     page.runs[step.index].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
+                    if textBoxStage == .text { state.textBoxPainted = true }
                 } else { page.runs[step.index].setInk(entryInk) }
                 painted.append(step)
                 continue
@@ -219,6 +221,7 @@ struct PGFDriver {
                     }
                     rules[ruleIndices[step.index]] = try textBoxTransform().rule(marker)
                     rules[ruleIndices[step.index]].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
+                    if textBoxStage == .text { state.textBoxPainted = true }
                 } else { rules[ruleIndices[step.index]].setInk(entryInk) }
                 painted.append(PaintStep(kind: "rule", index: ruleIndices[step.index]))
                 continue
@@ -278,6 +281,7 @@ struct PGFDriver {
             case .end:
                 if picture, textBoxStage == .needsSectionEnd, section {
                     section = false
+                    state.textBoxPainted = false
                     textBoxStage = .text
                 } else {
                     guard section, !picture, nestedInitialState == nil else { throw error("Unbalanced PGF section") }
@@ -302,6 +306,11 @@ struct PGFDriver {
                 // this color, is restored by pgfr. Drawing still needs a section.
                 if !section, picture, textBoxStage == .text, commands.count == 1,
                    case .color(let color) = commands[0] {
+                    // A bare ps:: writes into dvips' stream without flushing
+                    // pending DVI characters. Only accept it before any ink.
+                    guard !state.textBoxPainted else {
+                        throw error("PostScript color after PGF text-box material is unsupported")
+                    }
                     state.rgb = color
                     continue
                 }
