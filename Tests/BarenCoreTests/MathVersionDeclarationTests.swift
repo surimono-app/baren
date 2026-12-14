@@ -52,6 +52,19 @@ final class MathVersionDeclarationTests: XCTestCase {
         }
     }
 
+    func testPrimitiveEndCanTerminateAMathTokenScan() throws {
+        let doc = try compile(#"""
+        \let\saved\@@end\typeout{T:\meaning\saved}
+        \ifx\end\@@end\typeout{T:wrong}\fi
+        \outer\def\finish{\@@end}
+        \def\scan#1{\ifx#1\saved\typeout{T:stop}\else\typeout{T:wrong}\fi}
+        """#, #"{}A\expandafter\scan\finish B"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("T:") }, [#"T:\end"#, "T:stop"])
+        XCTAssertThrowsError(try compile("", #"{}A\@@end B"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Direct execution of the TeX end primitive"), "\($0)")
+        }
+    }
+
     func testVersionCanOverrideOnlyOperatorsAndRestoreItsParent() throws {
         let doc = try compile(#"""
         \DeclareMathVersion{roman}

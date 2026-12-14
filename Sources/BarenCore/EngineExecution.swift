@@ -46,7 +46,7 @@ extension EngineJob {
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
-        "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
+        "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","@@end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","baren@addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
@@ -1563,6 +1563,8 @@ extension EngineJob {
             emit(.normalFontSize(size))
             emit(.normalRunningFont(try runningFont(at: normalRunningRequestSP).face))
             if state.pageStyle == .headings { try selectSlantedRunningFont() }
+        case "@@end":
+            throw fail("Direct execution of the TeX end primitive is unsupported")
         case "end":
             if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()
