@@ -341,7 +341,7 @@ extension EngineJob {
             // Append new definitions so existing source maps keep their line numbers.
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
-            leaderFills, shipout, textFamilies, lineBreaks].joined(separator: "\n")
+            leaderFills, shipout, textFamilies, lineBreaks, EngineJob.explBoxDefinitions].joined(separator: "\n")
         let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
         kernel.frames.append(TeXFrame(reader, restoreAt: nil))
         while let token = try kernel.raw() {

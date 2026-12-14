@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 45172,
-      "sha256": "af47fb37a877ec4caf8c44ddd1c45fdde885a65a64112bb9faed08ef08d7b3b9",
+      "bytes": 45477,
+      "sha256": "2e17f0630c120a74dccafecefb82903f4ff11fe73b9fb0068559408b6bacd35e",
       "mode": "100644"
     },
     {
@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 31257,
-      "sha256": "650a330a713a4b536b239dc3167f34014d18c4324470561340e2202dff9a73bc",
+      "bytes": 31287,
+      "sha256": "54492ba518f9d34380024bb5c3e5dda7a10165f692006b1aa67ec570e86eef27",
       "mode": "100644"
     },
     {
@@ -1356,6 +1356,12 @@
       "path": "Sources/BarenCore/EngineExplBoolean.swift",
       "bytes": 4771,
       "sha256": "408f0746e409035cd9b86f6473bd0bb8a135b7082cfc02d70627dcb76e62cdd3",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplBoxes.swift",
+      "bytes": 4761,
+      "sha256": "f5a63356402d5b143a98b2e70a9e1b4ca9c42da791112d303144e185f76c44cb",
       "mode": "100644"
     },
     {
@@ -5100,6 +5106,12 @@
       "path": "Tests/BarenCoreTests/ExplBoolLazyTests.swift",
       "bytes": 3052,
       "sha256": "d2a848fa9e55e034e81915bfe030146a64a4c115ef515aaf7e294922d7afc512",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplBoxTests.swift",
+      "bytes": 6177,
+      "sha256": "abffeb64921f8aa883d690584376336aaf92d452de79c7fc1ee067abf6374599",
       "mode": "100644"
     },
     {
