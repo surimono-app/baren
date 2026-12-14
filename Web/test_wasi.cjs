@@ -62,6 +62,12 @@ test('pdfTeX converts a bounded EPS in memory and never accepts arbitrary stream
     assert.deepEqual(document.inputs, ['main.tex','bar.eps']);
     assert.deepEqual(document.pages[0].paintOrder.map(step => step.kind), ['run','path','run']);
     assert.equal(auxiliary.files['bar-eps-converted-to.pdf'], undefined);
+    const clipped = await run(source.replace(String.raw`\pdfrefximage\pdflastximage`,
+      String.raw`\setbox0=\hbox{\kern-2pt\pdfrefximage\pdflastximage}\wd0=10pt\pdfxform0\pdfrefxform\pdflastxform`));
+    const crop = clipped.document.pages[0].paths[0];
+    assert.equal(crop.clips.length, 2);
+    const left = clip => clip.segments[0].pointsSP[0];
+    assert.equal(left(crop.clips[0]) - left(crop.clips[1]), 2 * 65536);
     await assert.rejects(run(source.replace('repstopdf', 'other')), /Shell write stream is unavailable/);
   });
 

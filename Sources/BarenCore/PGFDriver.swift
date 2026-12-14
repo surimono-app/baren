@@ -237,7 +237,7 @@ struct PGFDriver {
             switch special.body {
             case .pageTransform: break // Resolved after vector paths have been painted.
             case .pdfImage(let image):
-                guard let commands = image.vector else { throw error("Unexpected raster image in drawing pass") }
+                guard let commands = image.vectorPlacement else { throw error("Unexpected raster image in drawing pass") }
                 let count = paths.count
                 try drawPDF(commands, at: marker, paths: &paths)
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }

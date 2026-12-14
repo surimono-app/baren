@@ -21,6 +21,17 @@ struct PDFImageBox: Sendable, Equatable {
     var baseline: Int64 = 0
     var clips = false
     var vector: [PDFDrawing]? = nil
+
+    /// A form's clip belongs to the form, not to the image inside it.
+    /// Convert the downward TeX baseline offset to upward PDF coordinates.
+    var vectorPlacement: [PDFDrawing]? {
+        guard let vector, clips else { return vector }
+        let unit = PGFDriver.spPerBP
+        let frame = [Double(height) / unit, Double(width) / unit, 0, 0]
+        let offset = [1, 0, 0, 1, Double(left) / unit, -Double(baseline) / unit]
+        return [.save, .geometry(.rectangle(frame)), .clip(evenOdd: false), .geometry(.newPath),
+                .geometry(.transform(offset))] + vector + [.restore]
+    }
 }
 
 struct PDFImageStore {
@@ -115,14 +126,15 @@ extension EngineJob {
         let page = try layout.storedBoxPage(box, role: "body")
         guard page.runs.isEmpty, page.anchors.isEmpty, page.paths?.isEmpty != false,
               page.rules.count == 1, let marker = page.rules.first,
-              case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips, inner.vector == nil,
+              case .pdfImage(let inner)? = marker.pgf?.body, !inner.clips,
               page.paintOrder?.allSatisfy({ $0.kind == "rule" && $0.index == 0 }) != false else {
-            throw fail("Only one untransformed RGB PNG is supported in a PDF form", at: point)
+            throw fail("Expected one untransformed RGB PNG or converted EPS image in a PDF form", at: point)
         }
         takeBox(index)
         pdfImages.forms[id] = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
                                          pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
-                                         left: marker.xSP, baseline: marker.ySP, clips: true)
+                                         left: marker.xSP, baseline: marker.ySP, clips: true,
+                                         vector: inner.vector)
         pdfImages.lastForm = id
     }
 

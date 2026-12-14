@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 55688,
-      "sha256": "a30fd26168ea46b740829ead175244a1ca269ec057dd71f2777de295624e8ff4",
+      "bytes": 55855,
+      "sha256": "4896efb53e91f90d0f9f539c4121978ecc28d0dbc1d2247c8d846bf000920027",
       "mode": "100644"
     },
     {
@@ -1960,8 +1960,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFImages.swift",
-      "bytes": 7479,
-      "sha256": "cd7ba7632c8b886a51d9a060b25a156448f338174132f6096785d9cdf87e72b8",
+      "bytes": 8141,
+      "sha256": "fe50c647adfe759b260d4c8fb88ce0116a46e200b223995b74cecaf673921a69",
       "mode": "100644"
     },
     {
@@ -2674,8 +2674,8 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 32992,
-      "sha256": "f00e9c3aec4d189d0559fb5b6e27a0683df2d888191b2dcb25653265ec7c9dc6",
+      "bytes": 33001,
+      "sha256": "caaf20442837fdfe9b785b72382f0345073cdad03ac5d019bad15c9db2f34ace",
       "mode": "100644"
     },
     {
@@ -6394,8 +6394,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFImageTests.swift",
-      "bytes": 11549,
-      "sha256": "2161f868d4c46335f9167ca8eaee61babf73af61a3a319581318c72c08a6b1c4",
+      "bytes": 14848,
+      "sha256": "ed1743a0f30adc93c3e06363f5ea39221d014ba5f735e40b89aaa315d3b27461",
       "mode": "100644"
     },
     {
@@ -38524,8 +38524,8 @@
     },
     {
       "path": "Web/test_wasi.cjs",
-      "bytes": 12211,
-      "sha256": "dda0230b2e9c201c74350875e5f5d84e9ed5a2eec4762127f062c1765a61ec9b",
+      "bytes": 12635,
+      "sha256": "447618dd7fbf527805fa72463532892ba0d83b3d2fbb055790117800d00affb7",
       "mode": "100644"
     },
     {

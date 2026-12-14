@@ -71,6 +71,70 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    private func vectorForm(_ body: String) throws -> PageDocument {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \immediate\write18{repstopdf --outfile=tile-eps-converted-to.pdf tile.eps}
+        \pdfximage{tile-eps-converted-to.pdf}
+        """# + "\n" + body + "\n" + #"\end{document}"#
+        let eps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: -2 3 40 31\n0 setgray -2 3 42 28 rectfill\n%%EOF"
+        return try Baren.compileProject(entry: "main.tex", files: ["main.tex": source, "tile.eps": eps],
+                                        engineProfile: .pdfTeX).document
+    }
+
+    func testVectorFormClipsBeforeMovingTheSourceAndRestoresTheFrame() throws {
+        let doc = try vectorForm(#"""
+        \setbox0=\hbox{\kern-2pt\lower3pt\hbox{\pdfrefximage1}}
+        \wd0=12pt\ht0=5pt\dp0=0pt\immediate\pdfxform0
+        \ifvoid0\typeout{FORM=\the\pdflastxform}\fi
+        \noindent\pdfrefxform2 Z\pdfrefximage1
+        """#)
+        XCTAssertTrue(doc.messages.contains("FORM=2"))
+        let page = try XCTUnwrap(doc.pages.first)
+        let paths = try XCTUnwrap(page.paths)
+        XCTAssertEqual(page.paintOrder?.map(\.kind), ["path", "run", "path"])
+        XCTAssertEqual(paths.map { $0.clips.count }, [2, 1])
+        let z = try XCTUnwrap(page.runs.first)
+        let unit: Int64 = 65_536, x = z.xSP - 12 * unit, y = z.ySP
+        let outer = paths[0].clips[0].segments
+        XCTAssertEqual(outer[0].pointsSP, [x, y])
+        XCTAssertEqual(outer[2].pointsSP, [z.xSP, y - 5 * unit])
+        let corner = [x - 2 * unit, y + 3 * unit]
+        XCTAssertEqual(paths[0].clips[1].segments.first?.pointsSP, corner)
+        XCTAssertEqual(paths[0].segments.first?.pointsSP, corner)
+        XCTAssertEqual(paths[1].segments.first?.pointsSP, [z.xSP + z.advanceSP, y])
+        XCTAssertNil(doc.rasterImages)
+    }
+
+    func testVectorFormRotatesTheCropAndTheRaisedImageTogether() throws {
+        let doc = try vectorForm(#"""
+        \setbox0=\hbox{\kern-2pt\raise1pt\hbox{\pdfrefximage1}}
+        \wd0=12pt\ht0=5pt\dp0=0pt\pdfxform0
+        \setbox0=\hbox to0pt{\pdfrefxform2\hss}
+        \noindent\pdfsave\pdfsetmatrix{0 1 -1 0}\copy0\pdfrestore\box0 Z
+        """#)
+        let z = try XCTUnwrap(doc.pages.first?.runs.first)
+        let paths = try XCTUnwrap(doc.pages.first?.paths)
+        XCTAssertEqual(paths.map { $0.clips.count }, [2, 2])
+        let unit: Int64 = 65_536, x = z.xSP, y = z.ySP
+        XCTAssertEqual(paths[0].clips[0].segments[2].pointsSP, [x - 5 * unit, y - 12 * unit])
+        XCTAssertEqual(paths[0].clips[1].segments[0].pointsSP, [x - unit, y + 2 * unit])
+        XCTAssertEqual(paths[0].segments.first?.pointsSP, [x - unit, y + 2 * unit])
+        XCTAssertEqual(paths[1].segments.first?.pointsSP, [x - 2 * unit, y - unit])
+    }
+
+    func testVectorFormRejectsNestedOrMixedMaterial() throws {
+        for box in [#"\pdfrefximage1\pdfrefximage1"#, #"\pdfrefximage1 X"#,
+                    #"\pdfrefximage1\special{other}"#] {
+            XCTAssertThrowsError(try vectorForm(#"\setbox0=\hbox{"# + box + #"}\pdfxform0 X"#))
+        }
+        XCTAssertThrowsError(try vectorForm(#"""
+        \setbox0=\hbox{\pdfrefximage1}\pdfxform0
+        \setbox2=\hbox{\pdfrefxform2}\pdfxform2 X
+        """#))
+    }
+
     func testFormConsumesItsBoxAndClipsInTheLocalFrame() throws {
         let doc = try compile(#"""
         \pdfximage{tile.png}
