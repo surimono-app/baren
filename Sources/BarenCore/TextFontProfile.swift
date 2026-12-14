@@ -98,6 +98,7 @@ struct StockTextFace {
     let metrics: TeXFontMetrics
     static let catalog: Result<[String: StockTextFace], Error> = Result {
         let sources: [(String, [UInt8])] = ECTextFonts.sources + [
+            (TXTextRing.font, TXTextRing.metrics),
             ("eurm5", PackageResources.eurm5_tfm),
             ("eurm7", PackageResources.eurm7_tfm),
             ("eurm10", PackageResources.eurm10_tfm),
@@ -229,6 +230,7 @@ struct StockTextFace {
         if cork, let slot = CorkText.slot(for: scalar) { byte = slot }
         else if (32...126).contains(scalar.value) { byte = UInt8(scalar.value) }
         else { throw BarenError("Unsupported physical text input in " + name) }
+        guard name != TXTextRing.font else { throw BarenError("TX symbols require an explicitly supported slot") }
         guard !Self.amsTextNames.contains(name) else {
             throw BarenError("AMSa text requires an explicitly supported symbol slot")
         }

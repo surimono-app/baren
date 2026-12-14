@@ -27,6 +27,7 @@ public struct OT1TextAccent: Sendable {
     ]
 
     func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+        guard face != TXTextRing.face else { throw BarenError("OT1 accents cannot use a TX symbol font") }
         if case .computerModern(let name) = face, StockTextFace.amsTextNames.contains(name) {
             throw BarenError("OT1 accent or symbol cannot use an AMSa font")
         }

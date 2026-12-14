@@ -55,12 +55,14 @@ extension EngineJob {
 
     private enum ConditionalFont {
         case latin(TeXFontMetrics?)
+        case txSymbols
         case japanese(JapaneseFontSelection)
     }
 
     private func conditionalFont() throws -> ConditionalFont {
         let token = try expandedOperand("font identifier", deferBranchAt: conditions.count)
         if case .textFont(let font)? = getMeaning(token) {
+            if font.name == TXTextRing.font { return .txSymbols }
             return try .latin(physicalFont(font.name).metrics)
         }
         if engineProfile.isJapanese {
@@ -72,7 +74,9 @@ extension EngineJob {
             }
         }
         switch primitiveName(token) {
-        case "font": return try .latin(selectedTextFont().metrics)
+        case "font":
+            let current = try selectedTextFont()
+            return current.name == TXTextRing.font ? .txSymbols : .latin(current.metrics)
         case "nullfont": return .latin(nil)
         case "textfont", "scriptfont", "scriptscriptfont":
             return try .latin(selectedMathFamily(primitiveName(token)!, depth: conditions.count)?.metrics)
@@ -140,6 +144,10 @@ extension EngineJob {
                     } else {
                         truth = (-types...0xFFFFFF).contains(code)
                     }
+                case .txSymbols:
+                    // The original font contains 0...127. Rendering remains
+                    // a separate operation and diagnoses unsupported slots.
+                    truth = try eightBitCharacterCode(deferBranchAt: conditions.count) < 128
                 case .latin(let metrics):
                     let code = try eightBitCharacterCode(deferBranchAt: conditions.count)
                     truth = metrics?.width(of: UInt8(code), at: 65536) != nil

@@ -182,7 +182,8 @@ extension EngineJob {
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
         if Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern &&
             ((encoding == "T1" && Self.isStockTextFamily(family)) || textShapeSpecification(descriptor) != nil)) {
-            let encodingSupported = encoding == "OT1" && !["msa", "eur", "ppl"].contains(family) ||
+            let encodingSupported = descriptor == "OMS/txsy/m/n" ||
+                encoding == "OT1" && !["msa", "eur", "ppl", TXTextRing.font].contains(family) ||
                 encoding == "T1" && (["ptm", "ppl"].contains(family) || Self.isStockTextFamily(family)) ||
                 encoding == "U" && ["msa", "eur"].contains(family)
             guard fontProfile == .computerModern, encodingSupported else { throw fail("Font family " + family + " requires a supported stock text encoding") }

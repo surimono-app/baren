@@ -48,7 +48,8 @@ extension EngineJob {
     }
 
     static func hasDeclaredFontFamily(_ family: String) -> Bool {
-        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "cmtt" || family == "msa" || family == "eur"
+        isLatinModernFamily(family) || family == "ptm" || family == "ppl" || family == "cmtt" ||
+            family == "msa" || family == "eur" || family == TXTextRing.font
     }
 
     static func isStockTextFamily(_ family: String) -> Bool {
@@ -61,6 +62,12 @@ extension EngineJob {
     }
 
     func declaredTextFace(_ physical: String, family: String) throws -> BarenFontFace {
+        if family == TXTextRing.font || physical == TXTextRing.font {
+            guard family == TXTextRing.font, physical == TXTextRing.font else {
+                throw fail("Unavailable TX symbol font mapping")
+            }
+            return .computerModern(physical)
+        }
         if family == "eur" {
             guard EulerRomanText.names.contains(physical) else { throw fail("Unavailable Euler Roman font: " + physical) }
             return .computerModern(physical)

@@ -549,7 +549,7 @@ extension EngineJob {
                 throw fail("Math character outside a supported math list")
             case .characterConstant(let code):
                 guard !globalNext && !longNext && !protectedNext && !outerNext else { throw fail("Invalid prefix before a character") }
-                if try writeAMSTextSlot(code, at: t.point) { return }
+                if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) { return }
                 if try writeEulerTextSlot(code, at: t.point) { return }
                 if try writeCorkSlot(code, at: t.point) { return }
                 if code == 32 { try writeLiteralSpace(at: t.point) }
@@ -723,7 +723,7 @@ extension EngineJob {
             assign(target, .japaneseCharacterConstant(code), global: global)
         case "char":
             let code = try integer()
-            if try writeAMSTextSlot(code, at: t.point) { return }
+            if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) { return }
             if try writeEulerTextSlot(code, at: t.point) { return }
             if try writeCorkSlot(code, at: t.point) { return }
             let unicode = engineProfile == .pTeX && code > 255 ? PTeXCharacters.convert(code, using: "toucs") : code
