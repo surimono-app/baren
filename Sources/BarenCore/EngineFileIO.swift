@@ -339,7 +339,9 @@ extension EngineJob {
             guard number != 18 else { throw fail("Shell write stream is unavailable") }
             let opening = try expandedOperand("opening brace of write")
             try expect(opening, 1, "opening brace of write")
-            operation = try .write(number, groupBody())
+            // Both immediate and deferred writes first scan an unexpanded
+            // token list. Expansion is a separate read even for \immediate.
+            operation = try .write(number, groupBody(storing: true))
         default: throw fail("Expected openout, write or closeout")
         }
         return try fileOperation(operation, immediate: immediate, at: source, emitNode: emitNode)

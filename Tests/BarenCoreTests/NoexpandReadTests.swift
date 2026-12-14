@@ -9,6 +9,94 @@ final class NoexpandReadTests: XCTestCase {
     }
 
     // Expansion results and box dimensions are from the pinned LaTeX format.
+    func testProtectedMacroBecomesAnInhibitedRelaxOnlyForThisRead() throws {
+        let page = try compile(#"""
+        \protected\def\P{A}\expandafter\let\expandafter\Y\noexpand\P
+        \typeout{RESULT=\meaning\Y}
+        \setbox0=\hbox{B\Y C\P}
+        """#)
+        XCTAssertEqual(page.messages, ["RESULT=\\relax", "SIZE=1429052/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "BCA")
+    }
+
+    func testInhibitedRelaxComparesAsControlButIsNotOrdinaryRelax() throws {
+        let page = try compile(#"""
+        \def\X{A}\expandafter\let\expandafter\Y\noexpand\X
+        \setbox0=\hbox{\ifcat\Y\relax Y\else N\fi\if\Y\relax Y\else N\fi\ifx\Y\relax Y\else N\fi}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=1474563/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "YYN")
+    }
+
+    func testTextCommandStoresItsGroupedArgument() throws {
+        let page = try compile(#"""
+        \def\X{A}
+        \setbox0=\hbox{\expandafter\textbf\expandafter{\noexpand\X}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=569796/449650/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testImmediateWriteStoresBeforeExpansion() throws {
+        let page = try compile(#"""
+        \def\X{A}\def\W{\immediate\write16}
+        \expandafter\W\expandafter{\noexpand\X=VALUE}
+        \setbox0=\hbox{Z}
+        """#)
+        XCTAssertEqual(page.messages, ["A=VALUE", "SIZE=400498/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "Z")
+    }
+
+    func testTypeoutStoresBeforeExpansion() throws {
+        let page = try compile(#"""
+        \def\X{A}\def\W{\typeout}
+        \expandafter\W\expandafter{\noexpand\X=VALUE}
+        \setbox0=\hbox{Z}
+        """#)
+        XCTAssertEqual(page.messages, ["A=VALUE", "SIZE=400498/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "Z")
+    }
+
+    func testStoredRegisterPrefixDoesNotReinstateSuppression() throws {
+        let page = try compile(#"""
+        \def\X{A}\def\W{\toks0}
+        \expandafter\W\expandafter{\noexpand\X}
+        \def\doit{\toks0\expandafter{\the\toks0 B}}\doit
+        \setbox0=\hbox{\the\toks0}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=955736/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AB")
+    }
+
+    func testDeferredWriteStoresBeforeShipout() throws {
+        let page = try compile(#"""
+        \def\X{A}\def\W{\write16}
+        \expandafter\W\expandafter{\noexpand\X=VALUE}
+        \setbox0=\hbox{Z}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=400498/447828/0", "A=VALUE"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "Z")
+    }
+
+    func testExpandableCommandReinsertsTheArgumentAfterScanning() throws {
+        let page = try compile(#"""
+        \def\X{A}\NewExpandableDocumentCommand\fooo{sm}{#2}
+        \setbox0=\hbox{\expandafter\fooo\expandafter{\noexpand\X}}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testMessageExpandsDuringItsOriginalRead() throws {
+        let page = try compile(#"""
+        \def\X{A}\def\W{\message}
+        \expandafter\W\expandafter{\noexpand\X=VALUE}
+        \setbox0=\hbox{Z}
+        """#)
+        XCTAssertEqual(page.messages, ["\\X =VALUE", "SIZE=400498/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "Z")
+    }
+
     func testUnbracedArgumentMayExpandAfterTheRead() throws {
         let page = try compile(#"""
         \def\X{A}\def\return#1{#1}

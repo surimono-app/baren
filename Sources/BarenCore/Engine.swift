@@ -800,6 +800,8 @@ final class EngineJob {
 
     // A raw balanced scan preserves input metadata. Argument and definition
     // storage consumes any one-read suppression before later substitution.
+    // An append prefix comes from a stored macro or token register. It has
+    // already been scanned, so avoid walking that entire prefix again.
     func groupBody(allowParagraph: Bool = true, startingWith prefix: [TeXToken] = [],
                    storing: Bool = false) throws -> [TeXToken] {
         var literal = ArgumentSpelling()

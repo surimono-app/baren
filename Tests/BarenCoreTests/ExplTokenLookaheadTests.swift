@@ -9,6 +9,33 @@ final class ExplTokenLookaheadTests: XCTestCase {
     }
 
     // Expansion results and box dimensions are from the pinned LaTeX format.
+    func testActiveControlMatchesItsOwnCategoryAndCode() throws {
+        let page = try compile(#"""
+        \catcode33=13\relax\def!{A}
+        \setbox0=\hbox{\peek_charcode:NTF !{Y}{N}!\peek_catcode:NTF !{Y}{N}!}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=1856856/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "YAYA")
+    }
+
+    func testActiveControlIsNotExpandedDuringCodeAndCategoryLookahead() throws {
+        let page = try compile(#"""
+        \catcode33=13\relax\def!{A}
+        \setbox0=\hbox{\peek_charcode:NTF A{Y}{N}!\peek_catcode:NTF A{Y}{N}!}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=1966084/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "NANA")
+    }
+
+    func testProtectedMacroRetainsIdentityAsTheSearchToken() throws {
+        let page = try compile(#"""
+        \def\X{A}\protected\def\P{A}
+        \setbox0=\hbox{\expandafter\peek_meaning:NTF\noexpand\P{Y}{N}\P}
+        """#)
+        XCTAssertEqual(page.messages, ["SIZE=928428/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "YA")
+    }
+
     func testMeaningKeepsMatchingAndMismatchingLetters() throws {
         let page = try compile(#"""
         \setbox0=\hbox{\peek_meaning:NTF A{Y}{N}A\peek_meaning:NTF B{Y}{N}C}
