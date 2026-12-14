@@ -152,6 +152,7 @@ struct TeXState {
     var uppercaseCodes: [Int: Int] = [:]
     var japaneseMathFamily = -1
     var mathFamily = -1
+    var localMathTextFontZero: FontInstance?
     var mathVersion = "normal"
     var mathCodes: [Int: Int] = [:]
     var delCodes: [Int: Int] = [:]

@@ -297,6 +297,16 @@ extension EngineJob {
                 try executeNestedBoxAssignment(token)
                 continue
             }
+            if name == "textfont" {
+                // Family fonts are read at list conversion. Limit assignments
+                // to the surrounding shift, before material or an equation tag.
+                guard saved.count == depth + 1, source.isEmpty, !alignedDisplay,
+                      !hasLabelMaterial, numberedBody == nil, state.globalDefinitions == 0 else {
+                    throw fail("Only a local textfont assignment at the start of math is supported", at: token.point)
+                }
+                try assignMathTextFontZero(at: token.point)
+                continue
+            }
             if name == "baren@textfont" {
                 // The stock shape commands share a text-mode italic correction
                 // helper. In math, give the current NFSS wrapper both the
@@ -361,6 +371,8 @@ extension EngineJob {
                 // A dynamically allocated alphabet remains available after the
                 // shift. Only glb@settings installs sizes and clears invalidation.
                 lastMathFontSettings?.parameters = geometry
+                // Keep the shift-local override out of the installed NFSS settings.
+                geometry.localTextFontZero = state.localMathTextFontZero
                 geometry.thinMuGlue = glue(.muParameter("thinmuskip"))
                 geometry.mediumMuGlue = glue(.muParameter("medmuskip"))
                 geometry.thickMuGlue = glue(.muParameter("thickmuskip"))
