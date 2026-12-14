@@ -1966,8 +1966,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePhysicalFonts.swift",
-      "bytes": 2784,
-      "sha256": "e527c6b3ec59d969b979a7431413a2c0a0086bbff19b7e26248353d9d31b5920",
+      "bytes": 3329,
+      "sha256": "29b0b1c5bb005ca3bc97889c29a34f71a254908c037374be08e92f00106e8fbe",
       "mode": "100644"
     },
     {
@@ -4860,6 +4860,12 @@
       "path": "Tests/BarenCoreTests/BranchLiteralTests.swift",
       "bytes": 14903,
       "sha256": "ba1b8653c5886471f23459ffecf66ec662f33dd678b5b9162534d22502cb1e80",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/BundledPhysicalFontTests.swift",
+      "bytes": 1570,
+      "sha256": "79143dfd799585de84b189a1896b0fe705c0db1227a95ec0d76bbe38668ed774",
       "mode": "100644"
     },
     {

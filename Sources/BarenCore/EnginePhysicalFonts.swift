@@ -1,9 +1,21 @@
 extension EngineJob {
-    func physicalFont(_ name: String) throws -> StockTextFace {
-        guard fontProfile == .computerModern, let face = BarenFontFace(rawValue: name), face.hasDeclaredSize else {
+    // A physical selector names a TFM, not an NFSS family or a face alias.
+    // Keep the two profiles disjoint, including for explicit font definitions.
+    func physicalFont(_ name: String) throws -> (face: BarenFontFace, metrics: TeXFontMetrics) {
+        if fontProfile == .bundled {
+            let face: BarenFontFace
+            switch name {
+            case "barenroman": face = .regular
+            case "barenbold": face = .bold
+            case "barenslanted": face = .slanted
+            default: throw fail("Unavailable physical text font: " + name)
+            }
+            return try (face, Self.metrics(for: face, regular: Self.fixedFontMetrics.get()))
+        }
+        guard let face = BarenFontFace(rawValue: name), face.hasDeclaredSize else {
             throw fail("Unavailable physical text font: " + name)
         }
-        return try StockTextFace.select(face, at: 655360)
+        return try (face, StockTextFace.select(face, at: 655360).metrics)
     }
 
     func physicalFontDescription(_ font: FontInstance) throws -> String {
@@ -37,7 +49,7 @@ extension EngineJob {
     }
 
     func selectPhysicalFont(_ font: FontInstance, global: Bool) throws {
-        guard let face = BarenFontFace(rawValue: font.name) else { throw fail("Unknown physical text font") }
+        let face = try physicalFont(font.name).face
         // TeX selects a physical instance without changing NFSS's requested
         // family, size or baseline. A later selectfont reinstates that request.
         func select(in value: inout TeXState) {
