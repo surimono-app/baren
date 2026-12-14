@@ -1276,6 +1276,12 @@ struct ParagraphLayout {
                 let prefix = word.leaderPrefixExtents.removeValue(forKey: word.fragments.count - 1)
                 word.width -= last.width
                 word.fragments.removeLast()
+                if last.japaneseSpacingAdjustment && !last.automaticJapaneseGlue,
+                   word.fragments.last?.japanese != nil, word.fragments.last?.endsJapaneseBox == false {
+                    // Unboxing exposes the actual JFM node. Removing it
+                    // must also suppress its regeneration on the next pack.
+                    word.fragments[word.fragments.count - 1].removedJapaneseBoundaryGlue = true
+                }
                 if let prefix {
                     word.height = prefix.height
                     word.depth = prefix.depth
@@ -1295,6 +1301,14 @@ struct ParagraphLayout {
                     word.hasLeadingInterwordGlue = false
                 }
                 if horizontalBoxes.isEmpty { try undoRemovedGlueBreak() }
+            } else if !horizontalBoxes.isEmpty, let last = word.fragments.last,
+                      !last.endsJapaneseBox, let glyph = last.japanese,
+                      case .glue? = try glyph.font.pairAdjustment(from: glyph.code, to: 0) {
+                // pTeX has already appended the trailing JFM glue when
+                // \unskip arrives. We compute it later during packing.
+                // Suppress only this side of the pair, retaining the
+                // character for automatic mixed-script spacing.
+                word.fragments[word.fragments.count - 1].removedJapaneseBoundaryGlue = true
             }
             lastHorizontalGlue = word.trailingGlue
         case .controlSpace(let source):
@@ -5744,6 +5758,7 @@ struct ParagraphLayout {
         guard word.fragments.contains(where: { $0.japanese != nil || $0.inhibitsJapaneseGlue }) else { return }
         let input = word.fragments
         var packed: [Fragment] = []
+        var spans: [Int: PackedSpan] = [:]
         var previous: JapaneseSpacingEdge?
         var previousSealed = false, inhibited = false
         var index = 0
@@ -5754,24 +5769,41 @@ struct ParagraphLayout {
             guard count <= input.count - index else { throw BarenError("Invalid packed Japanese box span") }
             let end = index + count
             let last = input[end - 1].japaneseBoxPadding && count > 1 ? input[end - 2] : input[end - 1]
-            let sealed = first.packedJapaneseLength > 0
+            // A real node next to a Japanese glyph runs the JFM against
+            // type zero, even when the node itself is zero-width. The open
+            // ends of the list are different. Keep these internal edges
+            // private so an enclosing box cannot see through the node.
+            let separator = !first.japaneseSpacingAdjustment &&
+                (first.explicitKern || first.horizontalPenalty != nil || first.verticalRule != nil
+                 || (first.flexGlue != nil && !first.isInlineMathBoundary))
+            let sealed = first.packedJapaneseLength > 0 || separator
             if let left = previous ?? (previousSealed ? .boundary : nil), let right = first.spacingLeftEdge ?? (sealed ? .boundary : nil) {
                 let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed, rightSealed: sealed, inhibited: inhibited)
                 for adjustment in gaps {
-                    let gap: Fragment
+                    var gap: Fragment
                     switch adjustment {
                     case .kern(let k):
                         gap = Fragment(explicitKern: true, text: "", source: first.source, link: nil, size: first.size, width: k)
                     case .glue(let glue, let automatic):
                         gap = Fragment(automaticJapaneseGlue: automatic, flexGlue: glue, text: "", source: first.source, link: nil, size: first.size, width: glue.widthSP)
                     }
+                    // An unboxed list carries these nodes into the new
+                    // list. They already account for its internal metrics.
+                    gap.japaneseSpacingAdjustment = true
                     packed.append(gap)
                     word.width += gap.width
                 }
             }
-            packed.append(contentsOf: input[index..<(index + count)])
+            // The stored list is also the source for unhbox and lastbox.
+            // Its child ranges must follow inserted glue and removed markers.
+            if !word.packedSpans.isEmpty {
+                for i in index..<end {
+                    if let span = word.packedSpans[i] { spans[packed.count + (i - index)] = span }
+                }
+            }
+            packed.append(contentsOf: input[index..<end])
             previous = last.spacingRightEdge
-            previousSealed = sealed
+            previousSealed = sealed || last.removedJapaneseBoundaryGlue
             inhibited = false
             index += count
         }
@@ -5783,6 +5815,7 @@ struct ParagraphLayout {
             packed.append(Fragment(text: "", source: tail.source, link: nil, size: tail.size, width: 0))
         }
         word.fragments = packed
+        word.packedSpans = spans
         word.leaderPrefixExtents.removeAll()
     }
 
