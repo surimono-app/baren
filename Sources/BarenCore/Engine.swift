@@ -165,6 +165,7 @@ struct TeXState {
     var pageStyle: PageStyle = .empty
     var classHeadID: Int?
     var plainFolio: PlainFolio = .normal
+    var plainFieldDefinitions: [String: TeXMeaning]?
     var unsupportedHead: String?
     var customOutputAt: SourcePoint?
     var holdingInserts: Int64 = 0

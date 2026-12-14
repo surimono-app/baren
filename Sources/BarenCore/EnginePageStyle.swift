@@ -334,9 +334,12 @@ extension EngineJob {
                 guard let self, self.tracksColumnTopGlue else { return TeXGlue() }
                 return try self.columnTopGlue(page: number, marks: marks)
             }
+            pageProbe?.changedPlainFields = { [weak self] even in
+                self?.plainFieldsChanged(even: even) == true
+            }
             pageProbe?.packClassHead = { [weak self] id, even, number, width, marks, measurement in
                 guard let self else { throw BarenError("Running head outside its document") }
-                return try self.packRunningPage(id: id, even: even, page: number, width: width,
+                return try self.packRunningPage(id: id ?? self.changedPlainFieldID(), even: even, page: number, width: width,
                                                 marks: marks, measurement: measurement)
             }
         }
@@ -495,11 +498,41 @@ extension EngineJob {
     func recordPlainFolio(_ value: PlainFolio, once: Bool, fromFontGroup: Bool = false) {
         if !once {
             state.plainFolio = value
+            var definitions: [String: TeXMeaning] = [:]
+            for name in ["@oddhead", "@evenhead", "@oddfoot", "@evenfoot"] {
+                definitions[name] = getMeaning(controlToken(name))
+            }
+            state.plainFieldDefinitions = definitions
             // The temporary font group supplies the style to its caller. A
             // surrounding document group still restores the previous style.
-            if fromFontGroup, !saved.isEmpty { saved[saved.count - 1].plainFolio = value }
+            if fromFontGroup, !saved.isEmpty {
+                saved[saved.count - 1].plainFolio = value
+                saved[saved.count - 1].plainFieldDefinitions = definitions
+            }
         }
         emitPlainFolio(value, once: once)
+    }
+
+    // A class may replace a field after pagestyle has already selected a
+    // compact folio. Compare the active side only, in the output group.
+    // A one-page override bypasses both fields of the persistent style.
+    private func plainFieldsChanged(even: Bool) -> Bool {
+        guard let previous = state.plainFieldDefinitions else { return false }
+        return (even ? ["@evenhead", "@evenfoot"] : ["@oddhead", "@oddfoot"]).contains { name in
+            let field = controlToken(name)
+            return !sameMeaning(previous[name], getMeaning(field), leftSymbol: field.symbol, rightSymbol: field.symbol)
+        }
+    }
+
+    private func changedPlainFieldID() throws -> Int {
+        guard supportsLiveRunningProfile, !inTwoColumns else {
+            throw fail("Changed plain running fields require a live single-column page")
+        }
+        if let id = liveStyleWithPlainID { return id }
+        guard liveRunningPageStyleCount < 256 else { throw fail("Too many live running page styles") }
+        liveRunningPageStyleCount += 1
+        liveStyleWithPlainID = -liveRunningPageStyleCount
+        return -liveRunningPageStyleCount
     }
 
     func emitPlainFolio(_ value: PlainFolio, once: Bool) {

@@ -799,7 +799,9 @@ struct ParagraphLayout {
     private var firstBaselineOffset: Int64 = 0
     private var usesTopSkip = false
     private var footSkip: Int64 = 0
-    var packClassHead: ((Int, Bool, Int64, Int64, TeXMarkSnapshot, ParagraphLayout?) throws -> RunningPageMaterial)?
+    var changedPlainFields: ((Bool) -> Bool)?
+    // A nil program requests the late fields of an already selected plain style.
+    var packClassHead: ((Int?, Bool, Int64, Int64, TeXMarkSnapshot, ParagraphLayout?) throws -> RunningPageMaterial)?
     private(set) var packedRunningHeads: [Int: RunningPageMaterial] = [:]
     private var classHead: Int?
     private var onceHeadError: String?
@@ -811,7 +813,13 @@ struct ParagraphLayout {
         if onceStyleCommand?.style == .headings && columnWidth != nil { return nil }
         return onceClassHead
     }
-    var hasLivePageOverride: Bool { onceStyle == .headings && (effectiveOnceHead ?? 0) < 0 }
+    private var hasChangedPlainFields: Bool {
+        guard onceStyle == nil, pageStyle == .plain, plainFolioError == nil else { return false }
+        return changedPlainFields?(twoSided && pageNumber.isMultiple(of: 2)) == true
+    }
+    var hasLivePageOverride: Bool {
+        (onceStyle == .headings && (effectiveOnceHead ?? 0) < 0) || hasChangedPlainFields
+    }
     private var pageStyle: PageStyle = .empty
     private var onceStyle: PageStyle?
     private var onceStyleCommand: (style: PageStyle, command: String, resetsTopSkip: Bool)?
@@ -3717,10 +3725,10 @@ struct ParagraphLayout {
 
     // Construct the measurement layout only on the live class-header path.
     @inline(never)
-    private mutating func prepareClassHead(at index: Int, id: Int, verso: Bool, marks: TeXMarkSnapshot) throws {
+    private mutating func prepareClassHead(at index: Int, id: Int?, verso: Bool, marks: TeXMarkSnapshot) throws {
         if let packClassHead {
             packedRunningHeads[index] = try packClassHead(id, verso, pageNumber, textWidth, marks,
-                id < 0 ? nativeColumnMeasurementLayout() : nil)
+                (id ?? -1) < 0 ? nativeColumnMeasurementLayout() : nil)
         }
     }
 
@@ -3738,9 +3746,13 @@ struct ParagraphLayout {
         }
         let firstRight = headings.first?.right ?? lastRunningMark.right
         for mark in headings { lastRunningMark = RunningMark(left: mark.left ?? lastRunningMark.left, right: mark.right) }
-        if (onceStyle ?? pageStyle) == .headings, let id = onceStyle == nil ? classHead : effectiveOnceHead {
+        let program = (onceStyle ?? pageStyle) == .headings ? (onceStyle == nil ? classHead : effectiveOnceHead) : nil
+        // A replay has no live macro environment. Adopt exactly the stored
+        // frame from the first pass, including any writes in field order.
+        let replayPlain = packClassHead == nil && onceStyle == nil && pageStyle == .plain && packedRunningHeads[index] != nil
+        if program != nil || hasChangedPlainFields || replayPlain {
             let verso = twoSided && pageNumber.isMultiple(of: 2)
-            try prepareClassHead(at: index, id: id, verso: verso, marks: outputMarks)
+            try prepareClassHead(at: index, id: program, verso: verso, marks: outputMarks)
             guard let running = packedRunningHeads[index] else { throw BarenError("Missing running head for shipped page") }
             var composed = BarenPage(widthSP: paperWidth, heightSP: paperHeight)
             if let ink = pageStyleInk { composed.appendColor(.pushRGB(ink)) }
@@ -3768,8 +3780,7 @@ struct ParagraphLayout {
                 heads += try runningText(mark, atRight: right, font: font, size: footerSize, baseline: y, role: "header")
             }
             pages[index].prependRuns(heads.sorted { $0.xSP < $1.xSP }, ink: pageStyleInk)
-        }
-        if (onceStyle ?? pageStyle) == .plain {
+        } else if (onceStyle ?? pageStyle) == .plain {
             if let ink = pageStyleInk { pages[index].appendColor(.pushRGB(ink)) }
             defer { if pageStyleInk != nil { pages[index].appendColor(.pop) } }
             if let reason = onceStyle == .plain ? oncePlainFolioError : plainFolioError { throw BarenError(reason) }
@@ -3930,7 +3941,7 @@ struct ParagraphLayout {
             return ShippedTeXOperation(id: id, page: pageNumber, marks: outputMarks,
                                        xSP: position?.x, ySP: position?.y)
         }
-        let effectiveStyle = onceStyle ?? pageStyle
+        let effectiveStyle = onceStyle ?? (packedRunningHeads[index] == nil ? pageStyle : .headings)
         let paragraphResetStyle: PageStyle?
         if effectiveStyle == .empty {
             paragraphResetStyle = .empty
@@ -6602,6 +6613,7 @@ extension ParagraphLayout {
         frame.oncePlainFolioError = oncePlainFolioError
         frame.pageFormat = pageFormat
         frame.lastRunningMark = lastRunningMark
+        frame.changedPlainFields = changedPlainFields
         frame.packClassHead = packClassHead
         return frame
     }

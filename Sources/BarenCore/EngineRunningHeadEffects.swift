@@ -10,8 +10,11 @@ extension EngineJob {
 
     func checkRunningHeadCommand(_ name: String, global: Bool, at source: SourcePoint) throws {
         if isPackingRunningPageMaterial {
-            if ["fontdimen", "hyphenchar", "skewchar", "font", "jfont", "tfont"].contains(name)
-                || global && name == "nullfont" {
+            // Local physical definitions share a font identifier while the
+            // selector itself is scoped to the field's box. The live job
+            // retains those names in the order in which fields were packed.
+            if ["fontdimen", "hyphenchar", "skewchar", "jfont", "tfont"].contains(name)
+                || global && (name == "nullfont" || name == "font") {
                 throw fail("A persistent font assignment in live running material is unsupported", at: source)
             }
             if global && name == "setbox" {

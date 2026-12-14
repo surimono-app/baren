@@ -24,6 +24,45 @@ final class RunningPageMaterialTests: XCTestCase {
         ], maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testChangesToPlainFieldsAfterSelectionReachTheShippedPage() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \begin{document}
+        \def\@oddhead{\font\h=cmr10\relax\h H\hfil}
+        \edef\save{\the\font}
+        X\newpage\typeout{HEAD=\expandafter\string\save}
+        \def\@oddfoot{F\hfil}Y\newpage
+        \pagestyle{plain}Z
+        \end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H", "H", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["1", "F", "3"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("HEAD=") }, [#"HEAD=\h"#])
+    }
+
+    func testLatePlainFieldsRespectScopeActiveSideAndOnePageOverrides() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \begin{document}
+        \def\@evenhead{\bad}\def\@evenfoot{\bad}
+        \begingroup
+          \def\@oddhead{A\hfil}\def\@oddfoot{B\hfil}
+          X\newpage \thispagestyle{empty}Y\newpage
+        \endgroup Z\newpage
+        \def\@oddhead{\bad}\thispagestyle{plain}W
+        \end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["A", "", "", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["B", "", "3", "4"])
+    }
+
+    func testLatePlainFieldsCannotDropUnknownCommandsOrPersistentFonts() {
+        for content in [#"\bad"#, #"\global\font\bad=cmr10"#, #"\font\bad=unavailable"#] {
+            XCTAssertThrowsError(try compile(#"\documentclass{article}\makeatletter\begin{document}\def\@oddhead{"#
+                + content + #"}X\end{document}"#), content)
+        }
+    }
+
     private let livePlain = #"""
     \documentclass{article}\makeatletter
     \def\ps@plain{\ps@empty\def\@oddfoot{Left\hfil Right}\let\@evenfoot\@oddfoot}
