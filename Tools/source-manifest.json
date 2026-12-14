@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 45760,
-      "sha256": "16d0b28b862e994e43320b5fe139de91a256acb538319b1f4807ca9743c54c30",
+      "bytes": 45908,
+      "sha256": "9b616a47018048318c2c4dd86cd577aaa581dc47cd45e1aa7862f86895ab4ea4",
       "mode": "100644"
     },
     {
@@ -1348,8 +1348,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplBoolLazy.swift",
-      "bytes": 965,
-      "sha256": "02f1c5d9f2bf3ff9aa80323d9d021ff73882a0abdc2ff159f3232f824bcd0612",
+      "bytes": 3723,
+      "sha256": "545eada80a2dd82ad553a678db94f03bb9fd9b40d0b5ac28e273d065ac090b45",
       "mode": "100644"
     },
     {
@@ -5340,6 +5340,12 @@
       "path": "Tests/BarenCoreTests/ExplOutputStreamTests.swift",
       "bytes": 4023,
       "sha256": "33c94e2b4e054f33b2f2fecd2dde6febb940eea2206275cbc7e71fd189aeb5fb",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplPredicateSequenceTests.swift",
+      "bytes": 5781,
+      "sha256": "92684e004f39ea11e7c3b7d01ef88d1e0fde2c48b4d94be995bc091c8c347409",
       "mode": "100644"
     },
     {
