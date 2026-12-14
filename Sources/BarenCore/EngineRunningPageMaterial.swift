@@ -27,7 +27,7 @@ extension EngineJob {
     static let runningPageResetControls: Set<String> = [
         "protect", "@typeset@protect", "set@typeset@protect", "label", "index", "glossary", "@gobble",
         "normalfont", "normalfont ", "reset@font", "normalsize", "normalsize ", "normalsfcodes",
-        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip",
+        "@parboxrestore", "@arrayparboxrestore", "normalcolor", "let", "relax", "kanjiskip", "xkanjiskip",
         "lineskip", "lineskiplimit", "baselineskip", "hbox", "vbox", "vfil", "box", "dp",
         "hb@xt@", "headheight", "textwidth", "footskip",
         // The adapted @parboxrestore in EngineFloats initializes these
@@ -46,7 +46,8 @@ extension EngineJob {
         "@currsize", "@listi", "@listI", "baselinestretch", "encodingdefault", "familydefault",
         "seriesdefault", "shapedefault", "rmdefault", "selectfont", "fontsize", "fontencoding",
         "set@fontsize", "@setfontsize", "@nomath", "@@enc@update", "@defaultfamilyhook", "@empty",
-        "strutbox", "@height", "@depth", "@width", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
+        "strutbox", "@height", "@depth", "@width", "@vpt", "@vipt", "@viipt", "@viiipt", "@ixpt",
+        "@xivpt", "@xviipt", "@xxpt", "@xxvpt", "@xpt", "@xipt", "@xiipt", "p@", "@plus", "@minus",
         "abovedisplayskip", "abovedisplayshortskip", "belowdisplayskip", "belowdisplayshortskip"
     ]
 
@@ -71,7 +72,7 @@ extension EngineJob {
         "parindent", "hsize", "linewidth", "@totalleftmargin", "lineskiplimit",
         "emergencystretch", "hfuzz", "vfuzz", "tolerance", "everypar",
         "parskip", "leftskip", "rightskip", "parfillskip", "baselineskip", "lineskip",
-        "normalbaselineskip", "kanjiskip", "abovedisplayskip", "abovedisplayshortskip",
+        "normalbaselineskip", "kanjiskip", "xkanjiskip", "abovedisplayskip", "abovedisplayshortskip",
         "belowdisplayskip", "belowdisplayshortskip"
     ]
 
