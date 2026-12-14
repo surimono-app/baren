@@ -850,6 +850,19 @@ test('document ink is preserved for text and rules and must be a packed RGB numb
   await assert.rejects(prerenderHTML(wrap(sample)), /Invalid sRGB ink/);
 });
 
+test('static sheets retain distinct logical and physical dimensions in integer sp', async () => {
+  const pages = [
+    {widthSP:19579138, heightSP:27597261, runs:[]},
+    {widthSP:4000*pt, heightSP:4000*pt, runs:[]},
+    {widthSP:27597261, heightSP:39158276, mediaWidthSP:39158276, mediaHeightSP:27597261, runs:[]},
+  ];
+  const html = await prerenderHTML(wrap({version:1, units:'sp', producer:'baren-swift', pages}));
+  assert.deepEqual(Array.from(html.matchAll(/data-baren-sheet-sp="([^"]+)"/g), match => match[1]),
+    ['19579138 27597261 19579138 27597261','262144000 262144000 262144000 262144000',
+     '27597261 39158276 39158276 27597261']);
+  assert.doesNotMatch(html, /id="baren-document"/);
+});
+
 test('physical stock changes the sheet and SVG viewport without scaling TeX coordinates', async () => {
   const page = {widthSP:300*pt, heightSP:250*pt, mediaWidthSP:320*pt, mediaHeightSP:420*pt,
     runs:[{text:"A", xSP:13*pt, ySP:23*pt, sizeSP:10*pt, advanceSP:6*pt}]};

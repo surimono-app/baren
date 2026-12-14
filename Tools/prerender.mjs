@@ -139,6 +139,15 @@ export async function prerenderHTML(inputHTML, options = {}) {
     throw new Error("Renderer did not finish drawing the paper");
   }
 
+  // The static HTML drops the page JSON. Keep the original integer dimensions
+  // on each sheet, since CSS layout rounds to a fraction of a screen pixel.
+  if (container.children.length !== pageDocument.pages.length) throw Error("Page count changed while drawing");
+  container.children.forEach((sheet, index) => {
+    if (sheet.dataset.barenPage !== String(index + 1)) throw Error("Page order changed while drawing");
+    const {widthSP, heightSP, mediaWidthSP, mediaHeightSP} = pageDocument.pages[index];
+    sheet.dataset.barenSheetSp = [widthSP, heightSP, mediaWidthSP ?? widthSP, mediaHeightSP ?? heightSP].join(" ");
+  });
+
   // Static drawing still carries document-open settings for the PDF bridge.
   // Preserve only the typed metadata, never executable manuscript scripts.
   const documentView = pageDocument.documentView == null ? "" :

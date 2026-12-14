@@ -43,6 +43,7 @@ final class TeXFileState {
     var files: [String: String] = [:]
     var inherited: [String: String] = [:]
     var pathSpellings: [String: String] = [:]
+    var epsPaths: Set<String> = []
     var byteCount = 0
     var logOnly: [String] = []
     var transcriptBytes = 0
@@ -245,6 +246,8 @@ extension EngineJob {
             throw fail("A saved position requires a physical shipout location")
         case let .open(number, path):
             try checkVirtualPathSpelling(path)
+            // dvips reads the artwork after TeX closes its output streams.
+            guard !io.epsPaths.contains(path) else { throw fail("Cannot overwrite an included EPS file: " + path) }
             guard !io.writers.contains(where: { $0.key != number && $0.value == path }) else {
                 throw fail("Two output streams cannot hold the same virtual file: " + path)
             }

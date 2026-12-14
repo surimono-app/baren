@@ -10,6 +10,7 @@ public struct PGFSpecial: Sendable, Equatable {
         case object(Int, [PGFCommand])
         case draw([PGFCommand])
         case pdfLiteral([PDFDrawing])
+        case eps([PDFDrawing])
         case pageTransform(GraphicsTransformSpecial)
         case pdfImage(PDFImageBox)
     }
