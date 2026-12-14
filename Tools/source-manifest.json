@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 31281,
-      "sha256": "13d0d6854bc9ace4d816303768f4b9b7882873e620e4250f8bacfc78660baee9",
+      "bytes": 31257,
+      "sha256": "650a330a713a4b536b239dc3167f34014d18c4324470561340e2202dff9a73bc",
       "mode": "100644"
     },
     {

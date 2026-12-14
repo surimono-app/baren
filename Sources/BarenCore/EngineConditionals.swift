@@ -193,10 +193,8 @@ extension EngineJob {
         \long\def\protected@write#1#2#3{\begingroup\let\thepage\relax#2\let\protect\@unexpandable@protect\edef\reserved@a{\write#1{#3}}\reserved@a\endgroup\if@nobreak\ifvmode\nobreak\fi\fi}
         \protected\def\protected@file@percent{}
         \def\contentsline#1#2#3#4{\gdef\@contentsline@destination{#4}\csname l@#1\endcsname{#2}{#3}}
-        \protected\def\addvspace#1{\ifhmode\par\fi
-          \if@minipage\else
-            \ifdim\lastskip=0pt \vskip#1\relax\else\baren@coalescevspace{#1}\fi
-          \fi}
+        \protected\def\addvspace#1{\ifhmode\par\fi\if@minipage\else
+          \ifdim\lastskip=0pt \vskip#1\relax\else\baren@coalescevspace{#1}\fi\fi}
         \def\hb@xt@{\hbox to}
         \let\normalcolor\relax
         \def\@dottedtocline#1#2#3#4#5{%
