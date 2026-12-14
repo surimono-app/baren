@@ -147,6 +147,71 @@ final class RunningPageMaterialTests: XCTestCase {
         doc.pages.map { $0.runs.filter { $0.role == role }.map(\.text).joined() }
     }
 
+    private func japaneseColumns(_ body: String, preamble: String = "",
+                                 engine: BarenEngineProfile = .pTeX) throws -> PageDocument {
+        let cls = initial + "\n" + #"""
+        \@twosidetrue\twocolumn
+        \def\ps@headings{%
+          \def\@oddhead{奇\hfil\thepage}\def\@evenhead{\thepage\hfil 偶}%
+          \def\@oddfoot{下\hfil\thepage}\def\@evenfoot{\thepage\hfil 末}}
+        \def\ps@front{\def\@oddhead{旧\hfil}\def\@oddfoot{旧\hfil}}
+        \pagestyle{headings}
+        """#
+        let source = #"\documentclass{probe}\makeatletter"# + preamble + #"\begin{document}"#
+            + body + #"\end{document}"#
+        return try Baren.compile(entry: "main.tex", files: ["probe.cls": cls, "main.tex": source],
+                                 fontProfile: .computerModern, engineProfile: engine)
+    }
+
+    func testJapaneseFieldsWaitForTheSecondColumnAndExpireAfterOnePhysicalPage() throws {
+        let source = #"""
+        \thispagestyle{front}
+        \noindent 甲A\par\newpage
+        \def\ps@front{%
+          \def\@oddhead{\typeout{HEAD=\thepage,\if@firstcolumn1\else2\fi,\the\col@number}表\hfil\thepage}%
+          \def\@oddfoot{底\hfil\thepage}}
+        \noindent 乙B\par\newpage
+        \noindent 丙C\par\newpage
+        \noindent 丁D\par\newpage
+        \noindent 戊E\par\newpage
+        \noindent 己F\par
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(source, engine: engine)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("HEAD=") }, ["HEAD=1,1,2"])
+            XCTAssertEqual(fieldText(doc, "header"), ["表1", "2偶", "奇3"])
+            XCTAssertEqual(fieldText(doc, "body"), ["甲A乙B", "丙C丁D", "戊E己F"])
+            XCTAssertEqual(fieldText(doc, "footer"), ["底1", "2末", "下3"])
+        }
+    }
+
+    func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
+        let doc = try japaneseColumns(#"""
+        \newcount\seen
+        \def\@oddhead{\global\advance\seen by 1
+          \def\scope{local}\write16{WRITE-H=\thepage}\the\seen\hfil}
+        \def\@oddfoot{\write16{WRITE-F=\thepage}\hfil\ifdefined\scope X\else Y\fi\the\seen}
+        \noindent 左\write16{WRITE-L=\thepage}\newpage
+        \typeout{SEEN=\the\seen}
+        \noindent 右\write16{WRITE-R=\thepage}\newpage
+        \typeout{SEEN=\the\seen}
+        \noindent 次
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["1", "2偶"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["Y1", "2末"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("WRITE-") || $0.hasPrefix("SEEN=") },
+                       ["SEEN=0", "WRITE-H=1", "WRITE-L=1", "WRITE-R=1", "WRITE-F=1", "SEEN=1"])
+    }
+
+    func testJapaneseFieldsRejectUnmodeledOutputWrappers() throws {
+        for helper in ["@opcol", "@outputdblcol", "@outputpage", "@firstcolumntrue"] {
+            XCTAssertThrowsError(try japaneseColumns(#"\noindent 甲\newpage 乙"#,
+                preamble: #"\def\"# + helper + #"{\message{extra}}"#), helper) {
+                XCTAssertTrue(String(describing: $0).contains("two-column output"), String(describing: $0))
+            }
+        }
+    }
+
     func testHeadAndFootArePackedOnTheirOwnPages() throws {
         let doc = try compile(splitFields + #"""
         \begin{document}A\newpage\thispagestyle{plain}B\newpage

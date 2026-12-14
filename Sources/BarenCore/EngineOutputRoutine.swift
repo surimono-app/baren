@@ -122,9 +122,10 @@ struct StandardOutputEntry {
     var penalty: Int64
     var dimensions: StandardOutputDimensions
     var hasFloatingMaterial = false
+    var hasLiveColumnFields = false
 }
 
-// Only an entry callback needs to keep local assignments across @makecol,
+// An entry callback or live paired columns keep assignments across @makecol,
 // running material and the subsequent page-counter reset. The common path
 // without a pending token does not allocate another saved state.
 struct StandardOutputEntryScope {
@@ -283,8 +284,9 @@ extension EngineJob {
         }
         try applyStandardOutputTransitions([StandardOutputTransition(penalty: entry.penalty, ships: false,
             writes: [], pageDimensions: entry.dimensions)])
-        guard afterAssignmentToken != nil else { return nil }
-        guard !entry.hasFloatingMaterial else {
+        let livePair = engineProfile.isJapanese && entry.hasLiveColumnFields
+        guard afterAssignmentToken != nil || livePair else { return nil }
+        guard afterAssignmentToken == nil || !entry.hasFloatingMaterial else {
             throw fail("Pending afterassignment with floating material is unsupported")
         }
         guard !isApplyingPageCounterActions, saved.count < 512 else {

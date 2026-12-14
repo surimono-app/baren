@@ -96,13 +96,13 @@ extension EngineJob {
     }
 
     var supportsLiveRunningProfile: Bool {
-        !usesBuiltinDocumentClass && fontProfile == .computerModern && !engineProfile.isJapanese
+        !usesBuiltinDocumentClass && fontProfile == .computerModern
     }
 
     // A custom style supplies actual TeX programs. Resolve the selected field
     // control again at every physical output, including its outermost macro.
     func selectLiveRunningPage(once: Bool, overridesPlain: Bool = false) -> Bool {
-        guard !once, !inTwoColumns, supportsLiveRunningProfile else { return false }
+        guard !once, (!inTwoColumns || engineProfile.isJapanese), supportsLiveRunningProfile else { return false }
         func field(_ name: String) -> Bool {
             guard case .macro(let macro)? = getMeaning(controlToken(name)),
                   macro.prefix.isEmpty, macro.delimiters.isEmpty,
@@ -188,12 +188,25 @@ extension EngineJob {
         guard -id > 0, -id <= liveRunningPageStyleCount, let measurement,
               groups.indices.contains(outputDepth - 1), groups[outputDepth - 1].kind == .output,
               groups.dropFirst(outputDepth).allSatisfy({ $0.kind == .simple || $0.kind == .semiSimple }),
-              !inTwoColumns, supportsLiveRunningProfile,
+              (!inTwoColumns || engineProfile.isJapanese), supportsLiveRunningProfile,
               !isPackingRunningPageMaterial, !isPackingRunningHead, !isMeasuringNativeColumn,
               !isPackingStandardOutputLayer, !isApplyingPageCounterActions,
               !inMathMode, pending.isEmpty, verticalBoxLevels.isEmpty,
               state.globalDefinitions == 0, afterAssignmentToken == nil else {
-            throw fail("Live running material requires an ordinary single-column output scope")
+            throw fail("Live running material requires a supported column output scope")
+        }
+        if inTwoColumns {
+            // The paired builder has consumed both boxes and restored the
+            // first-column switch before LaTeX enters the page style. A
+            // wrapped output command would have to run before this point.
+            guard state.customOutputAt == nil, nativeCustomStandardOutput == nil,
+                  getMeaning(controlToken("@outputdblcol")) == nil,
+                  try hasKernelMeaning(controlToken("@opcol"), named: "@opcol"),
+                  try hasKernelMeaning(controlToken("@outputpage"), named: "@outputpage"),
+                  try hasKernelMeaning(controlToken("@firstcolumntrue"), named: "@firstcolumntrue") else {
+                throw fail("Changed two-column output with live running material is unsupported")
+            }
+            assign(.control("if@firstcolumn"), .alias(.control("iftrue")), global: true)
         }
         if let command = livePageOverrides[id] {
             // Wrapped output detaches the layout before resolving the style.

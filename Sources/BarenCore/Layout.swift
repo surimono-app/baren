@@ -3228,7 +3228,9 @@ struct ParagraphLayout {
             return false
         }
         let useLiveColumn = try (needsNativeColumnOutput?(floatQueueOccupancy) ?? false)
-            || mustPackLeaders || hasLivePageOverride
+            // A two-column page owns a single header and footer. Keep
+            // both halves on the normal pairing path until physical output.
+            || mustPackLeaders || (columnWidth == nil && hasLivePageOverride)
         let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
@@ -3704,7 +3706,8 @@ struct ParagraphLayout {
         if let beginStandardOutput {
             try beginStandardOutput(StandardOutputEntry(number: pageNumber, marks: texMarks,
                 firstColumn: isFirstColumn, penalty: value, dimensions: dimensions,
-                hasFloatingMaterial: hasFloatingMaterial))
+                hasFloatingMaterial: hasFloatingMaterial,
+                hasLiveColumnFields: columnWidth != nil && ((classHead ?? 0) < 0 || (effectiveOnceHead ?? 0) < 0)))
         } else {
             standardOutputTransitions.append(StandardOutputTransition(penalty: value, ships: false,
                 writes: [], pageDimensions: dimensions))
