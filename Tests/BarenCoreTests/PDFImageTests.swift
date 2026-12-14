@@ -128,6 +128,36 @@ final class PDFImageTests: XCTestCase {
         }
     }
 
+    func testRepeatedRegistrationChargesThePixelBudgetOnceAndUsesCurrentDensity() throws {
+        let copies = ProjectInputs.jobLimit / 41_544 + 1
+        XCTAssertLessThanOrEqual(copies, 4096)
+        let repeated = String(repeating: #"\pdfximage{tile.png}"#, count: copies - 1)
+        let doc = try compile(repeated + #"""
+        \pdfimageresolution=96\pdfximage{tile.png}
+        \typeout{COUNT=\the\pdflastximage}
+        \noindent\pdfrefximage1\par\noindent\pdfrefximage\pdflastximage
+        """#)
+        XCTAssertTrue(doc.messages.contains("COUNT=\(copies)"))
+        XCTAssertEqual(doc.rasterImages?.count, 1)
+        let images = try XCTUnwrap(doc.pages.first?.images)
+        XCTAssertEqual(images.map { $0.topRight.xSP - $0.topLeft.xSP }, [12_630_098, 9_472_573])
+    }
+
+    func testRepeatedRegistrationPreservesEmbeddedAxisDensities() throws {
+        var bytes = try XCTUnwrap(Data(base64Encoded: black))
+        let density = try XCTUnwrap(Data(base64Encoded: "AAAACXBIWXMAAA7EAAAdhwFQHw/0"))
+        bytes.insert(contentsOf: density, at: 33)
+        let doc = try compile(#"""
+        \pdfimageresolution=93\pdfximage{tile.png}
+        \pdfimageresolution=110\pdfximage{tile.png}
+        \noindent\pdfrefximage1\par\noindent\pdfrefximage2
+        """#, data: bytes)
+        XCTAssertEqual(doc.rasterImages?.count, 1)
+        let images = try XCTUnwrap(doc.pages.first?.images)
+        XCTAssertEqual(images.map { $0.topRight.xSP - $0.topLeft.xSP }, [9_472_573, 9_472_573])
+        XCTAssertEqual(images.map { $0.bottomLeft.ySP - $0.topLeft.ySP }, [1_776_108, 1_776_108])
+    }
+
     func testNoPlacementDoesNotPublishInputBytes() throws {
         let doc = try compile(#"\pdfximage{tile.png}\setbox0=\hbox{\pdfrefximage1}\noindent A"#)
         XCTAssertNil(doc.rasterImages)

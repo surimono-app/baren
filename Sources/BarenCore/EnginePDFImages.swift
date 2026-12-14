@@ -24,7 +24,7 @@ struct PDFImageBox: Sendable, Equatable {
 
 struct PDFImageStore {
     var assets: [Int: PageRaster] = [:]
-    var ids: [Data: Int] = [:]
+    var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
     var images: [Int: PDFImageBox] = [:]
     var forms: [Int: PDFImageBox] = [:]
     var lastImage = 0
@@ -67,19 +67,23 @@ extension EngineJob {
         case .text: throw fail("Expected a binary RGB PNG input", at: point)
         }
         let id = try nextImageID(at: point)
-        let image: RGBPNG
+        let asset: Int, width: Int64, height: Int64
         do {
-            image = try RGBPNG(Array(bytes), fallbackDPI: state.pdfIntegerParameters.imageResolution,
-                               remaining: ProjectInputs.jobLimit - pdfImages.decodedBytes)
+            let density = state.pdfIntegerParameters.imageResolution
+            if let known = pdfImages.validated[bytes] {
+                asset = known.id
+                (width, height) = try known.metrics.dimensions(fallbackDPI: density)
+            } else {
+                let png = try RGBPNG(Array(bytes), remaining: ProjectInputs.jobLimit - pdfImages.decodedBytes)
+                let metrics = png.metrics
+                (width, height) = try metrics.dimensions(fallbackDPI: density)
+                asset = id
+                pdfImages.decodedBytes += png.scanlineBytes
+                pdfImages.validated[bytes] = (id, metrics)
+                pdfImages.assets[id] = PageRaster(pixelWidth: metrics.width, pixelHeight: metrics.height, png: bytes)
+            }
         } catch let error as BarenError {
             throw fail(error.description, at: point)
-        }
-        let (width, height) = try image.dimensions()
-        pdfImages.decodedBytes += image.scanlineBytes
-        let asset = pdfImages.ids[bytes] ?? id
-        if asset == id {
-            pdfImages.ids[bytes] = id
-            pdfImages.assets[id] = PageRaster(pixelWidth: image.width, pixelHeight: image.height, png: bytes)
         }
         pdfImages.images[id] = PDFImageBox(asset: asset, width: width, height: height,
                                           pixelBoxWidth: width, pixelBoxHeight: height)

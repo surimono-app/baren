@@ -16,8 +16,8 @@ final class RGBPNGTests: XCTestCase {
     func testStoredFixedAndDynamicStreamsAndAllRowFilters() throws {
         let one = try RGBPNG(bytes(pixel))
         XCTAssertEqual(one.pixels, [1, 2, 3])
-        XCTAssertEqual(one.width, 1)
-        XCTAssertEqual(one.height, 1)
+        XCTAssertEqual(one.metrics.width, 1)
+        XCTAssertEqual(one.metrics.height, 1)
         let test = try RGBPNG(bytes(tile))
         XCTAssertEqual(test.pixels, (0..<30).map { UInt8(truncatingIfNeeded: $0 * 13 + ($0 / 6) * 7) })
         XCTAssertEqual(test.scanlineBytes, 35)
@@ -31,8 +31,8 @@ final class RGBPNGTests: XCTestCase {
                    file: StaticString = #filePath, line: UInt = #line) throws {
             var data = try bytes(black)
             data.insert(contentsOf: try bytes(chunk), at: 33)
-            let image = try RGBPNG(data, fallbackDPI: fallback)
-            let size = try image.dimensions()
+            let image = try RGBPNG(data)
+            let size = try image.metrics.dimensions(fallbackDPI: fallback)
             XCTAssertEqual(size.width, width, file: file, line: line)
             XCTAssertEqual(size.height, height, file: file, line: line)
         }
