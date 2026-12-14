@@ -180,4 +180,15 @@ final class ExplBoxTests: XCTestCase {
         XCTAssertEqual(page.messages, ["ZERO=OK", "EMPTY=OK", "DIMENS=OK", "BOXES=OK", "SIZE=491521/447828/0"])
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
     }
+
+    func testNewRegistersNeverAliasKernelConstants() throws {
+        let page = try compile(#"""
+        \newbox\mine\newdimen\size
+        \ifnum\mine=\c_empty_box\typeout{BOX=BAD}\else\typeout{BOX=OK}\fi
+        \ifx\size\c_zero_dim\typeout{DIMEN=BAD}\else\typeout{DIMEN=OK}\fi
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, ["BOX=OK", "DIMEN=OK", "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
 }

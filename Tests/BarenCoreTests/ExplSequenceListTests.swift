@@ -80,4 +80,67 @@ final class ExplSequenceListTests: XCTestCase {
         XCTAssertEqual(page.messages, ["SHORT=AX", "SIZE=983042/447828/0"])
         XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "AX")
     }
+
+    func testParagraphInsideCommaListItem() throws {
+        let page = try compile(#"""
+        \long\def\F#1{[\detokenize{#1}]}
+        \edef\out{\clist_map_function:nN{A\par B,C}\F}
+        \typeout{LONG=\out}
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, [#"LONG=[A\par B][C]"#, "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testLocalAssignmentFromCommaListVariable() throws {
+        let page = try compile(#"""
+        \seq_set_from_clist:Nn\l_tmpa_seq{outer}
+        \clist_set:Nn\l_tmpa_clist{X, Y}
+        \def\out{}
+        {\seq_set_from_clist:NN\l_tmpa_seq\l_tmpa_clist
+        \seq_map_inline:Nn\l_tmpa_seq{\xdef\out{\out[#1]}}}
+        \seq_map_inline:Nn\l_tmpa_seq{\edef\out{\out[#1]}}
+        \typeout{LOCAL=\out}
+        \setbox0=\hbox{\out}
+        """#)
+        XCTAssertEqual(page.messages, ["LOCAL=[X][Y][outer]", "SIZE=3569900/491520/163840"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "[X][Y][outer]")
+    }
+
+    func testExpandCommaListBeforeMapping() throws {
+        let page = try compile(#"""
+        \def\F#1{[#1]}
+        \def\elem{Z,W,{P,Q}}
+        \edef\out{\clist_map_function:eN{\elem}\F}
+        \typeout{EXPAND=\out}
+        \setbox0=\hbox{\out}
+        """#)
+        XCTAssertEqual(page.messages, ["EXPAND=[Z][W][P,Q]", "SIZE=3249501/491520/163840"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "[Z][W][P,Q]")
+    }
+
+    func testTrimKeepsInnerBracesAndDefersExpansion() throws {
+        let page = try compile(#"""
+        \def\F#1{[\detokenize{#1}]}
+        \def\later{X}
+        \edef\out{\tl_trim_spaces_apply:nN{~{a}~}\F\tl_trim_spaces_apply:nN{~\later~}\F}
+        \typeout{TRIM=\out}
+        \setbox0=\hbox{A}
+        """#)
+        XCTAssertEqual(page.messages, [#"TRIM=[{a}][\later ]"#, "SIZE=491521/447828/0"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "A")
+    }
+
+    func testConstructSequenceFromCommaListName() throws {
+        let page = try compile(#"""
+        \def\out{}
+        \clist_set:Nn\l_tmpa_clist{A,~{B,B}}
+        \seq_set_from_clist:Nc\l_tmpa_seq{l_tmpa_clist}
+        \seq_map_inline:Nn\l_tmpa_seq{\edef\out{\out[#1]}}
+        \typeout{FROM=\out}
+        \setbox0=\hbox{\out}
+        """#)
+        XCTAssertEqual(page.messages, ["FROM=[A][B,B]", "SIZE=2330176/491520/163840"])
+        XCTAssertEqual(page.pages.flatMap(\.runs).map(\.text).joined(), "[A][B,B]")
+    }
 }

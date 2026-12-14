@@ -5128,8 +5128,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplBoxTests.swift",
-      "bytes": 8064,
-      "sha256": "8e4e5ab2c09583fe179e7f6eb1230d7d04b550b070f960ddb9ce04e1c024b8bc",
+      "bytes": 8555,
+      "sha256": "b51ab012d91fc64190b0ce93bc6158a567daa1215766d5127484cfd1c729534f",
       "mode": "100644"
     },
     {
@@ -5374,8 +5374,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplSequenceListTests.swift",
-      "bytes": 3570,
-      "sha256": "9f3527912b998c68a0575523ae80c717c9489d4ff1e3e555568c0bb7a84ac9f7",
+      "bytes": 6097,
+      "sha256": "efca54687343129a4e126cbf0c3cd510367490e9f3944286fc70d29d46fb2d0d",
       "mode": "100644"
     },
     {
