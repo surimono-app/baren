@@ -90,12 +90,32 @@ def parse_path(payload):
     return path
 
 
+MATRIX_PREFIX = b'ps: gsave currentpoint currentpoint translate ['
+MATRIX_SUFFIX = b' 0 0] concat neg exch neg exch translate'
+
+
+def glyph_matrix(payload):
+    """Decode the exported baseline vector without rounding it to an angle."""
+    if not payload.startswith(MATRIX_PREFIX) or not payload.endswith(MATRIX_SUFFIX):
+        raise ValueError('Invalid oblique glyph protocol')
+    fields = payload[len(MATRIX_PREFIX):-len(MATRIX_SUFFIX)].decode('ascii').split(' ')
+    if len(fields) != 4:
+        raise ValueError('Expected four oblique glyph coefficients')
+    x, y, c, d = map(number, fields)
+    if x == 0 or y == 0 or (c, d) != (-y, x) or x*x + y*y > 2:
+        raise ValueError('Invalid oblique glyph matrix')
+    return {'x': x, 'y': y}
+
+
 class VectorDVI(LabelDVI):
     def __init__(self, path, dist, media):
         super().__init__(path, dist, exported=True)
         self.page_media = media
         self.size_pages = []
         self.rgb = [0, 0, 0]
+        self.oblique = None
+        self.next_offset = None
+        self.awaiting_restore = False
 
     def begin(self):
         if any(self.rgb) or len(self.pages) >= len(self.page_media):
@@ -104,7 +124,39 @@ class VectorDVI(LabelDVI):
         super().begin()
         self.page['paths'] = []
 
+    def run(self):
+        pages = super().run()
+        if self.oblique is not None:
+            self.reject('Unclosed oblique glyph')
+        return pages
+
+    def page_command(self, op):
+        # ClassicDVI emits one advancing character at the current point and
+        # restores the graphics state immediately. The matrix acts on the
+        # glyph only. DVI advances by the untransformed TFM width.
+        if self.oblique is not None:
+            if self.op_offset != self.next_offset:
+                self.reject('Intervening command in oblique glyph')
+            if self.awaiting_restore:
+                if not 239 <= op <= 242:
+                    self.reject('Expected restore after oblique glyph')
+            elif op > 128:
+                self.reject('Expected a single advancing oblique glyph')
+        super().page_command(op)
+
     def special(self, payload):
+        if self.oblique is not None:
+            if not self.awaiting_restore or payload != b'ps: currentpoint grestore moveto':
+                self.reject('Unexpected special in oblique glyph')
+            self.oblique = self.next_offset = None
+            self.awaiting_restore = False
+            return
+        if payload.startswith(MATRIX_PREFIX):
+            if self.rotation_stack or self.page is None:
+                self.reject('Oblique glyph inside a rotation or outside a page')
+            self.oblique = glyph_matrix(payload)
+            self.next_offset = self.r.offset
+            return
         if payload.startswith(PREFIX):
             if self.rotation_stack or self.page is None:
                 self.reject('Positioned vector inside a rotation or outside a page')
@@ -124,6 +176,15 @@ class VectorDVI(LabelDVI):
         super().special(payload)
 
     def mark(self, kind, mark):
+        if self.oblique is not None:
+            if kind != 'runs' or self.awaiting_restore:
+                self.reject('Expected one oblique glyph')
+            x, y = self.oblique['x'], self.oblique['y']
+            if not 1 <= mark['sizeSP'] * math.sqrt(x*x + y*y) < (1 << 27):
+                self.reject('Invalid oblique glyph dimensions')
+            mark['glyphMatrix'] = self.oblique
+            self.awaiting_restore = True
+            self.next_offset = self.r.offset
         mark['nominal'] = self.rgb
         super().mark(kind, mark)
 
@@ -180,6 +241,13 @@ def verify_vector_export(dvi, document, dist, *, reader=False):
                 table = {'rule':'rules', 'run':'runs'}[key]
                 original = page[table][i]
                 item = basic[table][i]
+                if key == 'run' and 'glyphMatrix' in original:
+                    # ClassicDVI does not encode any of these together with a
+                    # matrix. Do not drop them when projecting the page to paint.
+                    if not exported and any(original.get(field) is not None for field in
+                                            ('quarterTurns', 'link', 'glyphOffsetsSP', 'inkOffsetSP')):
+                        raise ValueError('Incompatible attribute on oblique glyph')
+                    item['glyphMatrix'] = original['glyphMatrix']
                 item['fillRGB'] = original['nominal'] if exported else nominal(original, 'fillRGB')
                 records.append((key, item))
         return records

@@ -35152,8 +35152,8 @@
     },
     {
       "path": "Tools/dvi_paths.py",
-      "bytes": 9052,
-      "sha256": "60e7599ab77bd417c44fdd77f764548c7b12a79b2ef724c85fb87b50c87b5e8f",
+      "bytes": 12396,
+      "sha256": "50ecf64e77bad4e6c4779291ce78c7011df0d7738977d4b1ea562a14b3d66e02",
       "mode": "100644"
     },
     {
@@ -35254,8 +35254,8 @@
     },
     {
       "path": "Tools/test_dvi_paths.py",
-      "bytes": 2839,
-      "sha256": "3ae09739359073bdd77d3c5cfc4136afce5b57da7f1734fb52eb5b680b71bd82",
+      "bytes": 9900,
+      "sha256": "7cba3102c39fe775e328da68a6e789e2b860fb60e8b060255631f4ed30adc43a",
       "mode": "100644"
     },
     {
