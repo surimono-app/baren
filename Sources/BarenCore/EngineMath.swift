@@ -175,6 +175,14 @@ extension EngineJob {
                                       delimiterFactor: state.delimiterFactor,
                                       delimiterShortfallSP: state.dimensions["delimitershortfall"]!,
                                       familyFaces: try versionFaces())
+        // NFSS can release a local selector at the end of a nested
+        // formula. TeX keeps its physical registers until another selector
+        // reuses the slot. The outer list may still reference that number.
+        if !settingFamilies, let installed = lastMathFontSettings {
+            for (family, face) in installed.parameters.familyFaces where geometry.familyFaces[family] == nil {
+                geometry.familyFaces[family] = face
+            }
+        }
         if fontProfile == .computerModern, let request = state.font.selectedRequestSP,
            let selected = state.dimensions["fontsize"] {
             // A scaled or fixed text face does not change the NFSS sizes

@@ -120,6 +120,27 @@ final class MathVersionDeclarationTests: XCTestCase {
         XCTAssertThrowsError(try compile(declarations, "$" + full + #"\testm{y}$"#))
     }
 
+    func testNestedShiftReleasesSelectorsButPreservesTheInstalledPhysicalFamily() throws {
+        let names = Array("abcdefghij").map { "\\test" + String($0) }
+        let definitions = names.map { "\\DeclareMathAlphabet{" + $0 + "}{OT1}{cmr}{m}{n}" }.joined()
+        let start = "$" + names.map { $0 + "{x}" }.joined() + "$"
+        let setup = definitions + #"""
+        \DeclareMathAlphabet{\firstlocal}{OT1}{cmr}{bx}{n}
+        \DeclareMathAlphabet{\innerlocal}{OT1}{cmr}{m}{n}
+        \DeclareMathAlphabet{\lastlocal}{OT1}{cmss}{m}{n}
+        \def\trace{\typeout{M:\the\fam}}
+        """#
+        for reuse in [false, true] {
+            let last = reuse ? #"\lastlocal{\trace Z}"# : "W"
+            let doc = try compile(setup, start + #"$\firstlocal{\trace X}\hbox{$\innerlocal{\trace Y}$}"# + last + "$")
+            XCTAssertEqual(doc.messages, reuse ? ["M:14", "M:15", "M:14"] : ["M:14", "M:15"])
+            // In pdfLaTeX a reused textfont14 changes both outer noads;
+            // the inner hbox has already been packed with textfont15.
+            XCTAssertEqual(Array(doc.pages.flatMap(\.runs).compactMap(\.texFont).suffix(3)),
+                           reuse ? ["cmss10", "cmr10", "cmss10"] : ["cmbx10", "cmr10", "cmmi10"])
+        }
+    }
+
     func testMissingLocallyDefinedResetCannotBeUsedOutsideTheGroup() {
         XCTAssertThrowsError(try compile(#"\begingroup\DeclareMathVersion{x}\endgroup"#, #"\mathversion{x}$A$"#))
     }

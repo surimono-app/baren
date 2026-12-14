@@ -26,7 +26,9 @@ final class JapaneseDirectionTests: XCTestCase {
             for body in [#"\hbox{A\yoko B}"#, #"\vbox{\hbox{A}\yoko\hbox{B}}"#,
                          #"\vbox{\kern0pt\yoko\hbox{B}}"#, #"\hbox{\kern0pt\yoko B}"#,
                          #"\hbox{\hskip0pt\yoko B}"#, #"\noindent A\yoko B"#,
-                         #"\noindent A\par\yoko B"#, #"$\yoko a$"#, #"\hbox{\tate A}"#] {
+                         #"\noindent A\par\yoko B"#, #"\noindent\yoko B"#, #"\indent\yoko B"#,
+                         #"\hbox{\penalty0\yoko B}"#, #"\hbox{\hbox{}\yoko B}"#,
+                         #"$\yoko a$"#, #"\hbox{\tate A}"#] {
                 XCTAssertThrowsError(try compile(body, profile), body)
             }
         }
