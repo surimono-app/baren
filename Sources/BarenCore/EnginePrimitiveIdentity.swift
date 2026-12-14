@@ -27,7 +27,7 @@ extension EngineJob {
         mutoglue newlinechar noalign noexpand noindent nolimits nulldelimiterspace nullfont number
         numexpr omit openin openout or outer output over overfullrule overline overwithdelims par
         parfillskip parindent parshape parshapedimen parshapeindent parshapelength parskip
-        outputpenalty maxdeadcycles deadcycles lastpenalty pagegoal pagetotal pageshrink pdfcatalog pdfcolorstack pdfcreationdate pdfdest pdffilesize pdfglyphtounicode pdftexversion pdftexrevision pdflastobj pdflastxform pdflastximage pdflastximagepages pdfrefxform pdfrefximage pdfxform pdfximage pdfliteral pdfobj pdfpageresources pdfoutput pdfpageheight pdfpagewidth pdfsave pdfsetmatrix pdfrestore pdfsavepos pdflastxpos pdflastypos penalty postdisplaypenalty predisplaypenalty pretolerance
+        outputpenalty maxdeadcycles deadcycles lastpenalty pagegoal pagetotal pageshrink pdfcatalog pdfcolorstack pdfcreationdate pdfdest pdffilesize pdfglyphtounicode pdftexversion pdftexrevision pdfstrcmp pdflastobj pdflastxform pdflastximage pdflastximagepages pdfrefxform pdfrefximage pdfxform pdfximage pdfliteral pdfobj pdfpageresources pdfoutput pdfpageheight pdfpagewidth pdfsave pdfsetmatrix pdfrestore pdfsavepos pdflastxpos pdflastypos penalty postdisplaypenalty predisplaypenalty pretolerance
         prevdepth prevgraf protected radical raise read readline relax relpenalty right righthyphenmin
         rightskip romannumeral savingvdiscards pagediscards splitdiscards scantokens scriptfont scriptscriptfont scriptscriptstyle scriptspace
         scriptstyle setbox sfcode skewchar skip skipdef spacefactor spaceskip span special splitmaxdepth splittopskip string

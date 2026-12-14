@@ -2095,6 +2095,11 @@ final class EngineJob {
             return true
         case "scantokens":
             try scanPseudoInput(deferBranchAt: depth); return true
+        case "pdfstrcmp" where engineProfile.usesPDFTeXPrimitives:
+            let lhs = try pdfStringOperand(deferBranchAt: depth)
+            let rhs = try pdfStringOperand(deferBranchAt: depth)
+            let value = lhs == rhs ? 0 : lhs.lexicographicallyPrecedes(rhs) ? -1 : 1
+            try push(symbolList(String(value), p)); return true
         case "pdffilesize" where engineProfile.usesPDFTeXPrimitives:
             if let file = try pdfFileInput(deferBranchAt: depth) {
                 try push(symbolList(String(file.file.byteCount), p))

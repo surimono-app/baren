@@ -60,7 +60,7 @@ extension EngineJob {
             name == "pdfxform" || name == "pdflastxform" || name == "pdfrefxform" { return true }
         if engineProfile.usesPDFTeXPrimitives,
            name == "pdfoutput" || name == "pdffilesize" || name == "pdfglyphtounicode" ||
-           name == "pdftexversion" || name == "pdftexrevision" ||
+           name == "pdftexversion" || name == "pdftexrevision" || name == "pdfstrcmp" ||
            PDFTeXIntegerParameters.parameters[name] != nil || Self.pdfAbsoluteConditionCodes[name] != nil { return true }
         if engineProfile.isJapanese && pageProfileActive,
            ["DeclareFixedFont","romanencoding","kanjiencoding","kanjifamily","kanjiseries","kanjishape","prepare@family@series@update@kanji"].contains(name) { return true }
