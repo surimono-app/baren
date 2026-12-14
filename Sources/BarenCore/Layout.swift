@@ -2488,7 +2488,8 @@ struct ParagraphLayout {
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
-            if boxes.isEmpty, candidates.count == 1, candidates[0].cut.footnotes > 0 {
+            if boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil,
+               candidates.count == 1, candidates[0].cut.footnotes > 0 {
                 // A write or mark between the insertion and the first box
                 // belongs to the same prefix and does not change its cost.
                 candidates[0].cut = currentCut()

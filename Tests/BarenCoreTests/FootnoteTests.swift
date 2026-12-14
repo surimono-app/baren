@@ -103,6 +103,17 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, ["AX"])
     }
 
+    func testDiscardedTopSpacingDoesNotSeparateLeadingFootnotes() throws {
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=56pt\parindent=0pt\onecolumn
+        \topskip=10pt\skip\footins=9pt plus2pt minus4pt
+        \note{X}\vskip5pt\penalty-100\write16{MID:\thepage}\note{Y}
+        \noindent\rule{0pt}{40pt}A
+        """#)
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("MID:") }, ["MID:1"])
+        XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, ["XY", "A"])
+    }
+
     func testIndivisibleFootnoteStaysWithItsOverfullCarriedLine() throws {
         let output = try compileInsertions(#"""
         \pagestyle{empty}\textheight=30pt\onecolumn
