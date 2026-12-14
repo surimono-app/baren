@@ -2493,6 +2493,7 @@ struct ParagraphLayout {
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
+            updateTopSkipAfterInsertions()
             glueBreakAllowed = true
         }
     }
@@ -2560,6 +2561,22 @@ struct ParagraphLayout {
                        nativeLines: nativeColumnLines.count, nativeNodes: nativeColumnNodes.count)
     }
 
+    private mutating func updateTopSkipAfterInsertions() {
+        guard boxes.isEmpty, columnFootnotes.last?.migratedFromLine == false, usesTopSkip,
+              openFloat == nil, capturingColumnHeading == nil else { return }
+        // Only one topskip will be inserted, after *all* the leading notes
+        // and writes. A provisional cut after the first one must not compete
+        // with the final cut. A migrated note belongs after its calling line.
+        let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
+        if candidates.count == 1, candidates[0].atGlue, candidates[0].cut.boxes == 0 {
+            candidates[0] = point
+            bestCost = score(point)
+            bestCandidate = 0
+        } else if candidates.isEmpty {
+            remember(point)
+        }
+    }
+
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
         let height = note.height + note.depth
         while true {
@@ -2594,6 +2611,7 @@ struct ParagraphLayout {
                 if !needPage {
                     pageGoal -= added
                     columnPackingGoal -= added
+                    updateTopSkipAfterInsertions()
                 }
                 return
             }
@@ -4207,7 +4225,9 @@ struct ParagraphLayout {
         // The output routine contributes a zero-height write after clearpage
         // (also used by onecolumn). Like a real deferred write it can precede
         // a legal break at topskip, even on a page with no visible text.
-        if !pendingMarks.isEmpty || clearPageWritePending {
+        // An insertion, like a leading whatsit, precedes topskip. If no
+        // visible line fits, TeX may ship just those notes in this column.
+        if !pendingMarks.isEmpty || clearPageWritePending || columnFootnotes.last?.migratedFromLine == false {
             for mark in pendingMarks {
                 if let id = mark.deferredOperationID {
                     verticalIOFlex[id] = PageFlex()

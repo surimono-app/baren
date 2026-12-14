@@ -53,6 +53,33 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages[0].runs.first { $0.text == "A" }?.ySP, pages[0].runs.first { $0.text == "B" }?.ySP)
     }
 
+    func testTopSkipCanBreakAfterLeadingInsertionsBeforeFirstLine() throws {
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=50pt\parindent=0pt
+        \topskip=10pt\skip\footins=9pt plus2pt minus4pt\onecolumn
+        \note{X}\note{Y}\write16{TOP:\thepage}\noindent\rule{0pt}{35pt}A\par B
+        """#)
+        XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("TOP:") }, ["TOP:1"])
+        let pages = output.document.pages
+        XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "body" }.map(\.text).joined() }, ["", "AB"])
+        XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "footnote" }.map(\.text).joined() }, ["XY", ""])
+        XCTAssertEqual(pages.map { $0.rules.map(\.widthSP) }, [[20 * 65_536], []])
+    }
+
+    func testTopSkipBreakLeavesStandaloneNoteInLeftColumn() throws {
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=50pt\parindent=0pt
+        \topskip=10pt\skip\footins=9pt plus2pt minus4pt\twocolumn
+        \note{X}\noindent\rule{0pt}{42pt}A
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.count, 1)
+        let note = try XCTUnwrap(pages.first?.runs.first { $0.text == "X" })
+        let body = try XCTUnwrap(pages.first?.runs.first { $0.text == "A" })
+        XCTAssertLessThan(note.xSP, body.xSP)
+        XCTAssertEqual(pages.first?.rules.first?.xSP, note.xSP)
+    }
+
     func testIndivisibleFootnoteStaysWithItsOverfullCarriedLine() throws {
         let output = try compileInsertions(#"""
         \pagestyle{empty}\textheight=30pt\onecolumn
