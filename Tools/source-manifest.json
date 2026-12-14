@@ -1179,6 +1179,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/EPSArtwork.swift",
+      "bytes": 8842,
+      "sha256": "1df0354732c87b7eaafbb13931c20ee76d7943c99044411573680621920f5f41",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/EmptyCatalogPut.swift",
       "bytes": 2889,
       "sha256": "6f25cf33d8979b766b394fb08389371f59354fdfca70aba8453dbb68ee937e9d",
@@ -1336,8 +1342,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 114360,
-      "sha256": "60ad0207a5d2a7050a6d4ade149f4dfdc46d33a09fd0554dd75189c6cecd666f",
+      "bytes": 114494,
+      "sha256": "e5164f6cb62e6c774703952f5bf3adbff42957e506aedd42773a9a497c5040cf",
       "mode": "100644"
     },
     {
@@ -1606,8 +1612,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFileIO.swift",
-      "bytes": 20488,
-      "sha256": "6b651703704f41efe514fbf0815ee0243952831272ac3b634e829fac912414f7",
+      "bytes": 20715,
+      "sha256": "49ad993da4d2127e1f907fc7a4cb12f077cf27d93a79e9ef1f29e34f109d0c66",
       "mode": "100644"
     },
     {
@@ -2572,14 +2578,14 @@
     },
     {
       "path": "Sources/BarenCore/PGFDriver.swift",
-      "bytes": 32626,
-      "sha256": "0c2299faa2961eda6f9ab1be12633a3c597f0cbfda5ddc00879fc7f71c082f6f",
+      "bytes": 32646,
+      "sha256": "7f713eee35de7540a9ee2d6b8f6044623d13545f38a442d60530cc7e03c7e817",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/PGFSpecial.swift",
-      "bytes": 13313,
-      "sha256": "d1fa25e8099573740bb17abab243fcd6e502e4a9759e503a175dcec36e1327f2",
+      "bytes": 13344,
+      "sha256": "bc2463d10127c0247540f44f8fddcf49c19a8bfc25000b1f87bbe17c67227ce2",
       "mode": "100644"
     },
     {
@@ -5058,6 +5064,12 @@
       "path": "Tests/BarenCoreTests/ECAndEulerFontsTests.swift",
       "bytes": 15746,
       "sha256": "11ffba3dfc8faa178de6af6ec9750bf7bd6b57d70c0bab581621403860a41dee",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/EPSArtworkTests.swift",
+      "bytes": 7966,
+      "sha256": "2abe080a08580dd0acff6842b0a9f803554d930963db225a42ac86aeb416f22e",
       "mode": "100644"
     },
     {

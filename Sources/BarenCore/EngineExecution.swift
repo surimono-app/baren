@@ -1343,6 +1343,8 @@ extension EngineJob {
                 }
             } else if let instruction = try driverColorSpecial(payload, at: t.point) {
                 emit(.colorSpecial(instruction, t.point))
+            } else if payload.hasPrefix("PSfile=") {
+                emit(.pgfSpecial(try epsSpecial(payload, at: t.point), t.point))
             } else if let instruction = try PGFSpecial.parse(payload, at: t.point) {
                 if case .pageTransform(let operation) = instruction.body, !allowsGraphicsTransform(operation) {
                     let kind = operation.body.isScale ? "scale" : "rotation"

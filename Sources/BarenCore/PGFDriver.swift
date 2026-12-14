@@ -304,7 +304,7 @@ struct PGFDriver {
                         picture = true
                     }
                 }
-            case .pdfLiteral(let commands):
+            case .pdfLiteral(let commands), .eps(let commands):
                 let count = paths.count
                 try drawPDF(commands, at: marker, paths: &paths)
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
