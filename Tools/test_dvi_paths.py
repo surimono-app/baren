@@ -50,6 +50,43 @@ class ExportedGlyphMatrixTests(unittest.TestCase):
             with self.subTest(matrix=matrix), self.assertRaisesRegex(ValueError, 'paint changed'):
                 verify_vector_export(self.file, document, self.root)
 
+    def test_reader_rescales_metrics_but_keeps_the_oblique_font_size_and_matrix(self):
+        # ClassicDVI prints integral Double coefficients with a decimal point.
+        start = (b'ps: gsave currentpoint currentpoint translate [1.0 1.0 -1.0 1.0 0 0] '
+                 b'concat neg exch neg exch translate')
+        data = self.special(start) + b'C' + self.special(self.stop)
+        logical = self.write(data).run()[0]['runs'][0]
+        pages = self.write(data, size=(655360 * 137 + 50) // 100).run()
+        glyph = pages[0]['runs'][0]
+        self.assertEqual(glyph['glyphMatrix'], {'x': 1.0, 'y': 1.0})
+        self.assertEqual(glyph['advanceSP'], 648242)
+        glyph['advanceSP'] = (logical['advanceSP'] * 137 + 50) // 100
+        self.assertEqual(glyph['advanceSP'], 648243)
+        document = {'pages': pages}
+        with self.assertRaisesRegex(ValueError, 'paint changed'):
+            verify_vector_export(self.file, document, self.root)
+        self.assertEqual(verify_vector_export(self.file, document, self.root, reader=True), 0)
+        # Make the alternative metric available so a missing file cannot
+        # masquerade as successful detection of the wrong font.
+        metric = self.root / 'fonts/tfm/barenroman.tfm'
+        shutil.copyfile(metric, metric.with_name('otherscaled.tfm'))
+        for field, changed in [('sizeSP', glyph['sizeSP'] + 1),
+                               ('texFont', 'otherscaled'),
+                               ('glyphMatrix', {'x': 1.0, 'y': -1.0})]:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'paint changed'):
+                changed_page = {**pages[0], 'runs': [{**glyph, field: changed}]}
+                verify_vector_export(self.file, {'pages': [changed_page]}, self.root, reader=True)
+        self.assertEqual(glyph['advanceSP'], 648243)
+
+    def test_oblique_glyph_cannot_hide_an_incompatible_attribute(self):
+        data = self.special(self.start) + b'A' + self.special(self.stop)
+        page = self.write(data).run()[0]
+        for field, value in [('quarterTurns', 0), ('glyphOffsetsSP', [0]), ('inkOffsetSP', 0),
+                             ('link', 'https://example.org/')]:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'oblique glyph'):
+                changed = {**page, 'runs': [{**page['runs'][0], field: value}]}
+                verify_vector_export(self.file, {'pages': [changed]}, self.root)
+
     def test_oblique_coefficient_and_size_boundaries(self):
         for fields, x, y in ((b'1 1 -1 1', 1, 1),
                              (b'-0.8 0.6 -0.6 -0.8', -0.8, 0.6),

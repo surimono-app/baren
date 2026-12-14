@@ -242,6 +242,11 @@ def verify_vector_export(dvi, document, dist, *, reader=False):
                 original = page[table][i]
                 item = basic[table][i]
                 if key == 'run' and 'glyphMatrix' in original:
+                    # ClassicDVI does not encode any of these together with a
+                    # matrix. Do not drop them when projecting the page to paint.
+                    if not exported and any(original.get(field) is not None for field in
+                                            ('quarterTurns', 'link', 'glyphOffsetsSP', 'inkOffsetSP')):
+                        raise ValueError('Incompatible attribute on oblique glyph')
                     item['glyphMatrix'] = original['glyphMatrix']
                 item['fillRGB'] = original['nominal'] if exported else nominal(original, 'fillRGB')
                 records.append((key, item))
