@@ -150,8 +150,9 @@ struct MathFont {
               let depth = metrics.depth(of: slot, at: size), let correction = metrics.italicCorrection(of: slot, at: size) else {
             throw BarenError("Missing glyph in " + name + " at slot " + String(slot))
         }
+        let logical = text.isEmpty ? NewTXFonts.character(in: name, slot: slot) ?? text : text
         return MathBox(widthSP: width + (italic ? correction : 0), ascentSP: height, descentSP: depth, runs: [
-            MathRun(text: (EulerRomanText.names.contains(name) ? EulerRomanText.characters[Int(slot)] : nil) ?? AMSMathFonts.text(for: name, slot: slot) ?? text, xSP: 0, ySP: 0, sizeSP: size, advanceSP: width, texFont: name, texSlot: slot)
+            MathRun(text: (EulerRomanText.names.contains(name) ? EulerRomanText.characters[Int(slot)] : nil) ?? AMSMathFonts.text(for: name, slot: slot) ?? logical, xSP: 0, ySP: 0, sizeSP: size, advanceSP: width, texFont: name, texSlot: slot)
         ])
     }
 }
