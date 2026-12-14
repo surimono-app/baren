@@ -65,12 +65,12 @@ extension EngineJob {
 
     func declareFontFamily() throws {
         let encoding = try textArg(), family = try textArg(), setup = try argument()
+        try validateBody(setup, parameters: 0)
         guard !availableForDefinition(.control("T@" + encoding)) else { throw fail("Unknown font encoding: " + encoding) }
         if Self.hasDeclaredFontFamily(family) || (["OT1", "T1"].contains(encoding) && Self.isStockTextFamily(family)) ||
             Self.isStockMathFamily(encoding: encoding, family: family) {
             let key = encoding + "+" + family
             latinFamilySetupTokens[key] = setup
-            latinFamilySetups.removeValue(forKey: key)
         }
         setTokenMacro(encoding + "+" + family, setup, global: true)
     }
@@ -191,7 +191,9 @@ extension EngineJob {
             if !Self.isStockTextFamily(family), physical.sizeSP != state.font.sizeSP { throw fail("Fixed-size NFSS text is unsupported") }
             state.font.declaredSizeSP = physical.sizeSP
             let face = try declaredTextFace(physical.name, family: family)
-            if state.font.face != face { state.font.pending = true }
+            if state.font.face != face || state.dimensions["fontsize"] != physical.sizeSP {
+                state.font.pending = true
+            }
             let instance = FontInstance(name: physical.name, size: physical.sizeSP)
             let mayHyphenate = (0...255).contains(fontHyphenCharacters[instance, default: physical.hyphen])
             if emittedFontHyphenation[face, default: true] != mayHyphenate {

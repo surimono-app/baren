@@ -60,6 +60,7 @@ public indirect enum EngineEvent: Sendable {
     case fontHyphenation(BarenFontFace, allowed: Bool)
     case normalRunningFont(BarenFontFace)
     case slantedRunningFont(BarenFontFace)
+    case sizedSlantedRunningFont(BarenFontFace, sizeSP: Int64)
     case textAreaTopOffset(Int64)
     case columnMargins(odd: Int64, even: Int64)
     case columnWidth(Int64?)

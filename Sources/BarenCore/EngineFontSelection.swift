@@ -251,6 +251,14 @@ extension EngineJob {
         return try (number, selectedTextFont())
     }
 
+    func assignInterwordParameter(_ number: Int, for font: FontInstance) throws {
+        guard [2, 3, 4, 7].contains(number) else { throw fail("Only interword space font parameters can be assigned") }
+        let value = try scanDimension()
+        guard fontParameters.count < 4096 || fontParameters[font] != nil else { throw fail("Too many modified font instances") }
+        fontParameters[font, default: [:]][number] = value
+        emit(.textFontParameter(font.name, font.size, number, value))
+    }
+
     func textFontDimension(deferBranchAt depth: Int?) throws -> Int64 {
         let (number, font) = try textFontParameter(deferBranchAt: depth)
         let key = FontInstance(name: font.name, size: font.size)

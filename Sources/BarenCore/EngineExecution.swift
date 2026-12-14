@@ -40,7 +40,7 @@ extension EngineJob {
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
         "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@copydocumentwrapper","baren@documentbool","baren@ifdocumentcommand","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@definetypedkey","baren@templateregex","baren@setmetakeys","baren@knownkeydefault","baren@executepreparedknownkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
-        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
+        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
         "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
@@ -243,15 +243,33 @@ extension EngineJob {
         }
         return literals?.finish(at: body.count)
     }
-    func newcommand(_ command: String, global: Bool) throws {
+    func newcommand(_ command: String, global: Bool, inFamilySetup: Bool = false) throws {
         let short = try takeStar()
         let target = TeXSymbol.control(try register(argument()))
         let exists = !availableForDefinition(target)
-        if command != "renewcommand" && (command != "providecommand" || !exists) { try checkDefinableName(target) }
+        if command != "renewcommand" && (command != "providecommand" || !exists) {
+            // provide@command tests the complete name. When it delegates
+            // to new@command, @ifdefinable drops the first token of the
+            // string, even if define@newfont suppressed the escape prefix.
+            if inFamilySetup, let name = target.name {
+                let checked = TeXSymbol.control(String(name.unicodeScalars.dropFirst()))
+                guard availableForDefinition(checked) else {
+                    throw fail("Control sequence already defined: " + checked.notation)
+                }
+                try checkDefinableName(checked)
+            } else {
+                try checkDefinableName(target)
+            }
+        }
         if command == "newcommand" && exists { throw fail("Control sequence already defined: " + target.notation) }
         if command == "renewcommand" && !exists { throw fail("Undefined control sequence: " + target.notation) }
         let m = try commandBody(isLong: !short)
         if command == "providecommand" && exists { return }
+        // In an NFSS extraction the escape prefix is empty, so the
+        // generated optional-argument helper would alias its wrapper.
+        guard !inFamilySetup || m.optionalFirst == nil else {
+            throw fail("Unsupported optional argument in NFSS family command")
+        }
         if command == "DeclareRobustCommand" {
             let hidden = TeXSymbol.control(target.name! + " ")
             installRobust(target, meaning: commandMeaning(m, target: hidden, global: global), global: global)
@@ -881,6 +899,7 @@ extension EngineJob {
         case "glb@settings": try updateGlobalMathFontSettings()
         case "baren@mathalphabet": throw fail("Math alphabet requires math mode")
         case "DeclareMathSizes": try declareMathSizes()
+        case "DeclareMathAccent": try declareMathAccent()
         case "DeclareMathSymbol": try declareMathSymbol()
         case "mathcode", "delcode":
             let index = try eightBitCharacterCode()
@@ -1016,12 +1035,7 @@ extension EngineJob {
         case "hyphenchar": try assignBodyFontHyphenCharacter()
         case "fontdimen":
             let (number, font) = try textFontParameter(deferBranchAt: nil)
-            guard [2, 3, 4, 7].contains(number) else { throw fail("Only interword space font parameters can be assigned") }
-            let key = FontInstance(name: font.name, size: font.size)
-            let value = try scanDimension()
-            guard fontParameters.count < 4096 || fontParameters[key] != nil else { throw fail("Too many modified font instances") }
-            fontParameters[key, default: [:]][number] = value
-            emit(.textFontParameter(font.name, font.size, number, value))
+            try assignInterwordParameter(number, for: FontInstance(name: font.name, size: font.size))
         case "nullfont":
             textGroupBoundary()
             state.font.isNull = true
@@ -1520,6 +1534,9 @@ extension EngineJob {
                 assign(.control("document@default@language"), .characterConstant(Int(state.paragraph.language)), global: false)
             }
             normalRunningSize = size
+            // Each shape applies its scale to the NFSS request, never to
+            // the previous shape's already scaled physical size.
+            normalRunningRequestSP = state.font.face.hasDeclaredSize ? (state.font.selectedRequestSP ?? size) : size
             normalRunningFrenchSpacing = state.spaceFactorCodes[46] == 1000
             // The kernel snapshots the current spacing command at document
             // entry only when normalsfcodes has exactly the meaning of @empty.
@@ -1529,8 +1546,8 @@ extension EngineJob {
                 assign(.control("normalsfcodes"), getMeaning(controlToken(spacing)) ?? .undefined, global: false)
             }
             emit(.normalFontSize(size))
-            emit(.normalRunningFont(try runningFont(at: size)))
-            if state.pageStyle == .headings { emit(.slantedRunningFont(try runningFont(at: size, slanted: true))) }
+            emit(.normalRunningFont(try runningFont(at: normalRunningRequestSP).face))
+            if state.pageStyle == .headings { try selectSlantedRunningFont() }
         case "end":
             if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()

@@ -254,12 +254,56 @@ extension EngineJob {
         }
     }
 
-    func latinFamilySetup(_ tokens: [TeXToken]) throws -> NFSSFamilySetup {
-        try scanArgument(tokens) {
+    func latinFamilySetup(_ tokens: [TeXToken], selecting font: FontInstance? = nil) throws -> NFSSFamilySetup {
+        guard !tokens.isEmpty else { return NFSSFamilySetup() }
+        // extract@font executes the family program after selecting the
+        // physical instance. Keep the caller's NFSS request and selector
+        // intact. Interword dimensions belong to the job, outside TeXState.
+        let outer = state
+        defer { state = outer }
+        // define@newfont suppresses the escape prefix for the duration
+        // of the extraction, including calls inside the family program.
+        state.escapeCharacter = -1
+        if let font, let face = BarenFontFace(rawValue: font.name), face.hasDeclaredSize {
+            state.font.isNull = false
+            state.font.face = face
+            state.dimensions["fontsize"] = font.size
+        }
+        return try scanArgument([]) {
+            // Expanding the zero-argument family macro turns each ## into
+            // one parameter token before a nested declaration is scanned.
+            try installMacroReplacement(tokens, arguments: [])
             var settings = NFSSFamilySetup()
             while let token = try nextExpanded() {
                 if token.symbol.category == 10 { continue }
-                guard let name = token.symbol.name, ["hyphenchar", "skewchar"].contains(name),
+                if primitiveName(token) == "providecommand" {
+                    // A family can supply a local default before invoking a
+                    // package hook. The definition expires after extraction.
+                    guard font != nil, state.globalDefinitions == 0,
+                          !isPackingRunningHead, !isPackingRunningPageMaterial,
+                          afterAssignmentToken == nil else {
+                        throw fail("Unsupported NFSS family command declaration in this scope")
+                    }
+                    try newcommand("providecommand", global: false, inFamilySetup: true)
+                    continue
+                }
+                if primitiveName(token) == "fontdimen" {
+                    guard let font, !isPackingRunningHead, !isPackingRunningPageMaterial,
+                          afterAssignmentToken == nil else {
+                        throw fail("Unsupported NFSS spacing assignment in this scope")
+                    }
+                    let number = try integer()
+                    guard primitiveName(try expandedOperand("current font")) == "font" else {
+                        throw fail("NFSS spacing requires the current font")
+                    }
+                    let current = try selectedTextFont()
+                    guard current.name == font.name, current.size == font.size else {
+                        throw fail("Unavailable NFSS spacing font: " + font.name)
+                    }
+                    try assignInterwordParameter(number, for: font)
+                    continue
+                }
+                guard let name = primitiveName(token), ["hyphenchar", "skewchar"].contains(name),
                       primitiveName(try expandedOperand("current font")) == "font" else {
                     throw fail("Unsupported NFSS font family setup: " + token.symbol.notation)
                 }
@@ -278,14 +322,17 @@ extension EngineJob {
 
     func latinPhysicalFont(_ descriptor: String, at size: Int64, seen: Set<String> = []) throws -> NFSSPhysicalFont {
         let key = NFSSSelectionKey(descriptor: descriptor, size: size)
-        if let cached = selectedLatinFonts[key] { return cached }
+        // A new substitution key re-extracts and replaces the target
+        // selector even if its own key was used before. A repeat of the
+        // same key does not. See latex.ltx's do@subst@correction.
+        if seen.isEmpty, let cached = selectedLatinFonts[key] { return cached }
         let result = try resolveLatinFont(descriptor, at: size, seen: seen)
         knownNFSSPhysicalFonts.insert(FontInstance(name: result.name, size: result.sizeSP))
         try checkRetainedBodyFontPolicy(FontInstance(name: result.name, size: result.sizeSP))
         // NFSS keeps an already loaded encoding/family/series/shape/size
         // instance even if a later declaration changes its shape. This cache
         // is observable TeX state, so eviction would change font selection.
-        guard selectedLatinFonts.count < 4096 else { throw fail("NFSS font instance limit exceeded") }
+        guard selectedLatinFonts.count < 4096 || selectedLatinFonts[key] != nil else { throw fail("NFSS font instance limit exceeded") }
         selectedLatinFonts[key] = result
         return result
     }
@@ -293,7 +340,6 @@ extension EngineJob {
     private func initializedNFSSFont(_ name: String, size: Int64, setup: NFSSFamilySetup) -> NFSSPhysicalFont {
         // NFSS's family setup changes the shared physical font, even when
         // that font already has another selector. Font parameters are global.
-        // A substitution only reuses its target; it must not repeat setup.
         let instance = FontInstance(name: name, size: size)
         if let value = setup.hyphen { fontHyphenCharacters[instance] = value }
         return NFSSPhysicalFont(name: name, sizeSP: size,
@@ -375,10 +421,6 @@ extension EngineJob {
         }
         try readLatinFontFamily(fields[0], fields[1])
         let familyKey = fields[0] + "+" + fields[1]
-        if latinFamilySetups[familyKey] == nil {
-            latinFamilySetups[familyKey] = try latinFamilySetup(latinFamilySetupTokens[familyKey] ?? [])
-        }
-        let setup = latinFamilySetups[familyKey]!
         guard !latinFontAdjustments.contains(descriptor) else {
             throw fail("Unsupported NFSS font shape adjustment: " + descriptor)
         }
@@ -389,11 +431,39 @@ extension EngineJob {
         func load(_ name: String, at actual: Int64) throws -> NFSSPhysicalFont {
             let font = FontInstance(name: name, size: actual)
             try registerFontIdentifier(font, named: descriptor + "/" + nfssSizeString(size))
+            let setup = try latinFamilySetup(latinFamilySetupTokens[familyKey] ?? [], selecting: font)
             return initializedNFSSFont(name, size: actual, setup: setup)
         }
         if let split = expression.firstIndex(of: "*") {
             let mode = expression[..<split]
             let target = String(expression[expression.index(after: split)...])
+            // The empty and silent size functions scale the NFSS request,
+            // before the TFM dimensions are read. Preserve the original
+            // request as the cache key and as the value of \f@size.
+            if mode.isEmpty || mode == "s" {
+                var physical = target[...]
+                var scaled = size
+                if physical.first == "[" {
+                    guard let end = physical.firstIndex(of: "]") else {
+                        throw fail("Unterminated NFSS font scale")
+                    }
+                    let factor = physical[physical.index(after: physical.startIndex)..<end]
+                    physical = physical[physical.index(after: end)...]
+                    if !factor.isEmpty {
+                        guard factor.utf8.count <= 64, factor.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 || $0 == 44 }),
+                              factor.utf8.contains(where: { (48...57).contains($0) }),
+                              factor.utf8.filter({ $0 == 46 || $0 == 44 }).count <= 1 else {
+                            throw fail("Invalid NFSS font scale")
+                        }
+                        let coefficient = String(factor.map { $0 == "," ? "." : $0 })
+                        scaled = try internalUnit(coefficient, size: size)
+                    }
+                }
+                guard !physical.isEmpty, scaled > 0, scaled < 1 << 27 else {
+                    throw fail("NFSS scaled font requires a name and a size below 2048 pt")
+                }
+                return try load(String(physical), at: scaled)
+            }
             if mode == "sub" || mode == "ssub" {
                 return try latinPhysicalFont(fields[0] + "/" + target, at: size, seen: seen.union([descriptor]))
             }
@@ -456,17 +526,26 @@ extension EngineJob {
         throw fail("No NFSS size in " + descriptor + " for " + printScaled(size))
     }
 
-    func runningFont(at size: Int64, slanted: Bool = false) throws -> BarenFontFace {
+    func selectSlantedRunningFont() throws {
+        let slanted = try runningFont(at: normalRunningRequestSP, slanted: true)
+        if let size = slanted.sizeSP, size != normalRunningSize {
+            emit(.sizedSlantedRunningFont(slanted.face, sizeSP: size))
+        } else {
+            emit(.slantedRunningFont(slanted.face))
+        }
+    }
+
+    func runningFont(at size: Int64, slanted: Bool = false) throws -> (face: BarenFontFace, sizeSP: Int64?) {
         let family = try textValue([controlToken("familydefault")])
         let encoding = try textValue([controlToken("encodingdefault")])
         let series = try textValue([controlToken("seriesdefault")])
         let shape = try slanted ? "sl" : textValue([controlToken("shapedefault")])
         let descriptor = [encoding, family, series, shape].joined(separator: "/")
         guard Self.hasDeclaredFontFamily(family) || (fontProfile == .computerModern && textShapeSpecification(descriptor) != nil) else {
-            return slanted ? .slanted : .regular
+            return (slanted ? .slanted : .regular, nil)
         }
         let physical = try latinPhysicalFont(descriptor, at: size)
-        return try declaredTextFace(physical.name, family: family)
+        return try (declaredTextFace(physical.name, family: family), physical.sizeSP)
     }
 
     func addDeclaredMathFonts(to parameters: inout MathParameters) throws {

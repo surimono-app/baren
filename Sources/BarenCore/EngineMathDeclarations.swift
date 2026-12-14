@@ -39,6 +39,36 @@ extension EngineJob {
         }
     }
 
+    func declareMathAccent() throws {
+        guard !document else { throw fail("DeclareMathAccent can be used only in the preamble") }
+        let target = try argument()
+        guard target.count == 1, let name = target[0].symbol.name, !name.isEmpty else {
+            throw fail("Expected a math accent control sequence")
+        }
+        let cls = try declaredMathClass(argument())
+        let family = try mathFamily(named: textArg())
+        guard (0...15).contains(family) else { throw fail("Math accent family exceeds four bits") }
+        let slot = try scanArgument(argument()) { try eightBitCharacterCode() }
+        let symbol = target[0].symbol
+        let hidden = controlToken(name + " ")
+        // LaTeX keeps the primitive and its digits in the hidden robust
+        // command. Only an existing accent can be replaced in that slot.
+        if !availableForDefinition(hidden.symbol) {
+            guard case .macro(let previous)? = getMeaning(hidden),
+                  previous.body.first?.symbol == .control("mathaccent") else {
+                throw fail("Math accent implementation is already defined: " + name)
+            }
+        } else if !availableForDefinition(symbol) {
+            throw fail("Math accent is already defined: " + name)
+        }
+        let value = cls << 12 | family << 8 | slot
+        let code = String(value, radix: 16, uppercase: true)
+        let digits = "\"" + String(repeating: "0", count: 4 - code.count) + code
+        let body = [controlToken("mathaccent")] + symbolList(digits, point) + [controlToken("relax")]
+        let macro = TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil)
+        installRobust(symbol, meaning: .macro(macro), global: true)
+    }
+
     func declareMathSymbol() throws {
         guard !document else { throw fail("DeclareMathSymbol can be used only in the preamble") }
         let target = try argument()

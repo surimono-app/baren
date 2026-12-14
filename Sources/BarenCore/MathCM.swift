@@ -18,27 +18,31 @@ struct MathDelimiterCode {
         ("uparrow", 0x222378, "↑"), ("downarrow", 0x223379, "↓"), ("updownarrow", 0x26C33F, "↕"),
         ("Uparrow", 0x22A37E, "⇑"), ("Downarrow", 0x22B37F, "⇓"), ("Updownarrow", 0x26D377, "⇕")
     ]
+    static let formatDelimiters: [(name: String, value: Int)] = [
+        ("lfloor", 0x262304), ("rfloor", 0x263305), ("lceil", 0x264306), ("rceil", 0x265307),
+        ("lbrace", 0x266308), ("rbrace", 0x267309), ("langle", 0x26830A), ("rangle", 0x26930B),
+        ("vert", 0x26A30C), ("Vert", 0x26B30D), ("backslash", 0x26E30F)
+    ]
     static let named: [String: Int] = [
         ".": 0, "(": 0x028300, ")": 0x029301, "[": 0x05B302, "]": 0x05D303,
-        "lbrack": 0x05B302, "rbrack": 0x05D303,
-        "{": 0x266308, "lbrace": 0x266308, "}": 0x267309, "rbrace": 0x267309,
-        "lfloor": 0x262304, "rfloor": 0x263305, "lceil": 0x264306, "rceil": 0x265307,
-        "<": 0x26830A, "langle": 0x26830A, ">": 0x26930B, "rangle": 0x26930B,
-        "|": 0x26A30C, "vert": 0x26A30C, "Vert": 0x26B30D, "/": 0x02F30E, "backslash": 0x26E30F
+        "lbrack": 0x05B302, "rbrack": 0x05D303, "{": 0x266308, "}": 0x267309,
+        "<": 0x26830A, ">": 0x26930B, "|": 0x26A30C, "/": 0x02F30E
     ].merging(verticalArrows.map { ($0.name, $0.value) }) { existing, _ in existing }
+        .merging(formatDelimiters.map { ($0.name, $0.value) }) { existing, _ in existing }
     static func fixed(_ value: Int, kind: MathAtomClass) -> MathItem {
         let selector = (value >> 12) & 4095
         return .symbol(MathSymbol(code: kind.rawValue * 4096 + selector, text: semantic[value] ?? ""))
     }
+    static func atomClass(for name: String) -> MathAtomClass {
+        switch name {
+        case "{", "lbrace", "lbrack", "lfloor", "lceil", "langle": return .opening
+        case "}", "rbrace", "rbrack", "rfloor", "rceil", "rangle": return .closing
+        default: return verticalArrows.contains { $0.name == name } ? .relation : .ordinary
+        }
+    }
     static func fixed(named name: String) -> MathItem? {
         guard let value = named[name], value != 0 else { return nil }
-        let kind: MathAtomClass
-        switch name {
-        case "{", "lbrace", "lbrack", "lfloor", "lceil", "langle": kind = .opening
-        case "}", "rbrace", "rbrack", "rfloor", "rceil", "rangle": kind = .closing
-        default: kind = verticalArrows.contains { $0.value == value } ? .relation : .ordinary
-        }
-        return fixed(value, kind: kind)
+        return fixed(value, kind: atomClass(for: name))
     }
     static let semantic = [
         0x028300: "(", 0x029301: ")", 0x05B302: "[", 0x05D303: "]",

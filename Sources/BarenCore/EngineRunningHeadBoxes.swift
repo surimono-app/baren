@@ -75,7 +75,6 @@ extension EngineJob {
                                   baselineSP: state.dimensions["baselineskip", default: 12 * 65536]))
         child.emit(.spaceFactorCodes(child.state.spaceFactorCodes))
         child.fontShapeSpecifications = fontShapeSpecifications
-        child.latinFamilySetups = latinFamilySetups
         child.latinFamilySetupTokens = latinFamilySetupTokens
         child.latinFontAdjustments = latinFontAdjustments
         child.selectedLatinFonts = selectedLatinFonts

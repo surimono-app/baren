@@ -412,7 +412,7 @@ extension EngineJob {
             return
         }
         if document && style == .headings {
-            emit(.slantedRunningFont(try runningFont(at: normalRunningSize, slanted: true)))
+            try selectSlantedRunningFont()
         }
         if once {
             let command = "ps@" + name
