@@ -54,6 +54,9 @@ extension EngineJob {
       \global\@namedef{#1@#2}{#3}}}
     \@onlypreamble\@newl@bel
     \let\@multiplelabels\relax
+    """#
+
+    static let savedSetRefDefinitions = #"""
     % Packages save this dispatcher before replacing it. Its two-field
     % compatibility padding also belongs to the saved (unlinked) path.
     \def\@setref#1#2#3{%

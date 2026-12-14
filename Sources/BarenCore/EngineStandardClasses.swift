@@ -5,6 +5,11 @@
 // pdfLaTeX. A count alias has to share storage with e.g. \count193, including
 // assignment, grouping, expansion and arithmetic on either spelling.
 extension EngineJob {
+    static let mathScriptAliasDefinitions = #"""
+    \let\sp=^
+    \let\sb=_
+    """#
+
     static let standardClassDefinitions: (beforeTemplates: String, fromTemplates: String) = {
         var source = #"""
         % The pinned format starts with English hyphenation. Language-name
@@ -55,8 +60,6 @@ extension EngineJob {
         \mathchardef\@Miii=10003 \mathchardef\@Miv=10004
         \DeclareRobustCommand\usefont[4]{\fontencoding{#1}\fontfamily{#2}%
           \fontseries{#3}\fontshape{#4}\selectfont\ignorespaces}
-        \let\sp=^
-        \let\sb=_
         \DeclareRobustCommand\neq{\not=}
         \DeclareRobustCommand\ne{\not=}
         \newif\ifv@ \newif\ifh@
