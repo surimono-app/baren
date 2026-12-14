@@ -37437,6 +37437,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/newtx_vf.py",
+      "bytes": 3636,
+      "sha256": "c7ea1268d1eb5473c3cfd34d98b3d977ae2c68852133e9547c022c5ba41d09de",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/observe_landscape_output.py",
       "bytes": 7324,
       "sha256": "d73a81aa3a6c3a542fac811c7bd15fdc122dc039507ffb0519af79dac16bbfbe",
@@ -37542,6 +37548,12 @@
       "path": "Tools/test_hdvips_pdf.py",
       "bytes": 17867,
       "sha256": "0406535b4ebd08aa3b45b9ff8592fc2a75ed13dc7589c274231d62c286dc0f70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_newtx_vf.py",
+      "bytes": 2000,
+      "sha256": "7e46ff9cd9774568fd1597720b665dd405e7468524f1b7a786f4e70d7704ea06",
       "mode": "100644"
     },
     {
