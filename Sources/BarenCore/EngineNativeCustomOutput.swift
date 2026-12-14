@@ -163,7 +163,7 @@ extension EngineJob {
         let originalFont = oldState.font
         guard state.dimensions.filter({ !supportedDimensions.contains($0.key) })
                 == oldState.dimensions.filter({ !supportedDimensions.contains($0.key) }),
-              state.glues == oldState.glues, state.paragraph == oldState.paragraph,
+              preservesOuterGlues(from: oldState), state.paragraph == oldState.paragraph,
               state.pagePenalties == oldState.pagePenalties,
               state.explicitPDFMedia.width == oldState.explicitPDFMedia.width,
               state.explicitPDFMedia.height == oldState.explicitPDFMedia.height,
@@ -190,6 +190,21 @@ extension EngineJob {
             verticalPageSize: state.dimensions["vsize", default: 0], customOutputAt: state.customOutputAt,
             standardFrameLayout: nativeCustomStandardOutput?.used == true ? nativeCustomStandardOutput?.frame : nil,
             returnedMaterial: returnedMaterial, contributionSuffix: contributionSuffix)
+    }
+
+    // The suspended paragraph owns named layout parameters and the format's
+    // skips through \@dblfpbot (48). A class can also allocate a length to
+    // remember a measurement across shipouts. Its live value belongs to the
+    // interpreter, just like a private count. Keep the insertion range out
+    // of this exception, including any allocation made inside the routine.
+    private func preservesOuterGlues(from before: TeXState) -> Bool {
+        if state.glues == before.glues { return true }
+        let last = min(before.counts[12, default: 0], state.counts[12, default: 0])
+        let firstInsert = min(200, before.counts[20, default: 0], state.counts[20, default: 0])
+        for key in Set(state.glues.keys).union(before.glues.keys) where state.glues[key] != before.glues[key] {
+            guard case .numbered(let n) = key, n > 48, n <= last, n < firstInsert else { return false }
+        }
+        return true
     }
 
     func requireEmptyCustomTextQueues(at source: SourcePoint) throws {

@@ -20,6 +20,29 @@ final class NativeCustomOutputTests: XCTestCase {
             maxPasses: 1, fontProfile: .computerModern, readerLayout: reader).document
     }
 
+    func testPrivateSkipMeasurementsSurviveOnlyGlobalOutputAssignments() throws {
+        let setup = #"\newskip\Maximum\Maximum=2pt\newskip\Scratch\Scratch=3pt"#
+        let routine = #"""
+        \typeout{MEASURE:\the\Maximum/\the\Scratch}%
+        \Scratch=5pt\global\advance\Maximum by1pt\relax
+        \the\SavedOutput
+        """#
+        let result = try compile(#"A\newpage B"#, routine: routine, setup: setup)
+        XCTAssertEqual(result.pages.count, 2)
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("MEASURE:") },
+                       ["MEASURE:2.0pt/3.0pt", "MEASURE:3.0pt/3.0pt"])
+        for command in [#"\newskip\Late\global\Late=4pt"#, #"\newinsert\Note\global\skip\Note=4pt"#,
+                        #"\global\count12=255\global\skip189=4pt"#, #"\global\skip\footins=4pt"#,
+                        #"\global\parskip=4pt"#] {
+            XCTAssertThrowsError(try compile("A", routine: command + #"\relax\the\SavedOutput"#, setup: setup)) {
+                XCTAssertTrue(String(describing: $0).contains("Persistent layout changes"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try compile("A", routine: #"\global\textfloatsep=4pt\relax\the\SavedOutput"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Outer layout material"), String(describing: $0))
+        }
+    }
+
     func testDirectAndStandardOutputUseThePhysicalBoxForDestinations() throws {
         let body = #"\noindent Ag\label{a} Bg\par\label{b}\noindent Cg"#
         for (routine, x, y) in [
