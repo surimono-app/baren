@@ -81,6 +81,27 @@ final class FootnoteTests: XCTestCase {
         }
     }
 
+    func testZeroHeightNoteDoesNotEarnAnEndOfInsertionPenalty() throws {
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=30pt\onecolumn
+        \noindent E\par\noindent\rule{0pt}{80pt}A\note{}B\par
+        \nobreak\vskip0pt minus200pt\penalty-100\relax
+        \noindent D\par\penalty-10000\noindent F
+        """#)
+        XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, ["EABD", "F"])
+    }
+
+    func testSplitInsertionRejectsSpecialOutputPenalty() throws {
+        XCTAssertThrowsError(try compileInsertions(#"""
+        \pagestyle{empty}\textheight=30pt\onecolumn
+        \noindent E\par\noindent\rule{0pt}{80pt}A\note{X}B\par
+        \nobreak\vskip0pt minus200pt\penalty-15000\relax\noindent D
+        """#)) {
+            XCTAssertTrue(String(describing: $0).contains("Special output penalty after a split insertion"),
+                          String(describing: $0))
+        }
+    }
+
     func testSeparatorIsEvaluatedAtEachShipout() throws {
         let output = try compileInsertions(#"""
         A\note{X}\def\footnoterule{\hrule width27pt height1pt}\newpage

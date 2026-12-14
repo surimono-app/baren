@@ -2468,7 +2468,9 @@ struct ParagraphLayout {
             // A lone hbox has no cut before the end. TeX retains it, marks
             // the insertion class as split and lets the next legal break
             // compete with earlier ones. A following skip can add shrink.
-            let fits = added <= available - used + shrink
+            // With a nonpositive natural height TeX accepts the note
+            // directly, even if the body has already exceeded the goal.
+            let fits = height <= 0 || added <= available - used + shrink
             let wholeLine = first && note.migratedFromLine && !boxes.isEmpty
                 && used > available + shrink && holdingInserts <= 0 && columnWidth == nil
                 && customOutputAt == nil && note.isLoneHorizontalBox
@@ -3442,7 +3444,8 @@ struct ParagraphLayout {
                 let line = boxes[position - 1]
                 let used = total(at: line) + min(line.depth, activeMaxDepth)
                 let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
-                columnFootnotes[0].splitAfterBox = used > pageGoal + shrink ? position : nil
+                let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
+                columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
             }
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
             for var candidate in remainingPoints {
@@ -6870,6 +6873,11 @@ extension ParagraphLayout {
     }
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool, laterMarks: Int = 0) throws {
+        // Float admission uses a separate output path and cannot replay
+        // the split class's special penalty in migration order.
+        if let note = columnFootnotes.first, note.splitAfterBox != nil {
+            throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
+        }
         observeVerticalNode(nil)
         // A migrated float contributes its special penalty after the line.
         // As for a vertical call, an overfull page may have to break before
