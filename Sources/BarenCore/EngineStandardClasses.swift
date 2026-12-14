@@ -449,6 +449,10 @@ extension EngineJob {
         if hasPendingRunIn {
             try push([controlToken("leavevmode"), controlToken("global"),
                       controlToken("@noskipsecfalse"), controlToken("baren@pagebreak"), command])
+        } else if document && sameMeaning(controlToken("if@endpe"), controlToken("iftrue")) {
+            // Kernel page breaks end a pending list continuation, even in
+            // vertical mode. Let its local \par restore the regular indent.
+            try push([controlToken("par"), controlToken("baren@pagebreak"), command])
         } else {
             try performPageBreak(command)
         }
