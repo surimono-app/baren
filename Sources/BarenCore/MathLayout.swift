@@ -356,6 +356,15 @@ struct MathLayout {
     enum SymbolParameter: Int {
         case num1, num2, num3, denom1, denom2, axis, xHeight, quad, sup1, sup2, sup3, sub1, sub2, supDrop, subDrop, delimiterDisplay, delimiterText
     }
+    func tabularAxis() throws -> Int64 {
+        guard parameters.usesComputerModern else { return symbolParameter(.axis, .text) }
+        let symbols = try font(family: 2, style: .text)
+        guard let axis = symbols.metrics.mathParameter(22, at: symbols.size) else {
+            throw BarenError("The selected symbol font has no math axis for a centered table")
+        }
+        return axis
+    }
+
     func symbolParameter(_ parameter: SymbolParameter, _ style: MathStyle) -> Int64 {
         if parameters.usesComputerModern, let face = try? font(family: 2, style: style) {
             let numbers = [8, 9, 10, 11, 12, 22, 5, 6, 13, 14, 15, 16, 17, 18, 19, 20, 21]

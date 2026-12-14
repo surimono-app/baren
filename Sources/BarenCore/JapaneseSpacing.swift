@@ -137,6 +137,33 @@ extension Fragment {
     }
 }
 
+private extension Fragment {
+    var transparentForJapaneseBoxEdge: Bool {
+        japaneseBoxPadding || mark != nil || horizontalPenalty != nil
+    }
+}
+
+extension Array where Element == Fragment {
+    // For automatic spacing, search only the enclosing box. Empty children,
+    // penalties and whatsits are transparent. Real glue and kern nodes stop
+    // the search even at zero width.
+    func japaneseBoxStart(from start: Int = 0, to end: Int? = nil) -> JapaneseSpacingEdge? {
+        var i = start
+        let limit = end ?? count
+        while i < limit, self[i].transparentForJapaneseBoxEdge { i += 1 }
+        return i < limit ? self[i].spacingLeftEdge : nil
+    }
+
+    func japaneseBoxEnd(from start: Int = 0, to end: Int? = nil) -> JapaneseSpacingEdge? {
+        var i = end ?? count
+        while i > start {
+            i -= 1
+            if !self[i].transparentForJapaneseBoxEdge { return self[i].spacingRightEdge }
+        }
+        return nil
+    }
+}
+
 enum JapaneseSpacingEdge {
     case math
     case boundary

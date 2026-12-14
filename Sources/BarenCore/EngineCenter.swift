@@ -54,9 +54,15 @@ extension EngineJob {
         // call the paired commands directly, outside an environment.
         try openTabularGroup()
         let alignment = try readMathArrayFormat(columnSeparationParameter: "tabcolsep")
-        let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],
-                              metrics: try selectedTextFont().metrics, parameters: .init(usesComputerModern: fontProfile == .computerModern))
-        let axis = alignment.verticalAlignment == "c" ? math.symbolParameter(.axis, .text) : 0
+        let axis: Int64
+        if alignment.verticalAlignment == "c" {
+            // The outer math shift selects family 2 at the requested math
+            // size. Its axis can differ from one quarter of the text size.
+            let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],
+                                  metrics: try selectedTextFont().metrics,
+                                  parameters: try currentMathFontParameters(settingFamilies: true))
+            axis = try math.tabularAxis()
+        } else { axis = 0 }
         emit(.beginTextTabular(TextTabularFormat(alignment: alignment, axis: axis), point))
         for name in ["\\", "tabularnewline"] {
             assign(.control(name), .alias(.control("baren@tabularnewline")), global: false)

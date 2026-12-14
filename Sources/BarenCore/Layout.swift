@@ -1276,6 +1276,12 @@ struct ParagraphLayout {
                 let prefix = word.leaderPrefixExtents.removeValue(forKey: word.fragments.count - 1)
                 word.width -= last.width
                 word.fragments.removeLast()
+                if last.japaneseSpacingAdjustment && !last.automaticJapaneseGlue,
+                   word.fragments.last?.japanese != nil, word.fragments.last?.endsJapaneseBox == false {
+                    // Unboxing exposes the actual JFM node. Removing it
+                    // must also suppress its regeneration on the next pack.
+                    word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
+                }
                 if let prefix {
                     word.height = prefix.height
                     word.depth = prefix.depth
@@ -1295,6 +1301,14 @@ struct ParagraphLayout {
                     word.hasLeadingInterwordGlue = false
                 }
                 if horizontalBoxes.isEmpty { try undoRemovedGlueBreak() }
+            } else if !horizontalBoxes.isEmpty, let last = word.fragments.last,
+                      !last.endsJapaneseBox, let glyph = last.japanese,
+                      case .glue? = try glyph.font.pairAdjustment(from: glyph.code, to: 0) {
+                // pTeX has already appended the trailing JFM glue when
+                // \unskip arrives. We compute it later during packing.
+                // Suppress only this side of the pair, retaining the
+                // character for automatic mixed-script spacing.
+                word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
             }
             lastHorizontalGlue = word.trailingGlue
         case .controlSpace(let source):
@@ -1682,9 +1696,8 @@ struct ParagraphLayout {
             onceClassHead = live; onceHeadError = nil
         case let .onceHeadError(reason): onceHeadError = reason
         case let .leadingFootnote(page, height, depth, skip, source):
-            try admitFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
-                                             limit: 1_073_741_823, writes: [], source: source))
-            observeVerticalNode(4)
+            try admitVerticalFootnote(ColumnFootnote(page: page, height: height, depth: depth, skip: skip,
+                                                     limit: 1_073_741_823, writes: [], source: source))
         case let .columnFootnote(note):
             guard openFloat == nil, capturingColumnHeading == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "A footnote inside floating or boxed material is unsupported")
@@ -1694,11 +1707,7 @@ struct ParagraphLayout {
                 migrated.migratedFromLine = true
                 addMark(.footnote(migrated), source: note.source)
             } else {
-                try ensurePage()
-                lastVerticalGlue = nil
-                glueBreakAllowed = true
-                try admitFootnote(note)
-                observeVerticalNode(4)
+                try admitVerticalFootnote(note)
             }
         case let .classRunningHead(id, once):
             if once { onceStyle = .headings; onceStyleCommand = nil; onceClassHead = id }
@@ -1939,7 +1948,7 @@ struct ParagraphLayout {
                 }
             }
             if content.fragments.first?.packedJapaneseLength == content.fragments.count, wasHorizontal, horizontalBoxes.isEmpty {
-                try beginJapaneseSegment(before: content.fragments.first?.spacingLeftEdge ?? .boundary, rightSealed: true)
+                try beginJapaneseSegment(before: content.fragments.japaneseBoxStart() ?? .boundary, rightSealed: true)
             }
             let firstFragment = word.fragments.count
             if writes.isEmpty {
@@ -2479,6 +2488,12 @@ struct ParagraphLayout {
             } else {
                 placeMark(mark, at: left, y: previousLine?.baseline ?? cursor)
             }
+            if boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil,
+               candidates.count == 1, candidates[0].cut.footnotes > 0 {
+                // A write or mark between the insertion and the first box
+                // belongs to the same prefix and does not change its cost.
+                candidates[0].cut = currentCut()
+            }
             glueBreakAllowed = true
         }
     }
@@ -2544,6 +2559,31 @@ struct ParagraphLayout {
                        rules: pages[page].rules.count, painted: pages[page].paintCount, anchors: pages[page].anchors.count,
                        writes: pendingIO[page]?.count ?? 0, marks: runningMarks[page]?.count ?? 0, footnotes: columnFootnotes.count,
                        nativeLines: nativeColumnLines.count, nativeNodes: nativeColumnNodes.count)
+    }
+
+    private mutating func admitVerticalFootnote(_ note: ColumnFootnote) throws {
+        try ensurePage()
+        lastVerticalGlue = nil
+        glueBreakAllowed = true
+        try admitFootnote(note)
+        observeVerticalNode(4)
+        // Only a fresh contribution is known to precede the first box.
+        // Replay reserves carried notes before rebasing the lines that
+        // precede them, so its temporarily empty box list is not evidence.
+        guard boxes.isEmpty, usesTopSkip, openFloat == nil, capturingColumnHeading == nil else { return }
+        let point = PageBreakPoint(cut: currentCut(), penalty: 0, atGlue: true)
+        // The page has just one topskip. Its provisional cut after a mark
+        // or another note must not compete with the final cut.
+        if candidates.isEmpty {
+            remember(point)
+        } else {
+            guard candidates.count == 1, candidates[0].atGlue, candidates[0].cut.boxes == 0 else {
+                throw BarenError("Unexpected break before a leading footnote")
+            }
+            candidates[0] = point
+            bestCost = score(point)
+            bestCandidate = 0
+        }
     }
 
     private mutating func admitFootnote(_ note: ColumnFootnote) throws {
@@ -4795,8 +4835,19 @@ struct ParagraphLayout {
             let first = word.fragments.count
             for (start, span) in content.packedSpans { word.packedSpans[first + start] = span.remappingWrites(writes) }
             word.boxNestingDepth = max(word.boxNestingDepth, content.boxNestingDepth)
-            for var fragment in content.fragments {
+            for (index, original) in content.fragments.enumerated() {
+                var fragment = original
                 fragment.remapDeferredOperations(writes)
+                // Unboxing splices an already processed list. Only glyphs
+                // outside that list can start a new JFM boundary program.
+                if fragment.japanese != nil {
+                    if index == 0 || content.fragments[index - 1].japaneseSpacingAdjustment {
+                        fragment.suppressesLeadingJFM = true
+                    }
+                    if index == content.fragments.count - 1 && !fragment.endsJapaneseBox {
+                        fragment.suppressesTrailingJFM = true
+                    }
+                }
                 word.fragments.append(fragment)
             }
             word.width += content.width
@@ -4822,7 +4873,7 @@ struct ParagraphLayout {
             guard storedFragmentCount <= 1_000_000 else { throw EngineDiagnostic(point: open.source, reason: "Stored box material limit exceeded") }
             if word.sealsJapaneseBox, !word.fragments.isEmpty {
                 word.fragments[0].packedJapaneseLength = word.fragments.count
-                word.fragments[word.fragments.count - 1].endsJapaneseBox = true
+                word.fragments[word.fragments.count - 1].packedJapaneseTailLength = word.fragments.count
             }
             if let raw = open.rawBox {
                 storedFragmentCount += raw.fragments.count
@@ -5058,18 +5109,17 @@ struct ParagraphLayout {
             content.fragments = expanded.fragments
             runningRules = Dictionary(uniqueKeysWithValues: runningRules.map { (expanded.originalIndices[$0.key]!, $0.value) })
         }
-        // Padding after real content is transparent to pTeX's character lookup.
-        // An empty hbox is itself the boundary and must hide the preceding box.
+        // An empty box has no character edge, but its placeholder still
+        // records the box span and any specified width.
         if target != used || content.fragments.isEmpty {
-            let hasContent = !content.fragments.isEmpty
-            content.fragments.append(Fragment(japaneseBoxPadding: hasContent, text: "", source: open.source, link: nil,
+            content.fragments.append(Fragment(japaneseBoxPadding: true, text: "", source: open.source, link: nil,
                                               size: size, width: target - used))
         }
         if content.sealsJapaneseBox {
             content.fragments[0].packedJapaneseLength = content.fragments.count
-            content.fragments[content.fragments.count - 1].endsJapaneseBox = true
+            content.fragments[content.fragments.count - 1].packedJapaneseTailLength = content.fragments.count
             if open.wasHorizontal, horizontalBoxes.isEmpty {
-                try beginJapaneseSegment(before: content.fragments[0].spacingLeftEdge ?? .boundary, rightSealed: true)
+                try beginJapaneseSegment(before: content.fragments.japaneseBoxStart() ?? .boundary, rightSealed: true)
             }
         }
         let firstFragment = word.fragments.count
@@ -5616,8 +5666,9 @@ struct ParagraphLayout {
         } else { preceding = afterPenalty ? prior?.fragments ?? [] : word.fragments }
         guard let tail = preceding.last else { return }
         let leftSealed = tail.endsJapaneseBox
-        let last = tail.japaneseBoxPadding && preceding.count > 1 ? preceding[preceding.count - 2] : tail
-        guard let left = last.spacingRightEdge ?? (leftSealed ? .boundary : nil),
+        let start = max(0, preceding.count - tail.packedJapaneseTailLength)
+        let edge = leftSealed ? preceding.japaneseBoxEnd(from: start) : tail.spacingRightEdge
+        guard let left = edge ?? (leftSealed ? .boundary : nil),
               left.isJapanese || right.isJapanese else { return }
         let post: Int
         if leftSealed { post = 0 }
@@ -5626,7 +5677,8 @@ struct ParagraphLayout {
         let pre = rightSealed ? 0 : japaneseParagraphSettings.breakCodes[right.code]?.value(before: true) ?? 0
         let explicit = afterPenalty ? Int(prior?.breakPenalty ?? 0) : 0
         if followsDiscretionary {
-            appendGap(0, at: last.source)
+            let source = tail.japaneseBoxPadding && preceding.count > 1 ? preceding[preceding.count - 2].source : tail.source
+            appendGap(0, at: source)
             word.emptyDiscardableSegment = !pendingDisplacement
             pendingDisplacement = false
         }
@@ -5744,8 +5796,9 @@ struct ParagraphLayout {
         guard word.fragments.contains(where: { $0.japanese != nil || $0.inhibitsJapaneseGlue }) else { return }
         let input = word.fragments
         var packed: [Fragment] = []
+        var spans: [Int: PackedSpan] = [:]
         var previous: JapaneseSpacingEdge?
-        var previousSealed = false, inhibited = false
+        var previousSealed = false, inhibited = false, acrossMark = false
         var index = 0
         while index < input.count {
             let first = input[index]
@@ -5754,24 +5807,52 @@ struct ParagraphLayout {
             guard count <= input.count - index else { throw BarenError("Invalid packed Japanese box span") }
             let end = index + count
             let last = input[end - 1].japaneseBoxPadding && count > 1 ? input[end - 2] : input[end - 1]
-            let sealed = first.packedJapaneseLength > 0
-            if let left = previous ?? (previousSealed ? .boundary : nil), let right = first.spacingLeftEdge ?? (sealed ? .boundary : nil) {
-                let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed, rightSealed: sealed, inhibited: inhibited)
+            // A real node next to a Japanese glyph runs the JFM against
+            // type zero, even when the node itself is zero-width. The open
+            // ends of the list are different. Keep these internal edges
+            // private so an enclosing box cannot see through the node.
+            let separator = !first.japaneseSpacingAdjustment &&
+                (first.explicitKern || first.horizontalPenalty != nil || first.verticalRule != nil || first.mark != nil
+                 || (first.flexGlue != nil && !first.isInlineMathBoundary))
+            let sealed = first.packedJapaneseLength > 0 || separator
+            let edge = first.packedJapaneseLength > 0 ? input.japaneseBoxStart(from: index, to: end) : first.spacingLeftEdge
+            // A whatsit separates JFM programs. The later mixed-script
+            // pass can still insert xkanjiskip across consecutive whatsits.
+            let prior = acrossMark && previous?.isJapanese == true && edge?.isJapanese == true ? .boundary : previous
+            let before = packed.count
+            if let left = prior ?? (previousSealed ? .boundary : nil), let right = edge ?? (sealed ? .boundary : nil) {
+                let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed,
+                                                   rightSealed: sealed || first.suppressesLeadingJFM, inhibited: inhibited)
                 for adjustment in gaps {
-                    let gap: Fragment
+                    var gap: Fragment
                     switch adjustment {
                     case .kern(let k):
                         gap = Fragment(explicitKern: true, text: "", source: first.source, link: nil, size: first.size, width: k)
                     case .glue(let glue, let automatic):
                         gap = Fragment(automaticJapaneseGlue: automatic, flexGlue: glue, text: "", source: first.source, link: nil, size: first.size, width: glue.widthSP)
                     }
+                    // An unboxed list carries these nodes into the new
+                    // list. They already account for its internal metrics.
+                    gap.japaneseSpacingAdjustment = true
                     packed.append(gap)
                     word.width += gap.width
                 }
             }
-            packed.append(contentsOf: input[index..<(index + count)])
-            previous = last.spacingRightEdge
-            previousSealed = sealed
+            // The stored list is also the source for unhbox and lastbox.
+            // Its child ranges must follow inserted glue and removed markers.
+            if !word.packedSpans.isEmpty {
+                for i in index..<end {
+                    if let span = word.packedSpans[i] { spans[packed.count + (i - index)] = span }
+                }
+            }
+            acrossMark = first.mark != nil && first.packedJapaneseLength == 0 && before == packed.count
+            packed.append(contentsOf: input[index..<end])
+            if !acrossMark {
+                previous = first.packedJapaneseLength > 0 ? input.japaneseBoxEnd(from: index, to: end) : last.spacingRightEdge
+            }
+            // If a trailing node is removed after unboxing, the exposed
+            // JFM adjustment is a boundary for newly appended text.
+            previousSealed = sealed || last.suppressesTrailingJFM || last.japaneseSpacingAdjustment
             inhibited = false
             index += count
         }
@@ -5780,9 +5861,10 @@ struct ParagraphLayout {
         if !previousSealed, !inhibited, case .japanese(let last)? = previous,
            try last.font.pairAdjustment(from: last.code, to: 0) != nil,
            let tail = packed.last {
-            packed.append(Fragment(text: "", source: tail.source, link: nil, size: tail.size, width: 0))
+            packed.append(Fragment(suppressesTrailingJFM: true, text: "", source: tail.source, link: nil, size: tail.size, width: 0))
         }
         word.fragments = packed
+        word.packedSpans = spans
         word.leaderPrefixExtents.removeAll()
     }
 

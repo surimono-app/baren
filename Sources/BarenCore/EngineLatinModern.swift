@@ -229,6 +229,13 @@ extension EngineJob {
         if ["bfseries", "mdseries"].contains(command) {
             if try beginBodySeriesDeclaration(command) { return }
             try checkUnsupportedSeriesDeclarationEffects(command)
+            if engineProfile.isJapanese, pageProfileActive {
+                try checkOmittedBodyFontHelpers(["baren@jpdeclare"])
+                let weight = command == "bfseries" ? "bf" : "md"
+                try push([controlToken("baren@jpdeclare"), TeXToken(symbol: .character("{", 1), point: point)]
+                    + symbolList(weight, point) + [TeXToken(symbol: .character("}", 2), point: point)])
+                return
+            }
         }
         if ["itshape", "upshape"].contains(command) {
             if try beginBodyShapeDeclaration(command) { return }

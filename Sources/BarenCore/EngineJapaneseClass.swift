@@ -16,9 +16,9 @@ extension EngineJob {
         \expandafter\useroman
       \fi{#1}}
     \protected\def\baren@jpusekanji#1#2#3#4{\kanjiencoding{#1}\kanjifamily{#2}%
-      \kanjiseries{#3}\kanjishape{#4}\selectfont\ignorespaces}
+      \set@target@series@kanji{#3}\kanjishape{#4}\let\delayed@k@adjustment\@empty\selectfont\ignorespaces}
     \protected\def\baren@jpuseroman#1#2#3#4{\romanencoding{#1}\fontfamily{#2}%
-      \fontseries{#3}\fontshape{#4}\selectfont\ignorespaces}
+      \set@target@series{#3}\fontshape{#4}\let\delayed@f@adjustment\@empty\selectfont\ignorespaces}
     \let\math@bgroup\bgroup
     \def\baren@jpreDeclareMathAlphabet#1#2#3{%
       \edef#1{\noexpand\protect\expandafter\noexpand\csname%
@@ -61,10 +61,86 @@ extension EngineJob {
     \def\baren@jpDLMfontsw@oldlfont#1#2{#1\relax#2\relax}
     """#
 
+    // pLaTeX stores independent Latin and Japanese series programs. Keep
+    // requests unexpanded until the public selector runs, including requests
+    // made by packages which replace bfseries or mdseries.
+    static let japaneseSeriesDefinitions = #"""
+    \protected\def\baren@jpfontseries#1{\kanjiseries{#1}\romanseries{#1}}
+    \protected\def\baren@jpromanseries#1{\@forced@seriesfalse
+      \expandafter\def\expandafter\delayed@f@adjustment\expandafter
+        {\delayed@f@adjustment\delayed@merge@font@series{#1}}}
+    \protected\def\baren@jpkanjiseries#1{\@forced@series@kanjifalse
+      \expandafter\def\expandafter\delayed@k@adjustment\expandafter
+        {\delayed@k@adjustment\delayed@merge@kanji@series{#1}}}
+    \def\baren@jpseriesfalse{\let\if@forced@series@kanji\iffalse}
+    \def\baren@jpmergeseries#1{%
+      \expandafter\expandafter\expandafter\merge@kanji@series@without@substitution@
+        \csname series@\k@series @#1\endcsname{#1}\@nil}
+    \def\baren@jpmergeseries@#1#2#3\@nil{%
+      \def\reserved@a{#3}%
+      \ifx\reserved@a\@empty\set@target@series@kanji{#2}%
+      \else\set@target@series@kanji{#1}\fi}
+    \def\baren@jptargetseries#1{\edef\k@series{#1}%
+      \series@maybe@drop@one@m\k@series\k@series}
+    \def\baren@jpbfdefault{b}\def\baren@jpmddefault{m}
+    \def\baren@jpmb{{b}{bx}}\def\baren@jpbxb{{bx}{}}
+    \def\baren@jpdeclare#1{%
+      \expand@font@defaults
+      \edef\mcdef@ult{\mcdefault}\edef\gtdef@ult{\gtdefault}%
+      \ifx\f@family\rmdef@ult\expandafter\fontseries\csname #1series@rm\endcsname
+      \else\ifx\f@family\sfdef@ult\expandafter\fontseries\csname #1series@sf\endcsname
+      \else\ifx\f@family\ttdef@ult\expandafter\fontseries\csname #1series@tt\endcsname
+      \else\expandafter\fontseries\csname #1default\endcsname\fi\fi\fi
+      \ifx\k@family\mcdef@ult\expandafter\kanjiseries\csname #1series@mc\endcsname
+      \else\ifx\k@family\gtdef@ult\expandafter\kanjiseries\csname #1series@gt\endcsname
+      \else\expandafter\kanjiseries\csname #1default\endcsname\fi\fi
+      \selectfont}
+    \def\baren@jpapplyseries{%
+      \ifx\delayed@k@adjustment\@empty\else
+        \let\k@shape@saved\k@shape\let\k@series@saved\k@series
+        \delayed@k@adjustment\let\delayed@k@adjustment\@empty
+      \fi
+      \ifx\delayed@f@adjustment\@empty\else
+        \let\f@shape@saved\f@shape\let\f@series@saved\f@series
+        \delayed@f@adjustment\let\delayed@f@adjustment\@empty
+      \fi}
+    """#
+
+    func installJapaneseSeries() throws {
+        for (name, helper) in [
+            ("bfseries@mc", "baren@jpbfdefault"), ("bfseries@gt", "baren@jpbfdefault"),
+            ("mdseries@mc", "baren@jpmddefault"), ("mdseries@gt", "baren@jpmddefault"),
+            ("series@m@b", "baren@jpmb"), ("series@b@bx", "series@m@bx"), ("series@bx@b", "baren@jpbxb"),
+            ("romanseries", "baren@jpromanseries"), ("kanjiseries", "baren@jpkanjiseries"),
+            ("@forced@series@kanjifalse", "baren@jpseriesfalse"),
+            ("delayed@k@adjustment", "@empty"),
+            ("set@target@series@kanji", "baren@jptargetseries"),
+            ("merge@kanji@series@without@substitution", "baren@jpmergeseries"),
+            ("merge@kanji@series@without@substitution@", "baren@jpmergeseries@"),
+            ("delayed@merge@kanji@series", "baren@jpmergeseries")
+        ] {
+            guard let meaning = state.definitions[.control(helper)] else {
+                throw fail("Missing Japanese series format control: " + helper)
+            }
+            assign(.control(name), meaning, global: true)
+        }
+        assign(.control("if@forced@series@kanji"), .alias(.control("iffalse")), global: true)
+    }
+
+    func scheduleJapaneseSeries() throws {
+        let latin = !sameMeaning(controlToken("delayed@f@adjustment"), controlToken("@empty"))
+        let kanji = !sameMeaning(controlToken("delayed@k@adjustment"), controlToken("@empty"))
+        guard latin || kanji else { return }
+        try checkOmittedBodyFontHelpers(["baren@jpapplyseries", "@empty"])
+        if latin { state.font.explicitFields = true }
+        try push([controlToken("baren@jpapplyseries")])
+    }
+
     // The two Japanese NFSS encodings select separate JFMs even in a horizontal
     // document. jy2mc.fd, jt2mc.fd, jy2gt.fd and jt2gt.fd supply the format
     // defaults. The class can replace any declaration before calling selectfont.
     func installJapaneseClassFormat() throws {
+        try installJapaneseSeries()
         for (index, name) in ["Cht","cht","Cdp","cdp","Cwd","cwd","Cvs","cvs","Chs","chs","cHT"].enumerated() {
             assign(.control(name), .dimensionRegister(141 + index), global: true)
         }

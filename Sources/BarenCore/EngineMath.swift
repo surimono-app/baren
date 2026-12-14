@@ -421,7 +421,7 @@ extension EngineJob {
                         let math = MathLayout(baseSize: state.dimensions["fontsize", default: 655360],
                             metrics: try selectedTextFont().metrics, parameters: geometry)
                         let extent = box.height + box.depth
-                        box.height = math.symbolParameter(.axis, .text) + math.half(extent)
+                        box.height = try math.tabularAxis() + math.half(extent)
                         box.depth = extent - box.height
                     }
                     try appendStoredBox(box, at: start)

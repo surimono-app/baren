@@ -142,6 +142,139 @@ final class JapaneseTests: XCTestCase {
         XCTAssertEqual(try evaluate(source),["upjisr-h/655360/655359","upjisr-h at 12.0pt","upjisr-h"])
     }
 
+    func testPackedPunctuationClosesAgainstExplicitNodesEvenAtZeroWidth() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \m{（日）}\m{\kern0pt（日）\kern0pt}
+        \m{\kern-.5zw（日）\kern-.5zw}\m{\hskip0pt（日）\hskip0pt}
+        \m{\penalty0（日）\penalty0}\m{\vrule width2pt（日）\vrule width1pt}
+        \m{\kern0pt・日・\kern0pt}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source),
+                       ["1310720", "1966080", "1310720", "1966080", "1966080", "2162688", "1966080"])
+    }
+
+    func testPackedPunctuationHonorsInhibitionAndTheEdgesOfNestedBoxes() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j \autospacing\kanjiskip=2pt
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \m{\kern0pt\inhibitglue（日）\inhibitglue\kern0pt}
+        \m{\kern0pt\hbox{（日）}\kern0pt}
+        \m{\kern0pt\kern0pt（日）\kern0pt\kern0pt}
+        \m{日\kern0pt日}\m{日\hskip0pt日}
+        \end
+        """#
+        // The two internal kanjiskips each contribute 2pt. A kern or
+        // explicit glue between two ideographs suppresses that spacing.
+        XCTAssertEqual(try evaluate(source), ["1572864", "1572864", "2228224", "1310720", "1310720"])
+    }
+
+    func testUnskipConsumesOnlyThePendingTrailingJFMGlue() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \m{日）\hfil}\m{{日）}\unskip\hfil}
+        \m{日）\unskip\kern0pt}\m{日）\unskip（日}
+        \m{日）\hskip0pt\unskip\kern0pt}\m{日）\kern0pt\unkern\hfil}
+        \m{\hbox{日）}\unskip\hfil}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source),
+                       ["1310720", "983040", "983040", "2293760", "1310720", "1310720", "983040"])
+    }
+
+    func testUnboxingDoesNotProduceAnotherPairOfJFMAdjustments() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \setbox2=\hbox{日）（日}\m{日）（日}\m{\unhcopy2}\m{\unhbox2}
+        \setbox2=\hbox{\kern0pt（日）\kern0pt}\m{\unhcopy2}\m{\unhbox2}
+        \m{\vrule width1pt height2pt depth0pt（日）}
+        \m{日\inhibitglue\kern0pt（日）}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source),
+                       ["2293760", "2293760", "2293760", "1966080", "1966080", "1703936", "2293760"])
+    }
+
+    func testUnboxingKeepsChildOffsetsAndAllowsRemovingActualJFMGlue() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \setbox4=\hbox{\kern0pt（日）\kern0pt\hbox{日}\hbox{明朝}}
+        \setbox0=\hbox{\unhbox4\setbox5=\lastbox\setbox6=\lastbox
+          \immediate\write16{\number\wd5/\number\wd6}}
+        \immediate\write16{\number\wd0}
+        \setbox4=\hbox{（日）\kern0pt}
+        \setbox0=\hbox{\unhcopy4\unkern\unskip\kern0pt}
+        \immediate\write16{\number\wd0}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720/655360", "1966080", "1310720"])
+    }
+
+    func testUnboxingDoesNotRestartJFMProgramsAtExposedEdges() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \setbox2=\hbox{（日）}
+        \m{\kern0pt\unhcopy2}\m{日\unhcopy2日}\m{日）\unhcopy2（日}\m{\kern0pt\unhbox2\kern0pt}
+        \setbox2=\hbox{日）\inhibitglue}
+        \m{\unhcopy2\kern0pt}\m{\unhbox2\hskip0pt}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "2621440", "3932160", "1310720", "983040", "983040"])
+    }
+
+    func testExposedJFMGlueAndWritesSeparateNewJapaneseMaterial() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \setbox2=\hbox{）\kern0pt}
+        \m{\unhcopy2\unkern（}
+        \m{\unhcopy2\unkern\inhibitglue（}
+        \m{日）\write16{}\unskip\kern0pt}
+        \m{日）\write16{}（日}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "983040", "1310720", "2621440"])
+    }
+
+    func testWhatsitsAreTransparentOnlyForMixedScriptSpacing() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \autospacing\kanjiskip=2pt\autoxspacing\xkanjiskip=3pt
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \m{日\write16{}日}
+        \setbox2=\hbox{A}
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\dimexpr\wd0-\wd2\relax}}
+        \m{日\write16{}A}\m{A\write16{}日}
+        \m{日\write16{}\write16{}A}
+        \m{\hbox{日\write16{}}A}\m{A\hbox{\write16{}日}}
+        \m{日\hbox{\write16{}}A}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "851968", "851968", "851968",
+                                              "851968", "851968", "655360"])
+    }
+
+    func testBoxEdgesSkipEmptyChildrenAndWhatsitsInBothDirections() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \autoxspacing\xkanjiskip=3pt\setbox2=\hbox{A}
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\dimexpr\wd0-\wd2\relax}}
+        \m{A\hbox{\hbox{\write16{}}日}}\m{\hbox{日\hbox{\write16{}}}A}
+        \m{A\hbox{\hbox{}日}}\m{\hbox{日\hbox{}}A}
+        \m{A\hbox{\penalty0日}}\m{\hbox{日\penalty0}A}
+        \m{A\hbox{\kern0pt日}}\m{\hbox{日\hskip0pt}A}
+        \m{日\hbox{}A}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["851968", "851968", "851968", "851968", "851968",
+                                              "851968", "655360", "655360", "655360"])
+    }
+
     func testJFMFontChangesAndSealedBoxEdges() throws {
         let source = #"""
         \jfont\j=upjisr-h at 10pt \jfont\k=upjisr-h at 12pt
