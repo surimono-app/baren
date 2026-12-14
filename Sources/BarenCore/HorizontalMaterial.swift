@@ -156,6 +156,7 @@ struct Fragment {
     var horizontalPenalty: Int64? = nil
     var explicitKern = false
     var isInlineMathBoundary = false
+    var singleMathCharacter = false
     var formula: InlineFormula? = nil
     var leader: HorizontalLeader? = nil
     var flexGlue: TeXGlue? = nil
