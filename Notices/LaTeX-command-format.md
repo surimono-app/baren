@@ -99,6 +99,8 @@ The output-route selection and dependency-date checks in `EngineExplSyntax.swift
 
 `EngineExplQuark.swift` adapts quark creation and comparison, recursion delimiters, and scan-marker registration from `l3quark.dtx`, `l3basics.dtx`, and `l3tl.dtx`. The definitions retain ordinary TeX assignments and token delimiters. Duplicate scan-marker diagnostics use Baren's error reporting. These adaptations retain LPPL 1.3c or later.
 
+`EngineExplTokenListMapping.swift` adapts function and inline token-list mapping, its break points, callbacks, and item counting from `l3tl.dtx`, `l3prg.dtx`, and `l3basics.dtx`. The definitions retain LPPL 1.3c or later.
+
 `EngineExplBoxes.swift` adapts the box registers, primitive aliases, inspection, copying, use, unpacking, clearing, construction and horizontal overlaps from `l3box.dtx`, the conditional definitions from `l3prg.dtx`, and the zero dimension from `l3skip.dtx`. These definitions retain LPPL 1.3c or later.
 
 `EngineExplVariables.swift` supplies the named constructor variants from `l3tl.dtx`, `l3str.dtx`, `l3clist.dtx`, `l3seq.dtx`, `l3prop.dtx`, `l3bool.dtx`, `l3int.dtx`, `l3skip.dtx`, and `l3box.dtx`. It also adapts global integer initialization, token-list creation or clearing, and named assignment from `l3int.dtx` and `l3tl.dtx`. The comma-list constructor retains the upstream token-list alias. These adaptations also retain LPPL 1.3c or later.

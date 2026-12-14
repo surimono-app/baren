@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 45477,
-      "sha256": "2e17f0630c120a74dccafecefb82903f4ff11fe73b9fb0068559408b6bacd35e",
+      "bytes": 45700,
+      "sha256": "67a18fa13d499be840ec89b4aad9c32a869a1b9a453a1313a831492bc8ebb909",
       "mode": "100644"
     },
     {
@@ -1258,8 +1258,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 31287,
-      "sha256": "54492ba518f9d34380024bb5c3e5dda7a10165f692006b1aa67ec570e86eef27",
+      "bytes": 31342,
+      "sha256": "cc1739e72b037f0259c2321888d459f8a6aa0aeb50001ac93514cc41dad7a2e0",
       "mode": "100644"
     },
     {
@@ -1336,8 +1336,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 114778,
-      "sha256": "fd362327c5a11937095c5af5d63fdb0466159f4d52b0cb1d0c8dc0ced4fc0aaa",
+      "bytes": 114711,
+      "sha256": "4dd1e1f846f11952bdff37a77244549cf0c16f16ec8cdfdb7a0979bcfd0965c2",
       "mode": "100644"
     },
     {
@@ -1546,8 +1546,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplSyntax.swift",
-      "bytes": 43574,
-      "sha256": "a6a6b3556be2bdafdbcb594ffa2cddfd67df11e42b758b67afc4b44617b572f1",
+      "bytes": 42710,
+      "sha256": "09f6a765a000702825a1d14387a9559b65b4b688781ccfdefd31dcc62a797192",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/EngineExplTokenListMapping.swift",
+      "bytes": 2338,
+      "sha256": "17c9abc225951852040e20b035049a361b6e73b9e2af61a308128f3496e96fc7",
       "mode": "100644"
     },
     {
@@ -5376,6 +5382,12 @@
       "path": "Tests/BarenCoreTests/ExplTokenListKeyTests.swift",
       "bytes": 4295,
       "sha256": "e62f5265d8e7ec4bd8af226d747162ef4b7d05e223c2d9e5280698ca17532b88",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplTokenListMappingTests.swift",
+      "bytes": 5860,
+      "sha256": "d4efe63d9427c89b0443bfd9e5c7ffd9b37363e16c913d8072f1b181cbf21668",
       "mode": "100644"
     },
     {
