@@ -529,6 +529,12 @@ extension EngineJob {
         guard supportsLiveRunningProfile, !inTwoColumns else {
             throw fail("Changed plain running fields require a live single-column page")
         }
+        // The equation reset is executed while packing only the indexed
+        // fields. A late replacement must not inspect the caller's values
+        // or run side effects before the standard output check rejects it.
+        if try hasLocalEquationReset() {
+            throw fail("A live array paragraph reset with nonstandard running material is unsupported")
+        }
         if let id = liveStyleWithPlainID { return id }
         guard liveRunningPageStyleCount < 256 else { throw fail("Too many live running page styles") }
         liveRunningPageStyleCount += 1

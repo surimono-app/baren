@@ -93,7 +93,7 @@ final class IndexedPageOutputTests: XCTestCase {
     }
 
     func testRunningFieldsCannotObserveAResetBeforeItRuns() throws {
-        for foot in [#"\tag"#, #"\ifinalign@ A\else a\fi"#, #"\the\tolerance"#, #"\indirect"#] {
+        for foot in [#"\tag"#, #"\ifinalign@ A\else a\fi"#, #"\the\tolerance"#, #"\indirect"#, #"\unknownBeforeReset"#] {
             XCTAssertThrowsError(try resetDocument {
                 $0.replacingOccurrences(of: #"\thispagestyle{empty}"#,
                     with: #"\def\indirect{\tag}\def\@oddfoot{\hfil "# + foot + #"\hfil}"#)
