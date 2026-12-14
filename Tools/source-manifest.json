@@ -1270,8 +1270,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 32787,
-      "sha256": "d9ab5bcc48dc98469f4b7ac67fd7107f14191ad6748e8c571912491f2fe2b7be",
+      "bytes": 32838,
+      "sha256": "74db00bd83b1539e0d0a448e1ced2ff9881cd50bd311ed6366145f858da1d731",
       "mode": "100644"
     },
     {
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFootnotes.swift",
-      "bytes": 12508,
-      "sha256": "da989f077a30bac76fb9ead7fb61cb9e7221a67fb7919a37103a6ad31063ba06",
+      "bytes": 12700,
+      "sha256": "857349e99d941134cd49a3c245e141b727d93ffdabf11d524baad5d67072a1b8",
       "mode": "100644"
     },
     {

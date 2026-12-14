@@ -143,6 +143,26 @@ extension EngineJob {
         return result
     }
 
+    // Installed at the end of the format to preserve the source
+    // coordinates of existing class and bibliography definitions.
+    static let minipageFootnoteDefinitions = #"""
+    \def\thempfootnote{{\itshape\@alph\c@mpfootnote}}
+    \long\def\@mpfootnotetext#1{%
+      \global\setbox\@mpfootins\vbox{%
+        \unvbox\@mpfootins
+        \reset@font\footnotesize
+        \hsize\columnwidth
+        \@parboxrestore
+        \def\@currentcounter{mpfootnote}%
+        \protected@edef\@currentlabel{%
+          \csname p@mpfootnote\endcsname\@thefnmark}%
+        \color@begingroup
+          \@makefntext{%
+            \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
+          \par
+        \color@endgroup}}
+    """#
+
     static let footnoteDefinitions = #"""
     \def\@width{width}\def\@height{height}\def\@depth{depth}
     \mathchardef\@MM=20000
@@ -227,21 +247,6 @@ extension EngineJob {
       \@footnotetext}
     \def\@mpfn{footnote}
     \def\thempfn{\thefootnote}
-    \def\thempfootnote{{\itshape\@alph\c@mpfootnote}}
-    \long\def\@mpfootnotetext#1{%
-      \global\setbox\@mpfootins\vbox{%
-        \unvbox\@mpfootins
-        \reset@font\footnotesize
-        \hsize\columnwidth
-        \@parboxrestore
-        \def\@currentcounter{mpfootnote}%
-        \protected@edef\@currentlabel{%
-          \csname p@mpfootnote\endcsname\@thefnmark}%
-        \color@begingroup
-          \@makefntext{%
-            \rule\z@\footnotesep\ignorespaces#1\@finalstrut\strutbox}%
-          \par
-        \color@endgroup}}
 
     \long\def\baren@jp@makefnmark{%
       \ifydir\hbox{}\hbox{\@textsuperscript{\normalfont\@thefnmark}}\hbox{}%
