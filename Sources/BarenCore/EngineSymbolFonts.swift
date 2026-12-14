@@ -19,6 +19,7 @@ extension EngineJob {
         guard (-1..<15).contains(current) else { throw fail("No remaining eight-bit TeX math families") }
         let next = Int(current + 1)
         try writeCount(18, value: Int64(next), global: true)
+        try writeCount(21, value: Int64(next), global: false)
         return next
     }
 
@@ -27,15 +28,48 @@ extension EngineJob {
         return macro.body.contains { $0.symbol == .control("baren@mathalphabet") }
     }
 
+    // Packages such as bm allocate a raw group first. Their subsequent
+    // registration appends that same group to every existing version.
+    func bindAllocatedSymbolFont() throws {
+        guard canUsePreambleCommands, saved.isEmpty else {
+            throw fail("Binding a symbol font requires the top-level preamble")
+        }
+        let target = try register(argument())
+        guard target.hasPrefix("sym"), target.count > 3,
+              case .characterConstant(let index)? = state.definitions[.control(target)],
+              (0..<16).contains(index), index == symbolFaces.count,
+              Int64(index) <= state.counts[18, default: 3],
+              symbolFaces[index] == nil else {
+            throw fail("Expected an unused, sequential four-bit symbol font group")
+        }
+        let name = String(target.dropFirst(3))
+        guard let defaults = mathVersionDefaults else { throw fail("Uninitialized math versions") }
+        guard !defaults.entries.contains(where: { entry in
+            if case .symbol(let existing, _) = entry.selector { return existing == name }
+            return false
+        }) else { throw fail("Symbol font name is already registered: " + name) }
+        let face = try readMathFace()
+        symbolFaces[index] = face
+        boldSymbolFaces[index] = face
+        try updateMathVersions(.symbol(name, index), face: face)
+    }
+
     func declareSymbolFont(_ setVersion: Bool) throws {
         guard !document else { throw fail("Symbol font declarations can be used only in the preamble") }
         let name = try textArg(), version = setVersion ? try textArg() : "normal"
         let face = try readMathFace()
         guard mathVersionNames.contains(version) else { throw fail("Unknown math version: " + version) }
         let index: Int
-        if let previous = try? mathFamily(named: name) { index = previous }
-        else if setVersion { throw fail("Unknown symbol font: " + name) }
-        else {
+        if !availableForDefinition(.control("sym" + name)) {
+            // A raw chardef or a let alias has a number, but no entry
+            // under this name in the kernel's symbol font list.
+            index = try mathFamily(named: name)
+            if let defaults = mathVersionDefaults,
+               !defaults.entries.contains(where: { $0.selector == .symbol(name, index) }) {
+                throw fail("Unknown symbol font: " + name)
+            }
+        } else {
+            guard !setVersion else { throw fail("Unknown symbol font: " + name) }
             index = try allocateMathGroup()
             assign(.control("sym" + name), .characterConstant(index), global: true)
         }

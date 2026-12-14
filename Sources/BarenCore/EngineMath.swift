@@ -236,6 +236,9 @@ extension EngineJob {
         }
         state.mathFamily = -1
         inMathMode = true
+        let outerPacking = mathPackingRevision
+        mathPackingRevision = nil
+        defer { mathPackingRevision = outerPacking }
         let surroundingLastKern = mathLastKernSP
         let surroundingLastSkip = mathLastSkip
         mathLastKernSP = 0
@@ -272,6 +275,7 @@ extension EngineJob {
             if let depth = arrayGroups.last, saved.count == depth,
                let entry = primitiveAlignmentEntry, entry.replaysTerminator,
                !entry.active, !entry.arrayMathShiftFinished, mathSymbol(token).category == 3 {
+                invalidateMathAlignmentPacking()
                 entry.arrayMathShiftFinished = true
                 continue
             }
@@ -308,9 +312,7 @@ extension EngineJob {
             default: break
             }
             if name == "setbox" {
-                inMathMode = false
-                defer { inMathMode = true }
-                try executeNestedBoxAssignment(token)
+                try observeMathBox { try executeNestedBoxAssignment(token) }
                 continue
             }
             if name == "textfont" {
@@ -337,6 +339,7 @@ extension EngineJob {
                       numberedBody == nil, !alignedDisplay else {
                     throw fail("Display alignment must be the only material in its math list")
                 }
+                invalidateMathAlignmentPacking()
                 alignedDisplay = true
                 emit(.beginDisplayAlignment(displaySkips, indent: state.dimensions["displayindent", default: 0], start))
                 try advanceLayoutProbe()
@@ -496,6 +499,7 @@ extension EngineJob {
                 discretionaries.append(lists)
             } else if name == "array" {
                 guard saved.count < 510, arrayFormats.count < 1024 else { throw fail("Array nesting or count limit exceeded") }
+                invalidateMathAlignmentPacking()
                 let format = try readMathArrayFormat()
                 fragment = "\\barenarray " + String(arrayFormats.count) + " "
                 arrayFormats.append(format)
@@ -511,6 +515,7 @@ extension EngineJob {
                 entry.begin(group: alignmentGroupDepth, scan: restrictedScanDepth, stream: suspendedInputs.count)
             } else if let active = arrayGroups.last, symbol.category == 4 || name == "baren@arraycr" || name == "cr" || name == "endarray" {
                 guard saved.count == active else { throw fail("Unbalanced group at array cell boundary") }
+                invalidateMathAlignmentPacking()
                 if let entry = primitiveAlignmentEntry {
                     if entry.moreColumns != nil && !entry.arrayMathShiftFinished {
                         throw fail("Array cell template's closing math shift was consumed")
@@ -556,11 +561,9 @@ extension EngineJob {
                 let captured: StoredHorizontalBox?
                 let shifted = name == "raise" || name == "lower"
                 let shift = shifted ? try readDimension() * (name == "lower" ? 1 : -1) : 0
-                let operand = shifted ? try expandedOperand("shifted math box") : token
-                inMathMode = false
-                do {
-                    defer { inMathMode = true }
-                    captured = try name == "vcenter" ? packVerticalBox(.vcenter) : boxOperand(operand)
+                let operand = shifted ? try expandedNonRelaxOperand("shifted math box") : token
+                captured = try observeMathBox {
+                    try name == "vcenter" ? packVerticalBox(.vcenter) : boxOperand(operand)
                 }
                 guard let captured else { continue }
                 if delimiter == .tabular {

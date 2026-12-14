@@ -140,6 +140,23 @@ extension EngineJob {
         return value
     }
 
+    // NFSS computes a previously unlisted size once, before picking
+    // optical faces. TeX uses a fixed-point coefficient for each ratio.
+    private func prepareMathSizes(_ request: Int64) throws {
+        guard fontProfile == .computerModern, declaredMathSizes[request] == nil,
+              MathLayout.stockSizes[request] == nil else { return }
+        guard request > 0, request < 1 << 27 else { throw fail("Invalid NFSS math size") }
+        func scaled(_ name: String) throws -> Int64 {
+            let ratio = try plainDimension([controlToken(name)] + symbolList("pt", point))
+            let result = request * ratio / 65_536
+            guard result > 0, result < 1 << 27 else { throw fail("Invalid NFSS math script size") }
+            return result
+        }
+        let sizes = try NFSSMathSizes(text: request, script: scaled("defaultscriptratio"),
+                                      scriptscript: scaled("defaultscriptscriptratio"))
+        installMathSizes(sizes, for: request)
+    }
+
     func updateGlobalMathFontSettings() throws {
         // NFSS's restoration macro temporarily changes f@size without
         // selecting a text font. Its math size follows that macro, not the
@@ -150,6 +167,7 @@ extension EngineJob {
         defer { state.font = oldFont; state.dimensions["fontsize"] = oldSize }
         state.font.selectedRequestSP = requested
         state.dimensions["fontsize"] = fontProfile == .computerModern ? StockTextFace.canonicalSize(requested) : requested
+        try prepareMathSizes(requested)
         try activateMathVersion()
         try recordMathFontSettings(currentMathFontParameters(settingFamilies: true))
         // Run the live hook through the ordinary scanner. Avoid manufacturing
@@ -194,11 +212,16 @@ extension EngineJob {
         guard [key, sizes.text, sizes.script, sizes.scriptscript].allSatisfy({ $0 > 0 && $0 < 1 << 27 }) else {
             throw fail("Declared math size exceeds the supported TFM range")
         }
+        installMathSizes(sizes, for: key)
+    }
+
+    private func installMathSizes(_ sizes: NFSSMathSizes, for key: Int64) {
         declaredMathSizes[key] = sizes
         var body: [TeXToken] = []
         for (name, size) in [("tf@size", sizes.text), ("sf@size", sizes.script), ("ssf@size", sizes.scriptscript)] {
             body += [controlToken("gdef"), controlToken(name)] + counterArgument(nfssSizeString(size))
         }
+        body.append(controlToken("math@fontstrue"))
         setTokenMacro("S@" + nfssSizeString(key), body, global: true)
     }
 

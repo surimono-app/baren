@@ -8,6 +8,99 @@ final class MathVersionDeclarationTests: XCTestCase {
             #"\begin{document}\noindent"# + body + #"\end{document}"#], fontProfile: .computerModern)
     }
 
+    func testRawMathGroupsUseTheFormatAllocator() throws {
+        let doc = try compile(#"""
+        \ifx\newfam\new@mathgroup\typeout{G:SAME}\fi
+        \allocationnumber=99\relax
+        {\new@mathgroup\rawone\typeout{G:\number\rawone/\the\count18/\the\allocationnumber}}
+        \typeout{G:\number\rawone/\the\count18/\the\allocationnumber}
+        """#, #"""
+        {}abc\newfam\rawtwo\typeout{G:\number\rawtwo/\the\count18/\the\allocationnumber}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("G:") },
+                       ["G:SAME", "G:4/4/4", "G:4/4/99", "G:5/5/5"])
+        XCTAssertThrowsError(try compile("", #"\new@mathgroup\bad"#)) {
+            XCTAssertTrue(String(describing: $0).contains("only in the preamble"), "\($0)")
+        }
+        XCTAssertThrowsError(try compile(#"\count18=15 \newfam\excess"#, "{}x")) {
+            XCTAssertTrue(String(describing: $0).contains(#"No room for a new \mathgroup"#), "\($0)")
+        }
+    }
+
+    func testAlreadyAllocatedSymbolFontIsBoundToEachVersionOnce() throws {
+        let doc = try compile(#"""
+        \DeclareMathVersion{other}
+        \new@mathgroup\symextra
+        \def\enc{OT1}\def\family{cmss}\def\series{m}\def\shape{n}
+        \new@symbolfont\symextra\enc\family\series\shape
+        \DeclareSymbolFontAlphabet{\Extra}{extra}
+        \SetSymbolFont{extra}{bold}{OT1}{cmr}{bx}{n}
+        \typeout{F:\number\symextra/\the\count18/\the\c@mv@normal/\the\c@mv@bold/\the\c@mv@other}
+        """#, #"""
+        $\Extra{A}$ {\mathversion{bold}$\Extra{B}$} {\mathversion{other}$\Extra{C}$}
+        """#)
+        XCTAssertTrue(doc.messages.contains("F:4/4/5/5/5"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).compactMap(\.texFont), ["cmss10", "cmbx10", "cmss10"])
+    }
+
+    func testPrivateSymbolFontBindingRejectsInvalidAndOverlappingGroups() throws {
+        XCTAssertThrowsError(try compile(#"\newfam\symletters\new@symbolfont\symletters{OT1}{cmr}{m}{n}"#, "$x$")) {
+            XCTAssertTrue(String(describing: $0).contains("already registered"), "\($0)")
+        }
+        for declaration in [#"\chardef\symextra=4"#, #"\let\symextra\symletters"#,
+                            #"\newfam\first\newfam\symextra"#,
+                            #"\newfam\symextra\new@symbolfont\symextra{OT1}{cmr}{m}{n}"#] {
+            XCTAssertThrowsError(try compile(declaration + #"\new@symbolfont\symextra{OT1}{cmss}{m}{n}"#, "$x$")) {
+                XCTAssertTrue(String(describing: $0).contains("unused, sequential"), "\($0)")
+            }
+        }
+    }
+
+    func testPrimitiveEndCanTerminateAMathTokenScan() throws {
+        let doc = try compile(#"""
+        \let\saved\@@end\typeout{T:\meaning\saved}
+        \ifx\end\@@end\typeout{T:wrong}\fi
+        \outer\def\finish{\@@end}
+        \def\scan#1{\ifx#1\saved\typeout{T:stop}\else\typeout{T:wrong}\fi}
+        """#, #"$x\expandafter\scan\finish y$"#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("T:") }, [#"T:\end"#, "T:stop"])
+        XCTAssertThrowsError(try compile("", #"$x\@@end y$"#)) {
+            XCTAssertTrue(String(describing: $0).contains(#"\@@end"#), "\($0)")
+        }
+        XCTAssertThrowsError(try compile("", #"{}A\@@end B"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Direct execution of the TeX end primitive"), "\($0)")
+        }
+    }
+
+    func testRawGroupsAreNotDeclaredSymbolFonts() throws {
+        for declaration in [#"\new@mathgroup\symextra"#, #"\let\symextra\symletters"#] {
+            XCTAssertThrowsError(try compile(declaration + #"\DeclareSymbolFont{extra}{OT1}{cmss}{m}{n}"#, "$x$")) {
+                XCTAssertTrue(String(describing: $0).contains("Unknown symbol font: extra"), "\($0)")
+            }
+        }
+        let doc = try compile(#"\newfam\raw"#, #"$\mathbf{\typeout{F:\the\fam/\the\c@mv@normal/\the\count18/\number\raw}x}$"#)
+        XCTAssertTrue(doc.messages.contains("F:4/5/4/4"))
+    }
+
+    func testSymbolAllocationPublishesItsNumberOnce() throws {
+        let doc = try compile(#"""
+        \let\symextra\relax\DeclareSymbolFont{extra}{OT1}{cmss}{m}{n}
+        \typeout{F:\number\symextra/\the\count18/\the\allocationnumber/\the\c@mv@normal}
+        \allocationnumber=99 \DeclareSymbolFont{extra}{OT1}{cmr}{bx}{n}
+        \typeout{F:\number\symextra/\the\count18/\the\allocationnumber/\the\c@mv@normal}
+        """#, "$x$")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F:") }, ["F:4/4/4/5", "F:4/4/99/5"])
+    }
+
+    func testGroupCanBeBoundDuringTheBeginDocumentHook() throws {
+        let doc = try compile(#"""
+        \AtBeginDocument{\new@mathgroup\symextra
+            \new@symbolfont\symextra{OT1}{cmss}{m}{n}
+            \typeout{F:\number\symextra/\the\count18/\the\allocationnumber/\the\c@mv@normal}}
+        """#, "$x$")
+        XCTAssertTrue(doc.messages.contains("F:4/4/4/5"))
+    }
+
     func testVersionCanOverrideOnlyOperatorsAndRestoreItsParent() throws {
         let doc = try compile(#"""
         \DeclareMathVersion{roman}

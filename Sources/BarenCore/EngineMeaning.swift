@@ -57,6 +57,9 @@ extension EngineJob {
             case .fontIdentifier(_, nil): return "select font nullfont"
             case .control("nullfont"): return "select font nullfont"
             case .control(let name):
+                // LaTeX saves the primitive before replacing the public
+                // environment command. An alias keeps the primitive's name.
+                if name == "@@end" { return meaningEscape + "end" }
                 if ["topmark", "firstmark", "botmark", "splitfirstmark", "splitbotmark"].contains(name) {
                     let tokens = try readMarkValue(name, deferBranchAt: nil)
                     return meaningEscape + name + ":" + tokens.map {

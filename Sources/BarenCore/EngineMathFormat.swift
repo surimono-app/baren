@@ -141,7 +141,13 @@ extension EngineJob {
                   #"\DeclareMathAlphabet{\mathtt}{OT1}{cmtt}{m}{n}"#,
                   #"\SetMathAlphabet{\mathit}{bold}{OT1}{cmr}{bx}{it}"#,
                   #"\SetMathAlphabet{\mathsf}{bold}{OT1}{cmss}{bx}{n}"#]
-        lines.append(#"\count18=3 \let\mathgroup\fam"#)
+        // Leave allocation as an ordinary macro. The kernel protects
+        // \new@mathgroup at document entry, but its \newfam alias survives.
+        lines.append(#"\count18=3 \let\mathgroup\fam"# +
+                     #"\def\new@mathgroup{\e@alloc\mathgroup\chardef{\count18}\m@ne\e@mathgroup@top}"# +
+                     #"\let\newfam\new@mathgroup\@onlypreamble\new@mathgroup"# +
+                     #"\def\new@symbolfont#1#2#3#4#5{\baren@newsymbolfont{#1}{#2}{#3}{#4}{#5}}"# +
+                     #"\@onlypreamble\new@symbolfont"#)
         lines.append(#"\long\def\loop#1\repeat{\def\iterate{#1\relax\expandafter\iterate\fi}\iterate\let\iterate\relax}\let\repeat=\fi"#)
         lines.append(#"""
         \def\check@mathfonts{%
@@ -155,7 +161,8 @@ extension EngineJob {
           \let\f@size\curr@math@size
           \ifx\glb@currsize\f@size\else\glb@settings\fi\endgroup}
         """#)
-        lines.append(#"\chardef\strutbox=11 \let\frozen@everymath\everymath \let\frozen@everydisplay\everydisplay"#)
+        lines.append(#"\chardef\strutbox=11 \let\frozen@everymath\everymath \let\frozen@everydisplay\everydisplay"# +
+                     #"\def\defaultscriptratio{.7}\def\defaultscriptscriptratio{.5}"#)
         lines.append(#"\def\operator@font{\mathgroup\symoperators}\def\m@th{\mathsurround\z@}"#)
         for name in ["sin","arcsin","sinh","cos","arccos","cosh","tan","arctan","tanh","cot","coth","sec","csc","log","lg","ln","exp","ker","dim","hom","arg","deg"] {
             lines.append("\\DeclareRobustCommand\\" + name + "{\\mathop{\\operator@font " + name + "}\\nolimits}")

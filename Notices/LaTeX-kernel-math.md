@@ -1,5 +1,7 @@
 # LaTeX mathematical format definitions
 
+The math group allocator and its alias in `EngineMathFormat.swift` adapt `ltalloc.dtx` using the existing kernel register allocator. The macro observes the current engine limit at allocation time.
+
 The mathematical symbol codes, selected standard macros, and font assignments in `EngineMathFormat.swift` follow LaTeX base's `fontmath.ltx` and `latex.ltx`. The original definitions are by The LaTeX Project, Frank Mittelbach, Rainer Schöpf, and other original contributors. Baren reorganizes these definitions as Swift format initialization that creates token lists AMS packages can save, inspect, and redefine. It does not distribute replacement files under the original LaTeX filenames.
 
 The supplementary binary and relation slots in `MathSymbols.swift` adapt the `fontmath.ltx` declarations from `fontdef.dtx`. The robust `\stackrel` macro is adapted from `ltmath.dtx`. Baren stores it as TeX tokens so later definitions and aliases remain observable.

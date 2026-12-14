@@ -17,6 +17,39 @@ final class HorizontalBoxTests: XCTestCase {
         } }
     }
 
+    func testBoxScannerSkipsRelaxAndNoexpandedMacros() throws {
+        let doc = try compile(#"""
+        \let\quiet\relax\def\bad{BAD}
+        \setbox0=\quiet\noexpand\bad\hbox\relax{X}
+        \noindent A\raise2pt\quiet\copy0\lower1pt \noexpand\bad\hbox{Y}B\par
+        """#)
+        let ink = glyphs(doc)
+        XCTAssertEqual(String(ink.map(\.0)), "AXYB")
+        let start = try XCTUnwrap(ink.first).2
+        XCTAssertEqual(ink.map { $0.2 - start }, [0, -2 * sp, sp, 0])
+        // Without the space after "pt", the dimension scanner has
+        // already read and put back the macro, consuming \noexpand.
+        XCTAssertThrowsError(try compile(#"\def\bad{BAD}\noindent A\raise2pt\noexpand\bad\hbox{X}"#))
+        // A noexpanded unexpandable token is still a real command.
+        XCTAssertThrowsError(try compile(#"\setbox0=\noexpand\kern1pt\hbox{X}"#))
+    }
+
+    func testRaisedMathOperandCanBeARobustOverlapMacro() throws {
+        let source = #"""
+        \documentclass{baren}\begin{document}
+        \DeclareRobustCommand\overlap[1]{\hbox to0pt{#1\hss}}
+        \noindent A$\raise1pt\overlap{X}Y$B\par
+        \end{document}
+        """#
+        let doc = try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        let ink = glyphs(doc)
+        XCTAssertEqual(String(ink.map(\.0)), "AXYB")
+        let x = try XCTUnwrap(ink.first { $0.0 == "X" })
+        let y = try XCTUnwrap(ink.first { $0.0 == "Y" })
+        XCTAssertEqual(x.1, y.1)
+        XCTAssertEqual(y.2 - x.2, sp)
+    }
+
     func testDiscretionaryInsidePackedAndMeasuredBoxes() throws {
         let doc = try compile(#"\noindent X\hbox to60pt{A\-B\hfil}Y\par\newdimen\foo\settowidth\foo{A\-B\penalty50}\newdimen\barwidth\settowidth\barwidth{AB}\ifdim\barwidth=\foo\message{BOX-MATCH}\fi"#)
         XCTAssertEqual(glyphs(doc).map(\.0), Array("XABY"))

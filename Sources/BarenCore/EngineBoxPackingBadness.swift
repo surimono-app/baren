@@ -22,9 +22,32 @@ extension EngineJob {
         }
     }
 
-    func observedBoxPackingBadness() throws -> Int {
-        guard !inMathMode else { throw fail("Box packing badness inside math is unsupported") }
+    // A box operand can enter another formula or just copy a
+    // register. Only a real completed pack may enable an observation
+    // here. Drain older events before deciding what this operand did.
+    func observeMathBox<T>(_ pack: () throws -> T) throws -> T {
         try advanceLayoutProbe()
+        let before = boxPackingRevision
+        inMathMode = false
+        defer { inMathMode = true }
+        let result = try pack()
+        try advanceLayoutProbe()
+        if boxPackingRevision != before { mathPackingRevision = boxPackingRevision }
+        return result
+    }
+
+    // Array cells and rows are represented as math fragments and are
+    // packed later. Never let an earlier box stand in for that pack.
+    func invalidateMathAlignmentPacking() {
+        mathPackingRevision = nil
+        lastBoxPacking = .unavailable("math alignment packing")
+    }
+
+    func observedBoxPackingBadness() throws -> Int {
+        try advanceLayoutProbe()
+        if inMathMode, mathPackingRevision != boxPackingRevision {
+            throw fail("Box packing badness inside math is unsupported")
+        }
         switch lastBoxPacking {
         case .known(let value): return Int(value)
         case .unavailable(let context):

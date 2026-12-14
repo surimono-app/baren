@@ -40,13 +40,13 @@ extension EngineJob {
         "abovedisplayskip","belowdisplayskip","abovedisplayshortskip","belowdisplayshortskip",
         "toks","toksdef","newtoks","skip","skipdef","newskip","dimexpr","glueexpr","gluestretch","glueshrink","gluestretchorder","glueshrinkorder","count","countdef","advance","multiply","divide","number",
         "baren@uniqueseq","baren@mapseq","baren@mapclistvar","baren@mapstoredclist","baren@mapstoredclistvar","baren@declareconditional","baren@aliasconditional","baren@variantconditional","baren@checkplainfolio","baren@checkoncefolio","baren@seqaccess","baren@seqaccessif","baren@seqputleft","baren@seqgputleft","baren@propkeyval","baren@getprop","baren@getpropif","baren@putprop","baren@gputprop","baren@mapprop","baren@propitem","baren@propin","baren@makevariant","baren@expNV","baren@boolexpr","baren@dimcompare","expanded","baren@documentcommand","baren@copydocumentwrapper","baren@documentbool","baren@ifdocumentcommand","baren@novalue","baren@novaluepredicate","baren@zerointstep","baren@streq","baren@streqv","baren@trimspaces","baren@strcase","baren@strcasef","baren@strcasevf","baren@strlowercase","baren@struppercase","baren@strcasefold","baren@textcaseaux","baren@expnnv","baren@mapclist","baren@defexpanded","DeclareKeys","SetKeys","ProcessKeyOptions","DeclareUnknownKeyHandler","baren@definekey","baren@definetlkey","baren@defineboolkey","baren@definetypedkey","baren@templateregex","baren@setmetakeys","baren@knownkeydefault","baren@executepreparedknownkey","baren@emitwarning","baren@definekeys","baren@setkeys","baren@setknownkeys","baren@applykey","baren@applyknownkey","baren@restorekey","baren@checkfree","baren@csnew","baren@csset","baren@csgset","baren@csnewprotected","baren@cssetprotected","baren@csgsetprotected","baren@explon","baren@exploff","eTeXversion","eTeXrevision","unexpanded","detokenize","pdfcreationdate","scantokens","everyeof","everyhbox","everyvbox","everycr","output","numexpr","string","meaning","romannumeral","if","ifcat","ifcsname","noexpand","expandafter","csname","endcsname","ifcase","ifodd","or","ifhmode","ifvmode","ifmmode","iftrue","iffalse","ifnum","ifdefined","ifx","else","fi",
-        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathVersion","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
+        "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathVersion","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","baren@newsymbolfont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
         "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
         "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
-        "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
+        "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","@@end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
         "newenvironment","renewenvironment","baren@endenv","baren@openenv","baren@envignore","newcommand","renewcommand","providecommand","message","typeout","immediate","write",
         "[","]","section","barenheader","href","hyperlink","hypertarget","label","newlabel","ref","pageref","nofiles","addcontentsline","baren@addtocontents","@starttoc","@writefile","indent","noindent","ignorespaces",
         "%","#","$","&","_","{","}"," "
@@ -716,7 +716,7 @@ extension EngineJob {
                 return
             }
             let alignment = LeaderAlignment(name)
-            let box = try leaderOperand("leader box")
+            let box = try expandedNonRelaxOperand("leader box")
             switch primitiveName(box) {
             case "hbox": try openHorizontalBox(leader: alignment, at: t.point)
             case "box", "copy", "vbox", "vtop", "vsplit", "lastbox":
@@ -875,6 +875,7 @@ extension EngineJob {
         case "uccode", "lccode": try assignCaseCode(upper: name == "uccode", global: global)
         case "uppercase", "lowercase": try changeTokenCase(upper: name == "uppercase")
         case "DeclareMathDelimiter": try declareMathDelimiter()
+        case "baren@newsymbolfont": try bindAllocatedSymbolFont()
         case "DeclareSymbolFont", "SetSymbolFont": try declareSymbolFont(name == "SetSymbolFont")
         case "DeclareMathAlphabet", "SetMathAlphabet", "DeclareSymbolFontAlphabet": try declareMathAlphabet(name)
         case "jfam" where engineProfile.isJapanese:
@@ -1562,6 +1563,8 @@ extension EngineJob {
             emit(.normalFontSize(size))
             emit(.normalRunningFont(try runningFont(at: normalRunningRequestSP).face))
             if state.pageStyle == .headings { try selectSlantedRunningFont() }
+        case "@@end":
+            throw fail("Direct execution of the TeX end primitive is unsupported")
         case "end":
             if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()
