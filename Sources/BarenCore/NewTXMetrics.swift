@@ -13,8 +13,14 @@ enum NewTXFonts {
     static let companion = Set(["ts1-qtmr", "ts1-qtmb", "ts1-qtmri", "ts1-qtmbi"])
     static let math = Set(["ntxmi1", "ntxmi15", "ntxmi17", "ntxmia", "ntxsy", "ntxsy5", "ntxsy7",
                            "ntxsyc", "ntxsym", "ntxexx", "ntxexa"])
-    static let names = termes.union(heros).union(companion).union(math)
+    static let ot1 = termes.union(heros)
+    static let names = ot1.union(companion).union(math)
     static let metrics = Result { try decode(PackageResources.BarenNewTXMetrics_bin) }
+
+    static func lookup(_ name: String) throws -> TeXFontMetrics? {
+        guard names.contains(name) else { return nil }
+        return try metrics.get()[name]
+    }
 
     static func decode(_ bytes: [UInt8]) throws -> [String: TeXFontMetrics] {
         let magic = Array("BarenNewTXMetrics/1 Notices/NewTX.md\n".utf8)

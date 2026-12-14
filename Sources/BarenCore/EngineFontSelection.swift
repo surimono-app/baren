@@ -37,6 +37,10 @@ public enum BarenFontFace: Hashable, Codable, RawRepresentable, Sendable {
         case "italic": self = .italic
         case "sans": self = .sans
         default:
+            if NewTXFonts.names.contains(rawValue) {
+                self = .computerModern(rawValue)
+                return
+            }
             if rawValue == TXTextRing.font || rawValue.hasPrefix("cm") || ECTextFonts.names.contains(rawValue) ||
                 EulerRomanText.names.contains(rawValue) || StockTextFace.amsTextNames.contains(rawValue),
                (try? StockTextFace.catalog.get()[rawValue]) != nil {
