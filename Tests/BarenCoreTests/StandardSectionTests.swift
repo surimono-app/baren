@@ -42,8 +42,25 @@ final class StandardSectionTests: XCTestCase {
         XCTAssertEqual(doc.messages, ["ENABLED", "MARK=yes", "ENABLED", "DISABLED", "MARK=no"])
     }
 
+    func testSectionSkipAssignmentPrecedesSettersAndTheSignTest() throws {
+        let setup = #"""
+        \makeatletter
+        \def\probe{\typeout{FIRST=\number\@tempskipa}}
+        \let\enable\@afterindenttrue
+        \let\disable\@afterindentfalse
+        \def\@afterindenttrue{\typeout{ON=\number\@tempskipa}\enable}
+        \def\@afterindentfalse{\typeout{OFF=\number\@tempskipa}\disable}
+        \def\positive{\@startsection{sec}{1}{0pt}{3pt}{4pt}{\bfseries}}
+        \def\runin{\@startsection{sec}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+        \makeatother
+        """#
+        let doc = try compile(setup, #"\afterassignment\probe\s{A}X\par\positive{B}Y\par\runin{C}Z"#)
+        XCTAssertEqual(doc.messages, ["FIRST=-131072", "ON=-131072", "OFF=131072", "ON=196608", "ON=131072"])
+    }
+
     func testBrokenSectionIndentSetterDoesNotSilentlySucceed() {
-        for setter in [#"\notdefined"#, #"\begingroup"#, #"\iftrue"#, #"\let\if@afterindent\relax"#] {
+        for setter in [#"\notdefined"#, #"\begingroup"#, #"\iftrue"#, #"\let\if@afterindent\relax"#,
+                       #"\endgroup"#, #"\fi"#, #"\else"#, #"\global"#, #"X"#, #"\char65"#, #"\shipout\hbox{}"#, #"\s{X}"#] {
             let setup = #"\makeatletter\def\@afterindentfalse{"# + setter + #"}\makeatother"#
             XCTAssertThrowsError(try compile(setup, #"\s{Title}Z"#), setup)
         }

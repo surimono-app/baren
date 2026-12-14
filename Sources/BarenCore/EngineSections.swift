@@ -63,7 +63,13 @@ extension EngineJob {
     // The kernel first enables indentation and then, for a negative skip,
     // calls the false setter. Packages may alias the latter to the former
     // or wrap either one. Preserve the fast path for an unmodified kernel.
-    private func selectFollowingIndent(negative: Bool) throws -> Bool {
+    private func sectionSpacing(_ before: TeXGlue) throws -> (spacing: TeXGlue, indent: Bool) {
+        func reversed(_ glue: TeXGlue) -> TeXGlue {
+            TeXGlue(widthSP: -glue.widthSP,
+                    stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
+                    shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
+        }
+        let negative = before.widthSP < 0
         let enable = controlToken("@afterindenttrue")
         let disable = controlToken("@afterindentfalse")
         if afterAssignmentToken == nil, state.globalDefinitions == 0,
@@ -71,20 +77,44 @@ extension EngineJob {
            try !negative || hasKernelMeaning(disable, named: "@afterindentfalse") {
             state.indentAfterHeading = !negative
             assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
-            return !negative
+            return (negative ? reversed(before) : before, !negative)
         }
+        flushText()
         let depth = saved.count, branches = conditions.count, first = events.count
         guard suspendedInputs.count < 16 else { throw fail("Section indentation actions nested too deeply") }
-        try scanArgument(negative ? [enable, disable] : [enable]) {
-            while let token = try nextExpanded(ordinaryExecution: true) {
-                if token.symbol.category == 10 { continue }
-                try execute(token)
-                guard saved.count >= depth, conditions.count >= branches else {
-                    throw fail("Unbalanced section indentation action")
+        guard case .skipRegister(let index)? = getMeaning(controlToken("@tempskipa")) else {
+            throw fail("Redefined section spacing register")
+        }
+        let skip = GlueRegister.numbered(index)
+        // The first assignment precedes the setter and owns a pending
+        // afterassignment token. Its result is tested *after* the setter.
+        func run(_ commands: [TeXToken], assigning value: TeXGlue) throws {
+            storeGlue(skip, value, global: assignmentIsGlobal(false))
+            try scanArgument(commands) {
+                try finishAssignment()
+                while let token = try nextExpanded(ordinaryExecution: true) {
+                    if token.symbol.category == 10 { continue }
+                    switch primitiveName(token) {
+                    case "shipout", "@startsection", "baren@startsection", "end", "baren@enddocument":
+                        throw fail("Unsupported command in a section indentation action")
+                    case "endgroup" where saved.count <= depth:
+                        throw fail("Unbalanced section indentation action")
+                    default: break
+                    }
+                    try execute(token)
+                    guard pending.isEmpty, events.count >= first, saved.count >= depth, conditions.count >= branches else {
+                        throw fail("Unbalanced section indentation action")
+                    }
                 }
             }
+            guard case .skipRegister(index)? = getMeaning(controlToken("@tempskipa")) else {
+                throw fail("Redefined section spacing register")
+            }
         }
-        guard saved.count == depth, conditions.count == branches,
+        try run([controlToken("relax"), enable], assigning: before)
+        let tested = glue(skip)
+        if tested.widthSP < 0 { try run([disable], assigning: reversed(tested)) }
+        guard events.count >= first, saved.count == depth, conditions.count == branches,
               !globalNext, !longNext, !outerNext, !protectedNext else {
             throw fail("Incomplete section indentation action")
         }
@@ -94,13 +124,16 @@ extension EngineJob {
             default: throw fail("Material in a section indentation action is unsupported")
             }
         }
+        // These assignments prepare the new heading. Do not forward them
+        // to a preceding heading that is still waiting for its paragraph.
+        events.removeSubrange(first...)
         let flag = controlToken("if@afterindent")
         let indent = sameMeaning(flag, controlToken("iftrue"))
         guard indent || sameMeaning(flag, controlToken("iffalse")) else {
             throw fail("Unsupported section indentation conditional")
         }
         state.indentAfterHeading = indent
-        return indent
+        return (glue(skip), indent)
     }
 
     func startSection(at source: SourcePoint, finishPending: Bool = true) throws {
@@ -126,14 +159,10 @@ extension EngineJob {
         let afterTokens = try argument()
         let after = try scanArgument(afterTokens) { try readGlue() }
         let style = try argument()
-        let negative = before.widthSP < 0
-        let followingIndent = try selectFollowingIndent(negative: negative)
+        let (spacing, followingIndent) = try sectionSpacing(before)
         let starred = try takeStar()
         let short = starred ? nil : try option()
         let title = try argument()
-        let spacing = negative ? TeXGlue(widthSP: -before.widthSP,
-            stretch: .init(amountSP: -before.stretch.amountSP, order: before.stretch.order),
-            shrink: .init(amountSP: -before.shrink.amountSP, order: before.shrink.order)) : before
         let penalty = try scanArgument([controlToken("@secpenalty")]) { Int64(try integer()) }
         let open = TeXToken(symbol: .character("{",1), point: source)
         let close = TeXToken(symbol: .character("}",2), point: source)
