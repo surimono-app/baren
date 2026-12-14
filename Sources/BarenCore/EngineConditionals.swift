@@ -359,6 +359,7 @@ extension EngineJob {
             EngineJob.explStringConversionDefinitions, EngineJob.explMacroSpecDefinitions,
             EngineJob.commandCopyDefinitions, EngineJob.contentsWriterDefinitions,
             EngineJob.minipageFootnoteDefinitions, EngineJob.nextFloatColumnDefinitions,
+            #"\DeclareTextCommand{\textcircled}{OMS}[1]{\hmode@bgroup\baren@OMScircle{#1}\egroup}"#,
         ].joined(separator: "\n")
         let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
         for reader in [

@@ -46,6 +46,46 @@ final class TXTextRingTests: XCTestCase {
         XCTAssertEqual(doc.messages, ["A=Y,Y,N", "B=18153,462422,1048576"])
     }
 
+    func testCircularAccentUsesTheLabelBaselineAndTheRingDepth() throws {
+        let doc = try compile(#"""
+        \def\probe#1{\setbox0=\hbox{\textcircled{#1}}%
+          \typeout{TC-BOX=\number\wd0,\number\ht0,\number\dp0}%
+          \noindent{\usefont{OT1}{cmr}{m}{n}A\box0B}\par}
+        \usefont{OMS}{txsy}{m}{n}
+        \probe{\usefont{OT1}{cmr}{m}{n}ABCDEFG}
+        \probe{\usefont{OT1}{cmr}{m}{n}g}
+        \probe{}
+        """#)
+        XCTAssertEqual(doc.messages, ["TC-BOX=3299562,468061,101580", "TC-BOX=564920,302401,101580",
+                                      "TC-BOX=564920,20233,101580"])
+        let runs = doc.pages.flatMap(\.runs)
+        let circles = runs.filter { $0.texFont == "txsy" }
+        XCTAssertEqual(circles.count, 3)
+        let label = try XCTUnwrap(runs.first { $0.text == "g" })
+        let ring = try XCTUnwrap(circles.dropFirst().first)
+        XCTAssertEqual(label.xSP - ring.xSP, 118620)
+        XCTAssertEqual(ring.ySP - label.ySP, 20233)
+        XCTAssertEqual(circles.first?.xSP, runs.dropFirst().first?.xSP)
+    }
+
+    func testCircledTextPreservesRegistersAndRejectsUnsupportedSetups() throws {
+        let doc = try compile(#"""
+        \setbox0=\hbox{Q}\setbox2=\hbox{R}
+        \usefont{OMS}{txsy}{m}{n}
+        \textcircled{\copy0\copy2}\box0\box2
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "QR◯QR")
+        for prefix in [#"\def\ooalign{X}"#, #"\everyhbox{X}"#, #"\let\raise\lower"#] {
+            XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}"# + prefix + #"\textcircled{}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("setup in circled text"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try compile(#"\textcircled{A}"#))
+        XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}\textcircled{\global\everyhbox{X}}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Changed circle row"), String(describing: $0))
+        }
+    }
+
     func testMissingSlotsAndOtherEncodingsDoNotBecomeCircles() throws {
         for token in [#"\char0"#, #"\char65"#, "A", #"\ae"#, #"\_"#, #"\textbar"#] {
             XCTAssertThrowsError(try compile(#"\usefont{OMS}{txsy}{m}{n}"# + token), token)

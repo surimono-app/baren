@@ -32,6 +32,46 @@ enum TXTextRing {
 }
 
 extension EngineJob {
+    // The OMS accent stacks two rows at one baseline. In a top-aligned
+    // vertical box the first row supplies the height and the last the depth.
+    // A taller circle can therefore extend above the reported height.
+    func packCircledText(at source: SourcePoint) throws {
+        guard fontProfile == .computerModern, !state.font.isNull, state.font.face == TXTextRing.face,
+              try textValue([controlToken("cf@encoding")]) == "OMS" else {
+            throw fail("Circled text requires the OMS TX symbol face", at: source)
+        }
+        guard state.globalDefinitions == 0, afterAssignmentToken == nil,
+              state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
+              state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true,
+              ["ooalign", "oalign"].allSatisfy({ getMeaning(controlToken($0)) == nil }),
+              try hasKernelMeaning(controlToken("ialign"), named: "ialign"),
+              ["hbox", "raise", "char", "vtop", "halign", "crcr", "hfil"].allSatisfy({
+                  isOriginalPrimitive(controlToken($0))
+              }) else {
+            throw fail("Changed alignment or box setup in circled text is unsupported", at: source)
+        }
+        let text = try argument()
+        let open = TeXToken(symbol: .character("{", 1), point: source)
+        let close = TeXToken(symbol: .character("}", 2), point: source)
+        let raise = [open, controlToken("raise")] + symbolList(".07ex", source)
+        let contents = [controlToken("hbox"), open, controlToken("upshape")] + text + [close, close]
+        var label = try scanArgument(raise + contents) { try captureHorizontalBox(at: source) }
+        // The alignment's second row is not an explicit hbox in TeX.
+        // A callback installed while setting the argument cannot be replayed.
+        guard state.tokenLists[Self.everyHBoxRegister]?.isEmpty ?? true,
+              afterAssignmentToken == nil, isOriginalPrimitive(controlToken("char")) else {
+            throw fail("Changed circle row setup during text accent", at: source)
+        }
+        let slot = [open, controlToken("char")] + symbolList("13", source) + [close]
+        let ring = try scanArgument(slot) { try captureHorizontalBox(at: source) }
+        // The label row has \hfil on both sides. The ring has none, so
+        // the wider of the two rows sets the advance and the ring stays left.
+        label.horizontalShift = max(0, ring.width - label.width + 1) / 2
+        let box = try packVerticalNodes([.box(label), .kern(-label.depth - ring.height), .box(ring)],
+            to: .natural, maxDepth: state.dimensions["boxmaxdepth", default: 1_073_741_823], at: source, topAligned: true)
+        try appendStoredBox(box, at: source)
+    }
+
     func writeTXTextSlot(_ code: Int, at point: SourcePoint) throws -> Bool {
         guard !state.font.isNull, state.font.face == TXTextRing.face else { return false }
         guard code == Int(TXTextRing.slot) else {
