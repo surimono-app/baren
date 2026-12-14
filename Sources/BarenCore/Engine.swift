@@ -1284,8 +1284,23 @@ final class EngineJob {
                 throw fail("Unavailable TS1 companion for " + name, at: point)
             }
         }
+        var encoding = symbol.encoding
+        if symbol.encoding == .ts1, case .computerModern(let name) = state.font.face,
+           NewTXFonts.termes.contains(name) {
+            // TS1 selects its own shape and multiplier at the NFSS request,
+            // independently of the current text TFM's physical size.
+            guard try textValue([controlToken("f@encoding")]) == "OT1",
+                  try textValue([controlToken("f@family")]) == "ntxtlf" else {
+                throw fail("Unavailable TS1 companion for " + name, at: point)
+            }
+            let series = try textValue([controlToken("f@series")])
+            let shape = try textValue([controlToken("f@shape")])
+            let size = try sizeDimension([controlToken("f@size")])
+            let font = try latinPhysicalFont("TS1/ntxtlf/" + series + "/" + shape, at: size)
+            encoding = .newTXCompanion(font: font.name, sizeSP: font.sizeSP)
+        }
         try prepareOutput(bytes: symbol.text.utf8.count, at: point)
-        emit(.encodedText(symbol.encoding, slot: symbol.slot, text: symbol.text, point))
+        emit(.encodedText(encoding, slot: symbol.slot, text: symbol.text, point))
     }
 
     func prepareOutput(bytes: Int, at p: SourcePoint) throws {

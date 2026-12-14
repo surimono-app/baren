@@ -2,8 +2,9 @@ import BarenParagraph
 
 /// NFSS chooses the encoding for each text command independently of the
 /// surrounding OT1 font. The encoding and slot determine the physical glyph.
-public enum StockTextEncoding: Sendable {
+public enum StockTextEncoding: Equatable, Sendable {
     case oml, oms, ts1, amsa, euler
+    case newTXCompanion(font: String, sizeSP: Int64)
 }
 
 struct EncodedTextSymbol: Sendable {
@@ -54,6 +55,18 @@ struct EncodedTextSymbol: Sendable {
     }
 
     func glyph(face: BarenFontFace, at size: Int64) throws -> EncodedTextGlyph {
+        if case let .newTXCompanion(name, companionSize) = encoding {
+            guard case .computerModern(let surrounding) = face, NewTXFonts.termes.contains(surrounding),
+                  NewTXFonts.companion.contains(name), (1..<(1 << 27)).contains(companionSize),
+                  let metrics = try NewTXFonts.lookup(name),
+                  let width = metrics.width(of: slot, at: companionSize),
+                  let height = metrics.height(of: slot, at: companionSize),
+                  let depth = metrics.depth(of: slot, at: companionSize) else {
+                throw BarenError("Unavailable NewTX TS1 companion or slot")
+            }
+            return EncodedTextGlyph(font: name, slot: slot, text: text, width: width, height: height,
+                                    depth: depth, explicitSize: companionSize)
+        }
         if encoding == .euler {
             let selected = try StockTextFace.select(face, at: size)
             guard EulerRomanText.names.contains(selected.name),
@@ -123,6 +136,7 @@ struct EncodedTextGlyph {
         var size: Int64? = nil
         var afterBase = false
     }
+    var explicitSize: Int64? = nil
     var overprint: Overprint? = nil
     // An empty ooalign can paint a centered glyph while advancing zero sp.
     var originX: Int64 = 0

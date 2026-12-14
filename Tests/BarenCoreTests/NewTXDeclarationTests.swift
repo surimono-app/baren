@@ -39,6 +39,27 @@ final class NewTXDeclarationTests: XCTestCase {
         XCTAssertEqual(runs.map(\.sizeSP), [655360, 655360, 458752, 327680])
     }
 
+    func testTS1AcquiresItsOwnSizeAndSeriesAndRestoresTheSurroundingFace() throws {
+        let doc = try compile(#"""
+        \DeclareFontFamily{OT1}{ntxtlf}{}
+        \DeclareFontShape{OT1}{ntxtlf}{m}{n}{<->s*[.9]ntx-Regular-tlf-ot1}{}
+        \DeclareFontShape{OT1}{ntxtlf}{b}{n}{<->ntx-Bold-tlf-ot1}{}
+        \DeclareFontFamily{TS1}{ntxtlf}{}
+        \DeclareFontShape{TS1}{ntxtlf}{m}{n}{<->s*[.8]ts1-qtmr}{}
+        \DeclareFontShape{TS1}{ntxtlf}{b}{n}{<->ts1-qtmb}{}
+        """#, #"""
+        {\usefont{OT1}{ntxtlf}{m}{n}A\textdagger B\textsection C}%
+        {\usefont{OT1}{ntxtlf}{b}{n}\textdagger}Z
+        """#)
+        let runs = doc.pages.flatMap(\.runs)
+        let rm = "ntx-Regular-tlf-ot1"
+        XCTAssertEqual(runs.map(\.texFont), [rm, "ts1-qtmr", rm, "ts1-qtmr", rm, "ts1-qtmb", "cmr10"])
+        XCTAssertEqual(runs.map(\.texSlot), [65, 132, 66, 167, 67, 132, 90])
+        XCTAssertEqual(runs.map(\.sizeSP), [589820, 524290, 589820, 524290, 589820, 655360, 655360])
+        XCTAssertNoThrow(try doc.classicDVI())
+        XCTAssertThrowsError(try compile("", #"\font\demo=ntx-Regular-tlf-ot1\demo\textdagger"#))
+    }
+
     func testNoImplicitFamilyOrEncodingAliases() {
         for (family, font) in [("ntxtlf", "cmr10"), ("ntxtlf", "rm-qhvr"), ("qhv", "ntx-Regular-tlf-ot1"),
                                 ("cmr", "ntx-Regular-tlf-ot1"), ("ntxmi", "ntxmi1"), ("ntxtlf", "ts1-qtmr")] {
