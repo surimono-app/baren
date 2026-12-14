@@ -415,6 +415,7 @@ extension EngineJob {
             explKeyValueParserDefinitions,
             templateParserSupportDefinitions,
             explTokenListReplacementDefinitions,
+            explSequenceListDefinitions,
             templateDeclarationDefinitions,
             templateRuntimeSupportDefinitions,
             templateCodeDefinitions,
