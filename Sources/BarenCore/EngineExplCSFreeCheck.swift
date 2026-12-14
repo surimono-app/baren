@@ -6,6 +6,29 @@ extension EngineJob {
     \ExplSyntaxOn
     \let\token_to_str:N\string
     \let\token_to_meaning:N\meaning
+    \let\tex_romannumeral:D\romannumeral
+    \long\def\cs_to_str:N{
+      \tex_romannumeral:D
+        \if:w\token_to_str:N\ \__cs_to_str:w\fi:
+        \exp_after:wN\__cs_to_str:N\token_to_str:N}
+    \long\def\__cs_to_str:N#1{\c_zero_int}
+    \long\def\__cs_to_str:w#1\__cs_to_str:N{
+      -\int_value:w\fi:\exp_after:wN\c_zero_int}
+    \protected\long\def\__kernel_chk_if_free_cs:N#1{
+      \cs_if_free:NF#1{
+        \msg_error:nnee{kernel}{command-already-defined}
+          {\token_to_str:N#1}{\token_to_meaning:N#1}}}
+    \protected\long\def\__kernel_chk_if_free_cs:c{
+      \exp_args:Nc\__kernel_chk_if_free_cs:N}
+    % Keep the established diagnostic wording while retaining the current
+    % message definition and handler as the original extension points.
+    \msg_new:nnn{kernel}{command-already-defined}
+      {Control~sequence~already~defined:~#1}
+    \ExplSyntaxOff
+    """#
+
+    static let explMacroSpecDefinitions = #"""
+    \ExplSyntaxOn
     % Split the current meaning as characters. Delimiters from detokenize
     % must have category 12, including the letters of "macro:".
     \let\cs_meaning:N\meaning
@@ -41,24 +64,6 @@ extension EngineJob {
       \token_if_macro:NTF#1{
         \exp_after:wN\__kernel_prefix_arg_replacement:wN
           \token_to_meaning:N#1\s__kernel_stop\use_iii:nnn}{\scan_stop:}}
-    \let\tex_romannumeral:D\romannumeral
-    \long\def\cs_to_str:N{
-      \tex_romannumeral:D
-        \if:w\token_to_str:N\ \__cs_to_str:w\fi:
-        \exp_after:wN\__cs_to_str:N\token_to_str:N}
-    \long\def\__cs_to_str:N#1{\c_zero_int}
-    \long\def\__cs_to_str:w#1\__cs_to_str:N{
-      -\int_value:w\fi:\exp_after:wN\c_zero_int}
-    \protected\long\def\__kernel_chk_if_free_cs:N#1{
-      \cs_if_free:NF#1{
-        \msg_error:nnee{kernel}{command-already-defined}
-          {\token_to_str:N#1}{\token_to_meaning:N#1}}}
-    \protected\long\def\__kernel_chk_if_free_cs:c{
-      \exp_args:Nc\__kernel_chk_if_free_cs:N}
-    % Keep the established diagnostic wording while retaining the current
-    % message definition and handler as the original extension points.
-    \msg_new:nnn{kernel}{command-already-defined}
-      {Control~sequence~already~defined:~#1}
     \ExplSyntaxOff
     """#
 }
