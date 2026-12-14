@@ -36,6 +36,26 @@ final class TXTextRingTests: XCTestCase {
         XCTAssertFalse(try Baren.html(compile("A")).contains("BarenRing"))
     }
 
+    func testDVIEmitsTheMeasuredFontDefinitionAndCircleSlot() throws {
+        let doc = try compile(#"\noindent\font\test=txsy at 16pt\test\char13"#)
+        let dvi = try doc.classicDVI()
+        let definition: [UInt8] = [
+            243, 0, 0x02, 0x0B, 0x20, 0xAB, 0, 16, 0, 0, 0, 10, 0, 0, 0, 4
+        ]
+        let entry = try XCTUnwrap(dvi.range(of: Data(definition + Array("txsy".utf8) + [235, 0])))
+        let bytes = Array(dvi[entry.upperBound...].prefix(11))
+        XCTAssertEqual(bytes.count, 11)
+        guard bytes.count == 11 else { return }
+        XCTAssertEqual([bytes[0], bytes[5], bytes[10]], [146, 160, 13])
+    }
+
+    func testUnavailableMetricsAndMathSymbolSetsStop() throws {
+        XCTAssertThrowsError(try compile(#"\font\test=txsy\typeout{\number\fontcharwd\test0}A"#))
+        XCTAssertThrowsError(try compile(#"\font\test=txsy\test\accent0\char13"#))
+        XCTAssertThrowsError(try compile(#"$\circ$"#, shape: declarations +
+            #"\DeclareSymbolFont{symbols}{OMS}{txsy}{m}{n}"#))
+    }
+
     func testPhysicalCoverageAndFontParametersAreIndependentOfRendererCoverage() throws {
         let doc = try compile(#"""
         \font\test=txsy at 16pt\test

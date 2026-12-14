@@ -6364,8 +6364,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PTeXTests.swift",
-      "bytes": 8515,
-      "sha256": "e9807fa750ad44f320e17ce9268e8fca1cd59b3227f4f2b7c3a4f1488e7b1775",
+      "bytes": 9163,
+      "sha256": "da66665aefc7d46fc407df8dc3ffd61be3b70b09b9f8830e03772b6b22f4b283",
       "mode": "100644"
     },
     {
@@ -6694,8 +6694,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/TXTextRingTests.swift",
-      "bytes": 4861,
-      "sha256": "87d2b4afc85c5c945e58a435d24190d2f7c1906a8ceb6e474c48ede0328699fa",
+      "bytes": 5892,
+      "sha256": "ac4d43bbd95f5734bdfef728145e9f36727c8ff3d841ee11005796ba7fb4c482",
       "mode": "100644"
     },
     {

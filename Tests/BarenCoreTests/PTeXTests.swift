@@ -37,6 +37,21 @@ final class PTeXTests: XCTestCase {
         }
     }
 
+    func testClassSelectsColumnsAfterInstallingTheActiveFormat() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}
+        \typeout{BODY=\the\col@number}
+        A\end{document}
+        """#
+        for engine in [BarenEngineProfile.standard, .dvi, .pTeX, .upTeX] {
+            let doc = try Baren.compile(entry: "main.tex", files: [
+                "main.tex": source, "probe.cls": #"\twocolumn\typeout{CLASS=\the\col@number}"#
+            ], fontProfile: .computerModern, engineProfile: engine)
+            XCTAssertEqual(doc.messages, ["CLASS=2", "BODY=2"], engine.rawValue)
+        }
+    }
+
     func testColumnSwitchRespectsAClassCountAliasAndRejectsANonRegister() throws {
         let doc = try compile(#"""
         \documentclass{probe}\makeatletter
