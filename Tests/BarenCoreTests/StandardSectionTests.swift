@@ -15,6 +15,57 @@ final class StandardSectionTests: XCTestCase {
         ])
     }
 
+    func testIndentFirstAliasesApplyToNumberedAndStarredSections() throws {
+        let preamble = #"\makeatletter\let\@afterindentfalse\@afterindenttrue\makeatother"#
+        for start in [#"\s{Heading}"#, #"\s*{Heading}"#, #"\s{One}\s*{Two}"#] {
+            func offset(_ commands: String, _ body: String) throws -> Int64 {
+                let doc = try compile(commands, #"\parindent=17pt "# + start + body)
+                return try XCTUnwrap(doc.pages.first?.runs.first { $0.text.hasPrefix("Z") }?.xSP)
+            }
+            let origin = try offset("", "Z")
+            XCTAssertEqual(try offset(preamble, "Z"), origin + 17 * 65536, start)
+            XCTAssertEqual(try offset(preamble, #"\noindent Z"#), origin, start)
+        }
+    }
+
+    func testSectionIndentSettersExecuteInOrderAndCanBeRestoredLocally() throws {
+        let setup = #"""
+        \makeatletter
+        \let\enable\@afterindenttrue\let\disable\@afterindentfalse
+        \def\@afterindenttrue{\typeout{ENABLED}\enable}
+        \def\@afterindentfalse{\typeout{DISABLED}\disable}
+        \def\secmark#1{\typeout{MARK=\if@afterindent yes\else no\fi}}
+        \def\forceindent{\let\@afterindentfalse\relax}
+        \makeatother
+        """#
+        let doc = try compile(setup, #"{\forceindent\s{A}X\par}\s{B}Y"#)
+        XCTAssertEqual(doc.messages, ["ENABLED", "MARK=yes", "ENABLED", "DISABLED", "MARK=no"])
+    }
+
+    func testSectionSkipAssignmentPrecedesSettersAndTheSignTest() throws {
+        let setup = #"""
+        \makeatletter
+        \def\probe{\typeout{FIRST=\number\@tempskipa}}
+        \let\enable\@afterindenttrue
+        \let\disable\@afterindentfalse
+        \def\@afterindenttrue{\typeout{ON=\number\@tempskipa}\enable}
+        \def\@afterindentfalse{\typeout{OFF=\number\@tempskipa}\disable}
+        \def\positive{\@startsection{sec}{1}{0pt}{3pt}{4pt}{\bfseries}}
+        \def\runin{\@startsection{sec}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+        \makeatother
+        """#
+        let doc = try compile(setup, #"\afterassignment\probe\s{A}X\par\positive{B}Y\par\runin{C}Z"#)
+        XCTAssertEqual(doc.messages, ["FIRST=-131072", "ON=-131072", "OFF=131072", "ON=196608", "ON=131072"])
+    }
+
+    func testBrokenSectionIndentSetterDoesNotSilentlySucceed() {
+        for setter in [#"\notdefined"#, #"\begingroup"#, #"\iftrue"#, #"\let\if@afterindent\relax"#,
+                       #"\endgroup"#, #"\fi"#, #"\else"#, #"\global"#, #"X"#, #"\char65"#, #"\shipout\hbox{}"#, #"\s{X}"#] {
+            let setup = #"\makeatletter\def\@afterindentfalse{"# + setter + #"}\makeatother"#
+            XCTAssertThrowsError(try compile(setup, #"\s{Title}Z"#), setup)
+        }
+    }
+
     private let sectionWrappers = #"""
         \makeatletter
         \let\savedSect\@sect

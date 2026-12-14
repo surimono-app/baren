@@ -60,6 +60,82 @@ extension EngineJob {
       \@xsect{#3}}
     """#
 
+    // The kernel first enables indentation and then, for a negative skip,
+    // calls the false setter. Packages may alias the latter to the former
+    // or wrap either one. Preserve the fast path for an unmodified kernel.
+    private func sectionSpacing(_ before: TeXGlue) throws -> (spacing: TeXGlue, indent: Bool) {
+        func reversed(_ glue: TeXGlue) -> TeXGlue {
+            TeXGlue(widthSP: -glue.widthSP,
+                    stretch: .init(amountSP: -glue.stretch.amountSP, order: glue.stretch.order),
+                    shrink: .init(amountSP: -glue.shrink.amountSP, order: glue.shrink.order))
+        }
+        let negative = before.widthSP < 0
+        let enable = controlToken("@afterindenttrue")
+        let disable = controlToken("@afterindentfalse")
+        if afterAssignmentToken == nil, state.globalDefinitions == 0,
+           try hasKernelMeaning(enable, named: "@afterindenttrue"),
+           try !negative || hasKernelMeaning(disable, named: "@afterindentfalse") {
+            state.indentAfterHeading = !negative
+            assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
+            return (negative ? reversed(before) : before, !negative)
+        }
+        flushText()
+        let depth = saved.count, branches = conditions.count, first = events.count
+        guard suspendedInputs.count < 16 else { throw fail("Section indentation actions nested too deeply") }
+        guard case .skipRegister(let index)? = getMeaning(controlToken("@tempskipa")) else {
+            throw fail("Redefined section spacing register")
+        }
+        let skip = GlueRegister.numbered(index)
+        // The first assignment precedes the setter and owns a pending
+        // afterassignment token. Its result is tested *after* the setter.
+        func run(_ commands: [TeXToken], assigning value: TeXGlue) throws {
+            storeGlue(skip, value, global: assignmentIsGlobal(false))
+            try scanArgument(commands) {
+                try finishAssignment()
+                while let token = try nextExpanded(ordinaryExecution: true) {
+                    if token.symbol.category == 10 { continue }
+                    switch primitiveName(token) {
+                    case "shipout", "@startsection", "baren@startsection", "end", "baren@enddocument":
+                        throw fail("Unsupported command in a section indentation action")
+                    case "endgroup" where saved.count <= depth:
+                        throw fail("Unbalanced section indentation action")
+                    default: break
+                    }
+                    try execute(token)
+                    guard pending.isEmpty, events.count >= first, saved.count >= depth, conditions.count >= branches else {
+                        throw fail("Unbalanced section indentation action")
+                    }
+                }
+            }
+            guard case .skipRegister(index)? = getMeaning(controlToken("@tempskipa")) else {
+                throw fail("Redefined section spacing register")
+            }
+        }
+        try run([controlToken("relax"), enable], assigning: before)
+        let tested = glue(skip)
+        if tested.widthSP < 0 { try run([disable], assigning: reversed(tested)) }
+        guard events.count >= first, saved.count == depth, conditions.count == branches,
+              !globalNext, !longNext, !outerNext, !protectedNext else {
+            throw fail("Incomplete section indentation action")
+        }
+        for event in events[first...] {
+            switch event {
+            case .changeFollowingIndent, .textBoundary: break
+            default: throw fail("Material in a section indentation action is unsupported")
+            }
+        }
+        // These assignments prepare the new heading. Do not forward them
+        // to a preceding heading that is still waiting for its paragraph.
+        events.removeSubrange(first...)
+        let flag = controlToken("if@afterindent")
+        let indent = sameMeaning(flag, controlToken("iftrue"))
+        guard indent || sameMeaning(flag, controlToken("iffalse")) else {
+            throw fail("Unsupported section indentation conditional")
+        }
+        state.indentAfterHeading = indent
+        return (glue(skip), indent)
+    }
+
     func startSection(at source: SourcePoint, finishPending: Bool = true) throws {
         guard document else { throw fail("Section before document body") }
         // A second heading starts a paragraph to typeset the pending run-in
@@ -83,22 +159,17 @@ extension EngineJob {
         let afterTokens = try argument()
         let after = try scanArgument(afterTokens) { try readGlue() }
         let style = try argument()
+        let (spacing, followingIndent) = try sectionSpacing(before)
         let starred = try takeStar()
         let short = starred ? nil : try option()
         let title = try argument()
-        let negative = before.widthSP < 0
-        state.indentAfterHeading = !negative
-        assign(.control("if@afterindent"), .alias(.control(negative ? "iffalse" : "iftrue")), global: false)
-        let spacing = negative ? TeXGlue(widthSP: -before.widthSP,
-            stretch: .init(amountSP: -before.stretch.amountSP, order: before.stretch.order),
-            shrink: .init(amountSP: -before.shrink.amountSP, order: before.shrink.order)) : before
         let penalty = try scanArgument([controlToken("@secpenalty")]) { Int64(try integer()) }
         let open = TeXToken(symbol: .character("{",1), point: source)
         let close = TeXToken(symbol: .character("}",2), point: source)
         if after.widthSP > 0 {
             let indent = try plainDimension(indentTokens)
             emit(.beginSection(SectionLayout(indent: indent, before: spacing, after: after,
-                 penalty: penalty, indentNext: !negative, point: source)))
+                 penalty: penalty, indentNext: followingIndent, point: source)))
         } else {
             emit(.paragraph)
             if !sameMeaning(controlToken("if@nobreak"), controlToken("iftrue")) {

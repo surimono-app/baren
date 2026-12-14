@@ -9,6 +9,42 @@ final class ParagraphUnskipTests: XCTestCase {
     }
 
     // Widths and break positions from reference LaTeX, article, 10 pt.
+    func testItalicCorrectionIsDiscardedAtAnInterwordBreak() throws {
+        for end in [#"\textit{and }"#, #"\textit{and\hskip4pt}"#, #"\textit{and} "#,
+                    #"\textit{and}\hskip4pt "#, #"{\itshape and\/ }"#, #"{\itshape and\/\hskip4pt}"#] {
+            let page = try XCTUnwrap(paragraph(#"\baselineskip=12pt\hsize=44pt X Y Z "# + end + "Nextword.").pages.first)
+            let runs = page.runs
+            let x = try XCTUnwrap(runs.first?.xSP)
+            let baseline = try XCTUnwrap(runs.first?.ySP)
+            XCTAssertEqual(runs.prefix(7).map { $0.xSP - x },
+                           [0, 645410, 1290821, 1845208, 2180168, 2548624, 0], end)
+            XCTAssertEqual(runs.first { $0.text == "N" }?.ySP, baseline + 12 * 65536, end)
+        }
+    }
+
+    func testTrailingItalicGlueBeforeInlineMathBreaksAtTheKern() throws {
+        for end in [#"\textit{and }"#, #"\textit{and} "#, #"\textit{and\hskip4pt}"#] {
+            let doc = try paragraph(#"\mathsurround=0pt\hsize=65pt X Y Z up "# + end + "$D=11$ test.")
+            let runs = try XCTUnwrap(doc.pages.first?.runs)
+            let x = try XCTUnwrap(runs.first?.xSP)
+            XCTAssertEqual(runs.prefix(9).map { $0.xSP - x },
+                           [0, 768942, 1537884, 2215803, 2579893, 3221464, 3556424, 3924880, 0], end)
+        }
+    }
+
+    func testRemovedItalicGlueRestoresTheCorrectionBeforeUnkern() throws {
+        let observation = #"\unskip\edef\k{\number\lastkern}\typeout{K=\k}"#
+        for end in [#"\textit{and }"#, #"\textit{and} "#, #"\textit{and\hskip4pt}"#] {
+            let retained = try paragraph(end + observation + "Q")
+            let removed = try paragraph(end + observation + #"\unkern Q"#)
+            XCTAssertEqual(retained.messages, ["K=67721"], end)
+            XCTAssertEqual(removed.messages, retained.messages, end)
+            let a = try XCTUnwrap(retained.pages.first?.runs.last?.xSP)
+            let b = try XCTUnwrap(removed.pages.first?.runs.last?.xSP)
+            XCTAssertEqual(a - b, 67721, end)
+        }
+    }
+
     func testRepeatedUnskipKeepsTheExplicitKern() throws {
         let observe = #"\edef\k{\the\lastkern}\typeout{K=\k}"#
         for (left, right, width) in [(#"f\kern2pt"#, "i", Int64(331322)), (#"A\hskip2pt\kern2pt"#, "B", 753665)] {

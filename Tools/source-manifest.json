@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 46560,
-      "sha256": "56cb0d06fc93ba9923bdd8bbd7246c3e9056254f9861e4b6287a69828a84fb88",
+      "bytes": 46691,
+      "sha256": "82a668c179c0912a9d125171e13020a65be9c4deb18d9fc62d59372ce9fef8f9",
       "mode": "100644"
     },
     {
@@ -1804,8 +1804,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 36095,
-      "sha256": "46749c6c05ecb0c739423223a8e215be1f9fc22e5294a7212f4ebe77e31e1ca1",
+      "bytes": 37633,
+      "sha256": "ff2ca4d1cc3ac813580068411c46337912d828b15422256db295daca1c6d7842",
       "mode": "100644"
     },
     {
@@ -2014,8 +2014,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineSections.swift",
-      "bytes": 8518,
-      "sha256": "48ab6f136b3cb0107b22abdcfb28e5cf87fddd0821dfb70a8de29e16b56ffde7",
+      "bytes": 12427,
+      "sha256": "a0ea434d2275afdbee6444cc1a2cf9342dd7e040a9ba6374dc359f926412b3be",
       "mode": "100644"
     },
     {
@@ -2434,8 +2434,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 420776,
-      "sha256": "25b41779fb2aa68eaaea046c303b46ce2c48ebb209e1cc4d0861db199d159617",
+      "bytes": 422025,
+      "sha256": "98987ba58a2da8d9dc65fbc32342a560dfe80db884ffd505b845abb52ce0ca0e",
       "mode": "100644"
     },
     {
@@ -5878,8 +5878,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MathArrayRuleTests.swift",
-      "bytes": 2418,
-      "sha256": "da2e4ccc69a2f9e9b7b3527c8ddb9f0c390ebb332e3286cf079d81df08af1cf5",
+      "bytes": 5824,
+      "sha256": "576a752d87ed3ebb4d3034fa9b6c85f1f4447edbe72e6fd061792b65b8497cb8",
       "mode": "100644"
     },
     {
@@ -6334,8 +6334,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ParagraphUnskipTests.swift",
-      "bytes": 4812,
-      "sha256": "cc2d66c108df3ad51851e9b05f1c7e021ee4959062cec6f86ded8b42e27a5997",
+      "bytes": 6864,
+      "sha256": "d9fa2ff0ada96993d6851dc70ccf697fbaabc519d8587af9cd64c23c2d176a71",
       "mode": "100644"
     },
     {
@@ -6544,8 +6544,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardSectionTests.swift",
-      "bytes": 18060,
-      "sha256": "e57c3c1f5c31dc35061804e8fbbe8c78e64d148186b0997490301bfa06ced859",
+      "bytes": 20723,
+      "sha256": "b03dd81741141acafe2b56820a7bf523074d2e98f0eddbb285da0c60b86d22cb",
       "mode": "100644"
     },
     {
