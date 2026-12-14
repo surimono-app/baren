@@ -207,6 +207,8 @@ public struct PageDocument: Codable, Sendable {
     /// Only present for the pinned dvips protocol on a shipped DVI page.
     public internal(set) var dviHyperrefDestinations: [DVIHyperrefDestination]? = nil
     public internal(set) var dviHyperrefDefaultA4: Bool? = nil
+    /// Reader-only physical placement warnings. Omitted when none were found.
+    public internal(set) var readerPaperWarnings: [ReaderPaperWarning]? = nil
 }
 
 public struct BarenError: Error, CustomStringConvertible, Sendable {
@@ -411,6 +413,7 @@ public enum Baren {
             document = try job.resolveOutputMedia(document)
             if let frame { document = try frame.physicalDocument(document) }
             try document.resolveHyperrefDestinations()
+            if frame != nil { try document.checkReaderPaper() }
             let auxiliary = AuxiliaryOutput(passes: pass, status: status, files: try retainedVirtualFiles(previous, merging: job.io.files), unresolved: job.refs.unresolved.sorted(),
                                             logOnly: job.io.logOnly.isEmpty ? nil : job.io.logOnly,
                                             toolSteps: tools.steps.isEmpty ? nil : tools.steps, unstableFiles: unstableFiles, cycleLength: cycleLength)
