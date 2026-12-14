@@ -4873,7 +4873,7 @@ struct ParagraphLayout {
             guard storedFragmentCount <= 1_000_000 else { throw EngineDiagnostic(point: open.source, reason: "Stored box material limit exceeded") }
             if word.sealsJapaneseBox, !word.fragments.isEmpty {
                 word.fragments[0].packedJapaneseLength = word.fragments.count
-                word.fragments[word.fragments.count - 1].endsJapaneseBox = true
+                word.fragments[word.fragments.count - 1].packedJapaneseTailLength = word.fragments.count
             }
             if let raw = open.rawBox {
                 storedFragmentCount += raw.fragments.count
@@ -5109,16 +5109,15 @@ struct ParagraphLayout {
             content.fragments = expanded.fragments
             runningRules = Dictionary(uniqueKeysWithValues: runningRules.map { (expanded.originalIndices[$0.key]!, $0.value) })
         }
-        // Padding after real content is transparent to pTeX's character lookup.
-        // An empty hbox is itself the boundary and must hide the preceding box.
+        // An empty box has no character edge, but its placeholder still
+        // records the box span and any specified width.
         if target != used || content.fragments.isEmpty {
-            let hasContent = !content.fragments.isEmpty
-            content.fragments.append(Fragment(japaneseBoxPadding: hasContent, text: "", source: open.source, link: nil,
+            content.fragments.append(Fragment(japaneseBoxPadding: true, text: "", source: open.source, link: nil,
                                               size: size, width: target - used))
         }
         if content.sealsJapaneseBox {
             content.fragments[0].packedJapaneseLength = content.fragments.count
-            content.fragments[content.fragments.count - 1].endsJapaneseBox = true
+            content.fragments[content.fragments.count - 1].packedJapaneseTailLength = content.fragments.count
             if open.wasHorizontal, horizontalBoxes.isEmpty {
                 try beginJapaneseSegment(before: content.fragments.japaneseBoxStart() ?? .boundary, rightSealed: true)
             }
@@ -5667,7 +5666,8 @@ struct ParagraphLayout {
         } else { preceding = afterPenalty ? prior?.fragments ?? [] : word.fragments }
         guard let tail = preceding.last else { return }
         let leftSealed = tail.endsJapaneseBox
-        let edge = leftSealed ? preceding.japaneseBoxEnd() : tail.spacingRightEdge
+        let start = max(0, preceding.count - tail.packedJapaneseTailLength)
+        let edge = leftSealed ? preceding.japaneseBoxEnd(from: start) : tail.spacingRightEdge
         guard let left = edge ?? (leftSealed ? .boundary : nil),
               left.isJapanese || right.isJapanese else { return }
         let post: Int

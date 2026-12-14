@@ -259,6 +259,22 @@ final class JapaneseTests: XCTestCase {
                                               "851968", "851968", "655360"])
     }
 
+    func testBoxEdgesSkipEmptyChildrenAndWhatsitsInBothDirections() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \autoxspacing\xkanjiskip=3pt\setbox2=\hbox{A}
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\dimexpr\wd0-\wd2\relax}}
+        \m{A\hbox{\hbox{\write16{}}日}}\m{\hbox{日\hbox{\write16{}}}A}
+        \m{A\hbox{\hbox{}日}}\m{\hbox{日\hbox{}}A}
+        \m{A\hbox{\penalty0日}}\m{\hbox{日\penalty0}A}
+        \m{A\hbox{\kern0pt日}}\m{\hbox{日\hskip0pt}A}
+        \m{日\hbox{}A}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["851968", "851968", "851968", "851968", "851968",
+                                              "851968", "655360", "655360", "655360"])
+    }
+
     func testJFMFontChangesAndSealedBoxEdges() throws {
         let source = #"""
         \jfont\j=upjisr-h at 10pt \jfont\k=upjisr-h at 12pt

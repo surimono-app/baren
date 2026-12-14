@@ -116,7 +116,8 @@ final class InlineFormula: Sendable {
 struct Fragment: Sendable {
     var shiftedBaselineSP: Int64 = 0
     var packedJapaneseLength = 0
-    var endsJapaneseBox = false
+    var packedJapaneseTailLength = 0
+    var endsJapaneseBox: Bool { packedJapaneseTailLength > 0 }
     var japaneseBoxPadding = false
     var inhibitsJapaneseGlue = false
     var suppressesLeadingJFM = false
