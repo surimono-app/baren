@@ -231,6 +231,32 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(colors("footer"), [0x00ff00, 0, 0, 0])
     }
 
+    func testExtendedDriverRestoresBothColorNamesInsideEachField() throws {
+        let extended = driver + #"""
+        \def\XC@default@color{D}\def\XC@current@color{C}
+        \let\XC@bcolor\relax\let\XC@mcolor\relax\let\XC@ecolor\relax
+        \def\XC@display{\XC@bcolor\XC@mcolor\set@color\XC@ecolor\ignorespaces}
+        \protected\def\normalcolor{\let\current@color\default@color
+          \let\XC@current@color\XC@default@color\XC@display}
+        """#
+        let body = #"""
+        \def\ps@front{\def\@oddhead{H\hfil\XC@current@color}\def\@oddfoot{F\hfil\XC@current@color}}
+        \thispagestyle{front}
+        \noindent\special{color push rgb 0 0 1}X\newpage
+        \noindent Y\special{color pop}\clearpage
+        \typeout{AFTER:\XC@current@color}
+        """#
+        let doc = try japaneseColumns(body, preamble: extended)
+        XCTAssertEqual(fieldText(doc, "header"), ["HD"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["FD"])
+        XCTAssertTrue(doc.messages.contains("AFTER:C"))
+        XCTAssertEqual(doc.pages.flatMap(\.runs).filter { $0.role == "body" }.map(\.fillRGB), [255, 255])
+        for broken in [#"\def\XC@display{}"#, #"\def\XC@ecolor{\aftergroup\relax}"#,
+                       #"\def\XC@mcolor{\special{color push Red}}"#] {
+            XCTAssertThrowsError(try japaneseColumns(body, preamble: extended + broken))
+        }
+    }
+
     func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {
         for change in [#"\aftergroup\relax"#, #"\aftergroup\reset@color"#,
                        #"\special{color push Red}"#, #"\def\reset@color{}"#] {

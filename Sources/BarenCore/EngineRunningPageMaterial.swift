@@ -129,6 +129,24 @@ extension EngineJob {
         return true
     }
 
+    // xcolor restores the symbolic color as well as the driver literal.
+    // The field executes this live program, including its hooks. Look for
+    // the normal driver call here, then check the actual pushes and pops
+    // at the group boundary and on the packed ink.
+    private func runningColorReset(_ normal: TeXMacro) -> Bool {
+        guard let body = standardOutputMacroSymbols(.macro(normal)) else { return false }
+        let restore: [TeXSymbol] = [.control("let"), .control("current@color"), .control("default@color")]
+        if body == restore + [.control("set@color")] { return true }
+        guard body == restore + [.control("let"), .control("XC@current@color"),
+                .control("XC@default@color"), .control("XC@display")],
+              standardOutputMacroSymbols(getMeaning(controlToken("XC@default@color"))) != nil,
+              let display = standardOutputMacroSymbols(getMeaning(controlToken("XC@display"))),
+              display.first == .control("XC@bcolor"),
+              display.filter({ $0 == .control("set@color") }).count == 1 else { return false }
+        return display.suffix(4).elementsEqual([.control("XC@mcolor"), .control("set@color"),
+                                                .control("XC@ecolor"), .control("ignorespaces")])
+    }
+
     // The DVI color package makes a balanced pair of specials. Recognize
     // the current definitions, including a literal default color, without
     // evaluating arbitrary driver code to decide how to select a style.
@@ -137,8 +155,7 @@ extension EngineJob {
               isOriginalPrimitive(controlToken("special")), isOriginalPrimitive(controlToken("aftergroup")),
               isOriginalPrimitive(controlToken("let")),
               case .macro(let normal)? = getMeaning(controlToken("normalcolor")), normal.isProtected,
-              standardOutputMacroSymbols(.macro(normal)) == [.control("let"), .control("current@color"),
-                  .control("default@color"), .control("set@color")],
+              runningColorReset(normal),
               standardOutputMacroSymbols(getMeaning(controlToken("set@color"))) ==
                   (try Self.standardOutputFontSymbols(#"\special{color push \current@color}\aftergroup\reset@color"#)),
               standardOutputMacroSymbols(getMeaning(controlToken("reset@color"))) ==
@@ -284,7 +301,8 @@ extension EngineJob {
                                     : Self.runningPageResetControls
         if colored {
             resetControls.formUnion(["default@color", "current@color", "set@color", "reset@color",
-                                     "special", "aftergroup"])
+                                     "special", "aftergroup", "XC@display", "XC@default@color",
+                                     "XC@current@color", "XC@bcolor", "XC@mcolor", "XC@ecolor"])
         }
         if let target = paragraphTarget {
             guard !indexed, isOriginalPrimitive(controlToken("noexpand")) else {
