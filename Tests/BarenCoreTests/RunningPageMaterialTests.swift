@@ -57,9 +57,48 @@ final class RunningPageMaterialTests: XCTestCase {
     }
 
     func testLatePlainFieldsCannotDropUnknownCommandsOrPersistentFonts() {
-        for content in [#"\bad"#, #"\global\font\bad=cmr10"#, #"\font\bad=unavailable"#] {
+        for (content, reason) in [(#"\bad"#, "bad"), (#"\global\font\bad=cmr10"#, "persistent font assignment"),
+                                  (#"\font\bad=unavailable"#, "Unavailable physical text font")] {
             XCTAssertThrowsError(try compile(#"\documentclass{article}\makeatletter\begin{document}\def\@oddhead{"#
-                + content + #"}X\end{document}"#), content)
+                + content + #"}X\end{document}"#), content) {
+                XCTAssertTrue(String(describing: $0).contains(reason), String(describing: $0))
+            }
+        }
+    }
+
+    func testEvenPlainFieldChangedInPreambleAlsoReachesLastPageInReader() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\@evenfoot{E\thepage\hfil}
+        \begin{document}A\newpage B\newpage C\newpage D\end{document}
+        """#
+        let reader = ReaderPageLayout(paperWidthMM: 148, paperHeightMM: 210,
+                                      marginsMM: .init(top: 18.25, right: 8.5, bottom: 20.75, left: 4.125))
+        for layout in [nil, reader] {
+            let doc = try compile(source, reader: layout)
+            XCTAssertEqual(fieldText(doc, "footer"), ["1", "E2", "3", "E4"])
+        }
+    }
+
+    func testRunningHeadKeepsNewlySelectedLocalFontAndLeavesBodyAlone() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter
+        \def\ps@fields{\ps@empty\def\@oddhead{\font\h=cmr12\relax\h H\hfil}}
+        \pagestyle{fields}
+        \begin{document}A\newpage B\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H", "H"])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.filter { $0.role == "header" }.compactMap(\.texFont), ["cmr12", "cmr12"])
+        XCTAssertEqual(runs.filter { $0.role == "body" }.compactMap(\.texFont), ["cmr10", "cmr10"])
+    }
+
+    func testChangingPlainFooterInTwoColumnsCannotSilentlyUseTheFolio() {
+        XCTAssertThrowsError(try compile(#"""
+        \documentclass{article}\makeatletter\begin{document}
+        \twocolumn\def\@oddfoot{F\hfil}A\end{document}
+        """#)) {
+            XCTAssertTrue(String(describing: $0).lowercased().contains("column"), String(describing: $0))
         }
     }
 
