@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+\output{\unvcopy255\unvbox255}
+\begin{document}
+\noindent A\par\hrule
+\newpage\output\SavedOutput
+\end{document}

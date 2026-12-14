@@ -1,0 +1,7 @@
+\documentclass{article}
+\pagestyle{empty}\makeatletter
+\newtoks\SavedOutput\SavedOutput=\output
+
+\output{\shipout\box255\hrule\global\output\SavedOutput}
+\begin{document}\noindent A\newpage
+\hbox to67pt{B\hfil}\hrule height2pt\newpage\output\SavedOutput\end{document}

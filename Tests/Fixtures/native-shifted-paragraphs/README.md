@@ -28,11 +28,13 @@ structure, original traces, full Native/Wasm document and auxiliary equality,
 and classic DVI reexport for the latex entry point. The pdflatex entry point
 uses the same DVI reference; this does not certify direct-PDF precision.
 
-Four negative inputs preserve the exact original bytes of the existing
-outer-move, outer-unbox, persistent global geometry and running-width
-returned-rule boundaries. Two more preserve explicit rejection for a nested
-shipout during operand construction and nonempty box callbacks installed
-globally inside a constructor. All six remain original-valid but explicitly
-unsupported. Outer box movement, display-alignment displacement, other
+Case 24 retains the original returned-rule input and checks the second
+page even when its rule receives zero width and paints no ink.
+
+Three negative inputs preserve the exact original bytes of the existing
+outer-move, outer-unbox, and persistent global geometry boundaries. Two
+more preserve explicit rejection for a nested shipout during operand
+construction and nonempty box callbacks installed globally inside a
+constructor. All five remain original-valid but explicitly unsupported. Outer box movement, display-alignment displacement, other
 direct box constructors, arbitrary output routines and whole manuscript
 acceptance remain outside this finite family.

@@ -142,11 +142,107 @@ final class NativeReturnedOutputTests: XCTestCase {
             ["RETURN:cycle=1/10000", "RETURN:cycle=2/10000", "RETURN:cycle=3/10000"])
     }
 
+    func testFirstPageDvipsRepackingRecomputesOnlyTheOutermostWidth() throws {
+        // The original LaTeX backend unboxes page one when prepending its
+        // special. pdfLaTeX and page two keep the assignment to box 255.
+        let source = #"""
+        \documentclass{probe}
+        \pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\wd255=94pt\shipout\box255}
+        \begin{document}\hrule height1pt\hbox to62pt{R\hfil}\hrule\newpage
+        \hrule\hbox to33pt{S\hfil}\hrule\newpage
+        \output\SavedOutput\end{document}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            for nested in [false, true] {
+                let input = nested ? source.replacingOccurrences(of: #"\shipout\box255"#,
+                    with: #"\shipout\vbox{\box255}"#) : source
+                let document = try Baren.compileProject(entry: "main.tex",
+                    files: ["main.tex": input, "probe.cls": initial],
+                    maxPasses: 1, fontProfile: .computerModern, engineProfile: profile).document
+                let first: Int64 = nested || profile == .pdfTeX ? 94 : 62
+                XCTAssertEqual(document.pages.map { $0.rules.map(\.widthSP) },
+                    [[first * 65536, first * 65536], [94 * 65536, 94 * 65536]], profile.rawValue)
+            }
+        }
+    }
+
+    func testDirectShipoutRepackingResetsGlueButPreservesTheSourceOfACopy() throws {
+        let source = #"""
+        \documentclass{probe}
+        \pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\wd255=94pt\ht255=83pt\shipout\copy255\typeout{W:\the\wd255}\shipout\box255}
+        \begin{document}\hrule height1pt\hbox to62pt{R\hfil}\vfill\hbox{J}\hrule\newpage
+        \hrule\hbox to33pt{S\hfil}\vfill\hbox{K}\hrule\newpage
+        \output\SavedOutput\end{document}
+        """#
+        let document = try Baren.compileProject(entry: "main.tex",
+            files: ["main.tex": source, "probe.cls": initial], maxPasses: 1,
+            fontProfile: .computerModern, engineProfile: .dvi).document
+        XCTAssertEqual(document.messages.filter { $0.hasPrefix("W:") }, ["W:94.0pt", "W:94.0pt"])
+        // Original DVI coordinates. The wrapper re-packs the copy to 83pt.
+        // Its source still has the original stretch when shipped on page two.
+        XCTAssertEqual(document.pages.map { $0.rules.first?.widthSP },
+            [4_063_232, 6_160_384, 6_160_384, 6_160_384])
+        XCTAssertEqual(document.pages.map { $0.rules.last?.ySP },
+            [10_149_561, 40_754_873, 40_754_873, 40_754_873])
+        XCTAssertEqual(document.pages.map { $0.runs.last?.ySP }, document.pages.map { $0.rules.last?.ySP })
+    }
+
+    func testGraphicsDriverRewrapsEveryPDFPageWithInactiveBackground() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = #"""
+        \documentclass{article}
+        \usepackage{color}
+        \pagestyle{empty}\makeatletter
+        \newtoks\SavedOutput\SavedOutput=\output
+        \output{\wd255=94pt\ht255=180pt\shipout\box255}
+        \begin{document}\hrule height1pt\hbox to62pt{R\hfil}\vfill\hbox{J}\hrule\newpage
+        \hrule\hbox to33pt{S\hfil}\vfill\hbox{K}\hrule\newpage
+        \output\SavedOutput\end{document}
+        """#
+        func run(_ input: String) throws -> PageDocument {
+            try input.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                fontProfile: .computerModern, engineProfile: .pdfTeX).document
+        }
+        let document = try run(source)
+        XCTAssertTrue(document.inputs.contains("pdftex.def"))
+        XCTAssertEqual(document.pages.map { $0.rules.first?.widthSP }, [62 * 65536, 33 * 65536])
+        XCTAssertEqual(document.pages.map { $0.rules.last?.ySP }, [16_506_553, 16_506_553])
+        let active = source.replacingOccurrences(of: #"\begin{document}"#, with: #"\begin{document}\GPT@pagecolortrue"#)
+        XCTAssertThrowsError(try run(active)) { error in
+            XCTAssertTrue(String(describing: error).contains("active or unknown page color"), String(describing: error))
+        }
+    }
+
+    func testReturnedRunningWidthUsesTheReceivingBoxAndReaderScale() throws {
+        for scale in [80, 137, 200] {
+            for paper in [(105.0, 148.0), (148.0, 210.0)] {
+                let reader = ReaderPageLayout(paperWidthMM: paper.0, paperHeightMM: paper.1,
+                    marginsMM: .init(top: 6.25, right: 8.5, bottom: 10.75, left: 4.125), textScalePercent: scale)
+                let frame = try ReaderPageFrame(reader)
+                let document = try compile("33-return-before-wide-box.tex", reader: reader)
+                XCTAssertEqual(document.pages.count, 2)
+                let page = try XCTUnwrap(document.pages.last)
+                XCTAssertEqual(page.widthSP, frame.width)
+                XCTAssertEqual(page.heightSP, frame.height)
+                XCTAssertEqual(page.rules.map(\.xSP), Array(repeating: frame.physical(frame.left), count: 2))
+                XCTAssertEqual(page.rules.map(\.widthSP), Array(repeating: frame.physical(67 * 65536), count: 2))
+                XCTAssertEqual(page.runs.map(\.text), ["B"])
+            }
+        }
+    }
+
     func testUnrepresentedMaterialAndUnboundedLoopsRemainExplicit() throws {
         for (name, diagnostic) in [
             ("explicit-standard-continuation", "Unsupported material in a packed vbox: \\@opcol"),
             ("outer-lastpenalty", "Last penalty in the outer vertical page builder is unsupported"),
-            ("running-width-rule", "A running-width rule returned by a custom native output routine"),
             ("nonpositive-goal", "Returned native output material requires a positive page goal"),
             ("returned-deadcycles", "2 consecutive dead cycles"),
             ("pending-source-shipout", "Direct shipout requires a single-column explicit output routine"),

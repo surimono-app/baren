@@ -14,7 +14,6 @@ FIXTURES = ROOT / 'Tests/Fixtures/native-returned-output'
 BOUNDARIES = {
     'negative/explicit-standard-continuation.tex': r'Unsupported material in a packed vbox: \@opcol',
     'negative/outer-lastpenalty.tex': 'Last penalty in the outer vertical page builder is unsupported',
-    'negative/running-width-rule.tex': 'A running-width rule returned by a custom native output routine is unsupported',
     'negative/nonpositive-goal.tex': 'Returned native output material requires a positive page goal',
     'negative/returned-deadcycles.tex': '2 consecutive dead cycles',
     'negative/pending-source-shipout.tex': 'Direct shipout requires a single-column explicit output routine',
@@ -53,8 +52,9 @@ if __name__ == '__main__':
                               'page-builder continuation. Composed suffix lines and boxes retain their pending '
                               'operations behind the returned prefix. Source glue and its following nonpainting '
                               'contributions wait for a real box, paragraph or penalty trigger. Unrepresented suffix '
-                              'material, pending-source unboxing/rules/shipout/page-total reads, running-width '
-                              'rules and nonpositive page goals remain explicit boundaries.')
+                              'material, pending-source unboxing/rules/shipout/page-total reads and nonpositive '
+                              'page goals remain explicit boundaries. Returned running-width rules follow the '
+                              'width of the receiving vertical list.')
         if args.latex_engine == 'latex':
             verify_reexport(report, args.cli.resolve(), args.texmf_dist.resolve(), work, expected)
         else:

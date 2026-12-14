@@ -32,28 +32,3 @@ extension EngineJob {
         }
     }
 }
-
-extension EngineJob {
-    // The first-page backend special wraps a vertical box in a new vbox to
-    // its original height+depth. The wrapper unpacks its raw children and
-    // appends a zero kern, so any glue setting of the old box is recomputed.
-    func observeFirstPageBoxRepacking(_ box: StoredHorizontalBox) throws {
-        guard let list = box.verticalList else {
-            lastBoxPacking = .unavailable("first-page horizontal shipout wrapping")
-            return
-        }
-        var natural: Int64 = 0
-        var elasticity = LineElasticity()
-        for node in list {
-            switch node {
-            case .box(let child): natural += child.height + child.depth
-            case .rule(_, let height, let depth, _): natural += height + depth
-            case .glue(let glue, _): natural += glue.widthSP; elasticity.add(glue)
-            case .kern(let width): natural += width
-            case .penalty, .mark, .previousDepth, .deferredIO, .color, .positionedSpecial, .destination, .pageSpecial, .pgfDeclaration: break
-            }
-        }
-        lastBoxPacking = .known(try elasticity.packingBadness(
-            shortfallSP: box.height + box.depth - natural, hasNodes: true))
-    }
-}

@@ -51,7 +51,7 @@ final class NativeShiftedParagraphTests: XCTestCase {
         let expected = try JSONDecoder().decode(Reference.self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json")))
         let names = expected.cases.keys.filter { !$0.hasPrefix("negative/") }.sorted()
-        XCTAssertEqual(names.count, 23)
+        XCTAssertEqual(names.count, 24)
         for name in names {
             let reference = try XCTUnwrap(expected.cases[name])
             XCTAssertEqual(reference.exit, 0, name)
@@ -78,11 +78,10 @@ final class NativeShiftedParagraphTests: XCTestCase {
         }
     }
 
-    func testOuterMovementAndUnrepresentedReturnedRulesRemainExplicit() throws {
+    func testOuterMovementAndUnsupportedShipoutsRemainExplicit() throws {
         let cases = [
             ("outer-move", "Horizontal box movement outside a packed vertical list is unsupported"),
             ("outer-unbox", "A horizontally shifted box on the outer vertical list is unsupported"),
-            ("running-width-rule", "A running-width rule returned by a custom native output routine is unsupported"),
             ("persistent-geometry", "Persistent layout changes in a custom native output routine are unsupported"),
             ("constructor-nested-shipout", "Nested direct shipout while constructing its operand is unsupported"),
             ("constructor-global-everyhbox", "Direct shipout with nonempty box callbacks is unsupported")

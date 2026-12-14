@@ -8206,13 +8206,53 @@
       "trace": [],
       "errors": []
     },
-    "negative/running-width-rule.tex": {
+    "24-running-width-rule.tex": {
       "sha256": "d5a4a39992392251b5bc6d08ef46774c09eabd5876f88f0bb1a91e430655b61f",
       "exit": 0,
       "trace": [],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 65,
+                "sizeSP": 655360,
+                "xSP": 4736287,
+                "ySP": 5391647,
+                "advanceSP": 491521
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": []
+          }
+        ]
+      }
     }
   },
   "zeroPageCases": [],
-  "originalRejectedCases": []
+  "originalRejectedCases": [],
+  "renamedOriginalCases": {
+    "24-running-width-rule.tex": {
+      "originalCase": "negative/running-width-rule.tex",
+      "reason": "Preserve the exact returned-rule input and compare its complete DVI after implementing running widths."
+    }
+  }
 }

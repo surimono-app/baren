@@ -6430,7 +6430,21 @@ extension ParagraphLayout {
             : boxes.last!.baseline + boxes.last!.depth + pendingVerticalWidth + box.height
         let flex = try first ? topFlex() : boxes.last!.cumulativeFlex + pendingVerticalFlex
         let start = currentCut()
-        var content = try storedBoxPage(box, role: "body", allowNavigation: true)
+        let running = box.hasRunningRuleWidth && box.height + box.depth > 0
+        var content: BarenPage
+        if running {
+            // An output routine can unbox its page and return the rule
+            // ahead of untouched source contributions. Its provisional vbox
+            // has zero width, so reserve ink directly at the new baseline.
+            guard box.representedVerticalNodeType == 3, box.writes.isEmpty else {
+                throw EngineDiagnostic(point: source, reason: "Invalid returned horizontal rule")
+            }
+            content = BarenPage(widthSP: 0, heightSP: 0)
+            content.rules.append(PageRule(xSP: 0, ySP: -box.height,
+                                          widthSP: 0, heightSP: box.height + box.depth))
+        } else {
+            content = try storedBoxPage(box, role: "body", allowNavigation: true)
+        }
         for anchor in content.anchors {
             guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
                 throw EngineDiagnostic(point: source, reason: "Empty or duplicate destination in a returned output box")
@@ -6458,7 +6472,6 @@ extension ParagraphLayout {
             nativeColumnNodes.append(.box(NativeStoredBoxMaterial(box: box,
                 pendingOperations: operations, source: source, writeMapping: writes)))
         }
-        let running = box.hasRunningRuleWidth && box.height + box.depth > 0
         boxes.append(PageBox(start: start, baseline: baseline, height: box.height, depth: box.depth,
                              cumulativeFlex: flex, widthContribution: running ? nil : box.width + box.horizontalShift))
         pendingVerticalWidth = 0
