@@ -342,7 +342,13 @@
       const textLines = [];
       function endLine() { line = null; previous = null; lineRecord = null; ++textBarrier; }
       function appendDrawable(node, r) {
-        if (r.quarterTurns) {
+        if (r.glyphMatrix != null) {
+          const {x:a, y:b} = r.glyphMatrix;
+          const x = unit(r.xSP,"matrix x"), y = unit(r.ySP,"matrix y");
+          const group = make("g", {transform:"translate(" + x + " " + y + ") matrix(" +
+            [a,b,-b,a,0,0].join(" ") + ") translate(" + (-x) + " " + (-y) + ")"});
+          group.append(node); node = group;
+        } else if (r.quarterTurns) {
           const group = make("g", {transform:"rotate(" + (-90 * r.quarterTurns) + " " +
             unit(r.xSP,"rotation x") + " " + unit(r.ySP,"rotation y") + ")"});
           group.append(node); node = group;
@@ -363,7 +369,8 @@
         const sameBaseline = previous && r.ySP === previous.ySP;
         // Separate visible baselines preserve copied line breaks and each
         // link's own hit rectangle. Only empty print aliases may later move.
-        if (!line || !sameBaseline || r.quarterTurns || previous.quarterTurns || r.sizeSP !== previous.sizeSP ||
+        if (!line || !sameBaseline || r.quarterTurns || previous.quarterTurns ||
+            r.glyphMatrix || previous.glyphMatrix || r.sizeSP !== previous.sizeSP ||
             r.link !== previous.link || !sameInk(r, previous) || Boolean(r.texFont) !== Boolean(previous.texFont) ||
             (!r.texFont && r.fontFace !== previous.fontFace) || r.role !== previous.role ||
             r.xSP < previous.xSP || gap > r.sizeSP * 1.5) {
@@ -448,7 +455,16 @@
         integer(r.advanceSP,"advance");
         if (r.quarterTurns != null && (!Number.isInteger(r.quarterTurns) || r.quarterTurns < 0 || r.quarterTurns > 3))
           throw new Error("Invalid glyph rotation");
-        if (r.quarterTurns) endLine();
+        if (r.glyphMatrix != null) {
+          const {x:a, y:b} = r.glyphMatrix;
+          if (![a,b].every(value => Number.isFinite(value) && value !== 0) || a*a + b*b > 2 ||
+              r.quarterTurns != null || r.link != null || r.japaneseFont != null || r.inkOffsetSP != null ||
+              r.glyphOffsetsSP != null || r.texFont == null || r.texSlot == null)
+            throw new Error("Invalid oblique glyph");
+          const extent = r.sizeSP * Math.sqrt(a*a + b*b);
+          if (extent < 1 || extent >= 2 ** 27) throw new Error("Invalid oblique glyph size");
+        }
+        if (r.quarterTurns || r.glyphMatrix) endLine();
         // SVG/PDF engines may ignore page-level CSS on SVG text. The font
         // attribute also lets standalone SVG select the matching packaged face.
         const attrs = {x, y, "font-family":"BarenRoman", "font-size":size, fill:ink(r.fillRGB, r.fillRGBComponents)};

@@ -135,7 +135,14 @@ private struct ClassicDVIWriter {
         try setInk(glyph.fillRGB, components: glyph.fillRGBComponents)
         try select(Font(name: font, size: glyph.sizeSP))
         try move(glyph.xSP, glyph.ySP)
-        if let turn = glyph.quarterTurns, turn != .zero {
+        if let m = glyph.glyphMatrix {
+            guard glyph.quarterTurns == nil, glyph.link == nil, glyph.glyphOffsetsSP == nil,
+                  glyph.inkOffsetSP == nil else { throw error("invalid oblique glyph") }
+            try m.checkSize(glyph.sizeSP)
+            // dvips has the same downward y-axis as the sheet at this point.
+            // Save at the glyph anchor and leave DVI advancement untouched.
+            try special("ps: gsave currentpoint currentpoint translate [\(m.x) \(m.y) \(-m.y) \(m.x) 0 0] concat neg exch neg exch translate")
+        } else if let turn = glyph.quarterTurns, turn != .zero {
             try special("ps: gsave currentpoint currentpoint translate " + String(turn.rawValue * 90)
                         + " neg rotate neg exch neg exch translate")
         }
@@ -153,7 +160,7 @@ private struct ClassicDVIWriter {
         else { data.append(contentsOf: [128, slot]) }
         x += width
         hyperref?.motion.advanceGlyph(widthSP: width)
-        if let turn = glyph.quarterTurns, turn != .zero {
+        if glyph.glyphMatrix != nil || (glyph.quarterTurns ?? .zero) != .zero {
             try special("ps: currentpoint grestore moveto")
         }
     }

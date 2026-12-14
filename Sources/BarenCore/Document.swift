@@ -41,12 +41,14 @@ public struct GlyphRun: Codable, Sendable {
     /// Counterclockwise quarter turns of the physical glyph about its baseline
     /// origin. Advances and glyph offsets remain in the glyph's local axes.
     public internal(set) var quarterTurns: QuarterTurn? = nil
+    /// Non-axis PGF glyph orientation, mutually exclusive with quarterTurns.
+    public internal(set) var glyphMatrix: GlyphMatrix? = nil
     var dviBox: DVIBoxIdentity? = nil
 
     enum CodingKeys: String, CodingKey {
         case text, xSP, ySP, sizeSP, advanceSP, role, link, source
         case fontFace, glyphOffsetsSP, texFont, texSlot, japaneseFont, inkOffsetSP
-        case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns
+        case japaneseDVICharacter, outlineSizeSP, fillRGB, fillRGBComponents, quarterTurns, glyphMatrix
     }
 }
 

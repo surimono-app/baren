@@ -150,6 +150,8 @@ struct PageGraphicsTransform {
             }
         }
         func size(_ value: Int64) throws -> Int64 { try GlyphRun.checkedFontSize(projected(value)) }
+        let matrix = run.glyphMatrix?.turned(turn)
+        if let matrix { try matrix.checkSize(size(run.sizeSP)) }
         return try GlyphRun(text: run.text, xSP: p.x, ySP: p.y,
             sizeSP: size(run.sizeSP), advanceSP: projected(run.advanceSP),
             role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
@@ -157,6 +159,6 @@ struct PageGraphicsTransform {
             japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
             japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size),
             fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents,
-            quarterTurns: combined == .zero ? nil : combined)
+            quarterTurns: combined == .zero || matrix != nil ? nil : combined, glyphMatrix: matrix)
     }
 }

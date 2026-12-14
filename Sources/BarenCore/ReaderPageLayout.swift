@@ -122,12 +122,13 @@ struct ReaderPageFrame {
                 // origin once so grouping several glyphs cannot move one by 1 sp.
                 func offset(_ value: Int64) -> Int64 { physical(run.xSP + value) - origin }
                 func size(_ value: Int64) throws -> Int64 { try GlyphRun.checkedFontSize(physical(value)) }
+                if let matrix = run.glyphMatrix { try matrix.checkSize(size(run.sizeSP)) }
                 return try GlyphRun(text: run.text, xSP: origin, ySP: physical(run.ySP),
                          sizeSP: size(run.sizeSP), advanceSP: physical(run.advanceSP),
                          role: run.role, link: run.link, source: run.source, fontFace: run.fontFace,
                          glyphOffsetsSP: run.glyphOffsetsSP?.map(offset), texFont: run.texFont, texSlot: run.texSlot,
                          japaneseFont: run.japaneseFont, inkOffsetSP: run.inkOffsetSP.map(offset),
-                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, dviBox: run.dviBox)
+                         japaneseDVICharacter: run.japaneseDVICharacter, outlineSizeSP: run.outlineSizeSP.map(size), fillRGB: run.fillRGB, fillRGBComponents: run.fillRGBComponents, quarterTurns: run.quarterTurns, glyphMatrix: run.glyphMatrix, dviBox: run.dviBox)
             }
             let rules = page.rules.map {
                 PageRule(xSP: physical($0.xSP), ySP: physical($0.ySP),

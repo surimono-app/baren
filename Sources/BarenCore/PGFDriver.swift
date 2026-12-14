@@ -35,6 +35,7 @@ public struct PagePath: Codable, Sendable, Equatable {
 }
 
 struct PGFDriver {
+    static let spPerBP = 72.27 / 72 * 65536
     private struct Transform {
         var a = 1.0, b = 0.0, c = 0.0, d = 1.0, x = 0.0, y = 0.0
         var quarterTurn: QuarterTurn? {
@@ -48,6 +49,11 @@ struct PGFDriver {
             case (0, -1, 1, 0): return .right
             default: return nil
             }
+        }
+        var glyphMatrix: GlyphMatrix? {
+            guard a == d, b == -c else { return nil }
+            let matrix = GlyphMatrix(x: a, y: -b)
+            return matrix.valid ? matrix : nil
         }
         func concat(_ m: [Double]) -> Self {
             Self(a: a*m[0]+c*m[1], b: b*m[0]+d*m[1],
@@ -159,7 +165,14 @@ struct PGFDriver {
                     guard page.runs[step.index].link == nil else {
                         throw error("Links inside a PGF text box are unsupported")
                     }
-                    page.runs[step.index] = try textBoxTransform().glyph(page.runs[step.index])
+                    let run = page.runs[step.index]
+                    if let matrix = state.transform.glyphMatrix {
+                        let pivot = try textOrigin()
+                        page.runs[step.index] = try matrix.place(run, about: pivot,
+                            translation: (state.transform.x, -state.transform.y))
+                    } else {
+                        page.runs[step.index] = try textBoxTransform().glyph(run)
+                    }
                     page.runs[step.index].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
                 } else { page.runs[step.index].setInk(entryInk) }
                 painted.append(step)
@@ -200,6 +213,9 @@ struct PGFDriver {
                     guard marker.rotationAnchorID == nil, marker.documentView == nil,
                           marker.dviPaper == nil, marker.positionedSpecial == nil, marker.deferredIO == nil, !marker.savesPosition else {
                         throw error("Positioned metadata inside a PGF text box is unsupported")
+                    }
+                    if state.transform.glyphMatrix != nil {
+                        throw error("Rules inside oblique PGF text boxes are unsupported")
                     }
                     rules[ruleIndices[step.index]] = try textBoxTransform().rule(marker)
                     rules[ruleIndices[step.index]].setInk(pdfStack.isEmpty ? state.rgb : state.fillColor)
@@ -281,6 +297,14 @@ struct PGFDriver {
                 try drawPDF(commands, at: marker, paths: &paths)
                 for i in count..<paths.count { painted.append(PaintStep(kind: "path", index: i)) }
             case .draw(let commands):
+                // Text decorations can emit one ps:: color while pgfs has
+                // temporarily returned to DVI text. Its saved state, including
+                // this color, is restored by pgfr. Drawing still needs a section.
+                if !section, picture, textBoxStage == .text, commands.count == 1,
+                   case .color(let color) = commands[0] {
+                    state.rgb = color
+                    continue
+                }
                 guard section else { throw error("PGF drawing outside a picture section") }
                 let count = paths.count
                 try execute(commands, paths: &paths)
@@ -404,7 +428,7 @@ struct PGFDriver {
                 guard pendingCallback == nil, state.clips.isEmpty else {
                     throw error("Clipped or pending PGF text boxes are unsupported")
                 }
-                guard state.transform.quarterTurn != nil else {
+                guard state.transform.quarterTurn != nil || state.transform.glyphMatrix != nil else {
                     throw error("PGF text boxes require a translation or an exact quarter turn")
                 }
                 let depth = saved.count
@@ -487,8 +511,7 @@ struct PGFDriver {
         }
     }
 
-    private func textBoxTransform() throws -> PageGraphicsTransform {
-        let t = state.transform
+    private func textOrigin() throws -> (x: Int64, y: Int64) {
         if !pdfStack.isEmpty {
             guard state.clips.isEmpty, state.path.isEmpty else {
                 throw error("PDF text or rule requires an unclipped origin and an empty path")
@@ -498,7 +521,14 @@ struct PGFDriver {
                 throw error("DVI text or rules inside an active PGF section are unsupported")
             }
         }
-        guard let origin, let turn = t.quarterTurn else {
+        guard let origin else { throw error("Missing PGF text origin") }
+        return origin
+    }
+
+    private func textBoxTransform() throws -> PageGraphicsTransform {
+        let origin = try textOrigin()
+        let t = state.transform
+        guard let turn = t.quarterTurn else {
             throw error("PDF text or rule requires a translation or an exact quarter turn")
         }
         return try PageGraphicsTransform().followed(by: turn, about: origin.x, origin.y)
@@ -506,7 +536,7 @@ struct PGFDriver {
     }
 
     private func scaled(_ bp: Double) throws -> Int64 {
-        let sp = (bp * (72.27 / 72 * 65536)).rounded()
+        let sp = (bp * Self.spPerBP).rounded()
         guard sp.isFinite, abs(sp) <= 1_073_741_823 else { throw error("PGF dimension outside TeX range") }
         return Int64(sp)
     }

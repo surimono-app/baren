@@ -316,6 +316,26 @@ test('empty DVI specials preserve the page without painting or splitting selecta
   }
 });
 
+test('an oblique TeX glyph keeps its baseline and cannot absorb adjacent letters', async () => {
+  const glyph = (text, x) => ({text, texFont:'cmr10', texSlot:text.charCodeAt(0),
+    xSP:x*pt, ySP:20*pt, sizeSP:10*pt, advanceSP:5*pt});
+  const label = {...glyph('B',30),glyphMatrix:{x:0.8,y:-0.6}};
+  const draw = change => prerenderHTML(wrap({version:1,units:'sp',pages:[{widthSP:200*pt,heightSP:100*pt,
+    runs:[glyph('A',25),{...label,...change},glyph('C',35)]}]}));
+  const html = await draw({});
+  assert.match(html, /<g transform="translate\(30 20\) matrix\(0\.8 -0\.6 0\.6 0\.8 0 0\) translate\(-30 -20\)"><text /);
+  assert.equal((html.match(/<text /g) || []).length,3);
+  assert.match(html, />B<\/tspan><\/text><\/g><text /);
+  const outline = await draw({text:'',texSlot:0,glyphMatrix:{x:0.4,y:-0.3}});
+  assert.match(outline, /<g transform="translate\(30 20\) matrix\(0\.4 -0\.3 0\.3 0\.4 0 0\) translate\(-30 -20\)"><path /);
+  assert.match(await draw({glyphMatrix:{x:1.1,y:0.5}}), /matrix\(1\.1 0\.5 -0\.5 1\.1 0 0\)/);
+  for (const change of [{glyphMatrix:{x:1,y:0}}, {glyphMatrix:{x:'1',y:0.5}}, {glyphMatrix:[1,2]},
+                        {glyphMatrix:{x:1.4,y:0.5}}, {quarterTurns:1}, {link:'#rotated'}, {glyphOffsetsSP:[0]},
+                        {inkOffsetSP:0}, {texFont:null}, {texSlot:null}, {sizeSP:0}]) {
+    await assert.rejects(draw(change), /Invalid oblique glyph/);
+  }
+});
+
 test('quarter turns preserve selectable text, outline orientation and the link hit region', async () => {
   const glyph = (text, slot, x, y, quarterTurns) => ({text, texFont:'cmr10', texSlot:slot,
     xSP:x*pt, ySP:y*pt, sizeSP:10*pt, advanceSP:5*pt, quarterTurns});
