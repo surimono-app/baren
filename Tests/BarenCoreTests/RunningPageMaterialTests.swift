@@ -232,6 +232,132 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    private let localUpdate = #"""
+    \documentclass{article}\pagestyle{empty}
+    \begin{document}
+    A\par\makeatletter
+    \def\refreshpar{\iftrue\let\refreshpar\relax\fi\parindent=17pt\parskip=3pt\relax}
+    \AddToHook{selectfont}{\refreshpar}
+    \AddToHook{shipout/before}{\typeout{PROBE=before/\the\parindent/\the\parskip}\ifx\refreshpar\relax\typeout{PROBE=leak}\else\typeout{PROBE=active}\fi}
+    \newpage
+    \typeout{PROBE=after/\the\parindent/\the\parskip}
+    \makeatother B\end{document}
+    """#
+
+    func testSelectFontParagraphUpdateEndsBeforeShipoutAndRestoresItsControl() throws {
+        for setup in [#"\pagestyle{empty}"#, #"\pagestyle{plain}\thispagestyle{empty}"#] {
+            var source = localUpdate.replacingOccurrences(of: #"\pagestyle{empty}"#, with: "")
+            source = source.replacingOccurrences(of: #"A\par"#, with: setup + #"A\par"#)
+            source = source.replacingOccurrences(of: #"\makeatother B"#, with: #"\makeatother\pagestyle{empty}B"#)
+            let doc = try compile(source)
+            XCTAssertEqual(doc.pages.count, 2)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
+                           ["PROBE=before/0.0pt/0.0pt", "PROBE=active", "PROBE=after/15.0pt/0.0pt plus 1.0pt",
+                            "PROBE=before/0.0pt/0.0pt", "PROBE=active"], setup)
+            XCTAssertEqual(fieldText(doc, "footer"), ["", ""])
+        }
+    }
+
+    func testLocalUpdateDoesNotSkipDimensionScanningOrTrailingText() throws {
+        for assignment in [#"\parindent=30000pt"#, #"\parindent=2pt X"#, #"\parskip=missing"#] {
+            let invalid = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt"#, with: assignment)
+            XCTAssertThrowsError(try compile(invalid), assignment) {
+                XCTAssertFalse(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testLocalUpdateRejectsActiveControlsAndObservableEffects() throws {
+        for change in [#"\global\parindent=2pt"#, #"\aftergroup\refreshpar"#,
+                       #"\immediate\write16{TEXT}"#, #"\message{lost}"#,
+                       #"\parskip=1pt\relax\gdef\bad{}"#] {
+            let source = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt"#, with: change)
+            XCTAssertThrowsError(try compile(source), change) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testRelativeParagraphUpdateRejectsIncompleteProgram() throws {
+        let source = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt\relax"#,
+                                                      with: #"\par@updaterelative"#)
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+        }
+    }
+
+    func testLocalUpdateAtBreakInDifferentFontRestoresBodyFont() throws {
+        let source = localUpdate.replacingOccurrences(of: #"A\par"#, with: #"\itshape A\par"#)
+        let doc = try compile(source)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages[0].runs.first?.texFont, "cmti10")
+        XCTAssertEqual(doc.pages[1].runs.first?.texFont, "cmti10")
+        XCTAssertFalse(doc.messages.contains("PROBE=leak"))
+
+        let larger = localUpdate.replacingOccurrences(of: #"A\par"#, with: #"\fontsize{12pt}{14pt}\selectfont A\par"#)
+        let big = try compile(larger)
+        XCTAssertEqual(big.pages.count, 2)
+        XCTAssertEqual(big.pages[0].runs.first?.sizeSP, 12 * 65536)
+        XCTAssertEqual(big.pages[1].runs.first?.sizeSP, 12 * 65536)
+        XCTAssertFalse(big.messages.contains("PROBE=leak"))
+    }
+
+    func testRelativeParagraphUpdateWithOriginalClassAndChangedUnitParser() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let cls = dist.appendingPathComponent("tex/latex/koma-script/scrbook.cls")
+        guard FileManager.default.fileExists(atPath: cls.path),
+              try String(contentsOf: cls, encoding: .utf8).contains("2024/10/24 v3.43 KOMA-Script") else {
+            throw XCTSkip("The pinned KOMA-Script class is unavailable")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func run(_ change: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{scrbook}
+            \pagestyle{empty}
+            \begin{document}
+            A\par\makeatletter
+            \parindent=17pt
+            \setparsizes{1.2em}{2pt}{0pt plus 1fil}
+            \AddToHook{shipout/before}{\typeout{PROBE=before/\the\parindent}}
+            \#(change)
+            \newpage
+            \typeout{PROBE=after/\the\parindent}
+            \ifx\par@update\relax\typeout{PROBE=leak}\else\typeout{PROBE=active}\fi
+            \makeatother B
+            \end{document}
+            """#
+            try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                                            fontProfile: .computerModern).document
+        }
+        let doc = try run("")
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
+                       ["PROBE=before/0.0pt", "PROBE=after/17.0pt", "PROBE=active", "PROBE=before/0.0pt"])
+        for command in ["parskip@update", "scr@defaultunits", "scr@@@defaultunits", "scr@parindent"] {
+            XCTAssertThrowsError(try run(#"\def\"# + command + #"{\message{unexpected}}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testParagraphFontHookRequiresAnEmptyStyleAndADisablingLet() throws {
+        for (before, after) in [
+            (#"\pagestyle{empty}"#, #"\pagestyle{plain}"#),
+            (#"\iftrue"#, #"\iffalse"#),
+            (#"\let\refreshpar\relax"#, #"\let\other\relax"#),
+            (#"\let\refreshpar\relax"#, #"\let\refreshpar\relax\global\let\other\relax"#),
+            (#"\AddToHook{selectfont}{\refreshpar}"#, #"\AddToHook{selectfont}{\refreshpar\refreshpar}"#)
+        ] {
+            let doc = localUpdate.replacingOccurrences(of: before, with: after)
+            XCTAssertThrowsError(try compile(doc), after) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
     func testSelectFontRelaxAliasIsResolvedAgainInsideEachField() throws {
         let doc = try compile(#"""
         \documentclass{article}\makeatletter

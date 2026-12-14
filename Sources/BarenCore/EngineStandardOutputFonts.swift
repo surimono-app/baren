@@ -520,7 +520,10 @@ extension EngineJob {
         return standardOutputMacroSymbols(value)?.isEmpty == true
     }
 
-    private func validateStandardOutputFontHook(_ name: String) throws {
+    private func validateStandardOutputFontHook(_ name: String, forPageReset: Bool = false) throws {
+        // A paragraph reset can require a second validation. Clear the
+        // previous decision even if the live hook has since become empty.
+        if forPageReset, name == "selectfont" { standardOutputPageContext?.localParagraphUpdate = nil }
         let registered = namedHooks[name] ?? DocumentHook()
         let contributions = registered.contributions(labels: registered.names, reversed: false)
         // Hook rules can diagnose even when every label has an empty body.
@@ -545,6 +548,11 @@ extension EngineJob {
             }
         }) { return }
         if name == "normalfont", try canOmitLocalNormalFontHook(registered) { return }
+        if forPageReset, name == "selectfont", let context = standardOutputPageContext,
+           let target = try localParagraphFontHook(registered) {
+            context.localParagraphUpdate = target
+            return
+        }
         throw fail("A nonempty " + name + " hook during standard page output is unsupported")
     }
 
@@ -663,7 +671,7 @@ extension EngineJob {
     // Validation can also run while probing material. Only the actual page
     // reset may commit a selector returned by this function.
     @discardableResult
-    func validateStandardOutputFonts() throws -> String? {
+    func validateStandardOutputFonts(forPageReset: Bool = false) throws -> String? {
         for name in ["selectfont", "normalfont", "fontsize", "fontencoding", "UseHook"] {
             try requireStandardOutputFontControl(name)
             guard getMeaning(controlToken(name + " ")) == nil else {
@@ -815,7 +823,7 @@ extension EngineJob {
             throw fail("A redefined font-encoding update during standard page output is unsupported")
         }
         try validateStandardOutputFontHook("normalfont")
-        try validateStandardOutputFontHook("selectfont")
+        try validateStandardOutputFontHook("selectfont", forPageReset: forPageReset)
         return finalSelector
     }
 }

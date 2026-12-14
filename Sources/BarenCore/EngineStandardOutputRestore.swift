@@ -174,7 +174,7 @@ extension EngineJob {
                   (state.tokenLists[Self.everyVBoxRegister]?.isEmpty ?? true) else {
                 throw fail("Box callbacks in the standard output paragraph reset are unsupported")
             }
-            if pageProfileActive, !usesBuiltinDocumentClass { finalSelector = try validateStandardOutputFonts() }
+            if pageProfileActive, !usesBuiltinDocumentClass { finalSelector = try validateStandardOutputFonts(forPageReset: true) }
             for name in ["reset@font", "sloppy"] {
                 guard try hasStandardOutputResetMeaning(name) else {
                     throw fail("A redefined " + name + " during standard page output is unsupported")
