@@ -19,7 +19,13 @@ extension EngineJob {
     }
 
     func physicalFontDescription(_ font: FontInstance) throws -> String {
-        let metrics = try physicalFont(font.name).metrics
+        // Inspecting a family register does not select its math TFM for text.
+        let metrics: TeXFontMetrics
+        if fontProfile == .computerModern, let math = try MathFont.catalog.get()[font.name] {
+            metrics = math
+        } else {
+            metrics = try physicalFont(font.name).metrics
+        }
         return font.size == metrics.designSizeSP ? font.name : font.name + " at " + printScaled(font.size)
     }
 

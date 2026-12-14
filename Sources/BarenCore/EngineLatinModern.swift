@@ -158,6 +158,7 @@ extension EngineJob {
         lastMathFontSettings = (size, parameters)
         if let current = getMeaning(controlToken("f@size")) { assign(.control("glb@currsize"), current, global: true) }
         let layout = MathLayout(baseSize: size, metrics: try Self.fixedFontMetrics.get(), parameters: parameters)
+        try registerMathFontIdentifiers(layout, parameters: parameters)
         let sizes = NFSSMathSizes(text: layout.requestedSize(.text), script: layout.requestedSize(.script),
                                   scriptscript: layout.requestedSize(.scriptscript))
         if lastRecordedMathSizes != sizes {

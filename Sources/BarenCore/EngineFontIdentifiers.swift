@@ -41,6 +41,25 @@ extension EngineJob {
         fontIdentifiers.names[font] = name
     }
 
+    // NFSS loads all three sizes while installing the family, before
+    // every@math@size. Reading a register later must be side-effect free.
+    func registerMathFontIdentifiers(_ layout: MathLayout, parameters: MathParameters) throws {
+        guard fontProfile == .computerModern, engineProfile.usesPDFTeXPrimitives else { return }
+        for family in 0...15 {
+            guard let face = parameters.familyFaces[family] ?? Self.defaultSymbolFaces[family],
+                  parameters.declaredFonts[face] == nil else { continue }
+            // The .fd loader already recorded declared selectors, including
+            // substitution targets. The compact math path uses the same
+            // resolved instances as mathFamilySelection.
+            for style in [MathStyle.text, .script, .scriptscript] {
+                let physical = try layout.font(family: family, style: style)
+                let font = FontInstance(name: physical.name, size: physical.size)
+                let size = face == "OMX/cmex/m/n" ? layout.requestedSize(style) : physical.size
+                try registerFontIdentifier(font, named: face + "/" + nfssSizeString(size))
+            }
+        }
+    }
+
     func fontIdentifierToken(_ font: FontInstance, at point: SourcePoint) throws -> TeXToken {
         guard fontIdentifiers.names[font] != nil else {
             throw fail("No supported identifier for the selected text font", at: point)

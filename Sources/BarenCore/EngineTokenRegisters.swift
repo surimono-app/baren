@@ -207,10 +207,10 @@ extension EngineJob {
                 return [TeXToken(symbol: .fontIdentifier("nullfont", nil), point: p)]
             }
             let font = FontInstance(name: selected.font.name, size: selected.font.size)
-            _ = try physicalFont(font.name)
-            // Querying a family already loaded under another selector must
-            // not rename that physical instance.
-            if fontIdentifiers.names[font] == nil { try registerFontIdentifier(font, named: selected.name) }
+            if fontProfile != .computerModern || engineProfile.isJapanese {
+                _ = try physicalFont(font.name)
+                return [TeXToken(symbol: .fontIdentifier(selected.name, font), point: p)]
+            }
             return [try fontIdentifierToken(font, at: p)]
         }
         if primitiveName(operand) == "nullfont" || (primitiveName(operand) == "font" && state.font.isNull) {

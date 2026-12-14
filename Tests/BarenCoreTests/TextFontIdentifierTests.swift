@@ -72,6 +72,43 @@ final class TextFontIdentifierTests: XCTestCase {
         XCTAssertEqual(result.document.pages.flatMap(\.runs).map(\.text).joined(), "xAB")
     }
 
+    func testMathSetupNamesThePhysicalFontBeforeHooksEvenWithoutARegisterQuery() throws {
+        let hook = #"\makeatletter\every@math@size{\typeout{HOOK=\expandafter\string\the\scriptfont0}}"#
+        let trace = #"""
+        \typeout{A=\expandafter\string\the\scriptfont0}
+        {\fontsize{7}{8}\selectfont\typeout{B=\expandafter\string\the\font}}
+        """#
+        let expected = #"HOOK=\OT1/cmr/m/n/7"#
+        let before = try run(#"\font\s=cmr7 \edef\keep{\the\s}$x$\typeout{S=\expandafter\string\keep}"# + trace,
+                             preamble: hook)
+        XCTAssertEqual(before.document.messages, [
+            expected, #"S=\OT1/cmr/m/n/7"#, #"A=\OT1/cmr/m/n/7"#, #"B=\OT1/cmr/m/n/7"#
+        ])
+        let after = try run(#"$x$\font\s=cmr7 "# + trace)
+        XCTAssertEqual(after.document.messages, [#"A=\s"#, #"B=\s"#])
+        let both = try run(#"\font\s=cmr7 $x$\font\q=cmr7 "# + trace)
+        XCTAssertEqual(both.document.messages, [#"A=\q"#, #"B=\q"#])
+    }
+
+    func testDistinctMathSizesSharingOneTFMAndInspectionOnly() throws {
+        let result = try run(#"""
+        $x$
+        \def\ids#1{\typeout{F#1=\expandafter\string\the\textfont#1/%
+            \expandafter\string\the\scriptfont#1/\expandafter\string\the\scriptscriptfont#1}}
+        \ids1\ids2\ids3
+        \typeout{FONT=\expandafter\fontname\the\scriptfont1}
+        """#)
+        XCTAssertEqual(result.document.messages, [
+            #"F1=\OML/cmm/m/it/10/\OML/cmm/m/it/7/\OML/cmm/m/it/5"#,
+            #"F2=\OMS/cmsy/m/n/10/\OMS/cmsy/m/n/7/\OMS/cmsy/m/n/5"#,
+            #"F3=\OMX/cmex/m/n/5/\OMX/cmex/m/n/5/\OMX/cmex/m/n/5"#,
+            "FONT=cmmi7"
+        ])
+        XCTAssertThrowsError(try run(#"$x$\the\textfont1 X"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Unavailable physical text font"))
+        }
+    }
+
     func testRequestedNameAndPhysicalIdentifierCanDiffer() throws {
         let result = try run(#"""
         \makeatletter
