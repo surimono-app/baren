@@ -58,6 +58,34 @@ final class JapaneseClassTests: XCTestCase {
         }
     }
 
+    func testNormalFontCancelsBothPendingSeriesBeforeASecondSelection() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}
+        \fontseries{bx}\normalfont\selectfont\typeout{P-\f@series/\k@series}
+        \fontseries{bx}\normalfont\fontsize{9}{11}\selectfont\typeout{P-\f@series/\k@series}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            XCTAssertEqual(try run(source, profile: profile).filter { $0.hasPrefix("P-") }, ["P-m/m", "P-m/m"])
+        }
+    }
+
+    func testJapaneseSeriesHaveMergedByTheTimeTheSelectorRecalculatesLineSpread() throws {
+        let source = #"""
+        \documentclass{probe}\makeatletter
+        \begin{document}
+        \let\saved@size\set@fontsize
+        \def\set@fontsize#1#2#3{\typeout{P-\f@series/\k@series}\saved@size{#1}{#2}{#3}}
+        \def\baselinestretch{1.2}\fontseries{bx}\selectfont
+        \let\set@fontsize\saved@size\def\baselinestretch{}
+        \end{document}
+        """#
+        for profile in [BarenEngineProfile.pTeX, .upTeX] {
+            XCTAssertEqual(try run(source, profile: profile).filter { $0.hasPrefix("P-") }, ["P-bx/bx"])
+        }
+    }
+
     func testJapaneseSeriesSelectThePhysicalHorizontalAndVerticalFontsTogether() throws {
         let source = #"""
         \documentclass{probe}\makeatletter
@@ -69,6 +97,8 @@ final class JapaneseClassTests: XCTestCase {
         let messages = try run(source).filter { $0.hasPrefix("P-") }
         let gothic = "P-upjisg-h at 9.6222pt/upjisg-v at 9.6222pt"
         XCTAssertEqual(messages, [gothic, gothic, "P-upjisr-h at 9.6222pt/upjisr-v at 9.6222pt"])
+        XCTAssertEqual(try run(source, profile: .pTeX).filter { $0.hasPrefix("P-") },
+                       ["P-goth10/tgoth10", "P-goth10/tgoth10", "P-min10/tmin10"])
     }
 
     func testJapaneseFloatPlacementUsesItsOwnFormatRegisters() throws {
