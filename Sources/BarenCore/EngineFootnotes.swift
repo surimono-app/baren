@@ -17,9 +17,29 @@ public struct ColumnFootnote: Sendable {
     var canTransfer = false
     var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
     var migratedFromLine = false
-    // The containing line's one-based position when vert_break selected
-    // the implicit end. Recheck it if a preceding break carries the line.
+    // A tentative insertion changes the goal while earlier breaks are
+    // competing. Keep the complete list until the winning break is known.
+    var splitMaxDepth: Int64 = 1_073_741_823
     var splitAfterBox: Int? = nil
+    var tentativeBreak: VerticalBreak?
+    var reservedHeight: Int64 { tentativeBreak?.heightAndDepth ?? (height + depth) }
+    // The split depth caps only the insertion's own vbox. The standard
+    // output routine unboxes it and sees the last node's original depth.
+    var unboxedDepth: Int64 {
+        guard let nodes = insertion?.box.verticalList else { return depth }
+        for node in nodes.reversed() {
+            switch node {
+            case .box(let box): return box.depth
+            case .rule(_, _, let value, _): return value
+            case .glue, .kern: return 0
+            default: continue
+            }
+        }
+        return 0
+    }
+    var insertionPenalty: Int64 {
+        tentativeBreak?.penalty ?? (splitAfterBox == nil ? 0 : -PageBreakCost.forbidden)
+    }
 
     // Counting the painted boxes alone is insufficient. Even a trailing
     // skip or penalty can be a legal place to split an insertion.
@@ -85,7 +105,8 @@ extension EngineJob {
         }
         guard state.counts[index] == 1000 else { throw fail("A scaled footnote insertion is unsupported") }
         tracksFootnoteShipouts = true
-        let note = try packVerticalBox(.insertion)
+        var maxDepth: Int64 = 1_073_741_823
+        let note = try packVerticalBox(.insertion) { maxDepth = $0 }
         guard let layout = pageProbe else { throw fail("Missing footnote material") }
         let replacements = try copyStoredOperations(note.writes, stored: false)
         let writes = note.writes.map { replacements[$0]! }
@@ -102,7 +123,7 @@ extension EngineJob {
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
             skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0,
             singleBox: bodyBoxes <= 1, writes: writes, source: point, insertion: original,
-            canTransfer: state.boxes[index] == nil)))
+            canTransfer: state.boxes[index] == nil, splitMaxDepth: maxDepth)))
     }
 
     // LaTeX evaluates the rule only when assembling a column. A later

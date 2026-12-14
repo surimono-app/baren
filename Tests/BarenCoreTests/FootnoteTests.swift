@@ -63,6 +63,62 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(pages.map { $0.runs.filter { $0.role == "footnote" }.map(\.text).joined() }, ["", "X", ""])
     }
 
+    func testEarlierBreakMovesMultilineFootnoteWithItsLine() throws {
+        for columns in [#"\onecolumn"#, #"\twocolumn"#] {
+            let output = try compileInsertions(#"""
+            \pagestyle{empty}\textheight=59pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\#(columns)
+            A\par B\par C\par D\par
+            g\insert\footins{\hbox{X}\write16{CARRIED:\thepage}\hbox{Y}}\par F\par G
+            """#)
+            let pages = output.document.pages
+            let paired = columns == #"\twocolumn"#
+            XCTAssertEqual(pages.count, paired ? 1 : 2)
+            let runs = pages.flatMap(\.runs)
+            XCTAssertEqual(runs.filter { $0.role == "body" }.map(\.text).joined(), "ABCDgFG")
+            XCTAssertEqual(runs.filter { $0.role == "footnote" }.map(\.text).joined(), "XY")
+            let d = try XCTUnwrap(runs.first { $0.text == "D" })
+            let g = try XCTUnwrap(runs.first { $0.text == "g" })
+            let x = try XCTUnwrap(runs.first { $0.text == "X" })
+            XCTAssertEqual(x.xSP, g.xSP)
+            XCTAssertGreaterThan(x.ySP, g.ySP)
+            if paired { XCTAssertGreaterThan(g.xSP, d.xSP) }
+            else { XCTAssertTrue(pages[0].runs.allSatisfy { $0.role != "footnote" }) }
+            XCTAssertEqual(output.document.messages.filter { $0.hasPrefix("CARRIED:") },
+                           [paired ? "CARRIED:1" : "CARRIED:2"])
+        }
+    }
+
+    func testSplitDepthLimitDoesNotClipTheUnboxedFootnoteDepth() throws {
+        func positions(_ depth: Int) throws -> [Int64] {
+            let output = try compileInsertions(#"""
+            \pagestyle{empty}\textheight=59pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\twocolumn
+            A\par B\par C\par D\par
+            g\insert\footins{\splitmaxdepth=\#(depth)pt\hbox{p}\hbox{q}}\par F\par G
+            """#)
+            let notes = output.document.pages.flatMap(\.runs).filter { $0.role == "footnote" }
+            XCTAssertEqual(notes.map(\.text), ["p", "q"])
+            return notes.map(\.ySP)
+        }
+        XCTAssertEqual(try positions(0), try positions(4))
+    }
+
+    func testActualSplitIsNotReplacedByMovingTheWholeNote() throws {
+        for height in [70, 80] {
+            XCTAssertThrowsError(try compileInsertions(#"""
+            \pagestyle{empty}\textheight=\#(height)pt\parindent=0pt
+            \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+            \skip\footins=9pt plus2pt minus4pt\twocolumn
+            A\par B\par C\par D\par g\insert\footins{\hbox{X}\hbox{Y}}\par F\par G
+            """#)) { error in
+                XCTAssertTrue(String(describing: error).contains("splitting or deferral"), String(describing: error))
+            }
+        }
+    }
+
     func testOverfullCarriedLineCannotHideASplitOrAnotherInsertion() throws {
         for note in [#"\insert\footins{\hbox{X}\vskip4pt}"#, #"\insert\footins{\hbox{X}\hbox{Y}}"#,
                      #"\note{X}\note{Y}"#, #"\dimen\footins=1pt\note{X}"#] {

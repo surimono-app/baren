@@ -311,7 +311,7 @@ struct ParagraphLayout {
     private var outputFootnoteSkip: TeXGlue? { placesFootnotes ? packedSeparator.skip ?? footnoteSkip : nil }
     private var outputFootnoteHeight: Int64 {
         guard placesFootnotes, let last = columnFootnotes.last else { return 0 }
-        let lastDepth = bottomFloats.isEmpty ? min(last.depth, activeMaxDepth) : 0
+        let lastDepth = bottomFloats.isEmpty ? min(last.unboxedDepth, activeMaxDepth) : 0
         return footnoteReserve - (footnoteSkip?.widthSP ?? 0) + (outputFootnoteSkip?.widthSP ?? 0) + packedSeparator.height - lastDepth
     }
     private var pageGoal = 155 * sp
@@ -2540,7 +2540,7 @@ struct ParagraphLayout {
             let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
             let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
                 + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
-            guard columnFootnotes.first?.splitAfterBox == nil else {
+            guard columnFootnotes.last?.splitAfterBox == nil else {
                 throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
             }
             // A lone hbox has no cut before the end. TeX retains it, marks
@@ -2555,12 +2555,35 @@ struct ParagraphLayout {
             if classHeight <= note.limit && (fits || wholeLine) {
                 var admitted = note
                 admitted.splitAfterBox = fits ? nil : boxes.count
+                admitted.tentativeBreak = nil
                 columnFootnotes.append(admitted)
                 footnoteReserve += added
                 if !needPage {
                     pageGoal -= added
                     columnPackingGoal -= added
                 }
+                return
+            }
+            // \insert can find an interior breakpoint before the page
+            // builder has selected a column break. Reserve only the prefix.
+            // If an earlier break wins, the caller carries the original
+            // insertion intact. Never publish that prefix as a complete note.
+            if note.migratedFromLine, !note.singleBox, height <= bodyColumnHeight,
+               classHeight <= note.limit, holdingInserts <= 0, customOutputAt == nil,
+               let bestCandidate, bestCost < PageBreakCost.awful,
+               candidates[bestCandidate].cut.footnotes == columnFootnotes.count,
+               candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < boxes.count,
+               let nodes = note.material?.box.verticalList {
+                let skip = first ? note.skip.widthSP : 0
+                let split = try VerticalBreak.select(nodes, target: available - used - skip, maxDepth: note.splitMaxDepth)
+                let delta = skip + split.heightAndDepth
+                var admitted = note
+                admitted.splitAfterBox = boxes.count
+                admitted.tentativeBreak = split
+                columnFootnotes.append(admitted)
+                footnoteReserve += delta
+                pageGoal -= delta
+                columnPackingGoal -= delta
                 return
             }
             // A complete note can travel with its line when the builder has a
@@ -2575,7 +2598,7 @@ struct ParagraphLayout {
     }
 
     private func reservedByNotes(_ notes: ArraySlice<ColumnFootnote>) -> Int64 {
-        notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.height + $1.depth }
+        notes.reduce(notes.first?.skip.widthSP ?? 0) { $0 + $1.reservedHeight }
     }
 
     private func topFlex() throws -> PageFlex {
@@ -2820,7 +2843,7 @@ struct ParagraphLayout {
             }
             flex.shrink += skip.shrink.amountSP
         }
-        let insertionPenalty: Int64 = notes.first?.splitAfterBox == nil ? 0 : -PageBreakCost.forbidden
+        let insertionPenalty = notes.last?.insertionPenalty ?? 0
         if point.cut.boxes == 0 {
             return PageBreakCost.score(total: point.trailingWidth, goal: goal,
                                        flex: flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
@@ -2843,7 +2866,7 @@ struct ParagraphLayout {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
-            if penalty < -PageBreakCost.forbidden, let note = columnFootnotes.first, note.splitAfterBox != nil {
+            if penalty < -PageBreakCost.forbidden, let note = columnFootnotes.last, note.splitAfterBox != nil {
                 throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
             }
             let generation = nativeOutputReturnGeneration
@@ -3225,6 +3248,9 @@ struct ParagraphLayout {
         throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
         let cut = point.cut
         let index = pages.count - 1
+        if let selected = columnFootnotes.prefix(cut.footnotes).last, selected.tentativeBreak != nil {
+            throw EngineDiagnostic(point: selected.source, reason: "Footnote insertion requires splitting or deferral to another column")
+        }
         let carriedNotes = Array(columnFootnotes.dropFirst(cut.footnotes))
         if !carriedNotes.isEmpty {
             columnFootnotes.removeLast(carriedNotes.count)
@@ -3615,6 +3641,9 @@ struct ParagraphLayout {
                 let used = total(at: line) + min(line.depth, activeMaxDepth)
                 let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
                 let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
+                if needsSplit, note.tentativeBreak != nil {
+                    throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+                }
                 columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
             }
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
@@ -7124,7 +7153,7 @@ extension ParagraphLayout {
         // and carry the caller to a column where its note fits. Do not
         // queue a synthetic zero penalty for replay: if the note still
         // needs a split it could wrongly ship before the float is placed.
-        while let note = columnFootnotes.first, let position = note.splitAfterBox {
+        while let note = columnFootnotes.last, let position = note.splitAfterBox {
             let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingVerticalWidth,
                                        trailingFlex: pendingVerticalFlex, contributedDepth: pendingOutputDepth)
             guard score(probe) == PageBreakCost.awful, let bestCandidate, bestCost < PageBreakCost.awful,

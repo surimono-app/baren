@@ -406,7 +406,8 @@ extension EngineJob {
         emit(.setPreviousDepth(outerDepth, point))
     }
 
-    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false) throws -> StoredHorizontalBox {
+    func packVerticalBox(_ kind: GroupKind, adjustment: Bool = false,
+                         insertionDepth: ((Int64) -> Void)? = nil) throws -> StoredHorizontalBox {
         let requested: HorizontalBoxWidth
         if adjustment { requested = .natural } else { requested = try scanBoxExtent() }
         let first = try expandedOperand("opening brace of vbox")
@@ -623,6 +624,7 @@ extension EngineJob {
             guard verticalBoxLevels[level].nodes.count <= 65536 else { throw fail("Vertical box material limit exceeded") }
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
+        if kind == .insertion { insertionDepth?(limit) }
         return try packVerticalNodes(verticalBoxLevels[level].nodes, to: requested, maxDepth: limit, at: first.point,
                                      topAligned: kind == .vtop, closingGroup: true, observesPacking: kind != .output,
                                      isAdjustment: adjustment)
