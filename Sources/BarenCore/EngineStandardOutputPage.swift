@@ -9,6 +9,7 @@ final class StandardOutputPageContext {
     let needsFirstMarkAlias: Bool
     var phase = Phase.pending
     var usesIndexedSize = false
+    var localParagraphUpdate: String?
 
     init(_ transition: StandardOutputTransition, outputGroupDepth: Int, needsFirstMarkAlias: Bool) {
         self.transition = transition
@@ -127,6 +128,7 @@ extension EngineJob {
         }
         if pageProfileActive, !usesBuiltinDocumentClass {
             try checkEmptyRunningFields(context.transition)
+            try checkHeadOnlyFields(context)
         }
         // The bare engine and the built-in compact Baren profile have no
         // class NFSS stage. The class loader handles Baren directly without
@@ -135,7 +137,7 @@ extension EngineJob {
             throw fail("Box callbacks with the built-in document class are unsupported")
         }
         let selector = pageProfileActive && !usesBuiltinDocumentClass
-            ? try validateStandardOutputFonts() : nil
+            ? try validateStandardOutputFonts(forPageReset: true) : nil
         for name in ["@parboxrestore", "sloppy", "@resetactivechars", "reset@font"] {
             guard try hasStandardOutputResetMeaning(name) else {
                 throw fail("A redefined " + name + " during standard page output is unsupported")
@@ -150,7 +152,12 @@ extension EngineJob {
         // group. Local changes in before remain visible to the writes and
         // after hook, then disappear before stepcounter and @outputpage's tail.
         try executeStandardOutputActions([controlToken("begingroup")])
-        if let name = try executeStandardOutputParagraphReset(selector: selector) {
+        let finalSelector = try executeStandardOutputParagraphReset(selector: selector)
+        if let target = context.localParagraphUpdate {
+            context.localParagraphUpdate = nil
+            try executeLocalParagraphFontUpdate(target)
+        }
+        if let name = finalSelector {
             // Even on a cache hit, kernel selectfont globally defines
             // font@name before shipout hooks and delayed writes can read it.
             setTokenMacro("font@name", [controlToken(name)], global: true)
@@ -238,6 +245,41 @@ extension EngineJob {
         }
     }
 
+    // The page vbox has a local font reset. Its paragraph assignments
+    // disappear before the first shipout hook or delayed write. Execute the
+    // actual reset, including aftergroup work and numeric scanning errors.
+    private func executeLocalParagraphFontUpdate(_ target: String) throws {
+        guard let hook = namedHooks["selectfont"], try localParagraphFontHook(hook) == target else {
+            throw fail("Changed paragraph update during the output font reset")
+        }
+        let depth = saved.count
+        let start = events.count
+        let previousFace = state.font.face
+        let previousSize = state.dimensions["fontsize"]
+        let previousBaseline = state.dimensions["baselineskip"]
+        try executeStandardOutputActions([controlToken("begingroup")])
+        try resetStandardTypesetProtection()
+        try scanArgument([controlToken("reset@font"), controlToken("normalsize")]) {
+            try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
+        }
+        guard saved.count == depth + 1, standardOutputRelax(target),
+              afterAssignmentToken == nil, state.globalDefinitions == 0,
+              !globalNext, !longNext, !protectedNext, !outerNext else {
+            throw fail("Unbalanced paragraph update during the output font reset")
+        }
+        // Closing this group can itself restore paragraph parameters.
+        // Drain that restoration with the same event checks as the reset.
+        try scanArgument([controlToken("endgroup")]) {
+            try scanStandardOutputActions(allowParagraphReset: true, localFontReset: true) { try execute($0) }
+        }
+        guard saved.count == depth, state.font.face == previousFace,
+              state.dimensions["fontsize"] == previousSize, state.dimensions["baselineskip"] == previousBaseline,
+              try localParagraphFontHook(hook) == target else {
+            throw fail("A local paragraph update escaped the output font reset")
+        }
+        events.removeSubrange(start...)
+    }
+
     private func resetStandardTypesetProtection() throws {
         let protect = controlToken("protect")
         let typeset = controlToken("@typeset@protect")
@@ -297,7 +339,7 @@ extension EngineJob {
         }
     }
 
-    private func executeStandardOutputActions(_ tokens: [TeXToken]) throws {
+    func executeStandardOutputActions(_ tokens: [TeXToken]) throws {
         try scanArgument(tokens) { try drainStandardOutputActions() }
     }
 
@@ -356,7 +398,7 @@ extension EngineJob {
         try scanStandardOutputActions(allowParagraphReset: allowParagraphReset) { try execute($0) }
     }
 
-    func scanStandardOutputActions(allowParagraphReset: Bool = false,
+    func scanStandardOutputActions(allowParagraphReset: Bool = false, localFontReset: Bool = false,
                                    action: (TeXToken) throws -> Void) throws {
         var checkedEvents = events.count
         while let token = try nextExpanded(ordinaryExecution: true) {
@@ -375,6 +417,11 @@ extension EngineJob {
                 if allowParagraphReset {
                     switch event {
                     case .dimension, .verticalGlue, .paragraphParameters: continue
+                    case .fontFace, .fontSelection:
+                        // Only the isolated reset restores these before
+                        // discarding its own events. Shipout hooks and the
+                        // surrounding paragraph reset cannot paint or set fonts.
+                        if localFontReset { continue }
                     case .pageNumber:
                         throw fail("Page geometry or folio changes in the standard output paragraph reset are unsupported")
                     default: break

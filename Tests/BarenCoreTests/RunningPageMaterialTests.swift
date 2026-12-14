@@ -30,6 +30,177 @@ final class RunningPageMaterialTests: XCTestCase {
     \pagestyle{plain}\makeatother
     """#
 
+    private let splitFields = #"""
+    \documentclass{article}\makeatletter
+    \def\ps@headings{\ps@empty\def\@oddhead{H\hfil\thepage}\def\@oddfoot{\hfil F\thepage}}
+    \def\ps@plain{\ps@empty\def\@oddfoot{P\hfil\thepage}}
+    \pagestyle{headings}\makeatother
+    """#
+
+    private func fieldText(_ doc: PageDocument, _ role: String) -> [String] {
+        doc.pages.map { $0.runs.filter { $0.role == role }.map(\.text).joined() }
+    }
+
+    func testHeadAndFootArePackedOnTheirOwnPages() throws {
+        let doc = try compile(splitFields + #"""
+        \begin{document}A\newpage\thispagestyle{plain}B\newpage
+        \thispagestyle{empty}C\newpage D\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H1", "", "", "H4"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1", "P2", "", "F4"])
+    }
+
+    func testHeadingFieldsAndPlainOverrideResolveAtShipout() throws {
+        let doc = try compile(splitFields + #"""
+        \begin{document}\thispagestyle{plain}A
+        \makeatletter\def\ps@plain{\ps@empty\def\@oddfoot{\hfil T\hfil}}\makeatother
+        \newpage B\makeatletter\def\@oddfoot{L\hfil\thepage}\makeatother\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["T", "L2"])
+    }
+
+    func testUnusedUnsupportedFieldIsNotRunOrSilentlySkippedWhenNeeded() throws {
+        let changed = splitFields + #"\makeatletter\def\@oddfoot{\UndefinedInFoot}\makeatother"#
+        let single = try compile(changed + #"\begin{document}\thispagestyle{empty}A\end{document}"#)
+        XCTAssertEqual(fieldText(single, "footer"), [""])
+        XCTAssertThrowsError(try compile(changed + #"\begin{document}\thispagestyle{empty}A\newpage B\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("UndefinedInFoot"), String(describing: $0))
+        }
+    }
+
+    func testEvenFootIsNotLostWhenOddFootIsEmpty() throws {
+        let doc = try compile(#"""
+        \documentclass{article}\makeatletter\@twosidetrue
+        \def\ps@headings{\ps@empty\def\@oddhead{R\hfil}\def\@evenhead{\hfil L}\def\@evenfoot{E\thepage\hfil}}
+        \pagestyle{headings}\makeatother
+        \begin{document}A\newpage B\newpage C\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["R", "L", "R"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["", "E2", ""])
+    }
+
+    func testOnePageHeadingsInstallTheirOwnFieldsAndRestoreTheBaseStyle() throws {
+        for (base, head, foot) in [
+            ("", "H2", "F2"), (#"\pagestyle{plain}"#, "", "P2"), (#"\pagestyle{empty}"#, "", "")
+        ] {
+            let doc = try compile(splitFields + base +
+                #"\begin{document}\thispagestyle{headings}A\newpage B\end{document}"#)
+            XCTAssertEqual(fieldText(doc, "header"), ["H1", head], base)
+            XCTAssertEqual(fieldText(doc, "footer"), ["F1", foot], base)
+        }
+    }
+
+    func testOnePageHeadingAliasIsResolvedByNameAtWrappedShipout() throws {
+        let doc = try compile(splitFields + #"""
+        \makeatletter\let\ps@title\ps@headings\makeatother
+        \output\expandafter{\the\output\typeout{AFTER-HEAD}}
+        \begin{document}\thispagestyle{title}A
+        \makeatletter\def\ps@title{\ps@empty\def\@oddfoot{Z\hfil}}\makeatother
+        \newpage B\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["", "H2"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["Z", "F2"])
+        XCTAssertEqual(doc.messages.filter { $0 == "AFTER-HEAD" }.count, 4)
+    }
+
+    func testNonMacroOrParameterizedFootIsNotMistakenForAnEmptyField() throws {
+        for bad in [#"\let\@oddfoot=X"#, #"\def\@oddfoot##1{}"#] {
+            let setup = #"\documentclass{article}\makeatletter\def\ps@headings{\ps@empty"#
+                + #"\def\@oddhead{{\slshape\rightmark}\hfil\thepage}"# + bad
+                + #"}\pagestyle{headings}\makeatother\begin{document}"#
+            XCTAssertThrowsError(try compile(setup + #"A\end{document}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+            }
+            XCTAssertNoThrow(try compile(setup + #"\thispagestyle{empty}A\end{document}"#))
+        }
+    }
+
+    func testTwoColumnsKeepCompactOnePageHeadsAndRejectAnUnpaintedFoot() throws {
+        let compact = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother\begin{document}\twocolumn
+        \thispagestyle{headings}
+        """#
+        let beforeSwitch = compact.replacingOccurrences(of: #"\twocolumn"#, with: "") + #"\twocolumn "#
+        for program in [compact, beforeSwitch] {
+            let doc = try compile(program + #"A\end{document}"#)
+            XCTAssertEqual(fieldText(doc, "header"), ["1"])
+            XCTAssertEqual(fieldText(doc, "footer"), [""])
+        }
+        let changed = compact + #"\makeatletter\def\ps@headings{\ps@empty\def\@oddfoot{X\hfil}}\makeatother "#
+        XCTAssertThrowsError(try compile(changed + #"A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+        XCTAssertNoThrow(try compile(changed + #"\thispagestyle{empty}A\end{document}"#))
+    }
+
+    func testOnePageStyleCanCrossAnEmptyColumnSwitchInEitherDirection() throws {
+        let doc = try compile(splitFields + #"""
+        \pagestyle{empty}\begin{document}\twocolumn
+        \thispagestyle{headings}\onecolumn A\newpage B\end{document}
+        """#)
+        XCTAssertEqual(fieldText(doc, "header"), ["H1", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1", ""])
+    }
+
+    func testLateFootAfterPersistentCompactStyleIsCheckedAtOutput() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\def\@oddfoot{L\hfil}\makeatother
+        \begin{document}\twocolumn
+        """#
+        XCTAssertThrowsError(try compile(source + #" A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+        XCTAssertNoThrow(try compile(source + #"\thispagestyle{empty}A\end{document}"#))
+        let late = source.replacingOccurrences(of: #"\def\@oddfoot{L\hfil}"#, with: #"\def\@oddhead{V\hfil}"#)
+        XCTAssertThrowsError(try compile(late + #" A\end{document}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("changed before shipout"), String(describing: $0))
+        }
+    }
+
+    func testCompactOnePageHeadStillWorksWithAChangedColorReset() throws {
+        let compact = #"""
+        \documentclass{article}\makeatletter
+        \def\normalcolor{}
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother\begin{document}
+        \thispagestyle{headings}A\end{document}
+        """#
+        let doc = try compile(compact)
+        XCTAssertEqual(fieldText(doc, "header"), ["1"])
+        XCTAssertEqual(fieldText(doc, "footer"), [""])
+    }
+
+    func testSingleColumnOnePageHeadMatchesThePersistentArticleHead() throws {
+        let setup = #"""
+        \documentclass{article}\makeatletter
+        \def\ps@headings{\ps@empty\def\@oddhead{{\slshape\rightmark}\hfil\thepage}}
+        \pagestyle{headings}\makeatother
+        """#
+        let plain = try compile(setup + #"\begin{document}A\end{document}"#)
+        let once = try compile(setup + #"\begin{document}\thispagestyle{headings}A\end{document}"#)
+        XCTAssertEqual(fieldText(once, "header"), ["1"])
+        let a = try XCTUnwrap(plain.pages[0].runs.first { $0.role == "header" })
+        let b = try XCTUnwrap(once.pages[0].runs.first { $0.role == "header" })
+        XCTAssertEqual(a.xSP, b.xSP)
+        XCTAssertEqual(a.ySP, b.ySP)
+        XCTAssertEqual(a.texFont, b.texFont)
+        let late = #"\makeatletter\def\@oddfoot{X\hfil}\makeatother\begin{document}A\end{document}"#
+        XCTAssertThrowsError(try compile(setup + late)) {
+            XCTAssertTrue(String(describing: $0).contains("separate footer"), String(describing: $0))
+        }
+    }
+
+    func testRepeatedHeadingSelectionsKeepLateBoundFields() throws {
+        let many = String(repeating: #"\pagestyle{headings}"#, count: 258)
+        let doc = try compile(splitFields + many + #"\begin{document}A\end{document}"#)
+        XCTAssertEqual(fieldText(doc, "footer"), ["F1"])
+    }
+
     func testPlainFieldsAreSelectedAtShipoutAndOnlyOverrideOnePage() throws {
         for (body, expected) in [
             (#"\thispagestyle{plain}\pagestyle{empty}"#, ["LeftRight", ""]),
@@ -58,6 +229,132 @@ final class RunningPageMaterialTests: XCTestCase {
         for body in [#"\def\ps@plain#1{}"#, #"\def\ps@plain{X}"#, #"\let\ps@plain\relax"#] {
             XCTAssertThrowsError(try compile(livePlain + #"\begin{document}\thispagestyle{plain}\makeatletter"#
                 + body + #"\makeatother A\end{document}"#), body)
+        }
+    }
+
+    private let localUpdate = #"""
+    \documentclass{article}\pagestyle{empty}
+    \begin{document}
+    A\par\makeatletter
+    \def\refreshpar{\iftrue\let\refreshpar\relax\fi\parindent=17pt\parskip=3pt\relax}
+    \AddToHook{selectfont}{\refreshpar}
+    \AddToHook{shipout/before}{\typeout{PROBE=before/\the\parindent/\the\parskip}\ifx\refreshpar\relax\typeout{PROBE=leak}\else\typeout{PROBE=active}\fi}
+    \newpage
+    \typeout{PROBE=after/\the\parindent/\the\parskip}
+    \makeatother B\end{document}
+    """#
+
+    func testSelectFontParagraphUpdateEndsBeforeShipoutAndRestoresItsControl() throws {
+        for setup in [#"\pagestyle{empty}"#, #"\pagestyle{plain}\thispagestyle{empty}"#] {
+            var source = localUpdate.replacingOccurrences(of: #"\pagestyle{empty}"#, with: "")
+            source = source.replacingOccurrences(of: #"A\par"#, with: setup + #"A\par"#)
+            source = source.replacingOccurrences(of: #"\makeatother B"#, with: #"\makeatother\pagestyle{empty}B"#)
+            let doc = try compile(source)
+            XCTAssertEqual(doc.pages.count, 2)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
+                           ["PROBE=before/0.0pt/0.0pt", "PROBE=active", "PROBE=after/15.0pt/0.0pt plus 1.0pt",
+                            "PROBE=before/0.0pt/0.0pt", "PROBE=active"], setup)
+            XCTAssertEqual(fieldText(doc, "footer"), ["", ""])
+        }
+    }
+
+    func testLocalUpdateDoesNotSkipDimensionScanningOrTrailingText() throws {
+        for assignment in [#"\parindent=30000pt"#, #"\parindent=2pt X"#, #"\parskip=missing"#] {
+            let invalid = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt"#, with: assignment)
+            XCTAssertThrowsError(try compile(invalid), assignment) {
+                XCTAssertFalse(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testLocalUpdateRejectsActiveControlsAndObservableEffects() throws {
+        for change in [#"\global\parindent=2pt"#, #"\aftergroup\refreshpar"#,
+                       #"\immediate\write16{TEXT}"#, #"\message{lost}"#,
+                       #"\parskip=1pt\relax\gdef\bad{}"#] {
+            let source = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt"#, with: change)
+            XCTAssertThrowsError(try compile(source), change) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testRelativeParagraphUpdateRejectsIncompleteProgram() throws {
+        let source = localUpdate.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt\relax"#,
+                                                      with: #"\par@updaterelative"#)
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+        }
+    }
+
+    func testLocalUpdateAtBreakInDifferentFontRestoresBodyFont() throws {
+        let source = localUpdate.replacingOccurrences(of: #"A\par"#, with: #"\itshape A\par"#)
+        let doc = try compile(source)
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.pages[0].runs.first?.texFont, "cmti10")
+        XCTAssertEqual(doc.pages[1].runs.first?.texFont, "cmti10")
+        XCTAssertFalse(doc.messages.contains("PROBE=leak"))
+
+        let larger = localUpdate.replacingOccurrences(of: #"A\par"#, with: #"\fontsize{12pt}{14pt}\selectfont A\par"#)
+        let big = try compile(larger)
+        XCTAssertEqual(big.pages.count, 2)
+        XCTAssertEqual(big.pages[0].runs.first?.sizeSP, 12 * 65536)
+        XCTAssertEqual(big.pages[1].runs.first?.sizeSP, 12 * 65536)
+        XCTAssertFalse(big.messages.contains("PROBE=leak"))
+    }
+
+    func testRelativeParagraphUpdateWithOriginalClassAndChangedUnitParser() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let cls = dist.appendingPathComponent("tex/latex/koma-script/scrbook.cls")
+        guard FileManager.default.fileExists(atPath: cls.path),
+              try String(contentsOf: cls, encoding: .utf8).contains("2024/10/24 v3.43 KOMA-Script") else {
+            throw XCTSkip("The pinned KOMA-Script class is unavailable")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func run(_ change: String) throws -> PageDocument {
+            let source = #"""
+            \documentclass{scrbook}
+            \pagestyle{empty}
+            \begin{document}
+            A\par\makeatletter
+            \parindent=17pt
+            \setparsizes{1.2em}{2pt}{0pt plus 1fil}
+            \AddToHook{shipout/before}{\typeout{PROBE=before/\the\parindent}}
+            \#(change)
+            \newpage
+            \typeout{PROBE=after/\the\parindent}
+            \ifx\par@update\relax\typeout{PROBE=leak}\else\typeout{PROBE=active}\fi
+            \makeatother B
+            \end{document}
+            """#
+            try source.write(to: dir.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            return try Baren.compileProject(entry: "main.tex", root: dir, maxPasses: 1, texmf: dist,
+                                            fontProfile: .computerModern).document
+        }
+        let doc = try run("")
+        XCTAssertEqual(doc.pages.count, 2)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
+                       ["PROBE=before/0.0pt", "PROBE=after/17.0pt", "PROBE=active", "PROBE=before/0.0pt"])
+        for command in ["parskip@update", "scr@defaultunits", "scr@@@defaultunits", "scr@parindent"] {
+            XCTAssertThrowsError(try run(#"\def\"# + command + #"{\message{unexpected}}"#)) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
+    func testParagraphFontHookRequiresAnEmptyStyleAndADisablingLet() throws {
+        for (before, after) in [
+            (#"\pagestyle{empty}"#, #"\pagestyle{plain}"#),
+            (#"\iftrue"#, #"\iffalse"#),
+            (#"\let\refreshpar\relax"#, #"\let\other\relax"#),
+            (#"\let\refreshpar\relax"#, #"\let\refreshpar\relax\global\let\other\relax"#),
+            (#"\AddToHook{selectfont}{\refreshpar}"#, #"\AddToHook{selectfont}{\refreshpar\refreshpar}"#)
+        ] {
+            let doc = localUpdate.replacingOccurrences(of: before, with: after)
+            XCTAssertThrowsError(try compile(doc), after) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
         }
     }
 

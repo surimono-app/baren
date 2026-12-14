@@ -395,11 +395,15 @@ extension EngineJob {
             guard !first || reset else {
                 throw fail("Changed helper in a first-page class style")
             }
-            if style == .plain, !reset, let id = state.classHeadID, livePlainStyleIDs.contains(id) {
-                try selectLivePlainOverride(command)
+            // A one-page headings program can introduce its own footer even
+            // if the persistent page style has no running fields at all.
+            if style == .plain, !reset, let id = state.classHeadID, id == liveStyleWithPlainID {
+                let override = try livePageOverrideID(command)
+                emit(.classRunningHead(override, once: true))
                 return
             }
-            emit(.namedPageStyleOverride(style, command: command, resetsTopSkip: reset))
+            let live = style == .headings ? try liveHeadingOverrideID(command) : nil
+            emit(.namedPageStyleOverride(style, command: command, resetsTopSkip: reset, liveHeadID: live))
             if style == .plain {
                 let fields = try reset ? plainStyleMeasurement(command) : [setup]
                 try push([controlToken("begingroup")] + fields
@@ -438,10 +442,7 @@ extension EngineJob {
         }
         guard emptyHeads, !duplex || sameMeaning(odd, even), case .macro(let foot)? = getMeaning(odd),
               let selectors = centeredFolioFontCommands(try foot.body.tokens(in: self)) else {
-            if !once, emptyHeads, selectLiveRunningPage(once: false), let id = state.classHeadID {
-                livePlainStyleIDs.insert(id)
-                return
-            }
+            if emptyHeads, selectLiveRunningPage(once: once, overridesPlain: true) { return }
             recordPlainFolio(.unsupported(String(describing: fail("Unsupported plain page head or footer template"))), once: once)
             return
         }
@@ -573,21 +574,67 @@ extension EngineJob {
         let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
         if try selectClassRunningHead(once: false) { return }
         if try hasIndexedRunningHeads(), selectLiveRunningPage(once: false) { return }
+        // The compact headings adapter paints a head only. A class can
+        // instead place the folio in a separate foot, often inside a box
+        // whose width and contents depend on the page being shipped.
+        if hasSeparateRunningFoot(duplex: duplex) {
+            if !selectLiveRunningPage(once: false, overridesPlain: true) {
+                state.unsupportedHead = String(describing: fail("Unsupported running head with a separate footer"))
+                emit(.runningHeadError(state.unsupportedHead))
+            }
+            return
+        }
+        // Only shipped pages which use these heads need them.
+        state.unsupportedHead = compactHeadingsError(duplex: duplex)
+        emit(.runningHeadError(state.unsupportedHead))
+    }
+
+    private func hasSeparateRunningFoot(duplex: Bool) -> Bool {
+        let feet = duplex ? ["@oddfoot", "@evenfoot"] : ["@oddfoot"]
+        return feet.contains { !standardOutputRelax($0) && standardOutputMacroSymbols(getMeaning(controlToken($0))) != [] }
+    }
+
+    // Two columns and non-CM profiles use the compact adapter. Validate
+    // the actual one-page program at output so that dormant overrides are
+    // inert and an unrepresented field cannot disappear.
+    func checkHeadOnlyFields(_ context: StandardOutputPageContext) throws {
+        let transition = context.transition
+        let command = transition.styleOverride.flatMap { $0.style == .headings ? $0.command : nil }
+        guard transition.headOnlyStyle != nil || command != nil else { return }
+        if let command {
+            try executeStandardOutputActions([controlToken("begingroup")])
+            try installLivePageOverride(command, outputDepth: context.outputGroupDepth)
+        }
+        let duplex = sameMeaning(controlToken("if@twoside"), controlToken("iftrue"))
+        guard !hasSeparateRunningFoot(duplex: duplex) else {
+            throw fail("A separate footer was added to a header-only page style")
+        }
+        if case .program(let id) = transition.headOnlyStyle {
+            // The journal adapter packs the program saved at selection.
+            // A later field assignment would leave that program stale.
+            guard classHeadPrograms.indices.contains(id) else { throw fail("Missing saved running head") }
+            let selected = classHeadPrograms[id]
+            guard standardOutputMacroSymbols(getMeaning(controlToken("@oddhead"))) == selected.0.map(\.symbol),
+                  !duplex || standardOutputMacroSymbols(getMeaning(controlToken("@evenhead"))) == selected.1.map(\.symbol) else {
+                throw fail("A saved running head changed before shipout")
+            }
+        } else if let reason = compactHeadingsError(duplex: duplex) { throw BarenError(reason) }
+        if command != nil { try executeStandardOutputActions([controlToken("endgroup")]) }
+    }
+
+    private func compactHeadingsError(duplex: Bool) -> String? {
         var heads = [("@oddhead", ["slshape","rightmark","hfil","thepage"])]
         if duplex { heads.append(("@evenhead", ["thepage","hfil","slshape","leftmark"])) }
-        state.unsupportedHead = nil
         for (name, expected) in heads {
-            guard case .macro(let macro)? = getMeaning(controlToken(name)) else {
-                state.unsupportedHead = String(describing: fail("Unsupported running head: " + name)); break
+            guard let body = standardOutputMacroSymbols(getMeaning(controlToken(name))) else {
+                return String(describing: fail("Unsupported running head: " + name))
             }
-            let content = macro.body.filter { ![1, 2, 10].contains($0.symbol.category ?? -1) }
-            guard content.map({ $0.symbol.name ?? "" }) == expected else {
-                state.unsupportedHead = String(describing: fail("Unsupported running head template: " + name)); break
+            let content = body.filter { ![1, 2, 10].contains($0.category ?? -1) }
+            guard content.map({ $0.name ?? "" }) == expected else {
+                return String(describing: fail("Unsupported running head template: " + name))
             }
         }
-        // A class may select headings in its preamble and override the first
-        // page with plain. Only shipped pages which use these heads need them.
-        emit(.runningHeadError(state.unsupportedHead))
+        return nil
     }
 
     // A class may spell decimal numbering as the primitive \the applied
