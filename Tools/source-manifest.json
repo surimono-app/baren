@@ -5638,8 +5638,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/FormatDelimiterTests.swift",
-      "bytes": 2762,
-      "sha256": "489079ed8eda984dfd365570c7cf5cd491994fd4d7bc2535b7acd88cd658f7ba",
+      "bytes": 3716,
+      "sha256": "4b2108888b5ef2c6194449882257938787700379226b613bc9b7cdaf2bd804f6",
       "mode": "100644"
     },
     {
@@ -6082,8 +6082,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPhysicalSetupTests.swift",
-      "bytes": 5874,
-      "sha256": "b22eb41234ca93fac6618a61803566550874405eae5ee2245439817059fef87b",
+      "bytes": 6904,
+      "sha256": "b8fa6d396effdb88eea92285116f9c578509a9207bf2c1655b31cb13ec7f65fa",
       "mode": "100644"
     },
     {

@@ -31,6 +31,27 @@ final class NFSSPhysicalSetupTests: XCTestCase {
         ])
     }
 
+    func testRomanScaleWithTrailingDecimalPointAndLongFraction() throws {
+        let doc = try compile(#"""
+        \DeclareFontShape{OT1}{cmr}{m}{sl}{<->s*[.9]cmr10}{}
+        \DeclareFontShape{OT1}{cmr}{m}{it}{<->s*[1.]cmr10}{}
+        \DeclareFontShape{OT1}{cmr}{m}{sc}{<->s*[1.123456789012345678901]cmr10}{}
+        \makeatletter
+        \def\select#1#2{\fontsize{#1}{14}\usefont{OT1}{cmr}{m}{#2}%
+          \typeout{F-\f@size/\fontname\font/\number\fontdimen6\font}AB}
+        \makeatother
+        \begin{document}
+        \noindent\select{11}{sl} \select{10}{it} \select{13.5}{sc} \select{11}{sl}
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("F-") }, [
+            "F-11/cmr10 at 9.89993pt/648803", "F-10/cmr10/655361",
+            "F-13.5/cmr10 at 15.16669pt/993966", "F-11/cmr10 at 9.89993pt/648803"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP),
+                       [648802, 648802, 655360, 655360, 993964, 993964, 648802, 648802])
+    }
+
     func testDifferentShapesCanUseTheSameTFMWithDifferentScales() throws {
         let doc = try compile(#"""
         \DeclareFontFamily{OT1}{cmss}{}

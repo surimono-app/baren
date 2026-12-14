@@ -45,6 +45,28 @@ final class FormatDelimiterTests: XCTestCase {
         ])
     }
 
+    func testSizedDelimitersResolveTheNewDefinitionAndSavedMeaning() throws {
+        let doc = try compile(#"""
+        \let\savedfloor\lfloor
+        \DeclareMathDelimiter{\lfloor}{\mathopen}{symbols}{"64}{largesymbols}{"04}
+        \DeclareMathDelimiter{\rceil}{\mathclose}{symbols}{"63}{largesymbols}{"03}
+        \begin{document}
+        \noindent $\bigl\lfloor x\Bigr\rceil\quad \Bigl\savedfloor z\biggr\rceil
+          \quad\left\lfloor a\right\rceil$
+        \end{document}
+        """#)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot),
+                       [4, 120, 105, 106, 122, 21, 100, 97, 99])
+    }
+
+    func testUnsupportedMiddleDelimiterStops() {
+        XCTAssertThrowsError(try compile(#"""
+        \begin{document}$\left\lfloor x\middle\vert y\right\rceil$\end{document}
+        """#)) { error in
+            XCTAssertTrue(String(describing: error).contains(#"\middle"#), String(describing: error))
+        }
+    }
+
     func testDoubleBarIsIndependentOfTheLiteralAndOfLaterVertChanges() throws {
         let doc = try compile(#"""
         \DeclareMathDelimiter{\Vert}{\mathord}{symbols}{"6A}{largesymbols}{"0C}
