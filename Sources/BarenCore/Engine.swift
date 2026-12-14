@@ -1486,6 +1486,10 @@ final class EngineJob {
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         if let specification = m.documentArguments {
+            // The non-expandable argument grabber starts a group before
+            // scanning. Pure expansion and the mandatory-only forwarding
+            // path do not interrupt ligatures or font kerns.
+            if ordinaryExecution, m.isProtected { textGroupBoundary() }
             let values = try readDocumentArguments(specification, expandable: !m.isProtected)
             try pushExpansion(replacingParameters(in: m.body.tokens(in: self), arguments: values))
             return

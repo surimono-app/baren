@@ -2,6 +2,34 @@ import XCTest
 @testable import BarenCore
 
 final class DocumentCommandTests: XCTestCase {
+    func testProtectedArgumentScannerSeparatesFontKernsAndLigatures() throws {
+        let dist = try ReferenceTeX.current.distribution()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // Relative origins and glyph slots from article at 10 pt (cmr10).
+        let inputs: [(String, String, [Int], Int64)] = [
+            (#"\NewDocumentCommand\grab{m}{#1}"#, #"A\grab{V}"#, [65, 86], 418_702),
+            (#"\NewDocumentCommand\grab{O{V}}{#1}"#, #"A\grab"#, [65, 86], 491_521),
+            (#"\NewDocumentCommand\grab{o m}{#2}"#, #"A\grab{V}"#, [65, 86], 491_521),
+            (#"\NewDocumentCommand\grab{s m}{#2}"#, #"A\grab{V}"#, [65, 86], 491_521),
+            (#"\NewExpandableDocumentCommand\grab{O{V}m}{#1#2}"#, #"A\grab{F}"#, [65, 86, 70], 418_702),
+            (#"\NewDocumentCommand\grab{O{i}m}{#1#2}"#, #"f\grab{W}"#, [102, 105, 87], 200_250),
+            (#"\NewDocumentCommand\grab{m}{#1}"#, #"f\grab{i}"#, [12], 364_090)
+        ]
+        for (declaration, body, slots, offset) in inputs {
+            let source = #"\documentclass{article}\pagestyle{empty}"# + declaration
+                + #"\begin{document}\noindent "# + body + #"\relax X\par\end{document}"#
+            try source.write(to: directory.appendingPathComponent("main.tex"), atomically: true, encoding: .utf8)
+            let out = try Baren.compileProject(entry: "main.tex", root: directory,
+                texmf: dist, fontProfile: .computerModern, engineProfile: .dvi)
+            let runs = try XCTUnwrap(out.document.pages.first).runs
+            XCTAssertEqual(runs.compactMap { $0.texSlot.map(Int.init) }, slots + [88], declaration)
+            guard runs.count >= 2 else { continue }
+            XCTAssertEqual(runs[1].xSP - runs[0].xSP, offset, declaration)
+        }
+    }
+
     private func messages(_ program: String) throws -> [String] {
         let input = #"\documentclass{baren}\begin{document}"# + program + #"\end{document}"#
         return try Baren.compile(entry: "main.tex", files: ["main.tex": input]).messages
