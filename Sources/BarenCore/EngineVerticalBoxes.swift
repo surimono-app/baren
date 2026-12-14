@@ -302,23 +302,19 @@ extension EngineJob {
             return
         }
         guard case let .rule(width, height, depth, _) = node else { return }
-        // A visible running-width rule takes the natural width of the final
-        // enclosing vbox, not the current hsize. Keep that boundary explicit.
-        guard width != nil || height + depth <= 0 else {
-            throw EngineDiagnostic(point: point, reason: "A running-width horizontal rule on the outer vertical list is unsupported")
-        }
         emit(.setPreviousDepth(-1000 * 65536, point))
-        try appendStoredBox(horizontalRuleBox(width: width ?? 0, height: height, depth: depth, at: point), at: point)
+        try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: point), at: point)
         emit(.setPreviousDepth(-1000 * 65536, point))
     }
 
-    private func horizontalRuleBox(width: Int64, height: Int64, depth: Int64, at point: SourcePoint) -> StoredHorizontalBox {
+    private func horizontalRuleBox(width: Int64?, height: Int64, depth: Int64, at point: SourcePoint) -> StoredHorizontalBox {
         let id = allocateBoxID()
         emit(.beginBoxMeasurement(point))
         emit(.inlineRule(width: width, height: height + depth, raise: -depth, point))
         emit(.storeMeasuredBox(id))
         return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil, material: id, writes: [],
-                                   representedVerticalNodeType: 3, width: width, height: height, depth: depth)
+                                   representedVerticalNodeType: 3, hasRunningRuleWidth: width == nil,
+                                   width: width ?? 0, height: height, depth: depth)
     }
 
     private func verticalContents(remove: Bool) throws -> [PackedVerticalNode] {
@@ -355,9 +351,6 @@ extension EngineJob {
                 emit(.setPreviousDepth(-1000 * 65536, point))
                 try appendStoredBox(box, at: point)
             case let .rule(width, height, depth, source):
-                guard let width else {
-                    throw EngineDiagnostic(point: source, reason: "A running-width horizontal rule on the outer vertical list is unsupported")
-                }
                 emit(.setPreviousDepth(-1000 * 65536, point))
                 try appendStoredBox(horizontalRuleBox(width: width, height: height, depth: depth, at: source), at: point)
             case .glue(let glue, let leader): emit(.verticalSkip(glue, leader: leader))

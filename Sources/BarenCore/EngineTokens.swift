@@ -175,7 +175,7 @@ public indirect enum EngineEvent: Sendable {
     case textBoundary
     case verticalRule(width: Int64, height: Int64?, depth: Int64?, SourcePoint)
     case horizontalRuleLeader(height: Int64?, depth: Int64?, glue: TeXGlue, SourcePoint)
-    case inlineRule(width: Int64, height: Int64, raise: Int64, SourcePoint)
+    case inlineRule(width: Int64?, height: Int64, raise: Int64, SourcePoint)
     case inlineMath(String, SourcePoint, MathParameters)
     case beginDisplayMath(implicitParagraph: Bool, verticalBracketWidthSP: Int64?, SourcePoint)
     case beginDisplayAlignment(DisplaySkips, indent: Int64, SourcePoint)

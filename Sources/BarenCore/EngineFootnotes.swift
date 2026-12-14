@@ -3,7 +3,7 @@
 // Footnote front ends of ltfloat.dtx and the pLaTeX format. The original
 // insertion remains explicit in the token stream for the page builder.
 public struct ColumnFootnote: Sendable {
-    let page: BarenPage
+    var page: BarenPage
     let height: Int64
     let depth: Int64
     let skip: TeXGlue
@@ -11,7 +11,11 @@ public struct ColumnFootnote: Sendable {
     var singleBox = true
     let writes: [Int]
     let source: SourcePoint
-    var material: NativeFootnoteInsertion?
+    // Stock packing still needs the original width (including zero-ink
+    // boxes) when the live routine cannot take over an occupied register.
+    var insertion: NativeFootnoteInsertion?
+    var canTransfer = false
+    var material: NativeFootnoteInsertion? { canTransfer ? insertion : nil }
     var migratedFromLine = false
     // The containing line's one-based position when vert_break selected
     // the implicit end. Recheck it if a preceding break carries the line.
@@ -32,9 +36,26 @@ final class NativeFootnoteInsertion: Sendable {
     let register: Int
     let box: StoredHorizontalBox
 
-    init(register: Int, box: StoredHorizontalBox) {
+    private let operations: [Int: Int]
+
+    init(register: Int, box: StoredHorizontalBox, operations: [Int: Int]) {
         self.register = register
         self.box = box
+        self.operations = operations
+    }
+
+    // Repacking an insertion never creates another shipout occurrence.
+    func page(in layout: ParagraphLayout, width: Int64) throws -> BarenPage {
+        var adjusted = box
+        adjusted.width = width
+        var page = try layout.storedBoxPage(adjusted, role: "footnote")
+        for i in page.rules.indices {
+            if let id = page.rules[i].deferredIO {
+                guard let copy = operations[id] else { throw BarenError("Unknown footnote operation") }
+                page.rules[i].deferredIO = copy
+            }
+        }
+        return page
     }
 }
 
@@ -42,6 +63,17 @@ struct FootnoteSeparator: Sendable {
     var page = BarenPage(widthSP: 0, heightSP: 0)
     var height: Int64 = 0
     var skip: TeXGlue?
+    var fixedWidth: Int64 = 0
+    var runningRules: [Int] = []
+
+    mutating func resolveWidth(_ width: Int64) {
+        for index in runningRules.reversed() {
+            let rule = page.rules[index]
+            if width == 0 { page.rules.remove(at: index) }
+            else { page.rules[index] = PageRule(xSP: rule.xSP, ySP: rule.ySP, widthSP: width, heightSP: rule.heightSP) }
+        }
+        runningRules.removeAll()
+    }
 }
 
 extension EngineJob {
@@ -65,14 +97,12 @@ extension EngineJob {
             default: return count
             }
         } ?? 0
-        var page = try layout.storedBoxPage(note, role: "footnote")
-        for index in page.rules.indices {
-            if let id = page.rules[index].deferredIO { page.rules[index].deferredIO = replacements[id] }
-        }
-        let original = state.boxes[index] == nil ? NativeFootnoteInsertion(register: index, box: note) : nil
+        let original = NativeFootnoteInsertion(register: index, box: note, operations: replacements)
+        let page = try original.page(in: layout, width: note.width)
         emit(.columnFootnote(ColumnFootnote(page: page, height: note.height, depth: note.depth,
             skip: glue(.numbered(index)), limit: state.numberedDimensions[index] ?? 0,
-            singleBox: bodyBoxes <= 1, writes: writes, source: point, material: original)))
+            singleBox: bodyBoxes <= 1, writes: writes, source: point, insertion: original,
+            canTransfer: state.boxes[index] == nil)))
     }
 
     // LaTeX evaluates the rule only when assembling a column. A later
@@ -96,7 +126,9 @@ extension EngineJob {
                     throw child.fail("Invalid footnote rule")
                 }
                 let ruleWidth = width ?? columnWidth
+                result.fixedWidth = max(result.fixedWidth, width ?? 0)
                 if ruleWidth > 0, height + depth > 0 {
+                    if width == nil { result.runningRules.append(result.page.rules.count) }
                     result.page.rules.append(PageRule(xSP: 0, ySP: result.height, widthSP: ruleWidth, heightSP: height + depth))
                 }
                 result.height += height + depth

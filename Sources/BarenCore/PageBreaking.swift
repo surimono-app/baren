@@ -60,6 +60,10 @@ struct PageBox {
     let height: Int64
     let depth: Int64
     var cumulativeFlex: PageFlex
+    // TeX vpack compares box width + shift and fixed rule widths, even
+    // for nonpainting nodes. A visible running rule reserves a paint slot
+    // but contributes no width until the enclosing list is selected.
+    let widthContribution: Int64?
     // A here-float has zero box depth but leaves the outer prevdepth intact.
     var preservedPreviousDepth: Int64?
     var outerPreviousDepth: Int64 { preservedPreviousDepth ?? depth }

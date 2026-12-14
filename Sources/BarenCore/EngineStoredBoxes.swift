@@ -32,6 +32,9 @@ struct StoredHorizontalBox: Sendable {
     // A flattened outer rule uses packed ink for rendering, but is still a
     // rule node when e-TeX observes the enclosing vertical list.
     var representedVerticalNodeType: Int? = nil
+    // Only a flattened outer rule can inherit the width of its enclosing
+    // vertical list. Its provisional zero width is not an explicit width.
+    var hasRunningRuleWidth = false
     var packedHeight: Int64? = nil
     var contentOffset: Int64 { packedHeight.map { $0 - height } ?? 0 }
     // TeX's shift_amount on a box node in a vertical list. It changes the
