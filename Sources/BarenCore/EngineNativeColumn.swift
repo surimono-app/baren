@@ -1,19 +1,25 @@
 // The native builder and TeX box primitives share one job and one material
 // identity space. Only their layout consumption contexts are separated.
 extension EngineJob {
-    // An admitted here-float has already consumed its register's vbox.
-    // The stock make-column program returns the *empty* register to the
-    // free list. Keep that program observable, including the count flags.
-    private func exposeInTextFloatRegisters(_ column: NativeColumnMaterial) throws {
-        let boxes = column.nodes.compactMap { node -> NativeFloatBox? in
-            if case .inTextFloat(let box) = node { return box }
-            return nil
+    // A here-float contributes its vbox immediately. The register stays
+    // reserved (and void) on @midlist until the make-column program runs.
+    func requireInTextFloatRegisters(_ registers: [NativeFloatRegister]) throws {
+        let list = TeXMacro(prefix: [], delimiters: [], body: registers.flatMap(\.tokens), optionalFirst: nil)
+        let mid = controlToken("@midlist")
+        guard sameMeaning(getMeaning(mid), .macro(list), leftSymbol: mid.symbol, rightSymbol: mid.symbol) else {
+            throw fail("Changed in-text float list during native column output")
         }
-        guard !boxes.isEmpty else { return }
-        guard sameMeaning(controlToken("@midlist"), controlToken("@empty")) else {
-            throw fail("Unavailable in-text float registers during native column handoff")
+        for register in registers {
+            guard state.boxes[register.number] == nil,
+                  case .characterConstant(register.number)? = getMeaning(register.tokens[1]) else {
+                throw fail("An in-text float register was occupied or reassigned")
+            }
         }
-        setTokenMacro("@midlist", boxes.flatMap(\.register.tokens), global: true)
+    }
+
+    func admitInTextFloatRegister(_ register: NativeFloatRegister, after previous: [NativeFloatRegister]) throws {
+        try requireInTextFloatRegisters(previous)
+        setTokenMacro("@midlist", previous.flatMap(\.tokens) + register.tokens, global: true)
     }
 
     // Allocate before a float's body is read. A later clearpage may encounter
@@ -62,8 +68,12 @@ extension EngineJob {
 
     // Stock output owns the paint directly. Live @makecol and @makefcolumn
     // instead return their registers through the actual macro program.
-    func releaseNativeFloatRegisters(_ registers: [NativeFloatRegister]) throws {
+    func releaseNativeFloatRegisters(_ registers: [NativeFloatRegister], inText: [NativeFloatRegister]) throws {
         guard !registers.isEmpty else { return }
+        if !inText.isEmpty {
+            try requireInTextFloatRegisters(inText)
+            setTokenMacro("@midlist", [], global: true)
+        }
         guard case .macro(let free)? = getMeaning(controlToken("@freelist")),
               free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
               free.documentArguments == nil, !free.isOuter,
@@ -301,7 +311,8 @@ extension EngineJob {
                 throw fail("Missing native column stream operation", at: source)
             }
         }
-        try exposeInTextFloatRegisters(column)
+        let mid = column.inTextFloatRegisters
+        if !mid.isEmpty { try requireInTextFloatRegisters(mid) }
         let oldLayout = pageProbe
         let oldIndex = pageProbeIndex
         let firstEvent = events.count

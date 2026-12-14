@@ -71,6 +71,13 @@ final class ColumnSnapshot<Value> {
 }
 
 struct NativeColumnMaterial {
+    var inTextFloatRegisters: [NativeFloatRegister] {
+        nodes.compactMap { node in
+            if case .inTextFloat(let box) = node { return box.register }
+            return nil
+        }
+    }
+
     let nodes: [NativeColumnNode]
     let destinations: [String]
     let goal: Int64

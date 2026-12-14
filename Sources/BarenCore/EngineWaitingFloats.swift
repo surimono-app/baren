@@ -45,11 +45,7 @@ extension EngineJob {
                             emptyWrite: () throws -> PackedVerticalNode) throws -> MarginRegisters? {
         guard let queues = column.floatQueues else { return nil }
         let items = queues.inPlacementOrder
-        let mid = column.nodes.compactMap { node -> NativeFloatRegister? in
-            if case .inTextFloat(let box) = node { return box.register }
-            return nil
-        }
-        let releases = mid + items.map(\.register)
+        let releases = column.inTextFloatRegisters + items.map(\.register)
         let all = releases + column.waitingFloats.map(\.register)
         guard queues.deferred.isEmpty, !items.isEmpty,
               Set(all.map(\.number)).count == all.count,

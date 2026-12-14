@@ -137,6 +137,28 @@ final class NativeColumnOutputTests: XCTestCase {
         return try compileProbe(source)
     }
 
+    func testInTextRegistersAndPenaltiesAreVisibleBeforeAndAfterMakeColumn() throws {
+        let doc = try inTextColumn(#"""
+        \def\probe{\typeout{Q:[\meaning\@midlist] [\the\outputpenalty] [\the\deadcycles]}}
+        \noindent A\par \begin{figure}[ht]\noindent B\end{figure}\probe
+        \noindent C\par \begin{figure}[ht]\noindent D\end{figure}\probe
+        \noindent E\par \newpage
+        \typeout{V:[\ifx\@midlist\@empty Y\else N\fi] [\ifvoid\bx@A V\else F\fi]}F
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Q:") || $0.hasPrefix("V:") }, [
+            #"Q:[macro:->\@elt \bx@A ] [-10003] [3]"#,
+            #"Q:[macro:->\@elt \bx@A \@elt \bx@B ] [-10003] [5]"#,
+            "V:[Y] [V]",
+        ])
+    }
+
+    func testAnEditedInTextListCannotBeSilentlyReplacedAtShipout() throws {
+        XCTAssertThrowsError(try inTextColumn(#"""
+        \noindent A\par\begin{figure}[h]\noindent B\end{figure}
+        \global\let\@midlist\@empty\noindent C
+        """#)) { XCTAssertTrue(String(describing: $0).contains("Changed in-text float list"), "\($0)") }
+    }
+
     func testDestinationsKeepTheirHorizontalAndVerticalOriginsWhenRepacked() throws {
         let body = #"\noindent Ag\par\label{top}\noindent Bg\label{inline} \par\label{bottom}\noindent End"#
         for (action, shift) in [("", Int64(0)), (#"\setbox255\vbox{\kern3pt\unvbox255}\wd255=300pt"#, 196_608)] {

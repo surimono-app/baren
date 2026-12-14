@@ -833,7 +833,8 @@ struct ParagraphLayout {
     private var capturingColumnHeading: SourcePoint?
     @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
-    var releaseStockFloatRegisters: (([NativeFloatRegister]) throws -> Void)?
+    var admitInTextFloatRegister: ((NativeFloatRegister, [NativeFloatRegister]) throws -> Void)?
+    var releaseStockFloatRegisters: (([NativeFloatRegister], [NativeFloatRegister]) throws -> Void)?
     var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?
     private var inTextRegisters: [NativeFloatRegister] = []
     private var spanningTop: [TypesetFloat] = []
@@ -3797,7 +3798,8 @@ struct ParagraphLayout {
             }
         }
         if !floatOnly, nativeColumnDimensions == nil, let releaseStockFloatRegisters {
-            try releaseStockFloatRegisters(inTextRegisters + (topFloats + bottomFloats).compactMap(\.placement.register))
+            let margins = (topFloats + bottomFloats).compactMap(\.placement.register)
+            try releaseStockFloatRegisters(inTextRegisters + margins, inTextRegisters)
         }
         let placedQueues = floatQueueOccupancy
         if hasBody, nativeColumnDimensions == nil { try placeMarginalFloats(at: index, breakPoint: breakPoint) }
@@ -7105,7 +7107,17 @@ extension ParagraphLayout {
         // kernel's addtocurcol does before appending the float box.
         cancelHeadingIndentSuppression()
         inTextKinds.append(p.type)
-        if let register = p.register { inTextRegisters.append(register) }
+        if let register = p.register {
+            try admitInTextFloatRegister?(register, inTextRegisters)
+            inTextRegisters.append(register)
+            // A nonempty page is first held by the kernel. The following
+            // dummy box triggers the placement output even at page top.
+            if preceding != nil {
+                standardOutputTransitions.append(StandardOutputTransition(penalty: -10_004, ships: false, writes: []))
+            }
+            standardOutputTransitions.append(StandardOutputTransition(penalty: verticalCall ? -10_003 : -10_002,
+                                                                      ships: false, writes: []))
+        }
         // The kernel adds the box and both intextsep skips to
         // @textfloatsheight before admitting the next float in this column.
         inTextFloatHeight += box.height + 2 * p.inTextSep.widthSP
@@ -7578,7 +7590,7 @@ extension ParagraphLayout {
             y += box.height + (spanning ? 1 : 0)
             pendingIO[page, default: []].append(contentsOf: box.writes)
         }
-        try releaseStockFloatRegisters?(group.compactMap(\.placement.register))
+        try releaseStockFloatRegisters?(group.compactMap(\.placement.register), [])
         let taken = Set(selected)
         deferredFloats = deferredFloats.enumerated().compactMap { taken.contains($0.offset) ? nil : $0.element }
         try shipPage(at: page, fullWidthFloatPage: spanning, floatOnly: true)

@@ -1209,7 +1209,9 @@ extension EngineJob {
             // before a following expansion can observe the old flag.
             let noBreak = sameMeaning(controlToken("if@nobreak"), controlToken("iftrue"))
             emit(.endFloat(noBreak: noBreak))
-            if noBreak { try advanceLayoutProbe() }
+            // A vertical call also publishes @midlist and outputpenalty
+            // immediately. Horizontal calls stay attached to their line.
+            if noBreak || (!usesBuiltinDocumentClass && !inTwoColumns) { try advanceLayoutProbe() }
         case "baren@checkcaption":
             if sameMeaning(controlToken("@captype"), controlToken("@undefined")) { throw fail("Caption outside a float") }
         case "secdef": try chapterDispatch()
