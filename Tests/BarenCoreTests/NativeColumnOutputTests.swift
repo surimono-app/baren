@@ -113,6 +113,20 @@ final class NativeColumnOutputTests: XCTestCase {
         }
     }
 
+    func testEmptyPagePrefixMovesOnceBeforeAnInTextFloat() throws {
+        let doc = try inTextColumn(#"""
+        \write16{OWN:FIRST}\clearpage
+        \write16{OWN:SECOND}\clearpage
+        \write16{OWN:BODY}\noindent A\par
+        \begin{figure}[ht]\noindent B\write16{OWN:FLOAT}\end{figure}
+        \write16{OWN:LAST}\noindent C
+        """#, before: #"\edef\KeepOutput{\the\output}\output={\KeepOutput}"#)
+        XCTAssertEqual(doc.pages.count, 1)
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("OWN:") },
+                       ["OWN:FIRST", "OWN:SECOND", "OWN:BODY", "OWN:FLOAT", "OWN:LAST"])
+    }
+
     func testExplicitPageStarredSpaceMaintainsThePreviousBoxDepth() throws {
         let doc = try compile(#"""
         \documentclass{article}\pagestyle{empty}

@@ -594,6 +594,28 @@ struct ParagraphLayout {
         return order.map { $0 + " (" + String(counts[$0, default: 0]) + ")" }.joined(separator: ", ")
     }
 
+    // Before the first page box, pendingMarks owns the vertical marks.
+    // The native column list is a second view of those same operations.
+    // A transfer to box 255 moves both views. Leaving the recorded marks
+    // behind can make a later float replay a write from a clearpage.
+    private mutating func detachPendingMarks() {
+        guard !pendingMarks.isEmpty else { return }
+        if boxes.isEmpty, needPage || pages.isEmpty {
+            // Empty-column transfers validate the entire pending prefix.
+            // A carried prefix can also have non-discardable native nodes.
+            // Keep insertions and destinations under their own ownership.
+            nativeColumnNodes.removeAll { node in
+                guard case .mark(let mark, _) = node else { return false }
+                switch mark {
+                case .pageMark(.tex), .write, .savePosition, .color, .positionedSpecial,
+                     .pgf, .dviPaper, .documentView: return true
+                default: return false
+                }
+            }
+        }
+        pendingMarks.removeAll(keepingCapacity: true)
+    }
+
     mutating func takeEmptyCustomOutputPrefix(at source: SourcePoint) throws -> [PackedVerticalNode] {
         var nodes: [PackedVerticalNode] = []
         for mark in pendingMarks {
@@ -611,13 +633,13 @@ struct ParagraphLayout {
             default: throw BarenError("Unsupported mark in an empty custom-output prefix")
             }
         }
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         return nodes
     }
 
     mutating func takeExplicitOutputMarks() -> [TeXPageMark] {
         let values = pendingMarks.compactMap { if case .pageMark(.tex(let value)) = $0 { return value }; return nil }
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         return values
     }
 
@@ -3653,7 +3675,7 @@ struct ParagraphLayout {
             }
         case .holdingInserts(let value): holdingInserts = value
         case .marks(let value): texMarks = value
-        case .detachedPendingMarks: pendingMarks.removeAll(keepingCapacity: true)
+        case .detachedPendingMarks: detachPendingMarks()
         }
         if global {
             for index in enclosingLayouts.indices {
@@ -6702,7 +6724,7 @@ extension ParagraphLayout {
             hasLivePageOverride: hasLivePageOverride,
             measurementLayout: try nativeColumnMeasurementLayout(),
             standardFrameLayout: try nativeStandardOutputFrameLayout(), floatQueues: queues)
-        pendingMarks.removeAll(keepingCapacity: true)
+        detachPendingMarks()
         resetColumnFloats()
         deferredFloats.removeAll(keepingCapacity: true)
         let output = try applyNativeCustomOutput(column)
