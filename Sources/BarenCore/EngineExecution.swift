@@ -1179,7 +1179,7 @@ extension EngineJob {
             try push([controlToken("makesm@sh")])
         case "centering": try centerParagraphs()
         case "center": try beginCenter()
-        case "endcenter": emit(.endCenter)
+        case "endcenter": emit(.endCenter(penalty: try centerPenalty("@endparpenalty")))
         case "baren@begintabular": try beginTabular(at: t.point)
         case "baren@tabularmath": try scanMath(at: t.point, delimiter: .tabular)
         case "noalign" where tabularCellDepth != nil:

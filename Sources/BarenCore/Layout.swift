@@ -1360,23 +1360,30 @@ struct ParagraphLayout {
                 glueBreakAllowed = true
             }
         case let .centered(value): centered = value
-        case let .beginCenter(top, extra):
+        case let .beginCenter(top, extra, penalty):
+            // The entry penalty can end a paragraph. Decide whether to add
+            // partopsep from the mode before the flush and keep glue orders.
             let fromVertical = !horizontalMode
             try flush()
-            var spacing = top
-            if fromVertical { spacing = TeXGlue(widthSP: top.widthSP + extra.widthSP,
-                stretch: .init(amountSP: top.stretch.amountSP + extra.stretch.amountSP),
-                shrink: .init(amountSP: top.shrink.amountSP + extra.shrink.amountSP)) }
+            guard let spacing = fromVertical ? top.adding(extra) : top else {
+                throw BarenError("Vertical glue arithmetic overflow")
+            }
             listSpacing.append(spacing)
             // The first list item after a heading takes the kernel's nbitem
             // path; its topsep must not replace the heading's after-skip.
-            if !holdHeadingBreak { try addVerticalSpace(spacing) }
             horizontalMode = false
-        case .endCenter:
+            try drainPendingNativeSourceContributions()
+            if !holdHeadingBreak {
+                if let penalty { try insertParagraphPenalty(penalty) }
+                try addVerticalSpace(spacing)
+            }
+        case let .endCenter(penalty):
             guard let spacing = listSpacing.popLast() else { throw BarenError("Closing an unopened center environment") }
             try flush()
-            try addVerticalSpace(spacing)
             horizontalMode = false
+            try drainPendingNativeSourceContributions()
+            if let penalty, !holdHeadingBreak { try insertParagraphPenalty(penalty) }
+            try addVerticalSpace(spacing)
         case let .beginTabular(padding, height, depth, point):
             let shape = MathArrayFormat(columns: ["c"], colSep: padding, strutHeight: height,
                                         strutDepth: depth, verticalAlignment: "t")

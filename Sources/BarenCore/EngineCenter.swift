@@ -14,8 +14,19 @@ extension EngineJob {
     }
 
     func beginCenter() throws {
-        emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32))))
+        emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32)),
+                          penalty: try centerPenalty("@beginparpenalty")))
         try centerParagraphs()
+    }
+
+    // Read each end of the list at the time it runs. The class or the
+    // contents of the environment may have changed the register locally.
+    func centerPenalty(_ name: String) throws -> Int64? {
+        guard pageProfileActive, !usesBuiltinDocumentClass else { return nil }
+        guard case .countRegister(let index)? = getMeaning(controlToken(name)) else {
+            throw fail("Expected a paragraph penalty register at center boundary: " + name)
+        }
+        return state.counts[index, default: 0]
     }
 
     enum TabularBoundary { case column, row(Int64?), table }
