@@ -185,6 +185,53 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    private let fieldParagraphReset = #"""
+    \newif\ifingather@\newif\ifinalign@
+    \def\default@tag{\let\tag\dft@tag}
+    \def\dft@tag{T}
+    \expandafter\def\expandafter\@arrayparboxrestore\expandafter{\@arrayparboxrestore
+      \ingather@false\inalign@false\default@tag
+      \let\spread@equation\@spread@equation\let\reset@equation\@empty
+      \def\print@eqnum{\tagform@\theequation}%
+      \def\incr@eqnum{\refstepcounter{equation}\let\incr@eqnum\@empty}}
+    \def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@}
+    """#
+
+    func testJapanesePhysicalFieldsObserveLocalEquationAndToleranceReset() throws {
+        let body = #"""
+        \def\tag{X}\tolerance237 \hbadness713
+        \def\observe{\tag\the\tolerance/\the\hbadness/\the\hfuzz}
+        \def\ps@front{\def\@oddhead{\observe\hfil}\def\@oddfoot{\hfil\observe}}
+        \def\@evenhead{\observe\hfil}\def\@evenfoot{\hfil\observe}
+        \thispagestyle{front}
+        \noindent A\newpage\noindent B\newpage
+        \noindent C\newpage\noindent D\clearpage
+        \typeout{BODY=\tag\the\tolerance/\the\hbadness}
+        """#
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            let doc = try japaneseColumns(body, preamble: fieldParagraphReset, engine: engine)
+            let expected = Array(repeating: "T9999/9999/0.5pt", count: 2)
+            XCTAssertEqual(fieldText(doc, "header"), expected)
+            XCTAssertEqual(fieldText(doc, "footer"), expected)
+            XCTAssertTrue(doc.messages.contains("BODY=X237/713"))
+        }
+    }
+
+    func testJapaneseResetRejectsChangedHelpersAndEqualGlobalWrites() throws {
+        let body = #"""
+        \hbadness713
+        \def\@oddhead{\global\hbadness713 H\hfil}\def\@oddfoot{\the\hbadness\hfil}
+        \noindent A\newpage B
+        """#
+        XCTAssertThrowsError(try japaneseColumns(body, preamble: fieldParagraphReset)) {
+            XCTAssertTrue(String(describing: $0).contains("running-page reset"), String(describing: $0))
+        }
+        for change in [#"\let\hbadness\vbadness"#, #"\def\default@tag{\message{unsafe}}"#,
+                       #"\def\sloppy{\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@ X}"#] {
+            XCTAssertThrowsError(try japaneseColumns("A", preamble: fieldParagraphReset + change), change)
+        }
+    }
+
     func testJapaneseOutputStateAndWritesAreSharedOnlyAcrossThePhysicalPage() throws {
         let doc = try japaneseColumns(#"""
         \newcount\seen

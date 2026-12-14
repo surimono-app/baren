@@ -4067,7 +4067,7 @@ struct ParagraphLayout {
             standardParagraphResetStyle: paragraphResetStyle,
             usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
             headOnlyStyle: headOnly,
-            indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
+            runningFieldReset: effectiveStyle == .headings ? packedRunningHeads[index]?.fieldReset : nil,
             runningParagraphTarget: effectiveStyle == .headings ? packedRunningHeads[index]?.paragraphTarget : nil,
             styleOverride: effectiveOnceHead == nil ? onceStyleCommand : nil,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))

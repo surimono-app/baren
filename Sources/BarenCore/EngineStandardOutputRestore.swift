@@ -21,15 +21,27 @@ extension EngineJob {
     // A direct local reset expands even under protect=noexpand. The reset
     // interpreter executes these assignments; the robust kernel wrapper
     // keeps its original protection behavior.
-    func hasStandardOutputResetMeaning(_ name: String) throws -> Bool {
-        if try hasKernelMeaning(controlToken(name), named: name) { return true }
-        guard name == "sloppy",
-              state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
-              let symbols = standardOutputMacroSymbols(getMeaning(controlToken(name))),
-              symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999 \emergencystretch 3em\relax"#)) else {
-            return false
+    func runningSloppyReset() throws -> RunningSloppyReset? {
+        let token = controlToken("sloppy")
+        if try hasKernelMeaning(token, named: "sloppy") { return .standard }
+        guard state.globalDefinitions == 0, !globalNext, afterAssignmentToken == nil,
+              let symbols = standardOutputMacroSymbols(getMeaning(token)) else { return nil }
+        if symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999 \emergencystretch 3em\relax"#)),
+           ["tolerance", "emergencystretch", "relax"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }) {
+            return .stretch
         }
-        return ["tolerance", "emergencystretch", "relax"].allSatisfy { isOriginalPrimitive(controlToken($0)) }
+        if engineProfile.isJapanese,
+           symbols == (try Self.standardOutputFontSymbols(#"\tolerance9999\hbadness9999\hfuzz.5\p@ \vfuzz.5\p@"#)),
+           ["tolerance", "hbadness", "hfuzz", "vfuzz"].allSatisfy({ isOriginalPrimitive(controlToken($0)) }),
+           case .dimensionRegister(11)? = getMeaning(controlToken("p@")), state.dimensions["p@"] == 65536 {
+            return .fuzz
+        }
+        return nil
+    }
+
+    func hasStandardOutputResetMeaning(_ name: String) throws -> Bool {
+        if name == "sloppy" { return try runningSloppyReset() != nil }
+        return try hasKernelMeaning(controlToken(name), named: name)
     }
 
     // The additional equation reset is live code: the token recognizer
@@ -67,11 +79,14 @@ extension EngineJob {
         let transition = context.transition
         // Only the matching live fields ran this reset while being packed.
         // A late change to the style name alone cannot supply that evidence.
-        if let packed = transition.indexedRunningReset {
-            guard transition.styleOverride == nil, try hasIndexedRunningHeads(),
-                  state.classHeadID == packed.styleID, packed.localEquations == changed,
-                  packed.localEquations == localEquations, packed.directSloppy == directSloppy else {
-                throw fail("Indexed running material changed after page packaging")
+        if let packed = transition.runningFieldReset {
+            guard transition.styleOverride == nil,
+                  packed.indexed == (try hasIndexedRunningHeads()),
+                  packed.indexed || engineProfile.isJapanese,
+                  packed.classHeadID == state.classHeadID,
+                  packed.localEquations == changed, packed.localEquations == localEquations,
+                  packed.sloppy == (try runningSloppyReset()) else {
+                throw fail("Running material changed after page packaging")
             }
             return
         }
