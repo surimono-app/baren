@@ -29343,6 +29343,216 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/pdftex-identifiers/after.tex",
+      "bytes": 230,
+      "sha256": "0a61932176862e94081d7b652eba1e000d7058c4d338e76799a497f63438a122",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/alphaafter.tex",
+      "bytes": 255,
+      "sha256": "63ff8526fe9bde6d0e56444c4b3feb9ca2d07e39201e886e2f54921c0e4bfb2f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/alphaprint.tex",
+      "bytes": 259,
+      "sha256": "53243fddcf6f2b5e921a3ebbbf74fa98710320033fdcce18c5cd30f2d082ec9b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/alphaquery.tex",
+      "bytes": 315,
+      "sha256": "20baab75bc902f5d93385096aed32fbee33e3474b4510f664920ecb5da639edc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/anchors.tex",
+      "bytes": 442,
+      "sha256": "d0b6d006761014b26469ada91401341306783378e2b4ee570a6499af044239a3",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/before.tex",
+      "bytes": 230,
+      "sha256": "b78bd13182c4674c590283e2cb5362e3e5ba7b9988e95e0fd17b22919e4d4e35",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/bytes.tex",
+      "bytes": 284,
+      "sha256": "296ff784fecdd72d0cb4fff46de814d6a344525d77c3c5c6a73a24b0960cbafe",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/compare.tex",
+      "bytes": 640,
+      "sha256": "a52a4efee6cc25761c88b4e88781520abf5135faf41c84dc3e15b230945e8e51",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/duplex.tex",
+      "bytes": 144,
+      "sha256": "a94ed5873dc14f53f722ccb103293deda68074fc4a003efff7bb1aff1ed0eb0a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/exp.tex",
+      "bytes": 505,
+      "sha256": "c1077c59f6457f828b61ed47a2335351d0602c3b7632efc5d4d7963f6f75d067",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/expected.json",
+      "bytes": 64589,
+      "sha256": "39323911f9690d31ddab6d9642e0489287627dc91711f139f6fe2a57e064f0dd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/font.tex",
+      "bytes": 992,
+      "sha256": "9ac2998b588c613e3c4162c2b78181ae0b3bf1569dc95107f8fc30abde9f9f31",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/header.tex",
+      "bytes": 343,
+      "sha256": "8af0cbd7f9ab1a5fb7154e7a0f8226a322e52466667a349fb6ade4574f8cc113",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/hooks.tex",
+      "bytes": 302,
+      "sha256": "8646da9afda0dadacc17e818bbe6d63472681e37427a34dd687f2e984b4f3792",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/last.tex",
+      "bytes": 416,
+      "sha256": "647288ab7f91c0554700fc27f2db68c22bd5a53419bbe39c8bc126d61263946c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/latealt.tex",
+      "bytes": 238,
+      "sha256": "15f6aa1163d63023600476c7c2e8196c139512c23b185ca353807d633ae4406f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/latechange.tex",
+      "bytes": 211,
+      "sha256": "5fe4a60ad8a3adb0fd26bbf20437a7c15d4d34ab6ae6787fe9a8171f663608f9",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/latefoot.tex",
+      "bytes": 136,
+      "sha256": "ff99bbc9f446ca23586542a4613ba2e01f0ba058bb9716da624b8707a185016b",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/lateplain.tex",
+      "bytes": 124,
+      "sha256": "eb4dcb85beb2a3ace056845671c418b4b9bdff89b88ffd2746271b764d5a8796",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/latewrite.tex",
+      "bytes": 234,
+      "sha256": "62fc646774410860db701c6c51d9b5cbbf512ae48067b2c2f9d80e3eaabbe185",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/localhead.tex",
+      "bytes": 168,
+      "sha256": "445d4585519947639224aba0c803cc8ac9746a4ae1b7d1406286e0981c547f68",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/math.tex",
+      "bytes": 310,
+      "sha256": "23d219834dfc3791624f987dd81e786c1820e34f50c5ac2ea3ef9d2267bcec05",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/micro.tex",
+      "bytes": 601,
+      "sha256": "2032a28b7b05552c3c4bea55c339e0b9927011cb5fb8df90f3cafc68f02d9ca0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/more.tex",
+      "bytes": 506,
+      "sha256": "35c6db571ed48d4ee2e321c7147583a1e1cffcfc38527d1380ececc8865e18b4",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/names.tex",
+      "bytes": 340,
+      "sha256": "e46173766243f76ef11b81ffcf1bbd6b300e77bdc68e7326b8d2ce333f1a07ff",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/negative/badcounter.tex",
+      "bytes": 88,
+      "sha256": "b144898c79a9a6ec59b6150512ce3a237a98561ee428751f1d2e5ca6744292a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/negative/interval.tex",
+      "bytes": 92,
+      "sha256": "c8d1e48816c24a3aed979531bb23dd46d1b09f68cc74612d038c987ffd8c6d11",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/negative/nontextfont.tex",
+      "bytes": 125,
+      "sha256": "ae1187c9bac71e2b0b5048d5ee1530bb9a79bc1aea9cfc048d61a1e2f5a19e30",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/negative/persisthead.tex",
+      "bytes": 125,
+      "sha256": "4b4a74fd64ee8b42a3be0c276d2f1e17790774bfaf832e3fe856087e5b77b4db",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/negative/undefhead.tex",
+      "bytes": 98,
+      "sha256": "f2130b6fc805ce436d5939c8ad3c362f74a40b03281e4e227ef87e98c013a6b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/octets.tex",
+      "bytes": 408,
+      "sha256": "fa25899f9d3ae7d9d27bfba84b54619f01eb8309b6bd9af4dbb728d900766e1a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/params.tex",
+      "bytes": 957,
+      "sha256": "2c6471465b0a2fca4947d156cea34f6680b9578747e716245a5976757fcc2aa6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/query.tex",
+      "bytes": 343,
+      "sha256": "b7564b4c949c43f4763091e0591a73a203e9a2b35fe7101e4558a67491241cdc",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/size.tex",
+      "bytes": 370,
+      "sha256": "e81e1652ef08e8c437c5e916d2105e5aea36b55ead1f14d6e47295b33f99517d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/version.tex",
+      "bytes": 717,
+      "sha256": "efd4ee267cbb1e16ad4eb1c7f6962b98fa42de784af862ca8298ee7be97df643",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/pgf-driver/drawing.tex",
       "bytes": 780,
       "sha256": "24e9fc4b251d8d2456ba68e279e799f6a6e8ec63a1eea98af6b30cfe8ceacddc",
@@ -37938,6 +38148,12 @@
       "path": "Tools/verify_pdf_unicode_generation.py",
       "bytes": 7456,
       "sha256": "11c3500a63ce147c4df4eaae76753ef8b7ad18308ac03d110bbfda5e74aa963f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_pdftex_identifiers.py",
+      "bytes": 3690,
+      "sha256": "f5a19d52e0e2a0c08c7ffbf024e85154752455a5e0fa5bfc18845912dc6cfc4f",
       "mode": "100644"
     },
     {

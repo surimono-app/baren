@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\let\pc\pdfstrcmp
+\typeout{PT-p=\ifpdfprimitive\pdfstrcmp Y\else N\fi}
+\typeout{PT-ALPHA=\pc{a}{A}}
+\typeout{PT-H1=\pc{#}{\string#}}
+\typeout{PT-H2=\pc{#}{\string#\string#}}
+\typeout{PT-PCT=\pc{\string\%}{\%}}
+\typeout{PT-CSTR=\pc{\relax}{\string\relax\space}}
+\typeout{PT-NO=\pc{\noexpand\undefined}{\string\undefined\space}}
+\def\say#1{\typeout{PT-VAL=#1}}
+\edef\x{\pc{a}{b}}\say{\x}
+\typeout{PT-IS=\ifnum\pc{a}{ab}<0 Y\else N\fi}
+
+\begin{document}OK\end{document}

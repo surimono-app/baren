@@ -1,0 +1,8 @@
+\documentclass{article}
+\makeatletter
+\def\showid{\typeout{PT-A=\expandafter\string\the\scriptfont0}
+{\fontsize{7}{8}\selectfont\typeout{PT-B=\expandafter\string\the\font}}}
+\begin{document}
+\every@math@size{\typeout{PT-HOOK=\expandafter\string\the\scriptfont0}}
+\font\s=cmr7 $x$\showid
+\end{document}

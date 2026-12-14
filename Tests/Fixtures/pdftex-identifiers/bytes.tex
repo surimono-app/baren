@@ -1,0 +1,7 @@
+\documentclass{article}
+\catcode0=12 \catcode255=12 \catcode127=12 \catcode128=12
+\typeout{PT-NUL=\pdfstrcmp{a^^@b}{a}}
+\typeout{PT-NUL2=\pdfstrcmp{a^^@b}{a^^@c}}
+\typeout{PT-HIGH=\pdfstrcmp{^^ff}{^^7f}/\pdfstrcmp{^^80}{^^7f}/\pdfstrcmp{^^ff}{^^80}}
+
+\begin{document}OK\end{document}

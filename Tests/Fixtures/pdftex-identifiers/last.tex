@@ -1,0 +1,8 @@
+\documentclass{article}
+\def\pytest#1#2{\typeout{PT-MATCH=\pdfmatch{#1}{#2},\pdflastmatch0,\pdflastmatch1,\pdflastmatch2,\pdflastmatch3,\pdflastmatch4}}
+\typeout{PT-BEFORE=\pdflastmatch0}
+\pytest{(a)(b)}{abcd}\pytest{(a)?(b)}{b}\pytest{(a|ab)}{abc}
+\pytest{(a?)(a?)}{a}\pytest{abc}{abc}\pytest{abc}{def}
+\pytest{^([0-9]+([.,][0-9]+)?|[.,][0-9]+)(em|px)? *$}{84.2px}
+\pytest{[x}{chr}
+\begin{document}OK\end{document}

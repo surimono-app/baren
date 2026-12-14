@@ -1,0 +1,21 @@
+\documentclass{article}
+\def\name{\expandafter\string\the\font}
+\typeout{PT-DEFAULT=\name/\fontname\font}
+\edef\saved{\the\font}
+{\font\foo=cmr10 \typeout{PT-SAME=\name/\expandafter\string\saved}
+ \edef\other{\the\font}\typeout{PT-TOK=\ifx\other\saved Y\else N\fi/\meaning\saved}
+ \font\foo=cmr12 \typeout{PT-REDEF=\name/\expandafter\string\saved/\expandafter\string\the\foo}
+ \let\bar\foo\typeout{PT-LET=\expandafter\string\the\bar/\fontname\bar}
+ \foo\typeout{PT-F=\name}
+ {\fontsize{12}{15}\selectfont\typeout{PT-NFSS=\name/\expandafter\string\the\foo}}
+ \typeout{PT-BACK=\name}}
+\typeout{PT-OUT=\name/\expandafter\string\saved/\meaning\saved}
+\begin{document}
+\typeout{PT-BODY=\name/\fontname\font}
+{\fontsize{9}{12}\typeout{PT-PENDING=\name}\selectfont\typeout{PT-SELECTED=\name}}
+{\fontsize{10.95}{12}\selectfont\typeout{PT-SUB=\name}}
+{\itshape\typeout{PT-IT=\name}}
+{\ttfamily\typeout{PT-TT=\name}}
+{\sffamily\typeout{PT-SF=\name}}
+{\nullfont\typeout{PT-NULL=\name}}
+OK\end{document}

@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\def\@oddhead{\font\h=cmr10\relax\h H\hfil}
+\edef\save{\the\font}
+X\newpage\typeout{PT-HEAD=\expandafter\string\save}
+\def\@oddfoot{F\hfil}Y\newpage
+\pagestyle{plain}Z
+\end{document}

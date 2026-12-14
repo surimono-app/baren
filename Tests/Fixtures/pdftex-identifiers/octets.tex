@@ -1,0 +1,8 @@
+\documentclass{article}
+\catcode0=12 \catcode255=12
+\typeout{PT-A=\pdfmatch{b}{a^^@b}/\pdfmatch{a.b}{a^^@b}}
+\typeout{PT-B=\pdfmatch{a^^@b}{zzzaz}/\pdflastmatch0}
+\typeout{PT-C=\pdfmatch{a}{^^ffa}/\pdflastmatch0}
+\typeout{PT-D=\pdfmatch{a.b}{a^^ffb}/\pdfstrcmp{\pdflastmatch0}{0->a^^ffb}}
+\typeout{PT-E=\pdfmatch{[[:alpha:]]+[[:space:]][[:digit:]]+}{abc 012}/\pdflastmatch0}
+\begin{document}OK\end{document}

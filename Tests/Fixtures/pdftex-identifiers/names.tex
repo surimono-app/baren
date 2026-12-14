@@ -1,0 +1,9 @@
+\documentclass{article}
+\def\display{\typeout{PT-ID=\expandafter\string\the\font/\fontname\font/\meaning\save}}
+\font\a=cmr10\relax\a\edef\save{\the\font}\display
+{\font\b=cmr10 \display}
+\display
+\font\!=cmr10\relax\display
+\font~=cmr10\relax\display
+\expandafter\font\csname\endcsname=cmr10\relax\display
+\begin{document}OK\end{document}

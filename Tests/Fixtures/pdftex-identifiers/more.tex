@@ -1,0 +1,10 @@
+\documentclass{article}
+\let\pm\pdfmatch \let\lm\pdflastmatch
+\typeout{PT-M=\ifcase\pm{(a)}{bbac}zero\or one,\lm1\else other\fi}
+\typeout{PT-E=\pm{(a)}{z\lm1x},\lm1}
+\typeout{PT-A=\pm{(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)}{abcdefghijk},\lm9,\lm10,\lm11}
+\typeout{PT-B=\pm subcount12 {(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)}{abcdefghijk},\lm9,\lm10,\lm11}
+\typeout{PT-C=\pm icase subcount2 {(a)(b)}{AB},\lm0,\lm1,\lm2}
+\typeout{PT-D=\lm99999}
+\typeout{PT-N=\pm{a}{\pm{a}{aa}a},\lm0}
+\begin{document}OK\end{document}

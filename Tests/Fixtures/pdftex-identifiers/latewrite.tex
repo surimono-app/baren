@@ -1,0 +1,7 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\def\@oddhead{H\write16{PT-HEADER=\thepage}\hfil}
+\def\@oddfoot{\hfil\write16{PT-FOOTER=\thepage}F}
+X\write16{PT-BODY=\thepage}\newpage Y\write16{PT-BODY=\thepage}
+\end{document}
