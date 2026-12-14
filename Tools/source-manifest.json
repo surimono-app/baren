@@ -718,8 +718,8 @@
     },
     {
       "path": "Notices/NewTX.md",
-      "bytes": 4371,
-      "sha256": "53eeebedb407c78e44f9166368c21658d3803e7933944afaa7f1534823e6cd18",
+      "bytes": 5101,
+      "sha256": "523c33e57a2c3886785a495f18bae28739ba0e6bde59079e549d9e2539ce70e9",
       "mode": "100644"
     },
     {
@@ -37498,14 +37498,14 @@
     },
     {
       "path": "Tools/prerender.mjs",
-      "bytes": 10758,
-      "sha256": "12a3e3a28163e0ccf519355a1758acd182d44c536f50160dd95f24ce2e01bbec",
+      "bytes": 13504,
+      "sha256": "35a6520769f874a11860d06cecb33d355fcc5876a8e565853190525de62307c6",
       "mode": "100755"
     },
     {
       "path": "Tools/render_pages.py",
-      "bytes": 6104,
-      "sha256": "71834a8e46f070e66cf0bb7e28c4f83c4f919d158fdd9dc6a5e33620e710a190",
+      "bytes": 8223,
+      "sha256": "775d776655bd5b127dfa8440a234fde93f1413c3ab73c689ef4e4d914a796887",
       "mode": "100644"
     },
     {
@@ -37588,8 +37588,8 @@
     },
     {
       "path": "Tools/test_newtx_display.py",
-      "bytes": 1589,
-      "sha256": "eb08ae4d500d6666baf42a6fec0aa26557561b5ad0149937354331ddd9bf22c4",
+      "bytes": 3546,
+      "sha256": "cbb7d81493d34cef958b3d7d8840fb23a6bec74b744cb63ac6112940672329c9",
       "mode": "100644"
     },
     {
@@ -37642,8 +37642,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 53690,
-      "sha256": "5d722591cbcbad8c8b492d91f74735338d0d2d0863bdbf221cee3485c3d0f90f",
+      "bytes": 54392,
+      "sha256": "b2614ff279c249a82383fe034d6e15abe2c10b2092e52b235e1f9bc038b91b97",
       "mode": "100644"
     },
     {

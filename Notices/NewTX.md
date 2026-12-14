@@ -64,6 +64,20 @@ map. For each supported single-glyph VF packet it resolves the font, slot
 and horizontal movement in 12.20 units. It converts Type 1 geometry to SVG
 paths and locally named OpenType variants for selectable text.
 
+Pass the verified file explicitly to each exporter. A PageDocument alone
+cannot request a file. Static export reads the document and rebuilds
+the glyphs from trusted assets, ignoring scripts in the input HTML.
+
+```sh
+baren build main.tex --font-profile computer-modern --newtx-catalog /path/to/newtx-local.json -o build
+python3 Tools/render_pages.py build/pages.json -o preview.html --newtx-catalog /path/to/newtx-local.json
+node Tools/prerender.mjs preview.html -o static.html --newtx-catalog /path/to/newtx-local.json
+```
+
+Swift callers can use `NewTXDisplayCatalog(data:)` and
+`Baren.html(document, newTX: catalog)`. The catalog enables display only.
+It supplies neither a LaTeX installation nor new commands to the compiler.
+
 **Keep this catalog local.** The source fonts carry separate notices, including
 GUST, GPL and other terms. The generated catalog and HTML using it contain
 font data. Check the original package and individual font notices before
