@@ -5095,8 +5095,23 @@ struct ParagraphLayout {
             if words[index].endsWithExplicitPenalty, words[index].breakPenalty == 0 { return }
             if words[index].packedSpans.contains(where: { $0.key + $0.value.count == words[index].fragments.count }) { return }
             if let last = words[index].fragments.last, let correction = try kern(after: last) {
-                words[index].fragments.append(correction)
-                words[index].width += correction.width
+                // sw@slant reinserts the trailing glue *after* the correction.
+                // Before ordinary glue, TeX breaks at the kern and drops it
+                // together with that glue. Preserve the node for a later
+                // unskip and retain the original width on unbroken lines.
+                if case .word? = word.glueBreakOrigin, !words[index].endsWithExplicitPenalty,
+                   let glue = lastHorizontalGlue, word.retainedJapaneseTail == nil {
+                    word.gapBefore = 0
+                    word.gapStretch = 0
+                    word.gapShrink = 0
+                    word.hasLeadingInterwordGlue = false
+                    word.additionalLeading = [TeXGlue(widthSP: correction.width), glue]
+                    word.hasUnretainedLeadingMaterial = true
+                    word.glueBreakOrigin = .explicitKern(correction)
+                } else {
+                    words[index].fragments.append(correction)
+                    words[index].width += correction.width
+                }
             }
             return
         }
@@ -5226,6 +5241,12 @@ struct ParagraphLayout {
                            shrink: .init(amountSP: shrink.amountSP * 1000 / sf, order: shrink.order))
         }
         lastHorizontalGlue = glue
+        // A space after an explicit kern (including italic correction) has
+        // the same break and discard semantics as an explicit horizontal skip.
+        if horizontalBoxes.isEmpty, word.fragments.last?.explicitKern == true {
+            try appendHorizontalGlue(glue, at: source)
+            return
+        }
         // Explicit \noindent and \leavevmode enter horizontal mode before a
         // character is painted. Spaces at that point remain on the first line.
         let leadingSpace = words.isEmpty && horizontalMode && (word.fragments.isEmpty || word.fragments.last?.flexGlue != nil)
