@@ -700,8 +700,20 @@
     },
     {
       "path": "Notices/MANIFEST-CoreResources.json",
-      "bytes": 64480,
-      "sha256": "34e590a1f54c3c9802a441056d057ed5ab260995370ff424cf00a72667f988d4",
+      "bytes": 64843,
+      "sha256": "b2e6436763bf4a53c216aa702f25aa787fa7d586ef035dbca83e463dd99dde28",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/NewTX-metrics.json",
+      "bytes": 2677,
+      "sha256": "0bea28ff916ead0b4681a653f733c8f375912399a6a4a11c4e9ba5beb140020d",
+      "mode": "100644"
+    },
+    {
+      "path": "Notices/NewTX.md",
+      "bytes": 2789,
+      "sha256": "c8978957b9aa515a3352e2b5809fc57a6f8eba2cc6bdb0874e278f9a4201c63f",
       "mode": "100644"
     },
     {
@@ -976,8 +988,8 @@
     },
     {
       "path": "Package.swift",
-      "bytes": 6630,
-      "sha256": "aaed9e416f672d35a4df9bfbf74e2ca8d6b6058ad1b63fe79894d35b712dda04",
+      "bytes": 6655,
+      "sha256": "f56c526f8f38b2b0e413f190276b9f532c199c7714a58209afb0d1cb3751cb37",
       "mode": "100644"
     },
     {
@@ -2577,6 +2589,12 @@
       "mode": "100644"
     },
     {
+      "path": "Sources/BarenCore/NewTXMetrics.swift",
+      "bytes": 2518,
+      "sha256": "685849cdd5e063586afd0f9b85d6d90b0fd6f1f2accea045aadc5597beebaaf2",
+      "mode": "100644"
+    },
+    {
       "path": "Sources/BarenCore/OT1TextAccent.swift",
       "bytes": 15618,
       "sha256": "2d8f1f298552b538381349e99179b23d111dcf00027c5ea0f665b3b67b717fed",
@@ -2680,8 +2698,8 @@
     },
     {
       "path": "Sources/BarenCore/PackedResources.swift",
-      "bytes": 1432745,
-      "sha256": "6bebeb1af075ef682e574cc9c2588c93d8d130e6b97ad8c7f62ce984fccc7ce0",
+      "bytes": 1567808,
+      "sha256": "b40b059d54e9d3223d9ae0b952392b8610306eca27fa9b6dbf2479152ffae76a",
       "mode": "100644"
     },
     {
@@ -2796,6 +2814,12 @@
       "path": "Sources/BarenCore/Resources/BarenLatinModernDisplay.json",
       "bytes": 12745737,
       "sha256": "d12f6299f6d335b177b8f4594dabb7d3bbbbe5058c77c49718035c506e66c0a8",
+      "mode": "100644"
+    },
+    {
+      "path": "Sources/BarenCore/Resources/BarenNewTXMetrics.bin",
+      "bytes": 94095,
+      "sha256": "83fa72550b0b85f2d423b6753e529dc7f51bab27fadbbaacc1e592ffa8c5020c",
       "mode": "100644"
     },
     {
@@ -4786,8 +4810,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 4826,
-      "sha256": "f3c226b54bdce536824c72dd7e1a3e52a0a855c9bbb6b8a94743f1c37541655b",
+      "bytes": 4963,
+      "sha256": "b4f622409fc7b11d9c2624534c894a660ebc58a13035e289d1271e4400ab8ca3",
       "mode": "100644"
     },
     {
@@ -6174,6 +6198,12 @@
       "path": "Tests/BarenCoreTests/NativeShiftedParagraphTests.swift",
       "bytes": 4734,
       "sha256": "27b3f7f52f5b11f71d2a3f7ac73cb0c565977d79fa4439f1866bdde116b503c5",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NewTXMetricsTests.swift",
+      "bytes": 2186,
+      "sha256": "ff4414b40be1050634b7ce135a504bfc3e661203d0a65b1c0bd72ef3b29b75d6",
       "mode": "100644"
     },
     {
@@ -37266,6 +37296,12 @@
       "path": "Tools/build_metrics.py",
       "bytes": 1647,
       "sha256": "de2c44d93a467011e0c191b1e1dfa9cea04147f66cdc5e720601624a5e1a4fbf",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/build_newtx_metrics.py",
+      "bytes": 2376,
+      "sha256": "75b43b51b2e4417771e3670f28d8b77fd6b85f58ebbcc40fd858f4c4d51480b9",
       "mode": "100644"
     },
     {

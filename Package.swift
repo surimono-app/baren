@@ -28,7 +28,7 @@ let package = Package(
         ),
         .target(
             name: "BarenHTMLAssets", path: "Sources/BarenCore/Resources",
-            exclude: ["barenroman.tfm", "barenbold.tfm", "barenslanted.tfm", "cmcsc10.tfm", "BarenCompanionMetrics.bin"] + mathMetrics + textMetrics, resources: htmlAssets.map { .process($0) }
+            exclude: ["barenroman.tfm", "barenbold.tfm", "barenslanted.tfm", "cmcsc10.tfm", "BarenCompanionMetrics.bin", "BarenNewTXMetrics.bin"] + mathMetrics + textMetrics, resources: htmlAssets.map { .process($0) }
         ),
         .executableTarget(name: "BarenWasm", dependencies: ["BarenCore"]),
         .executableTarget(name: "BarenCLI", dependencies: ["BarenCore"], resources: [.process("Resources/webkit_pdf.py"), .process("Resources/harfbuzz_shape.py")]),
