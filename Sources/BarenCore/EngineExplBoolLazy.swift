@@ -17,6 +17,11 @@ extension EngineJob {
       \if_predicate:w
         \bool_if:nTF{#1}{\c_true_bool}{\bool_if_p:n{#2}}
         \prg_return_true:\else:\prg_return_false:\fi:}
+    \ExplSyntaxOff
+    """#
+
+    static let explPredicateDefinitions = #"""
+    \ExplSyntaxOn
     \quark_new:N\q__bool_recursion_tail
     \quark_new:N\q__bool_recursion_stop
     \long\def\__bool_use_i_delimit_by_q_recursion_stop:nw#1#2\q__bool_recursion_stop{#1}

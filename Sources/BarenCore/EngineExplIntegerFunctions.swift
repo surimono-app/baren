@@ -14,14 +14,6 @@ extension EngineJob {
     \let\if_int_compare:w\tex_ifnum:D
     \let\__int_sep:\right
     \use:nn{\cs_new_eq:NN\exp_stop_f:}{~}
-    % l3prg: the skipped brace changes alignment depth. Its opposite
-    % is read as character code zero and never opens a TeX group.
-    \group_begin:
-      \catcode`\^^@=2~
-      \cs_new:Npn\group_align_safe_begin:{\exp:w\if_false:{\fi:`^^@\exp_stop_f:}
-      \catcode`\^^@=1~
-      \cs_new:Npn\group_align_safe_end:{\exp:w`^^@\if_false:}\fi:\exp_stop_f:}
-    \group_end:
     \long\def\prg_break:#1\prg_break_point:{}
     \prg_set_conditional:Npnn\int_compare:nNn#1#2#3{p,T,F,TF}{
       \if_int_compare:w\__int_eval:w#1#2\__int_eval:w#3\__int_eval_end:
@@ -67,6 +59,19 @@ extension EngineJob {
       #1#2##1{#6}
       \int_step_function:nnnN{#3}{#4}{#5}#2
       \prg_break_point:Nn\scan_stop:{\int_gdecr:N\g__kernel_prg_map_int}}
+    \ExplSyntaxOff
+    """#
+
+    static let explAlignmentGroupDefinitions = #"""
+    \ExplSyntaxOn
+    % l3prg: the skipped brace changes alignment depth. Its opposite
+    % is read as character code zero and never opens a TeX group.
+    \group_begin:
+      \catcode`\^^@=2~
+      \cs_new:Npn\group_align_safe_begin:{\exp:w\if_false:{\fi:`^^@\exp_stop_f:}
+      \catcode`\^^@=1~
+      \cs_new:Npn\group_align_safe_end:{\exp:w`^^@\if_false:}\fi:\exp_stop_f:}
+    \group_end:
     \ExplSyntaxOff
     """#
 }

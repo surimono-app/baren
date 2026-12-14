@@ -18,6 +18,24 @@ final class BibTeXTests: XCTestCase {
     ITERATE {emit}
     """#
 
+    // The PageDocument hash includes the source of generated punctuation.
+    // Adding format helpers must leave existing kernel mappings intact.
+    func testCitationPunctuationKeepsItsSourceMap() throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \makeatletter\@tempswafalse\@biblabel{7}\@cite{8}{}\makeatother
+        \end{document}
+        """#
+        let document = try Baren.compile(entry: "main.tex", files: ["main.tex": source],
+                                         fontProfile: .computerModern)
+        let runs = document.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.text).joined(), "[7][8]")
+        let points = runs.compactMap(\.source).filter { $0.file == "<Baren kernel>" }
+        XCTAssertEqual(points.map(\.line), [5969, 5969, 5970, 5970])
+        XCTAssertEqual(points.map(\.column), [18, 21, 16, 40])
+    }
+
     func testStyleProgramSelectsFieldsAndSortOrder() throws {
         let files = ["db.bib":database, "custom.bst":style]
         let result = try BarenBibTeX.generate(auxiliary: aux, files: files)

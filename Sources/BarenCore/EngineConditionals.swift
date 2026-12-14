@@ -328,7 +328,16 @@ extension EngineJob {
         \def\@gnewline#1{\ifvmode\@nolnerr\else
           \unskip\reserved@e{\reserved@f#1}\nobreak\hfil\break\fi}
         """#
-        let formatDefinitions = [definitions, EngineJob.standardClassDefinitions,
+        // Templates use token-list replacement during format initialization.
+        // Load its prerequisites before the first declaration, in a separate
+        // source so the rest of the kernel keeps its saved line numbers.
+        let classes = EngineJob.standardClassDefinitions
+        let prelude = definitions + "\n" + classes.beforeTemplates
+        let listSupport = [
+            EngineJob.explAlignmentGroupDefinitions, EngineJob.explTokenListEqualityDefinitions,
+            EngineJob.explPredicateDefinitions, EngineJob.explTokenListReplacementDefinitions,
+        ].joined(separator: "\n")
+        let formatDefinitions = [classes.fromTemplates,
             EngineJob.runningMarkDefinitions, EngineJob.formatMathDefinitions,
             EngineJob.fixedFontDefinitions, EngineJob.indexDefinitions,
             EngineJob.bibliographyDefinitions, EngineJob.includeDefinitions,
@@ -342,11 +351,18 @@ extension EngineJob {
             EngineJob.displayLinesDefinitions, EngineJob.deferredFloatPageDefinitions,
             EngineJob.addPenaltyDefinitions, EngineJob.marginFloatDefinitions,
             leaderFills, shipout, textFamilies, lineBreaks, EngineJob.explBoxDefinitions,
-            EngineJob.explTokenListMappingDefinitions].joined(separator: "\n")
-        let reader = TeXReader(file: "<Baren kernel>", text: formatDefinitions)
-        kernel.frames.append(TeXFrame(reader, restoreAt: nil))
-        while let token = try kernel.raw() {
-            if try !kernel.expandOne(token) { try kernel.execute(token) }
+            EngineJob.explTokenListMappingDefinitions, EngineJob.explSequenceListDefinitions,
+        ].joined(separator: "\n")
+        let templateLine = prelude.utf8.reduce(2) { $1 == 10 ? $0 + 1 : $0 }
+        for reader in [
+            TeXReader(file: "<Baren kernel>", text: prelude),
+            TeXReader(file: "<Baren expl3 list support>", text: listSupport),
+            TeXReader(file: "<Baren kernel>", text: formatDefinitions, firstLine: templateLine),
+        ] {
+            kernel.frames.append(TeXFrame(reader, restoreAt: nil))
+            while let token = try kernel.raw() {
+                if try !kernel.expandOne(token) { try kernel.execute(token) }
+            }
         }
         var floatList: [TeXToken] = []
         for index in 0..<52 {

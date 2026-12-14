@@ -22,6 +22,11 @@ extension EngineJob {
         \prg_return_false:
       \fi:}
     \prg_generate_conditional_variant:Nnn\tl_if_eq:Nn{c}{TF,T,F}
+    \ExplSyntaxOff
+    """#
+
+    static let explTokenListEqualityDefinitions = #"""
+    \ExplSyntaxOn
     \tl_new:N\l__tl_internal_a_tl
     \prg_new_protected_conditional:Npnn\tl_if_eq:nn#1#2{T,F,TF}{
       \group_begin:
