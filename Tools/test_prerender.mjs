@@ -84,6 +84,23 @@ test('a fixed-sheet print host can supply its own matching paper', async () => {
   }
 });
 
+test('fit-to-width hosts get a printable sheet without an extra fragment', async () => {
+  const sp = mm => Math.round(mm * 72.27 / 25.4 * pt);
+  for (const [w, h, expected] of [[148,210,525], [105,148,372], [210,148,744]]) {
+    const paper = {widthSP:sp(w), heightSP:sp(h), runs:[]};
+    const hostPrint = {widthBP:w*72/25.4, heightBP:h*72/25.4, pixelsPerPoint:1.25};
+    const data = wrap({...doc, pages:[paper, paper]});
+    const host = await prerenderHTML(data, {hostPrint});
+    const [width, height] = [w,h].map(mm => Math.floor(mm*72/25.4*1.25));
+    assert.ok(host.includes('width:' + width + 'px!important;height:' + height + 'px!important}'));
+    const rule = host.match(/@media print\{#pages \.page\{width:(\d+)px!important\}\}/);
+    assert.equal(rule ? Number(rule[1]) : width, expected);
+    assert.ok(height * w <= expected * h);
+    assert.equal(Boolean(rule), height * w > width * h);
+    assert.doesNotMatch(await prerenderHTML(data), /@media print\{#pages \.page\{width:/);
+  }
+});
+
 test('hdvips uses final byte names, sheet coordinates and separate fragment ids', async () => {
   const carrier = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});
   const target = nameHex => carrier({kind:'destination', nameHex});

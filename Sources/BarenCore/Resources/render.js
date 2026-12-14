@@ -178,13 +178,19 @@
       throw new Error("Host paper does not match the document");
     }
     const width = Math.floor(widthBP * pixelsPerPoint), height = Math.floor(heightBP * pixelsPerPoint);
-    if (![width, height].every(x => Number.isSafeInteger(x) && x > 0 && x <= 2 ** 24)) {
+    // A fit-to-width host paginates against the scaled height. Independent
+    // flooring can make the sheet taller than the paper at that scale
+    // (524 x 744 on 148 x 210 mm), inserting an extra blank sheet. Round
+    // the print width up only when needed. Never crop the SVG's bottom.
+    const printWidth = height * widthBP > width * heightBP ? Math.ceil(widthBP * pixelsPerPoint) : width;
+    if (![width, height, printWidth].every(x => Number.isSafeInteger(x) && x > 0 && x <= 2 ** 24)) {
       throw new Error("Invalid host print dimensions");
     }
     // Retain the SVG coordinates, selected fonts and print-only glyphs.
     // Only this document's sheets change size. Inline styles stay intact.
     paper.style.textContent = paper.fontCSS + "#pages .page{page:auto!important;width:" +
-      width + "px!important;height:" + height + "px!important}";
+      width + "px!important;height:" + height + "px!important}" +
+      (printWidth === width ? "" : "@media print{#pages .page{width:" + printWidth + "px!important}}");
     return paper.count;
   }
   function restoreDocumentPaper() {

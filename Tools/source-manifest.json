@@ -4504,8 +4504,8 @@
     },
     {
       "path": "Sources/BarenCore/Resources/render.js",
-      "bytes": 31551,
-      "sha256": "a22d910c1b6d789ea5f061daf0cc4c4fb161cbbbf39cdd5d0cec3c5f5cdd7862",
+      "bytes": 32068,
+      "sha256": "47c369763f8faea79bcc7740c70bdcfcc7bcd0cf5f6e9a8dec5980c7d69f4b44",
       "mode": "100644"
     },
     {
@@ -35146,8 +35146,8 @@
     },
     {
       "path": "Tools/test_prerender.mjs",
-      "bytes": 38113,
-      "sha256": "1a388bf3d4de4d19b58f340a24f598d4b6bec02fecea465196aa063367b43df1",
+      "bytes": 39118,
+      "sha256": "193e987832972bf138717e63375bc5f7c12ad235870ad02ff64f04e62a3372ff",
       "mode": "100644"
     },
     {
