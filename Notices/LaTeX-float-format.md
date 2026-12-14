@@ -2,6 +2,8 @@
 
 The TeX float and caption macros in `EngineFloats.swift`, and the post-heading hooks and format-date comparisons in `EngineStandardClasses.swift`, are Baren ports of definitions in LaTeX base's `latex.ltx`. Their original sources include `ltfloat.dtx`, `ltboxes.dtx`, `ltsect.dtx`, and `ltclass.dtx`. Baren's float definitions call its Swift page builder. Baren maintains these modifications and is the contact for changes and bug reports.
 
+The class-specific `\@setnobreak` and `\outer@nobreak` behavior is adapted from `ltfloat.dtx`. Baren closes any paragraph started by the final action before leaving the simulated float box group. The stock reset continues to use the ordinary font and minipage setup.
+
 The upstream copyright statement is Copyright (C) 1993–2025 The LaTeX Project and any individual authors listed elsewhere in the original file. Definitions ported from these sources retain the LaTeX Project Public License 1.3c or later.
 
 - [Complete LaTeX base distribution](https://ctan.org/pkg/latex-base)

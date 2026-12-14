@@ -30,6 +30,17 @@ public struct FloatPlacement: Sendable {
 }
 
 extension EngineJob {
+    // A real float closes a vbox. If the saved action starts a paragraph,
+    // finish it before the simulated box group restores the outer baseline.
+    static let floatNoBreakDefinitions = #"""
+    \let\outer@nobreak\@empty
+    \def\@setnobreak{%
+      \if@nobreak
+        \let\outer@nobreak\@nobreaktrue
+        \@nobreakfalse
+      \fi}
+    """#
+
     static let floatDefinitions = #"""
     \def\@floatplacement{\global\@topnum\c@topnumber
       \global\@toproom\topfraction\@colht
@@ -45,7 +56,7 @@ extension EngineJob {
       \def\f@depth{1sp}}
     \def\@float#1{\baren@float{#1}}
     \def\@dblfloat{\if@twocolumn\expandafter\baren@spanningfloat\else\expandafter\@float\fi}
-    \def\end@float{\par\@minipagefalse\endgroup\baren@endfloat}
+    \def\end@float{\par\@minipagefalse\outer@nobreak\ifhmode\@@par\fi\endgroup\baren@endfloat}
     \let\end@dblfloat\end@float
     \def\caption{\baren@checkcaption\refstepcounter\@captype\@dblarg{\@caption\@captype}}
     \long\def\@caption#1[#2]#3{\par

@@ -42,6 +42,38 @@ extension EngineJob {
         try push(symbolList(value, point, rawUTF8: key.spelling == .utf8ControlName))
     }
 
+    // Read an Id record with ordinary spaces even under ExplSyntaxOn.
+    // The catcode change ends before the caller's description is installed.
+    static let explFileIDDefinitions = #"""
+    \ExplSyntaxOn
+    \protected\long\def\GetIdInfo{
+      \tl_clear_new:N\ExplFileDescription
+      \tl_clear_new:N\ExplFileDate
+      \tl_clear_new:N\ExplFileName
+      \tl_clear_new:N\ExplFileExtension
+      \tl_clear_new:N\ExplFileVersion
+      \begingroup\catcode32=10\relax
+      \expandafter\endgroup\__baren_id_record:w}
+    \protected\long\def\__baren_id_record:w$#1$#2{
+      \tl_set:Nn\ExplFileDescription{#2}
+      \str_if_eq:nnTF{#1}{Id}{
+        \tl_set:Nn\ExplFileName{[unknown]}
+        \tl_set:Nn\ExplFileExtension{[unknown~extension]}
+        \tl_set:Nn\ExplFileVersion{-1}
+        \tl_set:Nn\ExplFileDate{0000/00/00}
+      }{\__baren_id_fields:w#1~\s__file_stop}}
+    \protected\long\def\__baren_id_fields:w#1~#2.#3~#4~#5~#6\s__file_stop{
+      \tl_set:Nn\ExplFileName{#2}
+      \tl_set:Nn\ExplFileExtension{#3}
+      \tl_set:Nn\ExplFileVersion{#4}
+      \str_if_eq:nnTF{#4}{-1}
+        {\tl_set:Nn\ExplFileDate{0000/00/00}}
+        {\__baren_id_date:w#5-0-0-\s__file_stop}}
+    \protected\long\def\__baren_id_date:w#1-#2-#3-#4\s__file_stop{
+      \tl_set:Nn\ExplFileDate{#1/#2/#3}}
+    \ExplSyntaxOff
+    """#
+
     static let explIODefinitions = #"""
     \ExplSyntaxOn
     \let\tex_immediate:D\immediate

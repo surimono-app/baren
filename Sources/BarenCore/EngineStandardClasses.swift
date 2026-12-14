@@ -5,6 +5,12 @@
 // pdfLaTeX. A count alias has to share storage with e.g. \count193, including
 // assignment, grouping, expansion and arithmetic on either spelling.
 extension EngineJob {
+    // The older class interface takes a baseline, a legacy font command and
+    // the NFSS size. LaTeX passes only the baseline and size to the live selector.
+    static let legacySizeDefinitions = #"""
+    \def\@setsize#1#2#3#4{\@setfontsize#1{#4}{#2}}
+    """#
+
     static let mathScriptAliasDefinitions = #"""
     \let\sp=^
     \let\sb=_
