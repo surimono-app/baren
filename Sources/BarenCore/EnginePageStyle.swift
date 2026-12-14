@@ -267,6 +267,10 @@ extension EngineJob {
                 guard let self else { throw BarenError("Float deferral outside its document") }
                 try self.deferNativeFloatRegister(register, at: source)
             }
+            pageProbe?.requireStockFloatOutput = { [weak self] held, vertical, source in
+                guard let self else { throw BarenError("Float output outside its document") }
+                try self.requireStockFloatOutput(held: held, vertical: vertical, at: source)
+            }
             pageProbe?.admitInTextFloatRegister = { [weak self] register, previous in
                 guard let self else { throw BarenError("Float placement outside its document") }
                 try self.admitInTextFloatRegister(register, after: previous)

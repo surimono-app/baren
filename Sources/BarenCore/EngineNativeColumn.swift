@@ -70,10 +70,6 @@ extension EngineJob {
     // instead return their registers through the actual macro program.
     func releaseNativeFloatRegisters(_ registers: [NativeFloatRegister], inText: [NativeFloatRegister]) throws {
         guard !registers.isEmpty else { return }
-        if !inText.isEmpty {
-            try requireInTextFloatRegisters(inText)
-            setTokenMacro("@midlist", [], global: true)
-        }
         guard case .macro(let free)? = getMeaning(controlToken("@freelist")),
               free.prefix.isEmpty, free.delimiters.isEmpty, free.optionalFirst == nil,
               free.documentArguments == nil, !free.isOuter,
@@ -86,7 +82,12 @@ extension EngineJob {
                 throw fail("A pending float register is occupied or already free")
             }
         }
-        setTokenMacro("@freelist", try free.body.tokens(in: self) + registers.flatMap(\.tokens), global: true)
+        let released = try free.body.tokens(in: self) + registers.flatMap(\.tokens)
+        if !inText.isEmpty {
+            try requireInTextFloatRegisters(inText)
+            setTokenMacro("@midlist", [], global: true)
+        }
+        setTokenMacro("@freelist", released, global: true)
     }
 
     func exposeDeferredFloats(_ queues: NativeFloatQueues, boxes: [StoredHorizontalBox],

@@ -833,6 +833,7 @@ struct ParagraphLayout {
     private var capturingColumnHeading: SourcePoint?
     @PendingMaterial private var columnHeading: (page: BarenPage, height: Int64, writes: [Int], marks: [ColumnMark])?
     private var deferredFloats: [TypesetFloat] = []
+    var requireStockFloatOutput: ((Bool, Bool, SourcePoint) throws -> Void)?
     var admitInTextFloatRegister: ((NativeFloatRegister, [NativeFloatRegister]) throws -> Void)?
     var releaseStockFloatRegisters: (([NativeFloatRegister], [NativeFloatRegister]) throws -> Void)?
     var deferStockFloatRegister: ((NativeFloatRegister, SourcePoint) throws -> Void)?
@@ -3097,6 +3098,15 @@ struct ParagraphLayout {
            NativeColumnMaterial.operations(in: originalNodes) != Array((pendingIO[index] ?? []).prefix(cut.writes)) {
             originalNodes.append(.unsupported("The selected column's in-text float writes do not match the page"))
         }
+        if !inTextRegisters.isEmpty {
+            let selected = originalNodes.compactMap { node -> Int? in
+                if case .inTextFloat(let box) = node { return box.register.number }
+                return nil
+            }
+            if selected != inTextRegisters.map(\.number) {
+                originalNodes.append(.unsupported("An in-text float outside the selected column is unsupported"))
+            }
+        }
         // Transfer only the selected source destinations to the output
         // routine. Material after the cut is still pending.
         let destinations = pages[index].anchors.prefix(cut.anchors).dropFirst(nativeFramePrefix?.anchors ?? 0).map(\.id)
@@ -3352,6 +3362,9 @@ struct ParagraphLayout {
             try setDimension("maxdepth", customOutput.maximumDepth)
             verticalPageSize = customOutput.verticalPageSize
             customOutputAt = customOutput.customOutputAt
+            // The live make-column program already returned the registers.
+            // Do not release them again or charge their height to a later page.
+            resetInTextFloats()
             // fire_up changes the page list, not the surrounding vertical
             // nest's prev_depth. The routine has its own internal sentinel.
             previousDepthOverride = savedPreviousDepth
@@ -3948,12 +3961,16 @@ struct ParagraphLayout {
         columnLimits = columnWidth == nil ? nextLimits : nextLimits?.forColumn(height: bodyColumnHeight)
         topFloats.removeAll(keepingCapacity: true)
         bottomFloats.removeAll(keepingCapacity: true)
-        inTextKinds.removeAll(keepingCapacity: true)
-        inTextRegisters.removeAll(keepingCapacity: true)
-        inTextFloatHeight = 0
+        resetInTextFloats()
         topReserve = 0
         bottomReserve = 0
         reconsiderFloats = true
+    }
+
+    private mutating func resetInTextFloats() {
+        inTextKinds.removeAll(keepingCapacity: true)
+        inTextRegisters.removeAll(keepingCapacity: true)
+        inTextFloatHeight = 0
     }
 
     private mutating func ensurePage(preparingFloats: Bool = true) throws {
@@ -7081,6 +7098,12 @@ extension ParagraphLayout {
 
         try ensurePage()
         let page = pages.count - 1
+        if customOutputAt != nil, applyNativeCustomOutput != nil {
+            guard let requireStockFloatOutput, p.register != nil, columnFootnotes.isEmpty else {
+                throw EngineDiagnostic(point: box.source, reason: "A custom in-text float needs a single-column register without pending insertions")
+            }
+            try requireStockFloatOutput(preceding != nil, verticalCall, box.source)
+        }
         let gap = hasBody ? p.inTextSep.widthSP : max(0, firstBaselineOffset - box.height)
         let y = priorBottom + pendingVerticalWidth + gap
         let cut = currentCut()

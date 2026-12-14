@@ -1209,8 +1209,9 @@ extension EngineJob {
             // before a following expansion can observe the old flag.
             let noBreak = sameMeaning(controlToken("if@nobreak"), controlToken("iftrue"))
             emit(.endFloat(noBreak: noBreak))
-            // A vertical call also publishes @midlist and outputpenalty
-            // immediately. Horizontal calls stay attached to their line.
+            // Synchronize live single-column registers. The layout admits
+            // vertical calls now, but keeps inline calls on their line.
+            // Builtin and two-column floats do not reserve TeX registers.
             if noBreak || (!usesBuiltinDocumentClass && !inTwoColumns) { try advanceLayoutProbe() }
         case "baren@checkcaption":
             if sameMeaning(controlToken("@captype"), controlToken("@undefined")) { throw fail("Caption outside a float") }
