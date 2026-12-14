@@ -7,7 +7,7 @@ from build_newtx_display import checked_sources, physical_font
 from build_newtx_metrics import metric_record
 from render_pages import export, local_display
 from unittest.mock import patch
-from newtx_catalog import BYTE_COUNT, checked_catalog, load_catalog
+from newtx_catalog import BYTE_COUNT, SHA256, checked_catalog, load_catalog
 
 
 class NewTXDisplayTests(unittest.TestCase):
@@ -45,6 +45,13 @@ class NewTXDisplayTests(unittest.TestCase):
     def testFontMapCannotSupplyAnUnrepresentedTransformation(self):
         with self.assertRaisesRegex(ValueError, "Unsupported font map"):
             physical_font({}, {"demo": {'demo Demo ".5 SlantFont" <demo.pfb'}}, "demo")
+
+    def testExportersPinTheSameIdentity(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("Sources/BarenCore/NewTXDisplayCatalog.swift", "Tools/prerender.mjs"):
+            code = (root / name).read_text(encoding="utf-8")
+            self.assertIn(SHA256, code)
+            self.assertIn(str(BYTE_COUNT), code.replace("_", ""))
 
     def testCatalogIdentityIsRequiredBeforeParsing(self):
         with self.assertRaisesRegex(ValueError, "Unexpected NewTX"):

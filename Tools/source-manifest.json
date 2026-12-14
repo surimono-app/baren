@@ -718,8 +718,8 @@
     },
     {
       "path": "Notices/NewTX.md",
-      "bytes": 5101,
-      "sha256": "523c33e57a2c3886785a495f18bae28739ba0e6bde59079e549d9e2539ce70e9",
+      "bytes": 5424,
+      "sha256": "effd05e1cf7923d52bf8dcde20be1762a65a67ac4efec18a55cfd9b24a5a431e",
       "mode": "100644"
     },
     {
@@ -37600,8 +37600,8 @@
     },
     {
       "path": "Tools/test_newtx_display.py",
-      "bytes": 4670,
-      "sha256": "b56c2940fec99b38fec938fa82b3726e5905d36de4be4035c7944ee73618ff2c",
+      "bytes": 5036,
+      "sha256": "4b45d3430071b928f969f3c3bc39495970f23846ecd4681bed46ba9575e886e5",
       "mode": "100644"
     },
     {
@@ -38208,6 +38208,12 @@
       "path": "Tools/verify_native_shifted_paragraphs.py",
       "bytes": 4048,
       "sha256": "253b927c1c2447097eb4879df3b480e16a1be21245a9beb341b824eefee7580a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/verify_newtx_export.py",
+      "bytes": 4105,
+      "sha256": "828c2edff2df477c6f207b37257ffaa236785f256d50e91737adb4e2e5946a77",
       "mode": "100644"
     },
     {

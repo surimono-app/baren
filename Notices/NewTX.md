@@ -78,6 +78,14 @@ Swift callers can use `NewTXDisplayCatalog(data:)` and
 `Baren.html(document, newTX: catalog)`. The catalog enables display only.
 It supplies neither a LaTeX installation nor new commands to the compiler.
 
+To compare the exported glyphs and static HTML from Swift and Python,
+use a native CLI and Node.js. The check also verifies that failed exports
+preserve the last successful build. It uses a temporary directory.
+
+```sh
+python3 Tools/verify_newtx_export.py --cli /path/to/baren --newtx-catalog /path/to/newtx-local.json
+```
+
 **Keep this catalog local.** The source fonts carry separate notices, including
 GUST, GPL and other terms. The generated catalog and HTML using it contain
 font data. Check the original package and individual font notices before
