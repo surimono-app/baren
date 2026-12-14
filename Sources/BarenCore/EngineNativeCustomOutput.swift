@@ -144,6 +144,7 @@ extension EngineJob {
             case let .color(color, point): prefix.append((.color(color), point))
             case .destination: throw fail("Returning a destination from a custom output routine is unsupported")
             case let .positionedSpecial(value, point): prefix.append((.positionedSpecial(value), point))
+            case .pageSpecial(let value): prefix.append((value.mark, value.source))
             case .pgfDeclaration(let special): prefix.append((.pgf(special), special.source))
             default:
                 // Returning a box, glue or penalty can reenter output before

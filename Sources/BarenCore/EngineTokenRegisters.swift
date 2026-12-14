@@ -184,6 +184,7 @@ extension EngineJob {
         if index == Self.outputRegister {
             let standard = try Self.formatOutputRoutine.get()
             let customAt = tokens.elementsEqual(standard, by: { $0.symbol == $1.symbol }) ? nil : token.point
+            if customAt == nil { restoreUnboxedPageSpecials() }
             let resumed = customAt == nil && explicitOutput.hasPending ? try takeExplicitPageForStandardOutput() : nil
             state.customOutputAt = customAt
             if global { for i in saved.indices { saved[i].customOutputAt = customAt } }

@@ -57,6 +57,31 @@ enum MathSpace {
     case control
 }
 
+// A whatsit occupies a place in the math list but is not a noad. Keep
+// the validated data out of the formula string. Only an index is inserted
+// there, and only the selected mathchoice branch reaches the backend.
+enum DeferredMathOperation: Equatable, Sendable {
+    case stream(id: Int, savesPosition: Bool)
+    case emptySpecial
+    indirect case hyperref(DVIHyperrefSpecial)
+    indirect case paper(DVIPaperSpecial)
+    indirect case view(DocumentViewSpecial)
+
+    func rule(at x: Int64) -> MathRule {
+        var rule = MathRule(xSP: x, ySP: 0, widthSP: 0, heightSP: 0)
+        switch self {
+        case let .stream(id, savesPosition):
+            rule.deferredIO = id
+            rule.savesPosition = savesPosition
+        case .emptySpecial: rule.dviEmptySpecial = .empty
+        case .hyperref(let special): rule.dviHyperref = special
+        case .paper(let paper): rule.dviPaper = paper
+        case .view(let view): rule.documentView = view
+        }
+        return rule
+    }
+}
+
 indirect enum MathItem {
     case glyph(UInt8), symbol(MathSymbol), group([MathItem]), style(MathStyle)
     case choice([[MathItem]])
@@ -74,7 +99,7 @@ indirect enum MathItem {
     case delimited(MathDelimiterCode, [MathItem], MathDelimiterCode)
     case rule(width: Int64, height: Int64, depth: Int64)
     case space(MathSpace), penalty(Int64), discretionary(DiscretionaryLists)
-    case deferredIO(DeferredMathOperation)
+    case whatsit(DeferredMathOperation)
 
     func mathCharacter(includingScripts: Bool) -> (Int, UInt8)? {
         switch self {
@@ -193,7 +218,7 @@ struct MathParser {
                 if name == "barenio" {
                     let index = try mathCode(maximum: 65_535)
                     guard deferredOperations.indices.contains(index) else { throw error("Unknown deferred math operation") }
-                    list.append(.deferredIO(deferredOperations[index]))
+                    list.append(.whatsit(deferredOperations[index]))
                     continue
                 }
                 if name == "penalty" {

@@ -1,4 +1,49 @@
+// These driver instructions take effect in final shipout order. Preserve
+// their source and identity through vsplit, unboxing and output routines.
+enum VerticalPageSpecial: Sendable {
+    case paper(DVIPaperSpecial)
+    case view(DocumentViewSpecial)
+
+    var source: SourcePoint {
+        switch self {
+        case .paper(let value): return value.source
+        case .view(let value): return value.source
+        }
+    }
+
+    var event: EngineEvent {
+        switch self {
+        case .paper(let value): return .dviPaperSpecial(value, value.source)
+        case .view(let value): return .documentViewSpecial(value, value.source)
+        }
+    }
+
+    var mark: LayoutMark {
+        switch self {
+        case .paper(let value): return .dviPaper(value)
+        case .view(let value): return .documentView(value)
+        }
+    }
+}
+
 extension EngineJob {
+    func pageSpecial(_ payload: String, at source: SourcePoint) throws -> VerticalPageSpecial? {
+        if let paper = try dviPaperSpecial(payload, at: source) {
+            guard !isPackingRunningHead else {
+                throw fail("A papersize special inside a running head is unsupported", at: source)
+            }
+            guard engineProfile.usesPDFTeXPrimitives else {
+                throw fail("Direct papersize special requires the latex or pdflatex profile", at: source)
+            }
+            return .paper(paper)
+        }
+        if let view = try DocumentViewSpecial.parse(payload, at: source)
+            ?? DocumentViewSpecial.parseEmptyCatalogPut(payload, at: source) {
+            return .view(view)
+        }
+        return nil
+    }
+
     // Measure a zero-width carrier without reserving the name on the
     // physical page. Only the occurrence that actually ships owns it.
     func verticalDestinationMaterial(_ name: String, at source: SourcePoint) -> StoredHorizontalBox {
@@ -11,9 +56,13 @@ extension EngineJob {
     }
 
     func verticalSpecialMaterial(_ value: PositionedDVISpecial, at source: SourcePoint) -> StoredHorizontalBox {
+        verticalMarkerMaterial(.positionedSpecial(value, source), at: source)
+    }
+
+    func verticalMarkerMaterial(_ event: EngineEvent, at source: SourcePoint) -> StoredHorizontalBox {
         let id = allocateBoxID()
         emit(.beginBoxMeasurement(source))
-        emit(.positionedSpecial(value, source))
+        emit(event)
         emit(.storeMeasuredBox(id))
         return StoredHorizontalBox(id: id, mathDirection: innerMathList != nil,
                                    material: id, writes: [], width: 0, height: 0, depth: 0)

@@ -41,6 +41,29 @@ final class InlineMathBreakTests: XCTestCase {
         XCTAssertEqual(lines(grouped), ["A+", "B+C+", "D=E"])
     }
 
+    func testSpecialStartsTheNewLineAndProtectsFollowingMathSpace() throws {
+        // pdfTeX, cmr10. The automatic penalty precedes the special. The
+        // following thick/medium mu glue then survives line-start trimming.
+        for (op, space) in [("=", Int64(182_040)), ("+", Int64(145_632))] {
+            let page = try typeset("$A" + op + #"\special{}B$"#, width: 100,
+                                   options: #"\relpenalty=-10000\binoppenalty=-10000 "#)
+            XCTAssertEqual(lines(page), ["A" + op, "B"])
+            let marker = try XCTUnwrap(page.rules.first { $0.dviEmptySpecial != nil })
+            XCTAssertEqual(marker.xSP, page.runs.first?.xSP)
+            XCTAssertEqual(marker.ySP, page.runs.last?.ySP)
+            XCTAssertEqual(marker.xSP + space, page.runs.last?.xSP)
+        }
+    }
+
+    func testSpecialInterruptsAnOtherwiseAdjacentLigature() throws {
+        let joined = try typeset(#"$\mathrm{fi}$"#)
+        let split = try typeset(#"$\mathrm{f\special{}i}$"#)
+        XCTAssertEqual(joined.runs.compactMap(\.texSlot), [12])
+        XCTAssertEqual(split.runs.compactMap(\.texSlot), [102, 105])
+        let marker = try XCTUnwrap(split.rules.first { $0.dviEmptySpecial != nil })
+        XCTAssertEqual(marker.xSP, split.runs.last?.xSP)
+    }
+
     func testExplicitPenaltyDiscardsFollowingSpacesAndSurround() throws {
         let explicit = try typeset(#"$A=\penalty-10000\kern2pt\mskip3mu B+C$"#, width: 100)
         XCTAssertEqual(lines(explicit), ["A=", "B+C"])

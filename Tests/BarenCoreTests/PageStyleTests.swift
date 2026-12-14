@@ -24,6 +24,25 @@ final class PageStyleTests: XCTestCase {
         XCTAssertEqual(doc.pages.last?.runs.filter { $0.role == "body" }.map(\.text).joined(),"Page-V")
     }
 
+    func testBoxMeasurementRestoresLocalPageNumberFormats() throws {
+        let doc = try compile(#"""
+        \pagestyle{plain}\pagenumbering{roman}
+        \setbox0=\hbox{\def\thepage{X}\setbox2=\hbox{\def\thepage{Y}\thepage}\thepage\box2\thepage}
+        \setbox2=\hbox{\let\thepage\relax Discard}
+        \noindent\box0 A\thepage
+        """#)
+        XCTAssertEqual(footers(doc), ["i"])
+        XCTAssertEqual(doc.pages[0].runs.filter { $0.role == "body" }.map(\.text).joined(), "XYXAi")
+    }
+
+    func testGlobalPageFormatInADiscardedBoxStillAffectsShipout() throws {
+        let doc = try compile(#"\pagestyle{plain}\setbox0=\hbox{\pagenumbering{Roman}}\noindent A\thepage\newpage B\thepage"#)
+        XCTAssertEqual(footers(doc), ["I", "II"])
+        XCTAssertThrowsError(try compile(#"\pagestyle{plain}\setbox0=\hbox{\gdef\thepage{G}}\noindent A"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Custom page-number expansion"), String(describing: $0))
+        }
+    }
+
     func testScopedPageRegisterIsGloballyAdvancedByShipout() throws {
         let doc = try compile(#"""
         \makeatletter\let\P\c@page\makeatother

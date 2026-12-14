@@ -280,6 +280,7 @@ extension EngineJob {
     }
 
     func flushCurrentOutput(at source: SourcePoint) throws {
+        restoreUnboxedPageSpecials()
         var transferFloats = false
         guard !explicitOutput.clearingEmptyPage else {
             throw EngineDiagnostic(point: source, reason: "Nested custom clearpage output is unsupported")
@@ -451,7 +452,7 @@ extension EngineJob {
         let returned = explicitOutput.page
         for node in returned {
             switch node {
-            case .mark, .deferredIO, .color, .positionedSpecial, .pgfDeclaration: break
+            case .mark, .deferredIO, .color, .positionedSpecial, .pageSpecial, .pgfDeclaration: break
             default:
                 throw EngineDiagnostic(point: source, reason: "Page material returned by custom clearpage is unsupported")
             }
@@ -466,6 +467,7 @@ extension EngineJob {
                 try appendStoredVerticalOperation(id, savesPosition: savesPosition, at: point)
             case let .color(instruction, point): emit(.colorSpecial(instruction, point))
             case .positionedSpecial(let value, let source): emit(.positionedSpecial(value, source))
+            case .pageSpecial(let value): emit(value.event)
             case .pgfDeclaration(let special): emit(.pgfSpecial(special, special.source))
             default: break
             }
