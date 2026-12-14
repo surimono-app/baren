@@ -70,6 +70,46 @@ final class StandardSectionTests: XCTestCase {
         }
     }
 
+    func testForwardingOrRestoringTheCompositorPreservesBreaksAndPositions() throws {
+        let base = #"""
+            \textheight=54pt \textwidth=100pt \parskip=0pt
+            \makeatletter
+            \let\secmark\@gobble
+            \let\savedSect\@sect\let\savedStar\@ssect
+            \def\r{\@startsection{sec}{1}{0pt}{2pt}{-4pt}{\bfseries}}
+            """#
+        let forward = #"\def\@sect{\savedSect}\def\@ssect{\savedStar}"#
+        let restore = #"\let\@sect\savedSect\let\@ssect\savedStar"#
+        let body = #"""
+            A\par\s[Short]{Title}First paragraph.\par
+            \s*{Plain}Second paragraph.\par\r{Run}Final paragraph.\par
+            """#
+        func positions(_ setup: String) throws -> [[String]] {
+            let doc = try compile(base + setup + #"\makeatother"#, body)
+            return doc.pages.map { page in
+                page.runs.map { "\($0.text) \($0.role) \($0.xSP) \($0.ySP) \($0.advanceSP)" }
+            }
+        }
+        let original = try positions("")
+        XCTAssertGreaterThan(original.count, 1)
+        XCTAssertEqual(try positions(forward), original)
+        XCTAssertEqual(try positions(forward + restore), original)
+    }
+
+    func testWrappedContentsUseShortTitleAndEvaluateRunInDepthWhenWritten() throws {
+        let writer = #"""
+            \makeatletter
+            \def\addcontentsline#1#2#3{\typeout{TOC=#1/#2/#3}}
+            \makeatother
+            """#
+        let doc = try compile(sectionWrappers + writer, #"""
+            \s[Short]{Long}Body.\par
+            \r[Run]{Head}\setcounter{secnumdepth}{0}Text.\par
+            """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TOC=") },
+                       [#"TOC=toc/sec/\numberline{1}Short"#, "TOC=toc/sec/Run"])
+    }
+
     func testDisplayedSectionPreservesThePreviousSkipAcrossItsPenalty() throws {
         func heading(_ before: String) throws -> Int64 {
             let doc = try compile(#"\parskip=0pt"#, #"\noindent Ag"# + before + #"\s*{Title}After"#)

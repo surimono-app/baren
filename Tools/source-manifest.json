@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 46507,
-      "sha256": "376906dc3ce1c5031a868a7bced362ad332fbf44b35bb463a980120cf4fe5a29",
+      "bytes": 46560,
+      "sha256": "56cb0d06fc93ba9923bdd8bbd7246c3e9056254f9861e4b6287a69828a84fb88",
       "mode": "100644"
     },
     {
@@ -6544,8 +6544,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/StandardSectionTests.swift",
-      "bytes": 16291,
-      "sha256": "59482ce5883ac0f11a02bade1a15e9ea568bba09498aaa4823eae18f0a07151a",
+      "bytes": 18060,
+      "sha256": "e57c3c1f5c31dc35061804e8fbbe8c78e64d148186b0997490301bfa06ced859",
       "mode": "100644"
     },
     {
