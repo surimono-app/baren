@@ -14,8 +14,9 @@ extension EngineJob {
     }
 
     func beginCenter() throws {
+        let atTop = sameMeaning(controlToken("if@minipage"), controlToken("iftrue"))
         emit(.beginCenter(top: glue(.numbered(31)), extra: glue(.numbered(32)),
-                          penalty: try centerPenalty("@beginparpenalty")))
+                          penalty: try centerPenalty("@beginparpenalty"), atTop: atTop))
         try centerParagraphs()
     }
 

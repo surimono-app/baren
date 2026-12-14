@@ -129,7 +129,7 @@ public indirect enum EngineEvent: Sendable {
     case runInHeading(Bool)
     case emptyBox(SourcePoint)
     case centered(Bool)
-    case beginCenter(top: TeXGlue, extra: TeXGlue, penalty: Int64?)
+    case beginCenter(top: TeXGlue, extra: TeXGlue, penalty: Int64?, atTop: Bool)
     case endCenter(penalty: Int64?)
     case beginTabular(padding: Int64, height: Int64, depth: Int64, SourcePoint)
     case beginTextTabular(TextTabularFormat, SourcePoint)

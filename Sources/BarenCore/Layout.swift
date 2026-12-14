@@ -1360,7 +1360,7 @@ struct ParagraphLayout {
                 glueBreakAllowed = true
             }
         case let .centered(value): centered = value
-        case let .beginCenter(top, extra, penalty):
+        case let .beginCenter(top, extra, penalty, atTop):
             // The entry penalty can end a paragraph. Decide whether to add
             // partopsep from the mode before the flush and keep glue orders.
             let fromVertical = !horizontalMode
@@ -1373,7 +1373,7 @@ struct ParagraphLayout {
             // path; its topsep must not replace the heading's after-skip.
             horizontalMode = false
             try drainPendingNativeSourceContributions()
-            if !holdHeadingBreak {
+            if !holdHeadingBreak && !atTop {
                 if let penalty { try insertParagraphPenalty(penalty) }
                 try addVerticalSpace(spacing)
             }
@@ -2673,7 +2673,9 @@ struct ParagraphLayout {
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try drainPendingNativeSourceContributions()
         contributeSpacing()
-        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true)
+        // A float or full-width introduction is a natural vertical box.
+        // Preserve its penalty nodes without firing the outer page builder.
+        let selectedHere = try enclosingLayouts.isEmpty && considerBreak(penalty, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }

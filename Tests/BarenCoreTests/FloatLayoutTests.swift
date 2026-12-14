@@ -18,6 +18,19 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testForcedCenterBoundariesStayInsideTheFloatBox() throws {
+        let source = #"\noindent A\par\begin{figure}[h]\begin{center}B\end{center}\end{figure}\noindent C"#
+        let ordinary = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        let forced = try compile(source, preamble: #"""
+            \makeatletter\topsep=8pt\partopsep=2pt
+            \@beginparpenalty=-10000\relax\@endparpenalty=-10000\relax\makeatother
+            """#)
+        XCTAssertEqual(forced.document.pages.count, 1)
+        XCTAssertEqual(forced.document.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        XCTAssertEqual(forced.document.pages.flatMap(\.runs).map(\.ySP),
+                       ordinary.document.pages.flatMap(\.runs).map(\.ySP))
+    }
+
     func testSpacesBetweenFloatPlacementLetters() throws {
         func compose(_ options: String) throws -> [Int64] {
             let result = try compile("Lead.\\par\\begin{figure}[" + options + "]Box.\\end{figure}Tail.")
