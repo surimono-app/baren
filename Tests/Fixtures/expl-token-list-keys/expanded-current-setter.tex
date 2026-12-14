@@ -1,0 +1,17 @@
+\documentclass{article}
+\ExplSyntaxOn
+\keys_define:nn{probe}{a.tl_set_x:N=\l_target_tl,b.tl_gset_e:c=g_target_tl}
+\let\old_a\tl_set:Nx
+\let\old_b\tl_gset:Ne
+\protected\long\def\tl_set:Nx#1#2{\immediate\write16{BAREN-KEY-TL:x=\string#1}\old_a#1{#2}}
+\protected\long\def\tl_gset:Ne#1#2{\immediate\write16{BAREN-KEY-TL:e=\string#1}\old_b#1{#2}}
+\def\value_a{A}
+\def\value_b{B}
+\keys_set:nn{probe}{a=\value_a,b=\value_b}
+\let\tl_set:Nx\old_a
+\let\tl_gset:Ne\old_b
+\def\value_a{changed}
+\def\value_b{changed}
+\typeout{BAREN-KEY-TL:result=\l_target_tl/\g_target_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}

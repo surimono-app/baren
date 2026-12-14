@@ -1264,8 +1264,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 32613,
-      "sha256": "7c90aa90599c725df5f5e899cab7e3d782a6dc0eb5d20586d0e3c2ecf0c2022f",
+      "bytes": 32668,
+      "sha256": "52d74a379c615e0084bb2ec0a75cd58eeedf1113cfe3c373944d46fe715ec604",
       "mode": "100644"
     },
     {
@@ -1552,8 +1552,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplStringAssignment.swift",
-      "bytes": 718,
-      "sha256": "92114e269dd96a1eda4956fad59f816266e18d03188392314b2fc607b7ce220a",
+      "bytes": 1070,
+      "sha256": "23ecf05e59963694b2bd84e4eca8feed63cf46c8838edbe7cd674bab0a4ab726",
       "mode": "100644"
     },
     {
@@ -1750,8 +1750,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineKeys.swift",
-      "bytes": 43842,
-      "sha256": "c2fcb215bbf9289d73d642565eddbb93e0d22d86993bb4a03742ff8bf8bd0d70",
+      "bytes": 44476,
+      "sha256": "28b12b689114e3e6d8e417b25a88b0ef47140f4ba7ee329a25e9c77d3c262b42",
       "mode": "100644"
     },
     {
@@ -5434,8 +5434,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ExplTokenListKeyTests.swift",
-      "bytes": 4295,
-      "sha256": "e62f5265d8e7ec4bd8af226d747162ef4b7d05e223c2d9e5280698ca17532b88",
+      "bytes": 4711,
+      "sha256": "fc83730feb0e3cff660b4d643376d2e38d60aa58ccba8fdda5b1c126ce7dd5e9",
       "mode": "100644"
     },
     {
@@ -17421,9 +17421,33 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/expl-token-list-keys/expanded-current-setter.tex",
+      "bytes": 624,
+      "sha256": "9de721254da3940387622aaa70d376f718baf502fadb5bab832c3616c74c3239",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-token-list-keys/expanded-literal.tex",
+      "bytes": 513,
+      "sha256": "f3d70ed314906574f7f429ca83bd5d4b3472f203b660cd01884656849ebb3cc7",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-token-list-keys/expanded-scope.tex",
+      "bytes": 770,
+      "sha256": "91ce9bc8065194529e7311f81ac57516a59990e2f61997784ea0db5dd4466715",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/expl-token-list-keys/expanded-values.tex",
+      "bytes": 705,
+      "sha256": "9cf5acf2102f3f03ab2988a05f5933e43b698269dd839f8ee8bf726fe6d3834b",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/expl-token-list-keys/expected.json",
-      "bytes": 5299,
-      "sha256": "7cd68cda364c131d2fc6d149c17f581340e66dbc0b53dbe311eb2880cedad94f",
+      "bytes": 6698,
+      "sha256": "b243a26605ae1dec286940541405a9dc2084b4c54325cffd0ffee1d02a78a484",
       "mode": "100644"
     },
     {
@@ -35704,8 +35728,8 @@
     },
     {
       "path": "Tools/verify_expl_token_list_keys.py",
-      "bytes": 2029,
-      "sha256": "b445ecc81ba6be89c994c8b8f674852b83d2bc2da837d280ce7f518cabc831e2",
+      "bytes": 2060,
+      "sha256": "d7b28b38a022be8a238e38ac8970b3bb6756511188b83b84829d2c32556d18b9",
       "mode": "100644"
     },
     {

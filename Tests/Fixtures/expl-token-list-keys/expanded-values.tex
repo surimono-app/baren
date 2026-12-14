@@ -1,0 +1,22 @@
+\documentclass{article}
+\ExplSyntaxOn
+\def\stage{first}
+\def\chosen{l_first_tl}
+\protected\def\fixed{later}
+\keys_define:nn{probe}{
+  key.tl_set_x:c=\chosen,
+  key.initial:n={\stage,a=b},
+  key.default:n={(\stage)},
+  other.tl_set_e:N=\l_other_tl}
+\def\chosen{l_second_tl}
+\def\stage{second}
+\typeout{BAREN-KEY-TL:initial=\l_first_tl}
+\keys_set:nn{probe}{key,other={\fixed/\exp_not:N\stage/\stage}}
+\def\stage{third}
+\typeout{BAREN-KEY-TL:default=\l_first_tl}
+\typeout{BAREN-KEY-TL:tokens=\tl_to_str:N\l_other_tl}
+\def\lookup{l_other_tl}
+\typeout{BAREN-KEY-TL:named=\tl_to_str:c{\lookup}}
+\typeout{BAREN-KEY-TL:meaning=\meaning\l_second_tl}
+\ExplSyntaxOff
+\begin{document}\pagestyle{empty}A\end{document}
