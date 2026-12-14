@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 45037,
-      "sha256": "374690c0fcc4a2f251821233faddd56dc7cd39831ef805f908d5242344b0a062",
+      "bytes": 45172,
+      "sha256": "af47fb37a877ec4caf8c44ddd1c45fdde885a65a64112bb9faed08ef08d7b3b9",
       "mode": "100644"
     },
     {
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplIntegerFunctions.swift",
-      "bytes": 3114,
-      "sha256": "4004493b42260e7b4fb22b95fdebeed9ba9e2f8a9760649087731d37dfac0f02",
+      "bytes": 3489,
+      "sha256": "03c2de164a9da6f600052ac26cdd3fb9b5de872b35490690ccb64f951b23e1c2",
       "mode": "100644"
     },
     {
@@ -5076,6 +5076,12 @@
       "path": "Tests/BarenCoreTests/ExpansionInspectionTests.swift",
       "bytes": 5960,
       "sha256": "9e7d6486575f37a3001ea2b8f330df2742b74d522900c94a7534aab2c65a13df",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ExplAlignmentScopeTests.swift",
+      "bytes": 3091,
+      "sha256": "fbf071797d503f7632bd35caf688c567df4d014bc34268887ac3530253dfde8d",
       "mode": "100644"
     },
     {
