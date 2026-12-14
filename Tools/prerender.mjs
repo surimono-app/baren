@@ -133,6 +133,7 @@ export async function prerenderHTML(inputHTML, options = {}) {
   const context = vm.createContext({document, window: {BarenCM:cm}});
   new vm.Script(renderer, {filename: "BarenCore/Resources/render.js"}).runInContext(context);
   context.window.BarenRenderer.draw(pageDocument, container, {bitmapOrigin});
+  if (options.hostPrint !== undefined) context.window.BarenRenderer.prepareForHostPrint(options.hostPrint);
   const paper = document.head.children.find(element => element.id === "baren-paper-style");
   if (!paper || document.documentElement.dataset.barenStatus !== "ready") {
     throw new Error("Renderer did not finish drawing the paper");

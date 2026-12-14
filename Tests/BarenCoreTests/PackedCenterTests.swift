@@ -22,6 +22,31 @@ final class PackedCenterTests: XCTestCase {
                                         fontProfile: .computerModern)
     }
 
+    func testCenterUsesLivePenaltiesOnBothSidesOfTheList() throws {
+        for (start, end, expected) in [(-10000, 0, ["A", "BC"]), (0, -10000, ["AB", "C"]),
+                                       (-10000, -10000, ["A", "B", "C"]), (0, 0, ["ABC"])] {
+            let output = try evaluate(#"""
+            \documentclass{article}\pagestyle{empty}
+            \makeatletter\@beginparpenalty=\#(start)\relax\@endparpenalty=0\makeatother
+            \begin{document}
+            \noindent A\par
+            \begin{center}B\makeatletter\@endparpenalty=\#(end)\relax\makeatother\end{center}
+            \noindent C
+            \end{document}
+            """#)
+            XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, expected)
+        }
+    }
+
+    func testCenterEntryAtTheTopCannotShipAnEmptyPage() throws {
+        let output = try evaluate(#"""
+        \documentclass{article}\pagestyle{empty}
+        \makeatletter\@beginparpenalty=-10000\relax\makeatother
+        \begin{document}\begin{center}B\end{center}\noindent C\end{document}
+        """#)
+        XCTAssertEqual(output.document.pages.map { $0.runs.map(\.text).joined() }, ["BC"])
+    }
+
     func testStoredDimensionsMatchFrozenOriginalLaTeX() throws {
         let expected = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: fixtures.appendingPathComponent("expected.json"))) as? [String: Any])

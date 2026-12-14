@@ -164,6 +164,39 @@
     }
     return {targets, consume, finish, documentInfo};
   }
+  // A fixed-sheet print host already owns the paper and hardware margins.
+  // Keep its sizing opt-in. The ordinary browser and PDF routes need @page.
+  let activePaper;
+  function prepareForHostPrint({widthBP, heightBP, pixelsPerPoint}) {
+    const paper = activePaper;
+    if (!paper || !paper.size || !paper.count || paper.container.id !== "pages" ||
+        paper.container.children.length !== paper.count) throw new Error("Expected one fixed paper size");
+    const {w, h} = paper.size;
+    if (![widthBP, heightBP, pixelsPerPoint].every(x => Number.isFinite(x) && x > 0) ||
+        Math.round(widthBP * PT_PER_IN * SP / 72) !== w * SP ||
+        Math.round(heightBP * PT_PER_IN * SP / 72) !== h * SP) {
+      throw new Error("Host paper does not match the document");
+    }
+    const width = Math.floor(widthBP * pixelsPerPoint), height = Math.floor(heightBP * pixelsPerPoint);
+    // A fit-to-width host paginates against the scaled height. Independent
+    // flooring can make the sheet taller than the paper at that scale
+    // (524 x 744 on 148 x 210 mm), inserting an extra blank sheet. Round
+    // the print width up only when needed. Never crop the SVG's bottom.
+    const printWidth = height * widthBP > width * heightBP ? Math.ceil(widthBP * pixelsPerPoint) : width;
+    if (![width, height, printWidth].every(x => Number.isSafeInteger(x) && x > 0 && x <= 2 ** 24)) {
+      throw new Error("Invalid host print dimensions");
+    }
+    // Retain the SVG coordinates, selected fonts and print-only glyphs.
+    // Only this document's sheets change size. Inline styles stay intact.
+    paper.style.textContent = paper.fontCSS + "#pages .page{page:auto!important;width:" +
+      width + "px!important;height:" + height + "px!important}" +
+      (printWidth === width ? "" : "@media print{#pages .page{width:" + printWidth + "px!important}}");
+    return paper.count;
+  }
+  function restoreDocumentPaper() {
+    if (activePaper) activePaper.style.textContent = activePaper.documentCSS;
+  }
+
   function draw(doc, container, options = {}) {
     const bitmapOrigin = options.bitmapOrigin ?? "metafont";
     if (!["metafont", "dvipdfmx"].includes(bitmapOrigin)) throw new Error("Unsupported bitmap origin");
@@ -486,18 +519,42 @@
     let style = document.getElementById("baren-paper-style");
     if (!style) { style = document.createElement("style"); style.id = "baren-paper-style"; document.head.append(style); }
     const css = s => "size:" + s.w/PT_PER_IN + "in " + s.h/PT_PER_IN + "in;margin:0";
-    style.textContent = [...fontStyles.values()].join("\n") +
-      ".baren-print-glyph{display:none}@media print{.baren-screen-glyph{display:none}.baren-print-glyph{display:inline}}" +
-      (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
+    const fontCSS = [...fontStyles.values()].join("\n") +
+      ".baren-print-glyph{display:none}@media print{.baren-screen-glyph{display:none}.baren-print-glyph{display:inline}}";
+    const documentCSS = fontCSS + (sizes.size === 0 ? "" : "@page{" + css(sizes.values().next().value) + "}" +
       [...sizes.values()].map(s => "@page " + s.name + "{" + css(s) + "}").join(""));
+    style.textContent = documentCSS;
     container.replaceChildren(output);
+    activePaper = {container, style, fontCSS, documentCSS, count: doc.pages.length,
+                   size: sizes.size === 1 ? sizes.values().next().value : null};
     document.documentElement.dataset.barenStatus = "ready";
   }
-  window.BarenRenderer = {draw};
+  window.BarenRenderer = {draw, prepareForHostPrint, restoreDocumentPaper};
   const embedded = document.getElementById("baren-document");
   if (embedded) {
-    try { draw(JSON.parse(embedded.textContent), document.getElementById("pages"),
-               {bitmapOrigin: embedded.dataset.bitmapOrigin ?? "metafont"}); }
+    try {
+      const pages = document.getElementById("pages");
+      draw(JSON.parse(embedded.textContent), pages,
+           {bitmapOrigin: embedded.dataset.bitmapOrigin ?? "metafont"});
+      // WKWebView preparation scripts can run in an isolated content world.
+      // Only exchange data through the shared DOM. The host must check the
+      // synchronous reply before using this layout for a print job.
+      pages.addEventListener("baren-host-print", () => {
+        const request = pages.dataset.barenHostPrint;
+        delete pages.dataset.barenHostPrint;
+        pages.dataset.barenPrintResult = "error";
+        if (activePaper?.container !== pages) return;
+        if (request === "restore") {
+          restoreDocumentPaper();
+          pages.dataset.barenPrintResult = "restored";
+        } else {
+          try {
+            const count = prepareForHostPrint(JSON.parse(request));
+            pages.dataset.barenPrintResult = String(count);
+          } catch { /* Leave the last valid paper intact and report failure. */ }
+        }
+      });
+    }
     catch (err) {
       document.documentElement.dataset.barenStatus = "error";
       const msg = document.createElement("p"); msg.id = "notice"; msg.textContent = String(err);

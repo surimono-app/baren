@@ -244,6 +244,74 @@ final class RunningPageMaterialTests: XCTestCase {
     \makeatother B\end{document}
     """#
 
+    private func liveUpdate(head: String, foot: String, first: String = "") -> String {
+        let fields = #"""
+        \makeatletter
+        \def\measure#1{\typeout{FIELD=#1/\the\parindent/\the\parskip/\ifx\refreshpar\relax off\else on\fi}}
+        \def\ps@headings{\ps@empty\def\@oddhead{\#(head)H\hfil}\def\@oddfoot{\#(foot)\hfil F}}
+        \pagestyle{headings}\makeatother
+        """#
+        return localUpdate.replacingOccurrences(of: #"\pagestyle{empty}"#, with: fields)
+            .replacingOccurrences(of: #"A\par"#, with: first + #"A\par"#)
+    }
+
+    func testBothRunningFieldsReadTheFontUpdateBeforeLocalChanges() throws {
+        let source = liveUpdate(head: #"\measure{H}\parindent=1pt\measure{inside}"#,
+                                foot: #"\measure{F}\selectfont\measure{again}"#)
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "header"), ["H", "H"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F", "F"])
+        let page = ["FIELD=H/17.0pt/3.0pt/off", "FIELD=inside/1.0pt/3.0pt/off",
+                    "FIELD=F/17.0pt/3.0pt/off", "FIELD=again/17.0pt/3.0pt/off"]
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD=") }, page + page)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
+                       ["PROBE=before/0.0pt/0.0pt", "PROBE=active", "PROBE=after/15.0pt/0.0pt plus 1.0pt",
+                        "PROBE=before/0.0pt/0.0pt", "PROBE=active"])
+    }
+
+    func testEmptyOverrideDoesNotReuseRunningFieldReset() throws {
+        let doc = try compile(liveUpdate(head: #"\measure{H}"#, foot: #"\measure{F}"#,
+                                         first: #"\thispagestyle{empty}"#))
+        XCTAssertEqual(fieldText(doc, "header"), ["", "H"])
+        XCTAssertEqual(fieldText(doc, "footer"), ["", "F"])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD=") },
+                       ["FIELD=H/17.0pt/3.0pt/off", "FIELD=F/17.0pt/3.0pt/off"])
+    }
+
+    func testGlobalChangesToLiveParagraphHookOrItsLengthsAreRejected() throws {
+        for assignment in [#"\global\let\refreshpar\relax"#, #"\global\parindent=15pt"#,
+                           #"\global\parskip=0pt plus1pt"#, #"\global\let\par@updaterelative\relax"#,
+                           #"\global\parfillskip=1pt "#, #"\global\edef\f@parindent{\the\parindent}"#,
+                           #"\global\def\scr@parskip{2pt}"#] {
+            let source = liveUpdate(head: assignment, foot: #"\measure{F}"#)
+            XCTAssertThrowsError(try compile(source), assignment) {
+                XCTAssertTrue(String(describing: $0).contains("running-page reset helper changed"),
+                              String(describing: $0))
+            }
+        }
+    }
+
+    func testLiveParagraphUpdateCanBeSelectedOnOnePage() throws {
+        let source = liveUpdate(head: #"\measure{H}"#, foot: #"\measure{F}"#,
+                                first: #"\thispagestyle{headings}"#)
+            .replacingOccurrences(of: #"\pagestyle{headings}"#, with: #"\pagestyle{empty}"#)
+        let doc = try compile(source)
+        XCTAssertEqual(fieldText(doc, "header"), ["H", ""])
+        XCTAssertEqual(fieldText(doc, "footer"), ["F", ""])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("FIELD=") },
+                       ["FIELD=H/17.0pt/3.0pt/off", "FIELD=F/17.0pt/3.0pt/off"])
+    }
+
+    func testUnknownLiveParagraphProgramsStillStop() throws {
+        let source = liveUpdate(head: #"\measure{H}"#, foot: #"\measure{F}"#)
+        for change in [#"\global\parindent=17pt"#, #"\typeout{unexpected}"#, #"\par@updaterelative"#] {
+            let variant = source.replacingOccurrences(of: #"\parindent=17pt\parskip=3pt\relax"#, with: change)
+            XCTAssertThrowsError(try compile(variant), change) {
+                XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))
+            }
+        }
+    }
+
     func testSelectFontParagraphUpdateEndsBeforeShipoutAndRestoresItsControl() throws {
         for setup in [#"\pagestyle{empty}"#, #"\pagestyle{plain}\thispagestyle{empty}"#] {
             var source = localUpdate.replacingOccurrences(of: #"\pagestyle{empty}"#, with: "")
@@ -312,10 +380,16 @@ final class RunningPageMaterialTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: dir) }
-        func run(_ change: String) throws -> PageDocument {
+        func run(_ change: String, live: Bool = false) throws -> PageDocument {
+            let fields = #"""
+            \makeatletter
+            \def\ps@headings{\ps@empty\def\@oddhead{H\hfil}\def\@oddfoot{\hfil F}%
+              \def\@evenhead{E\hfil}\def\@evenfoot{\hfil G}}
+            \pagestyle{headings}\makeatother
+            """#
             let source = #"""
             \documentclass{scrbook}
-            \pagestyle{empty}
+            \#(live ? fields : #"\pagestyle{empty}"#)
             \begin{document}
             A\par\makeatletter
             \parindent=17pt
@@ -336,6 +410,10 @@ final class RunningPageMaterialTests: XCTestCase {
         XCTAssertEqual(doc.pages.count, 2)
         XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PROBE=") },
                        ["PROBE=before/0.0pt", "PROBE=after/17.0pt", "PROBE=active", "PROBE=before/0.0pt"])
+        let live = try run("", live: true)
+        XCTAssertEqual(fieldText(live, "header"), ["H", "E"])
+        XCTAssertEqual(fieldText(live, "footer"), ["F", "G"])
+        XCTAssertEqual(live.messages.filter { $0.hasPrefix("PROBE=") }, doc.messages.filter { $0.hasPrefix("PROBE=") })
         for command in ["parskip@update", "scr@defaultunits", "scr@@@defaultunits", "scr@parindent"] {
             XCTAssertThrowsError(try run(#"\def\"# + command + #"{\message{unexpected}}"#)) {
                 XCTAssertTrue(String(describing: $0).contains("nonempty selectfont hook"), String(describing: $0))

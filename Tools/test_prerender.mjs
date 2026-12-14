@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 import {prerenderHTML} from './prerender.mjs';
 
 const pt = 65536;
@@ -14,6 +15,91 @@ const doc = {version: 1, units: 'sp', pages: [
 ]};
 const wrap = d => '<script>throw Error("input code was run")</script><script type="application/json" id="baren-document">' +
   JSON.stringify(d).replaceAll('<','\\u003c') + '</script>';
+
+test('embedded pages exchange host print settings through the DOM and restore the original CSS', async () => {
+  const element = () => ({
+    children:[], dataset:{}, style:{}, setAttribute(){},
+    append(child) { this.children.push(child); },
+    replaceChildren(fragment) { this.children = fragment.children; }
+  });
+  const pages = Object.assign(new EventTarget(), element(), {id:'pages'});
+  const embedded = {dataset:{}, textContent:JSON.stringify({...doc, pages:[
+    {widthSP:19579138, heightSP:27597261, runs:[]}
+  ]})};
+  const document = {
+    documentElement:element(), head:element(), createElement:element, createElementNS:element,
+    createDocumentFragment:element,
+    getElementById(id) {
+      if (id === 'baren-document') return embedded;
+      if (id === 'pages') return pages;
+      return this.head.children.find(node => node.id === id);
+    }
+  };
+  const window = {};
+  const file = new URL('../Sources/BarenCore/Resources/render.js', import.meta.url);
+  runInNewContext(await readFile(file, 'utf8'), {window, document});
+  assert.equal(document.documentElement.dataset.barenStatus, 'ready');
+  const style = document.getElementById('baren-paper-style');
+  const paper = style.textContent;
+  const sheet = pages.children[0];
+  const request = value => {
+    delete pages.dataset.barenPrintResult;
+    pages.dataset.barenHostPrint = value;
+    pages.dispatchEvent(new Event('baren-host-print'));
+    assert.equal(Object.hasOwn(pages.dataset, 'barenHostPrint'), false);
+    return pages.dataset.barenPrintResult;
+  };
+  const settings = JSON.stringify({widthBP:105*72/25.4, heightBP:148*72/25.4, pixelsPerPoint:1.25});
+  assert.equal(request(settings), '1');
+  const host = style.textContent;
+  assert.doesNotMatch(host, /@page/);
+  for (const invalid of ['{', 'null', '{}', '{"pixelsPerPoint":-1}']) {
+    assert.equal(request(invalid), 'error');
+    assert.equal(style.textContent, host);
+  }
+  assert.equal(request('restore'), 'restored');
+  assert.equal(style.textContent, paper);
+  assert.equal(pages.children[0], sheet);
+  window.BarenRenderer.draw(JSON.parse(embedded.textContent), element());
+  assert.equal(request(settings), 'error');
+});
+
+test('a fixed-sheet print host can supply its own matching paper', async () => {
+  const hostPrint = {widthBP:105*72/25.4, heightBP:148*72/25.4, pixelsPerPoint:1.25};
+  const media = {mediaWidthSP:19579138, mediaHeightSP:27597261};
+  const sample = {...doc, pages:doc.pages.map(page => ({...page, ...media}))};
+  const plain = await prerenderHTML(wrap(sample));
+  const host = await prerenderHTML(wrap(sample), {hostPrint});
+  assert.match(plain, /@page\{/);
+  assert.doesNotMatch(host, /@page\b/);
+  assert.match(host, /#pages \.page\{page:auto!important;width:372px!important;height:524px!important\}/);
+  assert.match(host, /\.baren-print-glyph\{display:inline\}/);
+  const body = html => html.slice(html.indexOf('<body>'));
+  assert.equal(body(host), body(plain));
+  await assert.rejects(prerenderHTML(wrap(doc), {hostPrint}), /one fixed paper size/);
+  await assert.rejects(prerenderHTML(wrap({...doc, pages:[]}), {hostPrint}), /one fixed paper size/);
+  for (const change of [{widthBP:hostPrint.widthBP + 72/72.27/pt}, {heightBP:NaN},
+                        {pixelsPerPoint:0}, {pixelsPerPoint:1e300}, {widthBP:String(hostPrint.widthBP)}]) {
+    await assert.rejects(prerenderHTML(wrap(sample), {hostPrint:{...hostPrint, ...change}}), /[Hh]ost/);
+  }
+});
+
+test('fit-to-width hosts get a printable sheet without an extra fragment', async () => {
+  const sp = mm => Math.round(mm * 72.27 / 25.4 * pt);
+  for (const [w, h, expected] of [[148,210,525], [105,148,372], [210,148,744]]) {
+    const paper = {widthSP:sp(w), heightSP:sp(h), runs:[]};
+    const hostPrint = {widthBP:w*72/25.4, heightBP:h*72/25.4, pixelsPerPoint:1.25};
+    const data = wrap({...doc, pages:[paper, paper]});
+    const host = await prerenderHTML(data, {hostPrint});
+    const [width, height] = [w,h].map(mm => Math.floor(mm*72/25.4*1.25));
+    assert.ok(host.includes('width:' + width + 'px!important;height:' + height + 'px!important}'));
+    const rule = host.match(/@media print\{#pages \.page\{width:(\d+)px!important\}\}/);
+    assert.equal(rule ? Number(rule[1]) : width, expected);
+    assert.ok(height * w <= expected * h);
+    assert.equal(Boolean(rule), height * w > width * h);
+    assert.doesNotMatch(await prerenderHTML(data), /@media print\{#pages \.page\{width:/);
+  }
+});
 
 test('hdvips uses final byte names, sheet coordinates and separate fragment ids', async () => {
   const carrier = dviHyperref => ({xSP:pt, ySP:pt, widthSP:0, heightSP:0, dviHyperref});

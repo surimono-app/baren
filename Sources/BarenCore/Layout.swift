@@ -1360,23 +1360,30 @@ struct ParagraphLayout {
                 glueBreakAllowed = true
             }
         case let .centered(value): centered = value
-        case let .beginCenter(top, extra):
+        case let .beginCenter(top, extra, penalty, atTop):
+            // The entry penalty can end a paragraph. Decide whether to add
+            // partopsep from the mode before the flush and keep glue orders.
             let fromVertical = !horizontalMode
             try flush()
-            var spacing = top
-            if fromVertical { spacing = TeXGlue(widthSP: top.widthSP + extra.widthSP,
-                stretch: .init(amountSP: top.stretch.amountSP + extra.stretch.amountSP),
-                shrink: .init(amountSP: top.shrink.amountSP + extra.shrink.amountSP)) }
+            guard let spacing = fromVertical ? top.adding(extra) : top else {
+                throw BarenError("Vertical glue arithmetic overflow")
+            }
             listSpacing.append(spacing)
             // The first list item after a heading takes the kernel's nbitem
             // path; its topsep must not replace the heading's after-skip.
-            if !holdHeadingBreak { try addVerticalSpace(spacing) }
             horizontalMode = false
-        case .endCenter:
+            try drainPendingNativeSourceContributions()
+            if !holdHeadingBreak && !atTop {
+                if let penalty { try insertParagraphPenalty(penalty) }
+                try addVerticalSpace(spacing)
+            }
+        case let .endCenter(penalty):
             guard let spacing = listSpacing.popLast() else { throw BarenError("Closing an unopened center environment") }
             try flush()
-            try addVerticalSpace(spacing)
             horizontalMode = false
+            try drainPendingNativeSourceContributions()
+            if let penalty, !holdHeadingBreak { try insertParagraphPenalty(penalty) }
+            try addVerticalSpace(spacing)
         case let .beginTabular(padding, height, depth, point):
             let shape = MathArrayFormat(columns: ["c"], colSep: padding, strutHeight: height,
                                         strutDepth: depth, verticalAlignment: "t")
@@ -2455,8 +2462,22 @@ struct ParagraphLayout {
             let used = boxes.last.map { total(at: $0) + min($0.depth, activeMaxDepth) + pendingVerticalWidth } ?? 0
             let shrink = (boxes.last?.cumulativeFlex.shrink ?? 0) + pendingVerticalFlex.shrink
                 + (footnoteSkip ?? note.skip).shrink.amountSP + pageShrinkAdjustment
-            if classHeight <= note.limit, added <= available - used + shrink {
-                columnFootnotes.append(note)
+            guard columnFootnotes.first?.splitAfterBox == nil else {
+                throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+            }
+            // A lone hbox has no cut before the end. TeX retains it, marks
+            // the insertion class as split and lets the next legal break
+            // compete with earlier ones. A following skip can add shrink.
+            // With a nonpositive natural height TeX accepts the note
+            // directly, even if the body has already exceeded the goal.
+            let fits = height <= 0 || added <= available - used + shrink
+            let wholeLine = first && note.migratedFromLine && !boxes.isEmpty
+                && used > available + shrink && holdingInserts <= 0 && columnWidth == nil
+                && customOutputAt == nil && note.isLoneHorizontalBox
+            if classHeight <= note.limit && (fits || wholeLine) {
+                var admitted = note
+                admitted.splitAfterBox = fits ? nil : boxes.count
+                columnFootnotes.append(admitted)
                 footnoteReserve += added
                 if !needPage {
                     pageGoal -= added
@@ -2652,7 +2673,9 @@ struct ParagraphLayout {
     mutating func insertVerticalPenalty(_ penalty: Int64) throws {
         try drainPendingNativeSourceContributions()
         contributeSpacing()
-        let selectedHere = try considerBreak(penalty, hasNativePenaltyNode: true)
+        // A float or full-width introduction is a natural vertical box.
+        // Preserve its penalty nodes without firing the outer page builder.
+        let selectedHere = try enclosingLayouts.isEmpty && considerBreak(penalty, hasNativePenaltyNode: true)
         if recordsNativeColumnNodes, !boxes.isEmpty {
             nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
         }
@@ -2719,13 +2742,14 @@ struct ParagraphLayout {
             }
             flex.shrink += skip.shrink.amountSP
         }
+        let insertionPenalty: Int64 = notes.first?.splitAfterBox == nil ? 0 : -PageBreakCost.forbidden
         if point.cut.boxes == 0 {
             return PageBreakCost.score(total: point.trailingWidth, goal: goal,
-                                       flex: flex, penalty: point.penalty)
+                                       flex: flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
         }
         let box = boxes[point.cut.boxes - 1]
         return PageBreakCost.score(total: total(at: box) + point.widthFromBaseline, goal: goal,
-                                   flex: box.cumulativeFlex + flex, penalty: point.penalty)
+                                   flex: box.cumulativeFlex + flex, penalty: point.penalty, insertionPenalty: insertionPenalty)
     }
 
     private mutating func remember(_ point: PageBreakPoint) -> Int64 {
@@ -2741,6 +2765,9 @@ struct ParagraphLayout {
         while true {
             try JobDeadline.check()
             guard penalty < PageBreakCost.forbidden, !boxes.isEmpty else { return false }
+            if penalty < -PageBreakCost.forbidden, let note = columnFootnotes.first, note.splitAfterBox != nil {
+                throw EngineDiagnostic(point: note.source, reason: "Special output penalty after a split insertion is unsupported")
+            }
             let generation = nativeOutputReturnGeneration
             var width = pendingVerticalWidth
             let flex = pendingVerticalFlex
@@ -3408,6 +3435,20 @@ struct ParagraphLayout {
             pendingVerticalFlex = savedVerticalFlex
             contributedSpacing = savedSpacing
             processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
+            // The fresh column reserved the whole note before its lines
+            // were rebased. Measure its caller in the new frame before
+            // replaying any breakpoints that include this insertion.
+            if let note = carriedNotes.first, let original = note.splitAfterBox {
+                let position = original - cut.boxes
+                guard position > 0, position <= boxes.count, columnFootnotes.count == 1 else {
+                    throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
+                }
+                let line = boxes[position - 1]
+                let used = total(at: line) + min(line.depth, activeMaxDepth)
+                let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
+                let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
+                columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
+            }
             var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
             for var candidate in remainingPoints {
                 candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
@@ -3776,6 +3817,7 @@ struct ParagraphLayout {
             usesLiveEmptyFields: onceStyle == nil && pageStyle == .empty,
             headOnlyStyle: headOnly,
             indexedRunningReset: effectiveStyle == .headings ? packedRunningHeads[index]?.indexedReset : nil,
+            runningParagraphTarget: effectiveStyle == .headings ? packedRunningHeads[index]?.paragraphTarget : nil,
             styleOverride: effectiveOnceHead == nil ? onceStyleCommand : nil,
             overrideFolioSize: onceStyle == .plain && pageFormat == .arabic ? oncePlainSize : nil))
         guard pageNumber < 2_147_483_647 else { throw BarenError("Page counter overflow at shipout") }
@@ -6834,6 +6876,21 @@ extension ParagraphLayout {
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool, laterMarks: Int = 0) throws {
         observeVerticalNode(nil)
+        // The float's special penalty can fire an earlier ordinary break
+        // and carry the caller to a column where its note fits. Do not
+        // queue a synthetic zero penalty for replay: if the note still
+        // needs a split it could wrongly ship before the float is placed.
+        while let note = columnFootnotes.first, let position = note.splitAfterBox {
+            let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingVerticalWidth,
+                                       trailingFlex: pendingVerticalFlex, contributedDepth: pendingOutputDepth)
+            guard score(probe) == PageBreakCost.awful, let bestCandidate, bestCost < PageBreakCost.awful,
+                  candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < position,
+                  candidates[bestCandidate].cut.footnotes == 0 else {
+                throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
+            }
+            try ship(at: candidates[bestCandidate], observedAt: probe)
+            try prepareFloatColumn()
+        }
         // A migrated float contributes its special penalty after the line.
         // As for a vertical call, an overfull page may have to break before
         // deciding which column owns this box and its pending operations.

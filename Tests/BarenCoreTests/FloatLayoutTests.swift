@@ -18,6 +18,65 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testFloatAfterCarriedNoteChecksTheNewColumn() throws {
+        for vertical in [true, false] {
+            let figure = #"\begin{figure}[h]G\end{figure}"#
+            let suffix = vertical ? #"B\par"# + figure : figure + #"B\par"#
+            let result = try compile(#"""
+                \noindent E\par\noindent F\par\noindent
+                \rule{0pt}{12pt}A\insert\footins{\hbox{X}}\#(suffix)\noindent D
+                """#, preamble: #"\textheight=30pt\onecolumn\skip\footins=9pt plus4pt minus2pt\def\footnoterule{}"#)
+            XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "D", "G"])
+        }
+    }
+
+    func testFloatRejectsUnresolvedSplitAfterEarlierBreak() throws {
+        XCTAssertThrowsError(try compile(#"""
+            \noindent E\par\noindent
+            \rule{0pt}{80pt}A\insert\footins{\hbox{X}}B\par\begin{figure}[h]G\end{figure}\noindent D
+            """#, preamble: #"\textheight=30pt\onecolumn\skip\footins=9pt plus4pt minus2pt\def\footnoterule{}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Float placement after a split insertion"),
+                          String(describing: $0))
+        }
+    }
+
+    func testFloatWithNoParagraphRestoresCenterSpacing() throws {
+        let source = #"""
+            \noindent A\par\begin{figure}[h]\hbox{X}\end{figure}
+            \makeatletter\if@minipage\typeout{LEAKED}\else\typeout{RESTORED}\fi\makeatother
+            \begin{center}Y\end{center}\noindent B
+            """#
+        let spaced = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        let plain = try compile(source, preamble: #"\topsep=0pt\partopsep=0pt"#)
+        XCTAssertTrue(spaced.document.messages.contains("RESTORED"))
+        let withSpace = try XCTUnwrap(spaced.document.pages.first?.runs.first { $0.text == "Y" })
+        let withoutSpace = try XCTUnwrap(plain.document.pages.first?.runs.first { $0.text == "Y" })
+        XCTAssertEqual(withSpace.ySP - withoutSpace.ySP, 10 * 65_536)
+    }
+
+    func testInitialSpaceBeforeCenterSuppressedInMinipage() throws {
+        let source = #"\noindent A\par\begin{minipage}{100pt}\addvspace{14pt}\begin{center}X\end{center}\end{minipage}\par\noindent B"#
+        let plain = try compile(source.replacingOccurrences(of: #"\addvspace{14pt}"#, with: ""),
+                                preamble: #"\topsep=0pt\partopsep=0pt"#)
+        let spaced = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        XCTAssertEqual(spaced.document.pages.flatMap(\.runs).map(\.text).joined(), "AXB")
+        XCTAssertEqual(spaced.document.pages.flatMap(\.runs).map(\.ySP),
+                       plain.document.pages.flatMap(\.runs).map(\.ySP))
+    }
+
+    func testForcedCenterBoundariesStayInsideTheFloatBox() throws {
+        let source = #"\noindent A\par\begin{figure}[h]\begin{center}B\end{center}\end{figure}\noindent C"#
+        let ordinary = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)
+        let forced = try compile(source, preamble: #"""
+            \makeatletter\topsep=8pt\partopsep=2pt
+            \@beginparpenalty=-10000\relax\@endparpenalty=-10000\relax\makeatother
+            """#)
+        XCTAssertEqual(forced.document.pages.count, 1)
+        XCTAssertEqual(forced.document.pages.flatMap(\.runs).map(\.text).joined(), "ABC")
+        XCTAssertEqual(forced.document.pages.flatMap(\.runs).map(\.ySP),
+                       ordinary.document.pages.flatMap(\.runs).map(\.ySP))
+    }
+
     func testSpacesBetweenFloatPlacementLetters() throws {
         func compose(_ options: String) throws -> [Int64] {
             let result = try compile("Lead.\\par\\begin{figure}[" + options + "]Box.\\end{figure}Tail.")

@@ -13,6 +13,17 @@ public struct ColumnFootnote: Sendable {
     let source: SourcePoint
     var material: NativeFootnoteInsertion?
     var migratedFromLine = false
+    // The containing line's one-based position when vert_break selected
+    // the implicit end. Recheck it if a preceding break carries the line.
+    var splitAfterBox: Int? = nil
+
+    // Counting the painted boxes alone is insufficient. Even a trailing
+    // skip or penalty can be a legal place to split an insertion.
+    var isLoneHorizontalBox: Bool {
+        guard let list = material?.box.verticalList, list.count == 1,
+              case .box(let line) = list[0] else { return false }
+        return line.verticalList == nil
+    }
 }
 
 // Keep raw vertical nodes out of the by-value layout mark. The provisional
