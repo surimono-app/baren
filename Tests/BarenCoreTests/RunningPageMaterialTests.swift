@@ -365,6 +365,27 @@ final class RunningPageMaterialTests: XCTestCase {
         }
     }
 
+    func testFieldBoxTypeAndLocalColorAcrossParagraphResets() throws {
+        for engine in [BarenEngineProfile.pTeX, .upTeX] {
+            for color in ["", driver] {
+                let red = color.isEmpty ? "" : #"\def\current@color{rgb 1 0 0}\set@color "#
+                let body = #"""
+                \def\@oddhead{\#(red)見出し\number\currentgrouptype\hfil}
+                \def\@oddfoot{\hfil 注\number\currentgrouptype}
+                \noindent A\newpage B
+                """#
+                let doc = try japaneseColumns(body, preamble: fieldParagraphReset + color, engine: engine)
+                XCTAssertEqual(fieldText(doc, "header"), ["見出し2"])
+                XCTAssertEqual(fieldText(doc, "footer"), ["注2"])
+                if !color.isEmpty {
+                    for run in doc.pages.flatMap(\.runs) {
+                        XCTAssertEqual(run.fillRGB ?? 0, run.role == "header" ? 0xff0000 : 0)
+                    }
+                }
+            }
+        }
+    }
+
     func testFieldColorScopeRejectsEscapingActionsAndBrokenDriverPairs() throws {
         for change in [#"\aftergroup\relax"#, #"\aftergroup\reset@color"#,
                        #"\special{color push Red}"#, #"\def\reset@color{}"#] {

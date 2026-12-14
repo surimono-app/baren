@@ -394,7 +394,9 @@ extension EngineJob {
                 throw fail("Unexpected aftergroup or changed color driver in a running field")
             }
         }
-        if isPackingRunningPageMaterial, runningPageFieldDepth == saved.count,
+        if isPackingRunningPageMaterial, let depth = runningPageFieldDepth,
+           saved.count == depth || (runningPageColorDepth == nil && saved.count == depth + 1 &&
+                                    horizontalBoxGroups[saved.count] != nil),
            !(afterGroupTokens[saved.count] ?? []).isEmpty {
             throw fail("Aftergroup at a live running-field boundary is unsupported")
         }
