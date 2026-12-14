@@ -114,6 +114,10 @@ private struct Word {
     // Only the vbox that owns a running rule can change its painted
     // width. Its balancing kern and stored advance remain as packed.
     var runningWidths: [Int: (height: Int64, depth: Int64)] = [:]
+    // Only the insertion's own list can be unboxed during column packing.
+    // A node index identifies its first rendered fragment without guessing
+    // from y coordinates, which may repeat or decrease after a kern.
+    var insertionStarts: [Int: Int] = [:]
     // Prefix extents belong to this list, never to a copied/unboxed fragment.
     // A directly appended leader can then be removed without rescanning it.
     var leaderPrefixExtents: [Int: (height: Int64, depth: Int64)] = [:]
@@ -301,6 +305,7 @@ struct ParagraphLayout {
     private var footnoteReserve: Int64 = 0
     private var footnoteSkip: TeXGlue? { columnFootnotes.first?.skip }
     private var packedFootnoteTop: Int64?
+    private var packedInsertionGlue: (set: PageGlueSet, prefix: PageFlex)?
     private var packedSeparator = FootnoteSeparator()
     private(set) var packedFootnoteSeparators: [FootnoteSeparator] = []
     private var replayedSeparators = 0
@@ -1850,6 +1855,7 @@ struct ParagraphLayout {
             let firstFragment = word.fragments.count
             horizontalMode = true
             for part in parts {
+                if let node = part.insertionNode { word.insertionStarts[node] = word.fragments.count }
                 if part.horizontalShift != 0 { appendGap(part.horizontalShift, at: point) }
                 let start = word.fragments.count
                 try consume(.appendStoredBox(id: part.material, width: part.width, height: part.height,
@@ -3009,14 +3015,35 @@ struct ParagraphLayout {
         return width
     }
 
-    // Repaint only the direct running rules of an unboxed insertion.
-    // The pending operations still belong to the original occurrence.
-    private mutating func resolveInsertionRules(to width: Int64) throws {
+    // Standard output unboxes \footins. Its top-level glue shares the
+    // column's rounding accumulator with the body, skip and earlier notes.
+    // Repaint only affected insertions, retaining the original operations.
+    private mutating func resolveInsertions(to width: Int64) throws {
+        var prefix = packedInsertionGlue?.prefix ?? PageFlex()
+        let initial = try packedInsertionGlue?.set.offset(prefix) ?? 0
         for index in columnFootnotes.indices {
-            guard let insertion = columnFootnotes[index].insertion, insertion.box.width != width,
-                  storedBoxes[insertion.box.material]?.runningWidths.isEmpty == false else { continue }
-            let page = try insertion.page(in: self, width: width)
-            columnFootnotes[index].page = page
+            guard let insertion = columnFootnotes[index].insertion else { continue }
+            let stored = storedBoxes[insertion.box.material]
+            var offsets: [Int: Int64] = [:]
+            if let packing = packedInsertionGlue, let nodes = insertion.box.verticalList {
+                var previous: Int64 = 0
+                for (i, node) in nodes.enumerated() {
+                    let current = try packing.set.offset(prefix) - initial
+                    if case .glue(let glue, let leader) = node {
+                        try prefix.add(glue)
+                        if leader != nil, try packing.set.offset(prefix) - initial != current {
+                            throw BarenError("A leader in adjusted insertion glue requires retiling")
+                        }
+                    }
+                    guard current != previous, let start = stored?.insertionStarts[i] else { continue }
+                    offsets[start] = current
+                    previous = current
+                }
+            }
+            let changesWidth = insertion.box.width != width && stored?.runningWidths.isEmpty == false
+            if changesWidth || !offsets.isEmpty {
+                columnFootnotes[index].page = try insertion.page(in: self, width: width, offsets: offsets)
+            }
         }
     }
 
@@ -3050,6 +3077,9 @@ struct ParagraphLayout {
         if withBottomFill { bodyFlex.fil += sp }
         if let skip = outputFootnoteSkip { try bodyFlex.add(skip) }
         var all = bodyFlex
+        if placesFootnotes {
+            for note in columnFootnotes { try note.addUnboxedGlue(to: &all) }
+        }
         if raggedBottom { all.fil += 7 }
         var topFlex = PageFlex()
         try topFlex.add(columnTopGlue)
@@ -3072,8 +3102,10 @@ struct ParagraphLayout {
             if let skip = outputFootnoteSkip {
                 // The explicit newpage fill is before the notes and the
                 // tiny raggedbottom fill is after them.
-                packedFootnoteTop = try origin + columnTopGlue.widthSP + body + skip.widthSP
-                    + PageGlueSet(delta: delta, flex: all).offset(topFlex + above.flex + bodyFlex)
+                let prefix = topFlex + above.flex + bodyFlex
+                let set = PageGlueSet(delta: delta, flex: all)
+                packedFootnoteTop = try origin + columnTopGlue.widthSP + body + skip.widthSP + set.offset(prefix)
+                if delta != 0 { packedInsertionGlue = (set, prefix) }
             }
         }
         guard delta != 0 || columnTopGlue.widthSP != 0 else { return }
@@ -3377,7 +3409,7 @@ struct ParagraphLayout {
             let width = try resolveOuterRules(in: cut.boxes, on: index, minimum: minimum)
             if placesFootnotes {
                 packedSeparator.resolveWidth(width)
-                try resolveInsertionRules(to: width)
+                try resolveInsertions(to: width)
             }
         }
         let savedVerticalWidth = pendingVerticalWidth
@@ -3918,6 +3950,7 @@ struct ParagraphLayout {
         columnFootnotes.removeAll(keepingCapacity: true)
         footnoteReserve = 0
         packedFootnoteTop = nil
+        packedInsertionGlue = nil
         var writes = pendingIO.removeValue(forKey: index) ?? []
         var marks = runningMarks.removeValue(forKey: index) ?? []
         var outputMarks = texMarks
@@ -4813,7 +4846,8 @@ struct ParagraphLayout {
     }
 
     func storedBoxPage(_ stored: StoredHorizontalBox, role: String, allowNavigation: Bool = false,
-                       destinationsAtWrites: [Int: String] = [:], mathCapture: Bool = false) throws -> BarenPage {
+                       destinationsAtWrites: [Int: String] = [:], mathCapture: Bool = false,
+                       verticalOffsets: [Int: Int64] = [:]) throws -> BarenPage {
         guard let word = storedBoxes[stored.material]
             ?? (StoredHorizontalBox.isCompactStrutMaterial(stored.material) ? Word() : nil) else {
             throw BarenError("Missing packed math material")
@@ -4824,8 +4858,11 @@ struct ParagraphLayout {
         output.pages = [BarenPage(widthSP: 0, heightSP: 0)]
         var x: Int64 = 0
         let allowAnchors = role == "footnote" || allowNavigation || mathCapture
+        var movement: Int64 = 0
         for (index, element) in word.fragments.enumerated() {
+            if !verticalOffsets.isEmpty, let offset = verticalOffsets[index] { movement = offset }
             var fragment = element
+            fragment.shiftedBaselineSP += movement
             if let spec = word.runningWidths[index] { fragment.resolveRunningWidth(stored.width, spec) }
             fragment.recoverMathDestinations(destinationsAtWrites)
             if !allowAnchors, fragment.formula?.box.destinations.isEmpty == false {

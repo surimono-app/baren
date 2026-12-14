@@ -106,6 +106,26 @@ final class FootnoteTests: XCTestCase {
         XCTAssertEqual(try positions(0), try positions(4))
     }
 
+    func testUnboxedFootnoteGlueSharesTheColumnRoundingAccumulator() throws {
+        // Relative to g in the right column, observed with pLaTeX and
+        // upLaTeX. The flexible skip in the note and the skips above it
+        // must share a ratio. The last line G moves to the next page.
+        let output = try compileInsertions(#"""
+        \pagestyle{empty}\textheight=59pt\parindent=0pt
+        \baselineskip=12pt\topskip=10pt\parskip=0pt plus1pt
+        \skip\footins=9pt plus2pt minus4pt\twocolumn
+        A\par B\par C\par D\par
+        g\insert\footins{\hbox{X}\vskip3pt plus1pt minus1pt\hbox{Y}}\par F\par G
+        """#)
+        let pages = output.document.pages
+        XCTAssertEqual(pages.count, 2)
+        let runs = try XCTUnwrap(pages.first).runs
+        let g = try XCTUnwrap(runs.first { $0.text == "g" })
+        XCTAssertEqual(runs.filter { ["F", "X", "Y"].contains($0.text) }.map { $0.ySP - g.ySP },
+                       [887467, 2127189, 3211264])
+        XCTAssertEqual(pages.last?.runs.map(\.text).joined(), "G")
+    }
+
     func testActualSplitIsNotReplacedByMovingTheWholeNote() throws {
         for height in [70, 80] {
             XCTAssertThrowsError(try compileInsertions(#"""

@@ -37,6 +37,13 @@ public struct ColumnFootnote: Sendable {
         }
         return 0
     }
+    func addUnboxedGlue(to flex: inout PageFlex) throws {
+        guard let nodes = insertion?.box.verticalList else { return }
+        for node in nodes {
+            if case .glue(let glue, _) = node { try flex.add(glue) }
+        }
+    }
+
     var insertionPenalty: Int64 {
         tentativeBreak?.penalty ?? (splitAfterBox == nil ? 0 : -PageBreakCost.forbidden)
     }
@@ -65,10 +72,10 @@ final class NativeFootnoteInsertion: Sendable {
     }
 
     // Repacking an insertion never creates another shipout occurrence.
-    func page(in layout: ParagraphLayout, width: Int64) throws -> BarenPage {
+    func page(in layout: ParagraphLayout, width: Int64, offsets: [Int: Int64] = [:]) throws -> BarenPage {
         var adjusted = box
         adjusted.width = width
-        var page = try layout.storedBoxPage(adjusted, role: "footnote")
+        var page = try layout.storedBoxPage(adjusted, role: "footnote", verticalOffsets: offsets)
         for i in page.rules.indices {
             if let id = page.rules[i].deferredIO {
                 guard let copy = operations[id] else { throw BarenError("Unknown footnote operation") }
