@@ -141,7 +141,11 @@ extension EngineJob {
                   #"\DeclareMathAlphabet{\mathtt}{OT1}{cmtt}{m}{n}"#,
                   #"\SetMathAlphabet{\mathit}{bold}{OT1}{cmr}{bx}{it}"#,
                   #"\SetMathAlphabet{\mathsf}{bold}{OT1}{cmss}{bx}{n}"#]
-        lines.append(#"\count18=3 \let\mathgroup\fam"#)
+        // Leave allocation as an ordinary macro. The kernel protects
+        // \new@mathgroup at document entry, but its \newfam alias survives.
+        lines.append(#"\count18=3 \let\mathgroup\fam"# +
+                     #"\def\new@mathgroup{\e@alloc\mathgroup\chardef{\count18}\m@ne\e@mathgroup@top}"# +
+                     #"\let\newfam\new@mathgroup\@onlypreamble\new@mathgroup"#)
         lines.append(#"\long\def\loop#1\repeat{\def\iterate{#1\relax\expandafter\iterate\fi}\iterate\let\iterate\relax}\let\repeat=\fi"#)
         lines.append(#"""
         \def\check@mathfonts{%

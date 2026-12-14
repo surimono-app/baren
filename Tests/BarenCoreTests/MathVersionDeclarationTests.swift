@@ -8,6 +8,21 @@ final class MathVersionDeclarationTests: XCTestCase {
             #"\begin{document}\noindent"# + body + #"\end{document}"#], fontProfile: .computerModern)
     }
 
+    func testRawMathGroupsUseTheFormatAllocator() throws {
+        let doc = try compile(#"""
+        \ifx\newfam\new@mathgroup\typeout{G:SAME}\fi
+        \allocationnumber=99\relax
+        {\new@mathgroup\rawone\typeout{G:\number\rawone/\the\count18/\the\allocationnumber}}
+        \typeout{G:\number\rawone/\the\count18/\the\allocationnumber}
+        """#, #"""
+        {}abc\newfam\rawtwo\typeout{G:\number\rawtwo/\the\count18/\the\allocationnumber}
+        """#)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("G:") },
+                       ["G:SAME", "G:4/4/4", "G:4/4/99", "G:5/5/5"])
+        XCTAssertThrowsError(try compile("", #"\new@mathgroup\bad"#))
+        XCTAssertThrowsError(try compile(#"\count18=15 \newfam\excess"#, "{}x"))
+    }
+
     func testVersionCanOverrideOnlyOperatorsAndRestoreItsParent() throws {
         let doc = try compile(#"""
         \DeclareMathVersion{roman}
