@@ -1,0 +1,3 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\edef\KeepOutput{\the\output}\def\probe{\typeout{WF:Q:[\meaning\@midlist] [\the\outputpenalty] [\the\deadcycles]}}\def\done{\typeout{WF:V:[\ifx\@midlist\@empty Y\else N\fi] [\ifvoid\bx@A V\else F\fi]}}\output={\KeepOutput}
+\begin{document}\noindent A\par \begin{figure}[ht]\noindent B\end{figure}\probe\noindent C\par\newpage \done D\end{document}

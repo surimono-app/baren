@@ -1,0 +1,3 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\edef\KeepOutput{\the\output}\output={\ifnum\outputpenalty=-10003 \typeout{WF:Special-penalty:\the\outputpenalty}\fi\KeepOutput}
+\begin{document}\noindent A\par \begin{figure}[ht]\noindent B\end{figure}\noindent C\par \end{document}

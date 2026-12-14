@@ -1,0 +1,3 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\edef\KeepOutput{\the\output}\newcommand*\abovePenalty{2}\newcommand*\belowPenalty{-4}\def\run{\ifnum\outputpenalty=\abovePenalty\KeepOutput\typeout{WF:ABOVE}\else\ifnum\outputpenalty=\belowPenalty\unvbox255\typeout{WF:BELOW}\break\else\KeepOutput\fi\fi}\output={\run}
+\begin{document}\noindent A\par \begin{figure}[ht]\noindent Anchor\label{pin}\end{figure}\noindent C\par \end{document}

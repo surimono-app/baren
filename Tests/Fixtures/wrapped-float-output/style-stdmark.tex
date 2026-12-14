@@ -1,0 +1,9 @@
+\documentclass{article}
+\makeatletter
+\def\ps@outer{\ps@empty\def\@oddhead{Rail\hfil\thepage}\def\@oddfoot{\hfil Outside}}
+\def\ps@inner{\ps@empty\def\@oddfoot{\hfil\thepage\hfil}}
+\def\ps@other{\ps@empty\def\@oddhead{Head\hfil\thepage}}
+\pagestyle{outer}
+\begin{document}
+\mark{z}\clearpage\noindent A\mark{m}\par\begin{figure}[ht]\noindent B\end{figure}\noindent C
+\end{document}

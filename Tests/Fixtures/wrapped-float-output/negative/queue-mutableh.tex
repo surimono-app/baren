@@ -1,0 +1,3 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\edef\keep{\the\output}\def\trace{\typeout{WF:Q:[\meaning\@midlist][\the\outputpenalty][\the\deadcycles]}}\def\s{-3}\output{\ifnum\outputpenalty=\s\keep\typeout{WF:SPECIAL-MH}\else\keep\fi}
+\begin{document}\noindent A \begin{figure}[ht]\noindent B\end{figure}\def\s{-10002} C\par\def\s{-3}\end{document}

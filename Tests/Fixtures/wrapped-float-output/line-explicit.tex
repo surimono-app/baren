@@ -1,0 +1,6 @@
+\documentclass{article}\pagestyle{empty}
+\begin{document}
+\edef\KeepOutput{\the\output}
+\output={\shipout\box255}\hbox{Ag}\vspace*{8pt}\hbox{B}\penalty-10000
+\output=\expandafter{\KeepOutput}
+\end{document}

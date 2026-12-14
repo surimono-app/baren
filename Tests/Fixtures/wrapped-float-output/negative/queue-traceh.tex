@@ -1,0 +1,3 @@
+\documentclass{article}\pagestyle{empty}\makeatletter
+\edef\keep{\the\output}\def\trace{\typeout{WF:Q:[\meaning\@midlist][\the\outputpenalty][\the\deadcycles]}}\output{\typeout{WF:SPECIAL-A:\the\outputpenalty}\keep}
+\begin{document}\noindent A \begin{figure}[ht]\noindent B\end{figure} C\par\end{document}
