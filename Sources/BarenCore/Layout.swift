@@ -1280,7 +1280,7 @@ struct ParagraphLayout {
                    word.fragments.last?.japanese != nil, word.fragments.last?.endsJapaneseBox == false {
                     // Unboxing exposes the actual JFM node. Removing it
                     // must also suppress its regeneration on the next pack.
-                    word.fragments[word.fragments.count - 1].removedJapaneseBoundaryGlue = true
+                    word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
                 }
                 if let prefix {
                     word.height = prefix.height
@@ -1308,7 +1308,7 @@ struct ParagraphLayout {
                 // \unskip arrives. We compute it later during packing.
                 // Suppress only this side of the pair, retaining the
                 // character for automatic mixed-script spacing.
-                word.fragments[word.fragments.count - 1].removedJapaneseBoundaryGlue = true
+                word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
             }
             lastHorizontalGlue = word.trailingGlue
         case .controlSpace(let source):
@@ -4809,8 +4809,17 @@ struct ParagraphLayout {
             let first = word.fragments.count
             for (start, span) in content.packedSpans { word.packedSpans[first + start] = span.remappingWrites(writes) }
             word.boxNestingDepth = max(word.boxNestingDepth, content.boxNestingDepth)
-            for var fragment in content.fragments {
+            for (index, original) in content.fragments.enumerated() {
+                var fragment = original
                 fragment.remapDeferredOperations(writes)
+                // Unboxing splices an already processed list. Only glyphs
+                // outside that list can start a new JFM boundary program.
+                if fragment.japanese != nil {
+                    if index == 0 { fragment.suppressesLeadingJFM = true }
+                    if index == content.fragments.count - 1 && !fragment.endsJapaneseBox {
+                        fragment.suppressesTrailingJFM = true
+                    }
+                }
                 word.fragments.append(fragment)
             }
             word.width += content.width
@@ -5778,7 +5787,8 @@ struct ParagraphLayout {
                  || (first.flexGlue != nil && !first.isInlineMathBoundary))
             let sealed = first.packedJapaneseLength > 0 || separator
             if let left = previous ?? (previousSealed ? .boundary : nil), let right = first.spacingLeftEdge ?? (sealed ? .boundary : nil) {
-                let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed, rightSealed: sealed, inhibited: inhibited)
+                let gaps = try settings.adjustment(left: left, right: right, leftSealed: previousSealed,
+                                                   rightSealed: sealed || first.suppressesLeadingJFM, inhibited: inhibited)
                 for adjustment in gaps {
                     var gap: Fragment
                     switch adjustment {
@@ -5803,7 +5813,7 @@ struct ParagraphLayout {
             }
             packed.append(contentsOf: input[index..<end])
             previous = last.spacingRightEdge
-            previousSealed = sealed || last.removedJapaneseBoundaryGlue
+            previousSealed = sealed || last.suppressesTrailingJFM
             inhibited = false
             index += count
         }
@@ -5812,7 +5822,7 @@ struct ParagraphLayout {
         if !previousSealed, !inhibited, case .japanese(let last)? = previous,
            try last.font.pairAdjustment(from: last.code, to: 0) != nil,
            let tail = packed.last {
-            packed.append(Fragment(text: "", source: tail.source, link: nil, size: tail.size, width: 0))
+            packed.append(Fragment(suppressesTrailingJFM: true, text: "", source: tail.source, link: nil, size: tail.size, width: 0))
         }
         word.fragments = packed
         word.packedSpans = spans

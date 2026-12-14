@@ -214,6 +214,19 @@ final class JapaneseTests: XCTestCase {
         XCTAssertEqual(try evaluate(source), ["1310720/655360", "1966080", "1310720"])
     }
 
+    func testUnboxingDoesNotRestartJFMProgramsAtExposedEdges() throws {
+        let source = #"""
+        \jfont\j=upjisr-h at 10pt \j
+        \def\m#1{\setbox0=\hbox{#1}\immediate\write16{\number\wd0}}
+        \setbox2=\hbox{（日）}
+        \m{\kern0pt\unhcopy2}\m{日\unhcopy2日}\m{日）\unhcopy2（日}\m{\kern0pt\unhbox2\kern0pt}
+        \setbox2=\hbox{日）\inhibitglue}
+        \m{\unhcopy2\kern0pt}\m{\unhbox2\hskip0pt}
+        \end
+        """#
+        XCTAssertEqual(try evaluate(source), ["1310720", "2621440", "3932160", "1310720", "983040", "983040"])
+    }
+
     func testJFMFontChangesAndSealedBoxEdges() throws {
         let source = #"""
         \jfont\j=upjisr-h at 10pt \jfont\k=upjisr-h at 12pt

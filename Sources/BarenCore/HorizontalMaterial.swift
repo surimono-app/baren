@@ -119,7 +119,8 @@ struct Fragment: Sendable {
     var endsJapaneseBox = false
     var japaneseBoxPadding = false
     var inhibitsJapaneseGlue = false
-    var removedJapaneseBoundaryGlue = false
+    var suppressesLeadingJFM = false
+    var suppressesTrailingJFM = false
     var automaticJapaneseGlue = false
     var japaneseSpacingAdjustment = false
     var japanese: JapaneseGlyph? = nil
