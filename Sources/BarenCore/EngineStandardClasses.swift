@@ -55,6 +55,8 @@ extension EngineJob {
         \mathchardef\@Miii=10003 \mathchardef\@Miv=10004
         \DeclareRobustCommand\usefont[4]{\fontencoding{#1}\fontfamily{#2}%
           \fontseries{#3}\fontshape{#4}\selectfont\ignorespaces}
+        \let\sp=^
+        \let\sb=_
         \DeclareRobustCommand\neq{\not=}
         \DeclareRobustCommand\ne{\not=}
         \newif\ifv@ \newif\ifh@

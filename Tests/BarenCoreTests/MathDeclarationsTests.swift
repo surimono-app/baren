@@ -7,6 +7,18 @@ final class MathDeclarationsTests: XCTestCase {
         return try Baren.compile(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
     }
 
+    func testFormatScriptAliasesKeepTheirCategoryAndWorkAfterCatcodeChanges() throws {
+        let doc = try compile(#"\ifx\sp^\ifx\sb_\message{aliases}\fi\fi\catcode`\^=12 \catcode`\_=12 $X\sb{1}\sp{2}$"#)
+        XCTAssertTrue(doc.messages.contains("aliases"))
+        let actual = doc.pages[0].runs.filter { $0.role == "math" }
+        let expected = try compile(#"$X_{1}^{2}$"#).pages[0].runs.filter { $0.role == "math" }
+        XCTAssertEqual(actual.count, 3)
+        XCTAssertEqual(actual.map(\.texSlot), expected.map(\.texSlot))
+        XCTAssertEqual(actual.map(\.xSP), expected.map(\.xSP))
+        XCTAssertEqual(actual.map(\.ySP), expected.map(\.ySP))
+        XCTAssertEqual(actual.map(\.sizeSP), expected.map(\.sizeSP))
+    }
+
     func testMathAndDelimiterTablesRespectGroupsAndAfterassignment() throws {
         let doc = try compile(preamble: #"\DeclareMathSymbol{\alternate}{\mathord}{letters}{"00}"#,
             #"\typeout{BEFORE=\meaning\alternate/\the\mathcode`A}\def\done{\message{AFTER}}{\afterassignment\done\mathcode`!="2202\relax\delcode`?=\delcode`( A$x!\alternate\left?x\right)$}\message{END=\the\delcode`?}"#)
