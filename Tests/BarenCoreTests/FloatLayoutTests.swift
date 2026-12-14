@@ -18,6 +18,28 @@ final class FloatLayoutTests: XCTestCase {
         ])
     }
 
+    func testFloatAfterCarriedNoteChecksTheNewColumn() throws {
+        for vertical in [true, false] {
+            let figure = #"\begin{figure}[h]G\end{figure}"#
+            let suffix = vertical ? #"B\par"# + figure : figure + #"B\par"#
+            let result = try compile(#"""
+                \noindent E\par\noindent F\par\noindent
+                \rule{0pt}{12pt}A\insert\footins{\hbox{X}}\#(suffix)\noindent D
+                """#, preamble: #"\textheight=30pt\onecolumn\skip\footins=9pt plus4pt minus2pt\def\footnoterule{}"#)
+            XCTAssertEqual(result.document.pages.map { $0.runs.map(\.text).joined() }, ["EF", "ABX", "D", "G"])
+        }
+    }
+
+    func testFloatRejectsUnresolvedSplitAfterEarlierBreak() throws {
+        XCTAssertThrowsError(try compile(#"""
+            \noindent E\par\noindent
+            \rule{0pt}{80pt}A\insert\footins{\hbox{X}}B\par\begin{figure}[h]G\end{figure}\noindent D
+            """#, preamble: #"\textheight=30pt\onecolumn\skip\footins=9pt plus4pt minus2pt\def\footnoterule{}"#)) {
+            XCTAssertTrue(String(describing: $0).contains("Float placement after a split insertion"),
+                          String(describing: $0))
+        }
+    }
+
     func testForcedCenterBoundariesStayInsideTheFloatBox() throws {
         let source = #"\noindent A\par\begin{figure}[h]\begin{center}B\end{center}\end{figure}\noindent C"#
         let ordinary = try compile(source, preamble: #"\topsep=8pt\partopsep=2pt"#)

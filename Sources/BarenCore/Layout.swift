@@ -6875,12 +6875,22 @@ extension ParagraphLayout {
     }
 
     private mutating func admitFloat(_ box: TypesetFloat, verticalCall: Bool, laterMarks: Int = 0) throws {
-        // Float admission uses a separate output path and cannot replay
-        // the split class's special penalty in migration order.
-        if let note = columnFootnotes.first, note.splitAfterBox != nil {
-            throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
-        }
         observeVerticalNode(nil)
+        // The float's special penalty can fire an earlier ordinary break
+        // and carry the caller to a column where its note fits. Do not
+        // queue a synthetic zero penalty for replay: if the note still
+        // needs a split it could wrongly ship before the float is placed.
+        while let note = columnFootnotes.first, let position = note.splitAfterBox {
+            let probe = PageBreakPoint(cut: currentCut(), penalty: 0, trailingWidth: pendingVerticalWidth,
+                                       trailingFlex: pendingVerticalFlex, contributedDepth: pendingOutputDepth)
+            guard score(probe) == PageBreakCost.awful, let bestCandidate, bestCost < PageBreakCost.awful,
+                  candidates[bestCandidate].cut.boxes > 0, candidates[bestCandidate].cut.boxes < position,
+                  candidates[bestCandidate].cut.footnotes == 0 else {
+                throw EngineDiagnostic(point: note.source, reason: "Float placement after a split insertion is unsupported")
+            }
+            try ship(at: candidates[bestCandidate], observedAt: probe)
+            try prepareFloatColumn()
+        }
         // A migrated float contributes its special penalty after the line.
         // As for a vertical call, an overfull page may have to break before
         // deciding which column owns this box and its pending operations.
