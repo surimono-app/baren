@@ -1008,9 +1008,6 @@ struct ParagraphLayout {
         for page in pages {
             for run in page.runs {
                 if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.fontFace, source: run.source) }
-                if let target = run.link, target.hasPrefix("#"), !anchorNames.contains(String(target.dropFirst())) {
-                    throw BarenError("Unresolved link: \(target)")
-                }
             }
         }
         return PageDocument(version: 1, units: "sp", producer: "baren-swift",
