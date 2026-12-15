@@ -162,7 +162,7 @@ final class PDFMatchTests: XCTestCase {
     func testRepeatedCapturesRejectUnstablePartitionsWhenObservable() throws {
         // The same overall bytes can give different final captures: e.g.
         // "aa" as "aa" or "a" + "a". Do not guess a submatch policy.
-        for pattern in ["(a?){1,2}", "(aa|a){0,3}", "(a{1,2}){1,}", "((ab){0,1}){2}"] {
+        for pattern in ["(a?){1,2}", "(aa|a){0,3}", "(a{1,2}){2,}", "((ab){0,1}){2}"] {
             XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{\(pattern)}{aa}}")) {
                 XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch"))
             }
@@ -174,6 +174,67 @@ final class PDFMatchTests: XCTestCase {
         \typeout{B=\pdfmatch{(a?){1,2}[}{a},\pdflastmatch0}
         """#
         XCTAssertEqual(try trace(source), ["M=1,0->aa,-1->", "Z=1,0->,-1->", "E=1,0->abcd,2->cd", "B=-1,0->abcd"])
+    }
+
+    func testRepetitionAliasesShareTheOrdinaryLoopAndKeepPriorAlternativeMarks() throws {
+        // The pinned pdfTeX keeps the last participating arm even when the
+        // last copy chose another arm; clearing all nested marks would lose it.
+        let source = #"""
+        \def\probe#1#2{\typeout{M=\pdfmatch{#1}{#2},\pdflastmatch0,\pdflastmatch1,\pdflastmatch2,\pdflastmatch3}}
+        \probe{((a)|(b)){2}}{ba}
+        \probe{((a)|(b)){1,3}}{bab}
+        \probe{(a{1,2})+}{aaa}
+        \probe{(a{1,2}){1,}}{aaa}
+        \probe{(a{1,2})*}{aaa}
+        \probe{(a{1,2}){0,}}{aaa}
+        \typeout{L=\pdfmatch subcount 1 {(a|aa){2}}{aaaa},\pdflastmatch0}
+        \typeout{N=\pdfmatch{(a|aa){2}}{zzz},\pdflastmatch0,\pdflastmatch1}
+        """#
+        XCTAssertEqual(try trace(source), ["M=1,0->ba,1->a,1->a,0->b", "M=1,0->bab,2->b,1->a,2->b"]
+            + Array(repeating: "M=1,0->aaa,2->a,-1->,-1->", count: 4)
+            + ["L=1,0->aaaa", "N=0,-1->,-1->"])
+        for suffix in ["*", "{0,}", "+", "{1,}"] {
+            let pattern = "^[a-z]{1,8}(-[a-z0-9]{1,8})" + suffix + "$"
+            XCTAssertEqual(try trace("\\typeout{I=\\pdfmatch icase subcount 2 {\(pattern)}{en-Latn-US},\\pdflastmatch1}"),
+                           ["I=1,7->-US"])
+        }
+    }
+
+    func testIntervalsProtectEnclosingGroupsButStillAllowEarlierCaptures() throws {
+        // On "aba" the reference's first group is "aba", not "a".
+        // Its boundary is observable even with the inner group excluded.
+        for (pattern, input) in [("((a|ab){0,2})(.*)", "aba"), ("((a|ab){2})(b*)", "aabb"),
+                                 ("((a{2,3}){0,2})(a*)", "aaaa"), ("((|a){0,})(.*)", "a"),
+                                 ("(a(b?)?){1,}(a*)", "aa"), ("(a{0,2}|b)*(b*)", "ab"),
+                                 ("(a{0}|b)+(.*)", "bb")] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch subcount 2 {\(pattern)}{\(input)}}")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch expression"), pattern)
+            }
+        }
+        let source = #"""
+        \typeout{E=\pdfmatch subcount 2 {(x)((a|ab){0,2})(.*)}{xaba},\pdflastmatch0,\pdflastmatch1}
+        \typeout{W=\pdfmatch subcount 1 {((a|ab){0,2})(.*)}{aba},\pdflastmatch0}
+        """#
+        XCTAssertEqual(try trace(source), ["E=1,0->xaba,0->x", "W=1,0->aba"])
+    }
+
+    func testUnsupportedQuantifiersDoNotHideMalformedExpressions() throws {
+        for pattern in ["a{,2}", "a{,}", "a{2}{3}", "a{2}?", "a{2}*"] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{\(pattern)}{aaaaaa}}")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch expression"), pattern)
+            }
+        }
+        let source = #"""
+        \typeout{T=\pdfmatch{(x)}{xy}}
+        \def\probe#1{\typeout{M=\pdfmatch{#1}{a},\pdflastmatch0,\pdflastmatch1}}
+        \probe{a{,2}[}\probe{a{2}*[}\probe{a{2}{3}(}\probe{a{,x}}\probe{a{32768}}\probe{a{2}{3,1}}
+        """#
+        XCTAssertEqual(try trace(source), ["T=1"] + Array(repeating: "M=-1,0->x,0->x", count: 6))
+        for length in [4097, 32767] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{a{\(length)}}{a}}")) {
+                XCTAssertTrue(String(describing: $0).contains("PDF match limit exceeded"))
+            }
+        }
     }
 
     func testUTF8SubjectsUseByteOffsetsAndRecoverTheOriginalOctets() throws {
