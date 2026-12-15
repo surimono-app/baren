@@ -63,14 +63,19 @@ extension EngineJob {
     // l3tl counts brace groups as one item and returns the item unexpanded.
     static let explTokenListItemDefinitions = #"""
     \ExplSyntaxOn
+    % The public recursion tail can itself occur in the input list.
+    \quark_new:N\q__tl_recursion_tail
+    \long\def\__tl_quark_recursion_tail:w#1\q__tl_recursion_tail#2?#3?!{#1#2}
+    \long\def\__tl_if_recursion_tail_break:nN#1#2{
+      \tl_if_empty:oT{\__tl_quark_recursion_tail:w{}#1{}?!\q__tl_recursion_tail??!}{#2}}
     \long\def\tl_item:nn#1#2{
       \exp_args:Nf\__tl_item:nn
         {\exp_args:Nf\__tl_item_aux:nn{\int_eval:n{#2}}{#1}}
-      #1\q_recursion_tail\prg_break_point:}
+      #1\q__tl_recursion_tail\prg_break_point:}
     \long\def\__tl_item_aux:nn#1#2{
       \int_compare:nNnTF{#1}<0{\int_eval:n{\tl_count:n{#2}+1+#1}}{#1}}
     \long\def\__tl_item:nn#1#2{
-      \quark_if_recursion_tail_break:nN{#2}\prg_break:
+      \__tl_if_recursion_tail_break:nN{#2}\prg_break:
       \int_compare:nNnTF{#1}=1
         {\prg_break:n{\exp_not:n{#2}}}
         {\exp_args:Nf\__tl_item:nn{\int_eval:n{#1-1}}}}
