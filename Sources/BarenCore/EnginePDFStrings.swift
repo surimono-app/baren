@@ -31,7 +31,7 @@ extension EngineJob {
         let pattern = try pdfStringOperand(deferBranchAt: depth).prefix { $0 != 0 }
         let subject = try pdfStringOperand(deferBranchAt: depth).prefix { $0 != 0 }
         do {
-            let regex = try PDFMatch(pattern: Array(pattern), ignoreCase: ignoreCase)
+            let regex = try PDFMatch(pattern: Array(pattern), ignoreCase: ignoreCase, spend: spend)
             let bytes = Array(subject)
             guard let ranges = try regex.ranges(in: bytes, count: count, spend: spend) else {
                 pdfLastMatch = []

@@ -1013,13 +1013,51 @@
         ]
       }
     },
-    "negative/interval.tex": {
+    "interval.tex": {
       "sha256": "c8d1e48816c24a3aed979531bb23dd46d1b09f68cc74612d038c987ffd8c6d11",
       "exit": 0,
       "trace": [
         "PT-I=1"
       ],
-      "errors": []
+      "errors": [],
+      "referenceDocument": {
+        "pages": [
+          {
+            "widthSP": 40258437,
+            "heightSP": 52099153,
+            "runs": [
+              {
+                "texFont": "cmr10",
+                "texSlot": 88,
+                "sizeSP": 655360,
+                "xSP": 9782559,
+                "ySP": 8865055,
+                "advanceSP": 491521
+              },
+              {
+                "texFont": "cmr10",
+                "texSlot": 49,
+                "sizeSP": 655360,
+                "xSP": 19940639,
+                "ySP": 46220575,
+                "advanceSP": 327681
+              }
+            ],
+            "rules": [],
+            "anchors": [],
+            "paintOrder": [
+              {
+                "kind": "run",
+                "index": 0
+              },
+              {
+                "kind": "run",
+                "index": 1
+              }
+            ]
+          }
+        ]
+      }
     },
     "last.tex": {
       "sha256": "647288ab7f91c0554700fc27f2db68c22bd5a53419bbe39c8bc126d61263946c",

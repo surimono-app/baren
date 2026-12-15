@@ -86,13 +86,94 @@ final class PDFMatchTests: XCTestCase {
             "M=1,8->i,-1->,-1->", "M=1,8->i,9->j,10->k", "X=-1,-1,-1,10->k", "Y=0,-1->"
         ])
         XCTAssertThrowsError(try trace(#"\typeout{X=\pdflastmatch-1}"#))
-        XCTAssertThrowsError(try trace(#"\typeout{X=\pdfmatch{a{2}}{aa}}"#)) {
+        XCTAssertThrowsError(try trace(#"\typeout{X=\pdfmatch{[[.a.]]}{aa}}"#)) {
             XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch"))
         }
         for profile in [BarenEngineProfile.pTeX, .upTeX] {
             XCTAssertEqual(try trace(#"\ifdefined\pdfmatch\bad\fi\ifdefined\pdflastmatch\bad\fi\typeout{ok}"#, profile), ["ok"])
             XCTAssertThrowsError(try trace(#"\edef\x{\pdfmatch{a}{b}}"#, profile))
         }
+    }
+
+    func testCountedRepetitionsKeepTheLastParticipatingCapture() throws {
+        // pdfTeX observations: byte offsets include the unmatched prefix;
+        // repeating an atom is distinct from repeating the capturing group.
+        let source = #"""
+        \def\probe#1#2{\typeout{M=\pdfmatch{#1}{#2},\pdflastmatch0,\pdflastmatch1,\pdflastmatch2}}
+        \probe{(a{2})}{zaaab}
+        \probe{(a{1,3})}{zaaaab}
+        \probe{(a{2,})}{zaaaaab}
+        \probe{^([a-z]{3}(-[a-z]{3}){0,2})?$}{abc-def-ghi}
+        \probe{^([a-z]{3}(-[a-z]{3}){0,2})?$}{}
+        \probe{(a{0})}{zz}
+        \probe{(a){0}}{zz}
+        \probe{(ab){1,3}}{zababab}
+        \probe{(ab){2,}}{zababab}
+        \probe{^([0-9]{02}){0,}$}{2345}
+        \probe{(a{1,3})(aa)}{zaaaa}
+        \probe{(ab|cd){2,3}b}{abcdb}
+        \probe{(a{2}|b{2,4})}{zaabbbb}
+        \probe{(x{2,})}{x}
+        \typeout{I=\pdfmatch icase subcount 2 {^[a-z]{1,8}(-[a-z0-9]{1,8})*$}{en-Latn-US},\pdflastmatch1}
+        """#
+        for profile in [BarenEngineProfile.standard, .dvi, .pdfTeX] {
+            XCTAssertEqual(try trace(source, profile), [
+                "M=1,1->aa,1->aa,-1->", "M=1,1->aaa,1->aaa,-1->", "M=1,1->aaaaa,1->aaaaa,-1->",
+                "M=1,0->abc-def-ghi,0->abc-def-ghi,7->-ghi", "M=1,0->,-1->,-1->",
+                "M=1,0->,0->,-1->", "M=1,0->,-1->,-1->", "M=1,1->ababab,5->ab,-1->",
+                "M=1,1->ababab,5->ab,-1->", "M=1,0->2345,2->45,-1->", "M=1,1->aaaa,1->aa,3->aa",
+                "M=1,0->abcdb,2->cd,-1->", "M=1,1->aa,1->aa,-1->", "M=0,-1->,-1->,-1->",
+                "I=1,7->-US"
+            ])
+        }
+    }
+
+    func testBadIntervalLeavesThePreviousMatchesAvailable() throws {
+        let source = #"""
+        \typeout{T=\pdfmatch{(ab){1,3}}{zababab}}
+        \def\bad#1{\typeout{B=\pdfmatch{#1}{aaa},\pdflastmatch0,\pdflastmatch1}}
+        \bad{a{3,1}}\bad{a{2,b}}\bad{a{2,,}}\bad{{1}}\bad{^{2}}
+        \bad{a{999999999999999999999999999999}}
+        \typeout{N=\pdfmatch{a{4,}}{aaa},\pdflastmatch0,\pdflastmatch1}
+        """#
+        XCTAssertEqual(try trace(source), ["T=1"] + Array(repeating: "B=-1,1->ababab,5->ab", count: 6)
+            + ["N=0,-1->,-1->"])
+        let literal = try PDFMatch(pattern: Array(#"\{[0-9]{2}\}"#.utf8), ignoreCase: false)
+        XCTAssertEqual(try literal.ranges(in: Array("a{23}".utf8), count: 1) { _ in }, [1..<5])
+    }
+
+    func testNestedIntervalsHaveAFiniteCompilationBudget() throws {
+        for pattern in ["((a{90}){90}){90}", "((a{0}){200}){200}"] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{\(pattern)}{aaa}}")) {
+                XCTAssertTrue(String(describing: $0).contains("PDF match limit exceeded"))
+            }
+        }
+        var cost = 0
+        let matcher = try PDFMatch(pattern: Array("^(a|aa){1,200}b$".utf8), ignoreCase: false) { cost += $0 }
+        XCTAssertGreaterThan(cost, 200)
+        // Only request the whole match; the two alternatives differ in width.
+        enum Interrupted: Error { case stop }
+        XCTAssertThrowsError(try matcher.ranges(in: [UInt8](repeating: 97, count: 250), count: 1) { charge in
+            XCTAssertEqual(charge, 256)
+            throw Interrupted.stop
+        }) { XCTAssertTrue($0 is Interrupted) }
+    }
+
+    func testRepeatedCapturesRejectUnstablePartitionsWhenObservable() throws {
+        // The same overall bytes can give different final captures: e.g.
+        // "aa" as "aa" or "a" + "a". Do not guess a submatch policy.
+        for pattern in ["(a?){1,2}", "(aa|a){0,3}", "(a{1,2}){1,}", "((ab){0,1}){2}"] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{\(pattern)}{aa}}")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch"))
+            }
+        }
+        let source = #"""
+        \typeout{M=\pdfmatch subcount 1 {(aa|a){0,3}}{aa},\pdflastmatch0,\pdflastmatch1}
+        \typeout{Z=\pdfmatch{(aa|a){0}}{aa},\pdflastmatch0,\pdflastmatch1}
+        \typeout{E=\pdfmatch{(ab|cd){1,3}}{abcd},\pdflastmatch0,\pdflastmatch1}
+        \typeout{B=\pdfmatch{(a?){1,2}[}{a},\pdflastmatch0}
+        """#
+        XCTAssertEqual(try trace(source), ["M=1,0->aa,-1->", "Z=1,0->,-1->", "E=1,0->abcd,2->cd", "B=-1,0->abcd"])
     }
 
     func testUTF8SubjectsUseByteOffsetsAndRecoverTheOriginalOctets() throws {

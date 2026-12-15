@@ -1984,8 +1984,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePDFStrings.swift",
-      "bytes": 3192,
-      "sha256": "a0deb20255de8bb7ebce626ed6379f0644bc669f6151472387253a5a9dd6d3fe",
+      "bytes": 3206,
+      "sha256": "56a557eb19ca48e8de9a1c97d60d7290101dc15bf8bb726af3b18fcd357b27c2",
       "mode": "100644"
     },
     {
@@ -2656,8 +2656,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFMatch.swift",
-      "bytes": 11442,
-      "sha256": "34811f9488fb5db100d93797e7c3bce5e786167138bbb5195f74c56f5cac2f8f",
+      "bytes": 16119,
+      "sha256": "917cf21e0e75ffe41d2175ae0d1f6ce7751fda0b8c92649e04e1a084b272597f",
       "mode": "100644"
     },
     {
@@ -6412,8 +6412,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFMatchTests.swift",
-      "bytes": 6883,
-      "sha256": "f56c2b852712a32e662d0f18ad8e125b95fcd4431e25da04e08cb3d301991c9b",
+      "bytes": 11107,
+      "sha256": "baab6158c521adb94ceeadb2503655475e29146123fc559b8dee617f17349bd9",
       "mode": "100644"
     },
     {
@@ -29560,8 +29560,8 @@
     },
     {
       "path": "Tests/Fixtures/pdftex-identifiers/expected.json",
-      "bytes": 64589,
-      "sha256": "39323911f9690d31ddab6d9642e0489287627dc91711f139f6fe2a57e064f0dd",
+      "bytes": 65519,
+      "sha256": "4ec971c580e15db43d4d8c9c32a5ee80bee67e3e0eb58d622be1eafe5fc710d2",
       "mode": "100644"
     },
     {
@@ -29580,6 +29580,12 @@
       "path": "Tests/Fixtures/pdftex-identifiers/hooks.tex",
       "bytes": 302,
       "sha256": "8646da9afda0dadacc17e818bbe6d63472681e37427a34dd687f2e984b4f3792",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/pdftex-identifiers/interval.tex",
+      "bytes": 92,
+      "sha256": "c8d1e48816c24a3aed979531bb23dd46d1b09f68cc74612d038c987ffd8c6d11",
       "mode": "100644"
     },
     {
@@ -29652,12 +29658,6 @@
       "path": "Tests/Fixtures/pdftex-identifiers/negative/badcounter.tex",
       "bytes": 88,
       "sha256": "b144898c79a9a6ec59b6150512ce3a237a98561ee428751f1d2e5ca6744292a8",
-      "mode": "100644"
-    },
-    {
-      "path": "Tests/Fixtures/pdftex-identifiers/negative/interval.tex",
-      "bytes": 92,
-      "sha256": "c8d1e48816c24a3aed979531bb23dd46d1b09f68cc74612d038c987ffd8c6d11",
       "mode": "100644"
     },
     {
@@ -38356,8 +38356,8 @@
     },
     {
       "path": "Tools/verify_pdftex_identifiers.py",
-      "bytes": 3696,
-      "sha256": "4b7501cb26ac7008f364698ceaaa5cbe558aa58a830678f53367b1bf226795ab",
+      "bytes": 3632,
+      "sha256": "e9b379700421b1ba5b5aa1d5640b49023722409268956157ed3148c36c27c709",
       "mode": "100644"
     },
     {
