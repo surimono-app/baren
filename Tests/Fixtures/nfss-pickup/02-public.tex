@@ -1,0 +1,17 @@
+\documentclass{article}
+\makeatletter
+\newcount\loads
+\begin{document}
+\def\afterload{\typeout{PU:afterload=\fontname\font/\expandafter\fontname\font@name}}
+\let\oldloader\try@load@fontshape
+\def\try@load@fontshape{\global\advance\loads1\relax\aftergroup\afterload\oldloader}
+\begingroup
+\expandafter\def\expandafter\font@name\expandafter{\csname OT1/cmr/m/n/9\endcsname}
+\pickup@font
+\typeout{PU:loaded=\the\loads/\fontname\font/\expandafter\fontname\font@name}
+\pickup@font
+\typeout{PU:hit=\the\loads/\fontname\font/\expandafter\fontname\font@name}
+\endgroup
+\let\try@load@fontshape\oldloader
+\typeout{PU:outside=\the\loads/\fontname\font/\expandafter\fontname\font@name}
+\noindent X\end{document}

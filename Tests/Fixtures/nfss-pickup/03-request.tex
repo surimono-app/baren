@@ -1,0 +1,19 @@
+\documentclass{article}
+\makeatletter
+\newcount\picks
+\newcount\loads
+\begin{document}
+\let\originalpickup\pickup@font
+\let\originalnew\define@newfont
+\def\define@newfont{\global\advance\loads1\relax\originalnew}
+\def\pickup@font{\global\advance\picks1\relax\originalpickup
+  \typeout{PU:key=\f@size/\the\picks/\the\loads/\fontname\font/\expandafter\fontname\font@name}}
+\fontsize{9}{11}\selectfont
+{\fontsize{12}{14}\selectfont\noindent X}
+\selectfont
+\let\pickup@font\originalpickup
+\fontsize{8}{10}\selectfont
+\selectfont
+\let\define@newfont\originalnew
+\typeout{PU:end=\the\picks/\the\loads/\fontname\font}
+\par\end{document}

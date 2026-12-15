@@ -1,0 +1,29 @@
+\documentclass{article}
+\makeatletter
+\newcount\picks
+\newcount\loads
+\begin{document}
+\def\expectednew{%
+  \begingroup
+    \let\typeout\@font@info
+    \escapechar\m@ne
+    \expandafter\expandafter\expandafter
+       \split@name\expandafter\string\font@name\@nil
+    \try@load@fontshape
+    \expandafter\ifx
+       \csname\curr@fontshape\endcsname\relax
+      \wrong@fontshape\else
+      \extract@font\fi
+  \endgroup}
+\typeout{PU:expectednew=\ifx\expectednew\define@newfont yes\else no\fi}
+\let\original\pickup@font
+\let\loader\try@load@fontshape
+\def\try@load@fontshape{\global\advance\loads1\relax\loader}
+\def\pickup@font{\original
+  \global\advance\picks1\relax
+  \typeout{PU:pick=\f@series/\f@shape/\f@size/\fontname\font/\expandafter\fontname\font@name}}
+\bfseries
+\let\pickup@font\original
+\let\try@load@fontshape\loader
+\typeout{PU:end=\the\picks/\the\loads/\fontname\font/\the\baselineskip}
+\noindent X\end{document}

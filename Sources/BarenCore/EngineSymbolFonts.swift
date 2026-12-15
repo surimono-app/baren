@@ -140,6 +140,9 @@ extension EngineJob {
         if let allocated = alphabetFamilies[name] { index = allocated }
         else if let allocated = versionAlphabets[appliedMathVersion]?[name] { index = allocated }
         else if alphabetFaces[name] != nil {
+            // Installing an independent alphabet also picks three fonts,
+            // even if the surrounding math size is already active.
+            try checkOmittedBodyFontHelpers(["pickup@font", "define@newfont"])
             // The first activation of each version forwards the argument
             // when an old-style declaration has replaced the group opener.
             if document, try !hasKernelMeaning(controlToken("math@bgroup"), named: "math@bgroup") {

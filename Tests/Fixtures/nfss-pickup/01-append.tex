@@ -1,0 +1,30 @@
+\documentclass{article}
+\makeatletter
+\newcount\picks
+\newcount\loads
+\def\markera{outer}
+\begin{document}
+\def\expected{\expandafter\ifx\font@name\relax\define@newfont\fi}%
+\typeout{PU:expected=\ifx\expected\pickup@font yes\else no\fi}
+\let\savedloader\try@load@fontshape
+\def\try@load@fontshape{\global\advance\loads\@ne\savedloader}
+\let\originalpickup\pickup@font
+\g@addto@macro\pickup@font{\begingroup}
+\g@addto@macro\pickup@font{%
+  \global\advance\picks\@ne
+  \def\markera{inner}%
+  \typeout{PU:pre=\the\picks/\the\loads/\fontname\font/\expandafter\fontname\font@name/\markera}%
+  \endgroup}
+\let\patchedpickup\pickup@font
+\selectfont
+\fontsize{9}{11}\selectfont
+\typeout{PU:post=\fontname\font/\markera}
+\selectfont
+\let\pickup@font\originalpickup
+\fontsize{10}{12}\selectfont
+\let\pickup@font\patchedpickup
+\fontsize{9}{11}\selectfont
+\let\pickup@font\originalpickup
+\let\try@load@fontshape\savedloader
+\typeout{PU:end=\the\picks/\the\loads/\fontname\font/\markera}
+\noindent X\end{document}

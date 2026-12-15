@@ -1,6 +1,25 @@
 // LaTeX-derived definitions are adapted for Baren and remain under LPPL-1.3c-or-later.
 // See Notices/LaTeX-command-format.md for original sources, changes, and maintenance.
 extension EngineJob {
+    // The public pickup and definition stages of ltfssbas.dtx must be
+    // ordinary macros. A package can inspect them with ifx, take let copies
+    // or append a group around its own hook in separate assignments.
+    static let pickupFontDefinitions = #"""
+    \def\pickup@font{\expandafter\ifx\font@name\relax\define@newfont\fi}
+    \def\define@newfont{%
+      \begingroup
+        \let\typeout\@font@info
+        \escapechar\m@ne
+        \expandafter\expandafter\expandafter
+           \split@name\expandafter\string\font@name\@nil
+        \try@load@fontshape
+        \expandafter\ifx
+           \csname\curr@fontshape\endcsname\relax
+          \wrong@fontshape\else
+          \extract@font\fi
+      \endgroup}
+    """#
+
     // The format enumerates encoding defaults in declaration order. Packages
     // can inspect or replace these macros before any physical font is loaded.
     // Capture the native loader's meaning before exposing an ordinary macro.

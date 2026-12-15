@@ -1,0 +1,11 @@
+\documentclass{article}
+\makeatletter
+\begin{document}
+\let\originalpickup\pickup@font
+\def\pickup@font{\originalpickup
+  \typeout{PU:pickup=\fontname\font/\expandafter\fontname\font@name/\the\baselineskip}}
+\AddToHookNext{selectfont}{\typeout{PU:hook=\fontname\font/\the\baselineskip}}
+\fontsize{9}{11}\selectfont
+\let\pickup@font\originalpickup
+\typeout{PU:after=\fontname\font/\the\baselineskip}
+\noindent X\end{document}

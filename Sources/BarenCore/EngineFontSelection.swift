@@ -375,12 +375,15 @@ extension EngineJob {
             state.font.sizeSP = requested
             state.font.pending = true
         }
+        // Acquisition already published the global key before pickup. Never
+        // publish it again after a callback: an equal local font@name can
+        // mask a deliberately different global value at the next endgroup.
         if let acquired { try applyAcquiredBodyFont(acquired) }
         else { try selectRequestedFace() }
         if engineProfile.isJapanese, preamble || document { try selectJapaneseClassFonts() }
         guard state.font.pending else {
             try rememberSelectedNFSSPhysicalFont()
-            try rememberBodyFontSelection()
+            if acquired == nil { try rememberBodyFontSelection() }
             try push([controlToken("enc@update")])
             try push([controlToken("baren@updatesize")])
             try push(hookInvocation("selectfont"))
@@ -399,7 +402,7 @@ extension EngineJob {
         state.font.selections += 1
         if changed { emit(.fontSelection(sizeSP: size, baselineSP: state.dimensions["baselineskip", default: 0])) }
         try rememberSelectedNFSSPhysicalFont()
-        try rememberBodyFontSelection()
+        if acquired == nil { try rememberBodyFontSelection() }
         // latex.ltx selects the physical font before the hook, and updates
         // baseline/strut afterwards. Queue both public update controls even
         // if they are currently relax: the hook can replace their meanings.

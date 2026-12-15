@@ -1,0 +1,17 @@
+\documentclass{article}
+\makeatletter
+\newcount\picks
+\newcount\loads
+\begin{document}
+\let\original\pickup@font
+\let\loader\try@load@fontshape
+\def\try@load@fontshape{\global\advance\loads1\relax\loader}
+\def\pickup@font{\original
+  \global\advance\picks1\relax
+  \typeout{PU:pick=\f@series/\f@shape/\f@size/\fontname\font/\expandafter\fontname\font@name}}
+{\fontsize{12}{14}\selectfont}
+\fontsize{12}{14}\selectfont
+\let\pickup@font\original
+\let\try@load@fontshape\loader
+\typeout{PU:end=\the\picks/\the\loads/\fontname\font/\the\baselineskip}
+\noindent X\end{document}

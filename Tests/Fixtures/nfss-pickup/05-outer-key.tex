@@ -1,0 +1,15 @@
+\documentclass{article}\makeatletter
+\begin{document}
+\let\originalpickup\pickup@font
+\let\initialkey\font@name
+\def\otherkey{OTHER}
+\begingroup
+\def\pickup@font{\originalpickup
+  \let\selectedkey\font@name
+  \global\let\font@name\otherkey
+  \let\font@name\selectedkey}
+\fontsize{9}{11}\selectfont
+\endgroup
+\typeout{PU:outer=\ifx\font@name\otherkey changed\else unchanged\fi}
+\let\font@name\initialkey
+\noindent X\end{document}
