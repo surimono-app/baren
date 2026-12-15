@@ -373,6 +373,40 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(runs.map(\.advanceSP), [874257, 710042, 1363475, 339738, 874257, 710042, 1363475, 339738])
     }
 
+    func testDeclaredT1TimesSmallCapsOnlyWarmsStockSelectorKeys() throws {
+        // Probe the global cache outside the local redirection. In pdfTeX a
+        // redirected key leaves one load outstanding, never a warm hit.
+        for sizeOnly in [false, true] {
+            let initial = sizeOnly ? #"\scshape"# : ""
+            let step = sizeOnly ? #"\LARGE"# : #"\scshape"#
+            for redirect in [false, true] {
+                let localKey = redirect ? #"\def\curr@fontshape{T1/ptm/m/n}"# : ""
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(declaredTimes)
+                \#(declaredTimesSmallCaps)
+                \begin{document}
+                \#(initial){\#(localKey)\#(step)}
+                \newcount\loads\let\olddefine\define@newfont
+                \def\define@newfont{\global\advance\loads by1\relax\olddefine}
+                \#(step)\typeout{TP:counter=\the\loads}%
+                \hbox{A\ifnum\loads=1 C\else B\fi}
+                \let\define@newfont\olddefine
+                \end{document}
+                """#
+                if redirect {
+                    XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) { error in
+                        XCTAssertTrue(String(describing: error).contains("unsupported: curr@fontshape"), "\(error)")
+                    }
+                } else {
+                    let doc = try compile(source, engineProfile: .dvi)
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:counter=0"])
+                    XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 66])
+                }
+            }
+        }
+    }
+
     func testDeclaredT1TimesSmallCapsLegacyLoadProvesWarmSelector() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter

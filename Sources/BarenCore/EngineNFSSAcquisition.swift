@@ -594,13 +594,13 @@ extension EngineJob {
         // robust backing macros. A hidden replacement can observe or change
         // the pending request before the point to which we commute the
         // merge. The public primitive spelling alone does not prove it.
-        try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont "])
+        try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont ", "curr@fontshape"])
         if !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")) {
             guard try hasStockTimesSpreadUpdate() else {
                 throw fail("Unsupported T1 Times small-caps selection timing")
             }
             try checkBodyFontExtractionHelpers()
-            try checkOmittedBodyFontHelpers(["curr@fontshape", "split@name", "@font@info"])
+            try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
             return false
         }
         let resetForcedSeries = try !sameMeaning(controlToken("if@forced@series"), controlToken("iffalse"))
@@ -1026,6 +1026,9 @@ extension EngineJob {
             guard permitsDeclaredTimesPickupContext, let declared = declaredTimesFont(request) else { return }
             if request.declaredTimesFace == .ptmrc8t {
                 guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else { return }
+                // A later size-only selection can publish another global key
+                // while the verified shape survives a local key redirection.
+                try checkOmittedBodyFontHelpers(["curr@fontshape"])
             }
             let selected = try selectedTextFont()
             guard declared == FontInstance(name: selected.name, size: selected.size) else { return }
