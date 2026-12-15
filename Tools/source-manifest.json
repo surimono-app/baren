@@ -2656,8 +2656,8 @@
     },
     {
       "path": "Sources/BarenCore/PDFMatch.swift",
-      "bytes": 19117,
-      "sha256": "5d861e519a0d4cc3114e8086073f2f482861470f0700b870ab70820f0256daad",
+      "bytes": 19945,
+      "sha256": "cf4cd9ae808172119169b88fe078a052d6983a0ecf59f59b2f0dc4eeaa7e535c",
       "mode": "100644"
     },
     {
@@ -6412,8 +6412,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/PDFMatchTests.swift",
-      "bytes": 14456,
-      "sha256": "2e46cddebe2b8201848a3aecc560ed7a0630bec3804c1ac348490c07c382c350",
+      "bytes": 16156,
+      "sha256": "c5082e6a4b19042137f8d77046e89df7ee79d129931e181669ccccb4fc8fa5fb",
       "mode": "100644"
     },
     {
@@ -29560,8 +29560,8 @@
     },
     {
       "path": "Tests/Fixtures/pdftex-identifiers/expected.json",
-      "bytes": 66329,
-      "sha256": "3ed4308bdba3b49e38d512ef9194708dbd61ef2cc3ec143872955d1b6ff12f69",
+      "bytes": 66729,
+      "sha256": "fa5a81f43f0120c62d2031be6788637df72dc72f5df9c5b7b5954d33bd224497",
       "mode": "100644"
     },
     {
@@ -29584,8 +29584,8 @@
     },
     {
       "path": "Tests/Fixtures/pdftex-identifiers/interval.tex",
-      "bytes": 1059,
-      "sha256": "ba158259af012d4e1773ccbd558fc159254bc2fe0f27cbec8660648402678186",
+      "bytes": 1538,
+      "sha256": "475d53cb8d3f6fc435bdb5436ac6b9a7e042c5b4db1d97cc187461a2d68f6d0c",
       "mode": "100644"
     },
     {

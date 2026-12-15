@@ -24,7 +24,8 @@ struct PDFMatch {
         guard !parser.unsupportedQuantifier else { throw Failure.unsupported }
         groups = parser.groups
         // Only extend the subset to interval patterns with reliable captures.
-        // Existing interval-free * and + expressions keep their behavior.
+        // Keep interval-free * and + behavior, including the known differences
+        // from libc for loops over nullable alternatives (e.g. (|a)*(.*)).
         firstUnstableCapture = parser.hasIntervals ? parser.firstUnstableCapture : .max
         entry = try compile(root, next: 0)
         if parser.hasIntervals { try spend(compilerSteps / 4 + 1) }
@@ -226,6 +227,7 @@ struct PDFMatch {
         let ignoreCase: Bool
         var offset = 0
         var groups = 0
+        var anchors = 0
         var hasIntervals = false
         var unsupportedQuantifier = false
         var firstUnstableCapture = Int.max
@@ -242,6 +244,7 @@ struct PDFMatch {
 
         mutating func expression(depth: Int, outerGroup: Int? = nil) throws -> Node {
             guard depth <= 16 else { throw Failure.limit }
+            let anchorsAtEntry = anchors
             var choices: [Node] = []
             repeat {
                 var items: [Node] = []
@@ -257,7 +260,8 @@ struct PDFMatch {
                         else {
                             let plus = take("+")
                             if !plus { while take("*") {} }
-                            value = loop(value, atLeastOne: plus, outerGroup: outerGroup)
+                            checkLoopCaptures(value, outerGroup: outerGroup)
+                            value = .many(value, atLeastOne: plus)
                         }
                         // libc accepts stacked quantifiers, but the subset
                         // does not. Validate the rest before rejecting them.
@@ -272,6 +276,16 @@ struct PDFMatch {
                 choices.append(.sequence(items))
             } while take("|")
             if depth != 0 && !take(")") { throw Failure.malformed }
+            if choices.count > 1 {
+                // libc can choose a different capture for an empty arm, even
+                // without a loop: (a{0}|a)(.*) on "a". With anchors inside
+                // a choice it can even change the result when subcount > 1.
+                if anchors != anchorsAtEntry {
+                    firstUnstableCapture = 1
+                } else if choices.contains(where: { $0.fixedWidth == 0 }) {
+                    firstUnstableCapture = min(firstUnstableCapture, outerGroup ?? 1)
+                }
+            }
             return .choice(choices)
         }
 
@@ -291,19 +305,20 @@ struct PDFMatch {
             return (minimum, maximum)
         }
 
-        private mutating func loop(_ item: Node, atLeastOne: Bool, outerGroup: Int?) -> Node {
+        private mutating func checkLoopCaptures(_ item: Node, outerGroup: Int?) {
             if case .group(let index, let body) = item, body.hasNullableChoiceOrCapture {
                 firstUnstableCapture = min(firstUnstableCapture, outerGroup ?? index)
             }
-            return .many(item, atLeastOne: atLeastOne)
         }
 
         private mutating func interval(_ item: Node, outerGroup: Int?) throws -> Node {
             hasIntervals = true
             let (minimum, maximum) = try intervalBounds()
-            // {0,} and {1,} use the same loop as * and +, not separate copies.
-            if maximum == nil && minimum <= 1 {
-                return loop(item, atLeastOne: minimum == 1, outerGroup: outerGroup)
+            // Every open interval has a loop, including the tail of {n,}
+            // after the first n-1 copies. {0,} and {1,} need only the loop.
+            if maximum == nil {
+                checkLoopCaptures(item, outerGroup: outerGroup)
+                if minimum <= 1 { return .many(item, atLeastOne: minimum == 1) }
             }
             // Ambiguous splits can change the enclosing capture too, even
             // if subcount excludes the repeated group itself.
@@ -328,8 +343,8 @@ struct PDFMatch {
         }
 
         private mutating func atom(depth: Int, outerGroup: Int?) throws -> Node {
-            if take("^") { return .begin }
-            if take("$") { return .end }
+            if take("^") { anchors += 1; return .begin }
+            if take("$") { anchors += 1; return .end }
             if take("(") {
                 groups += 1
                 guard groups <= 32 else { throw Failure.limit }

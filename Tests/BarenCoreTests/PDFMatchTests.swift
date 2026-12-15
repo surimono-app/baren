@@ -218,6 +218,34 @@ final class PDFMatchTests: XCTestCase {
         XCTAssertEqual(try trace(source), ["E=1,0->xaba,0->x", "W=1,0->aba"])
     }
 
+    func testUnboundedTailChecksEmptyCapturesWithoutRejectingOrdinaryAlternatives() throws {
+        // The original chooses "a" for these loops, but "aba" for {0,2}.
+        for suffix in ["*", "{0,}", "+", "{1,}"] {
+            let source = """
+            \\typeout{A=\\pdfmatch{((a|ab)\(suffix))(.*)}{aba},\\pdflastmatch1,\\pdflastmatch2}
+            \\typeout{B=\\pdfmatch{((ab|a)\(suffix))(.*)}{aba},\\pdflastmatch1,\\pdflastmatch2}
+            """
+            XCTAssertEqual(try trace(source), ["A=1,0->a,0->a", "B=1,0->aba,2->a"])
+        }
+        // The original sometimes keeps a nested empty mark which the NFA
+        // loses, e.g. group 3 of ((a{0}|())a){2,} on "aa" is "1->".
+        for (pattern, count) in [("(a()){2,}(.*)", 3), ("((|)a){2,}(.*)", 3),
+                                 ("(a()){3,}(.*)", 3), ("((a{0}|())a){2,}(.*)", 4),
+                                 ("((a{0}|())a){2,3}(.*)", 4), ("(a{0}|a)(.*)", 2),
+                                 ("(a($)|a){2,}(.*)", 3), ("((^a)|a){2}(.*)", 2)] {
+            XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch subcount \(count) {\(pattern)}{aaa}}")) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported pdfmatch expression"), pattern)
+            }
+        }
+        let source = #"""
+        \typeout{F=\pdfmatch{(a()){2}(.*)}{aaa},\pdflastmatch1,\pdflastmatch2}
+        \typeout{T=\pdfmatch subcount 1 {(a()){2,}(.*)}{aaa},\pdflastmatch0}
+        \typeout{A=\pdfmatch subcount 1 {((^a)|a){2}(.*)}{aa},\pdflastmatch0}
+        \typeout{N=\pdfmatch{(a()){2,}}{b},\pdflastmatch0}
+        """#
+        XCTAssertEqual(try trace(source), ["F=1,1->a,2->", "T=1,0->aaa", "A=1,0->aa", "N=0,-1->"])
+    }
+
     func testUnsupportedQuantifiersDoNotHideMalformedExpressions() throws {
         for pattern in ["a{,2}", "a{,}", "a{2}{3}", "a{2}?", "a{2}*"] {
             XCTAssertThrowsError(try trace("\\typeout{M=\\pdfmatch{\(pattern)}{aaaaaa}}")) {
