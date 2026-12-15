@@ -256,13 +256,18 @@ final class MarginProtrusionTests: XCTestCase {
                        ["Overfull line on page 1, 443018 sp"])
     }
 
-
-
     func testTimesRightPackingUsesVirtualSlotsRatherThanVFPaintCharacters() throws {
         let runs = try compile("19-t1-right-packing").pages.flatMap(\.runs)
         for (slot, x) in [(UInt8(255), Int64(9880863)), (30, 9904463), (17, 9852031)] {
             XCTAssertEqual(runs.filter { $0.texSlot == slot }.map(\.xSP), [x, x, x + 114688])
         }
+    }
+
+    func testTimesRightPackingUsesSlot223RatherThanEitherPaintedS() throws {
+        let runs = try compile("20-t1-double-paint").pages.flatMap(\.runs)
+        let glyphs = runs.filter { $0.texSlot == 223 }
+        XCTAssertEqual(glyphs.map(\.xSP), [9872999, 9872999, 9987687])
+        XCTAssertEqual(glyphs.map(\.advanceSP), [728760, 728760, 728760])
     }
 
     func testTimesProtrusionRejectsAnObservableMetricShadow() throws {
@@ -278,15 +283,16 @@ final class MarginProtrusionTests: XCTestCase {
         let metricPath = "fonts/tfm/adobe/times/ptmr8t.tfm"
         let stock = Data(PackageResources.ptmr8t_tfm)
         let other = Data(PackageResources.ptmb8t_tfm)
-        for name in ["ptmr8t.tfm", metricPath] {
-            let native = try Baren.compileProject(entry: "test.tex", files: sourceFiles, byteFiles: [name: stock],
-                                                  maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
-            XCTAssertEqual(rows(native.document), [[4621598]])
-            XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", files: sourceFiles, byteFiles: [name: other],
-                                                          maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)) {
-                XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm"), "\($0)")
-            }
+        let stockLocal = try Baren.compileProject(entry: "test.tex", files: sourceFiles, byteFiles: ["ptmr8t.tfm": stock],
+                                                 maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(rows(stockLocal.document), [[4621598]])
+        XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", files: sourceFiles, byteFiles: ["ptmr8t.tfm": other],
+                                                      maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm for stock Times margin protrusion: ptmr8t.tfm"), "\($0)")
         }
+        XCTAssertEqual(rows(try Baren.compileProject(entry: "test.tex", files: sourceFiles, byteFiles: [metricPath: other],
+                                                      maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi).document),
+                       [[4621598]])
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -300,19 +306,96 @@ final class MarginProtrusionTests: XCTestCase {
             try text.write(to: repo.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
         let opts = try ProjectInputs.sources(root: repo, texmf: dist, engineProfile: .dvi)
+        let nested = repo.appendingPathComponent(metricPath)
+        try FileManager.default.createDirectory(at: nested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try stock.write(to: nested)
         try other.write(to: reference)
         XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", project: opts, maxPasses: 1,
                                                        captureInputs: true, fontProfile: .computerModern, engineProfile: .dvi)) {
-            XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm"), "\($0)")
+            XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm for stock Times margin protrusion: texmf-dist/" + metricPath), "\($0)")
         }
+        let (stop, originalError) = try StoppedProject.capture(entry: "test.tex", root: repo, texmf: dist,
+                                                                     maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(stop.project.stockTimesMetric, other)
+        XCTAssertNil(stop.project.byteFiles?[metricPath], "Only the independently selected metric was read.")
+        XCTAssertEqual(try stop.replay(), originalError)
+        try other.write(to: nested)
         try stock.write(to: reference)
         let observed = try Baren.compileProject(entry: "test.tex", project: opts, maxPasses: 1,
                                                  captureInputs: true, fontProfile: .computerModern, engineProfile: .dvi)
         XCTAssertEqual(rows(observed.output.document), [[4621598]])
-        XCTAssertEqual(observed.portable?.distributionFiles?.contains(metricPath), true)
-        XCTAssertEqual(observed.portable?.origins[metricPath], "texmf-dist/" + metricPath)
+        XCTAssertEqual(observed.portable?.stockTimesMetric, stock)
+        XCTAssertNil(observed.portable?.byteFiles?[metricPath])
+        XCTAssertNil(observed.portable?.origins[metricPath])
+        XCTAssertFalse(observed.portable?.distributionFiles?.contains(metricPath) ?? false)
+
+        // Ordinary lookup sees the nested project file, never the independently
+        // captured distribution metric at the same name.
+        let marked = source.replacingOccurrences(of: #"\lpcode"#, with:
+            #"\IfFileExists{fonts/tfm/adobe/times/ptmr8t.tfm}{\typeout{ordinary YES}}{\typeout{ordinary NO}} \lpcode"#)
+        let entry = repo.appendingPathComponent("test.tex")
+        try marked.write(to: entry, atomically: true, encoding: .utf8)
+        func capture() throws -> Baren.MeasuredOutput {
+            try Baren.compileProject(entry: "test.tex", project: opts, maxPasses: 1,
+                                     captureInputs: true, fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        func replay(_ project: PortableProject) throws -> CompilationOutput {
+            let wire = try JSONDecoder().decode(PortableProject.self, from: JSONEncoder().encode(project))
+            return try Baren.compileProject(entry: wire.entry, files: wire.files, byteFiles: wire.byteFiles ?? [:],
+                                            origins: wire.origins, distributionFiles: wire.distributionFiles ?? [],
+                                            stockTimesMetric: wire.stockTimesMetric,
+                                            maxPasses: 1, fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        let visible = try capture()
+        XCTAssertEqual(visible.output.document.messages, ["ordinary YES"])
+        let portable = try XCTUnwrap(visible.portable)
+        XCTAssertEqual(portable.byteFiles?[metricPath], other)
+        XCTAssertEqual(portable.stockTimesMetric, stock)
+        let replayed = try replay(portable)
+        XCTAssertEqual(replayed.document.messages, ["ordinary YES"])
+        XCTAssertEqual(rows(replayed.document), [[4621598]])
+        try FileManager.default.removeItem(at: nested)
+        let invisible = try capture()
+        XCTAssertEqual(invisible.output.document.messages, ["ordinary NO"])
+        XCTAssertEqual(try replay(XCTUnwrap(invisible.portable)).document.messages, ["ordinary NO"])
+        XCTAssertEqual(rows(invisible.output.document), [[4621598]])
+
+        var cache = BarenCompilationCache()
+        let compileCached = { (cache: inout BarenCompilationCache) in
+            try cache.compileProject(entry: "test.tex", root: repo, maxPasses: 1, texmf: dist,
+                                     fontProfile: .computerModern, engineProfile: .dvi)
+        }
+        _ = try compileCached(&cache)
+        _ = try compileCached(&cache)
+        XCTAssertTrue(cache.reusedLastCompilation)
+        try other.write(to: reference)
+        XCTAssertThrowsError(try compileCached(&cache)) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm"), "\($0)")
+        }
     }
 
+    func testTimesLayoutRequiresMetricObservation() throws {
+        let files = ["test.tex": #"""
+        \documentclass{probe}
+        \begin{document}
+        \lpcode\font65=175 \font\Times=ptmr8t \Times
+        \pdfprotrudechars=2 \noindent I\par
+        \end{document}
+        """#, "probe.cls": #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#]
+        let options = try ProjectInputs(files: files, stockTimesMetric: Data(PackageResources.ptmb8t_tfm))
+        // No Times code assignment: the metric must be checked at the actual
+        // Times paragraph edge in the live builder (including zero Times codes).
+        XCTAssertThrowsError(try Baren.compileProject(entry: "test.tex", project: options, maxPasses: 1,
+            fontProfile: .computerModern, engineProfile: .dvi)) {
+            XCTAssertTrue(String(describing: $0).contains("Conflicting ptmr8t.tfm"), "\($0)")
+        }
+        let job = EngineJob(project: try ProjectInputs(files: files), fontProfile: .computerModern, engineProfile: .dvi)
+        let result = try job.run("test.tex")
+        var layout = try ParagraphLayout.start(profile: .computerModern)
+        XCTAssertThrowsError(try layout.build(result)) {
+            XCTAssertTrue(String(describing: $0).contains("requires its document metric observation"), "\($0)")
+        }
+    }
 
     func testUnverifiedCaseConversionDoesNotClaimNewTimesEdges() throws {
         let setup = #"\font\Times=ptmr8t \Times"#
@@ -336,12 +419,13 @@ final class MarginProtrusionTests: XCTestCase {
                                             fontProfile: .computerModern, engineProfile: .dvi).document
         }
         for body in [
-            "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent"#) \(macro) A\(#"\par"#)",
-            "\(setup) \(#"\noindent"#) \(macro) \(lateKeys) A\(#"\par"#)",
-            "\(setup) \(keys) \(#"\pdfprotrudechars=2 \noindent A.\par\newpage \pdfprotrudechars=0 \noindent"#) \(macro) A\(#"\par"#)"
+            "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent%"#)\n\(macro)%\n\(#"A\par"#)",
+            "\(setup) \(keys) \(#"\pdfprotrudechars=1 \noindent%"#)\n\(#"\MakeUppercase{ß}"#)%\n\(#"A\par"#)",
+            "\(setup) \(#"\noindent"#)\n\(macro)\n\(lateKeys) A\(#"\par"#)",
+            "\(setup) \(keys) \(#"\pdfprotrudechars=2 \noindent A.\par\newpage \pdfprotrudechars=0"#)\n\(macro)\n\(#"\noindent A\par"#)"
         ] {
             XCTAssertThrowsError(try compile(body)) {
-                XCTAssertTrue(String(describing: $0).contains("test.tex:5:"), "\($0)")
+                XCTAssertTrue(String(describing: $0).contains("test.tex:6:"), "\($0)")
                 XCTAssertTrue(String(describing: $0).contains("Times margin protrusion with LaTeX text case conversion"), "\($0)")
             }
         }

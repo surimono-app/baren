@@ -55,13 +55,20 @@ extension EngineJob {
     private func checkTimesProtrusionMetric(size: Int64, at point: SourcePoint) throws {
         guard !checkedTimesProtrusionMetricSizes.contains(size) else { return }
         let stock = TeXInputFile(data: Data(PackageResources.ptmr8t_tfm))
-        for path in ["./ptmr8t.tfm", ProjectInputs.stockTimesMetricPath] {
-            guard let input = try virtualSource(path) else { continue }
+        func check(_ input: ResolvedInput) throws {
             sourceBytes += input.file.byteCount
             guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded", at: point) }
             guard input.file.sameBytes(as: stock) else {
                 throw fail("Conflicting ptmr8t.tfm for stock Times margin protrusion: " + input.origin, at: point)
             }
+        }
+        if let local = try virtualSource("./ptmr8t.tfm") { try check(local) }
+        if !checkedDistributionStockTimesMetric {
+            if let input = try project.distributionStockTimesMetric() {
+                try check(input)
+                if io.captureInputs { io.stockTimesMetric = input.file.originalBytes }
+            }
+            checkedDistributionStockTimesMetric = true
         }
         checkedTimesProtrusionMetricSizes.insert(size)
     }

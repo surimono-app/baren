@@ -6445,7 +6445,10 @@ struct ParagraphLayout {
         }
         if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
             if let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
-            try observeActiveTimesProtrusionEdge?(fragment.size, fragment.source)
+            guard let observeActiveTimesProtrusionEdge else {
+                throw EngineDiagnostic(point: fragment.source, reason: "Stock T1 Times margin protrusion requires its document metric observation")
+            }
+            try observeActiveTimesProtrusionEdge(fragment.size, fragment.source)
         }
         func amount(_ slot: UInt8, right: Bool) -> Int64 {
             let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)

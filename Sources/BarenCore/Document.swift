@@ -254,6 +254,9 @@ public struct PortableProject: Codable, Sendable {
     public var distributionFiles: [String]? = nil
     /// Original bytes for input files that are not valid UTF-8. Keys are disjoint from files.
     public var byteFiles: [String: Data]? = nil
+    /// Observed bytes of the selected distribution's canonical Times TFM.
+    /// Kept separate because it is not in the TeX source search path.
+    public var stockTimesMetric: Data? = nil
     /// Only inputs whose modification date the document actually queried.
     public var fileTimes: [String: BarenFileTime]? = nil
     public var fontProfile: BarenFontProfile? = nil
@@ -305,11 +308,12 @@ public enum Baren {
     /// Compile mixed-encoding input without transcoding it on the host.
     public static func compileProject(entry: String, files: [String: String], byteFiles: [String: Data], origins: [String: String] = [:],
                                       distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:],
-                                      maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
+                                      stockTimesMetric: Data? = nil, maxPasses: Int = 5, fontProfile: BarenFontProfile = .bundled,
                                       engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil,
                                       generateBibliography: Bool = false, generateIndex: Bool = false,
                                       indexStyle: String? = nil) throws -> CompilationOutput {
-        try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles, fileTimes: fileTimes),
+        try compileProject(entry: entry, project: ProjectInputs(files: files, byteFiles: byteFiles, origins: origins, distributionFiles: distributionFiles,
+                                                                   fileTimes: fileTimes, stockTimesMetric: stockTimesMetric),
                            maxPasses: maxPasses, fontProfile: fontProfile, engineProfile: engineProfile,
                            readerLayout: readerLayout, generateBibliography: generateBibliography,
                            generateIndex: generateIndex, indexStyle: indexStyle).output
@@ -331,6 +335,7 @@ public enum Baren {
         var previous: [String: String] = [:]
         var files: [String: TeXInputFile] = [:], origins: [String: String] = [:]
         var distributionFiles: Set<String> = []
+        var stockTimesMetric: Data?
         var times: [String: BarenFileTime] = [:]
         var seenAux: [[String: Data]: Int] = [:]
         var customAuxiliaryWritesSeen = false
@@ -386,7 +391,9 @@ public enum Baren {
                     if job.io.distributionFiles.contains(name) { distributionFiles.insert(name) }
                     else { distributionFiles.remove(name) }
                 }
-                guard files.count <= 256, files.values.reduce(0, { $0 + $1.byteCount }) <= ProjectInputs.jobLimit else {
+                if let metric = job.io.stockTimesMetric { stockTimesMetric = metric }
+                guard files.count <= 256,
+                      files.values.reduce(stockTimesMetric?.count ?? 0, { $0 + $1.byteCount }) <= ProjectInputs.jobLimit else {
                     throw BarenError("Portable project exceeds the virtual project limit")
                 }
             }
@@ -445,7 +452,8 @@ public enum Baren {
                 }
                 portable = PortableProject(entry: entry, files: unicode, origins: origins,
                     distributionFiles: distributionFiles.isEmpty ? nil : distributionFiles.sorted(),
-                    byteFiles: bytes.isEmpty ? nil : bytes, fileTimes: times.isEmpty ? nil : times,
+                    byteFiles: bytes.isEmpty ? nil : bytes, stockTimesMetric: stockTimesMetric,
+                    fileTimes: times.isEmpty ? nil : times,
                     fontProfile: fontProfile == .bundled ? nil : fontProfile,
                     engineProfile: engineProfile == .standard ? nil : engineProfile, readerLayout: readerLayout,
                     generateBibliography: generateBibliography ? true : nil,

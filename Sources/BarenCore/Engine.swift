@@ -463,6 +463,7 @@ final class EngineJob {
     var fontParameters: [FontInstance: [Int: Int64]] = [:]
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     var checkedTimesProtrusionMetricSizes: Set<Int64> = []
+    var checkedDistributionStockTimesMetric = false
     var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     var usedActiveTimesProtrusionEdge = false
     let fontProfile: BarenFontProfile

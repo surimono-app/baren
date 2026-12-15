@@ -43,7 +43,8 @@ package struct StoppedProject: Codable {
 
     private func inputs() throws -> ProjectInputs {
         try ProjectInputs(files: project.files, byteFiles: project.byteFiles ?? [:], origins: project.origins,
-                          distributionFiles: project.distributionFiles ?? [], fileTimes: project.fileTimes ?? [:])
+                          distributionFiles: project.distributionFiles ?? [], fileTimes: project.fileTimes ?? [:],
+                          stockTimesMetric: project.stockTimesMetric)
     }
 
     #if !os(WASI)
@@ -78,6 +79,7 @@ package struct StoppedProject: Codable {
                 if isDistribution { distributed.insert(path) }
             }
             var packet = settings(text: text, bytes: bytes, origins: origins, distributed: distributed)
+            if case let .found(_, file, _, _)? = reads.stockTimesMetric { packet.stockTimesMetric = file.originalBytes }
             if !reads.fileTimes.isEmpty { packet.fileTimes = reads.fileTimes }
             let stop = Self(project: packet, found: queries.found, missing: queries.missing, timeoutMilliseconds: timeoutMilliseconds)
             // Explicit ./ queries and distribution lookups can refer to the
@@ -87,6 +89,9 @@ package struct StoppedProject: Codable {
                 guard observation.matches(try portable.readIfPresent(name)) else {
                     throw BarenError("Cannot reproduce project lookup: " + name)
                 }
+            }
+            if let metric = reads.stockTimesMetric, !metric.matches(try portable.distributionStockTimesMetric()) {
+                throw BarenError("Cannot reproduce the stock Times distribution metric")
             }
             return (stop, diagnostic)
         }
