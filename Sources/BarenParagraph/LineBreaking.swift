@@ -129,6 +129,18 @@ public struct LineSegment: Sendable {
     }
 }
 
+/// Signed protrusion credits for the exposed glyph at either end of an
+/// ordinary segment. Credits affect candidate scores, not packed positions.
+package struct LineScoringMargin: Sendable {
+    package let leftSP: Int64
+    package let rightSP: Int64
+
+    package init(leftSP: Int64, rightSP: Int64) {
+        self.leftSP = leftSP
+        self.rightSP = rightSP
+    }
+}
+
 public struct LineMeasure: Sendable, Equatable {
     public let indentSP: Int64
     public let widthSP: Int64
@@ -285,9 +297,22 @@ public enum TeXLineBreaker {
         try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: true, trace: nil)
     }
 
+    /// Only for ordinary word segments whose score edges are known before
+    /// breaking. The caller must pack the selected lines independently.
+    package static func firstPass(_ items: [LineSegment], measureSP: Int64,
+                                  settings: LineBreakSettings = .init(), scoringMargins: [LineScoringMargin],
+                                  trace: ((LineBreakCandidate) -> Void)? = nil) throws -> ParagraphBreaks? {
+        try solve(items, measureSP: measureSP, settings: settings, firstPassOnly: true,
+                  trace: trace, scoringMargins: scoringMargins)
+    }
+
     private static func solve(_ items: [LineSegment], measureSP: Int64, settings: LineBreakSettings,
-                              firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?) throws -> ParagraphBreaks? {
+                              firstPassOnly: Bool, trace: ((LineBreakCandidate) -> Void)?,
+                              scoringMargins: [LineScoringMargin]? = nil) throws -> ParagraphBreaks? {
         try CompilationDeadline.check()
+        if let margins = scoringMargins, items.count != margins.count {
+            throw ParagraphBreakError.inputOutsideProfile
+        }
         guard !items.isEmpty else { return ParagraphBreaks(pass: .first, lines: []) }
         guard items.count <= 8192, (1...1_073_741_823).contains(measureSP) else { throw ParagraphBreakError.inputOutsideProfile }
         let dimensions: ClosedRange<Int64> = -1_073_741_823...1_073_741_823
@@ -299,6 +324,25 @@ public enum TeXLineBreaker {
               [settings.pretolerance, settings.tolerance, settings.looseness, settings.linePenalty,
                settings.adjacentDemerits, settings.doubleHyphenDemerits, settings.finalHyphenDemerits].allSatisfy(integers.contains)
         else { throw ParagraphBreakError.inputOutsideProfile }
+        if let margins = scoringMargins {
+            guard firstPassOnly, settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
+                  items[0].leading == TeXGlue() else { throw ParagraphBreakError.inputOutsideProfile }
+            for (item, margin) in zip(items, margins) {
+                try CompilationDeadline.check()
+                guard dimensions.contains(margin.leftSP), dimensions.contains(margin.rightSP),
+                      item.hyphenWidthSP == nil, item.postBreakWidthSP == nil, item.discretionaryStart == nil,
+                      !item.automaticHyphen, !item.discardableAtLineStart, item.penalty == 0,
+                      item.additionalLeading.isEmpty, item.internalGlue == LineElasticity() else {
+                    throw ParagraphBreakError.inputOutsideProfile
+                }
+            }
+        }
+        // During scoring the final glue hides the right glyph unless it is
+        // canonical zero glue. Zero coefficients are canonical regardless of
+        // the source's glue-order spelling, e.g. 0pt plus 0fil. Packing sees
+        // a different right edge; its calculation cannot reuse this value.
+        let fill = settings.lastLineFill
+        let scoresTerminalRight = fill.widthSP == 0 && fill.stretch.amountSP == 0 && fill.shrink.amountSP == 0
         var prefix = [Aggregate()]
         var extraLeading: [Int: Aggregate] = [:]
         for (index, item) in items.enumerated() {
@@ -412,13 +456,18 @@ public enum TeXLineBreaker {
                         groupLine = group
                     }
                     let g = geometry(prev.start, end, prev.lineCount)
-                    let stretching = g.shortfall >= 0
+                    var scoredShortfall = g.shortfall
+                    if let margins = scoringMargins {
+                        scoredShortfall += margins[prev.start].leftSP
+                        if !final || scoresTerminalRight { scoredShortfall += margins[end - 1].rightSP }
+                    }
+                    let stretching = scoredShortfall >= 0
                     let elasticity = g.flex.dominant(stretching: stretching)
                     let available = elasticity.available + (pass == .emergency && stretching && elasticity.order == 0 ? settings.emergencyStretchSP : 0)
                     let b: Int64
-                    if !stretching && elasticity.order == 0 && -g.shortfall > available { b = 10_001 }
+                    if !stretching && elasticity.order == 0 && -scoredShortfall > available { b = 10_001 }
                     else if elasticity.order > 0 { b = 0 }
-                    else { b = badness(abs(g.shortfall), available: available) }
+                    else { b = badness(abs(scoredShortfall), available: available) }
                     let fit = stretching ? (b > 99 ? 0 : b > 12 ? 1 : 2) : (b > 12 ? 3 : 2)
                     let deactivate = b > 10_000 || p == -10_000
                     if !deactivate { survivors.append(index) }
@@ -466,6 +515,8 @@ public enum TeXLineBreaker {
             var lines: [BrokenLine] = []
             while let previous = nodes[winner].previous {
                 let node = nodes[winner]
+                // No scoring credits in the provisional glue adjustment.
+                // A protruding winner is packed by its caller.
                 let g = geometry(nodes[previous].start, node.start, nodes[previous].lineCount)
                 lines.append(BrokenLine(end: node.start, measure: lineMeasure(nodes[previous].lineCount), badness: node.badness, fitness: node.fitness,
                                         totalDemerits: node.demerits, adjustment: .init(shortfallSP: g.shortfall, elasticity: g.flex)))

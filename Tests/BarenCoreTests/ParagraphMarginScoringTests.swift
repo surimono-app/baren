@@ -1,0 +1,113 @@
+import XCTest
+import BarenParagraph
+
+final class ParagraphMarginScoringTests: XCTestCase {
+    // The pinned LaTeX article oracle uses cmr10, A=491521sp,
+    // .=182045sp, Z=400498sp, spaceskip=3pt, rightskip=0pt plus 100pt.
+    private func words(trailingZZ: Bool = false) -> [LineSegment] {
+        let gap = TeXGlue(widthSP: 3 * 65536)
+        let beginning = [LineSegment(widthSP: 491521), LineSegment(widthSP: 673566, leading: gap)]
+        return trailingZZ ? beginning + [LineSegment(widthSP: 800996, leading: gap)] : beginning
+    }
+
+    private func settings(fill: TeXGlue) -> LineBreakSettings {
+        var values = LineBreakSettings()
+        values.right = TeXGlue(stretch: .init(amountSP: 100 * 65536))
+        values.lastLineFill = fill
+        return values
+    }
+
+    private func margins(left: Int64 = 0, right: Int64 = 0,
+                         trailingZZ: Bool = false) -> [LineScoringMargin] {
+        let pair = [LineScoringMargin(leftSP: left, rightSP: 0), .init(leftSP: left, rightSP: right)]
+        return trailingZZ ? pair + [.init(leftSP: 0, rightSP: 0)] : pair
+    }
+
+    func testFinalRightScoreIsMaskedByEveryNonzeroParfillComponent() throws {
+        let zero = [TeXGlue(), .init(stretch: .init(amountSP: 0, order: 1))]
+        let nonzero: [TeXGlue] = [
+            .init(stretch: .init(amountSP: 65536, order: 1)),
+            .init(stretch: .init(amountSP: 65536)),
+            .init(shrink: .init(amountSP: 65536)),
+            .init(widthSP: 6554), .init(widthSP: -6554),
+            .init(stretch: .init(amountSP: -65536, order: 1))
+        ]
+        for fill in zero + nonzero {
+            var candidates: [LineBreakCandidate] = []
+            let result = try XCTUnwrap(TeXLineBreaker.firstPass(words(), measureSP: 19 * 65536,
+                settings: settings(fill: fill), scoringMargins: margins(right: 131072),
+                trace: { candidates.append($0) }))
+            let combined = zero.contains(fill)
+            XCTAssertEqual(result.lines.map(\.end), combined ? [2] : [1, 2], "\(fill)")
+            XCTAssertEqual(candidates.first { $0.start == 0 && $0.end == 2 }?.badness, combined ? 0 : nil, "\(fill)")
+            if combined {
+                // The selected candidate fit, but the provisional adjustment
+                // deliberately still describes the unprotruded natural width.
+                XCTAssertEqual(result.lines.last?.badness, 0)
+                XCTAssertEqual(result.lines.last?.adjustment.stretching, false)
+            }
+        }
+    }
+
+    func testNegativeProtrusionAndTerminalMaskingAffectDifferentGeometries() throws {
+        let measure: Int64 = 21 * 65536
+        let signed = margins(right: -131072)
+        let split = try XCTUnwrap(TeXLineBreaker.firstPass(words(), measureSP: measure,
+            settings: settings(fill: .init()), scoringMargins: signed))
+        XCTAssertEqual(split.lines.map(\.end), [1, 2])
+        let standardFill = TeXGlue(stretch: .init(amountSP: 65536, order: 1))
+        let masked = try XCTUnwrap(TeXLineBreaker.firstPass(words(), measureSP: measure,
+            settings: settings(fill: standardFill), scoringMargins: signed))
+        XCTAssertEqual(masked.lines.map(\.end), [2])
+        XCTAssertEqual(masked.lines.last?.badness, 0)
+        // On this winner pdfTeX still applies the negative margin in hpack:
+        // one line, but overfull by 1.77782pt (116511sp).
+        let packedExcess = 491521 + 673566 + 3 * 65536 + 131072 - measure
+        XCTAssertEqual(packedExcess, 116511)
+        XCTAssertEqual(try LineElasticity().packingBadness(shortfallSP: -packedExcess, hasNodes: true), 1_000_000)
+    }
+
+    func testNonfinalRightAndLeftBothInfluenceScoreDespiteInfiniteFill() throws {
+        let fill = TeXGlue(stretch: .init(amountSP: 65536, order: 1))
+        let values = settings(fill: fill)
+        let input = words(trailingZZ: true), measure: Int64 = 19 * 65536
+        let ordinary = try XCTUnwrap(TeXLineBreaker.firstPass(input, measureSP: measure, settings: values))
+        XCTAssertEqual(ordinary.lines.map(\.end), [1, 2, 3])
+        for edge in [margins(left: 131072, trailingZZ: true), margins(right: 131072, trailingZZ: true)] {
+            let adjusted = try XCTUnwrap(TeXLineBreaker.firstPass(input, measureSP: measure,
+                                                   settings: values, scoringMargins: edge))
+            XCTAssertEqual(adjusted.lines.map(\.end), [2, 3])
+        }
+        let leftOnly = try XCTUnwrap(TeXLineBreaker.firstPass(words(), measureSP: measure,
+            settings: values, scoringMargins: margins(left: 131072)))
+        XCTAssertEqual(leftOnly.lines.map(\.end), [2])
+    }
+
+    func testNeutralScoringMatchesExistingPassAndUnsupportedInputStops() throws {
+        let input = words(), measure: Int64 = 19 * 65536
+        let values = settings(fill: .init(stretch: .init(amountSP: 65536, order: 1)))
+        let original = try XCTUnwrap(TeXLineBreaker.firstPass(input, measureSP: measure, settings: values))
+        let zero = try XCTUnwrap(TeXLineBreaker.firstPass(input, measureSP: measure,
+                                                          settings: values, scoringMargins: margins()))
+        XCTAssertEqual(original.lines.map(\.end), zero.lines.map(\.end))
+        XCTAssertEqual(original.lines.map(\.badness), zero.lines.map(\.badness))
+        XCTAssertEqual(original.lines.map(\.totalDemerits), zero.lines.map(\.totalDemerits))
+        let nonplain = [
+            LineSegment(widthSP: 600000, hyphenWidthSP: 200000),
+            .init(widthSP: 600000, penalty: -10_000),
+            .init(widthSP: 600000, additionalLeading: [.init()]),
+            .init(widthSP: 600000, discardableAtLineStart: true)
+        ]
+        for item in nonplain {
+            XCTAssertThrowsError(try TeXLineBreaker.firstPass([input[0], item],
+                                  measureSP: measure, scoringMargins: margins())) {
+                XCTAssertEqual($0 as? ParagraphBreakError, .inputOutsideProfile)
+            }
+        }
+        XCTAssertThrowsError(try TeXLineBreaker.firstPass(input, measureSP: measure, scoringMargins: []))
+        var settings = LineBreakSettings()
+        settings.pretolerance = -1
+        XCTAssertNil(try TeXLineBreaker.firstPass(input, measureSP: measure,
+                                                  settings: settings, scoringMargins: margins(right: 131072)))
+    }
+}
