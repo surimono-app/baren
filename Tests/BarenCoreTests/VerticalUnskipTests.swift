@@ -31,6 +31,25 @@ final class VerticalUnskipTests: XCTestCase {
         }
     }
 
+    func testLoneSkipWithoutIndentLeavesNoLineOrBlankPage() throws {
+        for (material, expected) in [
+            (#"\ "#, 1), (#"\textbf{ }"#, 1), (#"\hskip1pt "#, 1),
+            (#"\hspace{1pt}"#, 1), (#"\hfill "#, 1), (#"\hskip0pt "#, 1),
+            (#"\ \ "#, 2), (#"\hskip1pt \hskip1pt "#, 2), (#"\hbox{}\hskip1pt "#, 2),
+            (#"\penalty10000 \hskip1pt "#, 2), (#"\kern1pt "#, 2),
+            (#"\hspace*{1pt}"#, 2), (#"\indent "#, 2), ("~", 2)
+        ] {
+            let source = #"\documentclass{probe}\pagestyle{empty}\begin{document}\noindent "#
+                + material + #"\newpage\noindent B\end{document}"#
+            for profile in [BarenEngineProfile.pdfTeX, .dvi] {
+                let doc = try Baren.compile(entry: "main.tex",
+                    files: ["main.tex": source, "probe.cls": #"\fontsize{10}{12}\selectfont"#],
+                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertEqual(doc.pages.count, expected, material)
+            }
+        }
+    }
+
     func test01PreambleEmpty() throws { try compare("01-preamble-empty.tex") }
     func test02DocumentEmpty() throws { try compare("02-document-empty.tex") }
     func test03AfterParagraph() throws { try compare("03-after-paragraph.tex") }
