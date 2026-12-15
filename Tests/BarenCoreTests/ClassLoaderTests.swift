@@ -152,6 +152,36 @@ final class ClassLoaderTests: XCTestCase {
         ])
     }
 
+    func testFilenameWrappersObserveTheBackendLoadAtDocumentEntry() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\makeatletter
+        \let\savepush\@pushfilename \let\savepop\@popfilename
+        \def\@pushfilename{\typeout{FILE:push}\savepush}
+        \def\@popfilename{\savepop\typeout{FILE:pop}}
+        \makeatother
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "l3backend-dvips.def": #"""
+            \ProvidesExplFile{l3backend-dvips.def}{2025-01-01}{}{Test backend}
+            \typeout{FILE:backend=\CurrentFile}
+            \ExplSyntaxOff
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") },
+                       ["FILE:push", "FILE:backend=l3backend-dvips.def", "FILE:pop"])
+    }
+
+    func testFileLoadCannotSilentlySkipAnOverriddenPushOrPop() throws {
+        for override in [#"\def\@pushfilename{}"#, #"\let\@popfilename\relax"#] {
+            XCTAssertThrowsError(try evaluate(#"""
+            \documentclass{demo}\usepackage{outer}\begin{document}X\end{document}
+            """#, ["demo.cls": "", "outer.sty": override + #"\RequirePackage{inner}"#, "inner.sty": ""])) {
+                XCTAssertTrue(String(describing: $0).contains("filename"), String(describing: $0))
+            }
+        }
+    }
+
     func testManualFilenameCannotPopTheEnclosingPackageOrEscapeItsPreamble() throws {
         let body = #"\documentclass{demo}\usepackage{paperkit}\begin{document}X\end{document}"#
         for code in [#"\@popfilename"#, #"\@pushfilename\def\@currname{orphan}"#] {

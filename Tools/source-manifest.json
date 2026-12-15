@@ -4978,8 +4978,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassLoaderTests.swift",
-      "bytes": 31655,
-      "sha256": "afdef20838c7f374ceba68d97b2b2c6ab14c76dc0121e9f7a065dca30eda17f6",
+      "bytes": 33004,
+      "sha256": "e84d183f3b8abde583fbb6bcc1a270842a7e9f30a41d499ee1574bda33f642d4",
       "mode": "100644"
     },
     {
@@ -6304,8 +6304,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/OperandPairTests.swift",
-      "bytes": 10948,
-      "sha256": "529f69b0792402cca91e53702f302139514a78c16cf8c2afcb6414b6abde8d73",
+      "bytes": 12239,
+      "sha256": "ea6a15a3ff45a0dd228f1c0c4aa1b18b8e1f4b33e3d1df9a001200b881f91f01",
       "mode": "100644"
     },
     {

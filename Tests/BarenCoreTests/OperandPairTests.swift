@@ -177,6 +177,33 @@ final class OperandPairTests: XCTestCase {
         XCTAssertEqual(spaced.steps, 0)
     }
 
+    func testPollInterruptsBeforeConsumingTheOperandAndKeepsFutureletAtFrameEnd() async throws {
+        for distance in 1...2 {
+            let interrupted = Task.detached { () throws -> Int in
+                let engine = EngineJob(project: .memory(["main.tex": .text("")]))
+                let frame = TeXFrame([engine.controlToken("relax"), engine.controlToken("relax")])
+                engine.frames = [frame]
+                engine.cancellationCheckAt = distance
+                withUnsafeCurrentTask { $0?.cancel() }
+                do { _ = try engine.scanOperandPair() }
+                catch is CancellationError { return frame.cursor }
+                return -1
+            }
+            let cursor = try await interrupted.value
+            XCTAssertEqual(cursor, distance - 1)
+
+            let target = token(.control("Store"), 3)
+            let engine = job([target, a, b])
+            engine.cancellationCheckAt = distance + 1
+            try engine.execute(engine.controlToken("futurelet"))
+            XCTAssertEqual(engine.steps, 2)
+            XCTAssertTrue(engine.sameMeaning(target, b))
+            XCTAssertEqual(try engine.raw()?.point, a.point)
+            XCTAssertEqual(try engine.raw()?.point, b.point)
+            XCTAssertNil(try engine.raw())
+        }
+    }
+
     func testPollAndExecutionLimitFallBackBeforeTheFirstRead() throws {
         for distance in 1...2 {
             let polling = job([a, b])
