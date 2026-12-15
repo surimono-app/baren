@@ -444,6 +444,46 @@ final class NFSSPickupTests: XCTestCase {
         XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP), Array(repeating: 1132462, count: 4))
     }
 
+    func testDeclaredT1TimesSmallCapsKeepsStockSpreadUpdate() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        {\renewcommand\baselinestretch{1.1}\scshape A\typeout{TP:spread=\f@linespread/\the\baselineskip/\fontname\font}}
+        \par Z\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:spread=1.1/13.20007pt/ptmrc8t"])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["ptmrc8t", "ptmr8t"])
+            XCTAssertEqual(runs.map(\.texSlot), [65, 90])
+            XCTAssertEqual(runs.map(\.advanceSP), [505936, 400424])
+        }
+    }
+
+    func testDeclaredT1TimesSpreadCannotFallBackAcrossCallbacks() throws {
+        for handler in [
+            #"\let\saved\set@fontsize\def\set@fontsize{\typeout{TP:early=\f@shape}\saved}"#,
+            #"\let\saved\pickup@font\def\pickup@font{\typeout{TP:pickup}\saved}"#,
+            #"\let\saved\define@newfont\def\define@newfont{\typeout{TP:define}\saved}"#,
+            #"\def\baselinestretch{\ifx\f@shape\shapedefault 1.2\else 1.1\fi}"#,
+            #"\AddToHook{selectfont}{\typeout{TP:saved=\f@shape@saved}}"#
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \def\baselinestretch{1.1}\#(handler)\scshape A\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), handler) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported T1 Times small-caps selection timing"), "\(handler): \($0)")
+            }
+        }
+    }
+
     func testDeclaredT1TimesSmallCapsRejectsAnObservableEarlyMerge() throws {
         for before in [
             #"\let\stockselect\selectfont\def\selectfont{\typeout{TP:early=\f@shape}\stockselect}"#,
@@ -915,7 +955,12 @@ final class NFSSPickupTests: XCTestCase {
             ("f@encoding", "T1", true), ("f@family", "ptm", true),
             ("merge@font@shape", #"\relax"#, true), ("merge@font@series", #"\relax"#, true),
             ("delayed@merge@font@series", #"\relax"#, true),
-            ("merge@font@series@without@substitution", #"\relax"#, true)
+            ("merge@font@series@without@substitution", #"\relax"#, true),
+            ("f@baselineskip", "22pt", true), ("set@fontsize", "", true), ("baselinestretch", "1", true),
+            ("scdefault", "sc", false), ("scdefault", "sc", true),
+            ("delayed@merge@font@shape", "", false), ("delayed@merge@font@shape", "", true),
+            ("merge@font@shape@without@substitution", "", false),
+            ("merge@font@shape@without@substitution", "", true)
         ] {
             let source = #"""
             \documentclass{article}\pagestyle{empty}\makeatletter

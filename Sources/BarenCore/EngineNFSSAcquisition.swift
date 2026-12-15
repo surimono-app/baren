@@ -504,12 +504,35 @@ extension EngineJob {
             literalTimesField("series", is: "m")
     }
 
+    // When the spread changes, stock selectfont calls set@fontsize before
+    // the queued merge. Only a literal, unobserved update may keep the
+    // established eager resolver. Do not give it verified pickup provenance.
+    private func hasStockTimesSpreadUpdate() throws -> Bool {
+        let hook = namedHooks["selectfont"]
+        guard primitiveName(controlToken("baren@fontrequest")) == "baren@fontrequest",
+              primitiveName(controlToken("baren@updatesize")) == "baren@updatesize",
+              primitiveName(controlToken("UseHook")) == "UseHook", getMeaning(controlToken("UseHook ")) == nil,
+              hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
+              hookRules["selectfont"]?.isEmpty != false, standardOutputRelax("enc@update"),
+              state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
+              try hasKernelMeaning(controlToken("set@fontsize"), named: "set@fontsize"),
+              try hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font"),
+              try hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont") else { return false }
+        // Do not expand a live macro here: the same tokens could read the
+        // old shape in TeX and the new shape through the eager adapter.
+        for name in ["baselinestretch", "f@baselineskip"] {
+            guard let body = standardOutputMacroSymbols(getMeaning(controlToken(name))),
+                  body.allSatisfy({ $0.category != nil }),
+                  standardOutputFontLiteral(name, numeric: true) != nil else { return false }
+        }
+        return true
+    }
+
     func performDeclaredTimesSmallCapsMerge() throws -> Bool {
         guard fontProfile == .computerModern, !engineProfile.isJapanese,
               permitsDeclaredTimesPickupContext, !state.font.acquisitionAdjustmentPending,
               state.font.deferredBodySeries == nil, hasLiteralTimesMediumFields,
               literalTimesField("shape", is: "n") || literalTimesField("shape", is: "sc"),
-              try hasTimesSmallCapsShapeProgram(),
               case .macro(let size)? = getMeaning(controlToken("f@size")),
               size.prefix.isEmpty, size.delimiters.isEmpty, size.optionalFirst == nil,
               !size.isProtected, !size.isOuter, size.body.count <= 16,
@@ -529,7 +552,11 @@ extension EngineJob {
         // outer commands, even when the requested shape is declared. In
         // particular the old shape/series would be copied to the saved
         // selectors used in that branch, with their outer meaning intact.
+        // Check the fontshape argument, delayed definition and omitted
+        // substitution before a non-stock shape could fall back to legacy.
         for name in ["f@encoding", "f@family", "f@series", "f@shape",
+                     "f@baselineskip", "baselinestretch", "set@fontsize",
+                     "scdefault", "delayed@merge@font@shape", "merge@font@shape@without@substitution",
                      "merge@font@shape", "merge@font@series", "delayed@merge@font@series",
                      "merge@font@series@without@substitution"] {
             if case .macro(let macro)? = getMeaning(controlToken(name)), macro.isOuter {
@@ -537,13 +564,14 @@ extension EngineJob {
             }
         }
 
+        guard try hasTimesSmallCapsShapeProgram() else { return false }
+
         // The original calls the live selectfont with the shape still
         // queued, and even stock selectfont can call the size handler
         // before consuming it. Only commute the merge across an entirely
         // inert entry: a stock selector with no size-spread update.
         guard primitiveName(controlToken("selectfont")) == "selectfont",
               primitiveName(controlToken("baren@selectfontafterrequest")) == "baren@selectfontafterrequest",
-              sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")),
               sameMeaning(controlToken("delayed@f@adjustment"), controlToken("@empty")),
               afterAssignmentToken == nil, state.globalDefinitions == 0, nfssBodyAcquisition == nil,
               try hasUnchangedBodyFontLoader(),
@@ -559,6 +587,14 @@ extension EngineJob {
         // the pending request before the point to which we commute the
         // merge. The public primitive spelling alone does not prove it.
         try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont "])
+        if !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")) {
+            guard try hasStockTimesSpreadUpdate() else {
+                throw fail("Unsupported T1 Times small-caps selection timing")
+            }
+            try checkBodyFontExtractionHelpers()
+            try checkOmittedBodyFontHelpers(["curr@fontshape", "split@name", "@font@info"])
+            return false
+        }
         // Retain the stock saved meanings and execute the actual merge:
         // pickup wrappers may observe these and the scratch assignments.
         let smallCaps = "sc".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
