@@ -31,16 +31,43 @@ final class EPSArtworkTests: XCTestCase {
         let end = try XCTUnwrap(bytes.range(of: "\nendstream"))
         let content = String(bytes[stream.upperBound..<end.lowerBound])
         XCTAssertTrue(bytes.contains("/Length \(content.utf8.count) >>"))
-        XCTAssertEqual(try PDFDrawing.parse(content, at: point), image.commands)
+        XCTAssertTrue(content.hasPrefix("/Stroke gs\n"))
+        XCTAssertEqual(try PDFDrawing.parse(String(content.dropFirst("/Stroke gs\n".count)), at: point), image.commands)
+        XCTAssertEqual(image.importedObjectCount, 2)
+        XCTAssertTrue(bytes.contains("/ExtGState << /Stroke 6 0 R >>"))
+        XCTAssertTrue(bytes.contains("6 0 obj\n<< /Type /ExtGState /SA false >>"))
+        XCTAssertTrue(bytes.contains("5 0 obj\n<< /Producer (Baren) >>"))
+        XCTAssertTrue(bytes.contains("/Size 7 /Root 1 0 R /Info 5 0 R"))
+        try verifyOffsets(bytes, objects: 6)
+    }
+
+    private func verifyOffsets(_ bytes: String, objects: Int) throws {
         let rows = bytes.split(separator: "\n")
         let start = try XCTUnwrap(rows.firstIndex(of: "xref"))
         let endPointer = try XCTUnwrap(rows.firstIndex(of: "startxref"))
         let offset = try XCTUnwrap(Int(rows[endPointer + 1]))
-        XCTAssertTrue(bytes.dropFirst(offset).hasPrefix("xref\n0 5\n"))
-        for i in 1...4 {
+        XCTAssertTrue(bytes.dropFirst(offset).hasPrefix("xref\n0 \(objects + 1)\n"))
+        XCTAssertEqual(endPointer - start, objects + 5)
+        for i in 1...objects {
             let pos = try XCTUnwrap(Int(rows[start + 2 + i].prefix(10)))
             XCTAssertTrue(bytes.dropFirst(pos).hasPrefix("\(i) 0 obj\n"))
         }
+    }
+
+    func testFillOnlyPDFKeepsItsProducerWithoutAStrokeResource() throws {
+        let point = SourcePoint(file: "band.eps", line: 1, column: 1)
+        let plain = body.replacingOccurrences(of: "rectstroke", with: "rectfill")
+        let image = try ConvertedEPS(EPSArtwork(plain, at: point), at: point)
+        XCTAssertEqual(image.importedObjectCount, 1)
+        XCTAssertFalse(image.pdf.contains("/ExtGState"))
+        XCTAssertFalse(image.pdf.contains("/Stroke gs"))
+        try verifyOffsets(image.pdf, objects: 5)
+        XCTAssertTrue(image.pdf.contains("/Size 6 /Root 1 0 R /Info 5 0 R"))
+        let stream = try XCTUnwrap(image.pdf.range(of: "\nstream\n"))
+        let end = try XCTUnwrap(image.pdf.range(of: "\nendstream"))
+        let content = String(image.pdf[stream.upperBound..<end.lowerBound])
+        XCTAssertTrue(image.pdf.contains("/Length \(content.utf8.count) >>"))
+        XCTAssertEqual(try PDFDrawing.parse(content, at: point), image.commands)
     }
 
     func testConvertedSizeUsesPDFTeXRoundingAndRejectsUnsupportedBoxes() throws {

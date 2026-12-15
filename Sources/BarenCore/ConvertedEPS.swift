@@ -7,6 +7,11 @@ struct ConvertedEPS {
     let commands: [PDFDrawing]
     let pdf: String
 
+    // Imported by pdfTeX once per source PDF, even when the same page is
+    // referenced several times. Neither the page tree nor the content stream
+    // is copied verbatim: the content becomes the image XObject itself.
+    let importedObjectCount: Int
+
     init(_ artwork: EPSArtwork, at source: SourcePoint) throws {
         let viewport = artwork.boundingBox
         let width = viewport[2] - viewport[0], height = viewport[3] - viewport[1]
@@ -28,22 +33,32 @@ struct ConvertedEPS {
         widthSP = try size(width)
         heightSP = try size(height)
         commands = try artwork.placed(viewport, width: width, height: height, clip: true, at: source)
-        let content = try Self.stream(commands, at: source)
+        let stroked = commands.contains(.paint(.stroke, thenStroke: false))
+        // Match the converter's stroke adjustment policy. Keep the resource
+        // and producer record indirect, so the virtual PDF and the writer
+        // agree on the objects imported when a page is actually painted.
+        let settings = stroked ? "/Stroke gs\n" : ""
+        let resources = stroked ? "/ExtGState << /Stroke 6 0 R >>" : ""
+        let content = try settings + Self.stream(commands, at: source)
         let media = "[0 0 \(Int(width)) \(Int(height))]"
-        let objects = [
+        var objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox \(media) /Resources << >> /Contents 4 0 R >>",
-            "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"
+            "<< /Type /Page /Parent 2 0 R /MediaBox \(media) /Resources << \(resources) >> /Contents 4 0 R >>",
+            "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream",
+            "<< /Producer (Baren) >>"
         ]
+        if stroked { objects.append("<< /Type /ExtGState /SA false >>") }
+        importedObjectCount = stroked ? 2 : 1
+        let size = objects.count + 1
         var data = "%PDF-1.4\n"
-        var xref = "xref\n0 5\n0000000000 65535 f \n"
+        var xref = "xref\n0 \(size)\n0000000000 65535 f \n"
         for (index, object) in objects.enumerated() {
             let offset = String(data.utf8.count)
             xref += String(repeating: "0", count: 10 - offset.count) + offset + " 00000 n \n"
             data += "\(index + 1) 0 obj\n\(object)\nendobj\n"
         }
-        pdf = data + xref + "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n\(data.utf8.count)\n%%EOF\n"
+        pdf = data + xref + "trailer\n<< /Size \(size) /Root 1 0 R /Info 5 0 R >>\nstartxref\n\(data.utf8.count)\n%%EOF\n"
         guard pdf.utf8.count <= ProjectInputs.fileLimit else {
             throw EngineDiagnostic(point: source, reason: "Converted EPS exceeds the virtual file limit")
         }

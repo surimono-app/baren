@@ -1132,8 +1132,8 @@
     },
     {
       "path": "Sources/BarenCore/ConvertedEPS.swift",
-      "bytes": 6237,
-      "sha256": "5d6d528ecc389230858563abe006c5c70b5b9b9ac51a47d85a83b86daf6c2acd",
+      "bytes": 7167,
+      "sha256": "3f7886463ff187871ad3d2eb40dd93882041fb29a6cb52e7d07ceec2e9b18ded",
       "mode": "100644"
     },
     {
@@ -5194,8 +5194,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/EPSArtworkTests.swift",
-      "bytes": 16589,
-      "sha256": "5d19187e4a5cae0eee6c5104a58d18b47757d0d4fd14b552bfd05716946b4eb6",
+      "bytes": 18216,
+      "sha256": "6910ef3ae4d85ed133d782a48a4a4d55726e3e8132001778ebcefb60b8a09b29",
       "mode": "100644"
     },
     {
