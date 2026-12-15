@@ -406,6 +406,76 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPackedTimesLoaderRejectsEarlierEagerRequestsAcrossRestoredGroups() throws {
+        let choose = #"\ifx\delayed@f@adjustment\@empty\gdef\chosen{B}\else\gdef\chosen{C}\fi"#
+        let cold = #"\fontsize{17.28}{22}\selectfont\hbox{A\chosen}"#
+        for (setup, body) in [
+            ("", #"{\fontshape{n}\#(choose)}\#(cold)"#),
+            ("", #"{\fontseries{m}\#(choose)}\#(cold)"#),
+            ("", #"{\fontshape{n}\#(choose)}\vbox{\#(cold)}"#),
+            ("", #"\setbox10=\vbox{{\fontseries{m}\#(choose)}}\#(cold)"#),
+            (#"\def\later{{\fontshape{n}\#(choose)}}"#, #"{{\aftergroup\later}\vbox{\#(cold)}}"#),
+            (#"\def\later{\fontseries{m}\#(choose)}"#, #"{\afterassignment\later\count7=8\relax}\#(cold)"#),
+            ("", #"{\def\selectfont{\#(choose)}\itshape}\#(cold)"#),
+            ("", #"{\def\selectfont{\#(choose)}\bfseries}\#(cold)"#)
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \#(setup)
+                \setbox8=\vbox{\#(body)}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
+                    XCTAssertTrue(String(describing: $0).contains("An earlier eager font request in a packed Times box is unsupported"), "\($0)")
+                }
+                XCTAssertTrue(job.messages.filter { $0.hasPrefix("TP:") }.isEmpty)
+                if case .textFont? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) {
+                    XCTFail("The refused cold loader published a selector")
+                }
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesPriorGuardDoesNotMistakeGenuineDeferredRequestsForEagerFallback() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \def\markparent{\immediate\write16{TP:parent-aftergroup}}
+            \setbox8=\vbox{\aftergroup\markparent
+              {\fontencoding{OT1}\fontfamily{cmtt}
+                \let\stockloader\try@load@fontshape\def\try@load@fontshape{\stockloader}
+                \fontseries{m}\fontshape{it}
+                \ifx\delayed@f@adjustment\@empty\typeout{TP:empty}\else
+                  \typeout{TP:deferred=\f@series/\f@shape}\fi}
+              \vbox{\fontsize{17.28}{22}\selectfont\hbox{A}}}
+            \box8
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:deferred=m/n", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:parent-aftergroup", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "AX")
+        }
+    }
+
+    func testPackedTimesWarmSelectorDoesNotConsultEarlierEagerEvidence() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \begin{document}
+            {\fontsize{17.28}{22}\selectfont}
+            \#(timesPickupObserver)
+            \setbox8=\vbox{{\fontshape{n}\fontseries{m}}\fontsize{17.28}{22}\selectfont\hbox{A}}\box8
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \end{document}
+            """#
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:pickup=0/ptmr8t/ptmr8t at 17.28pt"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "A")
+        }
+    }
+
     func testPackedTimesRejectsEagerRequestsAfterPickupWhileTheUsingBoxIsOpen() throws {
         for profile in [BarenEngineProfile.dvi, .standard] {
             for (request, observedBox) in [

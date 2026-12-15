@@ -66,6 +66,9 @@ struct InternalVerticalMode {
     // Scoped to the interpreter frame, not the TeX group saved by the
     // loader. A finished child box must not mark its parent or siblings.
     var usedPackedTimesLoader = false
+    // The TeX save stack can clear the pending field while leaving an
+    // observed result (such as a global definition) in this evaluation.
+    var earlierEagerFontRequest: SourcePoint?
     var nodes: [PackedVerticalNode] = []
 }
 
@@ -467,6 +470,12 @@ extension EngineJob {
                       try isOriginalPackedTimesDefinitionLoader(token) else {
                     throw EngineDiagnostic(point: token.point,
                                            reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
+                }
+                // A request in an enclosing box may have published an
+                // observable effect consumed in this new box. Reject only
+                // the cold loader, not unrelated warm or unobserved boxes.
+                if let earlier = verticalBoxLevels.lazy.compactMap(\.earlierEagerFontRequest).first {
+                    throw fail("An earlier eager font request in a packed Times box is unsupported", at: earlier)
                 }
                 // The same loader used by the ordinary dispatcher, without
                 // that dispatcher's unrelated text and alignment bookkeeping.

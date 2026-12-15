@@ -139,8 +139,18 @@ extension EngineJob {
             if nfssBodyAcquisition?.hasRunPackedTimesLoader == true {
                 throw fail("A deferred font request inside a packed Times font definition is unsupported")
             }
-            if !eagerKernelReset, usesLoadedTimesInContainingBox {
-                throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
+            if !eagerKernelReset {
+                if usesLoadedTimesInContainingBox {
+                    throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
+                }
+                // Only the eager fallback arrives here; the modeled deferred
+                // programs use their own queue. Record the first request in
+                // every containing packed frame: effects of a child can
+                // survive its close, and a cold child can see its parent's.
+                for index in verticalBoxLevels.indices.reversed() where verticalBoxLevels[index].packingNodes {
+                    if verticalBoxLevels[index].earlierEagerFontRequest != nil { break }
+                    verticalBoxLevels[index].earlierEagerFontRequest = point
+                }
             }
         }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
