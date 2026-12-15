@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\big=cmr10 at 151.25pt
+\chardef\letter=65
+\typeout{FW:big=\number\fontcharwd\big\letter}
+\skip80=\fontcharwd\font"41 plus \fontcharwd\font'56 minus 1sp\relax
+\typeout{FW:glue=\the\skip80}
+\typeout{FW:branch=\ifdim\fontcharwd\font65>\fontcharwd\font46Y\else N\fi}
+\edef\saved{\the\fontcharwd\font\letter}
+\typeout{FW:freeze=\saved/\number\fontcharwd\font12}
+\noindent X\end{document}

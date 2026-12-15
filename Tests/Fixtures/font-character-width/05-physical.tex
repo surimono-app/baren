@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\other=ptmr8t
+\def\selected{\other}
+\def\letter{65}
+\count80=\fontcharwd\selected\letter\relax
+\typeout{FW:ptm=\the\count80/\number\fontcharwd\selected46/\number\fontcharwd\selected255}
+\typeout{FW:normalize=\number\numexpr(\fontcharwd\selected65-\fontcharwd\selected46)*1000/\fontdimen6\selected\relax}
+\font\ring=txsy at 16pt
+\typeout{FW:tx=\number\fontcharwd\ring13/\number\fontcharwd\ring128}
+\noindent X\end{document}

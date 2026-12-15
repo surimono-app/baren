@@ -18,15 +18,49 @@ extension EngineJob {
         return try (face, StockTextFace.select(face, at: 655360).metrics)
     }
 
+    // Inspecting a family register does not select its math TFM for text.
+    private func inspectedMetrics(_ font: FontInstance) throws -> TeXFontMetrics {
+        if fontProfile == .computerModern, let math = try MathFont.catalog.get()[font.name] { return math }
+        return try physicalFont(font.name).metrics
+    }
+
     func physicalFontDescription(_ font: FontInstance) throws -> String {
-        // Inspecting a family register does not select its math TFM for text.
-        let metrics: TeXFontMetrics
-        if fontProfile == .computerModern, let math = try MathFont.catalog.get()[font.name] {
-            metrics = math
-        } else {
-            metrics = try physicalFont(font.name).metrics
-        }
+        let metrics = try inspectedMetrics(font)
         return font.size == metrics.designSizeSP ? font.name : font.name + " at " + printScaled(font.size)
+    }
+
+    var supportsFontCharacterWidth: Bool {
+        engineProfile.usesPDFTeXPrimitives && fontProfile == .computerModern
+    }
+
+    // e-TeX reads a physical font identifier followed by a character code.
+    // This is a read-only internal dimension, not a glyph or an assignment.
+    func fontCharacterWidth(deferBranchAt depth: Int?) throws -> Int64 {
+        guard supportsFontCharacterWidth else {
+            throw fail("Fontcharwd requires stock fonts and a pdfTeX-compatible engine")
+        }
+        let token = try expandedOperand("font identifier", deferBranchAt: depth)
+        let font: TextFont
+        if case .textFont(let selected)? = getMeaning(token) {
+            font = (selected.name, try inspectedMetrics(selected), selected.size)
+        } else if let name = primitiveName(token), ["textfont", "scriptfont", "scriptscriptfont"].contains(name) {
+            let family = try selectedMathFamily(name, depth: depth)
+            font = family.map { ($0.name, $0.metrics, $0.size) } ?? ("nullfont", .null, 0)
+        } else if primitiveName(token) == "font" {
+            font = try selectedTextFont()
+        } else if primitiveName(token) == "nullfont" {
+            font = ("nullfont", .null, 0)
+        } else {
+            throw fail("Fontcharwd requires a font identifier", at: token.point)
+        }
+        let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
+        // The TX ring table contains only slot 13, but the source TFM has
+        // slots 0...127. Never report an unmeasured character as absent.
+        if font.name == TXTextRing.font, slot < 128, slot != TXTextRing.slot {
+            throw fail("Unavailable TX symbol width: " + String(slot))
+        }
+        guard (0..<(1 << 27)).contains(font.size) else { throw fail("Invalid font size for fontcharwd") }
+        return font.metrics.width(of: slot, at: font.size) ?? 0
     }
 
     func definePhysicalFont(global: Bool) throws {

@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\other=cmr10 at 9pt
+\edef\saved{\the\font}%
+\let\g\fontcharwd
+\typeout{FW:identity=\ifdefined\fontcharwd Y\else N\fi/\ifpdfprimitive\fontcharwd Y\else N\fi/\ifpdfprimitive\g Y\else N\fi/\ifx\fontcharwd\g Y\else N\fi}
+\let\fontcharwd\relax
+{\other\typeout{FW:select=\number\g\saved65/\number\g\font65/\number\g\other65/\number\g\the\font65}}%
+\typeout{FW:return=\number\g\font65}
+\noindent X\end{document}

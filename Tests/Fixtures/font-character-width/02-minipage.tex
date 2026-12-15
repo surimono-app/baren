@@ -1,0 +1,11 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\edef\saved{\the\font}
+\noindent\begin{minipage}{\dimexpr4\fontcharwd\font65+1pt\relax}%
+\fontsize{9}{11}\selectfont
+\typeout{FW:inside=\fontname\font/\number\linewidth/\number\fontcharwd\font65/\number\fontcharwd\saved65}
+\noindent A\kern\fontcharwd\font65 A%
+\end{minipage}%
+\typeout{FW:outside=\fontname\font/\number\fontcharwd\font65}
+\end{document}

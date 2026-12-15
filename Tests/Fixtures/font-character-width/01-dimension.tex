@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\same=cmr10 \font\other=cmr10 at 9pt
+\let\w\fontcharwd
+\typeout{FW:metrics=\number\fontdimen6\font/\number\w\font65/\number\w\font46/\number\w\font255}
+\typeout{FW:named=\number\w\same65/\number\w\other65/\number\w\nullfont65}
+\count80=\w\font46\relax \typeout{FW:dimen-as-int=\the\count80}
+\typeout{FW:display=\the\fontcharwd\font65/\the\fontcharwd\font255}
+\ifdim\fontcharwd\font65>\fontcharwd\font46 \typeout{FW:ifdim=yes}\fi
+\noindent X\par
+\end{document}
