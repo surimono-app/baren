@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 51151,
-      "sha256": "1a509103113c7cf7b892997b988de3a67ea3ba3006455919a3e173aa16d97dbe",
+      "bytes": 51619,
+      "sha256": "b4f030d601096c5589069b4f55b08dcb80fd33bf43e82ed216c0cdfbaa2da1d1",
       "mode": "100644"
     },
     {
@@ -1192,8 +1192,8 @@
     },
     {
       "path": "Sources/BarenCore/Document.swift",
-      "bytes": 44515,
-      "sha256": "ea83fe1d881e69bee19b65679a12baae4a6b54bf335386cde8f9c40338698b13",
+      "bytes": 44607,
+      "sha256": "4617d9ba98844c393f79e80ca0ad2d96cfb7e1bc005c6a766641ca5834996f9d",
       "mode": "100644"
     },
     {
@@ -1234,8 +1234,8 @@
     },
     {
       "path": "Sources/BarenCore/Engine.swift",
-      "bytes": 135611,
-      "sha256": "acba0819cde192e58ea100ea0f4079ff0c47cf9bba09436ee738cd9f9f4e3777",
+      "bytes": 136021,
+      "sha256": "0b319cfd4b9a553f936e4a63909f443ebaab6aea4933474b0bbc9989f9277305",
       "mode": "100644"
     },
     {
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMarginProtrusion.swift",
-      "bytes": 2991,
-      "sha256": "402e0ab87c5082f1b2e4d37adfbc0fdd177699f55c8d50e41a0e70b2415c4db9",
+      "bytes": 5289,
+      "sha256": "3b23a874e6145c83839a3d11f604e5c65be00b596fb5ff70e2238971900b4384",
       "mode": "100644"
     },
     {
@@ -2008,8 +2008,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePageStyle.swift",
-      "bytes": 39424,
-      "sha256": "2e9041fc1dc21563a4c3caee8abfe3b34d5d4898c470ac931b29b0e492db5064",
+      "bytes": 39516,
+      "sha256": "481dc09a3459d4861bebd14c3ebab8266a5b47509f2ca3fcbd470c37fe2177bb",
       "mode": "100644"
     },
     {
@@ -2254,8 +2254,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineTokens.swift",
-      "bytes": 59491,
-      "sha256": "5403792dbb0a6586abfb55609c1083d6e8421b1756fa423503776abfb4b64fdb",
+      "bytes": 59551,
+      "sha256": "00ffb821b8294e013072f726fb81d7a3f7958beeb4e9405c245285a80f88c0c2",
       "mode": "100644"
     },
     {
@@ -2530,8 +2530,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 468960,
-      "sha256": "6a230ace70188a867d7fce8a47566188e1bf036ef9c1ac4ae26ad615874bf29d",
+      "bytes": 469774,
+      "sha256": "1f7a3ac415264eea79e57c067a6c22c34400662999292cb05c1a6985afc10846",
       "mode": "100644"
     },
     {
@@ -2776,8 +2776,8 @@
     },
     {
       "path": "Sources/BarenCore/ProjectInputs.swift",
-      "bytes": 8920,
-      "sha256": "617939a1fe1ae406c4a7d32fc89437799fc32b7638d878c94cde2dcd633bd222",
+      "bytes": 9504,
+      "sha256": "3a11180ca665c696260200a96b23d55efe4d47af921d0eb2a4953c3d664eb1d7",
       "mode": "100644"
     },
     {
@@ -6058,8 +6058,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 12756,
-      "sha256": "d9832c56d5e2b91d8c267496a46b9fcf341ec8342a9d91b91e6822dc79404c92",
+      "bytes": 23565,
+      "sha256": "16050574857db065a082814a4eebf39883c43e9842d5e0753767e7d658594b93",
       "mode": "100644"
     },
     {
@@ -22407,9 +22407,39 @@
       "mode": "100644"
     },
     {
+      "path": "Tests/Fixtures/margin-protrusion/15-t1-state.tex",
+      "bytes": 837,
+      "sha256": "97039ba2a3359dd613f9b8d4162bd6454530c384c1331d1ea57f330031cc02dd",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/16-t1-glyphs.tex",
+      "bytes": 596,
+      "sha256": "9de1bbcfa2165414cc36f9f2f085b15ca0472fe4ec09cf2e3e4d4aca7055ca4a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/17-t1-scoring.tex",
+      "bytes": 819,
+      "sha256": "b99b88c5f091ba8f43632546c7f1beafa1af7cf706fb9893b98aa112e1a1db8a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/18-t1-fill.tex",
+      "bytes": 677,
+      "sha256": "4f1267bb43f0e9969f696cd557221034faf9ab616f14fdcd32327a09092933ab",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/19-t1-right-packing.tex",
+      "bytes": 699,
+      "sha256": "fdcf5e96e2ca3670cc7e5ec464f02b8614e54fa20299f1ebd549cb7dc011dbe2",
+      "mode": "100644"
+    },
+    {
       "path": "Tests/Fixtures/margin-protrusion/README.md",
-      "bytes": 1122,
-      "sha256": "392c01ba40c0177d22eb543d299e1c8856b58b929c3e243975fbfcb7f3999fbc",
+      "bytes": 1812,
+      "sha256": "165f97be3c76b3bcb12c0cb67c1db67ed0ddc51ab1dcf1e2c36e5c659e40523c",
       "mode": "100644"
     },
     {

@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\pagestyle{empty}
+
+\begin{document}
+\typeout{T1:face=\fontname\font/\number\fontdimen6\font/\number\fontcharwd\font65/\number\fontcharwd\font233}
+\font\Same=ptmr8t at 10pt\font\Other=ptmr8t at 9pt
+\let\L=\lpcode \let\RR=\rpcode
+\typeout{T1:initial/\the\L\font65/\the\RR\font233/\the\L\nullfont255}
+{\L\Same65=2009 \RR\font233=-2009 \L\Same255=11 \L\Same141=79 \L\Same0=7}
+\typeout{T1:group/\the\L\font65/\the\RR\Same233/\number\L\font255/\the\L\Same141/\the\L\font0}
+\typeout{T1:isolated/\the\L\Other65/\the\RR\Other233/\the\L\Other255}
+\L\Other65=-333 \RR\Other233=-399 \L\Same255=0
+\typeout{T1:independent/\the\L\Other65/\the\RR\Other233/\the\L\font65/\the\L\font255}
+\L\nullfont255=333 \typeout{T1:null/\the\L\nullfont255}
+\noindent A\par
+\end{document}

@@ -264,6 +264,7 @@ extension EngineJob {
             pageProbe = try ParagraphLayout.start(profile: fontProfile, compactHandout: readerPageFrame?.compactHandout == true,
                                                   trackDVIBoxes: acceptsHDvipsPositions, japaneseOutput: engineProfile.isJapanese)
             attachBoxPackingObserver()
+            pageProbe?.observeActiveTimesProtrusionEdge = activeTimesProtrusionEdgeObserver
             var entryScope: StandardOutputEntryScope?
             pageProbe?.deferStockFloatRegister = { [weak self] register, source in
                 guard let self else { throw BarenError("Float deferral outside its document") }

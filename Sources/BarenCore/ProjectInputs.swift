@@ -17,6 +17,7 @@ enum ProjectInputs {
 
     static let fileLimit = 1_048_576
     static let jobLimit = 8 * fileLimit
+    static let stockTimesMetricPath = "fonts/tfm/adobe/times/ptmr8t.tfm"
 
     /// Swift String equality folds canonical Unicode spellings. Virtual paths
     /// retain their UTF-8 spelling, so a lookup must not silently select an
@@ -136,6 +137,13 @@ enum ProjectInputs {
         case let .distribution(root, tree):
             if let local = try Self.readDisk(relative, root: root) { return local }
             if projectOnly { return nil }
+            // Compare one known bundled font against its canonical path in
+            // the selected tree. This does not index a general TFM search path.
+            if relative == Self.stockTimesMetricPath,
+               let metric = try Self.readDisk(relative, root: tree.root) {
+                return ResolvedInput(path: relative, file: metric.file, origin: "texmf-dist/" + metric.path,
+                                     isDistribution: true, modificationTime: metric.modificationTime)
+            }
             return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true, modificationTime: $0.modificationTime) }
         #endif
         }

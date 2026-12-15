@@ -462,6 +462,9 @@ final class EngineJob {
     var jobPDFTime = PDFCreationTime.start()
     var fontParameters: [FontInstance: [Int: Int64]] = [:]
     var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
+    var checkedTimesProtrusionMetricSizes: Set<Int64> = []
+    var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
+    var usedActiveTimesProtrusionEdge = false
     let fontProfile: BarenFontProfile
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) {
@@ -1235,6 +1238,7 @@ final class EngineJob {
                                             dviPGFPrologs: dviPGFPrologs.isEmpty ? nil : dviPGFPrologs)
         }
         if !didFinishContents { try finishContents() }
+        result.firstLaTeXCaseConversionForTimes = firstLaTeXCaseConversionForTimes
         result.pdfGlyphToUnicodeMappings = pdfGlyphToUnicodeMappings
         result.pdfGenerateUnicode = state.pdfIntegerParameters.generateUnicode == 1 ? nil : state.pdfIntegerParameters.generateUnicode
         result.dviHeaderFiles = dviHeaderFiles
@@ -2093,6 +2097,7 @@ final class EngineJob {
                 throw fail("Unsupported text case conversion: " + mode)
             }
             let tokens = try expandList(argument(), use: .caseConversion)
+            if !tokens.isEmpty { try observeLaTeXCaseConversionForTimes(at: p) }
             try pushExpansion(casedHeadTokens(tokens, uppercase: mode.hasPrefix("upper")))
             return true
         case "tabular", "endtabular":
@@ -2288,6 +2293,7 @@ final class EngineJob {
             try push([key]); return true
         case "MakeUppercase", "MakeLowercase":
             let tokens = try expandList(argument(), use: .caseConversion)
+            if !tokens.isEmpty { try observeLaTeXCaseConversionForTimes(at: p) }
             try pushExpansion(casedHeadTokens(tokens, uppercase: name == "MakeUppercase")); return true
         case "unless":
             let token = try take("conditional after unless")

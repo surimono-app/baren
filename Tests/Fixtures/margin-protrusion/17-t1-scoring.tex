@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\pagestyle{empty}
+\begin{document}
+\parindent=0pt \spaceskip=3pt \rightskip=0pt plus 100pt
+\def\row#1#2#3{\pdfprotrudechars=#2\relax\noindent #3\par
+  \edef\lines{\the\prevgraf}\typeout{T1:#1/#2/\lines}}
+\hsize=19.5pt \lpcode\font65=200 \rpcode\font46=300
+\row{ascii}{0}{A A. ZZ}\row{ascii}{1}{A A. ZZ}
+\row{ascii}{2}{A A. ZZ}\row{ascii}{3}{A A. ZZ}
+\lpcode\font65=0 \rpcode\font46=0
+\hsize=31pt \lpcode\font30=200 \rpcode\font30=300
+\lpcode\font102=-333 \rpcode\font105=-499
+\row{ffi}{0}{ffiA Affi ZZ}\row{ffi}{1}{ffiA Affi ZZ}\row{ffi}{2}{ffiA Affi ZZ}
+\hsize=24pt \lpcode\font16=200 \rpcode\font17=300
+\lpcode\font34=-333 \rpcode\font92=-499
+\row{quote}{0}{``A A'' ZZ}\row{quote}{1}{``A A'' ZZ}\row{quote}{2}{``A A'' ZZ}
+\end{document}
