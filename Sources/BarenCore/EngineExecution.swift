@@ -707,6 +707,28 @@ extension EngineJob {
                 return
             }
         }
+        // Output and alignment callbacks can execute another token before
+        // this one returns. Probe commands in kernel order so each handler
+        // releases its local storage before trying the next command family.
+        let completion = try executeMaterialCommand(name, t, global)
+            ?? executeParameterCommand(name, t, global)
+            ?? executeDefinitionCommand(name, t, symbol, global: global, explicitGlobal: explicitGlobal,
+                isLong: isLong, isProtected: isProtected, isOuter: isOuter)
+            ?? executeKernelCommand(name, t, global)
+            ?? executeTypesettingCommand(name, t)
+            ?? executeDocumentCommand(name, global, explicitGlobal)
+            ?? executeExtensionCommand(name, t, symbol, global, allowImmediateImages)
+        guard case .checkAssignment = completion else { return }
+        if afterAssignmentToken != nil && (Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil) {
+            try finishAssignment()
+        }
+    }
+
+    // nil means the next family must be tried. A lowered primitive may
+    // still own the pending afterassignment token, so preserve early exits.
+    private enum PrimitiveCompletion { case done, checkAssignment }
+
+    private func executeMaterialCommand(_ name: String, _ t: TeXToken, _ global: Bool) throws -> PrimitiveCompletion? {
         switch name {
         case "baren@textfont": try enterInlineTextFont()
         case "baren@maybeitalic": try maybeInsertItalicCorrection(at: t.point)
@@ -717,7 +739,7 @@ extension EngineJob {
                    try !queueExplicitOutputNode(.glue(glue, leader: leader), at: t.point) {
                     emit(.verticalLeaders(glue, leader))
                 }
-                return
+                return .done
             }
             let alignment = LeaderAlignment(name)
             let box = try expandedNonRelaxOperand("leader box")
@@ -756,9 +778,9 @@ extension EngineJob {
         case "char":
             let code = try integer()
             if try writeTXTextSlot(code, at: t.point) || writeAMSTextSlot(code, at: t.point) ||
-                    writeNewTXMathSlot(code, at: t.point) { return }
-            if try writeEulerTextSlot(code, at: t.point) { return }
-            if try writeCorkSlot(code, at: t.point) { return }
+                    writeNewTXMathSlot(code, at: t.point) { return .done }
+            if try writeEulerTextSlot(code, at: t.point) { return .done }
+            if try writeCorkSlot(code, at: t.point) { return .done }
             let unicode = engineProfile == .pTeX && code > 255 ? PTeXCharacters.convert(code, using: "toucs") : code
             guard let scalar = Unicode.Scalar(unicode) else { throw fail("Invalid or unmapped character code") }
             if engineProfile.isJapanese && code > 255 { try emitJapanese(scalar, at: t.point) }
@@ -847,6 +869,13 @@ extension EngineJob {
             let part = TeXGluePart(amountSP: name == "vfilneg" ? -65_536 : 65_536, order: name == "vfill" ? 2 : 1)
             let value = TeXGlue(stretch: part, shrink: name == "vss" ? part : .init())
             if try !queueExplicitOutputNode(.glue(value), at: t.point) { emit(.addVerticalGlue(value)) }
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeParameterCommand(_ name: String, _ t: TeXToken, _ global: Bool) throws -> PrimitiveCompletion? {
+        switch name {
         case "interactionmode":
             try scanOptionalEquals()
             try setInteractionMode(integer())
@@ -953,6 +982,14 @@ extension EngineJob {
         case "count": try assignCount(countIndex(),global:global)
         case "countdef": try countdef(global:global)
         case "advance","multiply","divide": try arithmetic(name,global:global)
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeDefinitionCommand(_ name: String, _ t: TeXToken, _ symbol: TeXSymbol,
+        global: Bool, explicitGlobal: Bool, isLong: Bool, isProtected: Bool, isOuter: Bool) throws -> PrimitiveCompletion? {
+        switch name {
         case "def","gdef","edef","xdef": try define(name,global:global,isLong:isLong,isProtected:isProtected,isOuter:isOuter)
         case "newenvironment","renewenvironment": try defineEnvironment(renew: name == "renewenvironment")
         case "baren@openenv":
@@ -1118,6 +1155,13 @@ extension EngineJob {
             // not the caller's next source character.
             try push([controlToken("relax")])
             try finishAssignment()
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeKernelCommand(_ name: String, _ t: TeXToken, _ global: Bool) throws -> PrimitiveCompletion? {
+        switch name {
         case "baren@finalisesystem": try finaliseExplSystem()
         case "baren@standardoutputpage": try executeStandardOutputPageBody()
         case "baren@floatpageentry":
@@ -1243,6 +1287,13 @@ extension EngineJob {
             _ = try takeStar()
             let extra = try option().map { value in try scanArgument(value) { try readDimension() } }
             try finishTabularCell(at: t.point, ending: .row(extra))
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeTypesettingCommand(_ name: String, _ t: TeXToken) throws -> PrimitiveCompletion? {
+        switch name {
         case "baren@float", "baren@spanningfloat": try openFloat(at: t.point, spanning: name == "baren@spanningfloat")
         case "baren@endfloat":
             guard currentFloat != nil else { throw fail("Float close outside a float") }
@@ -1272,7 +1323,7 @@ extension EngineJob {
                 && !inMathMode && !inRestrictedHorizontalBox
             if nativeStar, try inHorizontalList() {
                 try push([controlToken("baren@starredadjust")] + braceKeyArgument(amount))
-                return
+                return .done
             }
             let spacing = try scanArgument(amount) { try readGlue() }
             if nativeStar, let depth = pageProbe?.currentPreviousDepth {
@@ -1469,13 +1520,20 @@ extension EngineJob {
                 throw fail(origin + " error: " + detail)
             }
             try recordTranscript(origin + " warning: " + detail)
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeDocumentCommand(_ name: String, _ global: Bool, _ explicitGlobal: Bool) throws -> PrimitiveCompletion? {
+        switch name {
         case "DeclareRelease","DeclareCurrentRelease": try declareRelease(current: name == "DeclareCurrentRelease")
         case "NeedsTeXFormat": try needsFormat()
         case "ProvidesClass","ProvidesPackage","ProvidesFile": try provides(name)
         case "begin":
             let environmentTokens = try argument()
             let environment = try textValue(environmentTokens)
-            if environment != "document" { try beginEnvironment(environment, nameTokens: environmentTokens); return }
+            if environment != "document" { try beginEnvironment(environment, nameTokens: environmentTokens); return .done }
             try beginDocumentEnvironment()
         case "baren@opendocument": try openDocumentEnvironment()
         case "baren@documententry": try enterDocumentFromMacro()
@@ -1573,7 +1631,7 @@ extension EngineJob {
             if document || !environmentStack.isEmpty || (preamble && hasLocalEnvironmentGroup) {
                 let environmentTokens = try argument()
                 let environment = try textValue(environmentTokens)
-                if environment != "document" { try endEnvironment(environment, nameTokens: environmentTokens); return }
+                if environment != "document" { try endEnvironment(environment, nameTokens: environmentTokens); return .done }
                 guard environmentStack.isEmpty else { throw fail("Unclosed environment: " + environmentStack.last!.name) }
                 try push([controlToken("enddocument"), controlToken("baren@checkdocumentend")])
                 try useNamedHook("env/document/end")
@@ -1622,7 +1680,15 @@ extension EngineJob {
             assignment += target + [TeXToken(symbol: .character(" ", 10), point: point)]
                 + quantity + [controlToken("relax")]
             try push(assignment)
-            return  // The lowered primitive, not this wrapper, consumes afterassignment.
+            return .done  // The lowered primitive, not this wrapper, consumes afterassignment.
+        default: return nil
+        }
+        return .checkAssignment
+    }
+
+    private func executeExtensionCommand(_ name: String, _ t: TeXToken, _ symbol: TeXSymbol, _ global: Bool,
+        _ allowImmediateImages: Bool) throws -> PrimitiveCompletion {
+        switch name {
         case "errmessage":
             let reason = try diagnosticText(typeout: false, expandWhileScanning: true)
             try recover(fail(transcriptLine(reason), at: t.point))
@@ -1780,8 +1846,6 @@ extension EngineJob {
             if state.dimensions[name] != nil { try setDimension(name,scanDimension(),global:global) }
             else { throw fail("Unsupported control sequence " + symbol.notation) }
         }
-        if afterAssignmentToken != nil && (Self.primitiveAssignments.contains(name) || Self.glueParameterNames.contains(name) || isIntegerParameter(name) || state.dimensions[name] != nil) {
-            try finishAssignment()
-        }
+        return .checkAssignment
     }
 }

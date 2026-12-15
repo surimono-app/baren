@@ -23,14 +23,14 @@ struct RunningMark {
 }
 
 enum LayoutMark: Sendable {
-    case footnote(ColumnFootnote)
-    // A float is rare, but an inline payload would also enlarge every
-    // ordinary text fragment, native column node and break candidate.
+    // Rare marks must not enlarge every text fragment, line-breaking
+    // temporary and native column node. Keep small IDs and colors inline.
+    indirect case footnote(ColumnFootnote)
     indirect case float(TypesetFloat)
-    case pageMark(ColumnMark)
+    indirect case pageMark(ColumnMark)
     case positionedSpecial(PositionedDVISpecial)
     case color(DVIColorSpecial)
-    case pgf(PGFSpecial)
+    indirect case pgf(PGFSpecial)
     case dviPaper(DVIPaperSpecial)
     case documentView(DocumentViewSpecial)
     case write(Int)
