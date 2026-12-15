@@ -751,13 +751,12 @@ final class EngineJob {
         if token.symbol == .loaderBoundary { throw fail("Incomplete " + what + " at loader boundary") }
         return token
     }
-    // Fetch a pair from one replacement with a single stack lookup, cursor
-    // update and source position change. A split spelling, read action,
-    // boundary, or nearby poll/limit needs the individual operand readers.
-    func takeOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
+    // Validate both positions before trying a paired read. The cancellation
+    // schedule can change how we read the pair, never its execution cost.
+    private func operandPair(forLet: Bool) -> (TeXFrame, TeXToken, TeXToken)? {
         guard primitiveAlignmentEntry == nil, nfssBodyAcquisition == nil,
               !hasDefinedOuterMacro || restrictedScanDepth == 0,
-              steps + 2 < cancellationCheckAt, steps + 2 < stepLimit,
+              steps + 2 < stepLimit,
               let frame = frames.last, frame.reader == nil, frame.optionExecution == nil,
               frame.cursor <= frame.tokenCount - 2 else { return nil }
         let first = frame.token(at: frame.cursor)
@@ -773,10 +772,30 @@ final class EngineJob {
             }
             guard second.symbol.category != 10 else { return nil }
         }
+        return (frame, first, second)
+    }
+
+    // Fast path. A poll or a hard limit still requires individual reads.
+    func takeOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
+        guard steps + 2 < cancellationCheckAt,
+              let (frame, first, second) = operandPair(forLet: forLet) else { return nil }
         try spend()
         frame.cursor += 2
         point = second.point
         preservePollDistance(afterReading: 2)
+        return (first, second)
+    }
+
+    func scanOperandPair(forLet: Bool = false) throws -> (TeXToken, TeXToken)? {
+        if steps + 2 < cancellationCheckAt { return try takeOperandPair(forLet: forLet) }
+        guard operandPair(forLet: forLet) != nil else { return nil }
+        // The ordinary reader checks the deadline at the exact operand. Only
+        // after both reads succeed, account for one scanner operation and
+        // retain the distance to the next poll. A hard limit never enters here.
+        let first = try take("first operand")
+        let second = try take("second operand")
+        steps -= 1
+        cancellationCheckAt -= 1
         return (first, second)
     }
 
@@ -2224,7 +2243,7 @@ final class EngineJob {
             }
             try push([t]); return true
         case "expandafter":
-            let (first, next) = try takeOperandPair() ??
+            let (first, next) = try scanOperandPair() ??
                 (take("expandafter first operand"), take("expandafter second operand"))
             guard expansionDepth < 64 else { throw fail("expandafter nesting limit exceeded") }
             expansionDepth += 1

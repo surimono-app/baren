@@ -193,7 +193,7 @@ extension EngineJob {
             let rhs = try integer(deferBranchAt: currentDepth)
             truth = comparison(Int64(lhs), op, Int64(rhs), absolute: name == "ifpdfabsnum")
         default:
-            let (a, b) = try takeOperandPair() ??
+            let (a, b) = try scanOperandPair() ??
                 (singleInputToken(take("ifx operand")), singleInputToken(take("ifx operand")))
             truth = sameMeaning(a,b)
         }

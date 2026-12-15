@@ -154,6 +154,29 @@ final class OperandPairTests: XCTestCase {
         }
     }
 
+    func testPollingOnEitherOperandPreservesThePairCostAndNextPoll() throws {
+        for distance in 1...3 {
+            for assignment in [false, true] {
+                let first = assignment ? token(.control("target"), 1) : a
+                let scanned = job([first, b, tail]), raw = job([first, b, tail])
+                scanned.cancellationCheckAt = distance
+                raw.cancellationCheckAt = distance
+                let (x, y) = try XCTUnwrap(scanned.scanOperandPair(forLet: assignment))
+                XCTAssertEqual(x.point, try raw.take("first").point)
+                XCTAssertEqual(y.point, try raw.take("second").point)
+                XCTAssertEqual(scanned.steps, 1)
+                XCTAssertEqual(scanned.cancellationCheckAt - scanned.steps, raw.cancellationCheckAt - raw.steps)
+                XCTAssertEqual(try scanned.raw()?.point, try raw.raw()?.point)
+                XCTAssertEqual(scanned.cancellationCheckAt - scanned.steps, raw.cancellationCheckAt - raw.steps)
+            }
+        }
+        let spaced = job([token(.control("target"), 1), token(.character(" ", 10), 2), tail])
+        spaced.cancellationCheckAt = 1
+        XCTAssertNil(try spaced.scanOperandPair(forLet: true))
+        XCTAssertEqual(spaced.frames.last?.cursor, 0)
+        XCTAssertEqual(spaced.steps, 0)
+    }
+
     func testPollAndExecutionLimitFallBackBeforeTheFirstRead() throws {
         for distance in 1...2 {
             let polling = job([a, b])

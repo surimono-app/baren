@@ -1003,7 +1003,7 @@ extension EngineJob {
             let source = frames.last
             let savedStart = source?.cursor ?? 0
             let first: TeXToken, lookahead: TeXToken
-            if let operands = try takeOperandPair() {
+            if let operands = try scanOperandPair() {
                 (first, lookahead) = operands
             } else {
                 first = try singleInputToken(take("futurelet continuation"))
@@ -1027,7 +1027,7 @@ extension EngineJob {
         case "let":
             let target: TeXSymbol
             var next: TeXToken
-            if let pair = try takeOperandPair(forLet: true) {
+            if let pair = try scanOperandPair(forLet: true) {
                 target = pair.0.symbol
                 next = pair.1
             } else {
