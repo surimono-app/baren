@@ -488,7 +488,8 @@ extension EngineJob {
             case "immediate":
                 // Immediate stream operations run while constructing the box;
                 // they neither add a node nor wait for the box to be shipped.
-                try execute(token)
+                // Keep the packed-list filter in charge of image primitives.
+                try execute(token, allowImmediateImages: false)
             case "pdfsavepos":
                 let id = try appendSavedPosition(at: token.point, emitNode: false)
                 verticalBoxLevels[level].nodes.append(.deferredIO(id, savesPosition: true, token.point))

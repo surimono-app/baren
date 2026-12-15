@@ -501,7 +501,7 @@ extension EngineJob {
             try finishBoxMeasurement(measurement)
         }
     }
-    func execute(_ t: TeXToken) throws {
+    func execute(_ t: TeXToken, allowImmediateImages: Bool = true) throws {
         if t.alignmentEnd {
             guard !globalNext, !longNext, !protectedNext, !outerNext else {
                 throw fail("Invalid assignment prefix at end of alignment entry")
@@ -1664,6 +1664,10 @@ extension EngineJob {
                 try outputCommand(command, immediate: true, at: t.point)
             } else if engineProfile == .pdfTeX, primitiveName(operand) == "pdfobj" {
                 try scanPDFObject(immediate: true, at: operand.point)
+            } else if allowImmediateImages, engineProfile == .pdfTeX, primitiveName(operand) == "pdfximage" {
+                try scanPDFImage(at: operand.point, immediate: true)
+            } else if allowImmediateImages, engineProfile == .pdfTeX, primitiveName(operand) == "pdfxform" {
+                try scanPDFImageForm(at: operand.point, immediate: true)
             } else { try push([operand]) }
         case "openout","write","closeout": try outputCommand(name, immediate: false, at: t.point)
         case "pdfsavepos": try appendSavedPosition(at: t.point)

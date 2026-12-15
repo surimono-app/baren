@@ -21,6 +21,7 @@ struct PDFImageBox: Sendable, Equatable {
     var baseline: Int64 = 0
     var clips = false
     var vector: [PDFDrawing]? = nil
+    var formObject: Int? = nil
 
     /// A form's clip belongs to the form, not to the image inside it.
     /// Convert the downward TeX baseline offset to upward PDF coordinates.
@@ -34,7 +35,45 @@ struct PDFImageBox: Sendable, Equatable {
     }
 }
 
+/// pdfTeX shares imported dictionaries only while the same PDF has
+/// outstanding image references. Once they have all been written a new
+/// image scan reopens the file. Copying an existing box never reopens it.
+struct PDFImageWrites {
+    private struct Pending {
+        var remaining = 0
+        var copied = false
+    }
+
+    private var pending: [String: Pending] = [:]
+    private var sourceOf: [Int: (path: String, objects: Int)] = [:]
+    private var forms = Set<Int>()
+    private(set) var count = 0
+    var formCount: Int { forms.count }
+    var pages = 0
+    var fonts = Set<String>()
+
+    // Page dictionaries, their resource dictionaries and content streams,
+    // one parent per group of six pages, and one Type 1 object per face.
+    // Upper tree nodes and font programs are written at document close.
+    var pageObjects: Int { 3 * pages + (pages + 5) / 6 + fonts.count }
+
+    mutating func register(_ id: Int, path: String, importedObjects: Int) {
+        pending[path, default: Pending()].remaining += 1
+        sourceOf[id] = (path, importedObjects)
+    }
+
+    mutating func include(_ box: PDFImageBox) {
+        if let id = box.formObject, forms.insert(id).inserted { count += 1 }
+        guard let file = sourceOf.removeValue(forKey: box.asset), var open = pending[file.path] else { return }
+        if !open.copied { count += file.objects }
+        open.copied = true
+        open.remaining -= 1
+        pending[file.path] = open.remaining == 0 ? nil : open
+    }
+}
+
 struct PDFImageStore {
+    var written = PDFImageWrites()
     var assets: [Int: PageRaster] = [:]
     var validated: [Data: (id: Int, metrics: RGBPNG.Metrics)] = [:]
     var images: [Int: PDFImageBox] = [:]
@@ -47,20 +86,62 @@ struct PDFImageStore {
 
 extension EngineJob {
     func nextPDFAssetID(at point: SourcePoint, pattern: Bool = false) throws -> Int {
-        // A page, a destination or an open action can allocate writer objects
-        // whose numbers Baren does not model. Never manufacture an identifier.
-        let count = pdfImages.count + pdfResources.hatches.count
         if !preamble || !pattern { try advanceLayoutProbe() }
-        guard pageProbe?.physicalShipoutCount == 0 || (preamble && pattern && pageProbe == nil),
-              !firstPhysicalShipoutHookChecked,
-              pdfCatalogView?.destination == nil, count < 4096 else {
-            let kind = pattern ? "pattern" : "image"
-            throw fail("PDF \(kind) object numbering after shipout or outside the supported range is unsupported", at: point)
+        let count = pdfImages.count + pdfResources.hatches.count
+        let kind = pattern ? "pattern" : "image"
+        guard pdfCatalogView?.destination == nil, count < 4096,
+              let shipped = pageProbe?.physicalShipoutCount ?? (preamble && pattern ? 0 : nil),
+              shipped >= pdfImages.written.pages, shipped > 0 || !firstPhysicalShipoutHookChecked else {
+            throw fail("PDF \(kind) object numbering outside the supported range is unsupported", at: point)
         }
-        return pdfResources.reserved + pdfResources.objectStreamCount + count + 1
+        if shipped > 0 {
+            guard !pattern, pdfResources.reserved == 0, pdfResources.hatches.isEmpty,
+                  pdfDestinationFeatures.intersection([.target, .link]).isEmpty,
+                  !isRunningNativeCustomOutput, !isMeasuringNativeColumn,
+                  !isApplyingPageCounterActions, standardOutputDimensions == nil,
+                  !isPackingRunningPageMaterial, let pages = pageProbe?.shippedPDFPages else {
+                throw fail("Unsupported PDF \(kind) object numbering after shipout", at: point)
+            }
+            try includeShippedPDFObjects(pages, at: point)
+        }
+        let written = pdfImages.written
+        let streams = pdfResources.objectStreamCount(including: written)
+        return pdfResources.reserved + streams + count + written.count + written.pageObjects + 1
     }
 
-    func scanPDFImage(at point: SourcePoint) throws {
+    private func includeShippedPDFObjects(_ pages: ArraySlice<BarenPage>, at point: SourcePoint) throws {
+        for page in pages.dropFirst(pdfImages.written.pages) {
+            try spend(page.runs.count + page.rules.count + 1)
+            guard page.anchors.isEmpty else {
+                throw fail("PDF destinations prevent image numbering after shipout", at: point)
+            }
+            for run in page.runs {
+                guard fontProfile == .computerModern, run.link == nil, run.japaneseFont == nil,
+                      run.texFont != nil || run.role != "math" else {
+                    throw fail("PDF image numbering requires known Computer Modern page fonts", at: point)
+                }
+                // The probe precedes expandStockText, so ordinary text may
+                // still be a whole run. Use the same optical substitution.
+                let font = try run.texFont ?? StockTextFace.select(run.fontFace ?? .regular, at: run.sizeSP).name
+                guard try StockTextFace.catalog.get()[font] != nil ||
+                        (font.hasPrefix("cm") && MathFont.catalog.get()[font] != nil) else {
+                    throw fail("Unsupported PDF font for image numbering after shipout", at: point)
+                }
+                pdfImages.written.fonts.insert(font)
+            }
+            for rule in page.rules {
+                guard let marker = rule.pgf else { continue }
+                switch marker.body {
+                case .pdfImage(let image): pdfImages.written.include(image)
+                case .pdfLiteral, .pageTransform: break
+                default: throw fail("Unknown PDF page resources after shipout", at: point)
+                }
+            }
+            pdfImages.written.pages += 1
+        }
+    }
+
+    func scanPDFImage(at point: SourcePoint, immediate: Bool = false) throws {
         try checkPDFHeader(at: point)
         guard !isPackingRunningHead, !isPackingStandardOutputLayer, !inMathMode else {
             throw fail("A PDF image in this output context is unsupported", at: point)
@@ -79,8 +160,11 @@ extension EngineJob {
         }
         if let asset = io.convertedEPS[input.path]?.image {
             let id = try nextPDFAssetID(at: point)
-            pdfImages.images[id] = PDFImageBox(asset: id, width: asset.widthSP, height: asset.heightSP,
+            let box = PDFImageBox(asset: id, width: asset.widthSP, height: asset.heightSP,
                 pixelBoxWidth: asset.widthSP, pixelBoxHeight: asset.heightSP, vector: asset.commands)
+            pdfImages.images[id] = box
+            pdfImages.written.register(id, path: input.path, importedObjects: asset.importedObjectCount)
+            if immediate { pdfImages.written.include(box) }
             pdfImages.lastImage = id
             return
         }
@@ -113,7 +197,7 @@ extension EngineJob {
         pdfImages.lastImage = id
     }
 
-    func scanPDFImageForm(at point: SourcePoint) throws {
+    func scanPDFImageForm(at point: SourcePoint, immediate: Bool = false) throws {
         let index = try boxIndex()
         guard !inMathMode, !isPackingRunningHead, !isPackingStandardOutputLayer,
               let box = state.boxes[index], box.verticalList == nil, box.depth == 0,
@@ -131,10 +215,12 @@ extension EngineJob {
             throw fail("Expected one untransformed RGB PNG or converted EPS image in a PDF form", at: point)
         }
         takeBox(index)
-        pdfImages.forms[id] = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
-                                         pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
-                                         left: marker.xSP, baseline: marker.ySP, clips: true,
-                                         vector: inner.vector)
+        let form = PDFImageBox(asset: inner.asset, width: box.width, height: box.height,
+                               pixelBoxWidth: inner.width, pixelBoxHeight: inner.height,
+                               left: marker.xSP, baseline: marker.ySP, clips: true,
+                               vector: inner.vector, formObject: id)
+        pdfImages.forms[id] = form
+        if immediate { pdfImages.written.include(form) }
         pdfImages.lastForm = id
     }
 

@@ -876,6 +876,12 @@ struct ParagraphLayout {
         guard shippedPages > 0, let first = pages.first else { return nil }
         return (first.widthSP, first.heightSP)
     }
+    /// Driver markers still belong to each physical page at this point.
+    /// In particular, unshipped boxes and a pending column must stay out.
+    var shippedPDFPages: ArraySlice<BarenPage>? {
+        guard nativeCustomPhysicalPageOffset == 0, shippedPages <= pages.count else { return nil }
+        return pages.prefix(shippedPages)
+    }
     private var pages: [BarenPage] = []
     private var cursor: Int64 = 0
     private var exceptions: [Int: [String: [Int]]] = [:]
@@ -6135,6 +6141,16 @@ struct ParagraphLayout {
     private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
+        // LaTeX's \para_end: removes one final glue before \tex_par:D.
+        // A lone skip after \noindent therefore produces no line. Two
+        // skips, an indent box, or an earlier penalty still leave material.
+        if classDocument, horizontalMode, !beforeDisplay, !flushingOuterVerticalBox,
+           horizontalBoxes.isEmpty, packedParagraphLines == nil,
+           words.isEmpty, word.fragments.count == 1, !word.hasLeadingGap,
+           word.additionalLeading.isEmpty, word.discretionary == nil,
+           let only = word.fragments.first, only.flexGlue != nil, lastHorizontalGlue != nil {
+            try consume(.removeLastGlue(only.source))
+        }
         // A leader is still a glue node. TeX replaces the final paragraph
         // glue with its terminating fill, so an unretained tail tile must not
         // paint, contribute its height, or execute its nested whatsits.

@@ -18,13 +18,23 @@ struct PDFPageResources {
         var major: Int64
         var minor: Int64
         var compressObjects: Bool
+        var compressImports: Bool
     }
 
     // The first real PDF write fixes the format. Reserving object numbers
-    // alone does not. pgf writes at most three page dictionaries, so all
-    // compressible entries can share the same implicit object stream.
+    // alone does not. The first compressible object consumes an additional
+    // number for the stream, which holds up to 100 objects.
     var header: Header?
-    var objectStreamCount: Int { header?.compressObjects == true && !objects.isEmpty ? 1 : 0 }
+    func objectStreamCount(including images: PDFImageWrites) -> Int {
+        guard let header, header.compressObjects else { return 0 }
+        // At level one pdfTeX compresses local dictionaries, but leaves
+        // objects copied from a PDF uncompressed until level two.
+        let written = header.compressImports ? images.count : images.formCount
+        // /Page and /Resources are compressible. The page content stream
+        // is not. Parents and fonts are only reserved until finalization.
+        let total = objects.count + written + 2 * images.pages
+        return (total + 99) / 100
+    }
 
     var reserved = 0
     var lastObject = 0
@@ -132,7 +142,8 @@ extension EngineJob {
             }
         } else {
             let compressed = (major > 1 || minor >= 5) && params.objectCompression > 0
-            pdfResources.header = .init(major: major, minor: minor, compressObjects: compressed)
+            pdfResources.header = .init(major: major, minor: minor, compressObjects: compressed,
+                                        compressImports: compressed && params.objectCompression >= 2)
         }
     }
 

@@ -309,6 +309,33 @@ final class PDFImageTests: XCTestCase {
         XCTAssertEqual(images.map { $0.bottomLeft.ySP - $0.topLeft.ySP }, [1_776_108, 1_776_108])
     }
 
+    func testImmediatePngAndFormUseSeparateObjectNumbers() throws {
+        for (param, number) in [("", 5), (#"\pdfobjcompresslevel=1 "#, 5), (#"\pdfobjcompresslevel=0 "#, 4)] {
+            let doc = try compile(param + #"""
+            \immediate\pdfximage{tile.png}
+            \setbox0=\hbox{\pdfrefximage1}\immediate\pdfxform0
+            \pdfximage{tile.png}
+            \typeout{FORM=\the\pdflastxform,IMAGE=\the\pdflastximage}
+            \noindent\pdfrefxform2\pdfrefximage\pdflastximage
+            """#)
+            XCTAssertTrue(doc.messages.contains("FORM=2,IMAGE=\(number)"))
+            XCTAssertEqual(doc.pages.first?.images?.count, 2)
+            XCTAssertEqual(doc.rasterImages?.count, 1)
+        }
+    }
+
+    func testImmediateCannotBypassPackedBoxRestrictions() {
+        for command in ["", #"\immediate"#] {
+            for operation in [#"\pdfximage{tile.png}"#, #"\pdfxform0"#] {
+                let src = #"\pdfximage{tile.png}\setbox0=\hbox{\pdfrefximage1}\setbox5=\vbox{"#
+                    + command + operation + "}A"
+                XCTAssertThrowsError(try compile(src)) { error in
+                    XCTAssertTrue(String(describing: error).contains("Unsupported material in a packed vbox"))
+                }
+            }
+        }
+    }
+
     func testNoPlacementDoesNotPublishInputBytes() throws {
         let doc = try compile(#"\pdfximage{tile.png}\setbox0=\hbox{\pdfrefximage1}\noindent A"#)
         XCTAssertNil(doc.rasterImages)
