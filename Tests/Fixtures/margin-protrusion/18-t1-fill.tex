@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\pagestyle{empty}
+\begin{document}
+\parindent=0pt \spaceskip=3pt \rightskip=0pt plus 100pt
+\def\row#1#2#3{\pdfprotrudechars=#2\relax\noindent #3\par
+  \edef\lines{\the\prevgraf}\typeout{T1:#1/#2/\lines}}
+\hsize=21.5pt \rpcode\font255=300 \rpcode\font223=-499
+\parfillskip=0pt
+\row{zero}{0}{A A\char255 }\row{zero}{1}{A A\char255 }\row{zero}{2}{A A\char255 }
+\parfillskip=0pt plus 1fil
+\row{fil}{0}{A A\char255 }\row{fil}{1}{A A\char255 }\row{fil}{2}{A A\char255 }
+\hsize=20.5pt \lpcode\font65=-333 \rpcode\font46=-399
+\row{signed}{0}{A A.}\row{signed}{1}{A A.}\row{signed}{2}{A A.}
+\end{document}

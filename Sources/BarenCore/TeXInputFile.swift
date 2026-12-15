@@ -32,6 +32,13 @@ enum TeXInputFile: Sendable {
         }
     }
 
+    var originalBytes: Data {
+        switch self {
+        case .text(let text): return Data(text.utf8)
+        case .bytes(let bytes), .decodedUTF8(_, let bytes): return bytes
+        }
+    }
+
     // Cache identity also includes the decoding mode. A String can retain a
     // leading U+FEFF which Foundation consumes when decoding the same bytes.
     // Ordinary UTF-8 Data is already normalized to .text by init(data:).

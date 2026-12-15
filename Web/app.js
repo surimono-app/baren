@@ -227,7 +227,7 @@
   async function execute() {
     if (!canRun() || state().readerInvalid || active || (mode === "swift" && loading)) return;
     const s = state(), currentMode = mode, rev = s.revision;
-    const project = {entry:s.entry,files:copy(s.files),byteFiles:s.byteFiles,origins:s.origins,fileTimes:s.fileTimes && copy(s.fileTimes),distributionFiles:s.distributionFiles,fontProfile:s.fontProfile,engineProfile:s.engineProfile,latexEngine:s.latexEngine,readerLayout:s.readerLayout,generateBibliography:s.generateBibliography,generateIndex:s.generateIndex,indexStyle:s.indexStyle,maxPasses:s.maxPasses};
+    const project = {entry:s.entry,files:copy(s.files),byteFiles:s.byteFiles,origins:s.origins,fileTimes:s.fileTimes && copy(s.fileTimes),distributionFiles:s.distributionFiles,stockTimesMetric:s.stockTimesMetric,fontProfile:s.fontProfile,engineProfile:s.engineProfile,latexEngine:s.latexEngine,readerLayout:s.readerLayout,generateBibliography:s.generateBibliography,generateIndex:s.generateIndex,indexStyle:s.indexStyle,maxPasses:s.maxPasses};
     const job = {}; active = job;
     const started = performance.now();
     const finish = async result => {
@@ -324,6 +324,14 @@
       if (binary.length > 1048576 || btoa(binary) !== base64) throw Error("Invalid byte count or Base64 encoding: "+name);
       total += binary.length;
     }
+    const stockTimesMetric = data.stockTimesMetric ?? undefined;
+    if (stockTimesMetric !== undefined) {
+      if (typeof stockTimesMetric !== "string" || stockTimesMetric.length > 1398104) throw Error("Invalid stock Times metric.");
+      let binary;
+      try { binary = atob(stockTimesMetric); } catch { throw Error("Could not decode the stock Times metric."); }
+      if (binary.length > 1048576 || btoa(binary) !== stockTimesMetric) throw Error("Invalid stock Times metric size or Base64.");
+      total += binary.length;
+    }
     if (total > 8*1048576) throw Error("The project must not exceed 8 MiB.");
     const origins = data.origins ?? {};
     if (typeof origins !== "object" || Array.isArray(origins)) throw Error("Check the project origin metadata.");
@@ -357,7 +365,7 @@
     if ((data.generateIndex || data.indexStyle != null) && mode !== "swift") throw Error("Open projects with index generation in Swift / WASM mode.");
     if (data.readerLayout != null && !validReaderLayout(data.readerLayout)) throw Error("Check the paper dimensions, margins, and text scale.");
     if (data.readerLayout != null && mode !== "swift") throw Error("Open projects with a reader layout in Swift / WASM mode.");
-    return {entry:data.entry,files:copy(data.files),fileTimes:Object.keys(fileTimes).length ? copy(fileTimes) : undefined,byteFiles:bytes.length ? copy(byteFiles) : undefined,origins:Object.keys(origins).length ? copy(origins) : undefined,distributionFiles:distributionFiles.length ? [...distributionFiles] : undefined,fontProfile:data.fontProfile,engineProfile:data.engineProfile,latexEngine:data.latexEngine,readerLayout:data.readerLayout,generateBibliography:data.generateBibliography,generateIndex:data.generateIndex,indexStyle:data.indexStyle,maxPasses:data.maxPasses};
+    return {entry:data.entry,files:copy(data.files),fileTimes:Object.keys(fileTimes).length ? copy(fileTimes) : undefined,byteFiles:bytes.length ? copy(byteFiles) : undefined,origins:Object.keys(origins).length ? copy(origins) : undefined,distributionFiles:distributionFiles.length ? [...distributionFiles] : undefined,stockTimesMetric,fontProfile:data.fontProfile,engineProfile:data.engineProfile,latexEngine:data.latexEngine,readerLayout:data.readerLayout,generateBibliography:data.generateBibliography,generateIndex:data.generateIndex,indexStyle:data.indexStyle,maxPasses:data.maxPasses};
   }
   async function fileAction(input, task) {
     const s = state(), revision = s.revision, id = loadId;
@@ -383,20 +391,20 @@
         byteFiles[file.name] = btoa(binary);
       }
     }
-    const checked = projectFiles({entry:s.entry,files:staged,byteFiles,origins:s.origins,fileTimes,distributionFiles:s.distributionFiles});
+    const checked = projectFiles({entry:s.entry,files:staged,byteFiles,origins:s.origins,fileTimes,distributionFiles:s.distributionFiles,stockTimesMetric:s.stockTimesMetric});
     if (valid()) { s.files = checked.files; s.byteFiles = checked.byteFiles; s.fileTimes = checked.fileTimes; s.origins = checked.origins; s.distributionFiles = checked.distributionFiles; s.selected = files[0].name; tabs(); changed(); }
   });
   ui.import.onchange = () => fileAction(ui.import, async ([file], valid) => {
     if (file.size > 12*1048576) throw Error("Project JSON must not exceed 12 MiB.");
     const files = projectFiles(JSON.parse(await file.text()));
-    if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().fileTimes = files.fileTimes; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
+    if (valid()) { state().files = files.files; state().byteFiles = files.byteFiles; state().fileTimes = files.fileTimes; state().origins = files.origins; state().distributionFiles = files.distributionFiles; state().stockTimesMetric = files.stockTimesMetric; state().fontProfile = files.fontProfile; state().engineProfile = files.engineProfile; state().latexEngine = files.latexEngine; state().readerLayout = files.readerLayout; state().generateBibliography = files.generateBibliography; state().generateIndex = files.generateIndex; state().indexStyle = files.indexStyle; state().maxPasses = files.maxPasses; state().entry = files.entry; state().selected = files.entry; syncReaderSettings(); tabs(); changed(); }
   });
   ui.module.onchange = () => fileAction(ui.module, async ([file], valid) => {
     if (file.size > 128*1048576) throw Error("Wasm modules must not exceed 128 MiB.");
     const buffer = await file.arrayBuffer();
     if (valid()) { stop(false); await loadModule(buffer,file.name,false); }
   });
-  ui.export.onclick = () => save("baren-project.json",{entry:state().entry,files:state().files,byteFiles:state().byteFiles,fileTimes:state().fileTimes,origins:state().origins,distributionFiles:state().distributionFiles,fontProfile:state().fontProfile,engineProfile:state().engineProfile,latexEngine:state().latexEngine,readerLayout:state().readerLayout,generateBibliography:state().generateBibliography,generateIndex:state().generateIndex,indexStyle:state().indexStyle,maxPasses:state().maxPasses});
+  ui.export.onclick = () => save("baren-project.json",{entry:state().entry,files:state().files,byteFiles:state().byteFiles,fileTimes:state().fileTimes,origins:state().origins,distributionFiles:state().distributionFiles,stockTimesMetric:state().stockTimesMetric,fontProfile:state().fontProfile,engineProfile:state().engineProfile,latexEngine:state().latexEngine,readerLayout:state().readerLayout,generateBibliography:state().generateBibliography,generateIndex:state().generateIndex,indexStyle:state().indexStyle,maxPasses:state().maxPasses});
   ui.aux.onclick = () => { if (!ui.aux.disabled && state().auxiliary) save("auxiliary.json",state().auxiliary); };
   ui.save.onclick = () => { if (!ui.save.disabled) save("pages.json",state().doc); };
   ui.print.onclick = () => { if (!ui.print.disabled) window.print(); };

@@ -39,6 +39,7 @@ final class TeXFileState {
     var origins: [String: String] = [:]
     var distributionFiles: Set<String> = []
     var fileTimes: [String: BarenFileTime] = [:]
+    var stockTimesMetric: Data?
     var readers: [Int: Reader] = [:]
     var writers: [Int: String] = [:]
     var files: [String: String] = [:]

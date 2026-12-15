@@ -15,7 +15,17 @@ support for microtype as a package.
   chooses one line but the packed line is overfull by 116511sp. With
   zero fill, level 2 sees that amount while scoring and instead splits.
 
-Only ordinary, unindented OT1 roman paragraphs that can be selected in
-the first pass are covered. Discretionary and hanging lines, native
+- 15–18 isolate stock upright T1 Times ptmr8t: sized virtual TFM code state,
+  Cork slots above 127 and a zero-advance glyph, actual ligatures and quotes,
+  signed packing and the final-fill distinction. The TFM identity is the
+  virtual Times font, not its VF's underlying character or font.
+- 19 proves the level-one right packing difference on a justified line for
+  virtual bytes 255, 30 and 17 with deliberately wrong VF paint-side codes.
+
+Only ordinary, unindented paragraphs that can be selected in the first
+pass are covered. Text edges are limited to OT1 upright Computer Modern
+roman and stock T1 Times ptmr8t. Active Times edges are not supported
+in a document that executes LaTeX text case conversion; explicit glyph
+commands and inactive levels retain their prior handling. Discretionary and hanging lines, native
 reboxing, Reader layout, font expansion and live quad writes remain
 outside this subset.

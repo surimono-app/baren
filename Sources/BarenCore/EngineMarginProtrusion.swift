@@ -1,3 +1,8 @@
+#if os(WASI)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import BarenParagraph
 
 struct FontProtrusionCode: Hashable, Sendable {
@@ -10,7 +15,9 @@ struct FontProtrusionCode: Hashable, Sendable {
     private static let romanNames: Set<String> = ["cmr5", "cmr6", "cmr7", "cmr8", "cmr9", "cmr10", "cmr12", "cmr17",
                                                    "cmbx5", "cmbx6", "cmbx7", "cmbx8", "cmbx9", "cmbx10", "cmbx12"]
 
-    static func supports(_ name: String) -> Bool { romanNames.contains(name) }
+    static func supports(_ name: String) -> Bool {
+        romanNames.contains(name) || name == PSNFSSTimesFace.ptmr8t.rawValue
+    }
 
     static func amount(quad: Int64, code: Int64) -> Int64 {
         let product = quad * code
@@ -36,10 +43,57 @@ extension EngineJob {
         }
         guard (0..<(1 << 27)).contains(font.size),
               font.name == "nullfont" || FontProtrusionCode.supports(font.name) else {
-            throw fail("Only OT1 upright Computer Modern roman font protrusion codes are supported", at: token.point)
+            throw fail("Only OT1 upright Computer Modern roman and stock T1 Times ptmr8t font protrusion codes are supported", at: token.point)
         }
         let slot = UInt8(try eightBitCharacterCode(deferBranchAt: depth))
+        if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
+            try checkTimesProtrusionMetric(size: font.size, at: token.point)
+        }
         return FontProtrusionCode(name: font.name, size: font.size, slot: slot, right: name == "rpcode")
+    }
+
+    private func checkTimesProtrusionMetric(size: Int64, at point: SourcePoint) throws {
+        guard !checkedTimesProtrusionMetricSizes.contains(size) else { return }
+        let stock = TeXInputFile(data: Data(PackageResources.ptmr8t_tfm))
+        func check(_ input: ResolvedInput) throws {
+            sourceBytes += input.file.byteCount
+            guard sourceBytes <= ProjectInputs.jobLimit else { throw fail("Job input limit exceeded", at: point) }
+            guard input.file.sameBytes(as: stock) else {
+                throw fail("Conflicting ptmr8t.tfm for stock Times margin protrusion: " + input.origin, at: point)
+            }
+        }
+        if let local = try virtualSource("./ptmr8t.tfm") { try check(local) }
+        if !checkedDistributionStockTimesMetric {
+            if let input = try project.distributionStockTimesMetric() {
+                try check(input)
+                if io.captureInputs { io.stockTimesMetric = input.file.originalBytes }
+            }
+            checkedDistributionStockTimesMetric = true
+        }
+        checkedTimesProtrusionMetricSizes.insert(size)
+    }
+
+    // LaTeX's full case-mapping machinery does not yet have exact T1
+    // equivalence. Case results can be saved and used in later paragraphs
+    // and markup; do not guess their glyph provenance from visible tokens.
+    func observeLaTeXCaseConversionForTimes(at point: SourcePoint) throws {
+        guard supportsFontCharacterWidth else { return }
+        if firstLaTeXCaseConversionForTimes == nil {
+            firstLaTeXCaseConversionForTimes = fail(
+                "Stock T1 Times margin protrusion with LaTeX text case conversion in the same document is unsupported",
+                at: point
+            )
+        }
+        if usedActiveTimesProtrusionEdge, let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
+    }
+
+    var activeTimesProtrusionEdgeObserver: (Int64, SourcePoint) throws -> Void {
+        { [weak self] size, point in
+            guard let self else { throw BarenError("Times edge outside its document") }
+            if let diagnostic = self.firstLaTeXCaseConversionForTimes { throw diagnostic }
+            try self.checkTimesProtrusionMetric(size: size, at: point)
+            self.usedActiveTimesProtrusionEdge = true
+        }
     }
 
     func assignProtrusionCode(_ name: String) throws {

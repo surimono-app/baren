@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\pagestyle{empty}
+\begin{document}
+\parindent=0pt \spaceskip=3pt plus 5pt minus 2pt
+\rightskip=0pt \pretolerance=10000 \pdfprotrudechars=1
+\def\row#1{\noindent #1\par}
+\hsize=21.5pt
+\row{A A\char255\relax\space ZZ}
+\rpcode\font223=-499 \row{A A\char255\relax\space ZZ}
+\rpcode\font255=175 \row{A A\char255\relax\space ZZ}
+\hsize=25.5pt
+\row{A Affi ZZ}
+\rpcode\font102=-499 \rpcode\font105=-499 \rpcode\font28=-499 \row{A Affi ZZ}
+\rpcode\font30=175 \row{A Affi ZZ}
+\hsize=20.5pt
+\row{A A'' ZZ}
+\rpcode\font148=-499 \rpcode\font34=-499 \rpcode\font92=-499 \row{A A'' ZZ}
+\rpcode\font17=175 \row{A A'' ZZ}
+\end{document}

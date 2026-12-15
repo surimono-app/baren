@@ -8,7 +8,7 @@ import Foundation
 /// diagnostics. The virtual project is also useful for an editor's unsaved text.
 enum ProjectInputs {
     case memory([String: TeXInputFile])
-    case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>, fileTimes: [String: BarenFileTime] = [:])
+    case portable(files: [String: TeXInputFile], origins: [String: String], distributionFiles: Set<String>, fileTimes: [String: BarenFileTime] = [:], stockTimesMetric: TeXInputFile? = nil)
     indirect case recording(ProjectInputs, InputDependencies)
     #if !os(WASI)
     case directory(URL)
@@ -17,6 +17,7 @@ enum ProjectInputs {
 
     static let fileLimit = 1_048_576
     static let jobLimit = 8 * fileLimit
+    static let stockTimesMetricPath = "fonts/tfm/adobe/times/ptmr8t.tfm"
 
     /// Swift String equality folds canonical Unicode spellings. Virtual paths
     /// retain their UTF-8 spelling, so a lookup must not silently select an
@@ -31,7 +32,7 @@ enum ProjectInputs {
     func checkPathSpelling(_ path: String) throws {
         switch self {
         case let .recording(base, _): try base.checkPathSpelling(path)
-        case let .memory(files), let .portable(files, _, _, _):
+        case let .memory(files), let .portable(files, _, _, _, _):
             try Self.checkPathSpelling(path, in: files)
         #if !os(WASI)
         case .directory, .distribution: break
@@ -40,7 +41,7 @@ enum ProjectInputs {
     }
 
     init(files: [String: String], byteFiles: [String: Data] = [:], origins: [String: String] = [:],
-         distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:]) throws {
+         distributionFiles: [String] = [], fileTimes: [String: BarenFileTime] = [:], stockTimesMetric: Data? = nil) throws {
         guard files.count + byteFiles.count <= 256 else { throw BarenError("Project file count exceeds 256") }
         var normalized: [String: TeXInputFile] = [:]
         var total = 0
@@ -59,6 +60,11 @@ enum ProjectInputs {
             guard data.count <= Self.fileLimit else { throw BarenError("Input exceeds 1 MiB: " + name) }
             guard data.count <= Self.jobLimit - total else { throw BarenError("Job input limit exceeded") }
             try add(name, TeXInputFile(data: data))
+        }
+        if let stockTimesMetric {
+            guard stockTimesMetric.count <= Self.fileLimit, stockTimesMetric.count <= Self.jobLimit - total else {
+                throw BarenError("Stock Times metric evidence exceeds the project input limit")
+            }
         }
         var normalizedOrigins: [String: String] = [:]
         for (name, origin) in origins {
@@ -86,8 +92,9 @@ enum ProjectInputs {
             }
             times[path] = time
         }
-        self = normalizedOrigins.isEmpty && distributed.isEmpty && times.isEmpty ? .memory(normalized)
-            : .portable(files: normalized, origins: normalizedOrigins, distributionFiles: distributed, fileTimes: times)
+        self = normalizedOrigins.isEmpty && distributed.isEmpty && times.isEmpty && stockTimesMetric == nil ? .memory(normalized)
+            : .portable(files: normalized, origins: normalizedOrigins, distributionFiles: distributed, fileTimes: times,
+                        stockTimesMetric: stockTimesMetric.map(TeXInputFile.init(data:)))
     }
 
     static func relativePath(_ name: String) throws -> String {
@@ -124,7 +131,7 @@ enum ProjectInputs {
         case .memory(let files):
             guard let file = files[relative] else { return nil }
             return ResolvedInput(path: relative, file: file, origin: relative)
-        case let .portable(files, origins, distributionFiles, times):
+        case let .portable(files, origins, distributionFiles, times, _):
             let origin = origins[relative] ?? relative
             let distributed = distributionFiles.contains(relative)
             if projectOnly && distributed { return nil }
@@ -139,6 +146,31 @@ enum ProjectInputs {
             return try tree.read(relative).map { ResolvedInput(path: relative, file: $0.file, origin: $0.origin, isDistribution: true, modificationTime: $0.modificationTime) }
         #endif
         }
+    }
+
+    /// Observe exactly the selected distribution's canonical stock Times
+    /// metric. It is not a TeX input and no project path may shadow it.
+    func distributionStockTimesMetric() throws -> ResolvedInput? {
+        let metric: TeXInputFile?
+        switch self {
+        case let .recording(base, dependencies):
+            do {
+                let input = try base.distributionStockTimesMetric()
+                dependencies.recordStockTimesMetric(input)
+                return input
+            } catch {
+                dependencies.invalidate()
+                throw error
+            }
+        case .memory: return nil
+        case let .portable(_, _, _, _, file): metric = file
+        #if !os(WASI)
+        case .directory: return nil
+        case let .distribution(_, tree): metric = try Self.readDisk(Self.stockTimesMetricPath, root: tree.root)?.file
+        #endif
+        }
+        return metric.map { ResolvedInput(path: Self.stockTimesMetricPath, file: $0,
+            origin: "texmf-dist/" + Self.stockTimesMetricPath, isDistribution: true) }
     }
 
     #if !os(WASI)

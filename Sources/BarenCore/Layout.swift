@@ -496,6 +496,8 @@ struct ParagraphLayout {
     private var size: Int64 { face.size }
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
     private var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
+    var observeActiveTimesProtrusionEdge: ((Int64, SourcePoint) throws -> Void)?
+    private var firstLaTeXCaseConversionForTimes: EngineDiagnostic?
     private var faces: [FaceKey: ScaledFace]
     private var previousDepthOverride: Int64?
     var currentPageDimensions: StandardOutputDimensions {
@@ -981,6 +983,7 @@ struct ParagraphLayout {
     }
 
     mutating func build(_ engine: EngineResult, fromEvent: Int = 0) throws -> PageDocument {
+        firstLaTeXCaseConversionForTimes = engine.firstLaTeXCaseConversionForTimes
         if packClassHead == nil { packedRunningHeads = engine.packedRunningHeads }
         if makeColumnTopGlue == nil { packedColumnTopGlues = engine.packedColumnTopGlues }
         if makeFootnoteSeparator == nil { packedFootnoteSeparators = engine.packedFootnoteSeparators }
@@ -6397,7 +6400,7 @@ struct ParagraphLayout {
                               !fragment.paragraphIndent && fragment.shiftedBaselineSP == 0 && !fragment.text.isEmpty
                       }
               }) else {
-            throw BarenError("Margin protrusion requires ordinary unindented OT1 roman paragraph material")
+            throw BarenError("Margin protrusion requires ordinary unindented roman paragraph material")
         }
         var plain = settings
         plain.precedingLines = precedingLines
@@ -6431,10 +6434,21 @@ struct ParagraphLayout {
 
     private func romanGlyphMargins(_ fragment: Fragment, before: Bool, after: Bool) throws -> LineScoringMargin {
         let font = try StockTextFace.select(fragment.font, at: fragment.size)
+        // The shaped slot belongs to the TeX font, even when it is virtual.
+        // Cork ligatures and high bytes need not have the same glyph IDs in
+        // the VF's paint font; those IDs never index the protrusion table.
         let shaped = try font.shape(fragment.text, at: fragment.size)
         guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
               let first = shaped.glyphs.first?.slot, let last = shaped.glyphs.last?.slot else {
-            throw EngineDiagnostic(point: fragment.source, reason: "Unsupported OT1 roman margin protrusion edge")
+            throw EngineDiagnostic(point: fragment.source, reason: "Unsupported margin protrusion edge in font " +
+                                   font.name + ": expected OT1 upright Computer Modern roman or stock T1 Times ptmr8t")
+        }
+        if font.name == PSNFSSTimesFace.ptmr8t.rawValue {
+            if let diagnostic = firstLaTeXCaseConversionForTimes { throw diagnostic }
+            guard let observeActiveTimesProtrusionEdge else {
+                throw EngineDiagnostic(point: fragment.source, reason: "Stock T1 Times margin protrusion requires its document metric observation")
+            }
+            try observeActiveTimesProtrusionEdge(fragment.size, fragment.source)
         }
         func amount(_ slot: UInt8, right: Bool) -> Int64 {
             let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)

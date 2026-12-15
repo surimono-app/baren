@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\pagestyle{empty}
+\begin{document}
+\parindent=0pt \hsize=40pt \spaceskip=3pt \rightskip=0pt plus 100pt
+\lpcode\font233=200 \rpcode\font233=300 \rpcode\font255=300
+\lpcode\font101=-333 \rpcode\font223=-499
+\lpcode\font23=200 \rpcode\font23=300
+\pdfprotrudechars=0 \noindent \'{e}A A\'{e}\par
+\pdfprotrudechars=1 \noindent \'{e}A A\'{e}\par
+\noindent \char233A A\char255 \par
+\noindent \char23 A \char23 \par
+\fontsize{9}{11}\selectfont
+\lpcode\font65=173 \rpcode\font46=-173
+\noindent A\char233 A.\par
+\end{document}
