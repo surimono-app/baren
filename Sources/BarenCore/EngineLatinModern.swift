@@ -126,12 +126,22 @@ extension EngineJob {
         try setTextField(field, tokens: tokens)
     }
 
-    func setTextField(_ field: String, tokens: [TeXToken]) throws {
-        // The family/shape hooks and any aftergroup tokens can observe
-        // the deferred request until the live pickup returns. Group
-        // restoration must not let the eager adapter bypass the guard.
-        if nfssBodyAcquisition?.hasRunPackedTimesLoader == true && (field == "series" || field == "shape") {
-            throw fail("A deferred font request inside a packed Times font definition is unsupported")
+    private var usesLoadedTimesInContainingBox: Bool {
+        verticalBoxLevels.contains(where: \.usedPackedTimesLoader)
+    }
+
+    func setTextField(_ field: String, tokens: [TeXToken], eagerKernelReset: Bool = false) throws {
+        if field == "series" || field == "shape" {
+            // The live extractor and its aftergroup tokens are still in
+            // pickup. Once pickup returns, TeX *also* defers these requests
+            // in the same box. Our eager fallback could change printed
+            // content when a later token inspects that queue or shape.
+            if nfssBodyAcquisition?.hasRunPackedTimesLoader == true {
+                throw fail("A deferred font request inside a packed Times font definition is unsupported")
+            }
+            if !eagerKernelReset, usesLoadedTimesInContainingBox {
+                throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
+            }
         }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
@@ -247,17 +257,35 @@ extension EngineJob {
             if try beginBodyShapeDeclaration(command) { return }
             try checkUnsupportedShapeDeclarationEffects(command)
         }
-        func reset(_ field: String, to macro: String) throws {
+        func reset(_ field: String, to macro: String, eagerKernelReset: Bool = false) throws {
             let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
             try validateBody(tokens, parameters: 0)
-            try setTextField(field, tokens: tokens)
+            try setTextField(field, tokens: tokens, eagerKernelReset: eagerKernelReset)
         }
         switch command {
         case "normalfont":
+            // Stock normalfont uses direct edefs for its series and shape
+            // and clears the queue before either hook. Do not apply this
+            // exception to aliases of a replaced public reset or live hooks.
+            if usesLoadedTimesInContainingBox {
+                let normal = controlToken("normalfont")
+                let useHook = controlToken("UseHook")
+                let hook = namedHooks["normalfont"]
+                guard primitiveName(normal) == "normalfont",
+                      primitiveName(useHook) == "UseHook",
+                      getMeaning(controlToken("normalfont ")) == nil,
+                      getMeaning(controlToken("UseHook ")) == nil,
+                      hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
+                      hookRules["normalfont"]?.isEmpty != false,
+                      afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+                    throw fail("A non-stock normalfont reset in a packed Times box is unsupported")
+                }
+                try checkOmittedBodyFontHelpers(["@defaultfamilyhook", "@empty", "fontencoding"])
+            }
             try reset("encoding", to: "encodingdefault")
             try reset("family", to: "familydefault")
-            try reset("series", to: "seriesdefault")
-            try reset("shape", to: "shapedefault")
+            try reset("series", to: "seriesdefault", eagerKernelReset: true)
+            try reset("shape", to: "shapedefault", eagerKernelReset: true)
             state.font.acquisitionAdjustmentPending = false
             state.font.deferredBodySeries = nil
             assign(.control("delayed@f@adjustment"), getMeaning(controlToken("@empty")) ?? .undefined, global: false)

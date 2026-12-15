@@ -63,6 +63,9 @@ struct InternalVerticalMode {
     var lastSkip = TeXGlue()
     var previousDepth: Int64 = -1000 * 65536
     var packingNodes = false
+    // Scoped to the interpreter frame, not the TeX group saved by the
+    // loader. A finished child box must not mark its parent or siblings.
+    var usedPackedTimesLoader = false
     var nodes: [PackedVerticalNode] = []
 }
 
@@ -469,6 +472,7 @@ extension EngineJob {
                 // that dispatcher's unrelated text and alignment bookkeeping.
                 try loadFontShape()
                 nfssBodyAcquisition?.hasRunPackedTimesLoader = true
+                verticalBoxLevels[level].usedPackedTimesLoader = true
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":
@@ -634,6 +638,12 @@ extension EngineJob {
                 }
             }
             guard verticalBoxLevels[level].nodes.count <= 65536 else { throw fail("Vertical box material limit exceeded") }
+        }
+        // These tokens would resume in the caller after the frame is
+        // discarded. Do not publish a box whose own aftergroup program
+        // can escape the deferred-request boundary at that transition.
+        if verticalBoxLevels[level].usedPackedTimesLoader, !(afterGroupTokens[boxDepth] ?? []).isEmpty {
+            throw fail("Aftergroup at the closing boundary of a packed Times box is unsupported")
         }
         let limit = state.dimensions[kind == .insertion ? "splitmaxdepth" : "boxmaxdepth", default: 1_073_741_823]
         if kind == .insertion { insertionDepth?(limit) }
