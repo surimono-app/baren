@@ -459,6 +459,16 @@ extension EngineJob {
                 }
             case "setbox":
                 try executeNestedBoxAssignment(token)
+            case "try@load@fontshape":
+                guard (kind == .vbox || kind == .vtop), !adjustment,
+                      try isOriginalPackedTimesDefinitionLoader(token) else {
+                    throw EngineDiagnostic(point: token.point,
+                                           reason: "Unsupported material in a packed vbox: " + token.symbol.notation)
+                }
+                // The same loader used by the ordinary dispatcher, without
+                // that dispatcher's unrelated text and alignment bookkeeping.
+                try loadFontShape()
+                state.inPackedTimesFontDefinition = true
             case "shipout":
                 try shipExplicitStoredBox(at: token.point)
             case "baren@standardoutputpage":

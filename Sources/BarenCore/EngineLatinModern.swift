@@ -109,13 +109,13 @@ extension EngineJob {
         try textValue([controlToken("f@" + field)])
     }
 
-    func setTextField(_ field: String, _ value: String) {
+    func setTextField(_ field: String, _ value: String) throws {
         // Keep the existing string-based adapter for the Japanese
         // romanencoding command; its token scanner is a separate contract.
-        setTextField(field, tokens: symbolList(value, point))
+        try setTextField(field, tokens: symbolList(value, point))
     }
 
-    private func setFormatTextField(_ field: String, _ value: String) {
+    private func setFormatTextField(_ field: String, _ value: String) throws {
         // These strings are literals in the format, whose letters were read
         // with category 11. User-supplied requests use the token overload so
         // their own categories survive the equivalent of an NFSS edef.
@@ -123,10 +123,16 @@ extension EngineJob {
             let letter = (65...90).contains(scalar.value) || (97...122).contains(scalar.value)
             return TeXToken(symbol: .character(scalar, scalar == " " ? 10 : letter ? 11 : 12), point: point)
         }
-        setTextField(field, tokens: tokens)
+        try setTextField(field, tokens: tokens)
     }
 
-    func setTextField(_ field: String, tokens: [TeXToken]) {
+    func setTextField(_ field: String, tokens: [TeXToken]) throws {
+        // The real extraction tail runs family and shape code after the
+        // loaded alias. A live callback can observe the deferred request
+        // before this group exits; the eager adapter cannot reproduce it.
+        if state.inPackedTimesFontDefinition && (field == "series" || field == "shape") {
+            throw fail("A deferred font request inside a packed Times font definition is unsupported")
+        }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
         if field == "series" || field == "shape" { state.font.deferredBodySeries?.shapeChanged = true }
         setTokenMacro("f@" + field, tokens)
@@ -244,7 +250,7 @@ extension EngineJob {
         func reset(_ field: String, to macro: String) throws {
             let tokens = try expandList([controlToken(macro)], use: .macroReplacement)
             try validateBody(tokens, parameters: 0)
-            setTextField(field, tokens: tokens)
+            try setTextField(field, tokens: tokens)
         }
         switch command {
         case "normalfont":
@@ -259,11 +265,11 @@ extension EngineJob {
         case "sffamily": try reset("family", to: "sfdefault")
         case "ttfamily": try reset("family", to: "ttdefault")
         case "bfseries", "mdseries":
-            setFormatTextField("series", command == "bfseries" ? "bx" : "m")
-        case "itshape": setFormatTextField("shape", "it")
-        case "slshape": setFormatTextField("shape", "sl")
-        case "scshape": setFormatTextField("shape", "sc")
-        case "upshape": setFormatTextField("shape", "n")
+            try setFormatTextField("series", command == "bfseries" ? "bx" : "m")
+        case "itshape": try setFormatTextField("shape", "it")
+        case "slshape": try setFormatTextField("shape", "sl")
+        case "scshape": try setFormatTextField("shape", "sc")
+        case "upshape": try setFormatTextField("shape", "n")
         default: throw fail("Unknown text font declaration: " + command)
         }
         // NFSS declarations invoke the current public selector. A package

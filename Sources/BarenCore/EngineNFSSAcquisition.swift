@@ -478,6 +478,52 @@ extension EngineJob {
         return FontInstance(name: "ptmr8t", size: request.sizeSP)
     }
 
+    // Internal vertical lists use a narrower dispatcher than the main
+    // interpreter. Admit the live loader only from the original grouped
+    // definition of a verified Times cache miss, never a vbox file load.
+    func isOriginalPackedTimesDefinitionLoader(_ token: TeXToken) throws -> Bool {
+        func sameSourceToken(_ actual: TeXToken, _ expected: TeXToken) -> Bool {
+            actual.symbol == expected.symbol && actual.point == expected.point &&
+                actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax
+        }
+        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+              acquisition.request.isDeclaredTimesRoman, permitsDeclaredTimesPickupContext,
+              saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
+              groups.last?.semi == true, afterAssignmentToken == nil, state.globalDefinitions == 0,
+              !globalNext, !longNext, !protectedNext, !outerNext,
+              // The live callback can set this flag after pickup begins
+              // without changing the request key. The stock loader cannot
+              // reproduce the delayed series/shape queue in that case.
+              !state.font.acquisitionAdjustmentPending,
+              token.symbol == .control("baren@fontshapeloader"), !token.protected, !token.frozenRelax,
+              case .alias(.control("try@load@fontshape"))? = getMeaning(token),
+              frames.count >= 2, let wrapper = frames.last, wrapper.reader == nil,
+              wrapper.cursor == 1, wrapper.tokenCount == 1,
+              case .macro(let kernelLoader)? = try Self.kernelControlMeaning("try@load@fontshape"),
+              kernelLoader.body.count == 1, let expected = kernelLoader.body.first,
+              sameSourceToken(token, expected), sameSourceToken(wrapper.token(at: 0), expected),
+              case .macro(let definition)? = try Self.kernelControlMeaning("define@newfont") else { return false }
+        let caller = frames[frames.count - 2]
+        // The saved alias has the same source point even when user code
+        // invokes try@load@fontshape itself. Prove the enclosing invocation
+        // against the kernel definition's literal token frame, not its name.
+        guard caller.reader == nil, caller.cursor > 0, caller.cursor < caller.tokenCount,
+              caller.tokenCount == definition.body.count,
+              caller.token(at: caller.cursor - 1).symbol == .control("try@load@fontshape"),
+              definition.body.indices.allSatisfy({
+                  sameSourceToken(caller.token(at: $0), definition.body[$0])
+              }),
+              try hasUnchangedBodyFontLoader(),
+              let request = try directBodyFontRequest(includeTimesRoman: true),
+              request.key == acquisition.request.key, declaredTimesRomanFont(request) != nil,
+              case .alias(.control("relax"))? = getMeaning(controlToken(request.key)),
+              sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
+                          leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else { return false }
+        // The declaration proof includes the live non-relax T1+ptm family,
+        // so actual execution takes the already-loaded branch without input.
+        return true
+    }
+
     private func beginInterpretedPickup() throws {
         guard !state.font.acquisitionAdjustmentPending,
               let request = try directBodyFontRequest(includeTimesRoman: true),

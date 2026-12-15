@@ -1236,7 +1236,7 @@ extension EngineJob {
             guard !engineProfile.isKanjiEncoding(encoding), !availableForDefinition(.control("T@" + encoding)) else {
                 throw fail("Unknown roman font encoding: " + encoding)
             }
-            setTextField("encoding", encoding)
+            try setTextField("encoding", encoding)
         case "kanjiencoding", "kanjifamily", "kanjishape":
             guard engineProfile.isJapanese && pageProfileActive else { throw fail("Japanese NFSS requires a Japanese document class") }
             let value = try textArg()
