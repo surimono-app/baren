@@ -130,6 +130,26 @@ extension EngineJob {
         verticalBoxLevels.contains(where: \.usedPackedTimesLoader)
     }
 
+    private func recordEarlierEagerPackedFontRequest() {
+        // A child's visible effects can survive its close, and a cold child
+        // can see its parent's effects. Mark each active packing ancestor.
+        for index in verticalBoxLevels.indices.reversed() where verticalBoxLevels[index].packingNodes {
+            if verticalBoxLevels[index].earlierEagerFontRequest != nil { break }
+            verticalBoxLevels[index].earlierEagerFontRequest = point
+        }
+    }
+
+    private var hasStockNormalFontDispatch: Bool {
+        let hook = namedHooks["normalfont"]
+        return primitiveName(controlToken("normalfont")) == "normalfont" &&
+            primitiveName(controlToken("UseHook")) == "UseHook" &&
+            getMeaning(controlToken("normalfont ")) == nil &&
+            getMeaning(controlToken("UseHook ")) == nil &&
+            hook?.hasContributions != true && hook?.nextContributions.isEmpty != false &&
+            hookRules["normalfont"]?.isEmpty != false &&
+            afterAssignmentToken == nil && state.globalDefinitions == 0
+    }
+
     func setTextField(_ field: String, tokens: [TeXToken], eagerKernelReset: Bool = false) throws {
         if field == "series" || field == "shape" {
             // The live extractor and its aftergroup tokens are still in
@@ -143,14 +163,8 @@ extension EngineJob {
                 if usesLoadedTimesInContainingBox {
                     throw fail("A deferred font request after pickup in the same packed Times box is unsupported")
                 }
-                // Only the eager fallback arrives here; the modeled deferred
-                // programs use their own queue. Record the first request in
-                // every containing packed frame: effects of a child can
-                // survive its close, and a cold child can see its parent's.
-                for index in verticalBoxLevels.indices.reversed() where verticalBoxLevels[index].packingNodes {
-                    if verticalBoxLevels[index].earlierEagerFontRequest != nil { break }
-                    verticalBoxLevels[index].earlierEagerFontRequest = point
-                }
+                // Faithful deferred programs never enter the eager setter.
+                recordEarlierEagerPackedFontRequest()
             }
         }
         if field == "series" || field == "shape" { state.font.acquisitionAdjustmentPending = true }
@@ -274,23 +288,20 @@ extension EngineJob {
         }
         switch command {
         case "normalfont":
-            // Stock normalfont uses direct edefs for its series and shape
-            // and clears the queue before either hook. Do not apply this
-            // exception to aliases of a replaced public reset or live hooks.
+            // Stock normalfont directly edefs the series and shape and clears
+            // the queue, but the original also executes its hooks/helpers.
+            // A replaced helper may leave a visible global side effect after
+            // its definition goes out of scope. Refuse only the new cold
+            // admission if the earlier reset had any unmodeled work.
+            let helpers = ["@defaultfamilyhook", "@empty", "fontencoding"]
             if usesLoadedTimesInContainingBox {
-                let normal = controlToken("normalfont")
-                let useHook = controlToken("UseHook")
-                let hook = namedHooks["normalfont"]
-                guard primitiveName(normal) == "normalfont",
-                      primitiveName(useHook) == "UseHook",
-                      getMeaning(controlToken("normalfont ")) == nil,
-                      getMeaning(controlToken("UseHook ")) == nil,
-                      hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
-                      hookRules["normalfont"]?.isEmpty != false,
-                      afterAssignmentToken == nil, state.globalDefinitions == 0 else {
+                guard hasStockNormalFontDispatch else {
                     throw fail("A non-stock normalfont reset in a packed Times box is unsupported")
                 }
-                try checkOmittedBodyFontHelpers(["@defaultfamilyhook", "@empty", "fontencoding"])
+                try checkOmittedBodyFontHelpers(helpers)
+            } else if verticalBoxLevels.contains(where: \.packingNodes),
+                      try !(hasStockNormalFontDispatch && helpers.allSatisfy(bodyFontHelperIsUnchanged)) {
+                recordEarlierEagerPackedFontRequest()
             }
             try reset("encoding", to: "encodingdefault")
             try reset("family", to: "familydefault")

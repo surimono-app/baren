@@ -51,14 +51,17 @@ extension EngineJob {
         }
     }
 
+    func bodyFontHelperIsUnchanged(_ name: String) throws -> Bool {
+        let token = controlToken(name)
+        let current = getMeaning(token)
+        let expected = try Self.kernelControlMeaning(name)
+        return expected == nil ? current == nil :
+            sameMeaning(current, expected, leftSymbol: token.symbol, rightSymbol: token.symbol)
+    }
+
     func checkOmittedBodyFontHelpers(_ names: [String]) throws {
         for name in names {
-            let token = controlToken(name)
-            let current = getMeaning(token)
-            let expected = try Self.kernelControlMeaning(name)
-            let unchanged = expected == nil ? current == nil :
-                sameMeaning(current, expected, leftSymbol: token.symbol, rightSymbol: token.symbol)
-            guard unchanged else {
+            guard try bodyFontHelperIsUnchanged(name) else {
                 throw fail("A redefined helper during NFSS body acquisition is unsupported: " + name)
             }
         }

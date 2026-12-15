@@ -438,6 +438,51 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testPackedTimesColdLoaderRequiresAnEarlierNormalfontToBeStock() throws {
+        let changed = #"{\def\@defaultfamilyhook{\gdef\chosen{C}}\normalfont}"#
+        let cold = #"\fontsize{17.28}{22}\selectfont\hbox{A\chosen}"#
+        for body in [
+            #"\#(changed)\#(cold)"#,
+            #"\#(changed)\vbox{\#(cold)}"#,
+            #"\setbox10=\vbox{\#(changed)}\#(cold)"#,
+            #"{\let\resetalias\normalfont\def\normalfont{}\resetalias}\#(cold)"#,
+            #"{\AddToHookNext{normalfont}{\gdef\chosen{C}}\normalfont}\#(cold)"#
+        ] {
+            for profile in [BarenEngineProfile.dvi, .standard] {
+                let source = packedTimesSource(#"""
+                \gdef\chosen{B}
+                \setbox8=\vbox{\#(body)}\box8
+                """#)
+                let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                    fontProfile: .computerModern, engineProfile: profile)
+                XCTAssertThrowsError(try job.run("main.tex"), "\(body), \(profile)") {
+                    let diagnostic = $0 as? EngineDiagnostic
+                    XCTAssertEqual(diagnostic?.reason, "An earlier eager font request in a packed Times box is unsupported")
+                    XCTAssertEqual(diagnostic?.point.file, "main.tex")
+                    XCTAssertTrue(diagnostic?.point.line == source.split(separator: "\n", omittingEmptySubsequences: false)
+                        .firstIndex(where: { $0.hasPrefix(#"\setbox8"#) }).map { $0 + 1 })
+                }
+                XCTAssertEqual(job.messages.filter { $0.hasPrefix("TP:") }, ["TP:pickup=0/ptmr8t/ptmr8t"])
+                if case .textFont? = job.getMeaning(job.controlToken("T1/ptm/m/n/17.28")) {
+                    XCTFail("The refused cold loader published a selector")
+                }
+                XCTAssertFalse(job.done)
+            }
+        }
+    }
+
+    func testPackedTimesEarlierStockNormalfontRemainsSupported() throws {
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(packedTimesSource(#"""
+            \setbox8=\vbox{{\normalfont}\fontsize{17.28}{22}\selectfont\hbox{AB}}\box8
+            """#), engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+                "TP:pickup=0/ptmr8t/ptmr8t", "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt", "TP:finished"
+            ])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.text).joined(), "ABX")
+        }
+    }
+
     func testPackedTimesPriorGuardDoesNotMistakeGenuineDeferredRequestsForEagerFallback() throws {
         for profile in [BarenEngineProfile.dvi, .standard] {
             let doc = try compile(packedTimesSource(#"""
