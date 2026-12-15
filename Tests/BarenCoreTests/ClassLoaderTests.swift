@@ -9,6 +9,32 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testNestedPackageSavesTheLiveFilenamePathAndExtension() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\usepackage{paperkit}
+        \makeatletter
+        \typeout{FILE:done[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+        \makeatother\begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \def\Flavor{custom}\def\@currname{\Flavor}\def\@currext{cfg}\def\@currpath{folder/}
+            \RequirePackage{thinleaf}\def\Flavor{changed}
+            \typeout{FILE:after[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+            """#,
+            "thinleaf.sty": #"""
+            \typeout{FILE:inner[\@currname.\@currext|\@currpath|\@currnamestack|\@kernel@currpathstack]}
+            \typeout{FILE:expl[\csname g_file_curr_name_str\endcsname|\csname g_file_curr_ext_str\endcsname]}
+            """#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:inner[thinleaf.sty||{custom}{cfg}{11}{}{}{12}|{folder/}{}]",
+            "FILE:expl[thinleaf|.cfg]",
+            "FILE:after[custom.cfg|folder/|{}{}{12}|{}]",
+            "FILE:done[.|||]"
+        ])
+    }
+
     func testExternalFilesCanDefineLinkCommandsWithoutImplicitDocumentShortcuts() throws {
         // LaTeX sees all three names as undefined before the package defines
         // them. In particular a saved undefined meaning must stay undefined.

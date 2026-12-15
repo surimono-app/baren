@@ -493,7 +493,7 @@ final class EngineJob {
         // Before the document sets its text block the LaTeX output
         // routine already runs, e.g. during a class's first onecolumn.
         for name in ["vsize", "@colht", "@colroom"] { state.dimensions[name] = 1000 * 65536 }
-        for name in ["CurrentOption", "@currname", "@currext", "@currnamestack"] { setTokenMacro(name, []) }
+        for name in ["CurrentOption", "@currname", "@currext", "@currpath", "@currnamestack", "@kernel@currpathstack"] { setTokenMacro(name, []) }
     }
 
     // A bounded token-list scan cannot consume its caller's next token, but

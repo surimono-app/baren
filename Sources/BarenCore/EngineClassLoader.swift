@@ -19,7 +19,14 @@ final class LaTeXFileOptions {
     var startedEndHook = false
     var hookFamily: String { ext == "cls" ? "class" : "package" }
     var endHookName: String { basename + "." + ext + "-h@@k" }
+    // A package may override the kernel's current name, path or extension
+    // before requiring a dependency. Restore that live, expanded identity,
+    // independently of the physical file owning the option list.
+    var previousName: [TeXToken] = []
+    var previousExtension: [TeXToken] = []
+    var previousPath: [TeXToken] = []
     var previousFilenameStack: [TeXToken] = []
+    var previousPathStack: [TeXToken] = []
     var previousCurrentFiles: [TeXSymbol: TeXMeaning] = [:]
 
     init(name: String, ext: String, options: [LaTeXOption], minimum: String?) {
@@ -209,10 +216,12 @@ extension EngineJob {
         setTokenMacro(name, tokens, global: true)
     }
 
-    private func switchFileMacros(to file: LaTeXFileOptions?) {
-        setTokenMacro("@currname", literalTokens(file?.basename ?? ""))
-        setTokenMacro("@currext", literalTokens(file?.ext ?? ""))
-        setTokenMacro("@currpath", literalTokens(file?.path ?? ""))
+    private func restoreFilename(_ file: LaTeXFileOptions) {
+        setTokenMacro("@currname", file.previousName)
+        setTokenMacro("@currext", file.previousExtension)
+        setTokenMacro("@currpath", file.previousPath)
+        setTokenMacro("@currnamestack", file.previousFilenameStack)
+        setTokenMacro("@kernel@currpathstack", file.previousPathStack)
     }
 
     // LaTeX retires its preamble commands after the begindocument hook, not
@@ -411,17 +420,21 @@ extension EngineJob {
     }
 
     private func enterFileContext(_ file: LaTeXFileOptions, reload: Bool) throws {
-        let outer = loader.stack.last
-        file.previousFilenameStack = try expandList([TeXToken(symbol: .control("@currnamestack"), point: point)])
-        let previousCat = state.categories["@"]
-        let previousName = outer?.basename ?? ""
-        let previousExt = outer?.ext ?? ""
+        func expanded(_ name: String) throws -> [TeXToken] {
+            try expandList([controlToken(name)], use: .macroReplacement)
+        }
+        file.previousName = try expanded("@currname")
+        file.previousExtension = try expanded("@currext")
+        file.previousPath = try expanded("@currpath")
+        file.previousFilenameStack = try expanded("@currnamestack")
+        file.previousPathStack = try expanded("@kernel@currpathstack")
         var filenameStack: [TeXToken] = []
-        for value in [previousName, previousExt, String(previousCat)] {
-            filenameStack += bracket(literalTokens(value), .character("{",1), .character("}",2))
+        for value in [file.previousName, file.previousExtension, literalTokens(String(state.categories["@"]))] {
+            filenameStack += braceKeyArgument(value)
         }
         filenameStack += file.previousFilenameStack
-        try spend(filenameStack.count)
+        let pathStack = braceKeyArgument(file.previousPath) + file.previousPathStack
+        try spend(filenameStack.count + pathStack.count)
         if !reload {
             try readFile(file.filename, makeAtLetter: true)
             setTokenMacro("CurrentOption", [])
@@ -436,7 +449,8 @@ extension EngineJob {
             setCurrentInputName(file.filename)
             // The original expl3 loader parses the previous package identity
             // before its filename hook sets only the new name.
-            setExplCurrentInputName(previousName + "." + previousExt)
+            let previous = try spellTokens(file.previousName) + "." + spellTokens(file.previousExtension)
+            setExplCurrentInputName(previous)
             setTokenMacro("g_file_curr_name_str", literalTokens(file.basename))
             file.callerUsesExplSyntax = state.explSyntax != nil
             setExplSyntax(false)
@@ -444,8 +458,11 @@ extension EngineJob {
             setTokenMacro(file.endHookName, [])
         }
         setTokenMacro("@currnamestack", filenameStack)
+        setTokenMacro("@kernel@currpathstack", pathStack)
         loader.stack.append(file)
-        switchFileMacros(to: file)
+        setTokenMacro("@currname", literalTokens(file.basename))
+        setTokenMacro("@currext", literalTokens(file.ext))
+        setTokenMacro("@currpath", literalTokens(file.path))
         if !reload {
             try push(fileListEntry(file.filename))
             try push(hookInvocation(file.hookFamily + "/" + file.basename + "/before", once: true))
@@ -468,8 +485,7 @@ extension EngineJob {
         }
         try checkVersion(file.identity, minimum: file.minimum)
         if file.identity == "graphics.sty" { captureGraphicsTransforms() }
-        setTokenMacro("@currnamestack", file.previousFilenameStack)
-        switchFileMacros(to: loader.stack.last)
+        restoreFilename(file)
     }
 
     func passOptions(_ command: String) throws {
@@ -650,8 +666,7 @@ extension EngineJob {
                 file.processing = false
                 if execution.reload {
                     _ = loader.stack.popLast()
-                    setTokenMacro("@currnamestack", file.previousFilenameStack)
-                    switchFileMacros(to: loader.stack.last)
+                    restoreFilename(file)
                     try checkVersion(file.identity, minimum: file.minimum)
                 }
                 return false
