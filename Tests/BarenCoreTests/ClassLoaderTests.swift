@@ -9,6 +9,134 @@ final class ClassLoaderTests: XCTestCase {
         return try TeXEngine.evaluate(entry: "main.tex", files: project)
     }
 
+    func testManualFilenameContextHasItsOwnIdentityAndRestoresTheActualInput() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \NewHook{packet}\def\Flavor{card}
+        \usepackage{paperkit}
+        \UseHook{packet}\RemoveFromHook{packet}[skin-card]\UseHook{packet}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "paperkit.sty": #"""
+            \def\report#1{\typeout{FILE:#1=\@currname.\@currext|\CurrentFile|\@currnamestack|\@kernel@currpathstack}%
+            \typeout{FILE:l3=\csname g_file_curr_name_str\endcsname|\csname g_file_curr_ext_str\endcsname}}
+            \AddToHook{packet}{\typeout{FILE:outside}}
+            \@pushfilename\edef\@currname{skin-\Flavor}\edef\@currext{sto}
+            \report{before}
+            \AddToHook{packet}[.]{\typeout{FILE:explicit}}
+            \AddToHook{packet}{\typeout{FILE:implicit}}
+            \RequirePackage{thinleaf}
+            \InputIfFileExists{\@currname.\@currext}{}{\errmessage{Missing input}}
+            \report{return}\@popfilename\report{after}
+            """#,
+            "thinleaf.sty": #"\report{thin}"#,
+            "skin-card.sto": #"\report{skin}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:before=skin-card.sto|paperkit.sty|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:thin=thinleaf.sty|thinleaf.sty|{skin-card}{sto}{11}{paperkit}{sty}{11}{}{}{12}|{}{}{}",
+            "FILE:l3=thinleaf|.sto",
+            "FILE:skin=skin-card.sto|skin-card.sto|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:return=skin-card.sto|paperkit.sty|{paperkit}{sty}{11}{}{}{12}|{}{}",
+            "FILE:l3=skin-card|.sty",
+            "FILE:after=paperkit.sty|paperkit.sty|{}{}{12}|{}",
+            "FILE:l3=paperkit|.",
+            "FILE:outside", "FILE:explicit", "FILE:implicit", "FILE:outside"
+        ])
+    }
+
+    func testManualFilenameContextRestoresAtSyntaxPathsAndWrappers() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\makeatletter
+        \def\@currpath{outer/}
+        \let\savepush\@pushfilename \let\savepop\@popfilename
+        \def\@pushfilename{\typeout{FILE:push}\savepush}
+        \def\@popfilename{\savepop\typeout{FILE:pop}}
+        \def\run{\@pushfilename\def\@currname{parent}\def\@currext{cfg}%
+          \def\@currpath{inner/}%
+          \@pushfilename\def\@currname{child}\def\@currext{sty}%
+          \makeatother\typeout{FILE:child=\@kernel@currpathstack|\the\catcode64|\the\catcode58}%
+          \@popfilename
+          \typeout{FILE:parent=\@currname.\@currext|\@currpath|\the\catcode64|\the\catcode58}%
+          \@popfilename}
+        \ExplSyntaxOn\run
+        \typeout{FILE:outer=\@currpath|\the\catcode64|\the\catcode58}
+        \ExplSyntaxOff\let\@pushfilename\savepush\let\@popfilename\savepop
+        \makeatother\begin{document}X\end{document}
+        """#, ["demo.cls": ""])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:push", "FILE:push", "FILE:child={inner/}{outer/}|12|12",
+            "FILE:pop", "FILE:parent=parent.cfg|inner/|11|12",
+            "FILE:pop", "FILE:outer=outer/|11|11"
+        ])
+    }
+
+    func testPackageWrappersRunWhenNestedAndWhenTheDefiningPackageCloses() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}\usepackage{outer}
+        \makeatletter\let\@pushfilename\savepush\let\@popfilename\savepop
+        \typeout{FILE:return=\@currname.\@currext|\CurrentFile}
+        \makeatother\begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer.sty": #"""
+            \let\savepush\@pushfilename \let\savepop\@popfilename
+            \def\@pushfilename{\typeout{FILE:in=\@currname}\savepush}
+            \def\@popfilename{\savepop\typeout{FILE:out=\@currname}}
+            \AtEndOfPackage{\typeout{FILE:end=\@currname}}
+            \RequirePackage{inner}
+            """#,
+            "inner.sty": #"\typeout{FILE:input=\@currname|\CurrentFile}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:in=outer", "FILE:input=inner|inner.sty", "FILE:out=outer",
+            "FILE:end=outer", "FILE:out=", "FILE:return=.|"
+        ])
+    }
+
+    func testSuccessCodeAndNestedInputsSeeTheirOwnPhysicalFilenames() throws {
+        let result = try evaluate(#"""
+        \documentclass{demo}
+        \def\report#1{\typeout{FILE:#1=\CurrentFile|\CurrentFilePath|\CurrentFileUsed|\CurrentFilePathUsed}}
+        \InputIfFileExists{outer/first.cfg}{\report{yes}}{\errmessage{Missing first}}
+        \report{final}
+        \begin{document}X\end{document}
+        """#, [
+            "demo.cls": "",
+            "outer/first.cfg": #"""
+            \report{first}
+            \InputIfFileExists{second.sto}{\report{nested}}{}
+            \InputIfFileExists{nothing.sto}{}{\report{missing}}
+            \report{again}
+            """#,
+            "second.sto": #"\report{second}"#
+        ])
+        XCTAssertEqual(result.messages.filter { $0.hasPrefix("FILE:") }, [
+            "FILE:yes=first.cfg|outer|first.cfg|outer", "FILE:first=first.cfg|outer|first.cfg|outer",
+            "FILE:nested=second.sto||second.sto|", "FILE:second=second.sto||second.sto|",
+            "FILE:missing=first.cfg|outer|first.cfg|outer", "FILE:again=first.cfg|outer|first.cfg|outer",
+            "FILE:final=|||"
+        ])
+    }
+
+    func testManualFilenameCannotPopTheEnclosingPackageOrEscapeItsPreamble() throws {
+        let body = #"\documentclass{demo}\usepackage{paperkit}\begin{document}X\end{document}"#
+        for code in [#"\@popfilename"#, #"\@pushfilename\def\@currname{orphan}"#] {
+            XCTAssertThrowsError(try evaluate(body, ["demo.cls": "", "paperkit.sty": code])) {
+                XCTAssertTrue(String(describing: $0).contains("filename"), String(describing: $0))
+            }
+        }
+        XCTAssertThrowsError(try evaluate(#"""
+        \documentclass{demo}\begin{document}\makeatletter
+        \@pushfilename\def\@currname{late}\@popfilename\end{document}
+        """#, ["demo.cls": ""])) {
+            XCTAssertTrue(String(describing: $0).contains("preamble"), String(describing: $0))
+        }
+    }
+
     func testNestedPackageSavesTheLiveFilenamePathAndExtension() throws {
         let result = try evaluate(#"""
         \documentclass{demo}\usepackage{paperkit}

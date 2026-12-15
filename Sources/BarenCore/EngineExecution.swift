@@ -32,7 +32,7 @@ extension EngineJob {
         "interactionmode", "batchmode", "nonstopmode", "scrollmode", "errorstopmode",
         "sqrt","root","of","sqrtsign","left","right","radical","vrule","lbrace","rbrace","lfloor","rfloor","lceil","rceil",
         "langle","rangle","vert","Vert","|","backslash",
-        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@readfound","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
+        "sfcode","spacefactor","baren@raggedbottom","baren@flushbottom","baren@afterindenttrue","baren@afterindentfalse","baren@tocmkern","baren@textfont","baren@maybeitalic","leaders","cleaders","xleaders","hbox","hskip","hfilneg","hfil","hfill","hss","kern","leavevmode","addpenalty","baren@coalescevspace","lastskip","lastkern","baren@beginfound","baren@readfound","baren@endfound","IfFileExists","InputIfFileExists","read","readline","openin","closein","openout","closeout","ifeof","endlinechar","newlinechar","jobname",
         "baren@endcheck","baren@afterlastpage","baren@afteraux","baren@endinfo","baren@afterend","baren@enddocument","baren@opendocument","baren@documententry","baren@checkdocumentend","baren@begindocument","baren@begindocumentend","baren@normalfontsize","newcounter","@definecounter","newcount","@addtoreset","@arabic","@Roman","@roman","@alph","@Alph",
         "pagestyle","thispagestyle","pagenumbering","setcounter","addtocounter","value","thepage","arabic","roman","Roman","alph","Alph",
         "DeclareFixedFont","baren@capturefixedtextfont","baren@selectfontafterrequest","baren@nfssbodyloaded","baren@nfssbodyselected","baren@updatesize","textfont","scriptfont","scriptscriptfont","ttfamily","null","center","endcenter","centering","baren@textcr","tabular","endtabular","baren@begintabular","baren@endtabular","baren@tabularnewline","baren@tabularmath","baren@checkheads","baren@checkempty","baren@checkonceempty","baren@endchapter","secdef","baren@float","baren@spanningfloat","baren@endfloat","baren@checkcaption","@afterheading","vspace","cleardoublepage","markboth","markright","MakeUppercase","MakeLowercase","@startsection","baren@startsection","baren@beginrunintitle","baren@endrunintitle","baren@pagebreak","baren@endsection","quad","scshape","slshape","itshape","bfseries","mdseries","normalfont","rmfamily","upshape","DeclareOldFontCommand","onecolumn","twocolumn","baren@endcolumnheading","mathchardef","-","vskip","vfil","vfill","penalty","outer","chardef","dimen","dimendef","ifdim","protected","aftergroup","afterassignment","DeclareRobustCommand","MakeRobust","relax","long","par","newpage","clearpage","def","gdef","edef","xdef","let","futurelet","global",
@@ -43,7 +43,7 @@ extension EngineJob {
         "uccode","lccode","uppercase","lowercase","DeclareMathSymbol","DeclareMathAccent","DeclareMathSizes","DeclareMathVersion","DeclareMathDelimiter","array","endarray","baren@arraycr","cr","eqno","leqno","/","DeclareSymbolFont","SetSymbolFont","baren@newsymbolfont","DeclareMathAlphabet","SetMathAlphabet","DeclareSymbolFontAlphabet","baren@mathalphabet","fam","glb@settings","mathversion","mathcode","delcode","DeclareTextSymbol","DeclareTextCommand","DeclareTextCommandDefault","ProvideTextCommand","ProvideTextCommandDefault",
         "DeclareFontEncoding","DeclareFontFamily","DeclareFontShape","fontencoding","fontfamily","fontseries","fontshape","try@load@fontshape",
         "hyphenation","hyphenchar","skewchar","pdfsavepos","pdflastxpos","pdflastypos","discretionary","ClassWarning","ClassWarningNoLine","PackageWarning","PackageWarningNoLine","ClassError","PackageError","@latex@error","@latex@warning","@latex@warning@no@line",
-        "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
+        "@onlypreamble","baren@notpreamble","AtBeginDvi","special","shipout","baren@checkpreamble","baren@pushfilename","baren@popfilename","baren@startfile","baren@finishfilename","AtBeginDocument","AtEndDocument","@ifclasswith","@ifpackagewith",
         "documentclass","LoadClass","usepackage","RequirePackage","NeedsTeXFormat","DeclareRelease","DeclareCurrentRelease","ProvidesClass","ProvidesPackage",
         "@ifdefinable","normalsize","fontsize","selectfont","baren@fontrequest","DeclareOption","ExecuteOptions","ProcessOptions","@unknownoptionerror","OptionNotUsed","PassOptionsToClass","PassOptionsToPackage",
         "LoadClassWithOptions","RequirePackageWithOptions","ProvidesFile","begin","end","@@end","bye","input","endinput","setlength","addtolength","newdimen","newlength","rule","delimiter","the",
@@ -1179,6 +1179,10 @@ extension EngineJob {
         case "@onlypreamble":
             preambleOnly.append(try definitionTarget(nonspace("preamble-only command")))
         case "baren@notpreamble": throw fail("Command can be used only in the preamble")
+        case "baren@startfile": try startFile()
+        case "baren@finishfilename": try finishFilename()
+        case "baren@pushfilename": try pushFilename()
+        case "baren@popfilename": try popFilename()
         case "baren@checkpreamble":
             guard canUsePreambleCommands else { throw fail("Command can be used only in the preamble") }
         case "AtBeginDocument": try registerDocumentHook(.begin)
@@ -1700,7 +1704,9 @@ extension EngineJob {
             beginGroup(.semiSimple, semi: true)
             try recordTranscript(transcriptLine(diagnosticText(tokens: tokens, typeout: true)))
             try endGroup(semi: true)
+        case "baren@beginfound": try beginConditionalInput(textArg())
         case "baren@readfound": try readFile(textArg())
+        case "baren@endfound": try endConditionalInput()
         case "IfFileExists","InputIfFileExists": try conditionalInput(load: name == "InputIfFileExists")
         case "openin": try openInputStream()
         case "closein": io.readers.removeValue(forKey: try streamNumber())

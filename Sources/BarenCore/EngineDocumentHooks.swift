@@ -77,8 +77,8 @@ extension EngineJob {
         var value = name[...]
         while value.first == " " { value.removeFirst() }
         while value.last == " " { value.removeLast() }
-        if value == "." { return loader.stack.last?.basename ?? "top-level" }
-        if value.hasPrefix("./") { return (loader.stack.last?.basename ?? "top-level") + "/" + value.dropFirst(2) }
+        if value == "." { return loader.hookLabel ?? "top-level" }
+        if value.hasPrefix("./") { return (loader.hookLabel ?? "top-level") + "/" + value.dropFirst(2) }
         return String(value)
     }
 
@@ -243,7 +243,7 @@ extension EngineJob {
         let requested = try option().map { try hookNameText($0) }
         let label: String?
         if let requested { label = requested == "top-level" ? nil : requested }
-        else { label = loader.stack.last?.basename }
+        else { label = loader.hookLabel }
         let code = try argument()
         try addHookCode(hook, label: label, code: code, usesArguments: usesArguments)
     }
@@ -257,7 +257,7 @@ extension EngineJob {
     }
 
     private func addHookCode(_ hook: String, label: String?, code: [TeXToken], usesArguments: Bool) throws {
-        guard label != nil || loader.stack.isEmpty else {
+        guard label != nil || loader.hookLabel == nil else {
             throw fail("LaTeX Error: A class or package cannot use the top-level hook label")
         }
         if usesArguments {
@@ -288,7 +288,7 @@ extension EngineJob {
         let hook = try hookNameArgument()
         let label: String
         if expl { label = try hookNameArgument() }
-        else { label = try option().map { try hookNameText($0) } ?? loader.stack.last?.basename ?? "top-level" }
+        else { label = try option().map { try hookNameText($0) } ?? loader.hookLabel ?? "top-level" }
         let removed: Bool
         switch hook {
         case "begindocument": removed = documentHooks[.begin, default: DocumentHook()].remove(label: label)
@@ -466,7 +466,7 @@ extension EngineJob {
         if kind == .begin && documentHooks[kind]?.phase == .completed {
             throw fail("AtBeginDocument can be used only in the preamble")
         }
-        try registerDocumentHook(kind, tokens: argument(), file: loader.stack.last?.basename)
+        try registerDocumentHook(kind, tokens: argument(), file: loader.hookLabel)
     }
 
     private func registerDocumentHook(_ kind: DocumentHookKind, tokens: [TeXToken], file: String?) throws {

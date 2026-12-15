@@ -49,7 +49,7 @@ extension EngineJob {
 
     private func hookRuleLabel() throws -> String {
         let label = try hookNameArgument()
-        return label == "." ? loader.stack.last?.basename ?? "top-level" : label
+        return label == "." ? loader.hookLabel ?? "top-level" : label
     }
 
     func orderedLabels(_ names: [String], for hook: String, reversed: Bool) throws -> [String] {

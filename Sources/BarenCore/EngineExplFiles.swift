@@ -98,6 +98,30 @@ extension EngineJob {
         }
     }
 
+    // Append these commands after the existing format, preserving source
+    // positions recorded in previously generated page documents.
+    static let filenameDefinitions = #"""
+    \ExplSyntaxOn
+    % A file can temporarily change LaTeX's logical filename without
+    % opening an input stream. The live stacks are visible to package code.
+    \def\@pushfilename{
+      \baren@checkpreamble
+      \exp_args:Ne\__kernel_file_input_push:n{\tl_to_str:N\@currname.\tl_to_str:N\@currext}
+      \xdef\@currnamestack{{\@currname}{\@currext}{\the\catcode64}\@currnamestack}
+      \xdef\@kernel@currpathstack{{\@currpath}\@kernel@currpathstack}
+      \baren@pushfilename}
+    \def\@popfilename{
+      \baren@checkpreamble\baren@popfilename
+      \expandafter\@p@pfilename\@currnamestack\@nil
+      \expandafter\@p@pfilepath\@kernel@currpathstack\@nil
+      \__kernel_file_input_pop:}
+    \def\@p@pfilename#1#2#3#4\@nil{
+      \gdef\@currname{#1}\gdef\@currext{#2}\catcode64=#3\relax\gdef\@currnamestack{#4}}
+    \def\@p@pfilepath#1{\gdef\@currpath{#1}\@p@pfilepath@aux\@empty}
+    \def\@p@pfilepath@aux#1\@nil{\xdef\@kernel@currpathstack{#1}}
+    \ExplSyntaxOff
+    """#
+
     static let explFileDefinitions = #"""
     \ExplSyntaxOn
     \let\tex_input:D\input \let\tex_jobname:D\jobname

@@ -1288,8 +1288,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineClassLoader.swift",
-      "bytes": 46608,
-      "sha256": "7212815d2b2c8faa13d3ef67a64d4f9073fe091c8bec79fac08688016e9afae5",
+      "bytes": 50338,
+      "sha256": "c8ccc335868b09359ddeb7aa55cb7f0f528826d25d59a4e8cfed478cad5a37cd",
       "mode": "100644"
     },
     {
@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 34105,
-      "sha256": "489f73a9b6b9aa89e7b2dc26b5df5fe19b7f7b3faf4b57e8f3108d31f2ebf998",
+      "bytes": 34148,
+      "sha256": "b6ab99bb18448f8353d0cd15e6044afc4f7fd1e2e7713c7f1062776b8da1f9d0",
       "mode": "100644"
     },
     {
@@ -1360,14 +1360,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineDocumentHooks.swift",
-      "bytes": 27070,
-      "sha256": "f9c45a46d3d402bdef69bfff628871570298e4f20d3267d430704ad6ea318fd7",
+      "bytes": 27018,
+      "sha256": "69f4df58ee008a8470da31ab04c104a2abaa01e22f3f0d300917fcf97ccee064",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineDocumentLifecycle.swift",
-      "bytes": 3038,
-      "sha256": "3cf39722321a21e9de8b2789bb2e000783ad2f2230e2299ad23bb67101cecdba",
+      "bytes": 3398,
+      "sha256": "b58cad2588b8f7e10d9ea93f1e87fde04dd740ebf8cf720e7e5e1f50f3586ebc",
       "mode": "100644"
     },
     {
@@ -1390,8 +1390,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExecution.swift",
-      "bytes": 122017,
-      "sha256": "2c38a500b6738926ebe2a7f6d4588a9a20599c4ac8b78e85a312bf2c5b70fa52",
+      "bytes": 122474,
+      "sha256": "12ec0fb3f14e0f565cff302f10c7aeee72302b06c8e46d38794fc1d496ce4c1f",
       "mode": "100644"
     },
     {
@@ -1474,8 +1474,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineExplFiles.swift",
-      "bytes": 8836,
-      "sha256": "aa382fa71762cdfbeb2c2ea521cf5d23e84725f66fc7d53533d27ede944b47ea",
+      "bytes": 10004,
+      "sha256": "2712cb134e585ec023cbb3d1d50cd9c30fddf60687fd54b39225ef8aeab4d23c",
       "mode": "100644"
     },
     {
@@ -2344,8 +2344,8 @@
     },
     {
       "path": "Sources/BarenCore/HookOrdering.swift",
-      "bytes": 5000,
-      "sha256": "3d04c92c3aa53402690a6e391c041e132afd327dc0360de80fbb80a5b296775e",
+      "bytes": 4989,
+      "sha256": "8c515c83ff22b157dd61d5674560df4515835f893db58cc75439891e2d2888a6",
       "mode": "100644"
     },
     {
@@ -4978,8 +4978,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/ClassLoaderTests.swift",
-      "bytes": 23692,
-      "sha256": "858cedb4407d02f0e23074e22f1bc32ecc53929315c819da7257d6b217e2f0e2",
+      "bytes": 30039,
+      "sha256": "a991423b3b174cebd97f5eb808ff58c223d3145040c3db5e7e5497ca94c5763d",
       "mode": "100644"
     },
     {
