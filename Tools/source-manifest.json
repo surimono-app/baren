@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 49946,
-      "sha256": "514ffeaffc3af08dfc8cf32f0f0a2ae41261eade43b1f533e7f446d93c551939",
+      "bytes": 50484,
+      "sha256": "5941cb3e8ddf929751e970fa4d6fa1e51da69e110b38e58e4be19682b8042612",
       "mode": "100644"
     },
     {
@@ -1900,8 +1900,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 47618,
-      "sha256": "268d2751484902c48e4233b93f6d04b0c2f84055c971bc5e2c1a29714f3651b8",
+      "bytes": 48201,
+      "sha256": "afb33952f986db603be62a984532c3e02e1a9c2fc06f970264cd78941e60dd14",
       "mode": "100644"
     },
     {
@@ -6160,8 +6160,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 10412,
-      "sha256": "faf4d4f8157ab13ef80cce1dc905a616bc0f71e56d07f2c15f39d705dd7a1ccb",
+      "bytes": 18988,
+      "sha256": "59dd8d1709777b63ab508c48443b7a3949c7a4bb962b87ebecb8a64d6901d863",
       "mode": "100644"
     },
     {
@@ -24714,6 +24714,30 @@
       "path": "Tests/Fixtures/nfss-alphabets/table-rules.tex",
       "bytes": 742,
       "sha256": "a72f8a31454ca1336c3d49a588e6b5fdd9a0ff9449d715c20ffdd0e4aa0598da",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-begin-pickup/01-hook-hit.tex",
+      "bytes": 383,
+      "sha256": "2b57549f4946ac480056a6218f28a66d9665e9c03ff5633ca23a3e23114dbd4f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-begin-pickup/02-hook-miss.tex",
+      "bytes": 703,
+      "sha256": "f672f38982bc1e039dd3247a790afca58b32c437ac955541bf430552e5c0c0ec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-begin-pickup/03-hook-definition.tex",
+      "bytes": 473,
+      "sha256": "8fb111edf735f1c642fd2bdf23fe96437e84b670c75d17116fa0b36c186f7bef",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-begin-pickup/README.md",
+      "bytes": 927,
+      "sha256": "cf4f77a8b02702d144a6f9f88cf0a27ab1e78181c9b6d5918e4e1ca6ae675997",
       "mode": "100644"
     },
     {

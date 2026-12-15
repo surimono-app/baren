@@ -1,0 +1,15 @@
+\documentclass{article}
+\makeatletter
+\newcount\loads
+\AddToHook{begindocument}[probe]{%
+  \let\orignew\define@newfont
+  \def\define@newfont{\global\advance\loads1\relax\orignew}%
+  \selectfont
+  \typeout{PU:cached=\the\loads/\fontname\font}%
+  \fontsize{12}{14}\selectfont
+  \selectfont
+  \typeout{PU:loaded=\the\loads/\fontname\font}%
+  \let\define@newfont\orignew}
+\begin{document}
+\typeout{PU:body=\the\loads/\fontname\font/\the\baselineskip}
+\noindent X\end{document}
