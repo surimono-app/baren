@@ -5,7 +5,7 @@ import XCTest
 final class NFSSPickupTests: XCTestCase {
     private func compile(_ source: String, files: [String: String] = [:],
                          fontProfile: BarenFontProfile = .computerModern,
-                         engineProfile: BarenEngineProfile = .standard) throws -> PageDocument {
+                         engineProfile: BarenEngineProfile = .standard, readerLayout: ReaderPageLayout? = nil) throws -> PageDocument {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
@@ -19,7 +19,7 @@ final class NFSSPickupTests: XCTestCase {
                                                          with: #"\documentclass{probe}"#)
         project["probe.cls"] = initial
         return try Baren.compile(entry: "main.tex", files: project, fontProfile: fontProfile,
-                                 engineProfile: engineProfile)
+                                 engineProfile: engineProfile, readerLayout: readerLayout)
     }
 
     private func compare(_ filename: String, in directory: String = "nfss-pickup",
@@ -32,6 +32,148 @@ final class NFSSPickupTests: XCTestCase {
         let body = document.pages.flatMap(\.runs).filter { $0.role == "body" }
         XCTAssertEqual(body.map(\.text).joined(), "X")
         XCTAssertEqual(body.first?.texFont, font)
+    }
+
+    private let declaredTimes = #"""
+    \DeclareFontFamily{T1}{ptm}{}
+    \DeclareFontShape{T1}{ptm}{m}{n}{<->ptmr8t}{}
+    \DeclareFontShape{T1}{ptm}{m}{it}{<->ptmri8t}{}
+    \renewcommand{\encodingdefault}{T1}
+    \renewcommand{\rmdefault}{ptm}
+    """#
+
+    private let timesPickupObserver = #"""
+    \newcount\loads
+    \let\oldpick\pickup@font \let\olddefine\define@newfont
+    \def\define@newfont{\global\advance\loads by1\relax\olddefine}
+    \def\pickup@font{\oldpick
+      \typeout{TP:pickup=\the\loads/\fontname\font/\expandafter\fontname\font@name}}
+    """#
+
+    func testDeclaredT1TimesBeginPickupUsesOriginalCacheAndSizedMiss() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \AtBeginDocument{\#(timesPickupObserver)
+          \selectfont
+          {\fontsize{9}{11}\selectfont\noindent\char233\par}
+          \let\pickup@font\oldpick \let\define@newfont\olddefine}
+        \begin{document}
+        \typeout{TP:outside=\the\loads/\fontname\font}
+        \noindent ffi\par
+        \end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=0/ptmr8t/ptmr8t",
+            "TP:pickup=1/ptmr8t/ptmr8t at 9.0pt",
+            "TP:outside=1/ptmr8t"
+        ])
+        let runs = doc.pages.flatMap(\.runs).filter { $0.role == "body" }
+        XCTAssertEqual(runs.map(\.texFont), ["ptmr8t", "ptmr8t"])
+        XCTAssertEqual(runs.map(\.texSlot), [233, 30])
+        XCTAssertEqual(runs.map(\.sizeSP), [589824, 655360])
+        let data = try doc.classicDVI()
+        XCTAssertNotNil(data.range(of: Data("ptmr8t".utf8)))
+    }
+
+    func testDeclaredT1TimesBodyPickupReusesGlobalCacheAfterGroup() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \begin{document}
+        \#(timesPickupObserver)
+        {\fontsize{9}{11}\selectfont\typeout{TP:9pt-A=\number\fontcharwd\font65}}
+        \fontsize{9}{11}\selectfont
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent A\par
+        \end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmr8t at 9.0pt",
+            "TP:9pt-A=425851",
+            "TP:pickup=1/ptmr8t/ptmr8t at 9.0pt"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).last?.sizeSP, 589824)
+    }
+
+    func testDeclaredT1TimesPickupDoesNotEnableOtherRequestsOrCallbacks() throws {
+        let cases = [
+            (#"\fontshape{it}\selectfont"#, "changed NFSS pickup outside direct roman"),
+            (#"\def\pickup@font{\selectfont}\selectfont"#, "Reentrant selectfont"),
+            (#"\def\pickup@font{\@gobble}\selectfont"#, "Inspecting an NFSS body acquisition continuation"),
+            (#"\def\pickup@font{\global\expandafter\font\font@name=ptmr8t at 10pt\relax}\fontsize{9}{11}\selectfont"#,
+             "Unsupported declared T1 Times pickup font"),
+            (#"\def\pickup@font{\oldpick\hyphenchar\font@name=-1\relax}\fontsize{9}{11}\selectfont"#,
+             "Hyphenchar assignment outside bounded body font extraction"),
+            (#"\defaulthyphenchar=-1\relax\fontsize{9}{11}\selectfont"#, "Unsupported control sequence"),
+            (#"\defaultskewchar=65\relax\fontsize{9}{11}\selectfont"#, "Unsupported control sequence"),
+            (#"$x$"#, "unsupported: pickup@font"),
+            (#"\selectfont X\clearpage"#, "redefined pickup@font during standard page output")
+        ]
+        for (body, failure) in cases {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \#(declaredTimes)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(body)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), body) {
+                XCTAssertTrue(String(describing: $0).contains(failure), "\(body): \($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1TimesPickupPreservesReaderAndAlteredDeclarationBoundaries() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \#(declaredTimes)
+        \begin{document}
+        \#(timesPickupObserver)
+        \selectfont
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent X\end{document}
+        """#
+        let reader = ReaderPageLayout(paperWidthMM: 210, paperHeightMM: 297,
+                                      marginsMM: .init(top: 12, right: 12.5, bottom: 12, left: 12.5),
+                                      textScalePercent: 117)
+        XCTAssertThrowsError(try compile(source, readerLayout: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 Times pickup context"), "\($0)")
+        }
+        for declaration in [
+            #"\DeclareFontShape{T1}{ptm}{m}{n}{<->ptmr7t}{}"#,
+            #"\expandafter\def\csname T1+ptm\endcsname{\relax}"#
+        ] {
+            let altered = source.replacingOccurrences(of: #"\begin{document}"#, with: #"\begin{document}"# + declaration)
+            XCTAssertThrowsError(try compile(altered), declaration) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported declared T1 Times pickup context or declaration"), "\($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1TimesCannotTreatAFontAcquiredByOutputAsAProvenMiss() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \newtoks\SavedRoutine\SavedRoutine=\output
+        \output{\setbox8\hbox{\fontsize{9}{11}\selectfont F}\the\SavedRoutine}
+        \begin{document}
+        \noindent A\par\newpage
+        \output\SavedRoutine
+        \#(timesPickupObserver)
+        \fontsize{9}{11}\selectfont
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \noindent B\par\end{document}
+        """#
+        // Original: native custom output loads 9pt and the later body
+        // wrapper observes a hit. A measured face is not a proved selector.
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("Unproven cached selector during declared T1 Times pickup"), "\($0)")
+        }
     }
 
     func testTwoPartAppendRunsBeforeSelectionEvenForCacheHits() throws {
