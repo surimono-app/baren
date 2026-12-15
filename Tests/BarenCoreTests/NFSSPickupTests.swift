@@ -332,6 +332,264 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    private let declaredTimesSmallCaps = #"""
+    \DeclareFontShape{T1}{ptm}{m}{sc}{<->ptmrc8t}{}
+    \DeclareOldFontCommand{\sc}{\normalfont\scshape}{\@nomath\sc}
+    \def\LARGE{\fontsize{17.28}{22}\selectfont}
+    """#
+
+    func testDeclaredT1TimesSmallCapsTitleRunsColdDefinitionThenWarmHits() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\LARGE\sc\hbox{Aa ffi.}}
+        \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}
+        \box8
+        \setbox8=\vbox{\LARGE\sc\hbox{Aa ffi.}}
+        \typeout{TP:title=\number\wd8/\number\ht8/\number\dp8}
+        \box8
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \typeout{TP:outside=\fontname\font}
+        \end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+            "TP:pickup=1/ptmr8t at 17.28pt/ptmr8t at 17.28pt",
+            "TP:pickup=2/ptmr8t at 17.28pt/ptmrc8t at 17.28pt",
+            "TP:title=3570627/762137/10182",
+            "TP:pickup=2/ptmr8t/ptmr8t at 17.28pt",
+            "TP:pickup=2/ptmr8t at 17.28pt/ptmr8t at 17.28pt",
+            "TP:pickup=2/ptmr8t at 17.28pt/ptmrc8t at 17.28pt",
+            "TP:title=3570627/762137/10182",
+            "TP:outside=ptmr8t"
+        ])
+        let runs = doc.pages.flatMap(\.runs)
+        XCTAssertEqual(runs.map(\.texFont), Array(repeating: "ptmrc8t", count: 8))
+        XCTAssertEqual(runs.map(\.texSlot), [65, 97, 30, 46, 65, 97, 30, 46])
+        XCTAssertEqual(runs.map(\.advanceSP), [874257, 710042, 1363475, 339738, 874257, 710042, 1363475, 339738])
+    }
+
+    func testDeclaredT1TimesSmallCapsOnlyWarmsStockSelectorKeys() throws {
+        // Probe the global cache outside the local redirection. In pdfTeX a
+        // redirected key leaves one load outstanding, never a warm hit.
+        for sizeOnly in [false, true] {
+            let initial = sizeOnly ? #"\scshape"# : ""
+            let step = sizeOnly ? #"\LARGE"# : #"\scshape"#
+            for redirect in [false, true] {
+                let localKey = redirect ? #"\def\curr@fontshape{T1/ptm/m/n}"# : ""
+                let source = #"""
+                \documentclass{article}\pagestyle{empty}\makeatletter
+                \#(declaredTimes)
+                \#(declaredTimesSmallCaps)
+                \begin{document}
+                \#(initial){\#(localKey)\#(step)}
+                \newcount\loads\let\olddefine\define@newfont
+                \def\define@newfont{\global\advance\loads by1\relax\olddefine}
+                \#(step)\typeout{TP:counter=\the\loads}%
+                \hbox{A\ifnum\loads=1 C\else B\fi}
+                \let\define@newfont\olddefine
+                \end{document}
+                """#
+                if redirect {
+                    XCTAssertThrowsError(try compile(source, engineProfile: .dvi)) { error in
+                        XCTAssertTrue(String(describing: error).contains("unsupported: curr@fontshape"), "\(error)")
+                    }
+                } else {
+                    let doc = try compile(source, engineProfile: .dvi)
+                    XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:counter=0"])
+                    XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 66])
+                }
+            }
+        }
+    }
+
+    func testDeclaredT1TimesSmallCapsLegacyLoadProvesWarmSelector() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        {\LARGE\scshape\typeout{TP:key=\expandafter\fontname\csname T1/ptm/m/sc/17.28\endcsname}}
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\LARGE\scshape\hbox{A}}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \box8\end{document}
+        """#
+        let doc = try compile(source)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:key=ptmrc8t at 17.28pt", "TP:pickup=0/ptmr8t/ptmr8t at 17.28pt",
+            "TP:pickup=0/ptmr8t at 17.28pt/ptmrc8t at 17.28pt"
+        ])
+    }
+
+    func testDeclaredT1TimesSmallCapsDoesNotGeneralizeOtherRoutes() throws {
+        for (setup, step, expected) in [
+            ("", #"\bfseries"#, "changed NFSS pickup outside direct roman"),
+            (#"\def\scdefault{it}"#, #"\scshape"#, "small-caps shape adjustment"),
+            (#"\expandafter\def\csname shape@n@sc\endcsname{{it}{}}"#, #"\scshape"#, "small-caps shape adjustment"),
+            (#"\DeclareFontShape{T1}{ptm}{m}{sc}{<->ptmb8t}{}"#, #"\scshape"#, "small-caps shape adjustment"),
+            ("", #"\fontshape{sc}\selectfont"#, "small-caps shape adjustment"),
+            ("", #"\scshape\lpcode\font65=39\relax"#, "font protrusion codes are supported")
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \#(setup)
+            \begin{document}
+            \#(timesPickupObserver)
+            \#(step)
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \noindent X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), step) {
+                XCTAssertTrue(String(describing: $0).contains(expected), "\(step): \($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1TimesSmallCapsRetainsTheRealMergeBeforePickup() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\let\observed\pickup@font
+          \def\pickup@font{\observed
+            \ifdefined\f@shape@saved
+              \typeout{TP:saved=\f@shape@saved/\f@series@saved;live=\f@shape}%
+            \else\typeout{TP:saved=absent}\fi
+            \ifx\delayed@f@adjustment\@empty\typeout{TP:queue=empty}\else\typeout{TP:queue=active}\fi}
+          \scshape\LARGE\scshape\hbox{Aa ffi.}}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \box8\end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmrc8t", "TP:saved=n/m;live=sc", "TP:queue=empty",
+            "TP:pickup=2/ptmrc8t/ptmrc8t at 17.28pt", "TP:saved=n/m;live=sc", "TP:queue=empty",
+            "TP:pickup=2/ptmrc8t at 17.28pt/ptmrc8t at 17.28pt", "TP:saved=sc/m;live=sc", "TP:queue=empty"
+        ])
+        XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.sizeSP), Array(repeating: 1132462, count: 4))
+    }
+
+    func testDeclaredT1TimesSmallCapsKeepsStockSpreadUpdate() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        {\renewcommand\baselinestretch{1.1}\scshape A\typeout{TP:spread=\f@linespread/\the\baselineskip/\fontname\font}}
+        \par Z\par\end{document}
+        """#
+        for profile in [BarenEngineProfile.dvi, .standard] {
+            let doc = try compile(source, engineProfile: profile)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:spread=1.1/13.20007pt/ptmrc8t"])
+            let runs = doc.pages.flatMap(\.runs)
+            XCTAssertEqual(runs.map(\.texFont), ["ptmrc8t", "ptmr8t"])
+            XCTAssertEqual(runs.map(\.texSlot), [65, 90])
+            XCTAssertEqual(runs.map(\.advanceSP), [505936, 400424])
+        }
+    }
+
+    func testDeclaredT1TimesSmallCapsClearsForcedSeriesLocallyBeforeSelection() throws {
+        for observer in ["", #"\let\saved\pickup@font\def\pickup@font{\if@forced@series\typeout{TP:early}\fi\saved}"#] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \@forced@seriestrue
+            {\#(observer)\scshape
+              \if@forced@series\typeout{TP:inside=1}\else\typeout{TP:inside=0}\fi
+              \hbox{A\if@forced@series B\else C\fi}}
+            \if@forced@series\typeout{TP:outside=1}\else\typeout{TP:outside=0}\fi
+            \hbox{\if@forced@series X\else Y\fi}
+            \end{document}
+            """#
+            let doc = try compile(source, engineProfile: .dvi)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, ["TP:inside=0", "TP:outside=1"])
+            XCTAssertEqual(doc.pages.flatMap(\.runs).map(\.texSlot), [65, 67, 88])
+        }
+    }
+
+    func testDeclaredT1TimesSpreadCannotFallBackAcrossCallbacks() throws {
+        for handler in [
+            #"\let\saved\@defaultunits\def\@defaultunits{\typeout{TP:early=\f@shape}\saved}"#,
+            #"\@forced@seriestrue"#,
+            #"\let\saved\set@fontsize\def\set@fontsize{\typeout{TP:early=\f@shape}\saved}"#,
+            #"\let\saved\pickup@font\def\pickup@font{\typeout{TP:pickup}\saved}"#,
+            #"\let\saved\define@newfont\def\define@newfont{\typeout{TP:define}\saved}"#,
+            #"\def\baselinestretch{\ifx\f@shape\shapedefault 1.2\else 1.1\fi}"#,
+            #"\AddToHook{selectfont}{\typeout{TP:saved=\f@shape@saved}}"#
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \def\baselinestretch{1.1}\#(handler)\scshape A\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), handler) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported T1 Times small-caps selection timing"), "\(handler): \($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1TimesSmallCapsRejectsAnObservableEarlyMerge() throws {
+        for before in [
+            #"\let\stockselect\selectfont\def\selectfont{\typeout{TP:early=\f@shape}\stockselect}"#,
+            #"\let\selectfont\relax"#,
+            #"\def\baselinestretch{1.1}\let\stocksize\set@fontsize\def\set@fontsize{\typeout{TP:early=\f@shape}\stocksize}"#,
+            #"\let\stockmaybe\maybe@load@fontshape\def\maybe@load@fontshape{\typeout{TP:loader}\stockmaybe}"#,
+            #"\def\delayed@f@adjustment{\typeout{TP:existing-adjustment}}"#
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \#(timesPickupObserver)
+            \setbox8=\vbox{\LARGE\#(before)\scshape\hbox{A}}
+            \let\pickup@font\oldpick \let\define@newfont\olddefine
+            \box8\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), before) {
+                XCTAssertTrue(String(describing: $0).contains("Unsupported T1 Times small-caps selection timing"), "\(before): \($0)")
+            }
+        }
+    }
+
+    func testDeclaredT1TimesSmallCapsChecksTheRobustBackingBeforeMerging() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/nfss-pickup")
+        for command in ["fontshape", "selectfont"] {
+            let fixture = folder.appendingPathComponent("declared-times-smallcaps-hidden-" + command + ".tex")
+            let witness = try String(contentsOf: fixture, encoding: .utf8)
+            let unboxed = witness.replacingOccurrences(of: #"\setbox8=\vbox{"#, with: "{")
+                .replacingOccurrences(of: #"\hbox{A\chosen}}\box8"#, with: #"\noindent A\chosen\par}"#)
+            XCTAssertNotEqual(unboxed, witness)
+            for source in [witness, unboxed] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                        fontProfile: .computerModern, engineProfile: profile)
+                    XCTAssertThrowsError(try job.run("main.tex"), "\(command), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason,
+                                       "A redefined helper during NFSS body acquisition is unsupported: " + command + " ")
+                    }
+                    XCTAssertFalse(job.done)
+                    XCTAssertTrue(job.messages.filter { $0.hasPrefix("TP:") }.isEmpty)
+                    XCTAssertTrue(job.sameMeaning(job.controlToken("delayed@f@adjustment"), job.controlToken("@empty")))
+                }
+            }
+        }
+    }
+
     func testPackedTimesRejectsAdjustmentInsertionAndMathBoxes() throws {
         for (body, diagnostic) in [
             (#"\noindent X\vadjust{\fontsize{17.28}{22}\selectfont\hbox{A}}Y\par"#, "Unsupported material in a packed vbox"),
@@ -746,6 +1004,60 @@ final class NFSSPickupTests: XCTestCase {
         ])
         let glyph = try XCTUnwrap(doc.pages.flatMap(\.runs).first { $0.texFont == "ptmr8t" && $0.texSlot == 65 })
         XCTAssertEqual(glyph.advanceSP, 817634)
+    }
+
+    func testDeclaredTimesSmallCapsCannotSkipAnOuterControl() throws {
+        for (name, body, observes) in [
+            ("f@shape", "n", true), ("f@shape", "n", false), ("f@series", "m", true),
+            ("f@encoding", "T1", true), ("f@family", "ptm", true),
+            ("merge@font@shape", #"\relax"#, true), ("merge@font@series", #"\relax"#, true),
+            ("delayed@merge@font@series", #"\relax"#, true),
+            ("merge@font@series@without@substitution", #"\relax"#, true),
+            ("f@baselineskip", "22pt", true), ("set@fontsize", "", true), ("baselinestretch", "1", true),
+            ("scdefault", "sc", false), ("scdefault", "sc", true),
+            ("delayed@merge@font@shape", "", false), ("delayed@merge@font@shape", "", true),
+            ("merge@font@shape@without@substitution", "", false),
+            ("merge@font@shape@without@substitution", "", true)
+        ] {
+            let source = #"""
+            \documentclass{article}\pagestyle{empty}\makeatletter
+            \#(declaredTimes)
+            \#(declaredTimesSmallCaps)
+            \begin{document}
+            \#(observes ? timesPickupObserver : "")
+            \setbox8=\vbox{\LARGE\outer\def\\#(name){\#(body)}\scshape\hbox{A}}
+            \end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), name) {
+                XCTAssertTrue(String(describing: $0).contains("Outer control during T1 Times small-caps selection"), "\(name): \($0)")
+            }
+        }
+    }
+
+    func testDeclaredTimesSmallCapsSavedFieldsKeepTheirLongMeaning() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \#(declaredTimesSmallCaps)
+        \begin{document}
+        \#(timesPickupObserver)
+        \setbox8=\vbox{\LARGE
+          \long\def\f@shape{n}\long\def\beforeShape{n}
+          \long\def\f@series{m}\long\def\beforeSeries{m}
+          \let\observed\pickup@font
+          \def\pickup@font{\observed
+            \ifx\f@shape@saved\beforeShape\typeout{TP:shape-equal}\fi
+            \ifx\f@series@saved\beforeSeries\typeout{TP:series-equal}\fi}
+          \scshape\hbox{A}}
+        \let\pickup@font\oldpick \let\define@newfont\olddefine
+        \box8\end{document}
+        """#
+        let doc = try compile(source, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("TP:") }, [
+            "TP:pickup=1/ptmr8t/ptmr8t at 17.28pt",
+            "TP:pickup=2/ptmr8t at 17.28pt/ptmrc8t at 17.28pt",
+            "TP:shape-equal", "TP:series-equal"
+        ])
     }
 
     func testTwoPartAppendRunsBeforeSelectionEvenForCacheHits() throws {

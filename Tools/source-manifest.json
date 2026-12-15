@@ -1708,8 +1708,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 21542,
-      "sha256": "3d683aa7322a64e195cac3b3a6f2da49e0cd5dd60c89459ef4aa8ef4b2863603",
+      "bytes": 21721,
+      "sha256": "b2ce3817befc1e301148c101dfa9b9ca3e7d7787f70591777811350143b31956",
       "mode": "100644"
     },
     {
@@ -1828,8 +1828,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineLatinModern.swift",
-      "bytes": 38667,
-      "sha256": "01799cd439f1023f4b642e5a18b18a542066d60a2a133575415ea34459f2e1d6",
+      "bytes": 38783,
+      "sha256": "69737433900792d0cd662073d9a3e22ea25dbba2f2b90b820a445993e6fee657",
       "mode": "100644"
     },
     {
@@ -1906,8 +1906,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 56991,
-      "sha256": "7634c03ec7475dbde93525c4fba9e363a3e8d4617a2853b5beeffd7245912a87",
+      "bytes": 69057,
+      "sha256": "f3f375d4aca1f8efc63955eef3593dbba68dd60c1c3ac0702ed86e96bf0d4b99",
       "mode": "100644"
     },
     {
@@ -1930,14 +1930,14 @@
     },
     {
       "path": "Sources/BarenCore/EngineNativeColumn.swift",
-      "bytes": 28995,
-      "sha256": "7c4495cf14bd4e2b213be2778d01aa8c62093f6abb78323603f6be560b1aa771",
+      "bytes": 29097,
+      "sha256": "473ec2132a957324744f2e9e6a62fc0b41564f23565bceafe03b032d576f6b6d",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNativeCustomOutput.swift",
-      "bytes": 17251,
-      "sha256": "bb7d3d0aab823a80b41f825fd30d49c4e26e0f2060cb8ebb05ab5861480b4061",
+      "bytes": 17343,
+      "sha256": "80eb8ae2c4496074f2b0a620d4f9acee02c161f92aa35544057d33d90c66edd4",
       "mode": "100644"
     },
     {
@@ -6178,8 +6178,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 55535,
-      "sha256": "6e6f6c1fbb7e8b0ebd16bbe247fe40958ce5b903ea3e65b5c641a7b777343055",
+      "bytes": 71078,
+      "sha256": "7e86351053407640d30171e0a414e0d4b04dca66a6b07c253991c0ed5cb14b0d",
       "mode": "100644"
     },
     {
@@ -25218,6 +25218,18 @@
       "path": "Tests/Fixtures/nfss-pickup/README.md",
       "bytes": 1817,
       "sha256": "a53a6db4d14c98195f7629b88aa9c90dbb27b7c34e0564868fcc60f33e5014b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/declared-times-smallcaps-hidden-fontshape.tex",
+      "bytes": 531,
+      "sha256": "2de8a3539d5eb1f93e8b34286a44c616bea70a8e63a9e8c7674c135ed8ad14c8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/declared-times-smallcaps-hidden-selectfont.tex",
+      "bytes": 527,
+      "sha256": "ac43e97845ee7c77575dfcd6280196a23c5659555807dd535661129270c84a6f",
       "mode": "100644"
     },
     {

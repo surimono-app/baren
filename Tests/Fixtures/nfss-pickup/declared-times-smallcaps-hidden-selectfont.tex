@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+\makeatletter
+\DeclareFontFamily{T1}{ptm}{}
+\DeclareFontShape{T1}{ptm}{m}{n}{<->ptmr8t}{}
+\DeclareFontShape{T1}{ptm}{m}{sc}{<->ptmrc8t}{}
+\renewcommand\encodingdefault{T1}
+\renewcommand\rmdefault{ptm}
+\begin{document}
+\gdef\chosen{B}
+\setbox8=\vbox{%
+  \expandafter\let\expandafter\stockbacking\csname selectfont \endcsname
+  \expandafter\def\csname selectfont \endcsname{\gdef\chosen{C}\stockbacking}%
+  \scshape\typeout{TP:published=\f@shape}%
+  \hbox{A\chosen}}\box8
+\end{document}

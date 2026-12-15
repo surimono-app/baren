@@ -201,6 +201,7 @@ extension EngineJob {
               font.declaredSizeSP == originalFont.declaredSizeSP, font.pending == originalFont.pending,
               font.selections == originalFont.selections,
               font.acquisitionAdjustmentPending == originalFont.acquisitionAdjustmentPending,
+              font.verifiedTimesSmallCapsShape == originalFont.verifiedTimesSmallCapsShape,
               state.spaceFactorCodes == oldState.spaceFactorCodes,
               fontHyphenCharacters == oldHyphenCharacters else {
             throw fail("Persistent layout changes in a custom native output routine are unsupported", at: source)

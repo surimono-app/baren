@@ -6,12 +6,19 @@ struct NFSSBodyFontRequest {
     let sizeText: String
     let sizeSP: Int64
 
-    static let timesRomanFields = ["T1", "ptm", "m", "n"]
-    static let timesRomanDescriptor = timesRomanFields.joined(separator: "/")
+    static func declaredTimesFace(for fields: [String]) -> PSNFSSTimesFace? {
+        switch fields {
+        case ["T1", "ptm", "m", "n"]: return .ptmr8t
+        case ["T1", "ptm", "m", "sc"]: return .ptmrc8t
+        // A bold request can use different series defaults and aliases.
+        // No Times substitution or other styled declaration is admitted here.
+        default: return nil
+        }
+    }
 
-    var isDeclaredTimesRoman: Bool { fields == Self.timesRomanFields }
-    var timesRomanPhysicalKey: NFSSSelectionKey {
-        NFSSSelectionKey(descriptor: Self.timesRomanDescriptor, size: sizeSP)
+    var declaredTimesFace: PSNFSSTimesFace? { Self.declaredTimesFace(for: fields) }
+    var timesPhysicalKey: NFSSSelectionKey {
+        NFSSSelectionKey(descriptor: fields.joined(separator: "/"), size: sizeSP)
     }
 }
 
@@ -92,14 +99,14 @@ extension EngineJob {
     }
 
     private func directBodyFontRequest(includeStockSelectors: Bool = false,
-                                       includeTimesRoman: Bool = false) throws -> NFSSBodyFontRequest? {
+                                       includeDeclaredTimes: Bool = false) throws -> NFSSBodyFontRequest? {
         guard fontProfile == .computerModern, !engineProfile.isJapanese else { return nil }
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
         let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
-        let timesRoman = includeTimesRoman && fields == NFSSBodyFontRequest.timesRomanFields
-        guard stockSelector || timesRoman || isFiniteBodyFontFields(fields) else { return nil }
+        let declaredTimes = includeDeclaredTimes && NFSSBodyFontRequest.declaredTimesFace(for: fields) != nil
+        guard stockSelector || declaredTimes || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -465,13 +472,180 @@ extension EngineJob {
             io.shippingPage == nil
     }
 
-    // Only the declared continuous Times roman shape is equivalent to the
-    // older native selector. Do not use a generic family name or accept
-    // arbitrary scale functions, substitutions, or setup programs here.
-    private func declaredTimesRomanFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
-        let descriptor = NFSSBodyFontRequest.timesRomanDescriptor
-        let sizeRule = "<->ptmr8t"
-        guard request.isDeclaredTimesRoman, textShapeSpecification(descriptor) == sizeRule,
+    private func hasTimesSmallCapsShapeProgram() throws -> Bool {
+        // The compact format does not expose scdefault or custom rules for
+        // these two transitions. Do not interpret replacements as stock sc.
+        for name in ["scdefault", "shape@n@sc", "shape@sc@sc", "not@math@alphabet",
+                     "delayed@merge@font@shape", "merge@font@shape@without@substitution",
+                     "merge@font@shape@without@substitution@", "fontshape"] {
+            let token = controlToken(name)
+            let expected = try Self.kernelControlMeaning(name)
+            let actual = getMeaning(token)
+            // The original merge scans the absent rule with csname; that
+            // scan leaves a relax for its next invocation in this group.
+            if expected == nil, name.hasPrefix("shape@"),
+               state.implicitlyCreatedControls.contains(token.symbol),
+               case .alias(.control("relax"))? = actual { continue }
+            if expected == nil ? actual != nil :
+                !sameMeaning(actual, expected, leftSymbol: token.symbol, rightSymbol: token.symbol) { return false }
+        }
+        return true
+    }
+
+    private func literalTimesField(_ name: String, is value: String) -> Bool {
+        guard case .macro(let macro)? = getMeaning(controlToken("f@" + name)),
+              macro.prefix.isEmpty, macro.delimiters.isEmpty, macro.optionalFirst == nil,
+              !macro.isProtected, macro.body.count == value.utf8.count else { return false }
+        return zip(macro.body, value.utf8).allSatisfy { $0.indexableASCII == $1 }
+    }
+
+    private var hasLiteralTimesMediumFields: Bool {
+        literalTimesField("encoding", is: "T1") && literalTimesField("family", is: "ptm") &&
+            literalTimesField("series", is: "m")
+    }
+
+    private func hasStockTimesPickupHandlers() throws -> Bool {
+        try hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font") &&
+            hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont")
+    }
+
+    // When the spread changes, stock selectfont calls set@fontsize before
+    // the queued merge. Only a literal, unobserved update may keep the
+    // established eager resolver. Do not give it verified pickup provenance.
+    private func hasStockTimesSpreadUpdate() throws -> Bool {
+        let hook = namedHooks["selectfont"]
+        guard primitiveName(controlToken("baren@fontrequest")) == "baren@fontrequest",
+              primitiveName(controlToken("baren@updatesize")) == "baren@updatesize",
+              primitiveName(controlToken("UseHook")) == "UseHook", getMeaning(controlToken("UseHook ")) == nil,
+              hook?.hasContributions != true, hook?.nextContributions.isEmpty != false,
+              hookRules["selectfont"]?.isEmpty != false, standardOutputRelax("enc@update"),
+              state.tokenLists[Self.everyHBoxRegister]?.isEmpty != false,
+              // The compact size adapter omits both default-unit calls.
+              // It also cannot move a live series reset ahead of sizing.
+              sameMeaning(controlToken("if@forced@series"), controlToken("iffalse")),
+              try bodyFontHelperIsUnchanged("@defaultunits"),
+              try hasKernelMeaning(controlToken("set@fontsize"), named: "set@fontsize"),
+              try hasStockTimesPickupHandlers() else { return false }
+        // Do not expand a live macro here: the same tokens could read the
+        // old shape in TeX and the new shape through the eager adapter.
+        for name in ["baselinestretch", "f@baselineskip"] {
+            guard let body = standardOutputMacroSymbols(getMeaning(controlToken(name))),
+                  body.allSatisfy({ $0.category != nil }),
+                  standardOutputFontLiteral(name, numeric: true) != nil else { return false }
+        }
+        return true
+    }
+
+    func performDeclaredTimesSmallCapsMerge() throws -> Bool {
+        guard fontProfile == .computerModern, !engineProfile.isJapanese,
+              permitsDeclaredTimesPickupContext, !state.font.acquisitionAdjustmentPending,
+              state.font.deferredBodySeries == nil, hasLiteralTimesMediumFields,
+              literalTimesField("shape", is: "n") || literalTimesField("shape", is: "sc"),
+              case .macro(let size)? = getMeaning(controlToken("f@size")),
+              size.prefix.isEmpty, size.delimiters.isEmpty, size.optionalFirst == nil,
+              !size.isProtected, !size.isOuter, size.body.count <= 16,
+              size.body.allSatisfy({ token in
+                  token.indexableASCII.map { (48...57).contains($0) || $0 == 46 } ?? false
+              }),
+              let old = try directBodyFontRequest(includeDeclaredTimes: true) else { return false }
+        let fields = ["T1", "ptm", "m", "sc"]
+        let request = NFSSBodyFontRequest(key: fields.joined(separator: "/") + "/" + old.sizeText,
+                                          fields: fields, sizeText: old.sizeText, sizeSP: old.sizeSP)
+        // Only use this path if the actual declared face and family are
+        // already available. The legacy resolver retains other ordinary
+        // configurations; it must not become interpreted pickup.
+        guard declaredTimesFont(request) != nil else { return false }
+
+        // Stock selectfont still scans the omitted fallback branch for
+        // outer commands, even when the requested shape is declared. In
+        // particular the old shape/series would be copied to the saved
+        // selectors used in that branch, with their outer meaning intact.
+        // Check the fontshape argument, delayed definition and omitted
+        // substitution before a non-stock shape could fall back to legacy.
+        for name in ["f@encoding", "f@family", "f@series", "f@shape",
+                     "f@baselineskip", "baselinestretch", "set@fontsize",
+                     "scdefault", "delayed@merge@font@shape", "merge@font@shape@without@substitution",
+                     "merge@font@shape", "merge@font@series", "delayed@merge@font@series",
+                     "merge@font@series@without@substitution"] {
+            if case .macro(let macro)? = getMeaning(controlToken(name)), macro.isOuter {
+                throw fail("Outer control during T1 Times small-caps selection: " + name)
+            }
+        }
+
+        guard try hasTimesSmallCapsShapeProgram() else { return false }
+
+        // The original calls the live selectfont with the shape still
+        // queued, and even stock selectfont can call the size handler
+        // before consuming it. Only commute the merge across an entirely
+        // inert entry: a stock selector with no size-spread update.
+        guard primitiveName(controlToken("selectfont")) == "selectfont",
+              primitiveName(controlToken("baren@selectfontafterrequest")) == "baren@selectfontafterrequest",
+              sameMeaning(controlToken("delayed@f@adjustment"), controlToken("@empty")),
+              afterAssignmentToken == nil, state.globalDefinitions == 0, nfssBodyAcquisition == nil,
+              try hasUnchangedBodyFontLoader(),
+              try hasKernelMeaning(controlToken("maybe@load@fontshape"), named: "maybe@load@fontshape"),
+              let empty = getMeaning(controlToken("@empty")),
+              let shape = getMeaning(controlToken("f@shape")),
+              let series = getMeaning(controlToken("f@series")) else {
+            throw fail("Unsupported T1 Times small-caps selection timing")
+        }
+        try checkBodySeriesPrimitives()
+        // In the pinned format fontshape and selectfont still dispatch to
+        // robust backing macros. A hidden replacement can observe or change
+        // the pending request before the point to which we commute the
+        // merge. The public primitive spelling alone does not prove it.
+        try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont ", "curr@fontshape"])
+        if !sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")) {
+            guard try hasStockTimesSpreadUpdate() else {
+                throw fail("Unsupported T1 Times small-caps selection timing")
+            }
+            try checkBodyFontExtractionHelpers()
+            try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
+            return false
+        }
+        let resetForcedSeries = try !sameMeaning(controlToken("if@forced@series"), controlToken("iffalse"))
+            && hasStockTimesPickupHandlers()
+        // Retain the stock saved meanings and execute the actual merge:
+        // pickup wrappers may observe these and the scratch assignments.
+        let smallCaps = "sc".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
+        setTokenMacro("delayed@f@adjustment", [controlToken("delayed@merge@font@shape")] + braceKeyArgument(smallCaps))
+        assign(.control("f@shape@saved"), shape, global: false)
+        assign(.control("f@series@saved"), series, global: false)
+        try scanArgument([controlToken("delayed@f@adjustment")]) {
+            while let token = try nextExpanded(ordinaryExecution: true) { try execute(token) }
+        }
+        let sizeToken = controlToken("f@size")
+        guard hasLiteralTimesMediumFields, literalTimesField("shape", is: "sc"),
+              afterAssignmentToken == nil, state.globalDefinitions == 0,
+              sameMeaning(controlToken("f@linespread"), controlToken("baselinestretch")),
+              sameMeaning(getMeaning(sizeToken), .macro(size), leftSymbol: sizeToken.symbol,
+                          rightSymbol: sizeToken.symbol),
+              try hasTimesSmallCapsShapeProgram(),
+              let merged = try directBodyFontRequest(includeDeclaredTimes: true), merged.key == request.key,
+              declaredTimesFont(merged) != nil else {
+            throw fail("Unsupported T1 Times small-caps shape adjustment")
+        }
+        // Stock maybe@load@fontshape's local setup is unobservable for
+        // this still-loaded family. The genuine handler must not read an fd.
+        try loadFontShape()
+        assign(.control("delayed@f@adjustment"), empty, global: false)
+        // Stock selectfont resets the flag locally just after the merge.
+        // An interpreted pickup already does this at its own entry.
+        if resetForcedSeries {
+            assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
+        }
+        state.font.explicitFields = true
+        state.font.verifiedTimesSmallCapsShape = true
+        return true
+    }
+
+    // These two exact continuous Times declarations can share the real
+    // pickup path. No arbitrary scale functions, substitutions, or setup.
+    private func declaredTimesFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
+        guard let face = request.declaredTimesFace else { return nil }
+        let descriptor = request.timesPhysicalKey.descriptor
+        let sizeRule = "<->" + face.rawValue
+        guard textShapeSpecification(descriptor) == sizeRule,
               !latinFontAdjustments.contains(descriptor) else { return nil }
         let declarations = [("T1+ptm", [TeXToken]()), (descriptor, [controlToken(sizeRule)]),
                             (sizeRule, [TeXToken]())]
@@ -482,7 +656,7 @@ extension EngineJob {
                 return nil
             }
         }
-        return FontInstance(name: "ptmr8t", size: request.sizeSP)
+        return FontInstance(name: face.rawValue, size: request.sizeSP)
     }
 
     // Internal vertical lists use a narrower dispatcher than the main
@@ -494,7 +668,7 @@ extension EngineJob {
                 actual.protected == expected.protected && actual.frozenRelax == expected.frozenRelax
         }
         guard let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
-              acquisition.request.isDeclaredTimesRoman, permitsDeclaredTimesPickupContext,
+              acquisition.request.declaredTimesFace != nil, permitsDeclaredTimesPickupContext,
               saved.count == acquisition.outerDepth + 1, groups.last?.kind == .semiSimple,
               groups.last?.semi == true, afterAssignmentToken == nil, state.globalDefinitions == 0,
               !globalNext, !longNext, !protectedNext, !outerNext,
@@ -521,8 +695,8 @@ extension EngineJob {
                   sameSourceToken(caller.token(at: $0), definition.body[$0])
               }),
               try hasUnchangedBodyFontLoader(),
-              let request = try directBodyFontRequest(includeTimesRoman: true),
-              request.key == acquisition.request.key, declaredTimesRomanFont(request) != nil,
+              let request = try directBodyFontRequest(includeDeclaredTimes: true),
+              request.key == acquisition.request.key, declaredTimesFont(request) != nil,
               case .alias(.control("relax"))? = getMeaning(controlToken(request.key)),
               sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else { return false }
@@ -532,13 +706,23 @@ extension EngineJob {
     }
 
     private func beginInterpretedPickup() throws {
-        guard !state.font.acquisitionAdjustmentPending,
-              let request = try directBodyFontRequest(includeTimesRoman: true),
-              request.fields[1] == "cmr" || request.isDeclaredTimesRoman else {
+        if state.font.acquisitionAdjustmentPending {
+            if hasLiteralTimesMediumFields, literalTimesField("shape", is: "sc") {
+                throw fail("Unsupported T1 Times small-caps shape adjustment")
+            }
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
-        if request.isDeclaredTimesRoman {
-            guard permitsDeclaredTimesPickupContext, declaredTimesRomanFont(request) != nil,
+        guard let request = try directBodyFontRequest(includeDeclaredTimes: true),
+              request.fields[1] == "cmr" || request.declaredTimesFace != nil else {
+            throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
+        }
+        if request.declaredTimesFace == .ptmrc8t {
+            guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else {
+                throw fail("Unsupported T1 Times small-caps shape adjustment")
+            }
+        }
+        if request.declaredTimesFace != nil {
+            guard permitsDeclaredTimesPickupContext, declaredTimesFont(request) != nil,
                   try hasUnchangedBodyFontLoader() else {
                 throw fail("Unsupported declared T1 Times pickup context or declaration")
             }
@@ -547,7 +731,7 @@ extension EngineJob {
             // Treating that state as new would run define@newfont on an
             // original hit. Different spellings of the same cached size
             // are also ambiguous unless their exact textual key is proven.
-            guard selectedLatinFonts[request.timesRomanPhysicalKey] == nil ||
+            guard selectedLatinFonts[request.timesPhysicalKey] == nil ||
                     state.nativeNFSSFontCaches.contains(.control(request.key)) else {
                 throw fail("Unproven cached selector during declared T1 Times pickup: " + request.key)
             }
@@ -764,7 +948,7 @@ extension EngineJob {
         }
         try checkBodyAcquisitionConditions(acquisition)
         // Callback changes to the outer request must not be silently replaced.
-        guard let request = try directBodyFontRequest(includeTimesRoman: acquisition.stage == .pickup),
+        guard let request = try directBodyFontRequest(includeDeclaredTimes: acquisition.stage == .pickup),
               request.key == acquisition.request.key else {
             throw fail("Changing the request after an NFSS body loader is unsupported")
         }
@@ -780,8 +964,13 @@ extension EngineJob {
                   saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
-            if request.isDeclaredTimesRoman {
-                guard permitsDeclaredTimesPickupContext, declaredTimesRomanFont(request) == font,
+            if request.declaredTimesFace != nil {
+                if request.declaredTimesFace == .ptmrc8t {
+                    guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else {
+                        throw fail("Unsupported T1 Times small-caps shape adjustment")
+                    }
+                }
+                guard permitsDeclaredTimesPickupContext, declaredTimesFont(request) == font,
                       fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
                       knownNFSSPhysicalFonts.allSatisfy({
                           $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
@@ -791,7 +980,7 @@ extension EngineJob {
                 // The ordinary resolver uses this second physical cache.
                 // Retain the acquired size when a later selection restores
                 // the original pickup macro or the surrounding group ends.
-                let key = request.timesRomanPhysicalKey
+                let key = request.timesPhysicalKey
                 let expected = NFSSPhysicalFont(name: font.name, sizeSP: font.size, hyphen: 45, skew: nil)
                 if let cached = selectedLatinFonts[key] {
                     guard cached == expected else { throw fail("Unsupported declared T1 Times pickup font cache") }
@@ -831,10 +1020,16 @@ extension EngineJob {
     // only callback-free selections so a later body wrapper sees their hits.
     func rememberBodyFontSelection() throws {
         guard !isPackingRunningHead, io.shippingPage == nil,
-              let request = try directBodyFontRequest(includeStockSelectors: true, includeTimesRoman: true),
+              let request = try directBodyFontRequest(includeStockSelectors: true, includeDeclaredTimes: true),
               try hasUnchangedBodyFontLoader() else { return }
-        if request.isDeclaredTimesRoman {
-            guard permitsDeclaredTimesPickupContext, let declared = declaredTimesRomanFont(request) else { return }
+        if request.declaredTimesFace != nil {
+            guard permitsDeclaredTimesPickupContext, let declared = declaredTimesFont(request) else { return }
+            if request.declaredTimesFace == .ptmrc8t {
+                guard state.font.verifiedTimesSmallCapsShape, try hasTimesSmallCapsShapeProgram() else { return }
+                // A later size-only selection can publish another global key
+                // while the verified shape survives a local key redirection.
+                try checkOmittedBodyFontHelpers(["curr@fontshape"])
+            }
             let selected = try selectedTextFont()
             guard declared == FontInstance(name: selected.name, size: selected.size) else { return }
         }
