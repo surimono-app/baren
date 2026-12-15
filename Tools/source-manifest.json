@@ -1906,8 +1906,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 65360,
-      "sha256": "9dac6551f253cb3d006b2ce81c407f40f8a96d6dff6e934ce473d049c7c35333",
+      "bytes": 65686,
+      "sha256": "b28cb1d1c2d1cf0265692f107c34ebe84c25f9d15fea26393fb30a6e2a124ecc",
       "mode": "100644"
     },
     {
@@ -6178,8 +6178,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
-      "bytes": 64174,
-      "sha256": "b628a5c9c3399bfca0f5dccbd640ae9b31f58f1ee271a306848d5394c0d87fdb",
+      "bytes": 65831,
+      "sha256": "cc599dded7c02c9052104b637f1583468285ccc8876bbb2c42f38c7c34886d6e",
       "mode": "100644"
     },
     {
@@ -25218,6 +25218,18 @@
       "path": "Tests/Fixtures/nfss-pickup/README.md",
       "bytes": 1817,
       "sha256": "a53a6db4d14c98195f7629b88aa9c90dbb27b7c34e0564868fcc60f33e5014b0",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/declared-times-smallcaps-hidden-fontshape.tex",
+      "bytes": 531,
+      "sha256": "2de8a3539d5eb1f93e8b34286a44c616bea70a8e63a9e8c7674c135ed8ad14c8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/declared-times-smallcaps-hidden-selectfont.tex",
+      "bytes": 527,
+      "sha256": "ac43e97845ee7c77575dfcd6280196a23c5659555807dd535661129270c84a6f",
       "mode": "100644"
     },
     {

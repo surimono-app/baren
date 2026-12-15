@@ -468,6 +468,31 @@ final class NFSSPickupTests: XCTestCase {
         }
     }
 
+    func testDeclaredT1TimesSmallCapsChecksTheRobustBackingBeforeMerging() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/nfss-pickup")
+        for command in ["fontshape", "selectfont"] {
+            let fixture = folder.appendingPathComponent("declared-times-smallcaps-hidden-" + command + ".tex")
+            let witness = try String(contentsOf: fixture, encoding: .utf8)
+            let unboxed = witness.replacingOccurrences(of: #"\setbox8=\vbox{"#, with: "{")
+                .replacingOccurrences(of: #"\hbox{A\chosen}}\box8"#, with: #"\noindent A\chosen\par}"#)
+            XCTAssertNotEqual(unboxed, witness)
+            for source in [witness, unboxed] {
+                for profile in [BarenEngineProfile.dvi, .standard] {
+                    let job = EngineJob(project: try ProjectInputs(files: projectFiles(source)),
+                                        fontProfile: .computerModern, engineProfile: profile)
+                    XCTAssertThrowsError(try job.run("main.tex"), "\(command), \(profile)") {
+                        XCTAssertEqual(($0 as? EngineDiagnostic)?.reason,
+                                       "A redefined helper during NFSS body acquisition is unsupported: " + command + " ")
+                    }
+                    XCTAssertFalse(job.done)
+                    XCTAssertTrue(job.messages.filter { $0.hasPrefix("TP:") }.isEmpty)
+                    XCTAssertTrue(job.sameMeaning(job.controlToken("delayed@f@adjustment"), job.controlToken("@empty")))
+                }
+            }
+        }
+    }
+
     func testPackedTimesRejectsAdjustmentInsertionAndMathBoxes() throws {
         for (body, diagnostic) in [
             (#"\noindent X\vadjust{\fontsize{17.28}{22}\selectfont\hbox{A}}Y\par"#, "Unsupported material in a packed vbox"),

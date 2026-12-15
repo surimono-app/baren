@@ -554,7 +554,11 @@ extension EngineJob {
             throw fail("Unsupported T1 Times small-caps selection timing")
         }
         try checkBodyAcquisitionPrimitives()
-        try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse"])
+        // In the pinned format fontshape and selectfont still dispatch to
+        // robust backing macros. A hidden replacement can observe or change
+        // the pending request before the point to which we commute the
+        // merge. The public primitive spelling alone does not prove it.
+        try checkOmittedBodyFontHelpers(["@empty", "@forced@seriesfalse", "fontshape ", "selectfont "])
         // Retain the stock saved meanings and execute the actual merge:
         // pickup wrappers may observe these and the scratch assignments.
         let smallCaps = "sc".unicodeScalars.map { TeXToken(symbol: .character($0, 11), point: point) }
