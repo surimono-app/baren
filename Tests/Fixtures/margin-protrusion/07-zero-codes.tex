@@ -1,0 +1,12 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\hsize=44pt \parindent=0pt \spaceskip=3pt
+\pdfprotrudechars=0 \noindent A B A B. A B A B.\par
+\edef\m{\the\prevgraf}\typeout{R133:lines0=\m}
+\pdfprotrudechars=1 \noindent A B A B. A B A B.\par
+\edef\m{\the\prevgraf}\typeout{R133:lines1=\m}
+\lpcode\font65=250 \lpcode\font65=0 \rpcode\font46=0
+\noindent A B A B. A B A B.\par
+\edef\m{\the\prevgraf}\typeout{R133:cleared=\m}
+\end{document}

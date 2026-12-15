@@ -1,0 +1,13 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\hsize=24pt \spaceskip=3pt plus 6pt minus 1pt
+\parfillskip=0pt \parindent=0pt
+\lpcode\font65=100 \rpcode\font46=200
+\def\row#1{\pdfprotrudechars=#1 \noindent A B.\par}
+\row{0}\row{1}\row{-1}
+\lpcode\font65=-101 \rpcode\font46=-202
+\row{1}
+\lpcode\font65=101 \rpcode\font46=202
+\row{1}
+\end{document}

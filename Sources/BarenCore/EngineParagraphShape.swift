@@ -14,6 +14,7 @@ public struct ParagraphParameters: Sendable, Equatable {
     var languageID: Int { (1...255).contains(language) ? Int(language) : 0 }
     var lineSettings = LineBreakSettings()
     var usesLineSettings = false
+    var protrusionLevel: Int64 = 0
     var paragraphMeasureSP: Int64?
     var space = TeXGlue()
     var sentenceSpace = TeXGlue()

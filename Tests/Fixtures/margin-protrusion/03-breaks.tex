@@ -1,0 +1,8 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\hsize=19pt \spaceskip=3pt \rightskip=0pt plus 100pt \parindent=0pt
+\lpcode\font65=100 \rpcode\font46=200
+\def\row#1{\pdfprotrudechars=#1 \noindent A A. ZZ\par\edef\lines{\the\prevgraf}\typeout{MT:lines-#1=\lines}}
+\row{0}\row{1}
+\end{document}
