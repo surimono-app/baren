@@ -172,19 +172,24 @@ extension EngineJob {
         throw fail("Expected a control sequence or active character")
     }
     func define(_ command: String, global: Bool, isLong: Bool, isProtected: Bool, isOuter: Bool) throws {
-        let target = try definitionTarget(nonspace("macro name"))
+        // Read a parameterless replacement's target and opening brace in
+        // one cursor move. Parameter text and split frames keep TeX's scan.
+        let pairedTarget = try scanOperandPair(.definitionHead)?.0.symbol
+        let target = try pairedTarget ?? definitionTarget(nonspace("macro name"))
         restrictedScanDepth += 1
         defer { restrictedScanDepth -= 1 }
         var template: [TeXToken] = []
         var braceDelimiter: TeXToken?
-        while true {
-            let t = try take("macro parameter text")
-            if t.symbol.category == 1 {
-                if template.last?.symbol.category == 6 { template.removeLast(); braceDelimiter = t }
-                break
+        if pairedTarget == nil {
+            while true {
+                let t = try take("macro parameter text")
+                if t.symbol.category == 1 {
+                    if template.last?.symbol.category == 6 { template.removeLast(); braceDelimiter = t }
+                    break
+                }
+                if t.symbol.category == 2 { throw fail("Unexpected closing brace in definition") }
+                template.append(t)
             }
-            if t.symbol.category == 2 { throw fail("Unexpected closing brace in definition") }
-            template.append(t)
         }
         var parameterMarkers: [TeXSymbol] = []
         var pieces = try macroParameterParts(template, markers: &parameterMarkers)
@@ -1027,7 +1032,7 @@ extension EngineJob {
         case "let":
             let target: TeXSymbol
             var next: TeXToken
-            if let pair = try scanOperandPair(forLet: true) {
+            if let pair = try scanOperandPair(.letAssignment) {
                 target = pair.0.symbol
                 next = pair.1
             } else {
