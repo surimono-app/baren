@@ -54,6 +54,30 @@ final class NFSSPickupTests: XCTestCase {
       \typeout{TP:pickup=\the\loads/\fontname\font/\expandafter\fontname\font@name}}
     """#
 
+    func testStockTimesBoldCacheConsumerRetainsTheSubsequentItalicFace() throws {
+        let source = #"""
+        \documentclass{article}\pagestyle{empty}\makeatletter
+        \#(declaredTimes)
+        \DeclareFontShape{T1}{ptm}{b}{n}{<->ptmb8t}{}
+        \DeclareFontShape{T1}{ptm}{bx}{n}{<->ssub*ptm/b/n}{}
+        \begin{document}
+        {\fontseries{b}\selectfont\hbox{A}}
+        {\fontshape{it}\selectfont
+          \hbox{\ifcsname T1/ptm/b/n/10\endcsname\font@name\fi B}}
+        \end{document}
+        """#
+        // Genuine pdfTeX draws B in italic through its resolved selector.
+        // An implementation that makes the bold cache visible without
+        // retaining the next selector instead uses the stale roman font.
+        for profile in [BarenEngineProfile.dvi, .standard, .pdfTeX] {
+            let document = try compile(source, engineProfile: profile)
+            let body = document.pages.flatMap(\.runs).filter { $0.role == "body" }
+            XCTAssertEqual(body.map(\.text), ["A", "B"])
+            XCTAssertEqual(body.map(\.texFont), ["ptmb8t", "ptmri8t"])
+            XCTAssertEqual(body.map(\.advanceSP), [473168, 400424])
+        }
+    }
+
     func testDeclaredT1TimesBeginPickupUsesOriginalCacheAndSizedMiss() throws {
         let source = #"""
         \documentclass{article}\pagestyle{empty}\makeatletter
