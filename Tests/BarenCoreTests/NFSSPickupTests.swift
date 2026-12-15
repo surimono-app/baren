@@ -3,7 +3,9 @@ import XCTest
 @testable import BarenCore
 
 final class NFSSPickupTests: XCTestCase {
-    private func compile(_ source: String) throws -> PageDocument {
+    private func compile(_ source: String, files: [String: String] = [:],
+                         fontProfile: BarenFontProfile = .computerModern,
+                         engineProfile: BarenEngineProfile = .standard) throws -> PageDocument {
         let initial = #"""
         \def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize\MakeRobust\normalsize
         \paperwidth=8.5in\paperheight=11in
@@ -12,16 +14,18 @@ final class NFSSPickupTests: XCTestCase {
         \parskip=0pt plus1pt\parindent=15pt\maxdepth=5pt
         \onecolumn\pagestyle{plain}
         """#
-        return try Baren.compile(entry: "main.tex", files: [
-            "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#,
-                                                    with: #"\documentclass{probe}"#),
-            "probe.cls": initial
-        ], fontProfile: .computerModern)
+        var project = files
+        project["main.tex"] = source.replacingOccurrences(of: #"\documentclass{article}"#,
+                                                         with: #"\documentclass{probe}"#)
+        project["probe.cls"] = initial
+        return try Baren.compile(entry: "main.tex", files: project, fontProfile: fontProfile,
+                                 engineProfile: engineProfile)
     }
 
-    private func compare(_ filename: String, expected: [String], font: String) throws {
+    private func compare(_ filename: String, in directory: String = "nfss-pickup",
+                         expected: [String], font: String) throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/nfss-pickup/" + filename + ".tex")
+            .appendingPathComponent("Fixtures/" + directory + "/" + filename + ".tex")
         let document = try compile(String(contentsOf: file, encoding: .utf8))
         XCTAssertEqual(document.messages.filter { $0.hasPrefix("PU:") }, expected)
         XCTAssertEqual(document.pages.count, 1)
@@ -93,6 +97,179 @@ final class NFSSPickupTests: XCTestCase {
             """#
             XCTAssertThrowsError(try compile(source), pickup) {
                 XCTAssertTrue(String(describing: $0).contains("redefined NFSS body font cache"), "\($0)")
+            }
+        }
+    }
+
+    func testBeginHookCanAppendAGroupedObserverBeforeAStockHit() throws {
+        try compare("01-hook-hit", in: "nfss-begin-pickup", expected: [
+            "PU:begin=cmr10/cmr10", "PU:body=cmr10/12.0pt"
+        ], font: "cmr10")
+    }
+
+    func testBeginHookAcquiresOnceAndReusesTheSelectorOutsideItsGroup() throws {
+        try compare("02-hook-miss", in: "nfss-begin-pickup", expected: [
+            "PU:pickup=1/cmr10/cmr9/12.0pt", "PU:selected=cmr9/12.0pt", "PU:outside=cmr10/cmr9",
+            "PU:pickup=1/cmr10/cmr9/12.0pt", "PU:body=1/cmr9/11.0pt"
+        ], font: "cmr9")
+    }
+
+    func testBeginHookMayWrapOnlyTheDefinition() throws {
+        try compare("03-hook-definition", in: "nfss-begin-pickup", expected: [
+            "PU:cached=0/cmr10", "PU:loaded=1/cmr12", "PU:body=1/cmr12/14.0pt"
+        ], font: "cmr12")
+    }
+
+    // Reference probes use the unmodified article class with pdfTeX in DVI mode.
+    private func hookProbe(_ registration: String, afterBegin: String = "") -> String {
+        #"""
+        \documentclass{article}
+        \makeatletter
+        \def\wrap{\let\origpick\pickup@font
+          \def\pickup@font{\origpick
+            \typeout{PU:pickup=\fontname\font/\expandafter\fontname\font@name/\the\baselineskip}}}
+        \def\restore{\let\pickup@font\origpick}
+        \def\inside{\fontsize{9}{11}\selectfont
+          \typeout{PU:inside=\fontname\font/\the\baselineskip}}
+        \def\tailpick{\fontsize{9}{11}\selectfont}
+        \#(registration)
+        \begin{document}\#(afterBegin)
+        \typeout{PU:body=\fontname\font/\the\baselineskip}
+        \noindent X\end{document}
+        """#
+    }
+
+    func testExecutingHookKeepsPickupThroughNestedBoxAndInputFrames() throws {
+        for (step, body) in [
+            (#"\setbox0=\hbox{\inside}"#, "cmr10/12.0pt"),
+            (#"\sbox0{\inside}"#, "cmr10/12.0pt"),
+            (#"\input{pu-child.cfg}"#, "cmr9/11.0pt"),
+            (#"\InputIfFileExists{pu-child.cfg}{}{\typeout{PU:no}}"#, "cmr9/11.0pt")
+        ] {
+            let source = hookProbe(#"\AtBeginDocument{\wrap \#(step)\restore}"#)
+            let doc = try compile(source, files: ["pu-child.cfg": "\\inside%\n"])
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                "PU:pickup=cmr10/cmr9/12.0pt", "PU:inside=cmr9/11.0pt", "PU:body=" + body
+            ], step)
+        }
+    }
+
+    func testMacroAtHookTailAndLateNamedHookCanSelectTheBodyFont() throws {
+        // Next-use code runs after the regular contributions. The final
+        // macro's expansion must still see an executing hook frame.
+        for registration in [#"\AddToHook{begindocument}[zz]"#, #"\AddToHookNext{begindocument}"#,
+                             #"\AddToHook{begindocument/end}[zz]"#] {
+            let source = hookProbe(registration + #"{\wrap\tailpick}"#, afterBegin: #"\restore"#)
+            let doc = try compile(source)
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                "PU:pickup=cmr10/cmr9/12.0pt", "PU:body=cmr9/11.0pt"
+            ], registration)
+            XCTAssertEqual(doc.pages.flatMap(\.runs).first { $0.role == "body" }?.texFont, "cmr9")
+        }
+    }
+
+    func testBeforeHookAndUnsupportedProfilesDoNotGainPickupAccess() throws {
+        let before = hookProbe(#"\AddToHook{begindocument/before}[zz]{\wrap\selectfont\restore}"#)
+        let ordinary = hookProbe(#"\AddToHook{begindocument}[zz]{\wrap\tailpick}"#, afterBegin: #"\restore"#)
+        for (source, font, engine) in [
+            (before, BarenFontProfile.computerModern, BarenEngineProfile.standard),
+            (ordinary, .bundled, .standard), (ordinary, .computerModern, .upTeX),
+            (ordinary, .computerModern, .pTeX)
+        ] {
+            XCTAssertThrowsError(try compile(source, fontProfile: font, engineProfile: engine)) {
+                XCTAssertTrue(String(describing: $0).contains("changed NFSS pickup outside direct roman"),
+                              "\(font), \(engine): \($0)")
+            }
+        }
+    }
+
+    func testWarmMathKeepsDirectSelectionSeparateFromNestedTextInBothContexts() throws {
+        // The first formula initializes the families before installing the
+        // wrapper. The math parser rejects direct selection; a nested text
+        // hbox can select and must run the live callback exactly once.
+        func probe(_ step: String, inHook: Bool) -> String {
+            let action = #"\setbox0=\hbox{$ $\wrap$\#(step)$\restore}"#
+            return inHook ? hookProbe(#"\AtBeginDocument{\#(action)}"#) : hookProbe("", afterBegin: action)
+        }
+        for inHook in [true, false] {
+            XCTAssertThrowsError(try compile(probe(#"\selectfont"#, inHook: inHook))) {
+                XCTAssertTrue(String(describing: $0).contains(#"Unsupported math command: \selectfont"#), "\($0)")
+            }
+            let doc = try compile(probe(#"\hbox{\selectfont}"#, inHook: inHook))
+            XCTAssertEqual(doc.messages.filter { $0.hasPrefix("PU:") }, [
+                "PU:pickup=cmr10/cmr10/12.0pt", "PU:body=cmr10/12.0pt"
+            ])
+        }
+    }
+
+    func testNestedTextAfterMathSetupCannotInspectThePrivatePickupContinuation() throws {
+        // The original futurelet sees font@name. The adapter must not expose
+        // its private continuation in place of that token.
+        for step in [#"\futurelet\peek\inspect"#, #"\@gobble"#] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \def\inspect{\ifx\peek\font@name\typeout{PU:key}\else\typeout{PU:other}\fi}
+            \AtBeginDocument{\setbox0=\hbox{$ $\let\origpick\pickup@font
+              \def\pickup@font{\origpick\#(step)}$\hbox{\selectfont}$}}
+            \begin{document}X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), step) {
+                XCTAssertTrue(String(describing: $0).contains("Inspecting an NFSS body acquisition continuation"),
+                              "\(step): \($0)")
+            }
+        }
+    }
+
+    func testScheduledBeginHookDoesNotAuthorizeEarlyFontInitialization() throws {
+        let source = #"""
+        \documentclass{article}\makeatletter
+        \AtBeginDocument{\typeout{PU:hook}}
+        \def\normalsize{\let\original\pickup@font
+          \def\pickup@font{\original\relax}%
+          \fontsize{10}{12}\selectfont
+          \let\pickup@font\original}
+        \begin{document}X\end{document}
+        """#
+        XCTAssertThrowsError(try compile(source)) {
+            XCTAssertTrue(String(describing: $0).contains("changed NFSS pickup outside direct roman"), "\($0)")
+        }
+    }
+
+    func testBeginHookDoesNotAuthorizeReentryOrInspection() throws {
+        for (change, reason) in [
+            (#"\selectfont"#, "Reentrant selectfont"),
+            (#"\@gobble"#, "Inspecting an NFSS body acquisition continuation")
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \AtBeginDocument{\let\original\pickup@font
+              \def\pickup@font{\original\#(change)}%
+              \selectfont
+              \let\pickup@font\original}
+            \begin{document}X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), change) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\(change): \($0)")
+            }
+        }
+    }
+
+    func testBeginHookDoesNotExtendPickupToUnmodeledContexts() throws {
+        for (step, reason) in [
+            (#"\ttfamily"#, "changed NFSS pickup outside direct roman"),
+            (#"\selectfont $x$"#, "unsupported: pickup@font"),
+            (#"\selectfont X\clearpage"#, "redefined pickup@font during standard page output")
+        ] {
+            let source = #"""
+            \documentclass{article}\makeatletter
+            \AtBeginDocument{\let\original\pickup@font
+              \def\pickup@font{\original\relax}%
+              \#(step)
+              \let\pickup@font\original}
+            \begin{document}X\end{document}
+            """#
+            XCTAssertThrowsError(try compile(source), step) {
+                XCTAssertTrue(String(describing: $0).contains(reason), "\(step): \($0)")
             }
         }
     }

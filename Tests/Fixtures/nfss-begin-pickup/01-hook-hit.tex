@@ -1,0 +1,13 @@
+\documentclass{article}
+\makeatletter
+\AtBeginDocument{%
+  \let\original\pickup@font
+  \g@addto@macro\pickup@font{\begingroup}%
+  \g@addto@macro\pickup@font{%
+    \typeout{PU:begin=\fontname\font/\expandafter\fontname\font@name}%
+    \endgroup}%
+  \selectfont
+  \let\pickup@font\original}
+\begin{document}
+\typeout{PU:body=\fontname\font/\the\baselineskip}
+\noindent X\end{document}

@@ -475,8 +475,18 @@ extension EngineJob {
         let body = document && !beginningDocument && !isPackingRunningHead && io.shippingPage == nil
         let changedPickup = try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font")
             || !hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont")
-        if changedPickup && (!body || isPackingRunningPageMaterial || fontProfile != .computerModern || engineProfile.isJapanese) {
-            throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
+        if changedPickup {
+            // The begin hook is marked running when *scheduled*, before
+            // reference processing and the class's normal size reset. Only
+            // extend interpreted pickup once its frame has started executing.
+            let beginHook = document && beginningDocument && !inMathMode
+                && !isPackingRunningHead && io.shippingPage == nil
+                && documentHooks[.begin]?.phase == .running
+                && frames.contains { $0.completesDocumentHook == .begin && $0.cursor > 0 }
+            guard body || beginHook, !isPackingRunningPageMaterial,
+                  fontProfile == .computerModern, !engineProfile.isJapanese else {
+                throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
+            }
         }
         guard fontProfile == .computerModern, !engineProfile.isJapanese else {
             state.font.acquisitionAdjustmentPending = false

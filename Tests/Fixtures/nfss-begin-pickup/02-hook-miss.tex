@@ -1,0 +1,18 @@
+\documentclass{article}
+\makeatletter
+\newcount\loads
+\AtBeginDocument{%
+  \let\orignew\define@newfont
+  \def\define@newfont{\global\advance\loads1\relax\orignew}%
+  \let\origpick\pickup@font
+  \def\pickup@font{\origpick
+    \typeout{PU:pickup=\the\loads/\fontname\font/\expandafter\fontname\font@name/\the\baselineskip}}%
+  \AddToHookNext{selectfont}{\typeout{PU:selected=\fontname\font/\the\baselineskip}}%
+  {\fontsize{9}{11}\selectfont}%
+  \typeout{PU:outside=\fontname\font/\expandafter\fontname\font@name}%
+  \fontsize{9}{11}\selectfont}
+\begin{document}
+\let\pickup@font\origpick
+\let\define@newfont\orignew
+\typeout{PU:body=\the\loads/\fontname\font/\the\baselineskip}
+\noindent X\end{document}
