@@ -53,6 +53,46 @@ final class NativeColumnOutputTests: XCTestCase {
             "main.tex": source.replacingOccurrences(of: #"\documentclass{article}"#, with: #"\documentclass{probe}"#),
             "probe.cls": initial], fontProfile: .computerModern)
     }
+    func testFullWidthHeadingKeepsItsBoxesOutOfTheOuterCustomOutputPage() throws {
+        let routine = #"\output={\global\advance\trips1\shipout\box255}"#
+        let heading = #"\hbox{First}\vskip3pt\noindent Second.\par"#
+        let cases = [
+            (before: "", heading: heading, after: "", calls: 0),
+            (before: routine, heading: heading, after: #"\output=\stockoutput"#, calls: 1),
+            (before: "", heading: "{" + routine + heading + "}", after: "", calls: 0)
+        ]
+        for item in cases {
+            let doc = try compile(#"""
+            \documentclass{article}\pagestyle{empty}
+            \newtoks\stockoutput\stockoutput=\output\newcount\trips
+            \begin{document}
+            \#(item.before)
+            \twocolumn[\#(item.heading)]
+            \#(item.after)
+            \noindent Left column.\newpage\noindent Right column.\par
+            \typeout{TRIPS=\the\trips}
+            \end{document}
+            """#)
+            XCTAssertEqual(doc.messages, ["TRIPS=" + String(item.calls)])
+            XCTAssertEqual(doc.pages.count, item.calls + 1)
+            XCTAssertTrue(doc.pages.dropLast().allSatisfy { $0.runs.isEmpty && $0.rules.isEmpty })
+            let runs = try XCTUnwrap(doc.pages.last).runs
+            XCTAssertEqual(runs.count, 35)
+            XCTAssertEqual(runs.map(\.text).joined(), "FirstSecond.Leftcolumn.Rightcolumn.")
+            // These baselines come from original latex DVI, in physical page
+            // coordinates after its one-inch origin is applied.
+            let baselines: [(String, Int64, Int64)] = [
+                ("F", 8_799_519, 8_657_523), ("S", 8_799_519, 9_640_563),
+                ("L", 8_799_519, 10_295_923), ("R", 20_432_159, 10_295_923)
+            ]
+            for (letter, x, y) in baselines {
+                let run = try XCTUnwrap(runs.first { $0.text == letter })
+                XCTAssertEqual(run.xSP, x, letter)
+                XCTAssertEqual(run.ySP, y, letter)
+            }
+        }
+    }
+
     func testUnboxedZeroHeightRuleStillReturnsFromNativeOutput() throws {
         let doc = try compile(#"""
         \documentclass{article}

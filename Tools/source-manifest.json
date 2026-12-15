@@ -2530,8 +2530,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 470146,
-      "sha256": "d2c99e87a345f76d0b464c442283c62646e85bd8b7b3765918de1f15315be0be",
+      "bytes": 470341,
+      "sha256": "721283ea34ad8078f1842f5b2d233e227ac1e1f4ae9aca170f5e873b06444cee",
       "mode": "100644"
     },
     {
@@ -6226,8 +6226,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/NativeColumnOutputTests.swift",
-      "bytes": 101379,
-      "sha256": "4be6b431c162fee8844058ef21db97cb9696fe815f88ce3c6ca96699afe7e276",
+      "bytes": 103390,
+      "sha256": "f18e397b76f6fec1cf996161d0012e308673f574b79d4ab15003a4ceeaab89f9",
       "mode": "100644"
     },
     {
