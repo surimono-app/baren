@@ -8,7 +8,7 @@ struct NFSSBodyFontRequest {
 }
 
 struct NFSSBodyAcquisition {
-    enum Stage { case acquisition, seriesMerge, seriesAdjustment, typewriterSubstitution }
+    enum Stage { case acquisition, pickup, seriesMerge, seriesAdjustment, typewriterSubstitution }
     var request: NFSSBodyFontRequest
     let outerDepth: Int
     let fontNameMeaning: TeXMeaning
@@ -430,9 +430,47 @@ extension EngineJob {
         try selectFont(checkSpread: false)
     }
 
+    // Both acquisition paths publish the literal request globally before
+    // the loader sees it. As with csname, a new selector starts as a local
+    // implicit relax and only becomes global when the font is defined.
+    private func publishBodyFontKey(_ key: TeXToken) {
+        if !isDefined(key.symbol) {
+            let wasAbsent = state.definitions[key.symbol] == nil
+            assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
+            if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
+        }
+        setTokenMacro("font@name", [key], global: true)
+    }
+
+    private func beginInterpretedPickup() throws {
+        guard !state.font.acquisitionAdjustmentPending,
+              let request = try directBodyFontRequest(), request.fields[1] == "cmr" else {
+            throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
+        }
+        try checkGlobalDefinitionsSupport(for: "selectfont")
+        try checkBodySeriesPrimitives()
+        try checkOmittedBodyFontHelpers(["curr@fontshape", "@forced@seriesfalse", "delayed@f@adjustment"])
+        guard primitiveName(controlToken("baren@nfssbodyselected")) == "baren@nfssbodyselected" else {
+            throw fail("A redefined NFSS body acquisition continuation is unsupported")
+        }
+        assign(.control("if@forced@series"), .alias(.control("iffalse")), global: false)
+        publishBodyFontKey(controlToken(request.key))
+        nfssBodyAcquisition = NFSSBodyAcquisition(request: request, outerDepth: saved.count,
+            fontNameMeaning: getMeaning(controlToken("font@name"))!, conditionState: conditions, stage: .pickup)
+        // Even a cache hit must execute the live wrapper. Its own ifx
+        // determines whether to run the grouped definition program.
+        try push([controlToken("pickup@font"), controlToken("baren@nfssbodyselected")])
+    }
+
     func beginBodyFontAcquisition() throws -> Bool {
         guard nfssBodyAcquisition == nil else {
             throw fail("Reentrant selectfont during NFSS body acquisition is unsupported")
+        }
+        let body = document && !beginningDocument && !isPackingRunningHead && io.shippingPage == nil
+        let changedPickup = try !hasKernelMeaning(controlToken("pickup@font"), named: "pickup@font")
+            || !hasKernelMeaning(controlToken("define@newfont"), named: "define@newfont")
+        if changedPickup && (!body || isPackingRunningPageMaterial || fontProfile != .computerModern || engineProfile.isJapanese) {
+            throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
         }
         guard fontProfile == .computerModern, !engineProfile.isJapanese else {
             state.font.acquisitionAdjustmentPending = false
@@ -447,7 +485,10 @@ extension EngineJob {
             try beginBodySeriesAdjustment()
             return true
         }
-        let body = document && !beginningDocument && !isPackingRunningHead && io.shippingPage == nil
+        if changedPickup {
+            try beginInterpretedPickup()
+            return true
+        }
         if body && !unchanged && state.font.acquisitionAdjustmentPending {
             throw fail("Series or shape adjustment with a changed NFSS loader is unsupported")
         }
@@ -517,12 +558,7 @@ extension EngineJob {
         try checkBodyAcquisitionPrimitives()
         try checkBodyFontExtractionHelpers()
         guard saved.count < 512 else { throw fail("Group nesting limit exceeded") }
-        if !isDefined(key.symbol) {
-            let wasAbsent = state.definitions[key.symbol] == nil
-            assign(key.symbol, .alias(.control("relax")), global: false, applyingGlobalDefinitions: false)
-            if wasAbsent { state.implicitlyCreatedControls.insert(key.symbol) }
-        }
-        setTokenMacro("font@name", [key], global: true)
+        publishBodyFontKey(key)
         nfssBodyAcquisition = NFSSBodyAcquisition(request: request, outerDepth: saved.count,
             fontNameMeaning: getMeaning(controlToken("font@name"))!, conditionState: conditions)
         textGroupBoundary()
@@ -555,7 +591,7 @@ extension EngineJob {
         try checkGlobalDefinitionsSupport(for: "selectfont")
         try checkBodyAcquisitionPrimitives()
         try checkBodyFontExtractionHelpers()
-        guard var acquisition = nfssBodyAcquisition, acquisition.font == nil,
+        guard var acquisition = nfssBodyAcquisition, acquisition.stage == .acquisition, acquisition.font == nil,
               saved.count == acquisition.outerDepth + 1, groups.last?.semi == true else {
             throw fail("An altered NFSS body acquisition group is unsupported")
         }
@@ -595,9 +631,9 @@ extension EngineJob {
             return
         }
         try checkGlobalDefinitionsSupport(for: "selectfont")
-        guard let acquisition = nfssBodyAcquisition, let font = acquisition.font,
-              saved.count == acquisition.outerDepth,
-              case .textFont(let selected)? = getMeaning(controlToken(acquisition.request.key)), selected == font,
+        guard let acquisition = nfssBodyAcquisition, saved.count == acquisition.outerDepth,
+              case .textFont(let font)? = getMeaning(controlToken(acquisition.request.key)),
+              acquisition.stage == .pickup || acquisition.font == font,
               afterAssignmentToken == nil else {
             throw fail("An altered NFSS body acquisition continuation is unsupported")
         }
@@ -609,6 +645,20 @@ extension EngineJob {
         guard sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
                           leftSymbol: .control("font@name"), rightSymbol: .control("font@name")) else {
             throw fail("Changing the font key after an NFSS body loader is unsupported")
+        }
+        if acquisition.stage == .pickup {
+            // An intervening let destroys ownership even when it restores
+            // an equal selector. Do not promote that result to a native hit.
+            let symbol = TeXSymbol.control(request.key)
+            guard state.nativeNFSSFontCaches.contains(symbol), acquiredBodyFonts[request.key] == font,
+                  saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
+                throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
+            }
+            guard font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") else {
+                throw fail("A nonroman physical font during NFSS pickup is unsupported")
+            }
+            try checkBodyPhysicalFontPolicy(font, newHyphen: nil)
+            bodyAcquisitionHyphenPolicies[font.name] = true
         }
         if acquisition.stage == .typewriterSubstitution {
             let target = typewriterSubstitutionTarget(acquisition.request)

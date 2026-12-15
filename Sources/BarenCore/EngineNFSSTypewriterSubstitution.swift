@@ -91,9 +91,6 @@ extension EngineJob {
     }
 
     func assignBodyFontHyphenCharacter() throws {
-        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution else {
-            throw fail("Hyphenchar assignment outside bounded body font extraction is unsupported")
-        }
         let token = try expandedOperand("font for hyphenchar assignment")
         let font: FontInstance
         if case .textFont(let selected)? = getMeaning(token) { font = selected }
@@ -103,6 +100,18 @@ extension EngineJob {
         } else { throw fail("Hyphenchar assignment requires a selected text font") }
         try scanOptionalEquals()
         let value = try integer()
+        guard let acquisition = nfssBodyAcquisition, acquisition.stage == .typewriterSubstitution else {
+            // The original OT1+cmr family program retains the existing
+            // hyphen slot on explicit pickup as well as implicit selection.
+            // Do not allow any actual change to a shared physical font.
+            guard fontProfile == .computerModern, !engineProfile.isJapanese,
+                  font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx"),
+                  value == 45, fontHyphenCharacters[font, default: 45] == value else {
+                throw fail("Hyphenchar assignment outside bounded body font extraction is unsupported")
+            }
+            try checkBodyPhysicalFontPolicy(font, newHyphen: value)
+            return
+        }
         guard value == 45 || !(0...255).contains(value) else {
             throw fail("Unsupported NFSS hyphen slot: " + String(value))
         }

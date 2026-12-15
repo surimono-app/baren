@@ -58,6 +58,12 @@ extension EngineJob {
         }
         try registerFontIdentifier(font, named: identifier, explicit: true)
         assign(selector, .textFont(font), global: global)
+        if global, let acquisition = nfssBodyAcquisition, acquisition.stage == .pickup,
+           selector == .control(acquisition.request.key) {
+            // Record provenance at the definition, not after package hooks
+            // have had a chance to reassign or shadow the selector.
+            try rememberExecutedBodyFontCache(acquisition.request.key, font: font)
+        }
         try finishAssignment()
     }
 

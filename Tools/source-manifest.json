@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 49079,
-      "sha256": "25d71003e4f7bf97cbc274ae9b04997928f3e9f78cd73589f389dc9f1453bd85",
+      "bytes": 49781,
+      "sha256": "1f3fc291cba942c9dcc92a1a1576c1977d2fd7bcfd310719bf01adc8bcf3614c",
       "mode": "100644"
     },
     {
@@ -1306,8 +1306,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineConditionals.swift",
-      "bytes": 34188,
-      "sha256": "2300f94e228c5553316146511fb8e494489dc18be14c77bf7f68af12cae4fbff",
+      "bytes": 34233,
+      "sha256": "c83758be37dc546141be9c8a9c133c995d866e5bd2484d086728a750d3fea1ef",
       "mode": "100644"
     },
     {
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineFontSelection.swift",
-      "bytes": 21268,
-      "sha256": "1553cd66e19af6921fd2760d19053beec6642b015852c276dc83c8b4b8f47e00",
+      "bytes": 21542,
+      "sha256": "3d683aa7322a64e195cac3b3a6f2da49e0cd5dd60c89459ef4aa8ef4b2863603",
       "mode": "100644"
     },
     {
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "Sources/BarenCore/EngineMath.swift",
-      "bytes": 39598,
-      "sha256": "c6a37c98812b4377ce343107f753258f7b08dce1df7252523290af961320c46f",
+      "bytes": 39865,
+      "sha256": "4a831eb72e9a36decda949bd7ffd8c545334af55ee5ba033287cf4327e0c9eb5",
       "mode": "100644"
     },
     {
@@ -1900,20 +1900,20 @@
     },
     {
       "path": "Sources/BarenCore/EngineNFSSAcquisition.swift",
-      "bytes": 44149,
-      "sha256": "2f01fe284507d73c1559dc96e68c148ad7558e6748609b62cac4459eb0900d7e",
+      "bytes": 47221,
+      "sha256": "5870f2cd3d91abc8c785390058ebf14c68ca4ac33f9eb9cb2560882095ff505e",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNFSSFormat.swift",
-      "bytes": 17210,
-      "sha256": "0d2217ae330ab80b4370aa98a7dec8f2e1b59385917da0a79c753f002791747a",
+      "bytes": 17937,
+      "sha256": "7bd9c5fd70c6c224a2eda917fb5ec0405e5f62d010a0713313c7f5a16f2a976b",
       "mode": "100644"
     },
     {
       "path": "Sources/BarenCore/EngineNFSSTypewriterSubstitution.swift",
-      "bytes": 16248,
-      "sha256": "94f465fc09557fa38407e7dd5f766bea43d80414925f84195af27ea8cd1eb62b",
+      "bytes": 16816,
+      "sha256": "76f4f1d724b86492a050fc9b0b9ad2d6448aa9f539cff5be45a4391d065bb676",
       "mode": "100644"
     },
     {
@@ -2020,8 +2020,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePhysicalFonts.swift",
-      "bytes": 3946,
-      "sha256": "622ac28722e4dd9dff7adcc6689938634ecdf650504564affa36dddf292b1e8b",
+      "bytes": 4331,
+      "sha256": "4c7746600e7596306c12068190eef17d98f23a720a8751198a58de32a7a43c28",
       "mode": "100644"
     },
     {
@@ -6156,6 +6156,12 @@
       "path": "Tests/BarenCoreTests/NFSSPhysicalSetupTests.swift",
       "bytes": 13027,
       "sha256": "723dd03ddce5d0201b5f66ff0aaa8fd206c1e7891703db12f43cce88c8c6b431",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/NFSSPickupTests.swift",
+      "bytes": 7531,
+      "sha256": "ba11b75003cc0c8866567d03bdc09a13232884dd0fa82435fdd407afca185372",
       "mode": "100644"
     },
     {
@@ -24948,6 +24954,54 @@
       "path": "Tests/Fixtures/nfss-loader-macro/negative/modified-page-loader.tex",
       "bytes": 170,
       "sha256": "1b6c2d8c6148522bd3e47ba33c24091fb4f5e99f5d45896eef54b3cccaa9e58e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/01-append.tex",
+      "bytes": 1001,
+      "sha256": "7fa52541175df33ed838bb64d796139a8306b2c407241fae7b3f76f53588ae3a",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/02-public.tex",
+      "bytes": 700,
+      "sha256": "e3f5da29c09e0437e595c1886a36959ef9e5645b39aa313b4b36b043ba7bd55f",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/03-request.tex",
+      "bytes": 630,
+      "sha256": "2fd377e2c106f085eac22bcedae36a06e5928b002886e4742abfd49f3251eb4e",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/04-order.tex",
+      "bytes": 425,
+      "sha256": "ac8ee432bf2ccce8663360caea8e291b5200f450a902872e98228a9b81381e70",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/05-outer-key.tex",
+      "bytes": 429,
+      "sha256": "9111e7b6e46a60933535c976f870cdbabb52bd49f9ac03ef554075c176859549",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/06-series.tex",
+      "bytes": 926,
+      "sha256": "23c0e7b901ba4a43177fd53b418bd847fa250204dd5e560c7b3a43eda4f281ac",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/07-group-reselect.tex",
+      "bytes": 573,
+      "sha256": "7d5c639b743d1525e6b0951421445780a84896b9110a4f1317d8f51affe86eec",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/nfss-pickup/README.md",
+      "bytes": 1817,
+      "sha256": "a53a6db4d14c98195f7629b88aa9c90dbb27b7c34e0564868fcc60f33e5014b0",
       "mode": "100644"
     },
     {
