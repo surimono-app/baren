@@ -17,6 +17,7 @@ from fontTools.t1Lib import T1Font
 from fontTools.ttLib import TTFont
 
 from build_cm_glyph_assets import RES, ROOT, display_face
+from psnfss_vpl import GlyphPlacement, VPLPacketError, compile_packet
 
 NAMES = ('ptmr7t', 'ptmri7t', 'ptmro7t', 'ptmrc7t', 'ptmb7t', 'ptmbi7t', 'ptmbo7t', 'ptmbc7t', 'ptmr8t', 'ptmri8t', 'ptmro8t', 'ptmrc8t', 'ptmb8t', 'ptmbi8t', 'ptmbo8t', 'ptmbc8t')
 DISPLAY = 'BarenPSNFSSTimesDisplay.json'
@@ -133,6 +134,8 @@ class PhysicalFont:
             raise ValueError(f'Unassigned physical slot {slot}')
         transform = (self.scale, 0, self.slant*self.scale, self.scale, x, y)
         virtual.parts.append((self.glyphs[name], transform))
+
+    def advance(self, slot):
         return 1000 * self.scale * self.chars[slot]['width']
 
 
@@ -174,33 +177,17 @@ def build(tree, termes, target, family=TIMES):
             slots[slot] = label
             glyphs[label] = glyph = VirtualGlyph(chars[slot]['width'])
             program, = (n[1:] for n in node[3:] if n[0] == 'MAP')
-            current = min(fonts)
-            x = y = 0.0
-            positions = []
-            for op, *args in program:
-                if op == 'SETCHAR' and args[0] == 'O':
-                    x += fonts[current].place(glyph, int(args[1], 8), x, y)
-                elif op == 'SELECTFONT' and args[0] == 'D':
-                    current = int(args[1])
-                elif op == 'MOVERIGHT' and args[0] == 'R':
-                    x += 1000*float(args[1])
-                elif op == 'MOVEDOWN' and args[0] == 'R':
-                    y -= 1000*float(args[1])
-                elif op == 'PUSH' and not args:
-                    positions.append((x, y))
-                elif op == 'POP' and not args and positions:
-                    # DVI push/pop restores positions, not the selected font.
-                    x, y = positions.pop()
-                elif op == 'SETRULE' and args[::2] == ['R', 'R']:
-                    height, width = 1000*float(args[1]), 1000*float(args[3])
-                    glyph.parts.append((None, (x, y, width, height)))
-                    x += width
-                elif op == 'SPECIAL' and args[:3] == ['Warning:', 'missing', 'glyph']:
-                    missing[slot] = ' '.join(args)
+            try:
+                packet = compile_packet(program, fonts, lambda index, char: fonts[index].advance(char))
+            except VPLPacketError as error:
+                raise ValueError(f'{name} slot {slot}: {error}') from error
+            for part in packet.placements:
+                if isinstance(part, GlyphPlacement):
+                    fonts[part.font].place(glyph, part.slot, part.x, part.y)
                 else:
-                    raise ValueError(f'Unsupported VF operation in {name} slot {slot}: {op} {args}')
-            if positions:
-                raise ValueError(f'Unbalanced VF position stack in {name} slot {slot}')
+                    glyph.parts.append((None, (part.x, part.y, part.width, part.height)))
+            if packet.warning is not None:
+                missing[slot] = packet.warning
         if {i for i, label in enumerate(slots) if label != '.notdef'} != chars.keys():
             raise ValueError(f'VF and TFM slots disagree for {name}')
         # Cork glyph names supply their own Unicode mapping. The "cmr" aliases
