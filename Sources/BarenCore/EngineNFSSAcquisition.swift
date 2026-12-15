@@ -5,6 +5,14 @@ struct NFSSBodyFontRequest {
     let fields: [String]
     let sizeText: String
     let sizeSP: Int64
+
+    static let timesRomanFields = ["T1", "ptm", "m", "n"]
+    static let timesRomanDescriptor = timesRomanFields.joined(separator: "/")
+
+    var isDeclaredTimesRoman: Bool { fields == Self.timesRomanFields }
+    var timesRomanPhysicalKey: NFSSSelectionKey {
+        NFSSSelectionKey(descriptor: Self.timesRomanDescriptor, size: sizeSP)
+    }
 }
 
 struct NFSSBodyAcquisition {
@@ -76,13 +84,15 @@ extension EngineJob {
         return true
     }
 
-    private func directBodyFontRequest(includeStockSelectors: Bool = false) throws -> NFSSBodyFontRequest? {
+    private func directBodyFontRequest(includeStockSelectors: Bool = false,
+                                       includeTimesRoman: Bool = false) throws -> NFSSBodyFontRequest? {
         guard fontProfile == .computerModern, !engineProfile.isJapanese else { return nil }
         let fields = try ["encoding", "family", "series", "shape"].map {
             try textValue([controlToken("f@" + $0)])
         }
         let stockSelector = includeStockSelectors && fields[0] == "OT1" && Self.isStockTextFamily(fields[1])
-        guard stockSelector || isFiniteBodyFontFields(fields) else { return nil }
+        let timesRoman = includeTimesRoman && fields == NFSSBodyFontRequest.timesRomanFields
+        guard stockSelector || timesRoman || isFiniteBodyFontFields(fields) else { return nil }
         let spelling = try textValue([controlToken("f@size")])
         // This finite path does not reinterpret arbitrary csname expansion.
         // Decimal point spellings are intentionally not canonicalized.
@@ -442,10 +452,56 @@ extension EngineJob {
         setTokenMacro("font@name", [key], global: true)
     }
 
+    private var permitsDeclaredTimesPickupContext: Bool {
+        readerPageFrame == nil && !inMathMode && !isPackingRunningHead && !isPackingRunningPageMaterial &&
+            !isPackingStandardOutputLayer && !isRunningNativeCustomOutput && !isMeasuringNativeColumn &&
+            io.shippingPage == nil
+    }
+
+    // Only the declared continuous Times roman shape is equivalent to the
+    // older native selector. Do not use a generic family name or accept
+    // arbitrary scale functions, substitutions, or setup programs here.
+    private func declaredTimesRomanFont(_ request: NFSSBodyFontRequest) -> FontInstance? {
+        let descriptor = NFSSBodyFontRequest.timesRomanDescriptor
+        let sizeRule = "<->ptmr8t"
+        guard request.isDeclaredTimesRoman, textShapeSpecification(descriptor) == sizeRule,
+              !latinFontAdjustments.contains(descriptor) else { return nil }
+        let declarations = [("T1+ptm", [TeXToken]()), (descriptor, [controlToken(sizeRule)]),
+                            (sizeRule, [TeXToken]())]
+        for (name, body) in declarations {
+            let token = controlToken(name)
+            let expected = TeXMeaning.macro(TeXMacro(prefix: [], delimiters: [], body: body, optionalFirst: nil))
+            guard sameMeaning(getMeaning(token), expected, leftSymbol: token.symbol, rightSymbol: token.symbol) else {
+                return nil
+            }
+        }
+        return FontInstance(name: "ptmr8t", size: request.sizeSP)
+    }
+
     private func beginInterpretedPickup() throws {
         guard !state.font.acquisitionAdjustmentPending,
-              let request = try directBodyFontRequest(), request.fields[1] == "cmr" else {
+              let request = try directBodyFontRequest(includeTimesRoman: true),
+              request.fields[1] == "cmr" || request.isDeclaredTimesRoman else {
             throw fail("A changed NFSS pickup outside direct roman body selection is unsupported")
+        }
+        if request.isDeclaredTimesRoman {
+            guard permitsDeclaredTimesPickupContext, declaredTimesRomanFont(request) != nil,
+                  try hasUnchangedBodyFontLoader() else {
+                throw fail("Unsupported declared T1 Times pickup context or declaration")
+            }
+            // A native measurement can cache the physical size without
+            // publishing TeX's exact selector (e.g. a custom output box).
+            // Treating that state as new would run define@newfont on an
+            // original hit. Different spellings of the same cached size
+            // are also ambiguous unless their exact textual key is proven.
+            guard selectedLatinFonts[request.timesRomanPhysicalKey] == nil ||
+                    state.nativeNFSSFontCaches.contains(.control(request.key)) else {
+                throw fail("Unproven cached selector during declared T1 Times pickup: " + request.key)
+            }
+            // Direct exact-size Times uses no fallback or substitution
+            // handlers, but it still runs the live pickup and definition.
+            try checkBodyFontExtractionHelpers()
+            try checkOmittedBodyFontHelpers(["split@name", "@font@info"])
         }
         // Publishing a fresh relax for a native math-only selector would
         // turn an original hit into a miss and fire define@newfont again.
@@ -655,7 +711,8 @@ extension EngineJob {
         }
         try checkBodyAcquisitionConditions(acquisition)
         // Callback changes to the outer request must not be silently replaced.
-        guard let request = try directBodyFontRequest(), request.key == acquisition.request.key else {
+        guard let request = try directBodyFontRequest(includeTimesRoman: acquisition.stage == .pickup),
+              request.key == acquisition.request.key else {
             throw fail("Changing the request after an NFSS body loader is unsupported")
         }
         guard sameMeaning(getMeaning(controlToken("font@name")), acquisition.fontNameMeaning,
@@ -670,10 +727,31 @@ extension EngineJob {
                   saved.allSatisfy({ $0.nativeNFSSFontCaches.contains(symbol) }) else {
                 throw fail("A redefined NFSS body font cache is unsupported: " + request.key)
             }
-            guard font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") else {
-                throw fail("A nonroman physical font during NFSS pickup is unsupported")
+            if request.isDeclaredTimesRoman {
+                guard permitsDeclaredTimesPickupContext, declaredTimesRomanFont(request) == font,
+                      fontHyphenCharacters[font, default: 45] == 45, try hasUnchangedBodyFontLoader(),
+                      knownNFSSPhysicalFonts.allSatisfy({
+                          $0.name != font.name || fontHyphenCharacters[$0, default: 45] == 45
+                      }) else {
+                    throw fail("Unsupported declared T1 Times pickup font or hyphen policy")
+                }
+                // The ordinary resolver uses this second physical cache.
+                // Retain the acquired size when a later selection restores
+                // the original pickup macro or the surrounding group ends.
+                let key = request.timesRomanPhysicalKey
+                let expected = NFSSPhysicalFont(name: font.name, sizeSP: font.size, hyphen: 45, skew: nil)
+                if let cached = selectedLatinFonts[key] {
+                    guard cached == expected else { throw fail("Unsupported declared T1 Times pickup font cache") }
+                } else {
+                    guard selectedLatinFonts.count < 4096 else { throw fail("NFSS font instance limit exceeded") }
+                    selectedLatinFonts[key] = expected
+                }
+            } else {
+                guard font.name.hasPrefix("cmr") || font.name.hasPrefix("cmbx") else {
+                    throw fail("A nonroman physical font during NFSS pickup is unsupported")
+                }
+                try checkBodyPhysicalFontPolicy(font, newHyphen: nil)
             }
-            try checkBodyPhysicalFontPolicy(font, newHyphen: nil)
             bodyAcquisitionHyphenPolicies[font.name] = true
         }
         if acquisition.stage == .typewriterSubstitution {
@@ -700,7 +778,13 @@ extension EngineJob {
     // only callback-free selections so a later body wrapper sees their hits.
     func rememberBodyFontSelection() throws {
         guard !isPackingRunningHead, io.shippingPage == nil,
-              let request = try directBodyFontRequest(includeStockSelectors: true), try hasUnchangedBodyFontLoader() else { return }
+              let request = try directBodyFontRequest(includeStockSelectors: true, includeTimesRoman: true),
+              try hasUnchangedBodyFontLoader() else { return }
+        if request.isDeclaredTimesRoman {
+            guard permitsDeclaredTimesPickupContext, let declared = declaredTimesRomanFont(request) else { return }
+            let selected = try selectedTextFont()
+            guard declared == FontInstance(name: selected.name, size: selected.size) else { return }
+        }
         let key = controlToken(request.key)
         // The public selector updates this global key on every selection,
         // including a callback-free selection before a later loader wrapper.
