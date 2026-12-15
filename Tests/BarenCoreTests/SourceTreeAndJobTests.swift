@@ -136,6 +136,48 @@ final class SourceTreeAndJobTests: XCTestCase {
         for (index, text) in results { XCTAssertEqual(text, String(index) + "\n") }
     }
 
+    // Swift workers have a smaller stack than the main thread. Exercise
+    // recursive text events, box packing, paragraph ends and physical output.
+    func testDetachedLayoutKeepsBoxesMathAndParagraphsAcrossPages() async throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}
+        \noindent Alpha \hbox{box} $a+b$.\par
+        \noindent Beta.\newpage
+        \noindent Gamma \hbox{word}.\par
+        \end{document}
+        """#
+        let worker = Task.detached {
+            try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        }
+        let other = try await MainActor.run {
+            try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        }
+        let result = try await worker.value
+        XCTAssertEqual(result.document.pages.count, 2)
+        XCTAssertTrue(result.document.pages.allSatisfy { !$0.runs.isEmpty })
+        XCTAssertEqual(try Baren.json(result.document), try Baren.json(other.document))
+        XCTAssertEqual(result.auxiliary.files, other.auxiliary.files)
+    }
+
+    func testDetachedColumnsKeepDelayedWritesInShipoutOrder() async throws {
+        let source = #"""
+        \documentclass{baren}\pagestyle{empty}
+        \begin{document}\twocolumn
+        \immediate\openout0=columns.txt
+        \noindent A\write0{A-\thepage}\newpage
+        \noindent B\write0{B-\thepage}\newpage
+        \noindent C\write0{C-\thepage}\par
+        \end{document}
+        """#
+        let worker = Task.detached {
+            try Baren.compileProject(entry: "main.tex", files: ["main.tex": source], fontProfile: .computerModern)
+        }
+        let result = try await worker.value
+        XCTAssertEqual(result.document.pages.count, 2)
+        XCTAssertEqual(result.auxiliary.files["columns.txt"], "A-1\nB-1\nC-2\n")
+    }
+
     func testCancellingOneJobDoesNotChangeAnotherOrItsRetry() async throws {
         let ready = AsyncStream<Void>.makeStream()
         let resume = DispatchSemaphore(value: 0)

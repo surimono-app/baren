@@ -1070,7 +1070,9 @@ struct ParagraphLayout {
         return depth - override + baselineDistance(previousDepth: override, height: height)
     }
 
-    mutating func consume(_ event: EngineEvent) throws {
+    /// A pending source list can absorb a removal or vertical event
+    /// before it reaches ordinary dispatch and the packing observer.
+    private mutating func shouldDispatch(_ event: EngineEvent) throws -> Bool {
         if pendingLiteralHyphen {
             // Consecutive source tokens can still form an en/em dash. Non-text
             // events close the current character list before taking effect.
@@ -1119,9 +1121,9 @@ struct ParagraphLayout {
             switch event {
             case .removeLastGlue:
                 pendingSourceSkips.removeLast()
-                return
+                return false
             case .removeLastPenalty, .removeLastKern:
-                return
+                return false
             case .text(let text, _) where text.utf8.allSatisfy({ $0 == 32 }):
                 break
             // These change parameters or start a measurement. None adds
@@ -1142,17 +1144,17 @@ struct ParagraphLayout {
                  .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial,
                  .deferredIO, .inlineAnchor, .anchor:
                 try appendPendingNativeSource(event)
-                return
+                return false
             case .horizontalKern(let amount, _):
                 try appendPendingNativeSource(.verticalKern(amount))
-                return
+                return false
             case .removeLastGlue:
                 if pendingNativeSourceTail?.verticalSkipGlue != nil {
                     pendingNativeSourceContributions.removeLast()
                     if pendingNativeSourceContributions.isEmpty { pendingNativeSourceIndex = 0 }
                 }
-                return
-            case .removeLastPenalty: return // The actual contribution tail is not a penalty.
+                return false
+            case .removeLastPenalty: return false // The actual contribution tail is not a penalty.
             case .beginFloat where pendingNativeSourceContributions[pendingNativeSourceIndex...]
                 .allSatisfy({ $0.verticalSkipGlue != nil }):
                 try drainPendingNativeSourceContributions()
@@ -1169,6 +1171,11 @@ struct ParagraphLayout {
             default: break
             }
         }
+        return true
+    }
+
+    mutating func consume(_ event: EngineEvent) throws {
+        guard try shouldDispatch(event) else { return }
         defer {
             switch event {
             case .inlineMath, .endTabular, .endDisplayAlignment:
@@ -1176,6 +1183,66 @@ struct ParagraphLayout {
             default: break
             }
         }
+        // Keep dispatch exhaustive, but keep temporaries on the stack only
+        // for the operation in progress. Nested events also pass through
+        // the checks and packing observation above on small worker stacks.
+        switch event {
+        case .completedNaturalBoxPack, .floatGlue, .spanningFloatLimits, .floatColumnLimits, .beginFloat,
+             .endFloat, .flushFloats, .raggedBottom, .directShipout, .spaceFactorCodes, .verticalKern,
+             .setPreviousDepth, .setSpaceFactor, .unpackHorizontalBox, .takeLastHorizontalBox,
+             .removeParagraphIndent:
+            try consumeVerticalState(event)
+        case .removeLastPenalty, .removeLastKern, .removeLastGlue:
+            try consumeTailRemoval(event)
+        case .controlSpace, .nullSpace, .missingCharacter, .literalSpace, .japaneseParagraphSettings,
+             .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox,
+             .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .encodedText, .ot1Text, .text,
+             .link, .indent, .paragraph:
+            try consumeText(event)
+        case .pageStyleInk, .pageStyleRGBInk, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial,
+             .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .outputParameter,
+             .runningHeadError, .outerFolioPrefix, .plainFolioError, .plainFooterSize, .plainRunningFont,
+             .runningHeadingGeometry, .primitiveMark, .runningMark, .formattedRunningMark:
+            try consumeSpecialsAndMarks(event)
+        case .emptyBox, .centered, .beginCenter, .endCenter, .beginTabular, .beginTextTabular, .tabularCellBreak,
+             .tabularInterrow, .tabularRowBreak, .endTabular, .chapterHeading, .runInHeading,
+             .changeFollowingIndent, .afterHeading:
+            try consumeBlockAndTable(event)
+        case .clearToOddPage, .clearToOddPageWithEmptyVerso, .nonDiscardableSpace, .addVerticalGlue,
+             .verticalLeaders, .verticalGlue, .paragraphParameters, .pagePenalties, .hyphenationExceptions,
+             .languageHyphenationExceptions:
+            try consumePageSpacing(event)
+        case .discretionary, .discretionaryHyphen, .textLineBreak, .adjustedTextLineBreak, .penalty:
+            try consumeBreakOpportunity(event)
+        case .pageBreak:
+            try consumePageBreak()
+        case .classDocument, .normalFontSize, .textFontParameter, .fontHyphenation,
+             .normalRunningFont, .slantedRunningFont, .sizedSlantedRunningFont, .beginColumnHeading,
+             .endColumnHeading, .columnWidth, .columnSeparatorRule, .columnMargins, .textAreaTopOffset,
+             .pageNumber, .pageNumberFormat, .pageStyle, .thisPageStyle, .namedPageStyleOverride, .onceHeadError,
+             .leadingFootnote, .columnFootnote, .classRunningHead, .restorePageCounter, .pdfMedia, .dimension,
+             .fontFace, .fontSelection, .header, .textBoundary:
+            try consumePageAndFontSettings(event)
+        case .horizontalRuleLeader, .verticalRule, .inlineRule, .inlineMath, .beginDisplayMath,
+             .beginDisplayAlignment, .startDisplayAlignmentRows, .endDisplayAlignment, .configuredDisplayMath,
+             .displayMath, .spacedDisplayMath:
+            try consumeRuleAndMath(event)
+        case .leaveVerticalMode, .italicCorrection, .fontCommandItalicCorrection, .horizontalKern,
+             .horizontalGlue:
+            try consumeHorizontalSpacing(event)
+        case .beginBoxMeasurement, .beginDiscretionaryList:
+            try consumeBoxMeasurement(event)
+        case .positionedRegisterBoxes, .appendStoredBox:
+            try consumeStoredMaterial(event)
+        case .beginPackedParagraph, .storePackedParagraph, .packedVerticalAdjustment, .outerParagraphAdjustment,
+             .outerParagraphMaterial, .endBoxMeasurement, .storeMeasuredBox, .beginHorizontalBox,
+             .alignmentGlueSetting, .endHorizontalBox, .endHorizontalLeader, .coalescingVerticalGlue,
+             .addParagraphPenalty, .horizontalGap, .beginSection, .endSection, .heading, .anchor:
+            try consumePackingAndHeadings(event)
+        }
+    }
+
+    private mutating func consumeVerticalState(_ event: EngineEvent) throws {
         switch event {
         case .completedNaturalBoxPack: observeBoxPacking?(.known(0))
         case let .floatGlue(index, glue): floatGlues[index] = glue
@@ -1222,6 +1289,12 @@ struct ParagraphLayout {
                 word.width -= last.width
                 word.fragments.removeLast()
             }
+        default: throw BarenError("Unexpected layout event in consumeVerticalState")
+        }
+    }
+
+    private mutating func consumeTailRemoval(_ event: EngineEvent) throws {
+        switch event {
         case .removeLastPenalty(let point):
             guard horizontalMode else { throw EngineDiagnostic(point: point, reason: "Removing a penalty from the outer vertical page builder is unsupported") }
             // A terminal box stays intact: unpenalty never enters its list.
@@ -1318,6 +1391,12 @@ struct ParagraphLayout {
                 word.fragments[word.fragments.count - 1].suppressesTrailingJFM = true
             }
             lastHorizontalGlue = word.trailingGlue
+        default: throw BarenError("Unexpected layout event in consumeTailRemoval")
+        }
+    }
+
+    private mutating func consumeText(_ event: EngineEvent) throws {
+        switch event {
         case .controlSpace(let source):
             if !horizontalMode { try consume(.leaveVerticalMode(source)) }
             try appendInterwordSpace(at: source, factor: 1000)
@@ -1389,6 +1468,12 @@ struct ParagraphLayout {
                 previousLine?.paragraphSkip += paragraphSkip
                 resumesAfterDisplay = false
             }
+        default: throw BarenError("Unexpected layout event in consumeText")
+        }
+    }
+
+    private mutating func consumeSpecialsAndMarks(_ event: EngineEvent) throws {
+        switch event {
         case .pageStyleInk(let ink): pageStyleInk = RGBComponents(packed: ink)
         case .pageStyleRGBInk(let ink): pageStyleInk = ink
         case .emptySpecial(let source):
@@ -1444,6 +1529,12 @@ struct ParagraphLayout {
             addMark(.pageMark(.running(mark)), source: point)
         case let .formattedRunningMark(left, right, point):
             addMark(.pageMark(.running(RunningMark(left: left, right: right))), source: point)
+        default: throw BarenError("Unexpected layout event in consumeSpecialsAndMarks")
+        }
+    }
+
+    private mutating func consumeBlockAndTable(_ event: EngineEvent) throws {
+        switch event {
         case let .emptyBox(point):
             observeBoxPacking?(.known(0))
             if horizontalMode { lastHorizontalGlue = nil; appendGap(0, at: point) }
@@ -1525,6 +1616,12 @@ struct ParagraphLayout {
             suppressNextIndent = !indent
             holdHeadingBreak = true
             ignoreFollowingSpaces = true
+        default: throw BarenError("Unexpected layout event in consumeBlockAndTable")
+        }
+    }
+
+    private mutating func consumePageSpacing(_ event: EngineEvent) throws {
+        switch event {
         case .clearToOddPage, .clearToOddPageWithEmptyVerso:
             cancelHeadingIndentSuppression()
             try flush()
@@ -1583,6 +1680,12 @@ struct ParagraphLayout {
             exceptions[0, default: [:]].merge(updates) { _, replacement in replacement }
         case let .languageHyphenationExceptions(language, updates):
             exceptions[language, default: [:]].merge(updates) { _, replacement in replacement }
+        default: throw BarenError("Unexpected layout event in consumePageSpacing")
+        }
+    }
+
+    private mutating func consumeBreakOpportunity(_ event: EngineEvent) throws {
+        switch event {
         case let .discretionary(lists, point):
             if !horizontalMode { try consume(.leaveVerticalMode(point)) }
             lastHorizontalGlue = nil
@@ -1651,16 +1754,24 @@ struct ParagraphLayout {
             } else {
                 try insertVerticalPenalty(value)
             }
-        case .pageBreak:
-            cancelHeadingIndentSuppression()
-            try flush()
-            horizontalMode = false
-            let penalty = try finishPage()
-            // newpage ends in a penalty even when the page builder had no
-            // material to ship. Its non-glue tail replaces any empty
-            // paragraph skip or discarded top glue observed beforehand.
-            lastVerticalGlue = nil
-            observeVerticalNode(13, penalty: penalty)
+        default: throw BarenError("Unexpected layout event in consumeBreakOpportunity")
+        }
+    }
+
+    private mutating func consumePageBreak() throws {
+        cancelHeadingIndentSuppression()
+        try flush()
+        horizontalMode = false
+        let penalty = try finishPage()
+        // newpage ends in a penalty even when the page builder had no
+        // material to ship. Its non-glue tail replaces any empty
+        // paragraph skip or discarded top glue observed beforehand.
+        lastVerticalGlue = nil
+        observeVerticalNode(13, penalty: penalty)
+    }
+
+    private mutating func consumePageAndFontSettings(_ event: EngineEvent) throws {
+        switch event {
         case .classDocument:
             classDocument = true
             // The standard LaTeX output routine restores punctuation space factors
@@ -1740,6 +1851,12 @@ struct ParagraphLayout {
         case .textBoundary:
             try settleStockGlyphs(tailOnly: true)
             nextTextStartsFragment = true
+        default: throw BarenError("Unexpected layout event in consumePageAndFontSettings")
+        }
+    }
+
+    private mutating func consumeRuleAndMath(_ event: EngineEvent) throws {
+        switch event {
         case let .horizontalRuleLeader(height, depth, glue, point):
             guard !horizontalBoxes.isEmpty else {
                 throw EngineDiagnostic(point: point, reason: "Rule leaders outside a restricted horizontal box are unsupported")
@@ -1837,6 +1954,12 @@ struct ParagraphLayout {
         case let .spacedDisplayMath(sourceText, point, skips):
             try placeMath(sourceText, at: point, skips: skips)
             observeBoxPacking?(.unavailable("display math packing"))
+        default: throw BarenError("Unexpected layout event in consumeRuleAndMath")
+        }
+    }
+
+    private mutating func consumeHorizontalSpacing(_ event: EngineEvent) throws {
+        switch event {
         case let .leaveVerticalMode(point):
             if !horizontalMode {
                 try startParagraph()
@@ -1864,6 +1987,12 @@ struct ParagraphLayout {
             try appendHorizontalGlue(glue, at: point)
             lastHorizontalGlue = glue
             ignoreFollowingSpaces = false
+        default: throw BarenError("Unexpected layout event in consumeHorizontalSpacing")
+        }
+    }
+
+    private mutating func consumeBoxMeasurement(_ event: EngineEvent) throws {
+        switch event {
         case let .beginBoxMeasurement(point), let .beginDiscretionaryList(_, point):
             let discretionary: Bool
             let upTeX: Bool
@@ -1877,6 +2006,12 @@ struct ParagraphLayout {
             horizontalMode = true
             spaceFactor = 1000
             ignoreFollowingSpaces = false
+        default: throw BarenError("Unexpected layout event in consumeBoxMeasurement")
+        }
+    }
+
+    private mutating func consumeStoredMaterial(_ event: EngineEvent) throws {
+        switch event {
         case let .positionedRegisterBoxes(parts, width, height, depth, point):
             let wasHorizontal = horizontalMode
             if !wasHorizontal { try prepareOuterBoxBaselineGlue() }
@@ -1992,6 +2127,12 @@ struct ParagraphLayout {
                 try flushVerticalBox()
                 observeVerticalNode(1, material: id)
             }
+        default: throw BarenError("Unexpected layout event in consumeStoredMaterial")
+        }
+    }
+
+    private mutating func consumePackingAndHeadings(_ event: EngineEvent) throws {
+        switch event {
         case .beginPackedParagraph(let point): try beginPackedParagraph(at: point)
         case .storePackedParagraph(let firstID): try endPackedParagraph(firstID: firstID)
         case let .packedVerticalAdjustment(id, point):
@@ -2078,6 +2219,7 @@ struct ParagraphLayout {
                 try flush()
                 try placeVerticalDestination(id, at: source)
             }
+        default: throw BarenError("Unexpected layout event in consumePackingAndHeadings")
         }
     }
 
@@ -3342,8 +3484,8 @@ struct ParagraphLayout {
             waitingDestinations: waiting.isEmpty ? [] : deferredFloats.flatMap { $0.material.anchors.map(\.id) })
     }
 
-    private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
-        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+    private mutating func prepareSelectedColumn(at point: PageBreakPoint) throws
+        -> (carriedNotes: [ColumnFootnote], useLiveColumn: Bool, useCustomOutput: Bool) {
         let cut = point.cut
         let index = pages.count - 1
         if let selected = columnFootnotes.prefix(cut.footnotes).last, selected.tentativeBreak != nil {
@@ -3375,6 +3517,12 @@ struct ParagraphLayout {
             // both halves on the normal pairing path until physical output.
             || mustPackLeaders || (columnWidth == nil && hasLivePageOverride)
         let useCustomOutput = try (customOutputAt != nil || needsLiveColumnStart?() == true) && applyNativeCustomOutput != nil
+        return (carriedNotes, useLiveColumn, useCustomOutput)
+    }
+
+    private mutating func shipOne(at point: PageBreakPoint, dimensions: StandardOutputDimensions)
+        throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+        let (carriedNotes, useLiveColumn, useCustomOutput) = try prepareSelectedColumn(at: point)
         if captureNativeColumnMaterial != nil || useLiveColumn || useCustomOutput {
             let column = try selectedColumnMaterial(at: point, dimensions: dimensions,
                 useLiveColumn: useLiveColumn, useCustomOutput: useCustomOutput)
@@ -3409,6 +3557,71 @@ struct ParagraphLayout {
         let next = try completeSelectedColumn(at: point, dimensions: dimensions, carriedNotes: carriedNotes)
         outputCompleted = true
         return next
+    }
+
+    private mutating func installNativeColumn(_ nativeOutput: NativeColumnOutput, at index: Int) throws {
+        guard let prefix = nativeFramePrefix else { throw BarenError("Missing native page frame prefix") }
+        pages[index].runs.removeSubrange(prefix.runs...)
+        pages[index].rules.removeSubrange(prefix.rules...)
+        // Names on the provisional column are reservations only. A
+        // dropped box must not satisfy a later link. Keep the frame and
+        // the contribution suffix reserved while validating the result.
+        for anchor in pages[index].anchors.dropFirst(prefix.anchors) {
+            anchorNames.remove(anchor.id)
+        }
+        anchorNames.subtract(marginFloatDestinations)
+        for anchor in nativeOutput.page.anchors {
+            guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
+            }
+        }
+        pages[index].anchors.removeSubrange(prefix.anchors...)
+        pages[index].paintOrder?.removeSubrange(prefix.painted...)
+        pages[index].appendContents(of: nativeOutput.page, x: left,
+            y: top - firstBaselineOffset + nativeOutput.height)
+        pendingIO[index] = nativeOutput.writes
+        // The returned output box now owns the only physical occurrences.
+        // Stock shipout must not append the provisional notes a second time.
+        columnFootnotes.removeAll(keepingCapacity: true)
+        footnoteReserve = 0
+        adoptNativeColumnMaterial(nativeOutput.material)
+        try setDimension("maxdepth", nativeOutput.maximumDepth)
+    }
+
+    private mutating func installCustomOutput(_ customOutput: NativeCustomOutput, at index: Int,
+        previousDepth savedPreviousDepth: Int64) throws {
+        guard index == shippedPages, pages.count == shippedPages + 1 else {
+            throw BarenError("A custom native output handoff has an unexpected pending physical page")
+        }
+        for anchor in pages[index].anchors { anchorNames.remove(anchor.id) }
+        for page in customOutput.pages {
+            for anchor in page.anchors {
+                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
+                    throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
+                }
+            }
+        }
+        // The routine owns box255 and its writes. Never ship the painted
+        // source page as well, even when the routine deliberately ships none.
+        pages.removeLast()
+        pendingIO.removeValue(forKey: index)
+        runningMarks.removeValue(forKey: index)
+        guard pages.count + customOutput.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
+        pages.append(contentsOf: customOutput.pages)
+        shippedPages += customOutput.pages.count
+        adoptNativeColumnMaterial(customOutput.material)
+        if let frame = customOutput.standardFrameLayout { adoptNativeStandardOutputFrameState(frame) }
+        pageNumber = customOutput.pageNumber
+        savedPageNumbers = customOutput.material.savedPageNumbers
+        try setDimension("maxdepth", customOutput.maximumDepth)
+        verticalPageSize = customOutput.verticalPageSize
+        customOutputAt = customOutput.customOutputAt
+        // The live make-column program already returned the registers.
+        // Do not release them again or charge their height to a later page.
+        resetInTextFloats()
+        // fire_up changes the page list, not the surrounding vertical
+        // nest's prev_depth. The routine has its own internal sentinel.
+        previousDepthOverride = savedPreviousDepth
     }
 
     private mutating func completeSelectedColumn(at point: PageBreakPoint, dimensions: StandardOutputDimensions,
@@ -3490,275 +3703,223 @@ struct ParagraphLayout {
         let savedBreakBeforeKern = pendingBreakBeforeKern
         let previousLeft = left
         let previousTop = top
-        if let nativeOutput {
-            guard let prefix = nativeFramePrefix else { throw BarenError("Missing native page frame prefix") }
-            pages[index].runs.removeSubrange(prefix.runs...)
-            pages[index].rules.removeSubrange(prefix.rules...)
-            // Names on the provisional column are reservations only. A
-            // dropped box must not satisfy a later link. Keep the frame and
-            // the contribution suffix reserved while validating the result.
-            for anchor in pages[index].anchors.dropFirst(prefix.anchors) {
-                anchorNames.remove(anchor.id)
-            }
-            anchorNames.subtract(marginFloatDestinations)
-            for anchor in nativeOutput.page.anchors {
-                guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
-                    throw BarenError("Empty or duplicate destination in the returned native column: " + anchor.id)
-                }
-            }
-            pages[index].anchors.removeSubrange(prefix.anchors...)
-            pages[index].paintOrder?.removeSubrange(prefix.painted...)
-            pages[index].appendContents(of: nativeOutput.page, x: left,
-                y: top - firstBaselineOffset + nativeOutput.height)
-            pendingIO[index] = nativeOutput.writes
-            // The returned output box now owns the only physical occurrences.
-            // Stock shipout must not append the provisional notes a second time.
-            columnFootnotes.removeAll(keepingCapacity: true)
-            footnoteReserve = 0
-            adoptNativeColumnMaterial(nativeOutput.material)
-            try setDimension("maxdepth", nativeOutput.maximumDepth)
-        }
+        if let nativeOutput { try installNativeColumn(nativeOutput, at: index) }
         if let customOutput {
-            guard index == shippedPages, pages.count == shippedPages + 1 else {
-                throw BarenError("A custom native output handoff has an unexpected pending physical page")
-            }
-            for anchor in pages[index].anchors { anchorNames.remove(anchor.id) }
-            for page in customOutput.pages {
-                for anchor in page.anchors {
-                    guard !anchor.id.isEmpty, anchorNames.insert(anchor.id).inserted else {
-                        throw BarenError("Empty or duplicate destination in custom native output: " + anchor.id)
-                    }
-                }
-            }
-            // The routine owns box255 and its writes. Never ship the painted
-            // source page as well, even when the routine deliberately ships none.
-            pages.removeLast()
-            pendingIO.removeValue(forKey: index)
-            runningMarks.removeValue(forKey: index)
-            guard pages.count + customOutput.pages.count <= 4096 else { throw BarenError("Page limit exceeded") }
-            pages.append(contentsOf: customOutput.pages)
-            shippedPages += customOutput.pages.count
-            adoptNativeColumnMaterial(customOutput.material)
-            if let frame = customOutput.standardFrameLayout { adoptNativeStandardOutputFrameState(frame) }
-            pageNumber = customOutput.pageNumber
-            savedPageNumbers = customOutput.material.savedPageNumbers
-            try setDimension("maxdepth", customOutput.maximumDepth)
-            verticalPageSize = customOutput.verticalPageSize
-            customOutputAt = customOutput.customOutputAt
-            // The live make-column program already returned the registers.
-            // Do not release them again or charge their height to a later page.
-            resetInTextFloats()
-            // fire_up changes the page list, not the surrounding vertical
-            // nest's prev_depth. The routine has its own internal sentinel.
-            previousDepthOverride = savedPreviousDepth
+            try installCustomOutput(customOutput, at: index, previousDepth: savedPreviousDepth)
         } else {
             try shipPage(at: index, breakPoint: point, dimensions: nativeOutput?.pageDimensions ?? dimensions, outputStarted: true,
                 nativeColumnDimensions: nativeOutput.map { ($0.height, $0.depth) })
         }
-        // An empty contribution list discards the page-local baseline below.
-        // The surrounding vertical nest still owns its depth until another box,
-        // rule or explicit assignment changes it. Unvbox only splices nodes.
-        if remainingBoxes.isEmpty { previousDepthOverride = savedPreviousDepth }
-        clearPageHistory()
-        needPage = true
-        if let customOutput, !customOutput.returnedMaterial.isEmpty {
-            nativeOutputReturnGeneration += 1
-            let retainedSuffix = customOutput.contributionSuffix ?? []
-            for id in remainingWrites { verticalIOFlex.removeValue(forKey: id) }
-            let pending = returnedOutputContributions.count - returnedOutputContributionIndex
-            guard customOutput.returnedMaterial.count + retainedSuffix.count <= 65_536 - pending else {
-                throw BarenError("Returned native output material limit exceeded")
+        return try resumeColumn()
+
+        // Rebuilding a carried list is separate from shipping the page. Keep
+        // its temporaries off the stack while the output routine is running.
+        func resumeColumn() throws -> (point: PageBreakPoint, dimensions: StandardOutputDimensions)? {
+            // An empty contribution list discards the page-local baseline below.
+            // The surrounding vertical nest still owns its depth until another box,
+            // rule or explicit assignment changes it. Unvbox only splices nodes.
+            if remainingBoxes.isEmpty { previousDepthOverride = savedPreviousDepth }
+            clearPageHistory()
+            needPage = true
+            if let customOutput, !customOutput.returnedMaterial.isEmpty {
+                nativeOutputReturnGeneration += 1
+                let retainedSuffix = customOutput.contributionSuffix ?? []
+                for id in remainingWrites { verticalIOFlex.removeValue(forKey: id) }
+                let pending = returnedOutputContributions.count - returnedOutputContributionIndex
+                guard customOutput.returnedMaterial.count + retainedSuffix.count <= 65_536 - pending else {
+                    throw BarenError("Returned native output material limit exceeded")
+                }
+                returnedOutputContributions = customOutput.returnedMaterial + retainedSuffix
+                    + returnedOutputContributions.dropFirst(returnedOutputContributionIndex)
+                returnedOutputContributionIndex = 0
+                previousLine = nil
+                return nil
             }
-            returnedOutputContributions = customOutput.returnedMaterial + retainedSuffix
-                + returnedOutputContributions.dropFirst(returnedOutputContributionIndex)
-            returnedOutputContributionIndex = 0
-            previousLine = nil
+            let customPrefix = customOutput?.returnedPrefix ?? []
+            pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
+            if recordsNativeColumnNodes {
+                nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
+            }
+            guard !remainingBoxes.isEmpty || !remainingWrites.isEmpty || !remainingMarks.isEmpty
+                    || !remainingAnchors.isEmpty || !remainingRuns.isEmpty || !remainingRules.isEmpty
+                    || !(remainingOrder?.isEmpty ?? true) || !carriedNotes.isEmpty else {
+                previousLine = nil
+                return nil
+            }
+            // Whatsits alone do not start a new page. Keep a carried prefix on
+            // the contribution list until an actual box arrives; a later glue,
+            // clearpage, or end of input must not manufacture an empty sheet.
+            if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
+               remainingRules.allSatisfy({ $0.positionedSpecial != nil || $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
+                let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
+                var prefix: [LayoutMark] = []
+                for step in order {
+                    switch step.kind {
+                    case "rule":
+                        let rule = remainingRules[step.index - cut.rules]
+                        if let id = rule.deferredIO {
+                            prefix.append(rule.savesPosition ? .savePosition(id) : .write(id))
+                            verticalIOFlex.removeValue(forKey: id)
+                        } else if let value = rule.positionedSpecial { prefix.append(.positionedSpecial(value)) }
+                        else if let special = rule.pgf { prefix.append(.pgf(special)) }
+                        else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
+                        else if let special = rule.documentView { prefix.append(.documentView(special)) }
+                        else if let id = rule.rotationAnchorID { prefix.append(.anchor(id)) }
+                    case "colorPush": prefix.append(.color(step.ink.map(DVIColorSpecial.pushRGB) ?? .push(step.index)))
+                    case "colorPop": prefix.append(.color(.pop))
+                    case "colorSet": prefix.append(.color(step.ink.map(DVIColorSpecial.setRGB) ?? .set(step.index)))
+                    case "postScriptBlack": prefix.append(.color(.postScriptBlack))
+                    case "ignoredPostScriptBlack": prefix.append(.color(.ignoredPostScriptBlack))
+                    case "postScriptRGB":
+                        prefix.append(.color(step.ink.map(DVIColorSpecial.postScriptComponents) ?? .postScriptRGB(step.index)))
+                    case "ignoredPostScriptRGB":
+                        prefix.append(.color(step.ink.map(DVIColorSpecial.ignoredPostScriptComponents) ?? .ignoredPostScriptRGB(step.index)))
+                    default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
+                    }
+                }
+                let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
+                prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
+                prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
+                pendingMarks.insert(contentsOf: prefix, at: customPrefix.count)
+                nativeColumnNodes += remainingNativeNodes.filter { !$0.discardableAtPageTop }
+                previousLine = nil
+                return nil
+            }
+            for note in carriedNotes { try admitFootnote(note) }
+            try ensurePage()
+            let next = pages.count - 1
+            let pagePrefix = currentCut()
+            let first = remainingBoxes.first
+            let horizontalOffset = left - previousLeft
+            // A cut before topskip moves all the original vertical material,
+            // including non-discardable leading space, to the following page.
+            let offset = cut.boxes == 0 ? top - previousTop
+                : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
+            nativeColumnLines = remainingNativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
+            var nativePrefixDelta = recordsNativeColumnNodes ? customPrefix.count : 0
+            if recordsNativeColumnNodes {
+                var beforeFirstBox = cut.boxes > 0
+                for node in remainingNativeNodes {
+                    if beforeFirstBox, node.discardableAtPageTop { nativePrefixDelta -= 1; continue }
+                    if case .line(let line) = node {
+                        if beforeFirstBox {
+                            nativeColumnNodes.append(.glue(nativeTopSkip(height: line.height)))
+                            nativePrefixDelta += 1
+                            beforeFirstBox = false
+                        }
+                        nativeColumnNodes.append(.line(line.offset(x: horizontalOffset, y: offset, page: next)))
+                    } else if case .box(let material) = node {
+                        if beforeFirstBox {
+                            nativeColumnNodes.append(.glue(nativeTopSkip(height: material.box.height)))
+                            nativePrefixDelta += 1
+                            beforeFirstBox = false
+                        }
+                        nativeColumnNodes.append(node)
+                    } else if case .inTextFloat(let box) = node {
+                        if beforeFirstBox {
+                            nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
+                            nativePrefixDelta += 1
+                            beforeFirstBox = false
+                        }
+                        nativeColumnNodes.append(node)
+                    } else { nativeColumnNodes.append(node) }
+                }
+            }
+            if let remainingOrder {
+                pages[next].trackPaintOrder(forAnchorsOnly: remainingAnchorOnlyOrder)
+                let ruleOffset = pages[next].rules.count - cut.rules
+                let runOffset = pages[next].runs.count - cut.runs
+                pages[next].paintOrder?.append(contentsOf: remainingOrder.map {
+                    $0.rebased(runs: runOffset, rules: ruleOffset)
+                })
+            }
+            pages[next].runs.append(contentsOf: remainingRuns.map { $0.offset(byX: horizontalOffset, y: offset) })
+            // Whatsits before the first carried box precede the new topskip.
+            // TeX discards intervening leading glue while retaining those nodes;
+            // moving them relative to the old box baseline would retain that glue.
+            let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainingRules.count
+            var leadingVerticalIDs: Set<Int> = []
+            for (position, rule) in remainingRules.enumerated() {
+                if position < leadingRules, rule.positionedSpecialVerticalFlex != nil {
+                    var placed = rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP)
+                    placed.positionedSpecialVerticalFlex = PageFlex()
+                    pages[next].rules.append(placed)
+                } else if position < leadingRules, let id = rule.deferredIO, verticalIOFlex[id] != nil {
+                    pages[next].rules.append(rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP))
+                    verticalIOFlex[id] = PageFlex()
+                    leadingVerticalIDs.insert(id)
+                } else { pages[next].rules.append(rule.offset(byX: horizontalOffset, y: offset)) }
+            }
+            if cut.boxes > 0, let first {
+                let newFirstFlex = try topFlex()
+                let firstCarriedRule = pages[next].rules.count - remainingRules.count
+                for position in min(leadingRules, remainingRules.count)..<remainingRules.count {
+                    let index = firstCarriedRule + position
+                    if let prefix = pages[next].rules[index].positionedSpecialVerticalFlex {
+                        pages[next].rules[index].positionedSpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
+                    }
+                }
+                for rule in remainingRules {
+                    if let id = rule.deferredIO, !leadingVerticalIDs.contains(id), let prefix = verticalIOFlex[id] {
+                        verticalIOFlex[id] = prefix - first.cumulativeFlex + newFirstFlex
+                    }
+                }
+            }
+            pages[next].anchors.append(contentsOf: remainingAnchors.map { $0.offset(byX: horizontalOffset, y: offset) })
+            pendingIO[next, default: []].append(contentsOf: remainingWrites)
+            runningMarks[next, default: []].append(contentsOf: remainingMarks)
+            if let first {
+                let firstFlex = try cut.boxes == 0 ? first.cumulativeFlex : topFlex()
+                for var box in remainingBoxes {
+                    box.start = box.start.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
+                    box.cumulativeFlex = box.cumulativeFlex - first.cumulativeFlex + firstFlex
+                    box.baseline += offset
+                    boxes.append(box)
+                }
+                hasBody = true
+                previousLine = savedPrevious
+                previousLine?.baseline += offset
+                cursor = savedCursor + offset
+                glueBreakAllowed = savedGlueBreak
+                pendingVerticalWidth = savedVerticalWidth
+                pendingOutputDepth = savedOutputDepth
+                pendingBreakBeforeKern = savedBreakBeforeKern
+                pendingVerticalFlex = savedVerticalFlex
+                contributedSpacing = savedSpacing
+                processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
+                // The fresh column reserved the whole note before its lines
+                // were rebased. Measure its caller in the new frame before
+                // replaying any breakpoints that include this insertion.
+                if let note = carriedNotes.first, let original = note.splitAfterBox {
+                    let position = original - cut.boxes
+                    guard position > 0, position <= boxes.count, columnFootnotes.count == 1 else {
+                        throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
+                    }
+                    let line = boxes[position - 1]
+                    let used = total(at: line) + min(line.depth, activeMaxDepth)
+                    let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
+                    let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
+                    if needsSplit, note.tentativeBreak != nil {
+                        throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
+                    }
+                    columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
+                }
+                var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
+                for var candidate in remainingPoints {
+                    candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
+                    let cost = remember(candidate)
+                    // TeX contributes material after the chosen break back to
+                    // the builder. A forced or overfull breakpoint can fire again
+                    // before the next token (including a page counter read).
+                    if next == nil, cost == PageBreakCost.awful || candidate.penalty <= -PageBreakCost.forbidden,
+                       let bestCandidate {
+                        next = (candidates[bestCandidate], outputDimensions(at: candidate))
+                    }
+                }
+                return next
+            }
             return nil
         }
-        let customPrefix = customOutput?.returnedPrefix ?? []
-        pendingMarks.insert(contentsOf: customPrefix.map { $0.0 }, at: 0)
-        if recordsNativeColumnNodes {
-            nativeColumnNodes = customPrefix.map { .mark($0.0, $0.1) }
-        }
-        guard !remainingBoxes.isEmpty || !remainingWrites.isEmpty || !remainingMarks.isEmpty
-                || !remainingAnchors.isEmpty || !remainingRuns.isEmpty || !remainingRules.isEmpty
-                || !(remainingOrder?.isEmpty ?? true) || !carriedNotes.isEmpty else {
-            previousLine = nil
-            return nil
-        }
-        // Whatsits alone do not start a new page. Keep a carried prefix on
-        // the contribution list until an actual box arrives; a later glue,
-        // clearpage, or end of input must not manufacture an empty sheet.
-        if remainingBoxes.isEmpty, carriedNotes.isEmpty, remainingRuns.isEmpty,
-           remainingRules.allSatisfy({ $0.positionedSpecial != nil || $0.deferredIO != nil || $0.pgf != nil || $0.dviPaper != nil || $0.documentView != nil || $0.rotationAnchorID != nil }) {
-            let order = remainingOrder ?? remainingRules.indices.map { PaintStep(kind: "rule", index: cut.rules + $0) }
-            var prefix: [LayoutMark] = []
-            for step in order {
-                switch step.kind {
-                case "rule":
-                    let rule = remainingRules[step.index - cut.rules]
-                    if let id = rule.deferredIO {
-                        prefix.append(rule.savesPosition ? .savePosition(id) : .write(id))
-                        verticalIOFlex.removeValue(forKey: id)
-                    } else if let value = rule.positionedSpecial { prefix.append(.positionedSpecial(value)) }
-                    else if let special = rule.pgf { prefix.append(.pgf(special)) }
-                    else if let special = rule.dviPaper { prefix.append(.dviPaper(special)) }
-                    else if let special = rule.documentView { prefix.append(.documentView(special)) }
-                    else if let id = rule.rotationAnchorID { prefix.append(.anchor(id)) }
-                case "colorPush": prefix.append(.color(step.ink.map(DVIColorSpecial.pushRGB) ?? .push(step.index)))
-                case "colorPop": prefix.append(.color(.pop))
-                case "colorSet": prefix.append(.color(step.ink.map(DVIColorSpecial.setRGB) ?? .set(step.index)))
-                case "postScriptBlack": prefix.append(.color(.postScriptBlack))
-                case "ignoredPostScriptBlack": prefix.append(.color(.ignoredPostScriptBlack))
-                case "postScriptRGB":
-                    prefix.append(.color(step.ink.map(DVIColorSpecial.postScriptComponents) ?? .postScriptRGB(step.index)))
-                case "ignoredPostScriptRGB":
-                    prefix.append(.color(step.ink.map(DVIColorSpecial.ignoredPostScriptComponents) ?? .ignoredPostScriptRGB(step.index)))
-                default: throw BarenError("Unsupported painting operation in a carried vertical prefix")
-                }
-            }
-            let markedAnchors = Set(remainingRules.compactMap(\.rotationAnchorID))
-            prefix.append(contentsOf: remainingAnchors.filter { !markedAnchors.contains($0.id) }.map { .anchor($0.id) })
-            prefix.append(contentsOf: remainingMarks.map { .pageMark($0) })
-            pendingMarks.insert(contentsOf: prefix, at: customPrefix.count)
-            nativeColumnNodes += remainingNativeNodes.filter { !$0.discardableAtPageTop }
-            previousLine = nil
-            return nil
-        }
-        for note in carriedNotes { try admitFootnote(note) }
-        try ensurePage()
-        let next = pages.count - 1
-        let pagePrefix = currentCut()
-        let first = remainingBoxes.first
-        let horizontalOffset = left - previousLeft
-        // A cut before topskip moves all the original vertical material,
-        // including non-discardable leading space, to the following page.
-        let offset = cut.boxes == 0 ? top - previousTop
-            : first.map { firstBaseline(height: $0.height) - $0.baseline } ?? 0
-        nativeColumnLines = remainingNativeLines.map { $0.offset(x: horizontalOffset, y: offset, page: next) }
-        var nativePrefixDelta = recordsNativeColumnNodes ? customPrefix.count : 0
-        if recordsNativeColumnNodes {
-            var beforeFirstBox = cut.boxes > 0
-            for node in remainingNativeNodes {
-                if beforeFirstBox, node.discardableAtPageTop { nativePrefixDelta -= 1; continue }
-                if case .line(let line) = node {
-                    if beforeFirstBox {
-                        nativeColumnNodes.append(.glue(nativeTopSkip(height: line.height)))
-                        nativePrefixDelta += 1
-                        beforeFirstBox = false
-                    }
-                    nativeColumnNodes.append(.line(line.offset(x: horizontalOffset, y: offset, page: next)))
-                } else if case .box(let material) = node {
-                    if beforeFirstBox {
-                        nativeColumnNodes.append(.glue(nativeTopSkip(height: material.box.height)))
-                        nativePrefixDelta += 1
-                        beforeFirstBox = false
-                    }
-                    nativeColumnNodes.append(node)
-                } else if case .inTextFloat(let box) = node {
-                    if beforeFirstBox {
-                        nativeColumnNodes.append(.glue(nativeTopSkip(height: box.height)))
-                        nativePrefixDelta += 1
-                        beforeFirstBox = false
-                    }
-                    nativeColumnNodes.append(node)
-                } else { nativeColumnNodes.append(node) }
-            }
-        }
-        if let remainingOrder {
-            pages[next].trackPaintOrder(forAnchorsOnly: remainingAnchorOnlyOrder)
-            let ruleOffset = pages[next].rules.count - cut.rules
-            let runOffset = pages[next].runs.count - cut.runs
-            pages[next].paintOrder?.append(contentsOf: remainingOrder.map {
-                $0.rebased(runs: runOffset, rules: ruleOffset)
-            })
-        }
-        pages[next].runs.append(contentsOf: remainingRuns.map { $0.offset(byX: horizontalOffset, y: offset) })
-        // Whatsits before the first carried box precede the new topskip.
-        // TeX discards intervening leading glue while retaining those nodes;
-        // moving them relative to the old box baseline would retain that glue.
-        let leadingRules = first.map { max(0, $0.start.rules - cut.rules) } ?? remainingRules.count
-        var leadingVerticalIDs: Set<Int> = []
-        for (position, rule) in remainingRules.enumerated() {
-            if position < leadingRules, rule.positionedSpecialVerticalFlex != nil {
-                var placed = rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP)
-                placed.positionedSpecialVerticalFlex = PageFlex()
-                pages[next].rules.append(placed)
-            } else if position < leadingRules, let id = rule.deferredIO, verticalIOFlex[id] != nil {
-                pages[next].rules.append(rule.offset(byX: horizontalOffset, y: top - firstBaselineOffset - rule.ySP))
-                verticalIOFlex[id] = PageFlex()
-                leadingVerticalIDs.insert(id)
-            } else { pages[next].rules.append(rule.offset(byX: horizontalOffset, y: offset)) }
-        }
-        if cut.boxes > 0, let first {
-            let newFirstFlex = try topFlex()
-            let firstCarriedRule = pages[next].rules.count - remainingRules.count
-            for position in min(leadingRules, remainingRules.count)..<remainingRules.count {
-                let index = firstCarriedRule + position
-                if let prefix = pages[next].rules[index].positionedSpecialVerticalFlex {
-                    pages[next].rules[index].positionedSpecialVerticalFlex = prefix - first.cumulativeFlex + newFirstFlex
-                }
-            }
-            for rule in remainingRules {
-                if let id = rule.deferredIO, !leadingVerticalIDs.contains(id), let prefix = verticalIOFlex[id] {
-                    verticalIOFlex[id] = prefix - first.cumulativeFlex + newFirstFlex
-                }
-            }
-        }
-        pages[next].anchors.append(contentsOf: remainingAnchors.map { $0.offset(byX: horizontalOffset, y: offset) })
-        pendingIO[next, default: []].append(contentsOf: remainingWrites)
-        runningMarks[next, default: []].append(contentsOf: remainingMarks)
-        if let first {
-            let firstFlex = try cut.boxes == 0 ? first.cumulativeFlex : topFlex()
-            for var box in remainingBoxes {
-                box.start = box.start.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                box.cumulativeFlex = box.cumulativeFlex - first.cumulativeFlex + firstFlex
-                box.baseline += offset
-                boxes.append(box)
-            }
-            hasBody = true
-            previousLine = savedPrevious
-            previousLine?.baseline += offset
-            cursor = savedCursor + offset
-            glueBreakAllowed = savedGlueBreak
-            pendingVerticalWidth = savedVerticalWidth
-            pendingOutputDepth = savedOutputDepth
-            pendingBreakBeforeKern = savedBreakBeforeKern
-            pendingVerticalFlex = savedVerticalFlex
-            contributedSpacing = savedSpacing
-            processedNativeSourceSpacing = savedProcessedNativeSourceSpacing
-            // The fresh column reserved the whole note before its lines
-            // were rebased. Measure its caller in the new frame before
-            // replaying any breakpoints that include this insertion.
-            if let note = carriedNotes.first, let original = note.splitAfterBox {
-                let position = original - cut.boxes
-                guard position > 0, position <= boxes.count, columnFootnotes.count == 1 else {
-                    throw EngineDiagnostic(point: note.source, reason: "Missing line for a carried insertion")
-                }
-                let line = boxes[position - 1]
-                let used = total(at: line) + min(line.depth, activeMaxDepth)
-                let shrink = line.cumulativeFlex.shrink + note.skip.shrink.amountSP + pageShrinkAdjustment
-                let needsSplit = note.height + note.depth > 0 && used > pageGoal + shrink
-                if needsSplit, note.tentativeBreak != nil {
-                    throw EngineDiagnostic(point: note.source, reason: "Footnote insertion requires splitting or deferral to another column")
-                }
-                columnFootnotes[0].splitAfterBox = needsSplit ? position : nil
-            }
-            var next: (point: PageBreakPoint, dimensions: StandardOutputDimensions)?
-            for var candidate in remainingPoints {
-                candidate.cut = candidate.cut.rebased(from: cut, adding: pagePrefix, nativePrefixDelta: nativePrefixDelta)
-                let cost = remember(candidate)
-                // TeX contributes material after the chosen break back to
-                // the builder. A forced or overfull breakpoint can fire again
-                // before the next token (including a page counter read).
-                if next == nil, cost == PageBreakCost.awful || candidate.penalty <= -PageBreakCost.forbidden,
-                   let bestCandidate {
-                    next = (candidates[bestCandidate], outputDimensions(at: candidate))
-                }
-            }
-            return next
-        }
-        return nil
     }
 
     private func runningText(_ mark: RunningHeadText, atRight right: Bool, font: BarenFontFace, size footerSize: Int64,
@@ -4066,6 +4227,23 @@ struct ParagraphLayout {
         footnoteReserve = 0
         packedFootnoteTop = nil
         packedInsertionGlue = nil
+        if var material = try takePageMaterial(at: index, fullWidthFloatPage: fullWidthFloatPage, floatOnly: floatOnly) {
+            // The stock single column has zero depth. A changed colht sets
+            // the height of its output box, independently of the frozen vsize.
+            let stockHeight = !floatOnly && columnWidth == nil ? assignedColumnHeight : nil
+            try composeRunningMaterial(at: index, writes: &material.writes, marks: material.marks, outputMarks: material.outputMarks,
+                nativeColumnDimensions: nativeColumnDimensions ?? stockHeight.map { ($0, 0) })
+            try recordPhysicalPage(at: index, writes: material.writes, outputMarks: material.outputMarks,
+                                   observed: observed, fullWidthFloatPage: fullWidthFloatPage)
+        }
+        try finishStandardOutput(closeEntry: !floatOnly)
+        outputCompleted = true
+    }
+
+    // A first column retains its own writes and marks. Only a complete
+    // physical page is allowed to run the header and shipout steps.
+    private mutating func takePageMaterial(at index: Int, fullWidthFloatPage: Bool, floatOnly: Bool) throws
+        -> (writes: [Int], marks: [ColumnMark], outputMarks: TeXMarkSnapshot)? {
         var writes = pendingIO.removeValue(forKey: index) ?? []
         var marks = runningMarks.removeValue(forKey: index) ?? []
         var outputMarks = texMarks
@@ -4078,9 +4256,7 @@ struct ParagraphLayout {
                 resetColumnFloats()
                 standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
                     columnDimensions: outputColumnDimensions))
-                try finishStandardOutput(closeEntry: !floatOnly)
-                outputCompleted = true
-                return
+                return nil
             }
             firstColumn = nil
             // LaTeX's @outputdblcol restores the first column's top/first
@@ -4128,11 +4304,11 @@ struct ParagraphLayout {
                 pages[index] = first.page
             }
         }
-        // The stock single column has zero depth. A changed colht sets
-        // the height of its output box, independently of the frozen vsize.
-        let stockHeight = !floatOnly && columnWidth == nil ? assignedColumnHeight : nil
-        try composeRunningMaterial(at: index, writes: &writes, marks: marks, outputMarks: outputMarks,
-            nativeColumnDimensions: nativeColumnDimensions ?? stockHeight.map { ($0, 0) })
+        return (writes, marks, outputMarks)
+    }
+
+    private mutating func recordPhysicalPage(at index: Int, writes: [Int], outputMarks: TeXMarkSnapshot,
+                                             observed: StandardOutputDimensions, fullWidthFloatPage: Bool) throws {
         let locations = try pages[index].takeDeferredLocations()
         var occurrences: [Int: Int] = [:]
         let shipped = writes.map { id -> ShippedTeXOperation in
@@ -4193,8 +4369,6 @@ struct ParagraphLayout {
             standardOutputTransitions.append(StandardOutputTransition(penalty: nil, ships: false, writes: [],
                 columnDimensions: outputColumnDimensions))
         }
-        try finishStandardOutput(closeEntry: !floatOnly)
-        outputCompleted = true
     }
 
     private mutating func resetColumnFloats() {
@@ -6137,8 +6311,7 @@ struct ParagraphLayout {
         return raw
     }
 
-    @discardableResult
-    private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
+    private mutating func finishParagraphWords(beforeDisplay: Bool) throws {
         if pendingLiteralHyphen { try finishLiteralHyphen() }
         pendingDisplacement = false
         // LaTeX's \para_end: removes one final glue before \tex_par:D.
@@ -6182,6 +6355,11 @@ struct ParagraphLayout {
             appendGap(0, at: point)
         }
         try finishWord()
+    }
+
+    @discardableResult
+    private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
+        try finishParagraphWords(beforeDisplay: beforeDisplay)
         guard !words.isEmpty else {
             if let glue = activeParagraphGlue {
                 // An empty paragraph leaves its already contributed parskip
@@ -6268,9 +6446,9 @@ struct ParagraphLayout {
             extractsOuterLineMigrations = false
             outerLineMigrations.removeAll(keepingCapacity: true)
         }
-        var start = 0
-        var lastWidth: Int64 = 0
-        for (number, end) in ends.enumerated() {
+        // Breaking or migrating a line may run the output routine. Finish
+        // each step before allocating the next step's local material.
+        func breakBeforeLine(_ number: Int, start: Int) throws -> Int64 {
             var verticalPenalty: Int64 = 0
             if number > 0 {
                 var penalty = penalties.interline
@@ -6295,6 +6473,11 @@ struct ParagraphLayout {
                     nativeColumnNodes.append(.penalty(selectedHere ? PageBreakCost.forbidden : penalty))
                 }
             }
+            return verticalPenalty
+        }
+
+        typealias PreparedLine = (words: ArraySlice<Word>, outerBox: StoredHorizontalBox?, height: Int64, depth: Int64)
+        func prepareLine(start: Int, end: Int) throws -> PreparedLine {
             let line = words[start..<end]
             // A contributed box has exact TeX dimensions, including negative
             // register edits. Word extents describe painted fragments and
@@ -6323,6 +6506,12 @@ struct ParagraphLayout {
                 }
             }
             cursor += pendingVerticalWidth
+            return (line, outerBox, height, depth)
+        }
+
+        func paintLine(_ number: Int, start: Int, end: Int, verticalPenalty: Int64,
+                       prepared: PreparedLine) throws -> Int64 {
+            let (line, outerBox, height, depth) = prepared
             let boxStart = currentCut()
             let flex = try nextFlex(height: height, paragraph: number == 0 && beginsNewParagraph)
             if number == 0 { activeParagraphGlue = nil }
@@ -6441,7 +6630,7 @@ struct ParagraphLayout {
                 }
                 nativeColumnNodes.append(.box(material))
             }
-            lastWidth = x - left
+            let lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
             if excess > 0 && warnings.count < 100 {
                 warnings.append("Overfull line on page \(pages.count), \(excess) sp")
@@ -6461,6 +6650,10 @@ struct ParagraphLayout {
             previousLine = (cursor, depth, 0)
             lastBodyDepth = depth
             cursor += max(0, leading)
+            return lastWidth
+        }
+
+        func migrateLine(endingAt end: Int) throws {
             let notes = lineFootnotes
             let markCount = lineFloats.isEmpty ? 0 : runningMarks[pages.count - 1]?.count ?? 0
             lineFootnotes.removeAll(keepingCapacity: true)
@@ -6520,6 +6713,15 @@ struct ParagraphLayout {
             let breakWord = words[end - 1]
             if breakWord.lineBreakStarred { try insertVerticalPenalty(10_000) }
             if let extra = breakWord.lineBreakExtra { try insertVerticalGlue(extra) }
+        }
+
+        var start = 0
+        var lastWidth: Int64 = 0
+        for (number, end) in ends.enumerated() {
+            let penalty = try breakBeforeLine(number, start: start)
+            let line = try prepareLine(start: start, end: end)
+            lastWidth = try paintLine(number, start: start, end: end, verticalPenalty: penalty, prepared: line)
+            try migrateLine(endingAt: end)
             start = end
         }
         previousLine?.paragraphSkip = paragraphSkip
