@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[slantedGreek]{mathptmx}
+\pagestyle{empty}
+\makeatletter
+\def\printstyle#1{%
+ \typeout{F#1=\fontname\textfont#1;\fontname\scriptfont#1;\fontname\scriptscriptfont#1}}
+\def\dimensions#1#2{\setbox0=\hbox{$#2$}%
+ \typeout{BOX#1=\number\wd0,\number\ht0,\number\dp0}\copy0\par}
+\begin{document}
+\setbox0=\hbox{$1$}%
+\printstyle0\printstyle1\printstyle2\printstyle3
+\typeout{WIDTH0=\number\fontcharwd\textfont0 48,\number\fontcharwd\scriptfont0 48,\number\fontcharwd\scriptscriptfont0 48}%
+\typeout{MUSKIPS=\the\thinmuskip;\the\medmuskip;\the\thickmuskip}
+\dimensions{DIGITS}{1+2=3}
+\dimensions{FAMILIES}{\Gamma+\alpha\leq\Omega}
+\dimensions{SCRIPT}{A_{x^2}+B}
+\dimensions{OPERATOR}{\displaystyle\sqrt{\frac{x+1}{y}}+\sum_{i=1}^{2} x_i}
+\dimensions{ACCENT}{\hat u+\bar v}
+\end{document}
