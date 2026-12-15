@@ -461,6 +461,7 @@ final class EngineJob {
     let engineProfile: BarenEngineProfile
     var jobPDFTime = PDFCreationTime.start()
     var fontParameters: [FontInstance: [Int: Int64]] = [:]
+    var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     let fontProfile: BarenFontProfile
 
     init(project: ProjectInputs, bootstrap: Bool = false, fontProfile: BarenFontProfile = .bundled, engineProfile: BarenEngineProfile = .standard) {

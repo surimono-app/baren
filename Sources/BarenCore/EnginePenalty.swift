@@ -24,12 +24,25 @@ public struct PagePenalties: Equatable, Sendable {
 
 extension EngineJob {
     func isIntegerParameter(_ name: String) -> Bool {
-        (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil)) || name == "globaldefs" || EngineClock.keys[name] != nil || ["savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles"].contains(name) || name == "tracinglostchars" || name == "delimiterfactor" || PagePenalties.parameters[name] != nil || ParagraphParameters.integers[name] != nil
+        if name == "pdfprotrudechars" { return supportsFontCharacterWidth }
+        return (engineProfile.usesPDFTeXPrimitives && (name == "pdfoutput" || PDFTeXIntegerParameters.parameters[name] != nil)) || name == "globaldefs" || EngineClock.keys[name] != nil || ["savingvdiscards", "holdinginserts", "outputpenalty", "maxdeadcycles", "deadcycles"].contains(name) || name == "tracinglostchars" || name == "delimiterfactor" || PagePenalties.parameters[name] != nil || ParagraphParameters.integers[name] != nil
     }
 
     func writeIntegerParameter(_ name: String, _ value: Int64, global: Bool) throws {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
         recordRunningPageResetValue(name, global: global)
+        if name == "pdfprotrudechars" {
+            guard value < 2 else { throw fail("Margin protrusion during line-break scoring (level 2 or higher) is unsupported") }
+            guard value <= 0 || readerPageFrame == nil else { throw fail("Margin protrusion with Reader layout is unsupported") }
+            guard value <= 0 || (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&
+                                !isRunningNativeCustomOutput && !isMeasuringNativeColumn && io.shippingPage == nil) else {
+                throw fail("Margin protrusion in running page material is unsupported")
+            }
+            state.paragraph.protrusionLevel = value
+            if global { for i in saved.indices { saved[i].paragraph.protrusionLevel = value } }
+            emit(.paragraphParameters(state.paragraph))
+            return
+        }
         if name == "pdfoutput" {
             if engineProfile == .pdfTeX {
                 guard value == 1 else { throw fail("Changing the pdftex profile output mode is unsupported") }

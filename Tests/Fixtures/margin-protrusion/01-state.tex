@@ -1,0 +1,28 @@
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\font\same=cmr10 \font\other=cmr10 at 9pt
+\let\p\pdfprotrudechars \let\L\lpcode \let\R\rpcode
+\def\dump#1{\typeout{MT:#1=\the\p/\the\L\font65/\the\R\font46}}
+\def\check{\dump{after}}
+\dump{initial}
+\typeout{MT:identity=\meaning\p/\meaning\L/\meaning\R}
+\typeout{MT:metrics=\number\fontdimen6\font/\number\fontcharwd\font65/\number\fontcharwd\font46/\number\fontcharwd\font255}
+\begingroup
+\p=0 \advance\p by 1
+\afterassignment\check\L\font65=100
+\R\same46=\numexpr 2*\L\font65\relax
+\dump{inside}
+\endgroup
+\dump{outside}
+\typeout{MT:other=\number\L\other65/\number\R\other46}
+\begingroup
+\global\p=-3 \L\font65=-1400 \R\font46=1400
+\endgroup
+\dump{clamped}
+\begingroup\globaldefs=-1 \global\p=1 \L\font65=-111 \R\font46=12 \endgroup
+\dump{negative}
+\L\font255=90 \R\nullfont65=123
+\typeout{MT:missing=\number\L\font255/\number\R\nullfont65}
+\p=0 \noindent X\par
+\end{document}

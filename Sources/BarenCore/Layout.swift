@@ -495,6 +495,7 @@ struct ParagraphLayout {
     private var face: ScaledFace
     private var size: Int64 { face.size }
     private var fontParameters: [FontInstance: [Int: Int64]] = [:]
+    private var fontProtrusionCodes: [FontProtrusionCode: Int64] = [:]
     private var faces: [FaceKey: ScaledFace]
     private var previousDepthOverride: Int64?
     var currentPageDimensions: StandardOutputDimensions {
@@ -1104,7 +1105,7 @@ struct ParagraphLayout {
             // applies while measuring an hbox as during ordinary execution.
             // Formatting changes follow the engine's assignment and restore
             // events too, even when the box is later discarded.
-            case .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .dimension, .pdfMedia, .outputParameter,
+            case .pageNumber, .restorePageCounter, .pageNumberFormat, .spanningFloatLimits, .japaneseParagraphSettings, .japaneseSpacingParameters, .japaneseCodeChange, .packCurrentJapaneseBox, .prepareJapaneseBox, .inhibitJapaneseGlue, .japaneseGlyph, .categorizedJapaneseGlyph, .text, .textBoundary, .literalSpace, .nullSpace, .missingCharacter, .encodedText, .ot1Text, .link, .inlineRule, .verticalRule, .horizontalRuleLeader, .inlineMath, .paragraph, .indent, .fontFace, .fontSelection, .fontHyphenation, .textFontParameter, .fontProtrusionCode, .dimension, .pdfMedia, .outputParameter,
                  .verticalGlue, .emptySpecial, .hyperrefSpecial, .colorSpecial, .pgfSpecial, .dviPaperSpecial, .documentViewSpecial, .deferredIO, .inlineAnchor, .anchor, .setSpaceFactor, .spaceFactorCodes, .controlSpace, .italicCorrection, .fontCommandItalicCorrection,
                  .removeLastGlue, .removeLastPenalty, .removeLastKern, .textLineBreak, .adjustedTextLineBreak, .removeParagraphIndent, .takeLastHorizontalBox, .unpackHorizontalBox, .discretionaryHyphen, .beginDiscretionaryList, .discretionary, .penalty, .emptyBox, .horizontalGap, .horizontalKern, .horizontalGlue, .leaveVerticalMode, .beginHorizontalBox, .alignmentGlueSetting,
                  .beginTabular, .beginTextTabular, .tabularCellBreak, .tabularRowBreak, .tabularInterrow, .endTabular,
@@ -1132,7 +1133,7 @@ struct ParagraphLayout {
                  .changeFollowingIndent, .addVerticalGlue, .textBoundary,
                  .afterHeading, .fontSelection, .fontFace,
                  .paragraphParameters, .dimension, .verticalGlue, .setPreviousDepth, .fontHyphenation,
-                 .normalRunningFont, .textFontParameter:
+                 .normalRunningFont, .textFontParameter, .fontProtrusionCode:
                 break
             default:
                 try drainSourceSkips()
@@ -1216,7 +1217,7 @@ struct ParagraphLayout {
             try consumeBreakOpportunity(event)
         case .pageBreak:
             try consumePageBreak()
-        case .classDocument, .normalFontSize, .textFontParameter, .fontHyphenation,
+        case .classDocument, .normalFontSize, .textFontParameter, .fontProtrusionCode, .fontHyphenation,
              .normalRunningFont, .slantedRunningFont, .sizedSlantedRunningFont, .beginColumnHeading,
              .endColumnHeading, .columnWidth, .columnSeparatorRule, .columnMargins, .textAreaTopOffset,
              .pageNumber, .pageNumberFormat, .pageStyle, .thisPageStyle, .namedPageStyleOverride, .onceHeadError,
@@ -1781,6 +1782,8 @@ struct ParagraphLayout {
         case let .textFontParameter(name, size, number, value):
             let key = FontInstance(name: name, size: size)
             setFontParameter(value, number: number, for: key)
+        case let .fontProtrusionCode(name, size, slot, right, code):
+            setFontProtrusionCode(code, for: FontProtrusionCode(name: name, size: size, slot: slot, right: right))
         case let .fontHyphenation(face, allowed):
             if allowed { nonhyphenatingFonts.remove(face) } else { nonhyphenatingFonts.insert(face) }
         case let .normalRunningFont(face): normalRunningFont = face
@@ -5717,6 +5720,14 @@ struct ParagraphLayout {
         }
     }
 
+    private mutating func setFontProtrusionCode(_ code: Int64, for key: FontProtrusionCode) {
+        if code == 0 { fontProtrusionCodes.removeValue(forKey: key) }
+        else { fontProtrusionCodes[key] = code }
+        for i in enclosingLayouts.indices {
+            enclosingLayouts[i].setFontProtrusionCode(code, for: key)
+        }
+    }
+
     private mutating func setFontParameter(_ value: Int64, number: Int, for instance: FontInstance) {
         fontParameters[instance, default: [:]][number] = value
         for i in enclosingLayouts.indices {
@@ -6357,6 +6368,83 @@ struct ParagraphLayout {
         try finishWord()
     }
 
+    private struct RomanMarginPacking {
+        let left: Int64
+        let right: Int64
+        let shortfall: Int64
+        let elasticity: LineElasticity
+
+        var adjustment: LineGlueAdjustment { LineGlueAdjustment(shortfallSP: shortfall, elasticity: elasticity) }
+    }
+
+    private func selectRomanMarginBreaks(beforeDisplay: Bool, precedingLines: Int) throws -> ParagraphBreaks {
+        let settings = paragraphParameters.lineSettings
+        guard paragraphParameters.protrusionLevel == 1, !beforeDisplay, !centered,
+              !flushingOuterVerticalBox, measuredBoxDepth == 0,
+              enclosingLayouts.isEmpty, packedParagraphLines == nil, openFloat == nil, capturingColumnHeading == nil,
+              settings.shape.isEmpty, settings.hangingIndentSP == 0, settings.looseness == 0,
+              !words[0].hasLeadingGap, words[0].additionalLeading.isEmpty,
+              words.allSatisfy({ word in
+                  word.packedSpans.isEmpty && word.discretionary == nil && word.hyphenAtBreak == nil &&
+                      word.verticalAdjustments.isEmpty && !word.endsWithExplicitPenalty && !word.endsWithMathPenalty &&
+                      !word.hasUnretainedLeadingMaterial && !word.leadingEndsInKern && !word.isDiscardableAtLineStart &&
+                      word.additionalLeading.isEmpty && !word.fragments.isEmpty &&
+                      word.fragments.allSatisfy { fragment in
+                          fragment.formula == nil && fragment.encodedGlyph == nil && fragment.japanese == nil &&
+                              fragment.mark == nil && fragment.link == nil && fragment.flexGlue == nil &&
+                              fragment.verticalRule == nil && fragment.leader == nil && !fragment.explicitKern &&
+                              !fragment.paragraphIndent && fragment.shiftedBaselineSP == 0 && !fragment.text.isEmpty
+                      }
+              }) else {
+            throw BarenError("Margin protrusion requires ordinary unindented OT1 roman paragraph material")
+        }
+        var plain = settings
+        plain.precedingLines = precedingLines
+        let measure = paragraphParameters.paragraphMeasureSP ?? self.measure
+        guard plain.pretolerance >= 0,
+              let selected = try TeXLineBreaker.firstPass(lineSegments(), measureSP: measure, settings: plain) else {
+            throw BarenError("Margin protrusion with discretionary, emergency, or overfull line breaking is unsupported")
+        }
+        return selected
+    }
+
+    private func packRomanMargins(_ lines: [BrokenLine]) throws -> [RomanMarginPacking] {
+        let settings = paragraphParameters.lineSettings
+        var start = 0
+        return try lines.map { line in
+            try JobDeadline.check()
+            func amount(_ fragment: Fragment, right: Bool) throws -> Int64 {
+                let font = try StockTextFace.select(fragment.font, at: fragment.size)
+                let shaped = try font.shape(fragment.text, at: fragment.size)
+                guard FontProtrusionCode.supports(font.name), let quad = font.metrics.quad(at: fragment.size), quad >= 0,
+                      let slot = (right ? shaped.glyphs.last : shaped.glyphs.first)?.slot else {
+                    throw EngineDiagnostic(point: fragment.source, reason: "Unsupported OT1 roman margin protrusion edge")
+                }
+                let key = FontProtrusionCode(name: font.name, size: fragment.size, slot: slot, right: right)
+                return FontProtrusionCode.amount(quad: quad, code: fontProtrusionCodes[key, default: 0])
+            }
+            let left = try amount(words[start].fragments.first!, right: false)
+            let right = try amount(words[line.end - 1].fragments.last!, right: true)
+            var flex = LineElasticity()
+            flex.add(settings.left)
+            flex.add(settings.right)
+            var natural = settings.left.widthSP + settings.right.widthSP - left - right
+            for i in start..<line.end {
+                natural += words[i].width
+                if i > start {
+                    natural += words[i].leadingGlue.widthSP
+                    flex.add(words[i].leadingGlue)
+                }
+            }
+            if line.end == words.count {
+                natural += settings.lastLineFill.widthSP
+                flex.add(settings.lastLineFill)
+            }
+            start = line.end
+            return RomanMarginPacking(left: left, right: right, shortfall: line.measure.widthSP - natural, elasticity: flex)
+        }
+    }
+
     @discardableResult
     private mutating func flush(role: String = "body", beforeDisplay: Bool = false) throws -> Int64? {
         try finishParagraphWords(beforeDisplay: beforeDisplay)
@@ -6380,12 +6468,19 @@ struct ParagraphLayout {
         let adjusted: ParagraphBreaks?
         let japanese = japaneseParagraphSettingsWereUsed && words.contains { $0.hasUnboxedJapanese || $0.japaneseBoundary != nil }
         if japanese { try adjustJapaneseParagraph() }
-        if japanese || paragraphParameters.usesLineSettings || words.contains(where: { $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity) }) {
+        // Level one never changes the scoring pass. With no stored codes
+        // there are no margin kerns, so preserve the entire unmodified
+        // paragraph path, including the compact/default breaker.
+        let activeProtrusion = paragraphParameters.protrusionLevel > 0 && !fontProtrusionCodes.isEmpty
+        if activeProtrusion {
+            adjusted = try selectRomanMarginBreaks(beforeDisplay: beforeDisplay, precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
+        } else if japanese || paragraphParameters.usesLineSettings || words.contains(where: { $0.endsWithMathPenalty || $0.discretionary != nil || !$0.additionalLeading.isEmpty || $0.fragments.contains(where: \.hasElasticity) }) {
             adjusted = try chooseTeXBreaks(precedingLines: beginsNewParagraph ? 0 : previousParagraphLines)
         } else {
             if !exceptions.isEmpty { try insertDiscretionaries(usePatterns: false) }
             adjusted = nil
         }
+        let marginPacking = try activeProtrusion ? packRomanMargins(adjusted!.lines) : []
         let selected = try adjusted?.lines.map(\.end) ?? Self.breakLines(words, measure: measure, hyphenPenalty: penalties.hyphen)
         // The ordinary breaker can replace discretionary alternatives and
         // fold their spelling back together. Those lines remain printable,
@@ -6426,7 +6521,11 @@ struct ParagraphLayout {
                 for fragment in words[i].fragments { fragment.addElasticity(to: &elasticity) }
             }
             let width = adjusted?.lines.last?.measure.widthSP ?? measure
-            observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)))
+            if let packed = marginPacking.last {
+                observeBoxPacking?(.known(try packed.elasticity.packingBadness(shortfallSP: packed.shortfall, hasNodes: true)))
+            } else {
+                observeBoxPacking?(.known(try elasticity.packingBadness(shortfallSP: width - natural, hasNodes: true)))
+            }
         }
         let hasOuterAdjustments = packedParagraphLines == nil && words.contains { word in
             word.fragments.contains { fragment in
@@ -6521,7 +6620,8 @@ struct ParagraphLayout {
             observeVerticalNode(1)
             pendingVerticalFlex = PageFlex()
             contributedSpacing = (0, 0)
-            var adjustment = adjusted?.lines[number].adjustment
+            let margins = activeProtrusion ? marginPacking[number] : nil
+            var adjustment = margins?.adjustment ?? adjusted?.lines[number].adjustment
             let lineMeasure = adjusted?.lines[number].measure ?? LineMeasure(indentSP: 0, widthSP: measure)
             if packedParagraphLines != nil { packingLine = Word() }
             if capturesNativeLines,
@@ -6537,6 +6637,7 @@ struct ParagraphLayout {
                 }
             }
             var x = left + lineMeasure.indentSP + (try adjustment?.width(of: paragraphParameters.lineSettings.left) ?? 0)
+            x -= margins?.left ?? 0
             var first = start
             if start > 0 {
                 while first < end && words[first].isDiscardableAtLineStart { first += 1 }
@@ -6621,7 +6722,7 @@ struct ParagraphLayout {
                 capturedNativeLine = nil
                 let actualMeasure = flushingOuterVerticalBox ? LineMeasure(indentSP: 0, widthSP: captured.width) : lineMeasure
                 try deliverNativeLine(captured, measure: actualMeasure, height: height, depth: depth,
-                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw,
+                                      penalty: verticalPenalty, raw: nativeOuterBoxRaw, marginPacked: activeProtrusion,
                                       source: line.lazy.compactMap { $0.fragments.first?.source }.first)
             }
             if recordsNativeColumnNodes, flushingOuterVerticalBox, let material = nativeOuterStoredBox {
@@ -6629,6 +6730,11 @@ struct ParagraphLayout {
                     throw BarenError("A stored outer box was split into multiple native lines")
                 }
                 nativeColumnNodes.append(.box(material))
+            }
+            if let margins {
+                x -= margins.right
+                if end == words.count { x += try adjustment?.width(of: paragraphParameters.lineSettings.lastLineFill) ?? 0 }
+                x += try adjustment?.width(of: paragraphParameters.lineSettings.right) ?? 0
             }
             let lastWidth = x - left
             let excess = x - left - lineMeasure.indentSP - lineMeasure.widthSP
@@ -7242,7 +7348,7 @@ extension ParagraphLayout {
 
     private mutating func deliverNativeLine(_ original: Word, measure: LineMeasure,
                                             height: Int64, depth: Int64, penalty: Int64, raw: Word? = nil,
-                                            source fallbackSource: SourcePoint? = nil,
+                                            marginPacked: Bool = false, source fallbackSource: SourcePoint? = nil,
                                             display: (x: Int64, baseline: Int64)? = nil) throws {
         guard capturesNativeLines else { return }
         if display != nil, !capturedNativeLineMigrations.isEmpty {
@@ -7271,6 +7377,9 @@ extension ParagraphLayout {
             deferredOperations: writes, migrations: capturedNativeLineMigrations,
             originX: display?.x ?? capturedNativeLineOrigin, baseline: display?.baseline ?? cursor,
             pageIndex: pages.count - 1) { [line, raw] id, destination in
+                guard !marginPacked else {
+                    throw EngineDiagnostic(point: source, reason: "Reusing native line material with margin protrusion is unsupported")
+                }
                 guard id >= 0, destination.storedBoxes[id] == nil, destination.rawStoredBoxes[id] == nil else {
                     throw EngineDiagnostic(point: source, reason: "Native paragraph line material ID is already in use")
                 }
@@ -7419,6 +7528,7 @@ extension ParagraphLayout {
         child.face = face
         child.faces = faces
         child.fontParameters = fontParameters
+        child.fontProtrusionCodes = fontProtrusionCodes
         child.pageNumber = pageNumber
         child.japaneseParagraphSettings = japaneseParagraphSettings
         child.japaneseParagraphSettingsWereUsed = japaneseParagraphSettingsWereUsed
