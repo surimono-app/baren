@@ -63,6 +63,16 @@ struct PDFRasterMatrix: Equatable, Sendable {
         return Self(Double(x.x), Double(x.y), Double(y.x), Double(y.y))
     }
 
+    /// The page exporter keeps a single stroke width. Only similarities
+    /// (including reflections) can preserve it under an image matrix.
+    func strokeWidth(_ width: Int64, outer: PageGraphicsTransform) throws -> Int64 {
+        guard (a == d && b == -c) || (a == -d && b == c) else {
+            throw BarenError("Non-uniform scaling of a stroked EPS image is unsupported")
+        }
+        let scale = (a * a + b * b).squareRoot()
+        return try outer.imageLength(Double(width) * scale)
+    }
+
     static let identity = PDFRasterMatrix(1, 0, 0, 1)
 
     func followed(by inner: Self, about u: Int64, _ v: Int64) throws -> Self {

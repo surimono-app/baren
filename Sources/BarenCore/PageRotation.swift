@@ -133,15 +133,27 @@ enum PageRotation {
         var imagesBeforeMatrix: Int? = nil
     }
 
-    static func resolve(_ pages: inout [BarenPage]) throws {
+    static func resolve(_ pages: inout [BarenPage], imagePaths: [Int: Set<Int>]) throws {
         for index in pages.indices {
             guard pages[index].anchorOnlyPaintOrder
                 || pages[index].rules.contains(where: { $0.pgf?.isPagePlacement == true || $0.rotationAnchorID != nil }) else { continue }
-            try resolve(&pages[index])
+            try resolve(&pages[index], imagePaths: imagePaths[index] ?? [])
         }
     }
 
-    private static func resolve(_ page: inout BarenPage) throws {
+    // The accepted EPS vocabulary paints rectangles and rectangular crops.
+    // Detect singular or sub-sp dimensions after the final page projection.
+    private static func validateImageRectangle(_ segments: [PagePath.Segment]) throws {
+        guard segments.map(\.kind) == [.move, .line, .line, .line, .close] else {
+            throw BarenError("Unsupported EPS path under an image matrix")
+        }
+        let p = segments[0].pointsSP, q = segments[1].pointsSP, r = segments[3].pointsSP
+        guard (q[0] - p[0]) * (r[1] - p[1]) != (q[1] - p[1]) * (r[0] - p[0]) else {
+            throw BarenError("Collapsed EPS image under an image matrix")
+        }
+    }
+
+    private static func resolve(_ page: inout BarenPage, imagePaths: Set<Int>) throws {
         guard let order = page.paintOrder else {
             guard !page.rules.contains(where: { $0.pgf?.isPagePlacement == true }) else {
                 throw BarenError("Rotation nodes require a physical paint order")
@@ -154,6 +166,7 @@ enum PageRotation {
         }
         var transform = PageGraphicsTransform()
         var images: [PageImage] = []
+        var imagePaintCount = 0
         var imageMatrix: PDFRasterMatrix?
         var saved: [Saved] = []
         var rules: [PageRule] = [], painted: [PaintStep] = []
@@ -169,14 +182,21 @@ enum PageRotation {
         func segment(_ value: PagePath.Segment) throws -> PagePath.Segment {
             var result = value
             for i in stride(from: 0, to: result.pointsSP.count, by: 2) {
-                let p = try transform.point(result.pointsSP[i], result.pointsSP[i + 1])
-                result.pointsSP[i] = p.x; result.pointsSP[i + 1] = p.y
+                if let matrix = imageMatrix {
+                    let p = try transform.imagePoint(matrix.point(Double(result.pointsSP[i]), Double(result.pointsSP[i + 1])))
+                    result.pointsSP[i] = p.xSP; result.pointsSP[i + 1] = p.ySP
+                } else {
+                    let p = try transform.point(result.pointsSP[i], result.pointsSP[i + 1])
+                    result.pointsSP[i] = p.x; result.pointsSP[i + 1] = p.y
+                }
             }
             return result
         }
         for step in order {
             try JobDeadline.check()
-            if imageMatrix != nil, step.kind != "rule" || page.rules[step.index].pgf?.isPagePlacement != true {
+            let vectorImage = step.kind == "path" && imagePaths.contains(step.index)
+            if imageMatrix != nil, !vectorImage,
+               step.kind != "rule" || page.rules[step.index].pgf?.isPagePlacement != true {
                 let reason = "Only images may be painted under an image matrix"
                 if let origin = saved.last(where: { $0.imagesBeforeMatrix != nil }) {
                     throw EngineDiagnostic(point: origin.source, reason: reason)
@@ -188,13 +208,25 @@ enum PageRotation {
                 page.runs[step.index] = try transform.glyph(page.runs[step.index])
                 painted.append(step)
             case "path":
-                var path = page.paths![step.index]
+                guard page.paths?.indices.contains(step.index) == true, var path = page.paths?[step.index] else {
+                    throw BarenError("Missing graphics path during page placement")
+                }
                 path.segments = try path.segments.map(segment)
                 path.clips = try path.clips.map { PagePath.Clip(evenOdd: $0.evenOdd, segments: try $0.segments.map(segment)) }
-                path.widthSP = try transform.length(path.widthSP)
+                if let matrix = imageMatrix {
+                    try validateImageRectangle(path.segments)
+                    for clip in path.clips { try validateImageRectangle(clip.segments) }
+                    switch path.style {
+                    case .fill, .evenOdd: break
+                    case .stroke:
+                        guard path.dashSP.isEmpty else { throw BarenError("Dashed EPS image stroke under an image matrix") }
+                        path.widthSP = try matrix.strokeWidth(path.widthSP, outer: transform)
+                    }
+                } else { path.widthSP = try transform.length(path.widthSP) }
+                if vectorImage { imagePaintCount += 1 }
                 path.dashSP = try path.dashSP.map(transform.length)
                 path.dashPhaseSP = try transform.displacement(path.dashPhaseSP)
-                page.paths![step.index] = path
+                page.paths?[step.index] = path
                 painted.append(step)
             case "rule":
                 let rule = page.rules[step.index]
@@ -202,6 +234,7 @@ enum PageRotation {
                     let image = try box.placed(x: rule.xSP, y: rule.ySP, transform: transform, inner: imageMatrix)
                     painted.append(PaintStep(kind: "image", index: images.count))
                     images.append(image)
+                    imagePaintCount += 1
                 } else if let special = rule.pgf, case .pageTransform(let operation) = special.body {
                     let here = (x: rule.xSP, y: rule.ySP)
                     func save(origin: (x: Int64, y: Int64)? = nil, scale: GraphicsScale? = nil) throws {
@@ -239,7 +272,7 @@ enum PageRotation {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF image matrix requires a saved graphics state")
                         }
                         imageMatrix = try (imageMatrix ?? .identity).followed(by: matrix, about: here.x, here.y)
-                        saved[saved.count - 1].imagesBeforeMatrix = images.count
+                        saved[saved.count - 1].imagesBeforeMatrix = imagePaintCount
                     case .scaleMatrix(let scale):
                         guard saved.last?.origin != nil, saved.last?.scale == nil else {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF scale requires a saved graphics state")
@@ -261,7 +294,7 @@ enum PageRotation {
                         if let origin = prior.origin, here != origin {
                             throw EngineDiagnostic(point: operation.source, reason: "PDF graphics restore at a different position is unsupported")
                         }
-                        if let count = prior.imagesBeforeMatrix, count == images.count {
+                        if let count = prior.imagesBeforeMatrix, count == imagePaintCount {
                             throw EngineDiagnostic(point: prior.source, reason: "Expected a PDF image under the image matrix")
                         }
                         transform = prior.transform

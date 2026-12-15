@@ -75,6 +75,14 @@ struct PageGraphicsTransform {
         return result
     }
 
+    func imageLength(_ length: Double) throws -> Int64 {
+        let result = (length * Double(n) / Double(d)).rounded()
+        guard result >= 0, result < 1_073_741_824, length == 0 || result != 0 else {
+            throw BarenError("PDF image stroke outside the supported size range")
+        }
+        return Int64(result)
+    }
+
     func imagePoint(_ point: (Double, Double)) throws -> PageImage.Point {
         let turned = PDFRasterMatrix.rotate(turn).point(point.0, point.1)
         func component(_ coordinate: Double, plus offset: Int64) throws -> Int64 {

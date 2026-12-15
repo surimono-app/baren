@@ -114,7 +114,7 @@ final class GraphicsScaleTests: XCTestCase {
         p.paintOrder = [.init(kind: "rule", index: 0), .init(kind: "rule", index: 1),
                         .init(kind: "path", index: 0), .init(kind: "rule", index: 2)]
         var pages = [p]
-        try PageRotation.resolve(&pages)
+        try PageRotation.resolve(&pages, imagePaths: [:])
         let path = try XCTUnwrap(pages[0].paths?.first)
         XCTAssertEqual(path.segments.map(\.pointsSP), [[145,170],[160,290]])
         XCTAssertEqual(path.clips[0].segments, path.segments)

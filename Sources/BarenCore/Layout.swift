@@ -992,8 +992,9 @@ struct ParagraphLayout {
         }
         var colors = DVIColorStack()
         for index in pages.indices { try colors.apply(to: &pages[index]) }
-        try PGFDriver.resolve(&pages)
-        try PageRotation.resolve(&pages)
+        // Use the driver indices immediately, before any page or path can be reordered.
+        let imagePaths = try PGFDriver.resolve(&pages)
+        try PageRotation.resolve(&pages, imagePaths: imagePaths)
         for page in pages {
             for run in page.runs {
                 if let slot = run.texSlot, slot <= 32 { recordMissingVirtualGlyph(slot, face: run.fontFace, source: run.source) }
