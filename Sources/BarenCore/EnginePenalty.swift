@@ -32,7 +32,6 @@ extension EngineJob {
         guard (-2_147_483_647...2_147_483_647).contains(value) else { throw fail("Integer arithmetic overflow") }
         recordRunningPageResetValue(name, global: global)
         if name == "pdfprotrudechars" {
-            guard value < 2 else { throw fail("Margin protrusion during line-break scoring (level 2 or higher) is unsupported") }
             guard value <= 0 || readerPageFrame == nil else { throw fail("Margin protrusion with Reader layout is unsupported") }
             guard value <= 0 || (!isPackingRunningHead && !isPackingRunningPageMaterial && !isPackingStandardOutputLayer &&
                                 !isRunningNativeCustomOutput && !isMeasuringNativeColumn && io.shippingPage == nil) else {

@@ -59,6 +59,48 @@ final class MarginProtrusionTests: XCTestCase {
         ])
     }
 
+    func testScoringUsesTheNonfinalRightEdgeAtLevelTwoAndAbove() throws {
+        let doc = try compile("10-scoring")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("R134:") },
+                       ["R134:lines--1=3", "R134:lines-0=3", "R134:lines-1=3",
+                        "R134:lines-2=2", "R134:lines-3=2"])
+        XCTAssertEqual(Array(rows(doc).suffix(4)), Array(repeating: [
+            [8799519, 9487648, 9979169], [8799519, 9200017]
+        ], count: 2).flatMap { $0 })
+    }
+
+    func testOnlyCanonicalZeroFinalFillExposesTheScoringRightEdge() throws {
+        let enabled = try compile("11-zero-fill")
+        let masked = try compile("12-masked-fill")
+        let original = ["R134:lines--1=2", "R134:lines-0=2", "R134:lines-1=2"]
+        XCTAssertEqual(enabled.messages.filter { $0.hasPrefix("R134:") },
+                       original + ["R134:lines-2=1", "R134:lines-3=1"])
+        XCTAssertEqual(masked.messages.filter { $0.hasPrefix("R134:") },
+                       original + ["R134:lines-2=2", "R134:lines-3=2"])
+        XCTAssertEqual(Array(rows(enabled).suffix(2)), Array(repeating: [8799519, 9487648, 9979169], count: 2))
+        XCTAssertEqual(Array(rows(masked).suffix(4)), [[8799519], [8799519, 9291040], [8799519], [8799519, 9291040]])
+    }
+
+    func testNegativeRightMarginStillOverflowsAfterAWinnerWithMaskedScore() throws {
+        let doc = try compile("13-signed-masked")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("R134:") },
+                       ["R134:lines--1=1", "R134:lines-0=1", "R134:lines-1=1",
+                        "R134:lines-2=1", "R134:lines-3=1"])
+        XCTAssertEqual(rows(doc), Array(repeating: [8799519, 9487648, 9979169], count: 5))
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Overfull line") },
+                       Array(repeating: "Overfull line on page 1, 116511 sp", count: 3))
+    }
+
+    func testNegativeRightMarginCanSplitTheFinalLineWhenTheFillIsZero() throws {
+        let doc = try compile("14-signed-zero")
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("R134:") },
+                       ["R134:lines--1=1", "R134:lines-0=1", "R134:lines-1=1",
+                        "R134:lines-2=2", "R134:lines-3=2"])
+        XCTAssertEqual(Array(rows(doc).suffix(4)), [[8799519], [8799519, 9291040], [8799519], [8799519, 9291040]])
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("Overfull line") },
+                       ["Overfull line on page 1, 116511 sp"])
+    }
+
     func testPackSamplesCodeAndLevelAfterGlyphEntry() throws {
         XCTAssertEqual(rows(try compile("04-scoped")), [
             [8865055, 9857195, 10321410],
@@ -100,12 +142,40 @@ final class MarginProtrusionTests: XCTestCase {
             XCTAssertTrue(String(describing: $0).contains("test.tex:2:"), "\($0)")
             XCTAssertTrue(String(describing: $0).contains("with Reader layout"), "\($0)")
         }
-        for profile in [BarenEngineProfile.pTeX, .upTeX] {
-            XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: files, fontProfile: .computerModern,
-                                                  engineProfile: profile)) {
-                XCTAssertTrue(String(describing: $0).contains("pdfprotrudechars"), "\($0)")
+        var scoringFiles = files
+        scoringFiles["test.tex"] = source.replacingOccurrences(of: "pdfprotrudechars=1", with: "pdfprotrudechars=2")
+        XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: scoringFiles, fontProfile: .computerModern,
+                                              engineProfile: .dvi, readerLayout: reader)) {
+            XCTAssertTrue(String(describing: $0).contains("with Reader layout"), "\($0)")
+        }
+        for (profile, fonts) in [(BarenEngineProfile.pTeX, BarenFontProfile.computerModern),
+                                 (.upTeX, .computerModern), (.standard, .bundled)] {
+            for sample in [files, scoringFiles] {
+                XCTAssertThrowsError(try Baren.compile(entry: "test.tex", files: sample, fontProfile: fonts,
+                                                      engineProfile: profile)) {
+                    XCTAssertTrue(String(describing: $0).contains("pdfprotrudechars"), "\($0)")
+                }
             }
         }
+    }
+
+    func testScoringPreservesNeutralLevelsAndSamplesEffectiveCodesAfterGlyphEntry() throws {
+        let source = #"""
+        \documentclass{probe}\begin{document}
+        \hsize=19pt \parindent=0pt \spaceskip=3pt \rightskip=0pt plus 100pt \parfillskip=0pt
+        \pdfprotrudechars=3 \noindent A A.\par\edef\lines{\the\prevgraf}\typeout{R134:neutral=\lines}
+        \pdfprotrudechars=1 \noindent A A.\rpcode\font46=200 \pdfprotrudechars=2 \par
+        \edef\lines{\the\prevgraf}\typeout{R134:live=\lines}
+        {\advance\pdfprotrudechars1\relax \noindent A A.\par
+         \edef\lines{\the\prevgraf}\typeout{R134:scoped=\the\pdfprotrudechars/\lines}}
+        \rpcode\font46=0 \noindent A A.\par\edef\lines{\the\prevgraf}\typeout{R134:clear=\the\pdfprotrudechars/\lines}
+        \end{document}
+        """#
+        let cl = #"\def\normalsize{\fontsize{10pt}{12pt}\selectfont}\normalsize"#
+        let doc = try Baren.compile(entry: "test.tex", files: ["test.tex": source, "probe.cls": cl],
+                                    fontProfile: .computerModern, engineProfile: .dvi)
+        XCTAssertEqual(doc.messages.filter { $0.hasPrefix("R134:") },
+                       ["R134:neutral=2", "R134:live=1", "R134:scoped=3/1", "R134:clear=2/2"])
     }
 
     func testCumulativeGlueRoundingDoesNotInventAnOverfullLine() throws {
@@ -134,7 +204,16 @@ final class MarginProtrusionTests: XCTestCase {
 
     func testUnsupportedProfilesAndMaterialAreNotSilentlyAccepted() throws {
         let boundary: [(String, String)] = [
-            (#"\pdfprotrudechars=2 \noindent AB\par"#, "line-break scoring"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \pretolerance=-1 \noindent AB\par"#,
+             "with discretionary, emergency, or overfull line breaking"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \hsize=10pt \noindent AAAAA\par"#,
+             "with discretionary, emergency, or overfull line breaking"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \noindent A\discretionary{-}{C}{}B\par"#,
+             "requires ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \setbox0=\vbox{\noindent AB\par}\box0"#,
+             "requires ordinary unindented"),
+            (#"\lpcode\font65=100 \pdfprotrudechars=2 \font\foreign=cmtt10 \foreign \noindent AB\par"#,
+             "unsupported OT1 roman margin protrusion edge"),
             (#"\lpcode\font256=5 \noindent AB\par"#, "eight-bit character code"),
             (#"\advance\lpcode\font65 by 1 \noindent AB\par"#, "register"),
             (#"\lpcode\font65=100 \pdfprotrudechars=1 \noindent A\discretionary{-}{C}{}B\par"#, "requires ordinary unindented"),

@@ -622,8 +622,8 @@
     },
     {
       "path": "Notices/LaTeX-command-format.md",
-      "bytes": 50976,
-      "sha256": "b762fd1755f07784ee5cb95c25268f6df5ab6d92b01943363fc62c2d29a2f8b1",
+      "bytes": 51151,
+      "sha256": "1a509103113c7cf7b892997b988de3a67ea3ba3006455919a3e173aa16d97dbe",
       "mode": "100644"
     },
     {
@@ -2020,8 +2020,8 @@
     },
     {
       "path": "Sources/BarenCore/EnginePenalty.swift",
-      "bytes": 6054,
-      "sha256": "9c93c8b979854ab2e72fe9e2d422e0cfa53f799c84c5d0ac667e544445bd3882",
+      "bytes": 5924,
+      "sha256": "ff8fcc38ea3138d8e4a559b3f41f4ce17f82a6f71f3af5ddb098affe4bbf6242",
       "mode": "100644"
     },
     {
@@ -2530,8 +2530,8 @@
     },
     {
       "path": "Sources/BarenCore/Layout.swift",
-      "bytes": 467009,
-      "sha256": "a0acf62e150586c06fee5be24a9670ef6ac22ef09056b4872f9241f5553087bd",
+      "bytes": 468960,
+      "sha256": "6a230ace70188a867d7fce8a47566188e1bf036ef9c1ac4ae26ad615874bf29d",
       "mode": "100644"
     },
     {
@@ -4816,8 +4816,8 @@
     },
     {
       "path": "Sources/BarenParagraph/LineBreaking.swift",
-      "bytes": 25087,
-      "sha256": "377b245658e5f6e57d5a470cc31b7ba3479ba6350028adf3a08868b4aebf3f73",
+      "bytes": 28062,
+      "sha256": "1d199d9804d8a49902ac2d202d99e5e77c11e4f9174ff9a19b5b6e7385fba555",
       "mode": "100644"
     },
     {
@@ -6058,8 +6058,8 @@
     },
     {
       "path": "Tests/BarenCoreTests/MarginProtrusionTests.swift",
-      "bytes": 7657,
-      "sha256": "9ea7de68019b20def26e91a64ed7395cedeca46d820bdbd0345c5e0a0d0723a8",
+      "bytes": 12756,
+      "sha256": "d9832c56d5e2b91d8c267496a46b9fcf341ec8342a9d91b91e6822dc79404c92",
       "mode": "100644"
     },
     {
@@ -6600,6 +6600,12 @@
       "path": "Tests/BarenCoreTests/ParagraphLineUnboxingTests.swift",
       "bytes": 7664,
       "sha256": "ae31d904aeee38b32c5d1260e6212384aa555621c8907d0f7aa01b7a9a2ab64c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/BarenCoreTests/ParagraphMarginScoringTests.swift",
+      "bytes": 6389,
+      "sha256": "62b94298a7aeeb1a80054dccda68e0f2001297e3ffc426a25ee8f863f65b4788",
       "mode": "100644"
     },
     {
@@ -22368,6 +22374,42 @@
       "path": "Tests/Fixtures/margin-protrusion/09-live-quad-boundary.tex",
       "bytes": 276,
       "sha256": "45fb7cfc6ddf6110c691ef97359c49478b32f9b8ed7cc0e658dc3bdf87a2f35d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/10-scoring.tex",
+      "bytes": 353,
+      "sha256": "a52e1324ed58945c42d7c263ecfc5f7830efa4a6f5252f08f7b725e331ad223c",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/11-zero-fill.tex",
+      "bytes": 341,
+      "sha256": "25fb654ceecd7d6afefe75acb31015b89ac89447608e8c11a5ad34b1231c78b6",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/12-masked-fill.tex",
+      "bytes": 350,
+      "sha256": "87759edabcb777bb9bb2d2135d1a1e00d85b5e7aa265f696f3d324f1b576812d",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/13-signed-masked.tex",
+      "bytes": 351,
+      "sha256": "b70db2c6b22c39fd6695aa7cab0e059886ed5cca0bf760e9b77b5883f32f4382",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/14-signed-zero.tex",
+      "bytes": 342,
+      "sha256": "fb9c22e922cb438462c787bee83321da56e52054b82b19d471810cf9dfd44d00",
+      "mode": "100644"
+    },
+    {
+      "path": "Tests/Fixtures/margin-protrusion/README.md",
+      "bytes": 1122,
+      "sha256": "392c01ba40c0177d22eb543d299e1c8856b58b929c3e243975fbfcb7f3999fbc",
       "mode": "100644"
     },
     {
