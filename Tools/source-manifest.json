@@ -37684,8 +37684,8 @@
     },
     {
       "path": "Tools/build_psnfss_times.py",
-      "bytes": 12665,
-      "sha256": "3c2318114900a985960dfa3d52ea8b0453f5d5005bc5a6ce8e09d78ae28adbda",
+      "bytes": 11924,
+      "sha256": "69dae3eaadf7dcd38c523db42be7170b1ff01fddaf7c41d246757d6e278bd940",
       "mode": "100755"
     },
     {
@@ -37839,6 +37839,12 @@
       "mode": "100755"
     },
     {
+      "path": "Tools/psnfss_vpl.py",
+      "bytes": 4434,
+      "sha256": "de1c0cdbaf7d621eddce8ddacc4063da3473874ab15be76134105efc08c7dd9a",
+      "mode": "100644"
+    },
+    {
       "path": "Tools/render_pages.py",
       "bytes": 8223,
       "sha256": "775d776655bd5b127dfa8440a234fde93f1413c3ab73c689ef4e4d914a796887",
@@ -37980,6 +37986,12 @@
       "path": "Tools/test_prerender.mjs",
       "bytes": 54962,
       "sha256": "5cdc06b3cee513e8794d0e4a414f99506f07f45404095d16e73525df5864d8b8",
+      "mode": "100644"
+    },
+    {
+      "path": "Tools/test_psnfss_vpl.py",
+      "bytes": 4431,
+      "sha256": "be1b5219bd30b6bfb9afe7c0fdc982e2315f473f25bf70666e0399d860a1b8be",
       "mode": "100644"
     },
     {
